@@ -944,7 +944,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   Drawing another track leaves an existing
   station push on a sibling track alone (R3). A platform edit works out the spread for both tracks again.
   Short of that room an S is shorter, laid for the speed its length allows (the highest that fits,
-  up to the track's own, as a crossover's), down to the 40 km/h length (`S_LEAST_V`: 37 m for 3 m); each end has its
+  up to the track's own, as a crossover's), down to the track kind's minimum-radius length (17 m for a 3 m push on rail), including an S that ends where its track branches; each end has its
   own, and inner tracks pushed the same way as an outer neighbour shorten their S to match so they never cross it (T-5088).
   Platform edits are refused (`NoRoomToSpread`) where a moved track would come within 4 m of or cross a neighbouring track at the same level
   (a track crossing the moved track flat is not one: the moved track crosses it, R87; a crossing at the platforms refuses

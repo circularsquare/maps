@@ -1046,7 +1046,7 @@ impl Network {
                 (!skip.contains(owner)).then_some(p)
             });
             if !self.spread_clear(plats, &out, others, ask.allowed) {
-                return Err(Issue::NoRoomToSpread { node: ask.node });
+                return Err(Issue::NoRoomToSpread { node: ask.node, split: false });
             }
         }
         Ok((out, seamed))
@@ -1054,7 +1054,7 @@ impl Network {
 
     fn spread_group(&self, e: u32, mid: f64, ls: LaneShifts, nodes: &[u32], ask: SpreadAsk<'_>, seamed: &mut Vec<u32>) -> Result<Vec<Push>, Issue> {
         let clamp_room = matches!(ask.room, Room::Squeeze);
-        let none = Issue::NoRoomToSpread { node: ask.node };
+        let none = Issue::NoRoomToSpread { node: ask.node, split: false };
         if !clamp_room && hits_outside(&ls) {
             return Err(none);
         }
@@ -1073,7 +1073,7 @@ impl Network {
             returns: [Return; 2],
             hold: [f64; 2],
             ways: [WayOut; 2],
-            joint_clamped: [bool; 2],
+            branch_clamped: [bool; 2],
         }
         let mut max_full = 0.0f64;
         let mut specs: Vec<Option<(f64, f64, f64)>> = vec![None; lanes.len()];
@@ -1142,7 +1142,7 @@ impl Network {
             let dp = if l.turned { -d } else { d };
             let station_reach = (full + geom::s_len(d.abs(), self.v_cap(p))).max(full + SPREAD_CLEAR_M);
             let room = move |side: usize, way: &Way| self.room_out(&way.legs, way.ended, nodes, beside, k, ask, (dp, side == 1));
-            let least = geom::s_len(d.abs(), S_LEAST_V.min(vt));
+            let least = crate::track::throat::min_radius_s_len(d.abs(), self.edge_kind[p as usize].spec().min_radius).min(full);
             let choice = move |side, way: &Way, stop| self.seam_choice(way, stop, dp, side == 1, ask, full, least);
             let initial = [0, 1].map(|side| {
                 let way = self.way_out(p, l.slot, span[side], side == 1, station_reach, ask.beside);
@@ -1205,7 +1205,7 @@ impl Network {
 
         for LaneWalk { i, d, vt, full, least, span, initial, .. } in walks {
             let (mut ls, mut vs) = ([full; 2], [vt; 2]);
-            let (mut returns, mut hold, mut joint_clamped) = ([Return::Curve; 2], [0.0; 2], [false; 2]);
+            let (mut returns, mut hold, mut branch_clamped) = ([Return::Curve; 2], [0.0; 2], [false; 2]);
             let mut ways: [WayOut; 2] = Default::default();
             for (side, Approach { way, stop, cap, even, extra, joint_cap }) in initial.into_iter().enumerate() {
                 let open = joint_cap.is_none() && seams[dir(i, side)].open(i);
@@ -1237,13 +1237,13 @@ impl Network {
                     }
                 }
                 if let Some(len) = joint_cap.filter(|&at| at < ls[side]) {
-                    ls[side] = len;
-                    vs[side] = if len > 0.0 { geom::s_speed(len, d.abs()).min(vt) } else { vt };
-                    joint_clamped[side] = true;
+                    (ls[side], vs[side]) = parting::fit_room(len, d, vt, full, least, clamp_room)
+                        .ok_or(Issue::NoRoomToSpread { node: ask.node, split: true })?;
+                    branch_clamped[side] = true;
                 }
                 ways[side] = way;
             }
-            moved[i] = Some(Moved { d, vt, least, span, ls, vs, returns, hold, ways, joint_clamped });
+            moved[i] = Some(Moved { d, vt, least, span, ls, vs, returns, hold, ways, branch_clamped });
         }
         // T-5088: an inner track pushed the same way as an outer neighbour must return at least as soon as the outer
         // track, so a shortened S on the outer track (e.g. for another station ahead) never lets the inner track cross it
@@ -1266,19 +1266,21 @@ impl Network {
                     }
                     held = held.max(start + m.hold[side]);
                 }
-                let (mut cap, mut cap_soft) = (f64::INFINITY, false);
+                let (mut cap, mut cap_split) = (f64::INFINITY, false);
                 for (i, side) in order {
                     let m = moved[i].as_mut().unwrap();
                     if matches!(m.returns[side], Return::Open) { continue; }
                     let ext = base(m, i, side) + m.hold[side];
                     if ext + m.ls[side] > cap {
                         let need = cap - ext;
-                        if need < m.least - 1e-9 && !clamp_room && !cap_soft { return Err(none); }
+                        if need < m.least - 1e-9 && !clamp_room {
+                            return Err(Issue::NoRoomToSpread { node: ask.node, split: cap_split });
+                        }
                         let length = need.max(0.0);
                         m.ls[side] = length;
                         m.vs[side] = if length > 0.0 { geom::s_speed(length, m.d.abs()).min(m.vt) } else { m.vt };
                     } else {
-                        cap_soft = m.joint_clamped[side];
+                        cap_split = m.branch_clamped[side];
                     }
                     cap = ext + m.ls[side];
                 }

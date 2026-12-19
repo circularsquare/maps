@@ -514,7 +514,7 @@ impl TrackWorld {
                         }
                     }
                     if bad {
-                        spread_issues.push(Issue::NoRoomToSpread { node: *sn });
+                        spread_issues.push(Issue::NoRoomToSpread { node: *sn, split: false });
                     }
                 }
             }

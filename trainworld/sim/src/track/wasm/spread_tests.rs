@@ -218,8 +218,8 @@ fn double_with_platform_ending_at_zero(a: &mut TrackApi) -> u32 {
     e
 }
 
-/// T-4940: short of room, an S is shorter and laid for the speed its length allows, down to the 40 km/h length; Side
-/// platforms move nothing, so they need no room.
+/// T-4940: short of room, an S is shorter and laid for the speed its length allows, down to the track's minimum-radius
+/// length; Side platforms move nothing, so they need no room.
 #[test]
 fn t4940_short_of_room_the_s_is_shorter_and_slower() {
     let mut a = api();
@@ -237,12 +237,12 @@ fn t4940_short_of_room_the_s_is_shorter_and_slower() {
     let lims = net.track_limits(e, pushes[0].key, net.v_cap(e));
     let at = |s: f64| lims.iter().find(|l| l.s0 <= s && s < l.s1).unwrap().v;
     assert!(near(at(100.0), pushes[0].v[0]) && near(at(10.0), 160.0 / 3.6) && near(at(200.0), 160.0 / 3.6), "{lims:?}");
-    // A 50 m platform gap leaves 30 m for the S, under the 37 m a 3 m S needs at 40 km/h.
+    // A 35 m platform gap leaves 15 m for the S, under the 17.1 m a 3 m S needs at rail's 25 m minimum radius.
     let mut b = api();
     let e = double_with_platform_ending_at_zero(&mut b);
-    assert_ne!(place(&mut b, e, 150.0, TEMPLATE_ISLAND, 2, 0.0), 0);
+    assert_ne!(place(&mut b, e, 135.0, TEMPLATE_ISLAND, 2, 0.0), 0);
     assert!(b.issues().contains("NoRoomToSpread"), "{}", b.issues());
-    assert_eq!(place(&mut b, e, 150.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
+    assert_eq!(place(&mut b, e, 135.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
     let mut c = api();
     let e = double_with_platform_ending_at_zero(&mut c);
     assert_eq!(place(&mut c, e, 170.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", c.issues());
@@ -498,7 +498,7 @@ fn bare_quad(end: f64) -> (TrackApi, u32) {
 }
 
 fn quad_end(template: u8) -> (TrackApi, u32, u32, u32, f64, Vec<u8>) {
-    let (mut a, e1) = bare_quad(1040.0);
+    let (mut a, e1) = bare_quad(1035.0);
     let j = a.w.net.edge_b[e1 as usize];
     assert_eq!(a.add_station_as(3, e1, 900.0, 0.0, 200, "Mid".into(), template, 4, 900.0, 0.0), 0, "{}", a.issues());
     let st = a.last_stations()[0];
@@ -1068,8 +1068,9 @@ fn t6443_tracks_between_two_stations_curve_in_all_or_none() {
 
 #[test]
 fn t6443_tracks_to_loose_ends_stay_wide_all_or_none() {
-    use crate::track::params::{SPREAD_CLEAR_M, S_LEAST_V};
-    let [inner, outer] = six_island_shifts().map(|d| geom::s_len(d, S_LEAST_V));
+    use crate::track::params::{SPREAD_CLEAR_M, TrackKind};
+    let r_min = TrackKind::Regular.spec().min_radius;
+    let [inner, outer] = six_island_shifts().map(|d| crate::track::throat::min_radius_s_len(d, r_min));
     let mixed = SPREAD_CLEAR_M + (inner + outer) / 2.0;
     for (gap, split) in [(mixed, false), (1500.0, false), (mixed, true)] {
         let mut a = api();
@@ -2689,6 +2690,68 @@ fn t6570_ring_close_stations_and_refresh_after_joint_clamp() {
         a.w.net.spreads_known = false;
         a.w.net.init_legacy_spreads();
         assert!(a.w.net.spreads_known);
+    }
+}
+
+#[test]
+fn t7114_a_station_too_near_a_branch_is_refused() {
+    use crate::track::params::TrackKind;
+
+    let mut a = api();
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let d = a.route_pieces[0];
+    let j = a.w.net.edge_b[d as usize];
+    assert_eq!(a.add_route(&[1.0, j as f64, 1000.0, 0.0, 0.0, 0.0, 0.0, 2130.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issues());
+    let q = a.route_pieces[0];
+
+    let live = |a: &TrackApi| (
+        (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n)).count(),
+        (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).count(),
+    );
+    let before = live(&a);
+    // 80 m platform centred at 1046 ends 6 m from the branch at 1000; outer 6 m push needs 23.75 m.
+    let preview = a.preview_station_pick(q, 1046.0, 0.0, 80, TEMPLATE_ISLAND, 4, 1046.0, 0.0);
+    assert_eq!(preview[0], 0.0, "{}", a.issue_kinds());
+    assert_eq!(a.issue_kinds(), "NoRoomToSpread:Split");
+    assert_ne!(a.add_station_as(3, q, 1046.0, 0.0, 80, "TooClose".into(), TEMPLATE_ISLAND, 4, 1046.0, 0.0), 0);
+    assert_eq!(a.issue_kinds(), "NoRoomToSpread:Split");
+    assert_eq!(live(&a), before);
+
+    // Centred at 1070 ends 30 m from the branch: past the 23.75 m minimum-radius floor, short of the full S.
+    let preview = a.preview_station_pick(q, 1070.0, 0.0, 80, TEMPLATE_ISLAND, 4, 1070.0, 0.0);
+    assert_eq!(preview[0], 1.0, "{}", a.issue_kinds());
+    assert_eq!(a.add_station_as(3, q, 1070.0, 0.0, 80, "Clear".into(), TEMPLATE_ISLAND, 4, 1070.0, 0.0), 0, "{}", a.issues());
+    let st = station_on(&a, q);
+    let pushes = a.w.net.stored_spread(st);
+    assert!(!pushes.is_empty());
+    let r_min = TrackKind::Regular.spec().min_radius;
+    assert!(pushes.iter().any(|p| p.piece == q && p.d.abs() > 1e-6 && near(p.l[0], 30.0)), "{pushes:?}");
+    for p in pushes {
+        for len in p.l {
+            if len > 0.0 && p.d.abs() > 1e-6 {
+                let r = geom::s_radius(len, p.d.abs());
+                assert!(r >= r_min - 1e-6, "radius {r:.3} < {r_min} for {p:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn t7114_station_on_slow_track_builds() {
+    use crate::track::params::TrackKind;
+    let mut a = api();
+    let e = route(&mut a, 2);
+    // 15 km/h is slower than Regular rail's 25 m minimum curve (~19 km/h), so full < min_radius_s_len.
+    a.w.net.edge_limit[e as usize] = 15;
+    let vt = 15.0 / 3.6;
+    let full = geom::s_len(3.0, vt);
+    let r_floor = crate::track::throat::min_radius_s_len(3.0, TrackKind::Regular.spec().min_radius);
+    assert!(full < r_floor, "expected full {full} < r_floor {r_floor}");
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let pushes = a.w.net.stored_spread(station(&a));
+    assert_eq!(pushes.len(), 2, "{pushes:?}");
+    for p in pushes {
+        assert!(near(p.l[0], full) && near(p.l[1], full), "{p:?}");
     }
 }
 

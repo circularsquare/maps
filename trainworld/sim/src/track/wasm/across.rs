@@ -332,7 +332,7 @@ impl TrackApi {
             if let Some(w) = self.wedge_parts(e, s, platform, pick) {
                 return match w {
                     wedge::WedgePick::Parts(parts) => Ok(EdgePlan::Wedge(parts)),
-                    wedge::WedgePick::TooNarrow => Err(Issue::NoRoomToSpread { node: u32::MAX }),
+                    wedge::WedgePick::TooNarrow => Err(Issue::NoRoomToSpread { node: u32::MAX, split: false }),
                 };
             }
         }

@@ -607,6 +607,7 @@ fn issue_kind(_net: &Network, i: &Issue) -> String {
         Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{line}"),
         Issue::NoSingle { why, .. } => format!("NoSingle:{why}"),
         Issue::AddTrack { why, .. } => format!("AddTrack:{why}"),
+        Issue::NoRoomToSpread { split: true, .. } => "NoRoomToSpread:Split".into(),
         // T-6067: what the platform meets, the node it meets it at (-1 for none), and m of room (-1: moving fits)
         Issue::PlatformRoom { meets, at, room, .. } => {
             format!("PlatformRoom:{meets:?}:{}:{room:.1}", if *at == u32::MAX { -1 } else { *at as i64 })

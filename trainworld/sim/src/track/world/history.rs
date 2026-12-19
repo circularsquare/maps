@@ -1342,7 +1342,7 @@ impl TrackWorld {
         issues.retain(|i| !before.iter().any(|b| same_issue(i, b)));
         for issue in edit_issues {
             // R42: a platform stopped at a joint cannot use the span the spread tried to clear.
-            if let Issue::NoRoomToSpread { node } = issue {
+            if let Issue::NoRoomToSpread { node, .. } = issue {
                 use crate::track::net::Meets;
                 if issues.iter().any(|i| matches!(i, Issue::PlatformRoom {
                     node: n, meets: Meets::Family | Meets::Joint, ..
