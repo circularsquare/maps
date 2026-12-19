@@ -9,19 +9,19 @@ use crate::track::wasm::test_util::api_no_auto as api;
 use crate::track::wasm::test_util::scenes::{chain_with_tracks, Chain};
 
 /// Single approaches let all three middle tracks reach both end stations through the 3x1 fan.
-fn triple() -> (TrackApi, [u32; 5], [u32; 2]) {
+fn triple() -> (TrackApi, [u32; 5], [u32; 2], [u32; 2]) {
     // Placing two platforms on single track would add a passing loop under each end station.
     let mut a = api();
     a.set_station_one(&[0.0, 0.0]);
-    let Chain { mut a, nodes: ns, xm, my } = chain_with_tracks(a, [1, 3, 3, 1], None);
+    let Chain { mut a, nodes: ns, stations, xm, my } = chain_with_tracks(a, [1, 3, 3, 1], None);
     a.set_station_one(&[]);
     let ps = [xm, my];
-    for n in [ns[0], ns[4]] {
+    for n in stations {
         assert_eq!(a.set_station_tracks(n, true), 0, "{}", a.issues());
     }
     assert_eq!(a.set_tracks_way(&[xm; 3], &[0, 1, 2], &[WAY_AB | WAY_BA, WAY_BA, WAY_AB]), 0, "{}", a.issues());
     assert!(a.w.net.edge_recs[ps[0] as usize].shares_a_way(true), "the two-way track runs with each of the others");
-    (a, ns, ps)
+    (a, ns, stations, ps)
 }
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
@@ -71,24 +71,25 @@ fn build(a: &mut TrackApi, ends: [u32; 2]) {
 /// back on its partner; a path changing track inside the station is refused (no move does that at a plain joint).
 #[test]
 fn t4035_station_on_home_piece_on_three_tracks() {
-    let (mut a, ns, ps) = triple();
+    let (mut a, ns, ends, ps) = triple();
     let m = ns[2];
     let (x, y) = (a.w.net.node_x[m as usize], a.w.net.node_y[m as usize]);
     assert_eq!(a.add_station(1, m, x, y, 200, "M".into()), 0, "by the tool, on its home piece: {}", a.issues());
     let at = [1u8, 2].into_iter().map(|key| PlatformAt::On { piece: ps[0], key, along: crate::track::net::Where::End(1), face: 0 }).collect();
     let st = StationData { platform: 200, name: "M".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
     assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "on west and east tracks of home piece: {}", a.issues());
-    build(&mut a, [ns[0], ns[4]]);
+    build(&mut a, ends);
     assert_eq!(a.w.net.station_tracks(m), 2, "priced on its two platforms' tracks");
 
-    let (past, n) = set_line(&mut a, &[ns[0], ns[4]], ps[0], 0);
+    let (past, n) = set_line(&mut a, &ends, ps[0], 0);
     assert_eq!(n, 0, "{}", a.issues());
     assert!(a.w.svc.lines[past as usize].ok);
     assert_eq!(platforms_at(&a, m, past), (0, vec![false, false]), "the two-way track has no platform at M");
-    let (via_stop, n) = set_line(&mut a, &[ns[0], m, ns[4]], ps[0], 0);
+    let (via_stop, n) = set_line(&mut a, &[ends[0], m, ends[1]], ps[0], 0);
     assert_eq!(n, 0, "{}", a.issues());
+    a.settle_owed();
     assert_eq!(platforms_at(&a, m, via_stop).1, vec![true, true], "a stop at M is made on a platform track, never the two-way one");
-    let (stop, n) = set_line(&mut a, &[ns[0], m, ns[4]], ps[0], 2);
+    let (stop, n) = set_line(&mut a, &[ends[0], m, ends[1]], ps[0], 2);
     assert_eq!(n, 0, "{}", a.issues());
     let ls = &a.w.svc.lines[stop as usize];
     assert!(ls.ok && ls.runs.iter().all(|r| r.stop_s.len() == 3 && !r.passes(1)), "both runs stop at M");
@@ -117,7 +118,7 @@ fn t4035_station_on_home_piece_on_three_tracks() {
 /// track there (the paths written in parts, T-4037); the stop's platform stands at the anchor.
 #[test]
 fn t4035_anchor_on_three_tracks() {
-    let (mut a, ns, ps) = triple();
+    let (mut a, _, ends, ps) = triple();
     let e = ps[0];
     let mid = a.w.net.edge_len[e as usize] / 2.0;
     let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), mid);
@@ -127,16 +128,16 @@ fn t4035_anchor_on_three_tracks() {
     let st = StationData { platform: 200, name: "S".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
     assert_eq!(a.run(Op::Station { node: s, data: Some(st) }), 0, "{}", a.issues());
     assert_eq!(a.w.net.stops_cut_on(e).collect::<Vec<_>>(), vec![s]);
-    build(&mut a, [ns[0], ns[4]]);
-    let (past, n) = set_line(&mut a, &[ns[0], ns[4]], ps[0], 0);
+    build(&mut a, ends);
+    let (past, n) = set_line(&mut a, &ends, ps[0], 0);
     assert_eq!(n, 0, "{}", a.issues());
     assert!(a.w.svc.lines[past as usize].runs[0].nodes.contains(&s), "it runs through the cut");
     assert_eq!(platforms_at(&a, s, past), (0, vec![false, false]), "and past: the two-way track has no platform");
-    let (via_stop, n) = set_line(&mut a, &[ns[0], s, ns[4]], ps[0], 0);
+    let (via_stop, n) = set_line(&mut a, &[ends[0], s, ends[1]], ps[0], 0);
     assert_eq!(n, 0, "{}", a.issues());
     a.settle_owed();
     assert_eq!(platforms_at(&a, s, via_stop).1, vec![true, true], "a stop at M is made on a platform track, never the two-way one");
-    let (stop, n) = set_line(&mut a, &[ns[0], s, ns[4]], ps[0], 2);
+    let (stop, n) = set_line(&mut a, &[ends[0], s, ends[1]], ps[0], 2);
     assert_eq!(n, 0, "{}", a.issues());
     let ls = &a.w.svc.lines[stop as usize];
     assert!(ls.ok && ls.runs.iter().all(|r| r.stop_s.len() == 3 && !r.passes(1)), "both runs stop at the anchor");

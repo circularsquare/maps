@@ -184,10 +184,10 @@ fn the_quote_after_the_ground_lands_is_what_construct_all_charges() {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let nodes = a.nodes_info();
     let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
-    assert_eq!(a.add_station(1, n0, 0.0, 0.0, 200, "West".into()), 0, "{}", a.issues());
-    assert_eq!(a.add_station(1, n1, 0.0, 0.0, 200, "East".into()), 0, "{}", a.issues());
+    let s0 = tool_station(&mut a, n0, 200, "West");
+    let s1 = tool_station(&mut a, n1, 200, "East");
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[n0, n1], 4, 2, 0, 30.0, 180.0, 0, 0xd7263d, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[s0, s1], 4, 2, 0, 30.0, 180.0, 0, 0xd7263d, "L".into()), 0, "{}", a.issues());
     let total = |a: &mut TrackApi| a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum::<f64>();
     let stale = total(&mut a);
     let ll = a.to_lonlat(1500.0, 0.0);
@@ -233,19 +233,17 @@ fn upkeep_of_a_ten_km_line_and_its_shares() {
     let mut a = api();
     a.set_auto_crossovers(false);
     a.set_cash(1e6);
-    let mut st = vec![];
+    let mut nodes = vec![];
     for i in 0..10 {
-        let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, st[i] as f64, 0.0, 0.0, 0.0] };
+        let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, nodes[i] as f64, 0.0, 0.0, 0.0] };
         let ends: Vec<f64> = from.iter().chain([0.0, 0.0, (i + 1) as f64 * 1000.0, 0.0, -1.0].iter()).copied().collect();
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
         if i == 0 {
-            st.push(a.nodes_info()[0] as u32);
+            nodes.push(a.nodes_info()[0] as u32);
         }
-        st.push(a.route_end());
+        nodes.push(a.route_end());
     }
-    for (i, &n) in st.iter().enumerate() {
-        assert_eq!(a.add_station(1, n, 0.0, 0.0, 120, format!("S{i}")), 0, "{}", a.issues());
-    }
+    let st: Vec<u32> = nodes.iter().enumerate().map(|(i, &n)| tool_station(&mut a, n, 120, &format!("S{i}"))).collect();
     assert_eq!(a.upkeep(), vec![0.0; 10], "blueprint costs nothing");
     let l1 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l1, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, "L1".into()), 0, "{}", a.issues());
@@ -289,19 +287,17 @@ fn a_partly_built_line_pays_no_upkeep_until_constructed() {
     let mut a = api();
     a.set_auto_crossovers(false);
     a.set_cash(1e6);
-    let mut st = vec![];
+    let mut nodes = vec![];
     for i in 0..10 {
-        let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, st[i] as f64, 0.0, 0.0, 0.0] };
+        let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, nodes[i] as f64, 0.0, 0.0, 0.0] };
         let ends: Vec<f64> = from.iter().chain([0.0, 0.0, (i + 1) as f64 * 1000.0, 0.0, -1.0].iter()).copied().collect();
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
         if i == 0 {
-            st.push(a.nodes_info()[0] as u32);
+            nodes.push(a.nodes_info()[0] as u32);
         }
-        st.push(a.route_end());
+        nodes.push(a.route_end());
     }
-    for (i, &n) in st.iter().enumerate() {
-        assert_eq!(a.add_station(1, n, 0.0, 0.0, 120, format!("S{i}")), 0, "{}", a.issues());
-    }
+    let st: Vec<u32> = nodes.iter().enumerate().map(|(i, &n)| tool_station(&mut a, n, 120, &format!("S{i}"))).collect();
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, "L1".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());

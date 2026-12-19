@@ -2,7 +2,7 @@
 //! busways), while `delete_parts` / Delete tool keeps stations.
 
 use crate::track::wasm::test_util::{api_bare as api, free, live as live_edges};
-use crate::track::wasm::test_util::scenes::{double_line, four_track, node_station};
+use crate::track::wasm::test_util::scenes::{double_line, four_track, joint_station};
 
 #[test]
 fn pick_removes_mid_station_while_delete_parts_keeps_it() {
@@ -37,14 +37,14 @@ fn pick_two_of_four_tracks_drops_platforms_and_keeps_station() {
 }
 
 #[test]
-fn pick_removes_node_station_whole_and_from_non_home_side() {
-    let mut s = node_station();
+fn pick_removes_joint_station_whole_and_from_non_home_side() {
+    let mut s = joint_station();
     assert_eq!(s.a.pick_stations(&[s.xm, s.my], &[]), vec![s.mid]);
     assert_eq!(s.a.delete_pick(&[s.xm, s.my], &[], &[]), 0, "{}", s.a.issues());
     assert!(s.a.w.net.station_data(s.mid).is_none(), "Mid removed with xm and my");
 
-    // Selecting only the non-home side of the node station still maps its platforms via platform_on.
-    let mut s2 = node_station();
+    // Selecting only the non-home side of the joint station still maps its platforms via platform_on.
+    let mut s2 = joint_station();
     let home = s2.a.w.net.home_of(s2.mid).map(|x| x.0).unwrap();
     let other = if home == s2.xm { s2.my } else { s2.xm };
     assert_eq!(s2.a.pick_stations(&[other], &[]), vec![s2.mid]);

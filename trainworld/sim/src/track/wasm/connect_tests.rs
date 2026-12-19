@@ -501,9 +501,9 @@ pub(super) fn connect(a: &mut TrackApi, j: u32, lift: f64, tx: f64, ty: f64, cx:
 #[test]
 fn t4067_four_tracks_connected_by_singles() {
     for rh in [true, false] {
-        let Scene { mut a, nodes, xm, my } = scene(rh);
-        let [w, x, m, y, e] = nodes;
-        let l = line(&mut a, &[w, m, e]);
+        let Scene { mut a, nodes, stations: [st_w, st_e], xm, my } = scene(rh);
+        let [w, x, m, y, _] = nodes;
+        let l = line(&mut a, &[st_w, m, st_e]);
         let (east, west) = (new_key(&a, xm, WAY_AB), new_key(&a, xm, WAY_BA));
         assert_eq!((new_key(&a, my, WAY_AB), new_key(&a, my, WAY_BA)), (east, west), "the segment's new tracks carry on at M");
         // (the pair's slots from the north: on the right-hand side the new eastbound one is the inner, slot 1)
@@ -570,7 +570,7 @@ fn t4067_four_tracks_connected_by_singles() {
         };
         let east_path = via(&l_fwd, xm, east, 0).expect("eastbound on the new track");
         let west_path = via(&l_bwd, my, west, 1).expect("westbound on the new track");
-        for (stops, p, back, key) in [([w, e], east_path.clone(), west_path.clone(), east), ([e, w], west_path, east_path, west)] {
+        for (stops, p, back, key) in [([st_w, st_e], east_path.clone(), west_path.clone(), east), ([st_e, st_w], west_path, east_path, west)] {
             let l2 = line(&mut a, &stops);
             let mut d = a.w.net.line_data(l2).unwrap();
             d.path = p;
@@ -612,8 +612,8 @@ fn t4067_four_tracks_connected_by_singles() {
 /// on the platform it reaches, still runs, and its pick follows.
 #[test]
 fn t4772_a_feeder_deleted_moves_a_line_to_the_platform_it_reaches() {
-    let Scene { mut a, nodes, xm, .. } = scene(true);
-    let [w, x, _, y, e] = nodes;
+    let Scene { mut a, nodes, stations: [st_w, st_e], xm, .. } = scene(true);
+    let [_, x, _, y, _] = nodes;
     let east = new_key(&a, xm, WAY_AB);
     let k = kk(a.w.net.frame().scaled(), a.w.net.node_y[x as usize]);
     let oe = {
@@ -625,8 +625,8 @@ fn t4772_a_feeder_deleted_moves_a_line_to_the_platform_it_reaches() {
     let s = super::plats_tests::anchor_on_every_track(&mut a, xm, 1000.0);
     let old = a.w.net.edge_recs[xm as usize].recs().iter().zip(a.w.net.slot_ways(xm)).find(|(r, w)| r.key < 2 && *w == WAY_AB).unwrap().0.key;
     let pick = |a: &TrackApi, l: u32| plat_of(&a.w.net,l).iter().find(|p| p.0 == s && p.1 == 0).map(|p| p.2);
-    let l1 = line(&mut a, &[w, s, e]);
-    let l2 = line(&mut a, &[w, s, e]);
+    let l1 = line(&mut a, &[st_w, s, st_e]);
+    let l2 = line(&mut a, &[st_w, s, st_e]);
     assert_eq!(a.platform_stop(l2, s, 0, east as u32), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(l2, true), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(l2, false), 0, "{}", a.issues());

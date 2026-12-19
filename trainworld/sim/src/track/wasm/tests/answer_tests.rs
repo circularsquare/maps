@@ -24,11 +24,11 @@ fn line_and_blueprint() -> (TrackApi, u32) {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let nodes = a.nodes_info();
     let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
-    assert_eq!(a.add_station(1, n0, 0.0, 0.0, 200, "West".into()), 0);
-    assert_eq!(a.add_station(1, n1, 0.0, 0.0, 200, "East".into()), 0);
+    let s0 = tool_station(&mut a, n0, 200, "West");
+    let s1 = tool_station(&mut a, n1, 200, "East");
     crate::track::tests::terminals_at_dead_ends(&mut a.w);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[n0, n1], 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let ends: Vec<f64> = free(0.0, 3000.0).iter().chain(free(6000.0, 3000.0).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
@@ -40,9 +40,9 @@ fn line_and_blueprint() -> (TrackApi, u32) {
 
 fn t6710_branch_line(a: &mut TrackApi) -> u32 {
     let far = crate::track::wasm::test_util::node_near(a, 3500.0, 1500.0);
-    assert_eq!(a.add_station(1, far, 0.0, 0.0, 200, "North".into()), 0, "{}", a.issues());
+    let north = tool_station(a, far, 200, "North");
     crate::track::tests::terminals_at_dead_ends(&mut a.w);
-    let stops = [a.w.net.line_stops(0)[0], far];
+    let stops = [a.w.net.line_stops(0)[0], north];
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0x1f77b4, "Planned".into()), 0, "{}", a.issues());
     a.settle_owed();

@@ -12,7 +12,7 @@ use crate::track::wasm::test_util::scenes::{chain_with_tracks, piece_between, Ch
 /// slot 2 (and back on its partner, slot 3), so every track carries a line. Built and running. Returns the api, the two four-track pieces and the lines.
 pub(super) fn four_tracks() -> (TrackApi, [u32; 2], [u32; 3]) {
     // Automatic crossovers would split the pieces whose track indices the tests compare.
-    let Chain { mut a, nodes: [w, x, _, y, e], xm, my } = chain_with_tracks(api_no_auto(), [2, 4, 4, 2], None);
+    let Chain { mut a, nodes: [w, x, _, y, e], stations: [st_w, st_e], xm, my } = chain_with_tracks(api_no_auto(), [2, 4, 4, 2], None);
     let quads = [xm, my];
     let both = WAY_AB | WAY_BA;
     // T-6150: fan (two-way approaches so all 4 tracks of `quads` reach W/E through Auto's 4x2 fan).
@@ -24,7 +24,7 @@ pub(super) fn four_tracks() -> (TrackApi, [u32; 2], [u32; 3]) {
     let colours = [0xe6b800, 0x3a7bd5, 0xc2185b];
     let lines = [0, 1, 2].map(|k| {
         let l = a.new_line_id();
-        let stops = if k == 1 { [e, w] } else { [w, e] };
+        let stops = if k == 1 { [st_e, st_w] } else { [st_w, st_e] };
         assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, colours[k], format!("L{k}")), 0, "{}", a.issues());
         assert_eq!(a.add_line_via(l, xm, k as u32, 0.5), 0, "{}", a.issues());
         if k < 2 {

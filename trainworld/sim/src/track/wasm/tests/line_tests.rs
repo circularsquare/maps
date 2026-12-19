@@ -9,19 +9,17 @@ fn an_express_added_over_constructed_track_runs() {
     a.set_cash(1e6);
     a.set_route_hsr(true);
     a.set_design_speed(320.0);
-    let mut st = vec![];
+    let mut nodes = vec![];
     for i in 0..4 {
-        let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, st[i] as f64, 0.0, 0.0, 0.0] };
+        let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, nodes[i] as f64, 0.0, 0.0, 0.0] };
         let ends: Vec<f64> = from.iter().chain([0.0, 0.0, (i + 1) as f64 * 10_000.0, 0.0, -1.0].iter()).copied().collect();
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
         if i == 0 {
-            st.push(a.nodes_info()[0] as u32);
+            nodes.push(a.nodes_info()[0] as u32);
         }
-        st.push(a.route_end());
+        nodes.push(a.route_end());
     }
-    for (i, &n) in st.iter().enumerate() {
-        assert_eq!(a.add_station(1, n, 0.0, 0.0, 400, format!("S{i}")), 0, "{}", a.issues());
-    }
+    let st: Vec<u32> = nodes.iter().enumerate().map(|(i, &n)| tool_station(&mut a, n, 400, &format!("S{i}"))).collect();
     let all = a.new_line_id();
     assert_eq!(a.set_line_with_trains(all, &st, 4, 3, 1, 30.0, 180.0, 0, 0, "All".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_fast(all, true), 0, "{}", a.issues());
@@ -111,8 +109,8 @@ fn insert_stop_infill_ends_and_reduce_to_empty() {
 #[test]
 fn render_segment_speeds_and_whole_line_fleet_charge() {
     let mut a = api();
-    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(1000.0, 500.0).iter()).copied().collect();
-    assert_eq!(a.add_route(&ends, &[500.0, 0.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(1200.0, 600.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&ends, &[600.0, 0.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
     let edge = a.edges_info()[0] as u32;
     let pts = a.edge_render(edge);
     let speeds = a.edge_render_speeds(edge);
@@ -121,10 +119,10 @@ fn render_segment_speeds_and_whole_line_fleet_charge() {
     assert!(speeds.iter().any(|&s| (s - V_TOP as f32 * 3.6).abs() < 0.01), "straight speed present");
     let nodes = a.nodes_info();
     let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
-    assert_eq!(a.add_station(1, n0, 0.0, 0.0, 200, "West".into()), 0);
-    assert_eq!(a.add_station(1, n1, 0.0, 0.0, 200, "East".into()), 0);
+    let s0 = tool_station(&mut a, n0, 200, "West");
+    let s1 = tool_station(&mut a, n1, 200, "East");
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[n0, n1], 2, 2, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 2, 2, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
     assert_eq!(slots_to_rows(a.w.svc.lines[id as usize].trains), [2, 2, 1]);
     let before = a.save();
     let (cash_before, undo_before) = (a.cash(), a.can_undo());
@@ -154,10 +152,10 @@ fn mixed_hours_none_low_reads_zero_trains_and_tph() {
     assert_eq!(a.add_route(&ends, &[2500.0, 0.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
     let nodes = a.nodes_info();
     let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
-    assert_eq!(a.add_station(1, n0, 0.0, 0.0, 200, "West".into()), 0);
-    assert_eq!(a.add_station(1, n1, 0.0, 0.0, 200, "East".into()), 0);
+    let s0 = tool_station(&mut a, n0, 200, "West");
+    let s1 = tool_station(&mut a, n1, 200, "East");
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[n0, n1], 4, 4, 0, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 4, 0, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
     assert_eq!(a.construct_all(), 0);
     assert_eq!(a.set_auto_headway(id, 360, 360, 0), 0);
     // High 5-20, Medium 20-24, Low 0-5 -> night slot (0-6) mixes 1h High + 5h Low
@@ -183,10 +181,10 @@ fn three_row_line() -> (TrackApi, u32) {
     assert_eq!(a.add_route(&ends, &[2500.0, 0.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
     let nodes = a.nodes_info();
     let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
-    assert_eq!(a.add_station(1, n0, 0.0, 0.0, 200, "West".into()), 0);
-    assert_eq!(a.add_station(1, n1, 0.0, 0.0, 200, "East".into()), 0);
+    let s0 = tool_station(&mut a, n0, 200, "West");
+    let s1 = tool_station(&mut a, n1, 200, "East");
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[n0, n1], 4, 3, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 3, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
     assert_eq!(a.construct_all(), 0);
     assert_eq!(a.line_period_count(id), 3);
     (a, id)

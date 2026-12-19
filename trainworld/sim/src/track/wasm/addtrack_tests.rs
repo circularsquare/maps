@@ -8,7 +8,7 @@ fn t6491_added_tracks_join_free_tracks_they_line_up_with() {
     use super::offset_tests::{assert_rails_kept, snapshot_rails};
     for rh in [true, false] {
         for station in [false, true] {
-            let Scene { mut a, nodes: [w, x, _, y, _], xm, my } =
+            let Scene { mut a, nodes: [w, x, _, y, _], xm, my, .. } =
                 test_util::scenes::chain_with_tracks(api(rh), [4, 2, 2, 4], None);
             let wx = piece(&a, w, x, 4);
             if station {
@@ -60,12 +60,12 @@ fn t6491_an_added_track_never_merges() {
 #[test]
 fn t6491_added_tracks_join_each_other_in_any_order() {
     for rh in [true, false] {
-        let Scene { mut a, nodes: [w, x, _, y, e], xm, my } =
+        let Scene { mut a, nodes: [w, x, _, y, e], stations: [_, st_e], xm, my } =
             test_util::scenes::chain_with_tracks(api(rh), [4, 2, 2, 2], Some(400.0));
         let wx = piece(&a, w, x, 4);
         let ye = piece(&a, y, e, 2);
         // E's outward platform would put the added rail 6 m out of line at Y.
-        assert_eq!(a.remove_station(e), 0, "{}", a.issues());
+        assert_eq!(a.remove_station(st_e), 0, "{}", a.issues());
         // A track added first on Y-E must already run the quad's way. Later edits keep placed ways.
         let mut reversed = a.w.net.slot_ways(ye);
         reversed.reverse();
@@ -183,7 +183,7 @@ fn new_keys(a: &TrackApi, e: u32, old: &[u8]) -> Vec<(u8, usize)> {
 /// fitting (T-4085: no limit of the game's own to name).
 #[test]
 fn t4024_side_and_refusals() {
-    let Scene { mut a, nodes, xm, my } = scene(true);
+    let Scene { mut a, nodes, stations: [st_w, _], xm, my } = scene(true);
     let [w, x, ..] = nodes;
     assert_eq!(a.add_track(&[xm], -1), 0, "{}", a.issue_kinds());
     assert_eq!(new_keys(&a, xm, &[0, 1]), vec![(2, 2)], "on the right: the last slot");
@@ -201,7 +201,7 @@ fn t4024_side_and_refusals() {
     // reason kept
     let wx = piece(&a, w, x, 2);
     let p = a.preview_add_track(&[wx], 0);
-    assert_eq!(p[0] > 0.0, true, "{p:?} {} {:?}", a.issue_kinds(), a.w.net.station_data(w).map(|s| s.at));
+    assert_eq!(p[0] > 0.0, true, "{p:?} {} {:?}", a.issue_kinds(), a.w.net.station_data(st_w).map(|s| s.at));
     assert_eq!(p.len(), 3, "{p:?}");
     let before = a.blueprint_cost();
     let _ = crate::track::scans::take_steps();
@@ -215,7 +215,7 @@ fn t4024_side_and_refusals() {
     assert_eq!(a.add_track(&[xm, wx], 0), 0, "{}", a.issue_kinds());
     assert!((a.blueprint_cost() - before - p[0]).abs() < 1e-6);
     assert_eq!(a.w.net.edge_recs[wx as usize].n(), 3);
-    assert!(a.w.net.by_track(w));
+    assert!(a.w.net.by_track(st_w));
 }
 
 #[test]
@@ -327,9 +327,9 @@ fn t4628_a_one_track_anchor_takes_the_track_of_its_way_at_construct() {
 /// everything its runs pass.
 #[test]
 fn t4444_capacity_update_is_whole_on_four_tracks() {
-    let Scene { mut a, nodes, xm, my } = scene(true);
-    let [w, _, m, _, e] = nodes;
-    let l = line(&mut a, &[w, m, e]);
+    let Scene { mut a, nodes, stations: [st_w, st_e], xm, my } = scene(true);
+    let [_, _, m, _, _] = nodes;
+    let l = line(&mut a, &[st_w, m, st_e]);
     assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
     assert_eq!(a.add_track(&[my], 0), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -354,9 +354,9 @@ pub(super) fn drawn_cm(a: &TrackApi, e: u32, mid: f64) -> Vec<i16> {
 /// it was (it is from where M's ends run). M, on its home piece (T-5861), keeps each platform beside the track it was on, and the line through M keeps standing at its stops (I2). Undoes to the bit.
 #[test]
 fn t5591_split_turning_station_round_keeps_its_platforms() {
-    let Scene { mut a, nodes, xm, my } = scene(true);
-    let [w, _, m, _, e] = nodes;
-    let l = line(&mut a, &[w, m, e]);
+    let Scene { mut a, nodes, stations: [st_w, st_e], xm, my } = scene(true);
+    let [_, _, m, _, _] = nodes;
+    let l = line(&mut a, &[st_w, m, st_e]);
     assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
     let net = &a.w.net;
     assert!(net.by_track(m) && net.home_end(m).is_some(), "M on its home piece");

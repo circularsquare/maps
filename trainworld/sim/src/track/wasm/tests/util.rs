@@ -1,5 +1,6 @@
 //! T-5490: helpers the track tests share: the api a test starts from, the route tool's ends, and lookups by place.
 
+use super::stations::{TEMPLATE_OUTER, TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::TrackApi;
 use crate::track::ends::LaidEnds;
 use crate::track::world::Op;
@@ -126,6 +127,21 @@ pub(crate) fn draw_xo(a: &mut TrackApi, x0: f64, y0: f64, x1: f64, y1: f64) -> u
     let n = &a.w.net;
     let at = |e: u32, x: f64| [n.edge_a[e as usize], n.edge_b[e as usize]].iter().any(|&k| (n.node_x[k as usize] - x).abs() < 5.0);
     (0..n.edge_count() as u32).find(|&e| n.is_crossover_single(e) && at(e, x0) && at(e, x1)).expect("the drawn crossover")
+}
+
+/// Place a station on node `n` through the station tool (`add_station_as` kind 1): Single when `set_station_one` is
+/// set, Outer across 3+ tracks, else Side count 2; returns the placed station anchor.
+#[track_caller]
+pub(crate) fn tool_station(a: &mut TrackApi, n: u32, platform: u16, name: &str) -> u32 {
+    let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+    let tracks = a.w.net.node_ports[n as usize].ends().first().map_or(2, |&c| a.w.net.edge_tracks[(c >> 1) as usize]);
+    let (template, count, [px, py]) = match a.station_one {
+        Some(pt) => (TEMPLATE_SINGLE, 1, pt),
+        None if tracks >= 3 => (TEMPLATE_OUTER, tracks, [x, y]),
+        None => (TEMPLATE_SIDE, 2, [x, y]),
+    };
+    assert_eq!(a.add_station_as(1, n, x, y, platform, name.into(), template, count, px, py), 0, "station {name}: {}", a.issue_text());
+    a.last_stations()[0]
 }
 
 /// The live node nearest (x, y).

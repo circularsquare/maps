@@ -12,7 +12,7 @@ use super::trackpaths_tests::{add_outer_tracks, lay};
 /// again as one piece of 4 tracks the player gave no way, its outer two loose at both ends: the doubles carry on into
 /// its middle two.
 fn quad(rh: bool) -> (TrackApi, [u32; 5], u32) {
-    let Chain { mut a, nodes: ns, xm: q, my } = chain(api(rh), None);
+    let Chain { mut a, nodes: ns, xm: q, my, .. } = chain(api(rh), None);
     add_outer_tracks(&mut a, q);
     // Reverse the feeding doubles so their ways differ from the 4-track default (A A B B -> voted A B A B).
     let (w0, w1) = if rh { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
@@ -36,7 +36,7 @@ fn t6108_wide_track_keeps_its_way_after_edits() {
         assert_eq!(a.w.net.slot_ways(q), laid, "rh {rh}: deleting neighbouring double changes nothing");
 
         // Linking a single into an unset 4-track piece leaves its way unchanged
-        let Scene { mut a, nodes, xm, my } = scene(rh);
+        let Scene { mut a, nodes, xm, my, .. } = scene(rh);
         let [_, x, ..] = nodes;
         let west = new_key(&a, xm, WAY_BA);
         let slots = [xm, my].map(|p| a.w.net.edge_recs[p as usize].slot_of(west).unwrap() as usize);

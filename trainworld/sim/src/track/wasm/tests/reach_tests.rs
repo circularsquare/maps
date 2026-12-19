@@ -381,7 +381,7 @@ fn t6315_end_station_keeps_its_end_when_lengthened_or_shortened() {
 }
 
 /// A station refused for room names what its platform would reach (T-1870): a loose end, a
-/// junction or another station; a station on a junction node is refused as such.
+/// junction or another station; clicking a junction node with the station tool refuses with `StationPorts`.
 #[test]
 fn platform_room_refusals_name_what_is_reached() {
     let mut a = api();
@@ -405,8 +405,9 @@ fn platform_room_refusals_name_what_is_reached() {
     assert_ne!(a.add_station(2, e, 3050.0, 0.0, 200, "Junction".into()), 0);
     let (meets, at, _) = room(&a);
     assert_eq!((meets.as_str(), at), ("Junction", j as i64));
-    assert_ne!(a.add_station(1, j, 0.0, 0.0, 200, "On it".into()), 0);
-    assert_eq!(a.issue_kinds(), "StationJunction");
+    let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
+    assert_ne!(a.add_station_as(1, j, jx, jy, 200, "On it".into(), scenes::TEMPLATE_SIDE, 2, jx, jy), 0);
+    assert_eq!(a.issue_kinds(), "StationPorts");
     let e = edge_under(&a, 1500.0, 0.0);
     assert_eq!(a.add_station(2, e, 1500.0, 0.0, 200, "First".into()), 0, "{}", a.issues());
     // (T-5067: 150 m offset is past the 12% merge window, so it does not join and is refused for overlapping the station)
@@ -628,12 +629,6 @@ fn t6485_side_on_two_way_single_end_lays_its_loop() {
     assert_eq!(d.at.all().count(), 2, "expected two platforms on the loop: {:?}", d.at);
     assert_eq!(a.w.net.edge_recs[home as usize].n(), 2, "expected passing loop track count 2");
     assert!(crate::track::loops::on_loop(&a.w.net, n, false), "expected passing loop under end station");
-
-    let mut b = scenes::straight(1, 3000.0, &[]).a;
-    let eb = edge_under(&b, 40.0, 0.0);
-    let end = b.w.net.edge_a[eb as usize];
-    assert_eq!(b.add_station(1, end, 0.0, 0.0, 200, "End".into()), 0, "{}", b.issues());
-    assert!(crate::track::loops::on_loop(&b.w.net, end, false), "legacy node call must also lay a loop");
 }
 
 #[test]

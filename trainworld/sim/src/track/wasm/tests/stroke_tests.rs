@@ -12,10 +12,10 @@ fn pieces_run_like_the_whole_stroke() {
     for t in [&mut a, &mut b] {
         let end = |t: &TrackApi, x: f64| t.nodes_info().chunks(10).find(|c| (c[1] - x).abs() < 1e-6).unwrap()[0] as u32;
         let (w, e) = (end(t, 0.0), end(t, 7600.0));
-        assert_eq!(t.add_station(1, w, 0.0, 0.0, 200, "West".into()), 0);
-        assert_eq!(t.add_station(1, e, 0.0, 0.0, 200, "East".into()), 0);
+        let sw = tool_station(t, w, 200, "West");
+        let se = tool_station(t, e, 200, "East");
         let id = t.new_line_id();
-        assert_eq!(t.set_line_with_trains(id, &[w, e], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_with_trains(id, &[sw, se], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
         let quote = t.blueprint_cost();
         assert_eq!(t.construct_all(), 0, "{}", t.issues());
         times.push((t.stop_times(id, 0, 0), t.stop_times(id, 1, 0), t.line_summary(id), t.lines_info()[9], quote, t.markers(0).len()));

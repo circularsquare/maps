@@ -150,7 +150,7 @@ fn t6362_station_over_built_and_planned_track() {
     let mut a = s.a;
     assert_eq!(a.add_point(edge_at(&a, 2000.0), 2000.0, 0.0), 0, "{}", a.issues());
     let joint = a.w.net.end_node(edge_at(&a, 1500.0), 1);
-    assert_eq!(a.add_station(1, joint, 2000.0, 0.0, 120, "Joint".into()), 0, "{}", a.issues());
+    let joint = tool_station(&mut a, joint, 120, "Joint");
     s.stations.push(joint);
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 1, 30.0, 180.0, 0, 0, "Line J".into()), 0, "{}", a.issues());
@@ -210,12 +210,12 @@ fn blueprint_construct_run() {
     let nodes = a.nodes_info();
     let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
     let e = a.edges_info()[0] as u32;
-    assert_eq!(a.add_station(1, n0, 0.0, 0.0, 200, "West".into()), 0, "{}", a.issues());
-    assert_eq!(a.add_station(1, n1, 0.0, 0.0, 200, "East".into()), 0, "{}", a.issues());
+    let s0 = tool_station(&mut a, n0, 200, "West");
+    let s1 = tool_station(&mut a, n1, 200, "East");
     assert_eq!(a.add_station(2, e, 1500.0, 30.0, 200, "Middle".into()), 0, "{}", a.issues());
     let mid = a.nodes_info().chunks(10).find(|c| (c[1] - 1500.0).abs() < 1.0).unwrap()[0] as u32;
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[n0, mid, n1], 0, 0, 0, 30.0, 180.0, 0, 0xd7263d, "Line 1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[s0, mid, s1], 0, 0, 0, 30.0, 180.0, 0, 0xd7263d, "Line 1".into()), 0, "{}", a.issues());
     // by headway, 12, 8 and 4 an hour, with the trains those take (T-849)
     assert_eq!(a.set_auto_headway(id, 300, 450, 900), 0, "{}", a.issues());
     // Planned over blueprint: times shown, no trips.
@@ -337,7 +337,7 @@ fn blueprint_switched_off_is_skipped_saved_and_undone() {
     }
     let nodes = a.nodes_info();
     let n0 = nodes[0] as u32;
-    assert_eq!(a.add_station(1, n0, 0.0, 0.0, 200, "A".into()), 0, "{}", a.issues());
+    let n0 = tool_station(&mut a, n0, 200, "A");
     let edges: Vec<u32> = a.edges_info().chunks(10).map(|c| c[0] as u32).collect();
     let all = a.blueprint_cost();
     let first = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum::<f64>();
@@ -400,9 +400,7 @@ fn junction_inspector_and_delay_split() {
     let node_at = |a: &TrackApi, x: f64, y: f64| a.nodes_info().chunks(10).find(|c| (c[1] - x).abs() < 1.0 && (c[2] - y).abs() < 1.0).unwrap()[0] as u32;
     let (w, east, branch) = (node_at(&a, 0.0, 0.0), node_at(&a, 6000.0, 0.0), node_at(&a, 5000.0, 2500.0));
     let j = a.nodes_info().chunks(10).find(|c| c[4] == 3.0).unwrap()[0] as u32;
-    for s in [w, east, branch] {
-        assert_eq!(a.add_station(1, s, 0.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
-    }
+    let [w, east, branch] = [w, east, branch].map(|s| tool_station(&mut a, s, 200, "S"));
     let l1 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l1, &[w, east], 15, 8, 4, 30.0, 180.0, 0, 0xff0000, "Main".into()), 0, "{}", a.issues());
     let l2 = a.new_line_id();

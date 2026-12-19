@@ -282,7 +282,7 @@ fn seoul_joint_marks_crossover_gap() {
     use crate::track::tracks::Join;
     use crate::track::wasm::test_util::scenes;
 
-    let scenes::Chain { mut a, nodes, xm, my } = scenes::chain_with_tracks(api(), [2; 4], None);
+    let scenes::Chain { mut a, nodes, stations: [st_w, st_e], xm, my } = scenes::chain_with_tracks(api(), [2; 4], None);
     let [w, x, m, y, e] = nodes;
     let (wx, ye) = (piece(&a, w, x), piece(&a, y, e));
     // Unjoin slot 1 at M on both pieces (Seoul shape: two loose ends at the same joint).
@@ -307,15 +307,15 @@ fn seoul_joint_marks_crossover_gap() {
 
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    assert_eq!(a.platform_stop(id, w, 1, k1_w as u32), 0, "{}", a.issues());
-    assert_eq!(a.platform_stop(id, e, 0, k1_e as u32), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(id, st_w, 1, k1_w as u32), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(id, st_e, 0, k1_e as u32), 0, "{}", a.issues());
     assert!(!a.line_broken(id), "line should run around the unjoined slot via automatic crossovers");
     let has_auto = a.w.net.line_path(id).iter().any(|&p| a.is_auto_turnback(crate::track::net::path_edge(p)));
     assert!(has_auto, "expected automatic crossover around M");
 
     let fs = faults(&a, &[id], &[u32::MAX]);
     assert_eq!(fs.len(), 1, "{fs:?}");
-    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 4, w, e));
+    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 4, st_w, st_e));
     assert!(near(fs[0].a, [p_t1[0], p_t1[1]], 2.0) && near(fs[0].b, [p_t1[0], p_t1[1]], 2.0), "{:?} vs {p_t1:?}", fs[0]);
 }
 

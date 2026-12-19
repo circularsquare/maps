@@ -62,19 +62,19 @@ fn piece(a: &TrackApi, m: u32, n: u32, tracks: u8) -> u32 {
 struct Scene {
     a: TrackApi,
     w: u32,
-    e: u32,
+    st_e: u32,
 }
 
 /// Doubles W (0, 0) - X - M - Y - E (8000, 0), 2 km each, stations at W and E, and single track X - Y bowed 400 m
 /// to one side, pinned both ways (so no join decides its way): X and Y are junctions, M a plain joint.
-fn scene(right_hand: bool) -> Scene {
+fn scene(right_hand: bool) -> (Scene, u32) {
     let mut a = api(right_hand);
     a.set_auto_crossovers(false);
     let bow_y = if right_hand { 400.0 } else { -400.0 };
-    let scenes::Chain { mut a, nodes: [w, x, _, y, e], .. } = scenes::chain(a, Some(bow_y));
+    let scenes::Chain { mut a, nodes: [w, x, _, y, _], stations: [st_w, st_e], .. } = scenes::chain(a, Some(bow_y));
     let bypass = piece(&a, x, y, 1);
     assert_eq!(a.set_edge_oneway(bypass, 3), 0, "{}", a.issues());
-    Scene { a, w, e }
+    (Scene { a, w, st_e }, st_w)
 }
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
@@ -137,23 +137,23 @@ fn t5861_a_station_where_the_count_changes_stays_on_the_joint() {
 }
 
 fn count_change(rh: bool) -> (Scene, u32) {
-    let Scene { mut a, w, e } = scene(rh);
+    let (Scene { mut a, w, st_e }, st_w) = scene(rh);
     assert_eq!(a.add_route(&ends(free(-2000.0, 0.0), free(-400.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
     let tip = node_near(&a, -400.0, 0.0);
     assert_eq!(a.add_route(&ends(at_node(&a, tip), at_node(&a, w)), &[], 2, false), 0, "{}", a.issues());
     let j = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && counts_of(&a.w.net, k) == [1, 2]).unwrap();
-    assert_eq!(a.run(Op::Station { node: w, data: None }), 0, "{}", a.issues());
-    (Scene { a, w, e }, j)
+    assert_eq!(a.remove_station(st_w), 0, "{}", a.issues());
+    (Scene { a, w, st_e }, j)
 }
 
 fn station_at_count_change(rh: bool) -> (TrackApi, u32, u32, u32, u32) {
     use crate::track::net::StationData;
-    let (Scene { mut a, w, e }, j) = count_change(rh);
+    let (Scene { mut a, w, st_e, .. }, j) = count_change(rh);
     let st = StationData { platform: 200, name: "J".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
     assert_eq!(a.run(Op::Station { node: j, data: Some(st) }), 0, "{}", a.issues());
     let x = node_near(&a, 2000.0, 0.0);
     let wx = piece(&a, w, x, 2);
-    (a, w, e, j, wx)
+    (a, w, st_e, j, wx)
 }
 
 fn alive(a: &TrackApi) -> usize {

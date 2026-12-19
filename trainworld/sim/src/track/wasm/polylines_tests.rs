@@ -616,7 +616,7 @@ fn t6004_double_with_a_planned_track_keeps_a_stroke_per_track() {
 fn t5857_station_offsets_are_the_drawn_rails() {
     use crate::track::params::PLATFORM_MIN;
     use crate::track::wasm::stations::{STATION_PICK_HEADER, STATION_PICK_STRIDE, TEMPLATE_SIDE};
-    use crate::track::wasm::test_util::scenes::{eased_joint, four_track, node_station};
+    use crate::track::wasm::test_util::scenes::{eased_joint, four_track, joint_station};
 
     // 1. Eased double (12 m narrowing to 4 m): pick and placed station offsets match the drawn rails
     let ej = eased_joint();
@@ -691,14 +691,14 @@ fn t5857_station_offsets_are_the_drawn_rails() {
     let _ = th;
     assert_offs_match_rails(&a, st, "eased_joint");
 
-    // 2. Node station: Mid has 3 offsets equal to slot_offs_at(xm, end)
-    let ns = node_station();
+    // 2. Joint station: Mid has 3 offsets equal to slot_offs_at(xm, end)
+    let ns = joint_station();
     let (ns_e, ns_s) = ns.a.w.net.slot_place(ns.mid).expect("slot_place for Mid");
     let ns_offs = ns.a.station_slot_offs(ns.mid);
     assert_eq!(ns_offs.len(), 3, "Mid has 3 slot offsets: {ns_offs:?}");
     let expected_ns = ns.a.w.net.slot_offs_at(ns.xm, if ns_e == ns.xm { ns_s } else { ns.a.w.net.edge_len[ns.xm as usize] });
     for (i, (&got, &exp)) in ns_offs.iter().zip(&expected_ns).enumerate() {
-        assert!((got - exp).abs() < 1e-9, "node_station Mid slot {i}: {got} vs {exp}");
+        assert!((got - exp).abs() < 1e-9, "joint_station Mid slot {i}: {got} vs {exp}");
     }
 
     // 3. Four-track pushed-apart station: B's offsets equal slot_offs_at(main, mid) and match drawn rails

@@ -38,7 +38,7 @@ fn id_of(a: &TrackApi, p: u32, slot: usize, n: u32) -> u32 {
 /// a save.
 #[test]
 fn t4826_a_pair_decides_the_move() {
-    let Chain { mut a, nodes: [_, _, m, _, _], xm, my } = chain(api(), None);
+    let Chain { mut a, nodes: [_, _, m, _, _], xm, my, .. } = chain(api(), None);
     assert!(!convert(&mut a, m), "T-6551: joint already converted on lay");
     let all = moves(&a, m);
     assert_eq!(all, vec![((xm, 1), (my, 1)), ((my, 0), (xm, 0))], "slot to slot, each way");

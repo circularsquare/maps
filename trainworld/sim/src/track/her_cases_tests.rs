@@ -62,8 +62,8 @@ fn her_s1_stop_clicks_respected() {
                 let s = scenes::single_curve();
                 (s.a, vec![s.line])
             }),
-            ("node_station", || {
-                let s = scenes::node_station();
+            ("joint_station", || {
+                let s = scenes::joint_station();
                 (s.a, vec![s.line])
             }),
             ("four_track", || {

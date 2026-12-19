@@ -44,7 +44,7 @@ pub(super) fn lay_auto(a: &mut TrackApi, e: u32, ways: &[u8], loose: &[usize]) {
 /// meeting 4 tracks whose outer two are loose carries each track on onto the one in line with it only.
 #[test]
 fn t4757_a_plain_joint_carries_each_track_on_onto_its_own() {
-    let Chain { mut a, nodes: [_, _, m, _, _], xm, my } = chain(api(), None);
+    let Chain { mut a, nodes: [_, _, m, _, _], xm, my, .. } = chain(api(), None);
     let (ab, ba) = (crate::track::compile::WAY_AB, crate::track::compile::WAY_BA);
     let slot_of = |a: &TrackApi, t: crate::track::compile::TrackId| {
         let tr = a.w.net.track(t);

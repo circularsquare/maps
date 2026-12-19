@@ -155,7 +155,7 @@ fn crossing_single_ends(a: &TrackApi, xc: f64, deg: f64) -> Vec<f64> {
 
 #[test]
 fn t6945_track_across_a_platform_is_refused() {
-    use crate::track::wasm::test_util::scenes::{node_station, piece_near, straight};
+    use crate::track::wasm::test_util::scenes::{joint_station, piece_near, straight};
 
     // Anchor station on a double at x = 2000 (200 m platform: 1900..2100).
     let mut a = straight(2, 4000.0, &[]).a;
@@ -173,15 +173,15 @@ fn t6945_track_across_a_platform_is_refused() {
     let clear = crossing_single_ends(&a, 2300.0, 20.0);
     assert_eq!(a.add_route(&clear, &[], 1, false), 0, "at 2300: {}", a.issues());
 
-    // Ported node station on a joint (`mid` at x = 4000, 200 m platform -> 100 m reach each way).
-    let mut ns = node_station();
+    // Station placed at a joint (`mid` at x = 4000, 200 m platform -> 100 m reach each way).
+    let mut ns = joint_station();
     let mid_x = ns.a.w.net.node_x[ns.mid as usize];
     let hit_node = crossing_single_ends(&ns.a, mid_x + 50.0, 45.0);
-    assert_ne!(ns.a.add_route(&hit_node, &[], 1, false), 0, "crossing node station at {} should refuse", mid_x + 50.0);
-    assert!(ns.a.issue_kinds().contains("TrackPlatformBlock"), "node station at {}: {}", mid_x + 50.0, ns.a.issue_kinds());
+    assert_ne!(ns.a.add_route(&hit_node, &[], 1, false), 0, "crossing joint station at {} should refuse", mid_x + 50.0);
+    assert!(ns.a.issue_kinds().contains("TrackPlatformBlock"), "joint station at {}: {}", mid_x + 50.0, ns.a.issue_kinds());
 
     let clear_node = crossing_single_ends(&ns.a, mid_x + 250.0, 45.0);
-    assert_eq!(ns.a.add_route(&clear_node, &[], 1, false), 0, "node station at {}: {}", mid_x + 250.0, ns.a.issues());
+    assert_eq!(ns.a.add_route(&clear_node, &[], 1, false), 0, "joint station at {}: {}", mid_x + 250.0, ns.a.issues());
 }
 
 #[test]

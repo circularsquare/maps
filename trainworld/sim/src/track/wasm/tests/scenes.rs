@@ -2,7 +2,7 @@
 //! final track count, and passes the rule checks (`track/invariants.rs`: I0-I4) as it is built; a test takes a scene and
 //! its named handles instead of building its own.
 
-use super::{api_rich, at_node, ends, free, node_near};
+use super::{api_rich, at_node, ends, free, node_near, tool_station};
 use crate::track::params::PLATFORM_MIN;
 use crate::track::upgrades::TERMINAL;
 pub(crate) use crate::track::wasm::stations::{TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE};
@@ -65,12 +65,9 @@ impl Build {
         station_named(&self.a, name)
     }
 
-    /// A station placed with the station tool on node `n`; `n`.
+    /// A station placed with the station tool on node `n`; its anchor.
     fn node_station(&mut self, name: &str, n: u32, platform: u16) -> u32 {
-        let (x, y) = (self.a.w.net.node_x[n as usize], self.a.w.net.node_y[n as usize]);
-        let r = self.a.add_station(1, n, x, y, platform, name.into());
-        self.ok(r, &format!("station {name}"));
-        n
+        tool_station(&mut self.a, n, platform, name)
     }
 
     fn line(&mut self, name: &str, stops: &[u32]) -> u32 {
@@ -330,7 +327,7 @@ pub(crate) fn single_off_double(curve: Option<f64>) -> SingleOffDouble {
 /// bowed 400 m north, so X and Y are junctions and X - M - Y is one segment. West, Mid and East placed with the station
 /// tool on the nodes W, M and E (200 m); line L runs West, Mid, East; then Add a track on X - M - Y, so Mid stands on
 /// three tracks with its platforms on its home piece.
-pub(crate) struct NodeStation {
+pub(crate) struct JointStation {
     pub a: TrackApi,
     pub west: u32,
     pub mid: u32,
@@ -343,8 +340,8 @@ pub(crate) struct NodeStation {
     pub my: u32,
 }
 
-pub(crate) fn node_station() -> NodeStation {
-    let mut b = Build::new("node_station");
+pub(crate) fn joint_station() -> JointStation {
+    let mut b = Build::new("joint_station");
     let [w, x, m, y, e] = b.chain_routes([2; 4], Some(400.0));
     let [west, mid, east] = [(w, "West"), (m, "Mid"), (e, "East")].map(|(n, name)| b.node_station(name, n, 200));
     let line = b.line("L", &[west, mid, east]);
@@ -355,7 +352,7 @@ pub(crate) fn node_station() -> NodeStation {
     b.construct_all();
     let a = b.finish(&[line]);
     let (xm, my) = (piece_between(&a, x, m), piece_between(&a, m, y));
-    NodeStation { a, west, mid, east, line, x, y, xm, my }
+    JointStation { a, west, mid, east, line, x, y, xm, my }
 }
 
 /// The live piece from node `m` to node `n`.
@@ -510,6 +507,8 @@ pub(crate) fn straight_on(a: TrackApi, tracks: u8, len: f64, stations: &[(f64, &
 pub(crate) struct Chain {
     pub a: TrackApi,
     pub nodes: [u32; 5],
+    /// The end stations at W and E.
+    pub stations: [u32; 2],
     pub xm: u32,
     pub my: u32,
 }
@@ -522,10 +521,8 @@ pub(crate) fn chain_with_tracks(a: TrackApi, widths: [u8; 4], bypass_y: Option<f
     let mut b = Build::on(a, "chain");
     let nodes = b.chain_routes(widths, bypass_y);
     let [w, x, m, y, e] = nodes;
-    for n in [w, e] {
-        b.node_station("S", n, 200);
-    }
+    let stations = [b.node_station("S", w, 200), b.node_station("S", e, 200)];
     let a = b.finish(&[]);
     let (xm, my) = (piece_between(&a, x, m), piece_between(&a, m, y));
-    Chain { a, nodes, xm, my }
+    Chain { a, nodes, stations, xm, my }
 }

@@ -11,12 +11,12 @@ fn blueprint_beside_shared_track_wakes_no_demand() {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let nodes = a.nodes_info();
     let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
-    assert_eq!(a.add_station(1, n0, 0.0, 0.0, 200, "West".into()), 0, "{}", a.issues());
-    assert_eq!(a.add_station(1, n1, 0.0, 0.0, 200, "East".into()), 0, "{}", a.issues());
+    let s0 = tool_station(&mut a, n0, 200, "West");
+    let s1 = tool_station(&mut a, n1, 200, "East");
     let l4 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l4, &[n0, n1], 8, 6, 4, 30.0, 180.0, 0, 0x00933c, "4".into()), 0);
+    assert_eq!(a.set_line_with_trains(l4, &[s0, s1], 8, 6, 4, 30.0, 180.0, 0, 0x00933c, "4".into()), 0);
     let l5 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l5, &[n0, n1], 8, 6, 4, 30.0, 180.0, 0, 0x00933c, "5".into()), 0);
+    assert_eq!(a.set_line_with_trains(l5, &[s0, s1], 8, 6, 4, 30.0, 180.0, 0, 0x00933c, "5".into()), 0);
     assert_eq!(a.construct_line(l4), 0, "{}", a.issues());
     let times = |a: &TrackApi| [a.stop_times(l4, 0, 0), a.stop_times(l5, 0, 0), a.stop_times(l4, 1, 1)];
     let before = times(&a);
