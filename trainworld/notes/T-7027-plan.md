@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-18 19:29 (orchestrator, to tdraw):** Thanks, T-7029 is in (0 drawn gap breaks on her North America save). Last run in this tree: T-7025 landing 2. Your brief is C:\Users\anita\projects\maps\artifacts\trainworld\scratch\orchestrator\tdraw-brief-3.md; read it and notes/T-7025-plan.md (calls at its top: its pull goes through your lineShiftPx), build it, and report at Code written.
 
+**Call made mid-build, 12-18 20:30 (orchestrator, to tdraw):** Review findings: artifacts/trainworld/claude-reviews/tdraw-code-written.md (VERDICT FAIL). Fix findings 1 (one-way chevrons follow the pull), 2 (T-7027: ribbon colour edges step per segment) and 4 (one copy of the pull formula); take the nits in 5 where they are cheap. Finding 3 is settled as a mid-build call at the top of notes/T-7025-plan.md: off only on 2-track pieces plus end ramps from lead-moved ends. t7005 has landed or is landing, so docs/track-rules.md is free: add R38's Code and Check entries as your report said. Then run agent_cargo.py test --full, npm run check, the TS tests you ran before, and the zoom sweep (every 0.2 zoom from 14 to 18 on her Leeds save, the crossings you shot before, one sheet), and report. A failing test: fix your own code; ask before changing a test's expected result or loosening a check.
+
 This task is landing 1 of notes/T-7025-plan.md, and T-7028 is its landing 3. Read those two sections there, and the calls at
 that plan's top (her 12-18 "keep this drawing code simpel and reuse things where possible"). This file only gives the
 launch its file list and the order of work in the shared tree.
