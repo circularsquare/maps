@@ -1121,6 +1121,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6598 [P2] {L:board} A new ask is checked against her answered ones
   - Context: Her 11-28: 'ideally you should just be able to find the answer'; 12-15: 'no, you've asked me this like 5 times'. The loading card question, answered 11-20, was asked again 12-14. asks.py has no check; fixes so far were written rules.
   - Goal: She is never asked what she already answered: asks.py checks a new ask against answered ones, and old board answers are written into docs
+- T-7150 [P1] {L:board} The board shows every changelog item since 0.5
+  - Context: Her 12-19: 'in twboard i can't seethe all of 0.5 changelog. could we show all like ~500+ entries so i can get a rough sense of what's in this update? since we're maybe merging soon.' Find where the board's changelog view stops short of all of 0.5 and lift it; about 20 minutes.
+  - Goal: Her board's changelog lists every item from v0.5 on (500+), so she can skim what the 0.5 line holds before the merge.
 - T-6387 [P3] {L:checks} Weekly non-default settings check
   - Context: node trainworld/checks/settings-matrix.mjs (T-4426; about 5 minutes, 3 cores, its own Vite; --last says when it last ran). It runs the game under the settings the standing checks never use.
   - Goal: A passing run in notes/settings-check-ledger.jsonl, or a task for each failing scenario.
