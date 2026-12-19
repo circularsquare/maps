@@ -385,6 +385,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7145 [P2] {L:small-fixes} {after:T-7144} Settings sections over two rows fold with an arrow
   - Context: Her 12-19: 'i would like all the settings sections that have more than 2 rows to be collapsible with a dropdown arrow on the top right of the section.' After T-7144, which moves rows between sections.
   - Goal: Every settings section with more than two rows folds and unfolds from an arrow at its top right.
+- T-7153 [P1] {L:small-fixes} A line that isn't running says why in its panel
+  - Context: Her 12-19: 'it just doesn't run and i can't tell why. it doesn't say anywhere on the line panel. it should at least say line broken / reasons.' Today the panel explains only a broken line; a line with no trains, one stop, or not built gets a faded bullet. Lands before T-7152, which makes lines without a route common.
+  - Goal: Any line that isn't running shows one top row in its panel with the reason: broken (and where), not built, one stop, or no trains at this level.
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -744,9 +747,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7146 [P2] {L:map-look} {after:T-7144} One volume slider for every sound; the Sound toggle goes
   - Context: Her 12-19: remove the Sound toggle and 'just let volume slider drop to 0 which should do the same thing', and 'have the volume slider affect all sounds (including the ui click sounds)'. The slider sits in its own section with Volume in bold. After T-7144 (same panel).
   - Goal: Volume at 0 silences every sound, UI clicks included, and there is no separate Sound toggle.
-- T-7147 [P1] {L:map-look} Line 5 at Mestre joins at the station edge
-  - Context: From T-7138's diagnosis (notes/T-7138-diagnosis.md): T-7025's shared_mid_at pulls a station single toward its own piece's centre line, 16 m off, and T-7104 grew it: a visible jog at the station box edge, 16 px on master (scratch/d7138/venice-line224-z15.7-marked.png). Seoul line 6 likely the same. Fix: cap the pull at half the spacing of the double the single meets.
-  - Goal: No visible jog where a station single meets a double; the drawn-gap banner stays quiet at Mestre and Seoul line 6.
+- T-7147 [P1] {L:map-look} Lines drawn on a double's centre line, not its tracks
+  - Context: shared_mid_at and sample_mid take a piece's centre line as the double's middle (T-7025). Mestre: a 16 m jog at a station edge (notes/T-7138-diagnosis.md). Tashkent: doubles at -6/-2 m draw lines on the bottom track only, and a 12 m double draws one stroke between its rails (notes/tashkent-junction-2026-12-19.md). Fix: one middle, the mean of the two rails the line runs on.
+  - Goal: Her Tashkent save draws Line 2 on both tracks at Amir Timur at z15-18 with no Y at the Mirabad junction, Mestre has no jog, and no drawn-gap banner shows.
 - T-7148 [P1] {L:map-look} The drawn gap banner counts only gaps a player sees
   - Context: From T-7138: Line 4 at Mestre (2 px) is noise: a single inside a pair stroke's ink, with no allowance for a pair end. Count a drawn gap only past max(1 px, a quarter line width), give pair ends their allowance, and put banner rows in the diagnostics export. She has raised banners six times since 12-13.
   - Goal: Banners on her saves name only gaps she can see on the map, and her diagnostics download lists them.
@@ -968,6 +971,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7134 [P3] {L:track-rework} A platform on a two-way track serves both directions
   - Context: Her 12-19: 'i think ideally it would do both. how much complexity would that add? if its not easy lets just do whatever is simplest for now'. R17 says such a platform serves both; on a 3-track bundle's two-way middle track the code serves one. Plan first; if not simple, keep today's and reword R17, with her OK.
   - Goal: A single platform on a two-way track serves trains both ways, or R17 says what the game does
+- T-7152 [P1] {L:track-rework} {after:T-7153} An exact stop click always adds the stop
+  - Context: Her 12-19: 'always just add the stop and then say if it breaks stuff. it should never refuse for no route to this platform. it can refuse for one way track wrong way'. The grey arrow is a dry run of a different edit; zoomed-out stops have no platform, so they light both directions and share numbers. notes/exact-stops-add-2026-12-19.md.
+  - Goal: A stop click adds the stop in the direction it names, refused only for wrong-way one-way track; a stop with no platform yet never shares a number.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
