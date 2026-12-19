@@ -1,5 +1,7 @@
 # T-7157 plan: the + adds a track along a picked stretch
 
+**Call made mid-build, 12-19 14:08 (orchestrator, to t7157):** review findings: artifacts/trainworld/claude-reviews/t7157-code.md (FAIL on one case). Orchestrator call on its PLAN CHANGE: a stretch counts only pieces that run through each shared node (the sim's port-side test), so two branches leaving one junction on the same side are not a stretch and get no + (her approved: branching picks show none). Fix pickStretch to use that test, add a test with two same-side branches at a junction (no +, or refused), then run the plan's game run on her Warsaw save (double-click a single, + enabled, adding turns every traced piece from 1 track to 2) and save its screenshot and a result log in artifacts/trainworld/scratch/t7157/. Then full agent_cargo.py test, typecheck, gates, and report.
+
 Rewritten 12-19 against master d187f5667, after her answer: she had double-clicked the single. She approved
 a-2026-12-19-35: a + for any pick that forms one unbranched stretch. Paths are under `trainworld/` unless they say
 otherwise. Nothing was run.
