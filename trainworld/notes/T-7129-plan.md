@@ -3,6 +3,11 @@
 Planner p7129, 12-19, read-only, against master 14c3b2314. Built on notes/T-7129-diagnosis.md (probes in
 `artifacts/trainworld/scratch/d7129/`). Nothing here was run except the diagnosis's figures it quotes.
 
+**Call after the plan check (orchestrator 8, 12-19):** the four fixes in notes/T-7129-check.md section 5 are part of this
+build: clockMain.ts's two moneyState() callers, heldCharges.clear() kept on load and new game, an unmarked entryIn for
+unsettleAfter's local lists, and LEDGER_HOURS in ledgerStore.ts with the first-post drain and takeMoney reading this.money.m.
+This build is the first landing only; the fold into weeks (ledgerFold.ts, MoneyHistory.tsx) is T-7136.
+
 **Differs from the diagnosis:** its fix 2 (folded months and kept days as two lists) is dropped. Once posts carry
 changes keyed by day, a fold is one removed day and one grown month entry per region, wherever they sit in the list,
 so the list's layout no longer matters. Its fixes 1 and 3 stay, as two landings.
