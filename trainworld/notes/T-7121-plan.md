@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-19 13:00 (orchestrator, to t7121):** Your play.mjs serve (pid 14448, 1h24m) and verify_crash.mjs (pid 41548, 1h11m) hold 6 of the 14 cores and other workers are waiting. If you are not using them this minute, stop them now (play.mjs stop; end verify_crash.mjs), and start them again only for a run you need.
 
+**Call made mid-build, 12-19 13:10 (orchestrator, to t7121):** Diagnosis: notes/T-7121-diagnosis.md in your tree (last section). Your last run hung for 1.5 h: await cdp.send('Page.crash') never returns and a crashed Playwright page can't be reloaded; it also left play.mjs's serve on 6173 holding 3 cores. The code is done and sound. Next, in order: (1) node trainworld/checks/agent-tree.mjs rebase t7121 (T-7154 changed clockClient.ts elsewhere; check docs/ui-panels.md merged cleanly). (2) typecheck and gates. (3) ONE game script with every await raced against a timer and a hard setTimeout(process.exit): step 1 as written, printing its JSON; step 2 without awaiting the crash, as the diagnosis's step 3 says (fire Page.crash unawaited, waitForEvent('crash', 15 s), raw CDP Page.reload raced against 20 s); if that rejects or lands on the menu with no record, stop and report (the plan's stop rule). Never crash play.mjs's page; stop any play.mjs serve you start when done. (4) changelog item, notes, report. Ask before changing any expected result, loosening or skipping a check, or changing a rule.
+
 Written 12-19 by d7121 against master c9bfe5890, after notes/T-7121-diagnosis.md. Paths are under `trainworld/app/src/`
 unless they say otherwise. Nothing here was run. One landing. No goal is made less true (GOALS.md names nothing on
 reloads), and the plan does what the task asks.
