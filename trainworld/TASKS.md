@@ -791,6 +791,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7129 [P1] {L:memory} The money history stays cheap however long a game runs
   - Context: Her 12-19 player report (5 game years, laggy). Diagnosis (notes/T-7129-diagnosis.md): only the per-region money ledgers grow with game time; every game hour and edit copies and diffs them whole, and once folding starts each game day re-sends a 3.2 MB patch. About 11% of the clock worker on Asia-sized saves; not that player's lag (a big network on a weak laptop). Needs a plan.
   - Goal: Hourly and edit posts send only the ledger days that changed; no whole-history patch per game day; the year-1 peak is gone
+- T-7136 [P1] {L:memory} {after:T-7129} Old money days fold into weeks right away
+  - Context: Second landing of T-7129's plan (notes/T-7129-plan.md): days older than 120 fold into Monday weeks cut at month starts, then into months past 90 weeks, so a region's ledger stops peaking around game year 1. Same save shape, every Money tab figure identical. About 45-60 min, Astra or Neon.
+  - Goal: No ledger holds more than about 120 single days; the year-1 cost peak is gone on Asia-sized saves
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
