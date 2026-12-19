@@ -169,6 +169,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Other: notes/city-load-scale-2026-12-14.md
 - T-6926 [P3] {L:loading} A loading question can stay unanswered behind an older job
   - Context: From T-6924's planner, T-5698's unfiled edge case: a waiting question about a newer version is parked while any job is pending, so if that job is dropped the question is left behind. Fix: check the pending job is of the version asked. One line.
+- T-7065 [P2] {L:loading} {after:T-6594} {goal:P3} A level change after load refreshes trips in the background
+  - Context: Follow-up 2 of notes/T-6594-plan.md: a level change after the load starts a whole-save refresh (solveDone, localEdits) instead of an idle one. About 20 min, Sonnet.
+  - Goal: Changing a level after the save has loaded doesn't hold the city in view behind a whole-save solve.
+  - Other: notes/T-6594-plan.md
   - Goal: Every waiting demand question gets its answer once its version is solved.
   - Other: notes/T-6924-plan.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
