@@ -975,6 +975,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7155 [P1] {L:track-rework} Removing an exact line's turn stop keeps its runs joined
   - Context: Her Tashkent Line 2 (11:26 save) has no path though every stop pair has track: an x on the turn stop's row removed only the way-out copy, so the way back no longer starts where the way out ends; later adds stay unrouted. notes/exact-stops-add-2026-12-19.md 'Line 2, 11 stops'. Simplest model: store the turn stop once.
   - Goal: After any stop removal on an exact line the way back starts where the way out ends; her Line 2 loads joined or shows broken with that reason.
+- T-7157 [P1] {L:track-rework} A single segment can be made double from its panel
+  - Context: Her 12-19: 'theres no way to make single track double. we forgot to add this. it eneds to have this thing.' Her screenshot (scratch/orchestrator/na-1219/segment-plus-double.png): a double segment's panel shows its two tracks with + buttons; a single's panel has no way to add the second track.
+  - Goal: A single segment's panel has a + that adds a second track beside it, the way a double's panel adds tracks, priced and refused like any track edit.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
