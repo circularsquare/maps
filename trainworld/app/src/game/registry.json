@@ -45590,6 +45590,122 @@
       {
         "name": "Kastamonu merkez",
         "regionName": "Kastamonu merkez region"
+      },
+      {
+        "name": "New Delhi",
+        "regionName": "New Delhi region"
+      },
+      {
+        "name": "Jalandhar",
+        "regionName": "Jalandhar region"
+      },
+      {
+        "name": "Lakhimpur",
+        "regionName": "Lakhimpur region"
+      },
+      {
+        "name": "Bhadohi",
+        "regionName": "Bhadohi region"
+      },
+      {
+        "name": "Palayankottal",
+        "regionName": "Palayankottal region"
+      },
+      {
+        "name": "Kamareddy",
+        "regionName": "Kamareddy region"
+      },
+      {
+        "name": "Dodballapur",
+        "regionName": "Dodballapur region"
+      },
+      {
+        "name": "Salcete",
+        "regionName": "Salcete region"
+      },
+      {
+        "name": "Baikunthpur, Basantpur",
+        "regionName": "Baikunthpur, Basantpur region"
+      },
+      {
+        "name": "Bengaluru",
+        "regionName": "Bengaluru region"
+      },
+      {
+        "name": "Zahirabad",
+        "regionName": "Zahirabad region"
+      },
+      {
+        "name": "Thoothukkudi",
+        "regionName": "Thoothukkudi region"
+      },
+      {
+        "name": "Varanasi",
+        "regionName": "Varanasi region"
+      },
+      {
+        "name": "Hathin",
+        "regionName": "Hathin region"
+      },
+      {
+        "name": "Sohna",
+        "regionName": "Sohna region"
+      },
+      {
+        "name": "Mihinpurwa",
+        "regionName": "Mihinpurwa region"
+      },
+      {
+        "name": "Hoshiarpur-I",
+        "regionName": "Hoshiarpur-I region"
+      },
+      {
+        "name": "Garh Mukteshwar",
+        "regionName": "Garh Mukteshwar region"
+      },
+      {
+        "name": "Sikandrabad",
+        "regionName": "Sikandrabad region"
+      },
+      {
+        "name": "Maharajganj",
+        "regionName": "Maharajganj region"
+      },
+      {
+        "name": "Khurja",
+        "regionName": "Khurja region"
+      },
+      {
+        "name": "Tandur",
+        "regionName": "Tandur region"
+      },
+      {
+        "name": "Gajwel",
+        "regionName": "Gajwel region"
+      },
+      {
+        "name": "Ziradei",
+        "regionName": "Ziradei region"
+      },
+      {
+        "name": "Hyderabad",
+        "regionName": "Hyderabad region"
+      },
+      {
+        "name": "Mahbubnagar",
+        "regionName": "Mahbubnagar region"
+      },
+      {
+        "name": "Nalgonda",
+        "regionName": "Nalgonda region"
+      },
+      {
+        "name": "Miryalaguda",
+        "regionName": "Miryalaguda region"
+      },
+      {
+        "name": "Devarakonda",
+        "regionName": "Devarakonda region"
       }
     ],
     "rule": {
@@ -46047,7 +46163,7 @@
       "zoom": 11.2,
       "utcOffset": 5,
       "market": -1,
-      "localTrips": 72388348.0,
+      "localTrips": 72294506.0,
       "box": [
         72.633,
         18.467,
@@ -61323,7 +61439,7 @@
       ],
       "place": 4574,
       "country": "IN",
-      "localTrips": 22226817.0,
+      "localTrips": 21926363.0,
       "realm": "india"
     },
     {
@@ -61348,7 +61464,7 @@
       ],
       "place": 4576,
       "country": "IN",
-      "localTrips": 20466513.0,
+      "localTrips": 19897234.0,
       "realm": "india"
     },
     {
@@ -61373,7 +61489,7 @@
       ],
       "place": 4577,
       "country": "IN",
-      "localTrips": 18764946.0,
+      "localTrips": 18552617.0,
       "realm": "india"
     },
     {
@@ -61398,7 +61514,7 @@
       ],
       "place": 4578,
       "country": "IN",
-      "localTrips": 13972302.0,
+      "localTrips": 13703513.0,
       "realm": "in-central"
     },
     {
@@ -61423,32 +61539,7 @@
       ],
       "place": 4579,
       "country": "IN",
-      "localTrips": 13103123.0,
-      "realm": "in-central"
-    },
-    {
-      "id": "var",
-      "name": "Varanasi",
-      "origin": {
-        "lon": 83.0126,
-        "lat": 25.3291
-      },
-      "center": [
-        83.0126,
-        25.3291
-      ],
-      "zoom": 11.2,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        82.705,
-        25.021,
-        83.235,
-        25.594
-      ],
-      "place": 4580,
-      "country": "IN",
-      "localTrips": 12297027.0,
+      "localTrips": 12807840.0,
       "realm": "in-central"
     },
     {
@@ -61473,7 +61564,7 @@
       ],
       "place": 4581,
       "country": "IN",
-      "localTrips": 11890942.0,
+      "localTrips": 11582547.0,
       "realm": "in-north"
     },
     {
@@ -61498,58 +61589,8 @@
       ],
       "place": 4582,
       "country": "IN",
-      "localTrips": 10224162.0,
+      "localTrips": 9955520.0,
       "realm": "in-central"
-    },
-    {
-      "id": "ben",
-      "name": "Bengaluru",
-      "origin": {
-        "lon": 77.5439,
-        "lat": 12.9788
-      },
-      "center": [
-        77.59008,
-        12.97679
-      ],
-      "zoom": 11.2,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        77.164,
-        12.559,
-        77.977,
-        13.349
-      ],
-      "place": 4583,
-      "country": "IN",
-      "localTrips": 39922635.0,
-      "realm": "in-south"
-    },
-    {
-      "id": "hyd",
-      "name": "Hyderabad",
-      "origin": {
-        "lon": 78.5254,
-        "lat": 17.3653
-      },
-      "center": [
-        78.47406,
-        17.36059
-      ],
-      "zoom": 11.2,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        78.016,
-        17.06,
-        78.883,
-        17.836
-      ],
-      "place": 4585,
-      "country": "IN",
-      "localTrips": 27964765.0,
-      "realm": "in-south"
     },
     {
       "id": "koc",
@@ -61573,7 +61614,7 @@
       ],
       "place": 4586,
       "country": "IN",
-      "localTrips": 16587423.0,
+      "localTrips": 15237098.0,
       "realm": "in-south"
     },
     {
@@ -61598,7 +61639,7 @@
       ],
       "place": 4588,
       "country": "IN",
-      "localTrips": 9921059.0,
+      "localTrips": 8937840.0,
       "realm": "in-south"
     },
     {
@@ -61623,7 +61664,7 @@
       ],
       "place": 4590,
       "country": "IN",
-      "localTrips": 9936807.0,
+      "localTrips": 9613899.0,
       "realm": "india"
     },
     {
@@ -61648,7 +61689,7 @@
       ],
       "place": 4593,
       "country": "IN",
-      "localTrips": 7609407.0,
+      "localTrips": 6862514.0,
       "realm": "in-east"
     },
     {
@@ -61673,7 +61714,7 @@
       ],
       "place": 4594,
       "country": "IN",
-      "localTrips": 7026401.0,
+      "localTrips": 6857790.0,
       "realm": "in-central"
     },
     {
@@ -61698,7 +61739,7 @@
       ],
       "place": 4595,
       "country": "IN",
-      "localTrips": 8293588.0,
+      "localTrips": 7726814.0,
       "realm": "in-south"
     },
     {
@@ -61723,7 +61764,7 @@
       ],
       "place": 4596,
       "country": "IN",
-      "localTrips": 7201127.0,
+      "localTrips": 6986498.0,
       "realm": "in-central"
     },
     {
@@ -61748,7 +61789,7 @@
       ],
       "place": 4598,
       "country": "IN",
-      "localTrips": 6355548.0,
+      "localTrips": 6233458.0,
       "realm": "in-central"
     },
     {
@@ -61773,7 +61814,7 @@
       ],
       "place": 4599,
       "country": "IN",
-      "localTrips": 6386925.0,
+      "localTrips": 6076504.0,
       "realm": "in-east"
     },
     {
@@ -61798,7 +61839,7 @@
       ],
       "place": 4600,
       "country": "IN",
-      "localTrips": 6639447.0,
+      "localTrips": 6421685.0,
       "realm": "in-north"
     },
     {
@@ -61823,7 +61864,7 @@
       ],
       "place": 4601,
       "country": "IN",
-      "localTrips": 6204783.0,
+      "localTrips": 6132565.0,
       "realm": "india"
     },
     {
@@ -61848,7 +61889,7 @@
       ],
       "place": 4602,
       "country": "IN",
-      "localTrips": 6656152.0,
+      "localTrips": 6442554.0,
       "realm": "in-south"
     },
     {
@@ -61873,7 +61914,7 @@
       ],
       "place": 4603,
       "country": "IN",
-      "localTrips": 5650122.0,
+      "localTrips": 5522993.0,
       "realm": "india"
     },
     {
@@ -61898,7 +61939,7 @@
       ],
       "place": 4604,
       "country": "IN",
-      "localTrips": 5400126.0,
+      "localTrips": 5298462.0,
       "realm": "in-central"
     },
     {
@@ -61923,7 +61964,7 @@
       ],
       "place": 4605,
       "country": "IN",
-      "localTrips": 6222320.0,
+      "localTrips": 6022715.0,
       "realm": "in-east"
     },
     {
@@ -61948,7 +61989,7 @@
       ],
       "place": 4606,
       "country": "IN",
-      "localTrips": 6197240.0,
+      "localTrips": 5895553.0,
       "realm": "in-south"
     },
     {
@@ -61973,7 +62014,7 @@
       ],
       "place": 4607,
       "country": "IN",
-      "localTrips": 5119623.0,
+      "localTrips": 4993137.0,
       "realm": "in-central"
     },
     {
@@ -61998,7 +62039,7 @@
       ],
       "place": 4608,
       "country": "IN",
-      "localTrips": 5257752.0,
+      "localTrips": 5067191.0,
       "realm": "in-east"
     },
     {
@@ -62023,7 +62064,7 @@
       ],
       "place": 4609,
       "country": "IN",
-      "localTrips": 5279361.0,
+      "localTrips": 5087496.0,
       "realm": "in-central"
     },
     {
@@ -62048,7 +62089,7 @@
       ],
       "place": 4612,
       "country": "IN",
-      "localTrips": 4922972.0,
+      "localTrips": 4806135.0,
       "realm": "india"
     },
     {
@@ -62073,7 +62114,7 @@
       ],
       "place": 4614,
       "country": "IN",
-      "localTrips": 4823301.0,
+      "localTrips": 4590132.0,
       "realm": "in-south"
     },
     {
@@ -62098,7 +62139,7 @@
       ],
       "place": 4615,
       "country": "IN",
-      "localTrips": 4383284.0,
+      "localTrips": 4275633.0,
       "realm": "in-central"
     },
     {
@@ -62123,7 +62164,7 @@
       ],
       "place": 4616,
       "country": "IN",
-      "localTrips": 4092214.0,
+      "localTrips": 4031247.0,
       "realm": "in-central"
     },
     {
@@ -62148,7 +62189,7 @@
       ],
       "place": 4617,
       "country": "IN",
-      "localTrips": 4913680.0,
+      "localTrips": 4784286.0,
       "realm": "india"
     },
     {
@@ -62173,7 +62214,7 @@
       ],
       "place": 4618,
       "country": "IN",
-      "localTrips": 4113940.0,
+      "localTrips": 4043657.0,
       "realm": "in-central"
     },
     {
@@ -62198,7 +62239,7 @@
       ],
       "place": 4620,
       "country": "IN",
-      "localTrips": 4105881.0,
+      "localTrips": 3940488.0,
       "realm": "in-northeast"
     },
     {
@@ -62223,7 +62264,7 @@
       ],
       "place": 4621,
       "country": "IN",
-      "localTrips": 4205415.0,
+      "localTrips": 4139864.0,
       "realm": "in-central"
     },
     {
@@ -62248,7 +62289,7 @@
       ],
       "place": 4625,
       "country": "IN",
-      "localTrips": 8312881.0,
+      "localTrips": 7931152.0,
       "realm": "in-north"
     },
     {
@@ -62273,7 +62314,7 @@
       ],
       "place": 4626,
       "country": "IN",
-      "localTrips": 7796394.0,
+      "localTrips": 7669505.0,
       "realm": "in-central"
     },
     {
@@ -62298,7 +62339,7 @@
       ],
       "place": 4627,
       "country": "IN",
-      "localTrips": 4405383.0,
+      "localTrips": 4143053.0,
       "realm": "in-south"
     },
     {
@@ -62323,7 +62364,7 @@
       ],
       "place": 4628,
       "country": "IN",
-      "localTrips": 3978271.0,
+      "localTrips": 3787753.0,
       "realm": "in-north"
     },
     {
@@ -62348,7 +62389,7 @@
       ],
       "place": 4629,
       "country": "IN",
-      "localTrips": 3945073.0,
+      "localTrips": 3810667.0,
       "realm": "in-south"
     },
     {
@@ -62373,7 +62414,7 @@
       ],
       "place": 4630,
       "country": "IN",
-      "localTrips": 3639657.0,
+      "localTrips": 3534013.0,
       "realm": "in-south"
     },
     {
@@ -62398,7 +62439,7 @@
       ],
       "place": 4631,
       "country": "IN",
-      "localTrips": 4892868.0,
+      "localTrips": 4711856.0,
       "realm": "in-south"
     },
     {
@@ -62423,7 +62464,7 @@
       ],
       "place": 4632,
       "country": "IN",
-      "localTrips": 3698272.0,
+      "localTrips": 3546135.0,
       "realm": "in-north"
     },
     {
@@ -62448,7 +62489,7 @@
       ],
       "place": 4633,
       "country": "IN",
-      "localTrips": 3663894.0,
+      "localTrips": 3555591.0,
       "realm": "in-north"
     },
     {
@@ -62473,7 +62514,7 @@
       ],
       "place": 4634,
       "country": "IN",
-      "localTrips": 3589484.0,
+      "localTrips": 3453075.0,
       "realm": "in-north"
     },
     {
@@ -62498,7 +62539,7 @@
       ],
       "place": 4635,
       "country": "IN",
-      "localTrips": 3239098.0,
+      "localTrips": 3129448.0,
       "realm": "in-south"
     },
     {
@@ -62523,7 +62564,7 @@
       ],
       "place": 4637,
       "country": "IN",
-      "localTrips": 3143017.0,
+      "localTrips": 3105583.0,
       "realm": "in-central"
     },
     {
@@ -62548,7 +62589,7 @@
       ],
       "place": 4638,
       "country": "IN",
-      "localTrips": 3137321.0,
+      "localTrips": 3073176.0,
       "realm": "india"
     },
     {
@@ -62573,7 +62614,7 @@
       ],
       "place": 4640,
       "country": "IN",
-      "localTrips": 3021358.0,
+      "localTrips": 2980788.0,
       "realm": "in-east"
     },
     {
@@ -62599,34 +62640,8 @@
       ],
       "place": 4645,
       "country": "IN",
-      "localTrips": 6517276.0,
+      "localTrips": 5519244.0,
       "realm": "in-east"
-    },
-    {
-      "id": "hth",
-      "name": "Hathin",
-      "kind": "zone",
-      "origin": {
-        "lon": 77.1923,
-        "lat": 27.9799
-      },
-      "center": [
-        77.1923,
-        27.9799
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        76.868,
-        27.632,
-        77.767,
-        28.337
-      ],
-      "place": 4646,
-      "country": "IN",
-      "localTrips": 5832511.0,
-      "realm": "in-north"
     },
     {
       "id": "khg",
@@ -62651,7 +62666,7 @@
       ],
       "place": 4647,
       "country": "IN",
-      "localTrips": 6693276.0,
+      "localTrips": 5984653.0,
       "realm": "in-east"
     },
     {
@@ -62677,7 +62692,7 @@
       ],
       "place": 4648,
       "country": "IN",
-      "localTrips": 5302585.0,
+      "localTrips": 4725730.0,
       "realm": "in-south"
     },
     {
@@ -62703,7 +62718,7 @@
       ],
       "place": 4649,
       "country": "IN",
-      "localTrips": 5358234.0,
+      "localTrips": 4702903.0,
       "realm": "in-northeast"
     },
     {
@@ -62729,7 +62744,7 @@
       ],
       "place": 4650,
       "country": "IN",
-      "localTrips": 5683110.0,
+      "localTrips": 4970631.0,
       "realm": "in-northeast"
     },
     {
@@ -62755,7 +62770,7 @@
       ],
       "place": 4651,
       "country": "IN",
-      "localTrips": 6128987.0,
+      "localTrips": 5499147.0,
       "realm": "in-south"
     },
     {
@@ -62781,7 +62796,7 @@
       ],
       "place": 4652,
       "country": "IN",
-      "localTrips": 5287211.0,
+      "localTrips": 4636078.0,
       "realm": "in-central"
     },
     {
@@ -62807,7 +62822,7 @@
       ],
       "place": 4653,
       "country": "IN",
-      "localTrips": 5201803.0,
+      "localTrips": 4860968.0,
       "realm": "in-central"
     },
     {
@@ -62833,7 +62848,7 @@
       ],
       "place": 4654,
       "country": "IN",
-      "localTrips": 4955101.0,
+      "localTrips": 4389058.0,
       "realm": "in-central"
     },
     {
@@ -62859,7 +62874,7 @@
       ],
       "place": 4655,
       "country": "IN",
-      "localTrips": 5709870.0,
+      "localTrips": 5009527.0,
       "realm": "in-north"
     },
     {
@@ -62885,7 +62900,7 @@
       ],
       "place": 4656,
       "country": "IN",
-      "localTrips": 5585444.0,
+      "localTrips": 4861118.0,
       "realm": "in-central"
     },
     {
@@ -62911,7 +62926,7 @@
       ],
       "place": 4657,
       "country": "IN",
-      "localTrips": 5891716.0,
+      "localTrips": 5096961.0,
       "realm": "in-east"
     },
     {
@@ -62937,7 +62952,7 @@
       ],
       "place": 4658,
       "country": "IN",
-      "localTrips": 5642001.0,
+      "localTrips": 4993923.0,
       "realm": "in-south"
     },
     {
@@ -62963,7 +62978,7 @@
       ],
       "place": 4659,
       "country": "IN",
-      "localTrips": 5632897.0,
+      "localTrips": 4906477.0,
       "realm": "in-north"
     },
     {
@@ -62989,7 +63004,7 @@
       ],
       "place": 4660,
       "country": "IN",
-      "localTrips": 5137411.0,
+      "localTrips": 4425135.0,
       "realm": "in-central"
     },
     {
@@ -63015,7 +63030,7 @@
       ],
       "place": 4661,
       "country": "IN",
-      "localTrips": 5559347.0,
+      "localTrips": 4866687.0,
       "realm": "india"
     },
     {
@@ -63041,7 +63056,7 @@
       ],
       "place": 4662,
       "country": "IN",
-      "localTrips": 5452739.0,
+      "localTrips": 4855680.0,
       "realm": "india"
     },
     {
@@ -63067,7 +63082,7 @@
       ],
       "place": 4663,
       "country": "IN",
-      "localTrips": 5534089.0,
+      "localTrips": 4832751.0,
       "realm": "in-east"
     },
     {
@@ -63093,7 +63108,7 @@
       ],
       "place": 4664,
       "country": "IN",
-      "localTrips": 5450697.0,
+      "localTrips": 4843893.0,
       "realm": "india"
     },
     {
@@ -63119,7 +63134,7 @@
       ],
       "place": 4665,
       "country": "IN",
-      "localTrips": 5840595.0,
+      "localTrips": 4999405.0,
       "realm": "in-east"
     },
     {
@@ -63145,7 +63160,7 @@
       ],
       "place": 4666,
       "country": "IN",
-      "localTrips": 5945205.0,
+      "localTrips": 5276139.0,
       "realm": "in-south"
     },
     {
@@ -63171,7 +63186,7 @@
       ],
       "place": 4667,
       "country": "IN",
-      "localTrips": 5229240.0,
+      "localTrips": 4466954.0,
       "realm": "in-north"
     },
     {
@@ -63197,7 +63212,7 @@
       ],
       "place": 4668,
       "country": "IN",
-      "localTrips": 5020224.0,
+      "localTrips": 4541606.0,
       "realm": "in-east"
     },
     {
@@ -63223,7 +63238,7 @@
       ],
       "place": 4669,
       "country": "IN",
-      "localTrips": 5325476.0,
+      "localTrips": 4594021.0,
       "realm": "in-east"
     },
     {
@@ -63249,7 +63264,7 @@
       ],
       "place": 4670,
       "country": "IN",
-      "localTrips": 5545529.0,
+      "localTrips": 4767711.0,
       "realm": "in-east"
     },
     {
@@ -63275,7 +63290,7 @@
       ],
       "place": 4671,
       "country": "IN",
-      "localTrips": 4912186.0,
+      "localTrips": 4229842.0,
       "realm": "in-north"
     },
     {
@@ -63301,7 +63316,7 @@
       ],
       "place": 4672,
       "country": "IN",
-      "localTrips": 5704963.0,
+      "localTrips": 5177618.0,
       "realm": "in-central"
     },
     {
@@ -63327,34 +63342,8 @@
       ],
       "place": 4673,
       "country": "IN",
-      "localTrips": 4837680.0,
+      "localTrips": 4256931.0,
       "realm": "in-east"
-    },
-    {
-      "id": "mhb",
-      "name": "Mahbubnagar",
-      "kind": "zone",
-      "origin": {
-        "lon": 78.0064,
-        "lat": 16.7482
-      },
-      "center": [
-        78.0064,
-        16.7482
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        77.217,
-        16.321,
-        78.687,
-        17.278
-      ],
-      "place": 4674,
-      "country": "IN",
-      "localTrips": 5198636.0,
-      "realm": "in-south"
     },
     {
       "id": "raf",
@@ -63379,7 +63368,7 @@
       ],
       "place": 4675,
       "country": "IN",
-      "localTrips": 4991337.0,
+      "localTrips": 4388784.0,
       "realm": "in-east"
     },
     {
@@ -63405,7 +63394,7 @@
       ],
       "place": 4676,
       "country": "IN",
-      "localTrips": 5339469.0,
+      "localTrips": 4839710.0,
       "realm": "in-south"
     },
     {
@@ -63431,7 +63420,7 @@
       ],
       "place": 4677,
       "country": "IN",
-      "localTrips": 5577952.0,
+      "localTrips": 4798282.0,
       "realm": "in-northeast"
     },
     {
@@ -63457,7 +63446,7 @@
       ],
       "place": 4678,
       "country": "IN",
-      "localTrips": 5747809.0,
+      "localTrips": 4860547.0,
       "realm": "in-north"
     },
     {
@@ -63483,7 +63472,7 @@
       ],
       "place": 4679,
       "country": "IN",
-      "localTrips": 5445235.0,
+      "localTrips": 4813051.0,
       "realm": "in-central"
     },
     {
@@ -63509,7 +63498,7 @@
       ],
       "place": 4680,
       "country": "IN",
-      "localTrips": 5513240.0,
+      "localTrips": 4840959.0,
       "realm": "in-south"
     },
     {
@@ -63535,7 +63524,7 @@
       ],
       "place": 4681,
       "country": "IN",
-      "localTrips": 5258008.0,
+      "localTrips": 4661111.0,
       "realm": "in-south"
     },
     {
@@ -63561,7 +63550,7 @@
       ],
       "place": 4682,
       "country": "IN",
-      "localTrips": 5173988.0,
+      "localTrips": 4516584.0,
       "realm": "in-central"
     },
     {
@@ -63587,7 +63576,7 @@
       ],
       "place": 4683,
       "country": "IN",
-      "localTrips": 4993849.0,
+      "localTrips": 4321574.0,
       "realm": "in-east"
     },
     {
@@ -63613,7 +63602,7 @@
       ],
       "place": 4684,
       "country": "IN",
-      "localTrips": 4845609.0,
+      "localTrips": 4361577.0,
       "realm": "in-central"
     },
     {
@@ -63639,7 +63628,7 @@
       ],
       "place": 4685,
       "country": "IN",
-      "localTrips": 4988874.0,
+      "localTrips": 4568951.0,
       "realm": "in-east"
     },
     {
@@ -63665,7 +63654,7 @@
       ],
       "place": 4686,
       "country": "IN",
-      "localTrips": 5186995.0,
+      "localTrips": 4612847.0,
       "realm": "in-east"
     },
     {
@@ -63691,7 +63680,7 @@
       ],
       "place": 4687,
       "country": "IN",
-      "localTrips": 5019090.0,
+      "localTrips": 4371593.0,
       "realm": "in-central"
     },
     {
@@ -63717,7 +63706,7 @@
       ],
       "place": 4688,
       "country": "IN",
-      "localTrips": 5633712.0,
+      "localTrips": 5210243.0,
       "realm": "in-east"
     },
     {
@@ -63743,7 +63732,7 @@
       ],
       "place": 4689,
       "country": "IN",
-      "localTrips": 5498318.0,
+      "localTrips": 5008054.0,
       "realm": "in-south"
     },
     {
@@ -63769,7 +63758,7 @@
       ],
       "place": 4690,
       "country": "IN",
-      "localTrips": 4845556.0,
+      "localTrips": 4131850.0,
       "realm": "in-central"
     },
     {
@@ -63795,7 +63784,7 @@
       ],
       "place": 4691,
       "country": "IN",
-      "localTrips": 4947044.0,
+      "localTrips": 4344765.0,
       "realm": "in-south"
     },
     {
@@ -63821,7 +63810,7 @@
       ],
       "place": 4692,
       "country": "IN",
-      "localTrips": 5331250.0,
+      "localTrips": 4816632.0,
       "realm": "in-central"
     },
     {
@@ -63847,7 +63836,7 @@
       ],
       "place": 4693,
       "country": "IN",
-      "localTrips": 5155983.0,
+      "localTrips": 4406495.0,
       "realm": "in-north"
     },
     {
@@ -63873,7 +63862,7 @@
       ],
       "place": 4695,
       "country": "IN",
-      "localTrips": 4663111.0,
+      "localTrips": 4199172.0,
       "realm": "in-east"
     },
     {
@@ -63899,7 +63888,7 @@
       ],
       "place": 4696,
       "country": "IN",
-      "localTrips": 4893395.0,
+      "localTrips": 4347350.0,
       "realm": "in-east"
     },
     {
@@ -63925,7 +63914,7 @@
       ],
       "place": 4697,
       "country": "IN",
-      "localTrips": 5157093.0,
+      "localTrips": 4616381.0,
       "realm": "india"
     },
     {
@@ -63951,7 +63940,7 @@
       ],
       "place": 4698,
       "country": "IN",
-      "localTrips": 4720426.0,
+      "localTrips": 4178191.0,
       "realm": "in-central"
     },
     {
@@ -63976,7 +63965,7 @@
       ],
       "place": 4699,
       "country": "IN",
-      "localTrips": 3271001.0,
+      "localTrips": 3192388.0,
       "realm": "in-central"
     },
     {
@@ -64002,7 +63991,7 @@
       ],
       "place": 4700,
       "country": "IN",
-      "localTrips": 5080863.0,
+      "localTrips": 4373806.0,
       "realm": "in-east"
     },
     {
@@ -64028,7 +64017,7 @@
       ],
       "place": 4701,
       "country": "IN",
-      "localTrips": 5106662.0,
+      "localTrips": 4556030.0,
       "realm": "in-north"
     },
     {
@@ -64054,7 +64043,7 @@
       ],
       "place": 4702,
       "country": "IN",
-      "localTrips": 5596693.0,
+      "localTrips": 4970522.0,
       "realm": "in-south"
     },
     {
@@ -64080,7 +64069,7 @@
       ],
       "place": 4703,
       "country": "IN",
-      "localTrips": 4906966.0,
+      "localTrips": 4260194.0,
       "realm": "in-south"
     },
     {
@@ -64106,7 +64095,7 @@
       ],
       "place": 4704,
       "country": "IN",
-      "localTrips": 5221350.0,
+      "localTrips": 4456341.0,
       "realm": "in-east"
     },
     {
@@ -64132,7 +64121,7 @@
       ],
       "place": 4705,
       "country": "IN",
-      "localTrips": 5139392.0,
+      "localTrips": 4602957.0,
       "realm": "in-south"
     },
     {
@@ -64158,7 +64147,7 @@
       ],
       "place": 4706,
       "country": "IN",
-      "localTrips": 4762106.0,
+      "localTrips": 4334432.0,
       "realm": "in-central"
     },
     {
@@ -64184,7 +64173,7 @@
       ],
       "place": 4707,
       "country": "IN",
-      "localTrips": 5731303.0,
+      "localTrips": 5103729.0,
       "realm": "in-south"
     },
     {
@@ -64210,7 +64199,7 @@
       ],
       "place": 4708,
       "country": "IN",
-      "localTrips": 5118829.0,
+      "localTrips": 4360763.0,
       "realm": "in-east"
     },
     {
@@ -64236,7 +64225,7 @@
       ],
       "place": 4709,
       "country": "IN",
-      "localTrips": 5750583.0,
+      "localTrips": 5287619.0,
       "realm": "in-central"
     },
     {
@@ -64262,7 +64251,7 @@
       ],
       "place": 4710,
       "country": "IN",
-      "localTrips": 4496633.0,
+      "localTrips": 4041284.0,
       "realm": "in-east"
     },
     {
@@ -64288,7 +64277,7 @@
       ],
       "place": 4711,
       "country": "IN",
-      "localTrips": 4979781.0,
+      "localTrips": 4245768.0,
       "realm": "in-north"
     },
     {
@@ -64314,7 +64303,7 @@
       ],
       "place": 4712,
       "country": "IN",
-      "localTrips": 4941916.0,
+      "localTrips": 4544170.0,
       "realm": "in-east"
     },
     {
@@ -64340,7 +64329,7 @@
       ],
       "place": 4713,
       "country": "IN",
-      "localTrips": 5428332.0,
+      "localTrips": 4705704.0,
       "realm": "india"
     },
     {
@@ -64366,7 +64355,7 @@
       ],
       "place": 4714,
       "country": "IN",
-      "localTrips": 5475838.0,
+      "localTrips": 4782702.0,
       "realm": "in-east"
     },
     {
@@ -64392,7 +64381,7 @@
       ],
       "place": 4715,
       "country": "IN",
-      "localTrips": 5047458.0,
+      "localTrips": 4491029.0,
       "realm": "in-central"
     },
     {
@@ -64418,7 +64407,7 @@
       ],
       "place": 4716,
       "country": "IN",
-      "localTrips": 4751267.0,
+      "localTrips": 4108888.0,
       "realm": "in-north"
     },
     {
@@ -64444,7 +64433,7 @@
       ],
       "place": 4717,
       "country": "IN",
-      "localTrips": 4796825.0,
+      "localTrips": 4181978.0,
       "realm": "in-south"
     },
     {
@@ -64470,7 +64459,7 @@
       ],
       "place": 4718,
       "country": "IN",
-      "localTrips": 4882206.0,
+      "localTrips": 4392464.0,
       "realm": "in-central"
     },
     {
@@ -64496,7 +64485,7 @@
       ],
       "place": 4719,
       "country": "IN",
-      "localTrips": 5073392.0,
+      "localTrips": 4531909.0,
       "realm": "india"
     },
     {
@@ -64522,7 +64511,7 @@
       ],
       "place": 4720,
       "country": "IN",
-      "localTrips": 4991270.0,
+      "localTrips": 4378427.0,
       "realm": "in-central"
     },
     {
@@ -64548,7 +64537,7 @@
       ],
       "place": 4721,
       "country": "IN",
-      "localTrips": 5007311.0,
+      "localTrips": 4498716.0,
       "realm": "in-south"
     },
     {
@@ -64574,7 +64563,7 @@
       ],
       "place": 4722,
       "country": "IN",
-      "localTrips": 5230367.0,
+      "localTrips": 4724987.0,
       "realm": "india"
     },
     {
@@ -64600,34 +64589,8 @@
       ],
       "place": 4723,
       "country": "IN",
-      "localTrips": 4826903.0,
+      "localTrips": 4212337.0,
       "realm": "in-central"
-    },
-    {
-      "id": "sxx",
-      "name": "Sohna",
-      "kind": "zone",
-      "origin": {
-        "lon": 77.0725,
-        "lat": 28.2429
-      },
-      "center": [
-        77.0725,
-        28.2429
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        76.151,
-        27.945,
-        77.263,
-        28.656
-      ],
-      "place": 4724,
-      "country": "IN",
-      "localTrips": 4175034.0,
-      "realm": "in-north"
     },
     {
       "id": "bii",
@@ -64652,7 +64615,7 @@
       ],
       "place": 4725,
       "country": "IN",
-      "localTrips": 4834631.0,
+      "localTrips": 4450718.0,
       "realm": "in-east"
     },
     {
@@ -64678,7 +64641,7 @@
       ],
       "place": 4726,
       "country": "IN",
-      "localTrips": 4992169.0,
+      "localTrips": 4329104.0,
       "realm": "in-south"
     },
     {
@@ -64704,7 +64667,7 @@
       ],
       "place": 4727,
       "country": "IN",
-      "localTrips": 5138264.0,
+      "localTrips": 4600896.0,
       "realm": "in-east"
     },
     {
@@ -64730,7 +64693,7 @@
       ],
       "place": 4728,
       "country": "IN",
-      "localTrips": 5137334.0,
+      "localTrips": 4333235.0,
       "realm": "in-east"
     },
     {
@@ -64756,7 +64719,7 @@
       ],
       "place": 4729,
       "country": "IN",
-      "localTrips": 5152390.0,
+      "localTrips": 4633162.0,
       "realm": "india"
     },
     {
@@ -64782,7 +64745,7 @@
       ],
       "place": 4730,
       "country": "IN",
-      "localTrips": 4896810.0,
+      "localTrips": 4368145.0,
       "realm": "in-east"
     },
     {
@@ -64808,7 +64771,7 @@
       ],
       "place": 4732,
       "country": "IN",
-      "localTrips": 5217270.0,
+      "localTrips": 4563818.0,
       "realm": "india"
     },
     {
@@ -64834,7 +64797,7 @@
       ],
       "place": 4733,
       "country": "IN",
-      "localTrips": 5204575.0,
+      "localTrips": 4806704.0,
       "realm": "in-south"
     },
     {
@@ -64860,7 +64823,7 @@
       ],
       "place": 4734,
       "country": "IN",
-      "localTrips": 4159589.0,
+      "localTrips": 3638793.0,
       "realm": "in-east"
     },
     {
@@ -64886,7 +64849,7 @@
       ],
       "place": 4735,
       "country": "IN",
-      "localTrips": 4762809.0,
+      "localTrips": 4115816.0,
       "realm": "in-central"
     },
     {
@@ -64912,7 +64875,7 @@
       ],
       "place": 4736,
       "country": "IN",
-      "localTrips": 5176185.0,
+      "localTrips": 4549967.0,
       "realm": "in-east"
     },
     {
@@ -64938,7 +64901,7 @@
       ],
       "place": 4737,
       "country": "IN",
-      "localTrips": 4792473.0,
+      "localTrips": 4457583.0,
       "realm": "in-south"
     },
     {
@@ -64964,7 +64927,7 @@
       ],
       "place": 4738,
       "country": "IN",
-      "localTrips": 4310288.0,
+      "localTrips": 3871280.0,
       "realm": "in-central"
     },
     {
@@ -64990,7 +64953,7 @@
       ],
       "place": 4739,
       "country": "IN",
-      "localTrips": 4575681.0,
+      "localTrips": 3934453.0,
       "realm": "in-north"
     },
     {
@@ -65016,7 +64979,7 @@
       ],
       "place": 4740,
       "country": "IN",
-      "localTrips": 4644989.0,
+      "localTrips": 4037602.0,
       "realm": "in-north"
     },
     {
@@ -65042,7 +65005,7 @@
       ],
       "place": 4741,
       "country": "IN",
-      "localTrips": 4036966.0,
+      "localTrips": 3622707.0,
       "realm": "in-north"
     },
     {
@@ -65068,7 +65031,7 @@
       ],
       "place": 4742,
       "country": "IN",
-      "localTrips": 4839984.0,
+      "localTrips": 4505262.0,
       "realm": "in-north"
     },
     {
@@ -65094,7 +65057,7 @@
       ],
       "place": 4743,
       "country": "IN",
-      "localTrips": 4519878.0,
+      "localTrips": 3876675.0,
       "realm": "in-central"
     },
     {
@@ -65120,7 +65083,7 @@
       ],
       "place": 4744,
       "country": "IN",
-      "localTrips": 4500542.0,
+      "localTrips": 3789528.0,
       "realm": "in-central"
     },
     {
@@ -65146,7 +65109,7 @@
       ],
       "place": 4745,
       "country": "IN",
-      "localTrips": 4554179.0,
+      "localTrips": 4043214.0,
       "realm": "in-north"
     },
     {
@@ -65172,7 +65135,7 @@
       ],
       "place": 4746,
       "country": "IN",
-      "localTrips": 4561367.0,
+      "localTrips": 4048041.0,
       "realm": "in-central"
     },
     {
@@ -65198,7 +65161,7 @@
       ],
       "place": 4747,
       "country": "IN",
-      "localTrips": 4353291.0,
+      "localTrips": 3716363.0,
       "realm": "in-central"
     },
     {
@@ -65224,7 +65187,7 @@
       ],
       "place": 4748,
       "country": "IN",
-      "localTrips": 4939742.0,
+      "localTrips": 4304299.0,
       "realm": "in-central"
     },
     {
@@ -65250,7 +65213,7 @@
       ],
       "place": 4749,
       "country": "IN",
-      "localTrips": 5190668.0,
+      "localTrips": 4738686.0,
       "realm": "in-central"
     },
     {
@@ -65276,7 +65239,7 @@
       ],
       "place": 4751,
       "country": "IN",
-      "localTrips": 4477161.0,
+      "localTrips": 3940233.0,
       "realm": "in-central"
     },
     {
@@ -65302,7 +65265,7 @@
       ],
       "place": 4752,
       "country": "IN",
-      "localTrips": 5056887.0,
+      "localTrips": 4620440.0,
       "realm": "india"
     },
     {
@@ -65328,7 +65291,7 @@
       ],
       "place": 4753,
       "country": "IN",
-      "localTrips": 4727727.0,
+      "localTrips": 4138261.0,
       "realm": "india"
     },
     {
@@ -65354,7 +65317,7 @@
       ],
       "place": 4754,
       "country": "IN",
-      "localTrips": 4330965.0,
+      "localTrips": 3910528.0,
       "realm": "in-north"
     },
     {
@@ -65380,7 +65343,7 @@
       ],
       "place": 4755,
       "country": "IN",
-      "localTrips": 4304368.0,
+      "localTrips": 3652114.0,
       "realm": "in-central"
     },
     {
@@ -65406,7 +65369,7 @@
       ],
       "place": 4756,
       "country": "IN",
-      "localTrips": 4112158.0,
+      "localTrips": 3553895.0,
       "realm": "in-east"
     },
     {
@@ -65432,7 +65395,7 @@
       ],
       "place": 4757,
       "country": "IN",
-      "localTrips": 5164149.0,
+      "localTrips": 4630686.0,
       "realm": "india"
     },
     {
@@ -65458,7 +65421,7 @@
       ],
       "place": 4758,
       "country": "IN",
-      "localTrips": 4659866.0,
+      "localTrips": 4070533.0,
       "realm": "in-east"
     },
     {
@@ -65484,7 +65447,7 @@
       ],
       "place": 4759,
       "country": "IN",
-      "localTrips": 5181480.0,
+      "localTrips": 4678722.0,
       "realm": "in-east"
     },
     {
@@ -65510,7 +65473,7 @@
       ],
       "place": 4760,
       "country": "IN",
-      "localTrips": 4802629.0,
+      "localTrips": 4277806.0,
       "realm": "in-central"
     },
     {
@@ -65536,7 +65499,7 @@
       ],
       "place": 4761,
       "country": "IN",
-      "localTrips": 4685941.0,
+      "localTrips": 4192951.0,
       "realm": "in-south"
     },
     {
@@ -65562,34 +65525,8 @@
       ],
       "place": 4762,
       "country": "IN",
-      "localTrips": 5022400.0,
+      "localTrips": 4330751.0,
       "realm": "in-north"
-    },
-    {
-      "id": "lkh",
-      "name": "Lakhimpur",
-      "kind": "zone",
-      "origin": {
-        "lon": 80.7796,
-        "lat": 27.9545
-      },
-      "center": [
-        80.7796,
-        27.9545
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        80.317,
-        27.657,
-        81.327,
-        28.238
-      ],
-      "place": 4763,
-      "country": "IN",
-      "localTrips": 5161738.0,
-      "realm": "in-central"
     },
     {
       "id": "did",
@@ -65614,7 +65551,7 @@
       ],
       "place": 4764,
       "country": "IN",
-      "localTrips": 5073175.0,
+      "localTrips": 4524716.0,
       "realm": "in-south"
     },
     {
@@ -65640,7 +65577,7 @@
       ],
       "place": 4765,
       "country": "IN",
-      "localTrips": 4644239.0,
+      "localTrips": 4055319.0,
       "realm": "india"
     },
     {
@@ -65666,7 +65603,7 @@
       ],
       "place": 4766,
       "country": "IN",
-      "localTrips": 4368725.0,
+      "localTrips": 3694515.0,
       "realm": "in-central"
     },
     {
@@ -65692,7 +65629,7 @@
       ],
       "place": 4767,
       "country": "IN",
-      "localTrips": 4697355.0,
+      "localTrips": 4079069.0,
       "realm": "in-north"
     },
     {
@@ -65718,7 +65655,7 @@
       ],
       "place": 4769,
       "country": "IN",
-      "localTrips": 4233610.0,
+      "localTrips": 3642621.0,
       "realm": "in-south"
     },
     {
@@ -65744,7 +65681,7 @@
       ],
       "place": 4770,
       "country": "IN",
-      "localTrips": 4422645.0,
+      "localTrips": 3803147.0,
       "realm": "in-central"
     },
     {
@@ -65770,7 +65707,7 @@
       ],
       "place": 4771,
       "country": "IN",
-      "localTrips": 4278265.0,
+      "localTrips": 3824676.0,
       "realm": "in-east"
     },
     {
@@ -65796,7 +65733,7 @@
       ],
       "place": 4772,
       "country": "IN",
-      "localTrips": 4738466.0,
+      "localTrips": 4034383.0,
       "realm": "in-north"
     },
     {
@@ -65822,7 +65759,7 @@
       ],
       "place": 4773,
       "country": "IN",
-      "localTrips": 4965076.0,
+      "localTrips": 4383337.0,
       "realm": "india"
     },
     {
@@ -65848,7 +65785,7 @@
       ],
       "place": 4774,
       "country": "IN",
-      "localTrips": 4177460.0,
+      "localTrips": 3611919.0,
       "realm": "in-east"
     },
     {
@@ -65874,7 +65811,7 @@
       ],
       "place": 4775,
       "country": "IN",
-      "localTrips": 5099195.0,
+      "localTrips": 4707620.0,
       "realm": "in-south"
     },
     {
@@ -65900,7 +65837,7 @@
       ],
       "place": 4776,
       "country": "IN",
-      "localTrips": 4632580.0,
+      "localTrips": 3963529.0,
       "realm": "in-central"
     },
     {
@@ -65926,7 +65863,7 @@
       ],
       "place": 4777,
       "country": "IN",
-      "localTrips": 4458875.0,
+      "localTrips": 3973763.0,
       "realm": "in-central"
     },
     {
@@ -65952,7 +65889,7 @@
       ],
       "place": 4779,
       "country": "IN",
-      "localTrips": 4567578.0,
+      "localTrips": 4019610.0,
       "realm": "in-south"
     },
     {
@@ -65978,7 +65915,7 @@
       ],
       "place": 4780,
       "country": "IN",
-      "localTrips": 4395095.0,
+      "localTrips": 3820094.0,
       "realm": "in-south"
     },
     {
@@ -66004,7 +65941,7 @@
       ],
       "place": 4781,
       "country": "IN",
-      "localTrips": 4403980.0,
+      "localTrips": 3768605.0,
       "realm": "in-central"
     },
     {
@@ -66030,7 +65967,7 @@
       ],
       "place": 4782,
       "country": "IN",
-      "localTrips": 4526798.0,
+      "localTrips": 3945596.0,
       "realm": "in-south"
     },
     {
@@ -66056,7 +65993,7 @@
       ],
       "place": 4783,
       "country": "IN",
-      "localTrips": 4985222.0,
+      "localTrips": 4275259.0,
       "realm": "in-east"
     },
     {
@@ -66082,7 +66019,7 @@
       ],
       "place": 4784,
       "country": "IN",
-      "localTrips": 4581281.0,
+      "localTrips": 4101504.0,
       "realm": "in-central"
     },
     {
@@ -66108,7 +66045,7 @@
       ],
       "place": 4785,
       "country": "IN",
-      "localTrips": 4120894.0,
+      "localTrips": 3667603.0,
       "realm": "in-north"
     },
     {
@@ -66134,7 +66071,7 @@
       ],
       "place": 4786,
       "country": "IN",
-      "localTrips": 4192600.0,
+      "localTrips": 3764816.0,
       "realm": "in-central"
     },
     {
@@ -66160,7 +66097,7 @@
       ],
       "place": 4787,
       "country": "IN",
-      "localTrips": 4669236.0,
+      "localTrips": 4208112.0,
       "realm": "in-central"
     },
     {
@@ -66186,7 +66123,7 @@
       ],
       "place": 4788,
       "country": "IN",
-      "localTrips": 4492498.0,
+      "localTrips": 3913520.0,
       "realm": "in-east"
     },
     {
@@ -66212,7 +66149,7 @@
       ],
       "place": 4789,
       "country": "IN",
-      "localTrips": 4342150.0,
+      "localTrips": 3717930.0,
       "realm": "in-central"
     },
     {
@@ -66238,7 +66175,7 @@
       ],
       "place": 4790,
       "country": "IN",
-      "localTrips": 4650786.0,
+      "localTrips": 4012125.0,
       "realm": "in-north"
     },
     {
@@ -66264,7 +66201,7 @@
       ],
       "place": 4791,
       "country": "IN",
-      "localTrips": 4780449.0,
+      "localTrips": 4157304.0,
       "realm": "india"
     },
     {
@@ -66290,7 +66227,7 @@
       ],
       "place": 4792,
       "country": "IN",
-      "localTrips": 4728906.0,
+      "localTrips": 3968997.0,
       "realm": "in-east"
     },
     {
@@ -66316,7 +66253,7 @@
       ],
       "place": 4793,
       "country": "IN",
-      "localTrips": 4599926.0,
+      "localTrips": 4065973.0,
       "realm": "in-central"
     },
     {
@@ -66342,7 +66279,7 @@
       ],
       "place": 4794,
       "country": "IN",
-      "localTrips": 4186302.0,
+      "localTrips": 3586773.0,
       "realm": "in-north"
     },
     {
@@ -66368,7 +66305,7 @@
       ],
       "place": 4795,
       "country": "IN",
-      "localTrips": 3933744.0,
+      "localTrips": 3458469.0,
       "realm": "in-south"
     },
     {
@@ -66394,7 +66331,7 @@
       ],
       "place": 4796,
       "country": "IN",
-      "localTrips": 4359079.0,
+      "localTrips": 3844179.0,
       "realm": "in-central"
     },
     {
@@ -66420,7 +66357,7 @@
       ],
       "place": 4797,
       "country": "IN",
-      "localTrips": 3864071.0,
+      "localTrips": 3428184.0,
       "realm": "in-east"
     },
     {
@@ -66446,7 +66383,7 @@
       ],
       "place": 4798,
       "country": "IN",
-      "localTrips": 4181869.0,
+      "localTrips": 3746837.0,
       "realm": "in-central"
     },
     {
@@ -66472,7 +66409,7 @@
       ],
       "place": 4799,
       "country": "IN",
-      "localTrips": 4288815.0,
+      "localTrips": 3760018.0,
       "realm": "in-east"
     },
     {
@@ -66498,7 +66435,7 @@
       ],
       "place": 4800,
       "country": "IN",
-      "localTrips": 4395772.0,
+      "localTrips": 3756186.0,
       "realm": "in-east"
     },
     {
@@ -66524,7 +66461,7 @@
       ],
       "place": 4801,
       "country": "IN",
-      "localTrips": 4015198.0,
+      "localTrips": 3381664.0,
       "realm": "in-east"
     },
     {
@@ -66550,7 +66487,7 @@
       ],
       "place": 4802,
       "country": "IN",
-      "localTrips": 4822089.0,
+      "localTrips": 4263344.0,
       "realm": "in-northeast"
     },
     {
@@ -66576,7 +66513,7 @@
       ],
       "place": 4803,
       "country": "IN",
-      "localTrips": 4309291.0,
+      "localTrips": 3814520.0,
       "realm": "in-east"
     },
     {
@@ -66602,7 +66539,7 @@
       ],
       "place": 4804,
       "country": "IN",
-      "localTrips": 4237910.0,
+      "localTrips": 3804709.0,
       "realm": "in-east"
     },
     {
@@ -66628,7 +66565,7 @@
       ],
       "place": 4805,
       "country": "IN",
-      "localTrips": 4323486.0,
+      "localTrips": 3749617.0,
       "realm": "in-central"
     },
     {
@@ -66654,7 +66591,7 @@
       ],
       "place": 4806,
       "country": "IN",
-      "localTrips": 4623001.0,
+      "localTrips": 4019712.0,
       "realm": "india"
     },
     {
@@ -66680,7 +66617,7 @@
       ],
       "place": 4807,
       "country": "IN",
-      "localTrips": 4464190.0,
+      "localTrips": 3871283.0,
       "realm": "in-north"
     },
     {
@@ -66706,7 +66643,7 @@
       ],
       "place": 4808,
       "country": "IN",
-      "localTrips": 3932394.0,
+      "localTrips": 3432260.0,
       "realm": "in-central"
     },
     {
@@ -66732,7 +66669,7 @@
       ],
       "place": 4809,
       "country": "IN",
-      "localTrips": 4424978.0,
+      "localTrips": 3733502.0,
       "realm": "in-east"
     },
     {
@@ -66758,7 +66695,7 @@
       ],
       "place": 4810,
       "country": "IN",
-      "localTrips": 4872070.0,
+      "localTrips": 4341982.0,
       "realm": "in-east"
     },
     {
@@ -66784,7 +66721,7 @@
       ],
       "place": 4811,
       "country": "IN",
-      "localTrips": 4433205.0,
+      "localTrips": 3788305.0,
       "realm": "in-east"
     },
     {
@@ -66810,7 +66747,7 @@
       ],
       "place": 4812,
       "country": "IN",
-      "localTrips": 4171822.0,
+      "localTrips": 3585245.0,
       "realm": "in-central"
     },
     {
@@ -66836,7 +66773,7 @@
       ],
       "place": 4813,
       "country": "IN",
-      "localTrips": 4938025.0,
+      "localTrips": 4407610.0,
       "realm": "in-central"
     },
     {
@@ -66862,7 +66799,7 @@
       ],
       "place": 4814,
       "country": "IN",
-      "localTrips": 4295929.0,
+      "localTrips": 3681363.0,
       "realm": "in-south"
     },
     {
@@ -66888,7 +66825,7 @@
       ],
       "place": 4815,
       "country": "IN",
-      "localTrips": 4936510.0,
+      "localTrips": 4278223.0,
       "realm": "in-northeast"
     },
     {
@@ -66914,7 +66851,7 @@
       ],
       "place": 4816,
       "country": "IN",
-      "localTrips": 4412447.0,
+      "localTrips": 3855018.0,
       "realm": "in-south"
     },
     {
@@ -66940,7 +66877,7 @@
       ],
       "place": 4817,
       "country": "IN",
-      "localTrips": 4544943.0,
+      "localTrips": 3993684.0,
       "realm": "in-central"
     },
     {
@@ -66966,7 +66903,7 @@
       ],
       "place": 4818,
       "country": "IN",
-      "localTrips": 4162521.0,
+      "localTrips": 3678193.0,
       "realm": "in-south"
     },
     {
@@ -66992,34 +66929,8 @@
       ],
       "place": 4819,
       "country": "IN",
-      "localTrips": 4086518.0,
+      "localTrips": 3543308.0,
       "realm": "in-central"
-    },
-    {
-      "id": "nlg",
-      "name": "Nalgonda",
-      "kind": "zone",
-      "origin": {
-        "lon": 79.2683,
-        "lat": 17.069
-      },
-      "center": [
-        79.2683,
-        17.069
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        78.621,
-        16.846,
-        79.676,
-        17.905
-      ],
-      "place": 4820,
-      "country": "IN",
-      "localTrips": 4228728.0,
-      "realm": "in-south"
     },
     {
       "id": "bij",
@@ -67044,7 +66955,7 @@
       ],
       "place": 4821,
       "country": "IN",
-      "localTrips": 4022709.0,
+      "localTrips": 3461370.0,
       "realm": "in-central"
     },
     {
@@ -67070,7 +66981,7 @@
       ],
       "place": 4822,
       "country": "IN",
-      "localTrips": 3938451.0,
+      "localTrips": 3427024.0,
       "realm": "in-central"
     },
     {
@@ -67096,7 +67007,7 @@
       ],
       "place": 4823,
       "country": "IN",
-      "localTrips": 4548413.0,
+      "localTrips": 4118974.0,
       "realm": "in-south"
     },
     {
@@ -67122,7 +67033,7 @@
       ],
       "place": 4824,
       "country": "IN",
-      "localTrips": 4342044.0,
+      "localTrips": 3982313.0,
       "realm": "india"
     },
     {
@@ -67148,7 +67059,7 @@
       ],
       "place": 4825,
       "country": "IN",
-      "localTrips": 4130720.0,
+      "localTrips": 3547996.0,
       "realm": "india"
     },
     {
@@ -67174,7 +67085,7 @@
       ],
       "place": 4827,
       "country": "IN",
-      "localTrips": 4283137.0,
+      "localTrips": 3851506.0,
       "realm": "in-central"
     },
     {
@@ -67200,7 +67111,7 @@
       ],
       "place": 4828,
       "country": "IN",
-      "localTrips": 3940537.0,
+      "localTrips": 3481145.0,
       "realm": "in-east"
     },
     {
@@ -67226,7 +67137,7 @@
       ],
       "place": 4829,
       "country": "IN",
-      "localTrips": 4626615.0,
+      "localTrips": 4163796.0,
       "realm": "india"
     },
     {
@@ -67252,7 +67163,7 @@
       ],
       "place": 4830,
       "country": "IN",
-      "localTrips": 4812047.0,
+      "localTrips": 4243936.0,
       "realm": "in-northeast"
     },
     {
@@ -67278,7 +67189,7 @@
       ],
       "place": 4831,
       "country": "IN",
-      "localTrips": 5256852.0,
+      "localTrips": 4518298.0,
       "realm": "in-east"
     },
     {
@@ -67304,7 +67215,7 @@
       ],
       "place": 4833,
       "country": "IN",
-      "localTrips": 4215436.0,
+      "localTrips": 3559137.0,
       "realm": "in-central"
     },
     {
@@ -67330,7 +67241,7 @@
       ],
       "place": 4834,
       "country": "IN",
-      "localTrips": 4532016.0,
+      "localTrips": 4163465.0,
       "realm": "in-north"
     },
     {
@@ -67356,7 +67267,7 @@
       ],
       "place": 4835,
       "country": "IN",
-      "localTrips": 4419633.0,
+      "localTrips": 3770566.0,
       "realm": "in-northeast"
     },
     {
@@ -67382,7 +67293,7 @@
       ],
       "place": 4836,
       "country": "IN",
-      "localTrips": 4211770.0,
+      "localTrips": 3664474.0,
       "realm": "india"
     },
     {
@@ -67408,7 +67319,7 @@
       ],
       "place": 4837,
       "country": "IN",
-      "localTrips": 4867054.0,
+      "localTrips": 4169103.0,
       "realm": "in-northeast"
     },
     {
@@ -67434,7 +67345,7 @@
       ],
       "place": 4838,
       "country": "IN",
-      "localTrips": 3917239.0,
+      "localTrips": 3337933.0,
       "realm": "in-central"
     },
     {
@@ -67460,7 +67371,7 @@
       ],
       "place": 4839,
       "country": "IN",
-      "localTrips": 4223820.0,
+      "localTrips": 3669931.0,
       "realm": "in-north"
     },
     {
@@ -67486,7 +67397,7 @@
       ],
       "place": 4840,
       "country": "IN",
-      "localTrips": 4372242.0,
+      "localTrips": 3893459.0,
       "realm": "in-south"
     },
     {
@@ -67512,7 +67423,7 @@
       ],
       "place": 4841,
       "country": "IN",
-      "localTrips": 4189040.0,
+      "localTrips": 3646599.0,
       "realm": "in-east"
     },
     {
@@ -67538,7 +67449,7 @@
       ],
       "place": 4842,
       "country": "IN",
-      "localTrips": 4280090.0,
+      "localTrips": 3774372.0,
       "realm": "in-south"
     },
     {
@@ -67564,7 +67475,7 @@
       ],
       "place": 4843,
       "country": "IN",
-      "localTrips": 4474691.0,
+      "localTrips": 3882098.0,
       "realm": "in-south"
     },
     {
@@ -67590,7 +67501,7 @@
       ],
       "place": 4844,
       "country": "IN",
-      "localTrips": 4359396.0,
+      "localTrips": 3933385.0,
       "realm": "in-south"
     },
     {
@@ -67616,7 +67527,7 @@
       ],
       "place": 4845,
       "country": "IN",
-      "localTrips": 3896630.0,
+      "localTrips": 3339713.0,
       "realm": "in-north"
     },
     {
@@ -67642,7 +67553,7 @@
       ],
       "place": 4846,
       "country": "IN",
-      "localTrips": 4403423.0,
+      "localTrips": 3754487.0,
       "realm": "india"
     },
     {
@@ -67668,7 +67579,7 @@
       ],
       "place": 4847,
       "country": "IN",
-      "localTrips": 3992841.0,
+      "localTrips": 3412958.0,
       "realm": "in-east"
     },
     {
@@ -67694,7 +67605,7 @@
       ],
       "place": 4848,
       "country": "IN",
-      "localTrips": 4198098.0,
+      "localTrips": 3574140.0,
       "realm": "in-east"
     },
     {
@@ -67720,7 +67631,7 @@
       ],
       "place": 4849,
       "country": "IN",
-      "localTrips": 3999185.0,
+      "localTrips": 3491402.0,
       "realm": "in-central"
     },
     {
@@ -67746,7 +67657,7 @@
       ],
       "place": 4850,
       "country": "IN",
-      "localTrips": 4840159.0,
+      "localTrips": 4287634.0,
       "realm": "in-northeast"
     },
     {
@@ -67772,7 +67683,7 @@
       ],
       "place": 4851,
       "country": "IN",
-      "localTrips": 4315787.0,
+      "localTrips": 3789052.0,
       "realm": "in-north"
     },
     {
@@ -67798,7 +67709,7 @@
       ],
       "place": 4852,
       "country": "IN",
-      "localTrips": 3986271.0,
+      "localTrips": 3621236.0,
       "realm": "in-central"
     },
     {
@@ -67824,7 +67735,7 @@
       ],
       "place": 4853,
       "country": "IN",
-      "localTrips": 3663687.0,
+      "localTrips": 3224883.0,
       "realm": "in-central"
     },
     {
@@ -67850,7 +67761,7 @@
       ],
       "place": 4854,
       "country": "IN",
-      "localTrips": 4721780.0,
+      "localTrips": 4112625.0,
       "realm": "in-northeast"
     },
     {
@@ -67876,7 +67787,7 @@
       ],
       "place": 4855,
       "country": "IN",
-      "localTrips": 3957198.0,
+      "localTrips": 3431381.0,
       "realm": "in-central"
     },
     {
@@ -67902,7 +67813,7 @@
       ],
       "place": 4856,
       "country": "IN",
-      "localTrips": 4728648.0,
+      "localTrips": 4139298.0,
       "realm": "in-northeast"
     },
     {
@@ -67928,7 +67839,7 @@
       ],
       "place": 4857,
       "country": "IN",
-      "localTrips": 4342997.0,
+      "localTrips": 3847607.0,
       "realm": "in-central"
     },
     {
@@ -67954,33 +67865,8 @@
       ],
       "place": 4858,
       "country": "IN",
-      "localTrips": 3879098.0,
+      "localTrips": 3455323.0,
       "realm": "in-east"
-    },
-    {
-      "id": "jal",
-      "name": "Jalandhar",
-      "origin": {
-        "lon": 75.5589,
-        "lat": 31.3245
-      },
-      "center": [
-        75.5589,
-        31.3245
-      ],
-      "zoom": 11.2,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        75.42,
-        31.184,
-        75.842,
-        31.575
-      ],
-      "place": 4859,
-      "country": "IN",
-      "localTrips": 3699175.0,
-      "realm": "in-north"
     },
     {
       "id": "dab",
@@ -68005,7 +67891,7 @@
       ],
       "place": 4860,
       "country": "IN",
-      "localTrips": 4682476.0,
+      "localTrips": 4348709.0,
       "realm": "in-east"
     },
     {
@@ -68031,7 +67917,7 @@
       ],
       "place": 4861,
       "country": "IN",
-      "localTrips": 4007407.0,
+      "localTrips": 3531747.0,
       "realm": "in-south"
     },
     {
@@ -68057,7 +67943,7 @@
       ],
       "place": 4862,
       "country": "IN",
-      "localTrips": 4226932.0,
+      "localTrips": 3593565.0,
       "realm": "in-central"
     },
     {
@@ -68083,7 +67969,7 @@
       ],
       "place": 4863,
       "country": "IN",
-      "localTrips": 3797644.0,
+      "localTrips": 3328585.0,
       "realm": "in-south"
     },
     {
@@ -68109,7 +67995,7 @@
       ],
       "place": 4864,
       "country": "IN",
-      "localTrips": 3872750.0,
+      "localTrips": 3337126.0,
       "realm": "in-south"
     },
     {
@@ -68135,7 +68021,7 @@
       ],
       "place": 4865,
       "country": "IN",
-      "localTrips": 4513831.0,
+      "localTrips": 4107916.0,
       "realm": "in-south"
     },
     {
@@ -68161,7 +68047,7 @@
       ],
       "place": 4867,
       "country": "IN",
-      "localTrips": 3829807.0,
+      "localTrips": 3385510.0,
       "realm": "in-south"
     },
     {
@@ -68187,7 +68073,7 @@
       ],
       "place": 4868,
       "country": "IN",
-      "localTrips": 4009803.0,
+      "localTrips": 3532892.0,
       "realm": "india"
     },
     {
@@ -68213,7 +68099,7 @@
       ],
       "place": 4869,
       "country": "IN",
-      "localTrips": 3858871.0,
+      "localTrips": 3257121.0,
       "realm": "in-east"
     },
     {
@@ -68239,7 +68125,7 @@
       ],
       "place": 4870,
       "country": "IN",
-      "localTrips": 3672768.0,
+      "localTrips": 3349365.0,
       "realm": "in-east"
     },
     {
@@ -68265,34 +68151,8 @@
       ],
       "place": 4871,
       "country": "IN",
-      "localTrips": 3930010.0,
+      "localTrips": 3574039.0,
       "realm": "in-north"
-    },
-    {
-      "id": "mhi",
-      "name": "Mihinpurwa",
-      "kind": "zone",
-      "origin": {
-        "lon": 81.3756,
-        "lat": 28.0308
-      },
-      "center": [
-        81.3756,
-        28.0308
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        80.883,
-        27.632,
-        81.773,
-        28.421
-      ],
-      "place": 4872,
-      "country": "IN",
-      "localTrips": 3304302.0,
-      "realm": "in-central"
     },
     {
       "id": "kaf",
@@ -68317,7 +68177,7 @@
       ],
       "place": 4873,
       "country": "IN",
-      "localTrips": 3553409.0,
+      "localTrips": 3231465.0,
       "realm": "in-central"
     },
     {
@@ -68343,7 +68203,7 @@
       ],
       "place": 4874,
       "country": "IN",
-      "localTrips": 4417678.0,
+      "localTrips": 3969002.0,
       "realm": "in-north"
     },
     {
@@ -68369,34 +68229,8 @@
       ],
       "place": 4875,
       "country": "IN",
-      "localTrips": 3897334.0,
+      "localTrips": 3328905.0,
       "realm": "in-central"
-    },
-    {
-      "id": "ply",
-      "name": "Palayankottal",
-      "kind": "zone",
-      "origin": {
-        "lon": 77.6794,
-        "lat": 8.7274
-      },
-      "center": [
-        77.6794,
-        8.7274
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        77.155,
-        8.515,
-        78.175,
-        9.106
-      ],
-      "place": 4876,
-      "country": "IN",
-      "localTrips": 4569117.0,
-      "realm": "in-south"
     },
     {
       "id": "jhj",
@@ -68421,7 +68255,7 @@
       ],
       "place": 4877,
       "country": "IN",
-      "localTrips": 4153238.0,
+      "localTrips": 3601923.0,
       "realm": "in-east"
     },
     {
@@ -68447,7 +68281,7 @@
       ],
       "place": 4878,
       "country": "IN",
-      "localTrips": 3492263.0,
+      "localTrips": 3044335.0,
       "realm": "in-east"
     },
     {
@@ -68473,7 +68307,7 @@
       ],
       "place": 4879,
       "country": "IN",
-      "localTrips": 4161020.0,
+      "localTrips": 3683671.0,
       "realm": "in-south"
     },
     {
@@ -68499,7 +68333,7 @@
       ],
       "place": 4880,
       "country": "IN",
-      "localTrips": 3784195.0,
+      "localTrips": 3265530.0,
       "realm": "in-central"
     },
     {
@@ -68525,7 +68359,7 @@
       ],
       "place": 4882,
       "country": "IN",
-      "localTrips": 4017862.0,
+      "localTrips": 3606638.0,
       "realm": "in-central"
     },
     {
@@ -68551,7 +68385,7 @@
       ],
       "place": 4883,
       "country": "IN",
-      "localTrips": 3987513.0,
+      "localTrips": 3602969.0,
       "realm": "india"
     },
     {
@@ -68577,7 +68411,7 @@
       ],
       "place": 4884,
       "country": "IN",
-      "localTrips": 3777564.0,
+      "localTrips": 3320578.0,
       "realm": "india"
     },
     {
@@ -68603,7 +68437,7 @@
       ],
       "place": 4885,
       "country": "IN",
-      "localTrips": 3467703.0,
+      "localTrips": 2931879.0,
       "realm": "in-north"
     },
     {
@@ -68629,7 +68463,7 @@
       ],
       "place": 4886,
       "country": "IN",
-      "localTrips": 3812593.0,
+      "localTrips": 3241507.0,
       "realm": "in-central"
     },
     {
@@ -68655,7 +68489,7 @@
       ],
       "place": 4887,
       "country": "IN",
-      "localTrips": 4137648.0,
+      "localTrips": 3803900.0,
       "realm": "in-central"
     },
     {
@@ -68681,7 +68515,7 @@
       ],
       "place": 4888,
       "country": "IN",
-      "localTrips": 4468600.0,
+      "localTrips": 3883506.0,
       "realm": "in-south"
     },
     {
@@ -68707,7 +68541,7 @@
       ],
       "place": 4889,
       "country": "IN",
-      "localTrips": 3951224.0,
+      "localTrips": 3486949.0,
       "realm": "in-east"
     },
     {
@@ -68733,7 +68567,7 @@
       ],
       "place": 4890,
       "country": "IN",
-      "localTrips": 3745396.0,
+      "localTrips": 3209007.0,
       "realm": "in-north"
     },
     {
@@ -68759,7 +68593,7 @@
       ],
       "place": 4891,
       "country": "IN",
-      "localTrips": 3821279.0,
+      "localTrips": 3293146.0,
       "realm": "in-central"
     },
     {
@@ -68785,7 +68619,7 @@
       ],
       "place": 4892,
       "country": "IN",
-      "localTrips": 3948465.0,
+      "localTrips": 3507535.0,
       "realm": "india"
     },
     {
@@ -68811,7 +68645,7 @@
       ],
       "place": 4893,
       "country": "IN",
-      "localTrips": 3793888.0,
+      "localTrips": 3344173.0,
       "realm": "in-east"
     },
     {
@@ -68837,7 +68671,7 @@
       ],
       "place": 4894,
       "country": "IN",
-      "localTrips": 3385335.0,
+      "localTrips": 2989497.0,
       "realm": "in-central"
     },
     {
@@ -68863,7 +68697,7 @@
       ],
       "place": 4895,
       "country": "IN",
-      "localTrips": 4146005.0,
+      "localTrips": 3479458.0,
       "realm": "in-north"
     },
     {
@@ -68889,7 +68723,7 @@
       ],
       "place": 4896,
       "country": "IN",
-      "localTrips": 3882003.0,
+      "localTrips": 3434547.0,
       "realm": "india"
     },
     {
@@ -68915,7 +68749,7 @@
       ],
       "place": 4897,
       "country": "IN",
-      "localTrips": 4100914.0,
+      "localTrips": 3746429.0,
       "realm": "india"
     },
     {
@@ -68941,7 +68775,7 @@
       ],
       "place": 4898,
       "country": "IN",
-      "localTrips": 3973002.0,
+      "localTrips": 3467354.0,
       "realm": "in-south"
     },
     {
@@ -68967,7 +68801,7 @@
       ],
       "place": 4899,
       "country": "IN",
-      "localTrips": 4225783.0,
+      "localTrips": 3610960.0,
       "realm": "in-north"
     },
     {
@@ -68993,7 +68827,7 @@
       ],
       "place": 4901,
       "country": "IN",
-      "localTrips": 4012284.0,
+      "localTrips": 3417816.0,
       "realm": "in-east"
     },
     {
@@ -69019,7 +68853,7 @@
       ],
       "place": 4903,
       "country": "IN",
-      "localTrips": 3945931.0,
+      "localTrips": 3619563.0,
       "realm": "india"
     },
     {
@@ -69045,7 +68879,7 @@
       ],
       "place": 4904,
       "country": "IN",
-      "localTrips": 3797039.0,
+      "localTrips": 3410875.0,
       "realm": "in-central"
     },
     {
@@ -69071,7 +68905,7 @@
       ],
       "place": 4905,
       "country": "IN",
-      "localTrips": 3612624.0,
+      "localTrips": 3147250.0,
       "realm": "india"
     },
     {
@@ -69097,7 +68931,7 @@
       ],
       "place": 4906,
       "country": "IN",
-      "localTrips": 4186339.0,
+      "localTrips": 3678044.0,
       "realm": "india"
     },
     {
@@ -69123,7 +68957,7 @@
       ],
       "place": 4907,
       "country": "IN",
-      "localTrips": 3772039.0,
+      "localTrips": 3558078.0,
       "realm": "in-east"
     },
     {
@@ -69149,7 +68983,7 @@
       ],
       "place": 4908,
       "country": "IN",
-      "localTrips": 3326242.0,
+      "localTrips": 2818994.0,
       "realm": "india"
     },
     {
@@ -69175,7 +69009,7 @@
       ],
       "place": 4909,
       "country": "IN",
-      "localTrips": 4066579.0,
+      "localTrips": 3687875.0,
       "realm": "in-north"
     },
     {
@@ -69201,7 +69035,7 @@
       ],
       "place": 4910,
       "country": "IN",
-      "localTrips": 4171647.0,
+      "localTrips": 3769932.0,
       "realm": "in-south"
     },
     {
@@ -69227,7 +69061,7 @@
       ],
       "place": 4911,
       "country": "IN",
-      "localTrips": 4074806.0,
+      "localTrips": 3673984.0,
       "realm": "in-central"
     },
     {
@@ -69253,7 +69087,7 @@
       ],
       "place": 4912,
       "country": "IN",
-      "localTrips": 3885024.0,
+      "localTrips": 3481522.0,
       "realm": "in-central"
     },
     {
@@ -69279,7 +69113,7 @@
       ],
       "place": 4913,
       "country": "IN",
-      "localTrips": 3779371.0,
+      "localTrips": 3207152.0,
       "realm": "in-central"
     },
     {
@@ -69305,7 +69139,7 @@
       ],
       "place": 4914,
       "country": "IN",
-      "localTrips": 3705385.0,
+      "localTrips": 3266206.0,
       "realm": "in-central"
     },
     {
@@ -69331,7 +69165,7 @@
       ],
       "place": 4915,
       "country": "IN",
-      "localTrips": 3758008.0,
+      "localTrips": 3328773.0,
       "realm": "in-central"
     },
     {
@@ -69357,7 +69191,7 @@
       ],
       "place": 4916,
       "country": "IN",
-      "localTrips": 4009583.0,
+      "localTrips": 3567760.0,
       "realm": "india"
     },
     {
@@ -69383,7 +69217,7 @@
       ],
       "place": 4917,
       "country": "IN",
-      "localTrips": 3489050.0,
+      "localTrips": 3061050.0,
       "realm": "india"
     },
     {
@@ -69409,7 +69243,7 @@
       ],
       "place": 4918,
       "country": "IN",
-      "localTrips": 3736823.0,
+      "localTrips": 3276650.0,
       "realm": "in-east"
     },
     {
@@ -69435,7 +69269,7 @@
       ],
       "place": 4919,
       "country": "IN",
-      "localTrips": 3814896.0,
+      "localTrips": 3333359.0,
       "realm": "in-east"
     },
     {
@@ -69461,7 +69295,7 @@
       ],
       "place": 4920,
       "country": "IN",
-      "localTrips": 3741020.0,
+      "localTrips": 3175417.0,
       "realm": "in-north"
     },
     {
@@ -69487,7 +69321,7 @@
       ],
       "place": 4921,
       "country": "IN",
-      "localTrips": 3917085.0,
+      "localTrips": 3397842.0,
       "realm": "in-east"
     },
     {
@@ -69513,7 +69347,7 @@
       ],
       "place": 4922,
       "country": "IN",
-      "localTrips": 3604821.0,
+      "localTrips": 3247506.0,
       "realm": "in-east"
     },
     {
@@ -69539,7 +69373,7 @@
       ],
       "place": 4923,
       "country": "IN",
-      "localTrips": 4401238.0,
+      "localTrips": 3845711.0,
       "realm": "in-south"
     },
     {
@@ -69565,7 +69399,7 @@
       ],
       "place": 4924,
       "country": "IN",
-      "localTrips": 4054116.0,
+      "localTrips": 3482743.0,
       "realm": "in-central"
     },
     {
@@ -69591,7 +69425,7 @@
       ],
       "place": 4925,
       "country": "IN",
-      "localTrips": 3817072.0,
+      "localTrips": 3272450.0,
       "realm": "in-south"
     },
     {
@@ -69617,7 +69451,7 @@
       ],
       "place": 4926,
       "country": "IN",
-      "localTrips": 3547701.0,
+      "localTrips": 3154231.0,
       "realm": "in-north"
     },
     {
@@ -69643,34 +69477,8 @@
       ],
       "place": 4927,
       "country": "IN",
-      "localTrips": 3682872.0,
+      "localTrips": 3157812.0,
       "realm": "in-central"
-    },
-    {
-      "id": "miy",
-      "name": "Miryalaguda",
-      "kind": "zone",
-      "origin": {
-        "lon": 79.5654,
-        "lat": 16.8715
-      },
-      "center": [
-        79.5654,
-        16.8715
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        78.975,
-        16.556,
-        80.149,
-        17.506
-      ],
-      "place": 4928,
-      "country": "IN",
-      "localTrips": 3604402.0,
-      "realm": "in-south"
     },
     {
       "id": "jhu",
@@ -69695,7 +69503,7 @@
       ],
       "place": 4929,
       "country": "IN",
-      "localTrips": 3737059.0,
+      "localTrips": 3304728.0,
       "realm": "in-north"
     },
     {
@@ -69721,7 +69529,7 @@
       ],
       "place": 4930,
       "country": "IN",
-      "localTrips": 3652427.0,
+      "localTrips": 3209269.0,
       "realm": "in-south"
     },
     {
@@ -69747,7 +69555,7 @@
       ],
       "place": 4931,
       "country": "IN",
-      "localTrips": 3520206.0,
+      "localTrips": 2960540.0,
       "realm": "in-central"
     },
     {
@@ -69773,7 +69581,7 @@
       ],
       "place": 4932,
       "country": "IN",
-      "localTrips": 4016392.0,
+      "localTrips": 3464561.0,
       "realm": "in-south"
     },
     {
@@ -69799,7 +69607,7 @@
       ],
       "place": 4933,
       "country": "IN",
-      "localTrips": 4015282.0,
+      "localTrips": 3649292.0,
       "realm": "in-south"
     },
     {
@@ -69825,7 +69633,7 @@
       ],
       "place": 4934,
       "country": "IN",
-      "localTrips": 3509098.0,
+      "localTrips": 3134729.0,
       "realm": "in-north"
     },
     {
@@ -69851,7 +69659,7 @@
       ],
       "place": 4935,
       "country": "IN",
-      "localTrips": 3705658.0,
+      "localTrips": 3199854.0,
       "realm": "in-central"
     },
     {
@@ -69877,7 +69685,7 @@
       ],
       "place": 4936,
       "country": "IN",
-      "localTrips": 3579213.0,
+      "localTrips": 3186722.0,
       "realm": "in-south"
     },
     {
@@ -69903,7 +69711,7 @@
       ],
       "place": 4937,
       "country": "IN",
-      "localTrips": 3893916.0,
+      "localTrips": 3262960.0,
       "realm": "in-east"
     },
     {
@@ -69929,7 +69737,7 @@
       ],
       "place": 4938,
       "country": "IN",
-      "localTrips": 3296593.0,
+      "localTrips": 2859254.0,
       "realm": "in-central"
     },
     {
@@ -69955,7 +69763,7 @@
       ],
       "place": 4939,
       "country": "IN",
-      "localTrips": 3982195.0,
+      "localTrips": 3627967.0,
       "realm": "in-central"
     },
     {
@@ -69981,7 +69789,7 @@
       ],
       "place": 4940,
       "country": "IN",
-      "localTrips": 3685391.0,
+      "localTrips": 3191740.0,
       "realm": "in-central"
     },
     {
@@ -70007,7 +69815,7 @@
       ],
       "place": 4941,
       "country": "IN",
-      "localTrips": 3592014.0,
+      "localTrips": 3095313.0,
       "realm": "in-central"
     },
     {
@@ -70033,7 +69841,7 @@
       ],
       "place": 4942,
       "country": "IN",
-      "localTrips": 3441418.0,
+      "localTrips": 2977438.0,
       "realm": "in-north"
     },
     {
@@ -70059,7 +69867,7 @@
       ],
       "place": 4943,
       "country": "IN",
-      "localTrips": 4169444.0,
+      "localTrips": 3777799.0,
       "realm": "in-south"
     },
     {
@@ -70085,7 +69893,7 @@
       ],
       "place": 4944,
       "country": "IN",
-      "localTrips": 3984267.0,
+      "localTrips": 3451799.0,
       "realm": "in-east"
     },
     {
@@ -70111,7 +69919,7 @@
       ],
       "place": 4945,
       "country": "IN",
-      "localTrips": 3112636.0,
+      "localTrips": 2729927.0,
       "realm": "in-central"
     },
     {
@@ -70137,7 +69945,7 @@
       ],
       "place": 4946,
       "country": "IN",
-      "localTrips": 3291108.0,
+      "localTrips": 2889079.0,
       "realm": "india"
     },
     {
@@ -70163,7 +69971,7 @@
       ],
       "place": 4947,
       "country": "IN",
-      "localTrips": 3018123.0,
+      "localTrips": 2543795.0,
       "realm": "in-central"
     },
     {
@@ -70189,7 +69997,7 @@
       ],
       "place": 4948,
       "country": "IN",
-      "localTrips": 3634583.0,
+      "localTrips": 3247258.0,
       "realm": "india"
     },
     {
@@ -70215,7 +70023,7 @@
       ],
       "place": 4949,
       "country": "IN",
-      "localTrips": 3739486.0,
+      "localTrips": 3190330.0,
       "realm": "in-east"
     },
     {
@@ -70241,7 +70049,7 @@
       ],
       "place": 4950,
       "country": "IN",
-      "localTrips": 3498828.0,
+      "localTrips": 3093987.0,
       "realm": "india"
     },
     {
@@ -70267,7 +70075,7 @@
       ],
       "place": 4951,
       "country": "IN",
-      "localTrips": 3951598.0,
+      "localTrips": 3453356.0,
       "realm": "in-south"
     },
     {
@@ -70293,7 +70101,7 @@
       ],
       "place": 4952,
       "country": "IN",
-      "localTrips": 3711425.0,
+      "localTrips": 3353624.0,
       "realm": "in-central"
     },
     {
@@ -70319,7 +70127,7 @@
       ],
       "place": 4953,
       "country": "IN",
-      "localTrips": 3623937.0,
+      "localTrips": 3201911.0,
       "realm": "in-east"
     },
     {
@@ -70345,7 +70153,7 @@
       ],
       "place": 4954,
       "country": "IN",
-      "localTrips": 3427635.0,
+      "localTrips": 3046073.0,
       "realm": "in-central"
     },
     {
@@ -70371,7 +70179,7 @@
       ],
       "place": 4955,
       "country": "IN",
-      "localTrips": 3493197.0,
+      "localTrips": 3125166.0,
       "realm": "in-east"
     },
     {
@@ -70397,7 +70205,7 @@
       ],
       "place": 4956,
       "country": "IN",
-      "localTrips": 3718055.0,
+      "localTrips": 3277191.0,
       "realm": "in-central"
     },
     {
@@ -70423,7 +70231,7 @@
       ],
       "place": 4957,
       "country": "IN",
-      "localTrips": 3867516.0,
+      "localTrips": 3395819.0,
       "realm": "india"
     },
     {
@@ -70449,7 +70257,7 @@
       ],
       "place": 4958,
       "country": "IN",
-      "localTrips": 3474475.0,
+      "localTrips": 3041781.0,
       "realm": "in-central"
     },
     {
@@ -70475,7 +70283,7 @@
       ],
       "place": 4959,
       "country": "IN",
-      "localTrips": 3282050.0,
+      "localTrips": 2826291.0,
       "realm": "india"
     },
     {
@@ -70501,7 +70309,7 @@
       ],
       "place": 4960,
       "country": "IN",
-      "localTrips": 3529688.0,
+      "localTrips": 3016240.0,
       "realm": "in-central"
     },
     {
@@ -70527,7 +70335,7 @@
       ],
       "place": 4961,
       "country": "IN",
-      "localTrips": 3774074.0,
+      "localTrips": 3248764.0,
       "realm": "india"
     },
     {
@@ -70553,7 +70361,7 @@
       ],
       "place": 4962,
       "country": "IN",
-      "localTrips": 3615413.0,
+      "localTrips": 3316485.0,
       "realm": "in-central"
     },
     {
@@ -70579,7 +70387,7 @@
       ],
       "place": 4963,
       "country": "IN",
-      "localTrips": 3187931.0,
+      "localTrips": 2823981.0,
       "realm": "in-east"
     },
     {
@@ -70605,7 +70413,7 @@
       ],
       "place": 4964,
       "country": "IN",
-      "localTrips": 3511546.0,
+      "localTrips": 3008212.0,
       "realm": "in-east"
     },
     {
@@ -70631,7 +70439,7 @@
       ],
       "place": 4965,
       "country": "IN",
-      "localTrips": 3671593.0,
+      "localTrips": 3341372.0,
       "realm": "india"
     },
     {
@@ -70657,7 +70465,7 @@
       ],
       "place": 4966,
       "country": "IN",
-      "localTrips": 3141087.0,
+      "localTrips": 2737488.0,
       "realm": "in-east"
     },
     {
@@ -70683,7 +70491,7 @@
       ],
       "place": 4967,
       "country": "IN",
-      "localTrips": 3888949.0,
+      "localTrips": 3461849.0,
       "realm": "in-south"
     },
     {
@@ -70709,7 +70517,7 @@
       ],
       "place": 4968,
       "country": "IN",
-      "localTrips": 3514486.0,
+      "localTrips": 3110232.0,
       "realm": "in-central"
     },
     {
@@ -70735,7 +70543,7 @@
       ],
       "place": 4969,
       "country": "IN",
-      "localTrips": 3981831.0,
+      "localTrips": 3434767.0,
       "realm": "india"
     },
     {
@@ -70761,7 +70569,7 @@
       ],
       "place": 4970,
       "country": "IN",
-      "localTrips": 3486308.0,
+      "localTrips": 3081843.0,
       "realm": "in-east"
     },
     {
@@ -70787,7 +70595,7 @@
       ],
       "place": 4971,
       "country": "IN",
-      "localTrips": 3406640.0,
+      "localTrips": 2992548.0,
       "realm": "in-central"
     },
     {
@@ -70813,7 +70621,7 @@
       ],
       "place": 4972,
       "country": "IN",
-      "localTrips": 3578775.0,
+      "localTrips": 3170918.0,
       "realm": "in-south"
     },
     {
@@ -70839,34 +70647,8 @@
       ],
       "place": 4973,
       "country": "IN",
-      "localTrips": 3792394.0,
+      "localTrips": 3398268.0,
       "realm": "in-south"
-    },
-    {
-      "id": "hop",
-      "name": "Hoshiarpur-I",
-      "kind": "zone",
-      "origin": {
-        "lon": 75.9047,
-        "lat": 31.5307
-      },
-      "center": [
-        75.9047,
-        31.5307
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        75.454,
-        31.333,
-        76.128,
-        32.1
-      ],
-      "place": 4974,
-      "country": "IN",
-      "localTrips": 3371198.0,
-      "realm": "in-north"
     },
     {
       "id": "amb",
@@ -70891,7 +70673,7 @@
       ],
       "place": 4975,
       "country": "IN",
-      "localTrips": 3582361.0,
+      "localTrips": 3285829.0,
       "realm": "in-north"
     },
     {
@@ -70917,7 +70699,7 @@
       ],
       "place": 4976,
       "country": "IN",
-      "localTrips": 3491791.0,
+      "localTrips": 3043282.0,
       "realm": "in-south"
     },
     {
@@ -70943,7 +70725,7 @@
       ],
       "place": 4977,
       "country": "IN",
-      "localTrips": 3453817.0,
+      "localTrips": 3029798.0,
       "realm": "in-north"
     },
     {
@@ -70969,7 +70751,7 @@
       ],
       "place": 4978,
       "country": "IN",
-      "localTrips": 3488571.0,
+      "localTrips": 3253285.0,
       "realm": "in-east"
     },
     {
@@ -70995,7 +70777,7 @@
       ],
       "place": 4979,
       "country": "IN",
-      "localTrips": 3618195.0,
+      "localTrips": 3159575.0,
       "realm": "in-south"
     },
     {
@@ -71021,7 +70803,7 @@
       ],
       "place": 4980,
       "country": "IN",
-      "localTrips": 3609183.0,
+      "localTrips": 3368327.0,
       "realm": "india"
     },
     {
@@ -71047,7 +70829,7 @@
       ],
       "place": 4981,
       "country": "IN",
-      "localTrips": 3409480.0,
+      "localTrips": 2986852.0,
       "realm": "in-south"
     },
     {
@@ -71073,7 +70855,7 @@
       ],
       "place": 4982,
       "country": "IN",
-      "localTrips": 3569123.0,
+      "localTrips": 3118841.0,
       "realm": "in-south"
     },
     {
@@ -71099,34 +70881,8 @@
       ],
       "place": 4983,
       "country": "IN",
-      "localTrips": 3184223.0,
+      "localTrips": 2760026.0,
       "realm": "in-central"
-    },
-    {
-      "id": "kma",
-      "name": "Kamareddy",
-      "kind": "zone",
-      "origin": {
-        "lon": 78.3356,
-        "lat": 18.3296
-      },
-      "center": [
-        78.3356,
-        18.3296
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        77.5,
-        17.788,
-        78.631,
-        18.673
-      ],
-      "place": 4984,
-      "country": "IN",
-      "localTrips": 3223227.0,
-      "realm": "in-south"
     },
     {
       "id": "sho",
@@ -71151,7 +70907,7 @@
       ],
       "place": 4985,
       "country": "IN",
-      "localTrips": 3207117.0,
+      "localTrips": 2783806.0,
       "realm": "in-central"
     },
     {
@@ -71177,7 +70933,7 @@
       ],
       "place": 4987,
       "country": "IN",
-      "localTrips": 3176914.0,
+      "localTrips": 2769671.0,
       "realm": "in-south"
     },
     {
@@ -71203,7 +70959,7 @@
       ],
       "place": 4988,
       "country": "IN",
-      "localTrips": 3852006.0,
+      "localTrips": 3521748.0,
       "realm": "in-east"
     },
     {
@@ -71229,7 +70985,7 @@
       ],
       "place": 4989,
       "country": "IN",
-      "localTrips": 3316580.0,
+      "localTrips": 2936595.0,
       "realm": "in-north"
     },
     {
@@ -71255,7 +71011,7 @@
       ],
       "place": 4990,
       "country": "IN",
-      "localTrips": 3115094.0,
+      "localTrips": 2779192.0,
       "realm": "india"
     },
     {
@@ -71281,7 +71037,7 @@
       ],
       "place": 4991,
       "country": "IN",
-      "localTrips": 3534123.0,
+      "localTrips": 2968600.0,
       "realm": "in-central"
     },
     {
@@ -71307,7 +71063,7 @@
       ],
       "place": 4992,
       "country": "IN",
-      "localTrips": 3607226.0,
+      "localTrips": 3135986.0,
       "realm": "india"
     },
     {
@@ -71333,7 +71089,7 @@
       ],
       "place": 4994,
       "country": "IN",
-      "localTrips": 3544750.0,
+      "localTrips": 3081368.0,
       "realm": "india"
     },
     {
@@ -71359,7 +71115,7 @@
       ],
       "place": 4995,
       "country": "IN",
-      "localTrips": 3535884.0,
+      "localTrips": 3317257.0,
       "realm": "india"
     },
     {
@@ -71385,7 +71141,7 @@
       ],
       "place": 4996,
       "country": "IN",
-      "localTrips": 3112776.0,
+      "localTrips": 2731979.0,
       "realm": "in-central"
     },
     {
@@ -71411,7 +71167,7 @@
       ],
       "place": 4997,
       "country": "IN",
-      "localTrips": 3673215.0,
+      "localTrips": 3182248.0,
       "realm": "in-east"
     },
     {
@@ -71437,7 +71193,7 @@
       ],
       "place": 4998,
       "country": "IN",
-      "localTrips": 3052053.0,
+      "localTrips": 2639913.0,
       "realm": "in-central"
     },
     {
@@ -71463,7 +71219,7 @@
       ],
       "place": 4999,
       "country": "IN",
-      "localTrips": 3407320.0,
+      "localTrips": 3139212.0,
       "realm": "in-east"
     },
     {
@@ -71489,7 +71245,7 @@
       ],
       "place": 5001,
       "country": "IN",
-      "localTrips": 3138362.0,
+      "localTrips": 2683378.0,
       "realm": "in-central"
     },
     {
@@ -71515,7 +71271,7 @@
       ],
       "place": 5002,
       "country": "IN",
-      "localTrips": 3547695.0,
+      "localTrips": 3245014.0,
       "realm": "in-south"
     },
     {
@@ -71541,7 +71297,7 @@
       ],
       "place": 5003,
       "country": "IN",
-      "localTrips": 3180116.0,
+      "localTrips": 2755911.0,
       "realm": "in-central"
     },
     {
@@ -71567,7 +71323,7 @@
       ],
       "place": 5004,
       "country": "IN",
-      "localTrips": 3175342.0,
+      "localTrips": 2729419.0,
       "realm": "in-central"
     },
     {
@@ -71593,7 +71349,7 @@
       ],
       "place": 5005,
       "country": "IN",
-      "localTrips": 3475508.0,
+      "localTrips": 3225451.0,
       "realm": "in-north"
     },
     {
@@ -71619,7 +71375,7 @@
       ],
       "place": 5006,
       "country": "IN",
-      "localTrips": 3306114.0,
+      "localTrips": 2818112.0,
       "realm": "in-east"
     },
     {
@@ -71645,7 +71401,7 @@
       ],
       "place": 5007,
       "country": "IN",
-      "localTrips": 3356915.0,
+      "localTrips": 2874669.0,
       "realm": "in-south"
     },
     {
@@ -71671,7 +71427,7 @@
       ],
       "place": 5008,
       "country": "IN",
-      "localTrips": 3012688.0,
+      "localTrips": 2501834.0,
       "realm": "in-north"
     },
     {
@@ -71697,7 +71453,7 @@
       ],
       "place": 5009,
       "country": "IN",
-      "localTrips": 3456858.0,
+      "localTrips": 2985034.0,
       "realm": "in-east"
     },
     {
@@ -71723,7 +71479,7 @@
       ],
       "place": 5010,
       "country": "IN",
-      "localTrips": 3235663.0,
+      "localTrips": 2726051.0,
       "realm": "in-east"
     },
     {
@@ -71749,7 +71505,7 @@
       ],
       "place": 5011,
       "country": "IN",
-      "localTrips": 2885597.0,
+      "localTrips": 2524412.0,
       "realm": "in-north"
     },
     {
@@ -71775,7 +71531,7 @@
       ],
       "place": 5012,
       "country": "IN",
-      "localTrips": 3335156.0,
+      "localTrips": 2832748.0,
       "realm": "in-central"
     },
     {
@@ -71801,7 +71557,7 @@
       ],
       "place": 5013,
       "country": "IN",
-      "localTrips": 2713517.0,
+      "localTrips": 2433157.0,
       "realm": "in-central"
     },
     {
@@ -71827,33 +71583,7 @@
       ],
       "place": 5014,
       "country": "IN",
-      "localTrips": 3525205.0,
-      "realm": "india"
-    },
-    {
-      "id": "slx",
-      "name": "Salcete",
-      "kind": "zone",
-      "origin": {
-        "lon": 73.9572,
-        "lat": 15.2702
-      },
-      "center": [
-        73.9572,
-        15.2702
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        73.656,
-        14.882,
-        74.355,
-        15.819
-      ],
-      "place": 5015,
-      "country": "IN",
-      "localTrips": 4020111.0,
+      "localTrips": 3054625.0,
       "realm": "india"
     },
     {
@@ -71879,7 +71609,7 @@
       ],
       "place": 5016,
       "country": "IN",
-      "localTrips": 3048871.0,
+      "localTrips": 2654603.0,
       "realm": "in-south"
     },
     {
@@ -71905,7 +71635,7 @@
       ],
       "place": 5017,
       "country": "IN",
-      "localTrips": 2971007.0,
+      "localTrips": 2579843.0,
       "realm": "in-central"
     },
     {
@@ -71931,7 +71661,7 @@
       ],
       "place": 5018,
       "country": "IN",
-      "localTrips": 3431267.0,
+      "localTrips": 2974819.0,
       "realm": "in-central"
     },
     {
@@ -71957,7 +71687,7 @@
       ],
       "place": 5019,
       "country": "IN",
-      "localTrips": 3262447.0,
+      "localTrips": 2810669.0,
       "realm": "in-east"
     },
     {
@@ -71983,7 +71713,7 @@
       ],
       "place": 5020,
       "country": "IN",
-      "localTrips": 4632519.0,
+      "localTrips": 4062450.0,
       "realm": "in-northeast"
     },
     {
@@ -72009,7 +71739,7 @@
       ],
       "place": 5021,
       "country": "IN",
-      "localTrips": 4205246.0,
+      "localTrips": 3659656.0,
       "realm": "in-northeast"
     },
     {
@@ -72035,7 +71765,7 @@
       ],
       "place": 5022,
       "country": "IN",
-      "localTrips": 3810714.0,
+      "localTrips": 3355241.0,
       "realm": "in-northeast"
     },
     {
@@ -72061,7 +71791,7 @@
       ],
       "place": 5023,
       "country": "IN",
-      "localTrips": 4264897.0,
+      "localTrips": 3697156.0,
       "realm": "in-northeast"
     },
     {
@@ -72087,7 +71817,7 @@
       ],
       "place": 5024,
       "country": "IN",
-      "localTrips": 3417374.0,
+      "localTrips": 3008839.0,
       "realm": "in-northeast"
     },
     {
@@ -72113,7 +71843,7 @@
       ],
       "place": 5025,
       "country": "IN",
-      "localTrips": 3053898.0,
+      "localTrips": 2555810.0,
       "realm": "in-northeast"
     },
     {
@@ -72139,7 +71869,7 @@
       ],
       "place": 5026,
       "country": "IN",
-      "localTrips": 3582892.0,
+      "localTrips": 3083606.0,
       "realm": "in-northeast"
     },
     {
@@ -72165,7 +71895,7 @@
       ],
       "place": 5027,
       "country": "IN",
-      "localTrips": 2927100.0,
+      "localTrips": 2549744.0,
       "realm": "in-northeast"
     },
     {
@@ -72191,7 +71921,7 @@
       ],
       "place": 5028,
       "country": "IN",
-      "localTrips": 3135779.0,
+      "localTrips": 2688658.0,
       "realm": "in-northeast"
     },
     {
@@ -72217,7 +71947,7 @@
       ],
       "place": 5030,
       "country": "IN",
-      "localTrips": 3930925.0,
+      "localTrips": 3489861.0,
       "realm": "in-south"
     },
     {
@@ -72243,7 +71973,7 @@
       ],
       "place": 5031,
       "country": "IN",
-      "localTrips": 3814043.0,
+      "localTrips": 3412930.0,
       "realm": "in-south"
     },
     {
@@ -72269,7 +71999,7 @@
       ],
       "place": 5032,
       "country": "IN",
-      "localTrips": 3175108.0,
+      "localTrips": 2737703.0,
       "realm": "in-east"
     },
     {
@@ -72295,7 +72025,7 @@
       ],
       "place": 5033,
       "country": "IN",
-      "localTrips": 3093050.0,
+      "localTrips": 2686814.0,
       "realm": "in-north"
     },
     {
@@ -72321,7 +72051,7 @@
       ],
       "place": 5034,
       "country": "IN",
-      "localTrips": 3415137.0,
+      "localTrips": 2991632.0,
       "realm": "in-south"
     },
     {
@@ -72347,7 +72077,7 @@
       ],
       "place": 5035,
       "country": "IN",
-      "localTrips": 4172794.0,
+      "localTrips": 3612826.0,
       "realm": "in-south"
     },
     {
@@ -72373,7 +72103,7 @@
       ],
       "place": 5036,
       "country": "IN",
-      "localTrips": 3456272.0,
+      "localTrips": 3075180.0,
       "realm": "in-south"
     },
     {
@@ -72399,7 +72129,7 @@
       ],
       "place": 5037,
       "country": "IN",
-      "localTrips": 3430210.0,
+      "localTrips": 3002378.0,
       "realm": "in-south"
     },
     {
@@ -72425,7 +72155,7 @@
       ],
       "place": 5038,
       "country": "IN",
-      "localTrips": 3087958.0,
+      "localTrips": 2673471.0,
       "realm": "in-central"
     },
     {
@@ -72451,7 +72181,7 @@
       ],
       "place": 5039,
       "country": "IN",
-      "localTrips": 3277650.0,
+      "localTrips": 2786602.0,
       "realm": "in-south"
     },
     {
@@ -72477,7 +72207,7 @@
       ],
       "place": 5040,
       "country": "IN",
-      "localTrips": 2909873.0,
+      "localTrips": 2676225.0,
       "realm": "in-central"
     },
     {
@@ -72503,34 +72233,8 @@
       ],
       "place": 5041,
       "country": "IN",
-      "localTrips": 2793776.0,
+      "localTrips": 2488266.0,
       "realm": "in-central"
-    },
-    {
-      "id": "dop",
-      "name": "Dodballapur",
-      "kind": "zone",
-      "origin": {
-        "lon": 77.5335,
-        "lat": 13.2893
-      },
-      "center": [
-        77.5335,
-        13.2893
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        77.298,
-        13.09,
-        78.038,
-        13.805
-      ],
-      "place": 5043,
-      "country": "IN",
-      "localTrips": 3073555.0,
-      "realm": "in-south"
     },
     {
       "id": "skt",
@@ -72555,7 +72259,7 @@
       ],
       "place": 5044,
       "country": "IN",
-      "localTrips": 3433260.0,
+      "localTrips": 3007820.0,
       "realm": "in-south"
     },
     {
@@ -72581,7 +72285,7 @@
       ],
       "place": 5045,
       "country": "IN",
-      "localTrips": 3106387.0,
+      "localTrips": 2809814.0,
       "realm": "in-east"
     },
     {
@@ -72607,7 +72311,7 @@
       ],
       "place": 5046,
       "country": "IN",
-      "localTrips": 3046338.0,
+      "localTrips": 2673350.0,
       "realm": "in-south"
     },
     {
@@ -72633,7 +72337,7 @@
       ],
       "place": 5047,
       "country": "IN",
-      "localTrips": 2850360.0,
+      "localTrips": 2511280.0,
       "realm": "in-central"
     },
     {
@@ -72659,7 +72363,7 @@
       ],
       "place": 5048,
       "country": "IN",
-      "localTrips": 2801149.0,
+      "localTrips": 2407946.0,
       "realm": "in-east"
     },
     {
@@ -72685,7 +72389,7 @@
       ],
       "place": 5049,
       "country": "IN",
-      "localTrips": 2883658.0,
+      "localTrips": 2519324.0,
       "realm": "india"
     },
     {
@@ -72711,7 +72415,7 @@
       ],
       "place": 5050,
       "country": "IN",
-      "localTrips": 2997539.0,
+      "localTrips": 2562959.0,
       "realm": "in-north"
     },
     {
@@ -72737,7 +72441,7 @@
       ],
       "place": 5051,
       "country": "IN",
-      "localTrips": 2828572.0,
+      "localTrips": 2462626.0,
       "realm": "in-south"
     },
     {
@@ -72763,7 +72467,7 @@
       ],
       "place": 5052,
       "country": "IN",
-      "localTrips": 3144948.0,
+      "localTrips": 2672626.0,
       "realm": "in-central"
     },
     {
@@ -72789,7 +72493,7 @@
       ],
       "place": 5054,
       "country": "IN",
-      "localTrips": 3145180.0,
+      "localTrips": 2677954.0,
       "realm": "in-central"
     },
     {
@@ -72815,7 +72519,7 @@
       ],
       "place": 5055,
       "country": "IN",
-      "localTrips": 3004308.0,
+      "localTrips": 2594692.0,
       "realm": "in-central"
     },
     {
@@ -72841,7 +72545,7 @@
       ],
       "place": 5056,
       "country": "IN",
-      "localTrips": 3346591.0,
+      "localTrips": 2893487.0,
       "realm": "in-north"
     },
     {
@@ -72867,7 +72571,7 @@
       ],
       "place": 5057,
       "country": "IN",
-      "localTrips": 3154166.0,
+      "localTrips": 2814403.0,
       "realm": "in-central"
     },
     {
@@ -72893,7 +72597,7 @@
       ],
       "place": 5058,
       "country": "IN",
-      "localTrips": 3098289.0,
+      "localTrips": 2634982.0,
       "realm": "in-central"
     },
     {
@@ -72919,7 +72623,7 @@
       ],
       "place": 5059,
       "country": "IN",
-      "localTrips": 3328900.0,
+      "localTrips": 2975660.0,
       "realm": "in-north"
     },
     {
@@ -72945,7 +72649,7 @@
       ],
       "place": 5060,
       "country": "IN",
-      "localTrips": 3118371.0,
+      "localTrips": 2759718.0,
       "realm": "in-central"
     },
     {
@@ -72971,7 +72675,7 @@
       ],
       "place": 5061,
       "country": "IN",
-      "localTrips": 3319716.0,
+      "localTrips": 3018730.0,
       "realm": "in-north"
     },
     {
@@ -72997,7 +72701,7 @@
       ],
       "place": 5062,
       "country": "IN",
-      "localTrips": 2843083.0,
+      "localTrips": 2451543.0,
       "realm": "in-central"
     },
     {
@@ -73023,7 +72727,7 @@
       ],
       "place": 5063,
       "country": "IN",
-      "localTrips": 3170541.0,
+      "localTrips": 2768793.0,
       "realm": "india"
     },
     {
@@ -73049,7 +72753,7 @@
       ],
       "place": 5064,
       "country": "IN",
-      "localTrips": 3195895.0,
+      "localTrips": 2791471.0,
       "realm": "in-south"
     },
     {
@@ -73075,7 +72779,7 @@
       ],
       "place": 5065,
       "country": "IN",
-      "localTrips": 2657155.0,
+      "localTrips": 2283497.0,
       "realm": "india"
     },
     {
@@ -73101,7 +72805,7 @@
       ],
       "place": 5066,
       "country": "IN",
-      "localTrips": 3248486.0,
+      "localTrips": 2786664.0,
       "realm": "in-east"
     },
     {
@@ -73127,7 +72831,7 @@
       ],
       "place": 5067,
       "country": "IN",
-      "localTrips": 2507165.0,
+      "localTrips": 2154463.0,
       "realm": "in-central"
     },
     {
@@ -73153,7 +72857,7 @@
       ],
       "place": 5068,
       "country": "IN",
-      "localTrips": 3087311.0,
+      "localTrips": 2688471.0,
       "realm": "in-east"
     },
     {
@@ -73179,7 +72883,7 @@
       ],
       "place": 5069,
       "country": "IN",
-      "localTrips": 3072905.0,
+      "localTrips": 2621881.0,
       "realm": "in-central"
     },
     {
@@ -73205,7 +72909,7 @@
       ],
       "place": 5070,
       "country": "IN",
-      "localTrips": 3037218.0,
+      "localTrips": 2639169.0,
       "realm": "india"
     },
     {
@@ -73231,7 +72935,7 @@
       ],
       "place": 5071,
       "country": "IN",
-      "localTrips": 3192608.0,
+      "localTrips": 2962061.0,
       "realm": "in-north"
     },
     {
@@ -73257,7 +72961,7 @@
       ],
       "place": 5072,
       "country": "IN",
-      "localTrips": 2962769.0,
+      "localTrips": 2601858.0,
       "realm": "in-central"
     },
     {
@@ -73283,7 +72987,7 @@
       ],
       "place": 5073,
       "country": "IN",
-      "localTrips": 2836961.0,
+      "localTrips": 2458694.0,
       "realm": "in-central"
     },
     {
@@ -73309,7 +73013,7 @@
       ],
       "place": 5074,
       "country": "IN",
-      "localTrips": 2961830.0,
+      "localTrips": 2565260.0,
       "realm": "in-south"
     },
     {
@@ -73335,7 +73039,7 @@
       ],
       "place": 5076,
       "country": "IN",
-      "localTrips": 2776163.0,
+      "localTrips": 2501989.0,
       "realm": "in-south"
     },
     {
@@ -73361,7 +73065,7 @@
       ],
       "place": 5077,
       "country": "IN",
-      "localTrips": 3029028.0,
+      "localTrips": 2631702.0,
       "realm": "in-central"
     },
     {
@@ -73387,33 +73091,7 @@
       ],
       "place": 5078,
       "country": "IN",
-      "localTrips": 2766622.0,
-      "realm": "in-central"
-    },
-    {
-      "id": "krj",
-      "name": "Khurja",
-      "kind": "zone",
-      "origin": {
-        "lon": 77.8534,
-        "lat": 28.2514
-      },
-      "center": [
-        77.8534,
-        28.2514
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        77.657,
-        27.832,
-        78.173,
-        28.401
-      ],
-      "place": 5079,
-      "country": "IN",
-      "localTrips": 2565688.0,
+      "localTrips": 2405954.0,
       "realm": "in-central"
     },
     {
@@ -73439,7 +73117,7 @@
       ],
       "place": 5080,
       "country": "IN",
-      "localTrips": 2774147.0,
+      "localTrips": 2435450.0,
       "realm": "in-east"
     },
     {
@@ -73465,7 +73143,7 @@
       ],
       "place": 5081,
       "country": "IN",
-      "localTrips": 2745338.0,
+      "localTrips": 2459898.0,
       "realm": "in-central"
     },
     {
@@ -73491,7 +73169,7 @@
       ],
       "place": 5082,
       "country": "IN",
-      "localTrips": 2907857.0,
+      "localTrips": 2668370.0,
       "realm": "india"
     },
     {
@@ -73517,7 +73195,7 @@
       ],
       "place": 5083,
       "country": "IN",
-      "localTrips": 2830716.0,
+      "localTrips": 2617479.0,
       "realm": "in-central"
     },
     {
@@ -73543,7 +73221,7 @@
       ],
       "place": 5084,
       "country": "IN",
-      "localTrips": 2511239.0,
+      "localTrips": 2199247.0,
       "realm": "in-central"
     },
     {
@@ -73569,7 +73247,7 @@
       ],
       "place": 5085,
       "country": "IN",
-      "localTrips": 3282253.0,
+      "localTrips": 2895942.0,
       "realm": "in-south"
     },
     {
@@ -73595,7 +73273,7 @@
       ],
       "place": 5086,
       "country": "IN",
-      "localTrips": 2794903.0,
+      "localTrips": 2450207.0,
       "realm": "in-north"
     },
     {
@@ -73621,7 +73299,7 @@
       ],
       "place": 5087,
       "country": "IN",
-      "localTrips": 2774935.0,
+      "localTrips": 2450607.0,
       "realm": "india"
     },
     {
@@ -73647,7 +73325,7 @@
       ],
       "place": 5088,
       "country": "IN",
-      "localTrips": 2812597.0,
+      "localTrips": 2545787.0,
       "realm": "india"
     },
     {
@@ -73673,7 +73351,7 @@
       ],
       "place": 5089,
       "country": "IN",
-      "localTrips": 2566143.0,
+      "localTrips": 2196139.0,
       "realm": "in-north"
     },
     {
@@ -73699,7 +73377,7 @@
       ],
       "place": 5090,
       "country": "IN",
-      "localTrips": 2853604.0,
+      "localTrips": 2543580.0,
       "realm": "india"
     },
     {
@@ -73725,7 +73403,7 @@
       ],
       "place": 5091,
       "country": "IN",
-      "localTrips": 2811988.0,
+      "localTrips": 2488995.0,
       "realm": "in-central"
     },
     {
@@ -73751,7 +73429,7 @@
       ],
       "place": 5092,
       "country": "IN",
-      "localTrips": 2579086.0,
+      "localTrips": 2295134.0,
       "realm": "in-east"
     },
     {
@@ -73777,7 +73455,7 @@
       ],
       "place": 5093,
       "country": "IN",
-      "localTrips": 2805068.0,
+      "localTrips": 2400322.0,
       "realm": "in-north"
     },
     {
@@ -73803,7 +73481,7 @@
       ],
       "place": 5094,
       "country": "IN",
-      "localTrips": 3196195.0,
+      "localTrips": 2785040.0,
       "realm": "in-east"
     },
     {
@@ -73829,7 +73507,7 @@
       ],
       "place": 5095,
       "country": "IN",
-      "localTrips": 2702842.0,
+      "localTrips": 2340383.0,
       "realm": "india"
     },
     {
@@ -73855,7 +73533,7 @@
       ],
       "place": 5096,
       "country": "IN",
-      "localTrips": 2813531.0,
+      "localTrips": 2494747.0,
       "realm": "india"
     },
     {
@@ -73881,7 +73559,7 @@
       ],
       "place": 5097,
       "country": "IN",
-      "localTrips": 2748260.0,
+      "localTrips": 2404533.0,
       "realm": "in-central"
     },
     {
@@ -73907,7 +73585,7 @@
       ],
       "place": 5099,
       "country": "IN",
-      "localTrips": 2950974.0,
+      "localTrips": 2688689.0,
       "realm": "in-north"
     },
     {
@@ -73933,7 +73611,7 @@
       ],
       "place": 5100,
       "country": "IN",
-      "localTrips": 2731968.0,
+      "localTrips": 2378971.0,
       "realm": "in-east"
     },
     {
@@ -73959,7 +73637,7 @@
       ],
       "place": 5101,
       "country": "IN",
-      "localTrips": 2626209.0,
+      "localTrips": 2258991.0,
       "realm": "in-central"
     },
     {
@@ -73985,7 +73663,7 @@
       ],
       "place": 5103,
       "country": "IN",
-      "localTrips": 2685746.0,
+      "localTrips": 2465899.0,
       "realm": "in-central"
     },
     {
@@ -74011,7 +73689,7 @@
       ],
       "place": 5104,
       "country": "IN",
-      "localTrips": 2908844.0,
+      "localTrips": 2452848.0,
       "realm": "in-central"
     },
     {
@@ -74037,7 +73715,7 @@
       ],
       "place": 5105,
       "country": "IN",
-      "localTrips": 2829440.0,
+      "localTrips": 2449027.0,
       "realm": "in-northeast"
     },
     {
@@ -74063,7 +73741,7 @@
       ],
       "place": 5106,
       "country": "IN",
-      "localTrips": 2877703.0,
+      "localTrips": 2528248.0,
       "realm": "in-northeast"
     },
     {
@@ -74089,7 +73767,7 @@
       ],
       "place": 5107,
       "country": "IN",
-      "localTrips": 2970528.0,
+      "localTrips": 2582580.0,
       "realm": "in-northeast"
     },
     {
@@ -74115,7 +73793,7 @@
       ],
       "place": 5108,
       "country": "IN",
-      "localTrips": 2881674.0,
+      "localTrips": 2386878.0,
       "realm": "in-northeast"
     },
     {
@@ -74141,7 +73819,7 @@
       ],
       "place": 5109,
       "country": "IN",
-      "localTrips": 2920503.0,
+      "localTrips": 2589924.0,
       "realm": "in-northeast"
     },
     {
@@ -74167,7 +73845,7 @@
       ],
       "place": 5110,
       "country": "IN",
-      "localTrips": 2176229.0,
+      "localTrips": 1888639.0,
       "realm": "in-northeast"
     },
     {
@@ -74193,7 +73871,7 @@
       ],
       "place": 5111,
       "country": "IN",
-      "localTrips": 2201775.0,
+      "localTrips": 1899282.0,
       "realm": "in-northeast"
     },
     {
@@ -74219,7 +73897,7 @@
       ],
       "place": 5112,
       "country": "IN",
-      "localTrips": 2132012.0,
+      "localTrips": 1863046.0,
       "realm": "in-northeast"
     },
     {
@@ -74245,7 +73923,7 @@
       ],
       "place": 5113,
       "country": "IN",
-      "localTrips": 2095720.0,
+      "localTrips": 1784933.0,
       "realm": "in-northeast"
     },
     {
@@ -74271,7 +73949,7 @@
       ],
       "place": 5117,
       "country": "IN",
-      "localTrips": 3046874.0,
+      "localTrips": 2802863.0,
       "realm": "in-central"
     },
     {
@@ -74297,34 +73975,8 @@
       ],
       "place": 5118,
       "country": "IN",
-      "localTrips": 3439102.0,
+      "localTrips": 2963953.0,
       "realm": "in-south"
-    },
-    {
-      "id": "bdh",
-      "name": "Bhadohi",
-      "kind": "zone",
-      "origin": {
-        "lon": 82.5631,
-        "lat": 25.3964
-      },
-      "center": [
-        82.5631,
-        25.3964
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        82.452,
-        25.23,
-        82.988,
-        25.599
-      ],
-      "place": 5119,
-      "country": "IN",
-      "localTrips": 2547620.0,
-      "realm": "in-central"
     },
     {
       "id": "mbc",
@@ -74349,7 +74001,7 @@
       ],
       "place": 5120,
       "country": "IN",
-      "localTrips": 2200500.0,
+      "localTrips": 1846672.0,
       "realm": "in-north"
     },
     {
@@ -74375,7 +74027,7 @@
       ],
       "place": 5121,
       "country": "IN",
-      "localTrips": 2699660.0,
+      "localTrips": 2413091.0,
       "realm": "in-south"
     },
     {
@@ -74401,7 +74053,7 @@
       ],
       "place": 5122,
       "country": "IN",
-      "localTrips": 2795982.0,
+      "localTrips": 2370595.0,
       "realm": "in-central"
     },
     {
@@ -74427,7 +74079,7 @@
       ],
       "place": 5123,
       "country": "IN",
-      "localTrips": 2922776.0,
+      "localTrips": 2531257.0,
       "realm": "in-south"
     },
     {
@@ -74453,7 +74105,7 @@
       ],
       "place": 5124,
       "country": "IN",
-      "localTrips": 2681925.0,
+      "localTrips": 2386009.0,
       "realm": "in-south"
     },
     {
@@ -74479,7 +74131,7 @@
       ],
       "place": 5125,
       "country": "IN",
-      "localTrips": 2496618.0,
+      "localTrips": 2143318.0,
       "realm": "in-central"
     },
     {
@@ -74505,7 +74157,7 @@
       ],
       "place": 5126,
       "country": "IN",
-      "localTrips": 2660670.0,
+      "localTrips": 2331485.0,
       "realm": "in-central"
     },
     {
@@ -74531,7 +74183,7 @@
       ],
       "place": 5127,
       "country": "IN",
-      "localTrips": 2784525.0,
+      "localTrips": 2416801.0,
       "realm": "in-central"
     },
     {
@@ -74557,7 +74209,7 @@
       ],
       "place": 5128,
       "country": "IN",
-      "localTrips": 2675873.0,
+      "localTrips": 2382145.0,
       "realm": "in-central"
     },
     {
@@ -74583,7 +74235,7 @@
       ],
       "place": 5129,
       "country": "IN",
-      "localTrips": 2634251.0,
+      "localTrips": 2297194.0,
       "realm": "india"
     },
     {
@@ -74609,7 +74261,7 @@
       ],
       "place": 5130,
       "country": "IN",
-      "localTrips": 2398166.0,
+      "localTrips": 2089103.0,
       "realm": "in-central"
     },
     {
@@ -74635,7 +74287,7 @@
       ],
       "place": 5131,
       "country": "IN",
-      "localTrips": 2965429.0,
+      "localTrips": 2517233.0,
       "realm": "in-central"
     },
     {
@@ -74661,7 +74313,7 @@
       ],
       "place": 5132,
       "country": "IN",
-      "localTrips": 2158022.0,
+      "localTrips": 1935692.0,
       "realm": "in-east"
     },
     {
@@ -74687,7 +74339,7 @@
       ],
       "place": 5133,
       "country": "IN",
-      "localTrips": 2293046.0,
+      "localTrips": 2013727.0,
       "realm": "in-central"
     },
     {
@@ -74713,7 +74365,7 @@
       ],
       "place": 5134,
       "country": "IN",
-      "localTrips": 2543063.0,
+      "localTrips": 2262630.0,
       "realm": "in-east"
     },
     {
@@ -74739,7 +74391,7 @@
       ],
       "place": 5135,
       "country": "IN",
-      "localTrips": 2681959.0,
+      "localTrips": 2294522.0,
       "realm": "in-east"
     },
     {
@@ -74765,7 +74417,7 @@
       ],
       "place": 5136,
       "country": "IN",
-      "localTrips": 2802103.0,
+      "localTrips": 2430538.0,
       "realm": "in-north"
     },
     {
@@ -74791,7 +74443,7 @@
       ],
       "place": 5137,
       "country": "IN",
-      "localTrips": 2555256.0,
+      "localTrips": 2263741.0,
       "realm": "in-south"
     },
     {
@@ -74817,7 +74469,7 @@
       ],
       "place": 5138,
       "country": "IN",
-      "localTrips": 3211932.0,
+      "localTrips": 2936251.0,
       "realm": "in-south"
     },
     {
@@ -74843,7 +74495,7 @@
       ],
       "place": 5139,
       "country": "IN",
-      "localTrips": 2452178.0,
+      "localTrips": 2103417.0,
       "realm": "in-central"
     },
     {
@@ -74869,7 +74521,7 @@
       ],
       "place": 5140,
       "country": "IN",
-      "localTrips": 2813818.0,
+      "localTrips": 2497338.0,
       "realm": "in-central"
     },
     {
@@ -74895,7 +74547,7 @@
       ],
       "place": 5141,
       "country": "IN",
-      "localTrips": 2451322.0,
+      "localTrips": 2279390.0,
       "realm": "india"
     },
     {
@@ -74921,7 +74573,7 @@
       ],
       "place": 5142,
       "country": "IN",
-      "localTrips": 2925042.0,
+      "localTrips": 2594818.0,
       "realm": "in-east"
     },
     {
@@ -74947,7 +74599,7 @@
       ],
       "place": 5143,
       "country": "IN",
-      "localTrips": 2819076.0,
+      "localTrips": 2401364.0,
       "realm": "in-east"
     },
     {
@@ -74973,7 +74625,7 @@
       ],
       "place": 5144,
       "country": "IN",
-      "localTrips": 2942741.0,
+      "localTrips": 2799975.0,
       "realm": "india"
     },
     {
@@ -74999,34 +74651,8 @@
       ],
       "place": 5145,
       "country": "IN",
-      "localTrips": 2791514.0,
+      "localTrips": 2458235.0,
       "realm": "india"
-    },
-    {
-      "id": "zah",
-      "name": "Zahirabad",
-      "kind": "zone",
-      "origin": {
-        "lon": 77.612,
-        "lat": 17.6783
-      },
-      "center": [
-        77.612,
-        17.6783
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        77.424,
-        17.422,
-        78.339,
-        18.128
-      ],
-      "place": 5146,
-      "country": "IN",
-      "localTrips": 2567134.0,
-      "realm": "in-south"
     },
     {
       "id": "viz",
@@ -75051,7 +74677,7 @@
       ],
       "place": 5147,
       "country": "IN",
-      "localTrips": 2827854.0,
+      "localTrips": 2522581.0,
       "realm": "in-south"
     },
     {
@@ -75077,7 +74703,7 @@
       ],
       "place": 5148,
       "country": "IN",
-      "localTrips": 2661166.0,
+      "localTrips": 2280546.0,
       "realm": "in-north"
     },
     {
@@ -75103,7 +74729,7 @@
       ],
       "place": 5149,
       "country": "IN",
-      "localTrips": 2965576.0,
+      "localTrips": 2565414.0,
       "realm": "in-south"
     },
     {
@@ -75129,7 +74755,7 @@
       ],
       "place": 5150,
       "country": "IN",
-      "localTrips": 2444521.0,
+      "localTrips": 2049715.0,
       "realm": "in-north"
     },
     {
@@ -75155,7 +74781,7 @@
       ],
       "place": 5151,
       "country": "IN",
-      "localTrips": 2617716.0,
+      "localTrips": 2256657.0,
       "realm": "in-central"
     },
     {
@@ -75181,7 +74807,7 @@
       ],
       "place": 5152,
       "country": "IN",
-      "localTrips": 2550021.0,
+      "localTrips": 2210386.0,
       "realm": "in-central"
     },
     {
@@ -75207,7 +74833,7 @@
       ],
       "place": 5153,
       "country": "IN",
-      "localTrips": 2784911.0,
+      "localTrips": 2539250.0,
       "realm": "in-south"
     },
     {
@@ -75233,7 +74859,7 @@
       ],
       "place": 5154,
       "country": "IN",
-      "localTrips": 2629473.0,
+      "localTrips": 2440677.0,
       "realm": "in-south"
     },
     {
@@ -75259,7 +74885,7 @@
       ],
       "place": 5155,
       "country": "IN",
-      "localTrips": 2750592.0,
+      "localTrips": 2391457.0,
       "realm": "in-east"
     },
     {
@@ -75285,7 +74911,7 @@
       ],
       "place": 5156,
       "country": "IN",
-      "localTrips": 2887888.0,
+      "localTrips": 2519750.0,
       "realm": "in-east"
     },
     {
@@ -75311,7 +74937,7 @@
       ],
       "place": 5157,
       "country": "IN",
-      "localTrips": 2597191.0,
+      "localTrips": 2207536.0,
       "realm": "in-east"
     },
     {
@@ -75337,7 +74963,7 @@
       ],
       "place": 5158,
       "country": "IN",
-      "localTrips": 2377347.0,
+      "localTrips": 2083555.0,
       "realm": "in-east"
     },
     {
@@ -75363,7 +74989,7 @@
       ],
       "place": 5159,
       "country": "IN",
-      "localTrips": 2595411.0,
+      "localTrips": 2284945.0,
       "realm": "india"
     },
     {
@@ -75389,7 +75015,7 @@
       ],
       "place": 5160,
       "country": "IN",
-      "localTrips": 2615895.0,
+      "localTrips": 2309886.0,
       "realm": "in-central"
     },
     {
@@ -75415,7 +75041,7 @@
       ],
       "place": 5161,
       "country": "IN",
-      "localTrips": 2218275.0,
+      "localTrips": 1910969.0,
       "realm": "in-east"
     },
     {
@@ -75441,7 +75067,7 @@
       ],
       "place": 5162,
       "country": "IN",
-      "localTrips": 2460993.0,
+      "localTrips": 2149520.0,
       "realm": "in-south"
     },
     {
@@ -75467,7 +75093,7 @@
       ],
       "place": 5163,
       "country": "IN",
-      "localTrips": 2401161.0,
+      "localTrips": 2137482.0,
       "realm": "india"
     },
     {
@@ -75493,7 +75119,7 @@
       ],
       "place": 5164,
       "country": "IN",
-      "localTrips": 2483792.0,
+      "localTrips": 2204719.0,
       "realm": "in-north"
     },
     {
@@ -75519,7 +75145,7 @@
       ],
       "place": 5165,
       "country": "IN",
-      "localTrips": 2587080.0,
+      "localTrips": 2257726.0,
       "realm": "india"
     },
     {
@@ -75545,7 +75171,7 @@
       ],
       "place": 5166,
       "country": "IN",
-      "localTrips": 2667495.0,
+      "localTrips": 2479435.0,
       "realm": "in-central"
     },
     {
@@ -75571,7 +75197,7 @@
       ],
       "place": 5168,
       "country": "IN",
-      "localTrips": 2797446.0,
+      "localTrips": 2498151.0,
       "realm": "in-south"
     },
     {
@@ -75597,7 +75223,7 @@
       ],
       "place": 5169,
       "country": "IN",
-      "localTrips": 2493242.0,
+      "localTrips": 2143165.0,
       "realm": "in-south"
     },
     {
@@ -75623,7 +75249,7 @@
       ],
       "place": 5170,
       "country": "IN",
-      "localTrips": 2568677.0,
+      "localTrips": 2217528.0,
       "realm": "india"
     },
     {
@@ -75649,7 +75275,7 @@
       ],
       "place": 5171,
       "country": "IN",
-      "localTrips": 3095644.0,
+      "localTrips": 2679140.0,
       "realm": "in-south"
     },
     {
@@ -75675,7 +75301,7 @@
       ],
       "place": 5172,
       "country": "IN",
-      "localTrips": 2779333.0,
+      "localTrips": 2390960.0,
       "realm": "in-east"
     },
     {
@@ -75701,7 +75327,7 @@
       ],
       "place": 5173,
       "country": "IN",
-      "localTrips": 2396526.0,
+      "localTrips": 2042974.0,
       "realm": "in-south"
     },
     {
@@ -75727,7 +75353,7 @@
       ],
       "place": 5174,
       "country": "IN",
-      "localTrips": 3168506.0,
+      "localTrips": 2915726.0,
       "realm": "in-south"
     },
     {
@@ -75753,7 +75379,7 @@
       ],
       "place": 5175,
       "country": "IN",
-      "localTrips": 2022245.0,
+      "localTrips": 1849492.0,
       "realm": "in-central"
     },
     {
@@ -75779,7 +75405,7 @@
       ],
       "place": 5176,
       "country": "IN",
-      "localTrips": 2563332.0,
+      "localTrips": 2258977.0,
       "realm": "in-south"
     },
     {
@@ -75805,7 +75431,7 @@
       ],
       "place": 5177,
       "country": "IN",
-      "localTrips": 2732149.0,
+      "localTrips": 2440421.0,
       "realm": "in-south"
     },
     {
@@ -75831,7 +75457,7 @@
       ],
       "place": 5178,
       "country": "IN",
-      "localTrips": 2404561.0,
+      "localTrips": 2100733.0,
       "realm": "in-east"
     },
     {
@@ -75857,7 +75483,7 @@
       ],
       "place": 5179,
       "country": "IN",
-      "localTrips": 2186157.0,
+      "localTrips": 1899654.0,
       "realm": "in-central"
     },
     {
@@ -75883,7 +75509,7 @@
       ],
       "place": 5180,
       "country": "IN",
-      "localTrips": 2344351.0,
+      "localTrips": 2067939.0,
       "realm": "in-east"
     },
     {
@@ -75909,34 +75535,8 @@
       ],
       "place": 5181,
       "country": "IN",
-      "localTrips": 2376663.0,
+      "localTrips": 1994262.0,
       "realm": "india"
-    },
-    {
-      "id": "dek",
-      "name": "Devarakonda",
-      "kind": "zone",
-      "origin": {
-        "lon": 78.914,
-        "lat": 16.6906
-      },
-      "center": [
-        78.914,
-        16.6906
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        78.248,
-        16.009,
-        79.331,
-        17.141
-      ],
-      "place": 5182,
-      "country": "IN",
-      "localTrips": 2144468.0,
-      "realm": "in-south"
     },
     {
       "id": "khe",
@@ -75961,7 +75561,7 @@
       ],
       "place": 5183,
       "country": "IN",
-      "localTrips": 2505437.0,
+      "localTrips": 2152199.0,
       "realm": "in-north"
     },
     {
@@ -75987,7 +75587,7 @@
       ],
       "place": 5184,
       "country": "IN",
-      "localTrips": 2477881.0,
+      "localTrips": 2197737.0,
       "realm": "india"
     },
     {
@@ -76013,7 +75613,7 @@
       ],
       "place": 5185,
       "country": "IN",
-      "localTrips": 2493327.0,
+      "localTrips": 2121498.0,
       "realm": "in-north"
     },
     {
@@ -76039,7 +75639,7 @@
       ],
       "place": 5186,
       "country": "IN",
-      "localTrips": 2894950.0,
+      "localTrips": 2537151.0,
       "realm": "in-south"
     },
     {
@@ -76065,7 +75665,7 @@
       ],
       "place": 5187,
       "country": "IN",
-      "localTrips": 2603407.0,
+      "localTrips": 2507310.0,
       "realm": "in-east"
     },
     {
@@ -76091,7 +75691,7 @@
       ],
       "place": 5188,
       "country": "IN",
-      "localTrips": 5143474.0,
+      "localTrips": 4548457.0,
       "realm": "in-central"
     },
     {
@@ -76117,7 +75717,7 @@
       ],
       "place": 5189,
       "country": "IN",
-      "localTrips": 2422523.0,
+      "localTrips": 2077022.0,
       "realm": "in-central"
     },
     {
@@ -76143,7 +75743,7 @@
       ],
       "place": 5190,
       "country": "IN",
-      "localTrips": 2434067.0,
+      "localTrips": 2219923.0,
       "realm": "india"
     },
     {
@@ -76169,7 +75769,7 @@
       ],
       "place": 5191,
       "country": "IN",
-      "localTrips": 2053796.0,
+      "localTrips": 1755529.0,
       "realm": "in-central"
     },
     {
@@ -76195,34 +75795,8 @@
       ],
       "place": 5192,
       "country": "IN",
-      "localTrips": 2241661.0,
+      "localTrips": 1960018.0,
       "realm": "in-east"
-    },
-    {
-      "id": "toh",
-      "name": "Thoothukkudi",
-      "kind": "zone",
-      "origin": {
-        "lon": 78.1412,
-        "lat": 8.8005
-      },
-      "center": [
-        78.1412,
-        8.8005
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        77.768,
-        8.303,
-        78.245,
-        9.079
-      ],
-      "place": 5193,
-      "country": "IN",
-      "localTrips": 2483638.0,
-      "realm": "in-south"
     },
     {
       "id": "sbg",
@@ -76247,7 +75821,7 @@
       ],
       "place": 5194,
       "country": "IN",
-      "localTrips": 2319240.0,
+      "localTrips": 2021252.0,
       "realm": "in-central"
     },
     {
@@ -76273,7 +75847,7 @@
       ],
       "place": 5195,
       "country": "IN",
-      "localTrips": 2346518.0,
+      "localTrips": 2137422.0,
       "realm": "in-east"
     },
     {
@@ -76299,7 +75873,7 @@
       ],
       "place": 5197,
       "country": "IN",
-      "localTrips": 2134869.0,
+      "localTrips": 1877308.0,
       "realm": "in-east"
     },
     {
@@ -76325,7 +75899,7 @@
       ],
       "place": 5198,
       "country": "IN",
-      "localTrips": 2739741.0,
+      "localTrips": 2461232.0,
       "realm": "in-south"
     },
     {
@@ -76351,7 +75925,7 @@
       ],
       "place": 5199,
       "country": "IN",
-      "localTrips": 2503364.0,
+      "localTrips": 2160400.0,
       "realm": "in-north"
     },
     {
@@ -76377,7 +75951,7 @@
       ],
       "place": 5200,
       "country": "IN",
-      "localTrips": 2384340.0,
+      "localTrips": 2057669.0,
       "realm": "in-central"
     },
     {
@@ -76403,7 +75977,7 @@
       ],
       "place": 5201,
       "country": "IN",
-      "localTrips": 2380470.0,
+      "localTrips": 2077412.0,
       "realm": "in-north"
     },
     {
@@ -76429,7 +76003,7 @@
       ],
       "place": 5202,
       "country": "IN",
-      "localTrips": 2268077.0,
+      "localTrips": 1987449.0,
       "realm": "in-south"
     },
     {
@@ -76455,7 +76029,7 @@
       ],
       "place": 5203,
       "country": "IN",
-      "localTrips": 2182643.0,
+      "localTrips": 1989796.0,
       "realm": "in-east"
     },
     {
@@ -76481,7 +76055,7 @@
       ],
       "place": 5204,
       "country": "IN",
-      "localTrips": 2097383.0,
+      "localTrips": 1818473.0,
       "realm": "in-south"
     },
     {
@@ -76507,7 +76081,7 @@
       ],
       "place": 5205,
       "country": "IN",
-      "localTrips": 2350285.0,
+      "localTrips": 2144223.0,
       "realm": "in-south"
     },
     {
@@ -76533,7 +76107,7 @@
       ],
       "place": 5206,
       "country": "IN",
-      "localTrips": 2157415.0,
+      "localTrips": 1859311.0,
       "realm": "in-north"
     },
     {
@@ -76559,7 +76133,7 @@
       ],
       "place": 5207,
       "country": "IN",
-      "localTrips": 2230694.0,
+      "localTrips": 1937263.0,
       "realm": "in-east"
     },
     {
@@ -76585,7 +76159,7 @@
       ],
       "place": 5208,
       "country": "IN",
-      "localTrips": 2172194.0,
+      "localTrips": 1885007.0,
       "realm": "in-north"
     },
     {
@@ -76611,7 +76185,7 @@
       ],
       "place": 5209,
       "country": "IN",
-      "localTrips": 2499124.0,
+      "localTrips": 2300851.0,
       "realm": "in-east"
     },
     {
@@ -76637,7 +76211,7 @@
       ],
       "place": 5210,
       "country": "IN",
-      "localTrips": 2097814.0,
+      "localTrips": 1870833.0,
       "realm": "in-east"
     },
     {
@@ -76663,7 +76237,7 @@
       ],
       "place": 5211,
       "country": "IN",
-      "localTrips": 2352239.0,
+      "localTrips": 1990697.0,
       "realm": "in-central"
     },
     {
@@ -76689,7 +76263,7 @@
       ],
       "place": 5213,
       "country": "IN",
-      "localTrips": 2159857.0,
+      "localTrips": 1858197.0,
       "realm": "india"
     },
     {
@@ -76715,7 +76289,7 @@
       ],
       "place": 5214,
       "country": "IN",
-      "localTrips": 2346622.0,
+      "localTrips": 1971169.0,
       "realm": "in-north"
     },
     {
@@ -76741,7 +76315,7 @@
       ],
       "place": 5215,
       "country": "IN",
-      "localTrips": 2078768.0,
+      "localTrips": 1808212.0,
       "realm": "in-north"
     },
     {
@@ -76767,7 +76341,7 @@
       ],
       "place": 5216,
       "country": "IN",
-      "localTrips": 2297725.0,
+      "localTrips": 1979513.0,
       "realm": "india"
     },
     {
@@ -76793,7 +76367,7 @@
       ],
       "place": 5217,
       "country": "IN",
-      "localTrips": 2240207.0,
+      "localTrips": 1892462.0,
       "realm": "in-east"
     },
     {
@@ -76819,7 +76393,7 @@
       ],
       "place": 5218,
       "country": "IN",
-      "localTrips": 2679434.0,
+      "localTrips": 2431129.0,
       "realm": "in-central"
     },
     {
@@ -76845,7 +76419,7 @@
       ],
       "place": 5219,
       "country": "IN",
-      "localTrips": 2496884.0,
+      "localTrips": 2179297.0,
       "realm": "in-south"
     },
     {
@@ -76871,7 +76445,7 @@
       ],
       "place": 5220,
       "country": "IN",
-      "localTrips": 2391929.0,
+      "localTrips": 2017234.0,
       "realm": "in-east"
     },
     {
@@ -76897,7 +76471,7 @@
       ],
       "place": 5221,
       "country": "IN",
-      "localTrips": 1947084.0,
+      "localTrips": 1701774.0,
       "realm": "in-east"
     },
     {
@@ -76923,7 +76497,7 @@
       ],
       "place": 5223,
       "country": "IN",
-      "localTrips": 2407420.0,
+      "localTrips": 2114867.0,
       "realm": "in-south"
     },
     {
@@ -76949,7 +76523,7 @@
       ],
       "place": 5224,
       "country": "IN",
-      "localTrips": 2497612.0,
+      "localTrips": 2245902.0,
       "realm": "in-south"
     },
     {
@@ -76975,7 +76549,7 @@
       ],
       "place": 5225,
       "country": "IN",
-      "localTrips": 2239624.0,
+      "localTrips": 1997809.0,
       "realm": "india"
     },
     {
@@ -77001,7 +76575,7 @@
       ],
       "place": 5226,
       "country": "IN",
-      "localTrips": 2155250.0,
+      "localTrips": 1868341.0,
       "realm": "in-central"
     },
     {
@@ -77027,7 +76601,7 @@
       ],
       "place": 5227,
       "country": "IN",
-      "localTrips": 2306455.0,
+      "localTrips": 1973202.0,
       "realm": "in-central"
     },
     {
@@ -77053,7 +76627,7 @@
       ],
       "place": 5228,
       "country": "IN",
-      "localTrips": 2019060.0,
+      "localTrips": 1714406.0,
       "realm": "in-east"
     },
     {
@@ -77079,7 +76653,7 @@
       ],
       "place": 5229,
       "country": "IN",
-      "localTrips": 1992417.0,
+      "localTrips": 1745643.0,
       "realm": "in-north"
     },
     {
@@ -77105,7 +76679,7 @@
       ],
       "place": 5230,
       "country": "IN",
-      "localTrips": 2538031.0,
+      "localTrips": 2173951.0,
       "realm": "in-east"
     },
     {
@@ -77131,7 +76705,7 @@
       ],
       "place": 5231,
       "country": "IN",
-      "localTrips": 2042569.0,
+      "localTrips": 1766121.0,
       "realm": "in-north"
     },
     {
@@ -77157,7 +76731,7 @@
       ],
       "place": 5232,
       "country": "IN",
-      "localTrips": 2286857.0,
+      "localTrips": 1999712.0,
       "realm": "india"
     },
     {
@@ -77183,7 +76757,7 @@
       ],
       "place": 5233,
       "country": "IN",
-      "localTrips": 1826928.0,
+      "localTrips": 1557366.0,
       "realm": "in-central"
     },
     {
@@ -77209,7 +76783,7 @@
       ],
       "place": 5234,
       "country": "IN",
-      "localTrips": 2025941.0,
+      "localTrips": 1756160.0,
       "realm": "in-north"
     },
     {
@@ -77235,7 +76809,7 @@
       ],
       "place": 5235,
       "country": "IN",
-      "localTrips": 2127331.0,
+      "localTrips": 1810206.0,
       "realm": "in-east"
     },
     {
@@ -77261,7 +76835,7 @@
       ],
       "place": 5236,
       "country": "IN",
-      "localTrips": 2001457.0,
+      "localTrips": 1712863.0,
       "realm": "in-central"
     },
     {
@@ -77287,7 +76861,7 @@
       ],
       "place": 5237,
       "country": "IN",
-      "localTrips": 2067798.0,
+      "localTrips": 1811490.0,
       "realm": "in-north"
     },
     {
@@ -77313,7 +76887,7 @@
       ],
       "place": 5238,
       "country": "IN",
-      "localTrips": 2192382.0,
+      "localTrips": 1964564.0,
       "realm": "in-north"
     },
     {
@@ -77339,7 +76913,7 @@
       ],
       "place": 5239,
       "country": "IN",
-      "localTrips": 2016206.0,
+      "localTrips": 1736067.0,
       "realm": "india"
     },
     {
@@ -77365,7 +76939,7 @@
       ],
       "place": 5240,
       "country": "IN",
-      "localTrips": 2042761.0,
+      "localTrips": 1671002.0,
       "realm": "in-east"
     },
     {
@@ -77391,7 +76965,7 @@
       ],
       "place": 5241,
       "country": "IN",
-      "localTrips": 2305613.0,
+      "localTrips": 2076613.0,
       "realm": "in-south"
     },
     {
@@ -77417,7 +76991,7 @@
       ],
       "place": 5242,
       "country": "IN",
-      "localTrips": 2095498.0,
+      "localTrips": 1838835.0,
       "realm": "india"
     },
     {
@@ -77443,7 +77017,7 @@
       ],
       "place": 5243,
       "country": "IN",
-      "localTrips": 2209595.0,
+      "localTrips": 1939179.0,
       "realm": "india"
     },
     {
@@ -77469,7 +77043,7 @@
       ],
       "place": 5244,
       "country": "IN",
-      "localTrips": 2113424.0,
+      "localTrips": 1872365.0,
       "realm": "in-central"
     },
     {
@@ -77495,7 +77069,7 @@
       ],
       "place": 5245,
       "country": "IN",
-      "localTrips": 2061603.0,
+      "localTrips": 1771466.0,
       "realm": "in-east"
     },
     {
@@ -77521,7 +77095,7 @@
       ],
       "place": 5248,
       "country": "IN",
-      "localTrips": 2221243.0,
+      "localTrips": 1963052.0,
       "realm": "in-north"
     },
     {
@@ -77547,7 +77121,7 @@
       ],
       "place": 5249,
       "country": "IN",
-      "localTrips": 1921939.0,
+      "localTrips": 1710890.0,
       "realm": "in-central"
     },
     {
@@ -77573,7 +77147,7 @@
       ],
       "place": 5250,
       "country": "IN",
-      "localTrips": 2382958.0,
+      "localTrips": 2071832.0,
       "realm": "india"
     },
     {
@@ -77599,7 +77173,7 @@
       ],
       "place": 5251,
       "country": "IN",
-      "localTrips": 2269352.0,
+      "localTrips": 2088343.0,
       "realm": "in-north"
     },
     {
@@ -77625,7 +77199,7 @@
       ],
       "place": 5252,
       "country": "IN",
-      "localTrips": 2121818.0,
+      "localTrips": 1952561.0,
       "realm": "in-central"
     },
     {
@@ -77651,7 +77225,7 @@
       ],
       "place": 5253,
       "country": "IN",
-      "localTrips": 2026966.0,
+      "localTrips": 1691918.0,
       "realm": "in-east"
     },
     {
@@ -77677,7 +77251,7 @@
       ],
       "place": 5254,
       "country": "IN",
-      "localTrips": 2007082.0,
+      "localTrips": 1709431.0,
       "realm": "in-central"
     },
     {
@@ -77703,7 +77277,7 @@
       ],
       "place": 5255,
       "country": "IN",
-      "localTrips": 2049873.0,
+      "localTrips": 1756959.0,
       "realm": "in-central"
     },
     {
@@ -77729,7 +77303,7 @@
       ],
       "place": 5256,
       "country": "IN",
-      "localTrips": 2210381.0,
+      "localTrips": 1840470.0,
       "realm": "in-east"
     },
     {
@@ -77755,7 +77329,7 @@
       ],
       "place": 5257,
       "country": "IN",
-      "localTrips": 2305763.0,
+      "localTrips": 2040106.0,
       "realm": "in-central"
     },
     {
@@ -77781,7 +77355,7 @@
       ],
       "place": 5258,
       "country": "IN",
-      "localTrips": 1994903.0,
+      "localTrips": 1696213.0,
       "realm": "in-east"
     },
     {
@@ -77807,7 +77381,7 @@
       ],
       "place": 5259,
       "country": "IN",
-      "localTrips": 1742003.0,
+      "localTrips": 1493945.0,
       "realm": "in-central"
     },
     {
@@ -77833,7 +77407,7 @@
       ],
       "place": 5260,
       "country": "IN",
-      "localTrips": 2223656.0,
+      "localTrips": 1935860.0,
       "realm": "in-south"
     },
     {
@@ -77859,7 +77433,7 @@
       ],
       "place": 5261,
       "country": "IN",
-      "localTrips": 2236330.0,
+      "localTrips": 1894451.0,
       "realm": "in-east"
     },
     {
@@ -77885,7 +77459,7 @@
       ],
       "place": 5262,
       "country": "IN",
-      "localTrips": 1830324.0,
+      "localTrips": 1566754.0,
       "realm": "india"
     },
     {
@@ -77911,7 +77485,7 @@
       ],
       "place": 5263,
       "country": "IN",
-      "localTrips": 2004135.0,
+      "localTrips": 1697913.0,
       "realm": "in-north"
     },
     {
@@ -77937,7 +77511,7 @@
       ],
       "place": 5264,
       "country": "IN",
-      "localTrips": 2053544.0,
+      "localTrips": 1792846.0,
       "realm": "in-east"
     },
     {
@@ -77963,34 +77537,8 @@
       ],
       "place": 5265,
       "country": "IN",
-      "localTrips": 1930939.0,
+      "localTrips": 1738206.0,
       "realm": "in-east"
-    },
-    {
-      "id": "gam",
-      "name": "Garh Mukteshwar",
-      "kind": "zone",
-      "origin": {
-        "lon": 78.0993,
-        "lat": 28.7867
-      },
-      "center": [
-        78.0993,
-        28.7867
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        77.672,
-        28.53,
-        78.231,
-        28.921
-      ],
-      "place": 5266,
-      "country": "IN",
-      "localTrips": 1605195.0,
-      "realm": "in-central"
     },
     {
       "id": "mrk",
@@ -78015,7 +77563,7 @@
       ],
       "place": 5267,
       "country": "IN",
-      "localTrips": 2168196.0,
+      "localTrips": 1889877.0,
       "realm": "in-south"
     },
     {
@@ -78041,7 +77589,7 @@
       ],
       "place": 5268,
       "country": "IN",
-      "localTrips": 1436494.0,
+      "localTrips": 1283379.0,
       "realm": "in-central"
     },
     {
@@ -78067,7 +77615,7 @@
       ],
       "place": 5269,
       "country": "IN",
-      "localTrips": 2210036.0,
+      "localTrips": 1861079.0,
       "realm": "in-east"
     },
     {
@@ -78093,7 +77641,7 @@
       ],
       "place": 5270,
       "country": "IN",
-      "localTrips": 2020556.0,
+      "localTrips": 1726233.0,
       "realm": "in-east"
     },
     {
@@ -78119,7 +77667,7 @@
       ],
       "place": 5271,
       "country": "IN",
-      "localTrips": 2132529.0,
+      "localTrips": 1898312.0,
       "realm": "in-south"
     },
     {
@@ -78145,7 +77693,7 @@
       ],
       "place": 5272,
       "country": "IN",
-      "localTrips": 2190150.0,
+      "localTrips": 1919436.0,
       "realm": "in-south"
     },
     {
@@ -78171,7 +77719,7 @@
       ],
       "place": 5273,
       "country": "IN",
-      "localTrips": 2193912.0,
+      "localTrips": 2006273.0,
       "realm": "in-central"
     },
     {
@@ -78197,34 +77745,8 @@
       ],
       "place": 5274,
       "country": "IN",
-      "localTrips": 1792549.0,
+      "localTrips": 1559316.0,
       "realm": "in-central"
-    },
-    {
-      "id": "tdu",
-      "name": "Tandur",
-      "kind": "zone",
-      "origin": {
-        "lon": 77.5856,
-        "lat": 17.2665
-      },
-      "center": [
-        77.5856,
-        17.2665
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        77.342,
-        16.975,
-        78.238,
-        17.524
-      ],
-      "place": 5275,
-      "country": "IN",
-      "localTrips": 1997996.0,
-      "realm": "in-south"
     },
     {
       "id": "bbk",
@@ -78249,7 +77771,7 @@
       ],
       "place": 5276,
       "country": "IN",
-      "localTrips": 1741392.0,
+      "localTrips": 1476767.0,
       "realm": "in-central"
     },
     {
@@ -78275,7 +77797,7 @@
       ],
       "place": 5277,
       "country": "IN",
-      "localTrips": 2105955.0,
+      "localTrips": 1882505.0,
       "realm": "india"
     },
     {
@@ -78301,7 +77823,7 @@
       ],
       "place": 5278,
       "country": "IN",
-      "localTrips": 1991436.0,
+      "localTrips": 1764829.0,
       "realm": "in-north"
     },
     {
@@ -78327,7 +77849,7 @@
       ],
       "place": 5279,
       "country": "IN",
-      "localTrips": 1730657.0,
+      "localTrips": 1449969.0,
       "realm": "in-north"
     },
     {
@@ -78353,7 +77875,7 @@
       ],
       "place": 5280,
       "country": "IN",
-      "localTrips": 2002316.0,
+      "localTrips": 1734948.0,
       "realm": "in-south"
     },
     {
@@ -78379,7 +77901,7 @@
       ],
       "place": 5281,
       "country": "IN",
-      "localTrips": 1952286.0,
+      "localTrips": 1637790.0,
       "realm": "in-north"
     },
     {
@@ -78405,7 +77927,7 @@
       ],
       "place": 5283,
       "country": "IN",
-      "localTrips": 1878417.0,
+      "localTrips": 1604236.0,
       "realm": "in-north"
     },
     {
@@ -78431,7 +77953,7 @@
       ],
       "place": 5284,
       "country": "IN",
-      "localTrips": 2061087.0,
+      "localTrips": 1823807.0,
       "realm": "in-east"
     },
     {
@@ -78457,7 +77979,7 @@
       ],
       "place": 5286,
       "country": "IN",
-      "localTrips": 2049737.0,
+      "localTrips": 1842907.0,
       "realm": "in-central"
     },
     {
@@ -78483,7 +78005,7 @@
       ],
       "place": 5288,
       "country": "IN",
-      "localTrips": 1466514.0,
+      "localTrips": 1295288.0,
       "realm": "in-east"
     },
     {
@@ -78509,7 +78031,7 @@
       ],
       "place": 5289,
       "country": "IN",
-      "localTrips": 1987174.0,
+      "localTrips": 1683310.0,
       "realm": "in-south"
     },
     {
@@ -78535,7 +78057,7 @@
       ],
       "place": 5290,
       "country": "IN",
-      "localTrips": 1915414.0,
+      "localTrips": 1663355.0,
       "realm": "in-central"
     },
     {
@@ -78561,7 +78083,7 @@
       ],
       "place": 5291,
       "country": "IN",
-      "localTrips": 1964714.0,
+      "localTrips": 1672518.0,
       "realm": "india"
     },
     {
@@ -78587,7 +78109,7 @@
       ],
       "place": 5292,
       "country": "IN",
-      "localTrips": 2013866.0,
+      "localTrips": 1744923.0,
       "realm": "in-south"
     },
     {
@@ -78613,7 +78135,7 @@
       ],
       "place": 5294,
       "country": "IN",
-      "localTrips": 1818922.0,
+      "localTrips": 1575115.0,
       "realm": "in-central"
     },
     {
@@ -78639,7 +78161,7 @@
       ],
       "place": 5295,
       "country": "IN",
-      "localTrips": 2032741.0,
+      "localTrips": 1782439.0,
       "realm": "india"
     },
     {
@@ -78665,7 +78187,7 @@
       ],
       "place": 5296,
       "country": "IN",
-      "localTrips": 1633955.0,
+      "localTrips": 1424025.0,
       "realm": "in-central"
     },
     {
@@ -78691,7 +78213,7 @@
       ],
       "place": 5297,
       "country": "IN",
-      "localTrips": 1563945.0,
+      "localTrips": 1364998.0,
       "realm": "in-central"
     },
     {
@@ -78717,7 +78239,7 @@
       ],
       "place": 5298,
       "country": "IN",
-      "localTrips": 1927177.0,
+      "localTrips": 1686981.0,
       "realm": "in-south"
     },
     {
@@ -78743,7 +78265,7 @@
       ],
       "place": 5299,
       "country": "IN",
-      "localTrips": 2119971.0,
+      "localTrips": 1779213.0,
       "realm": "india"
     },
     {
@@ -78769,7 +78291,7 @@
       ],
       "place": 5300,
       "country": "IN",
-      "localTrips": 1863314.0,
+      "localTrips": 1572553.0,
       "realm": "in-east"
     },
     {
@@ -78795,7 +78317,7 @@
       ],
       "place": 5301,
       "country": "IN",
-      "localTrips": 2327781.0,
+      "localTrips": 2098250.0,
       "realm": "in-north"
     },
     {
@@ -78821,7 +78343,7 @@
       ],
       "place": 5302,
       "country": "IN",
-      "localTrips": 1710417.0,
+      "localTrips": 1518982.0,
       "realm": "india"
     },
     {
@@ -78847,7 +78369,7 @@
       ],
       "place": 5303,
       "country": "IN",
-      "localTrips": 1508290.0,
+      "localTrips": 1347160.0,
       "realm": "in-central"
     },
     {
@@ -78873,7 +78395,7 @@
       ],
       "place": 5304,
       "country": "IN",
-      "localTrips": 1639457.0,
+      "localTrips": 1389461.0,
       "realm": "in-east"
     },
     {
@@ -78899,7 +78421,7 @@
       ],
       "place": 5306,
       "country": "IN",
-      "localTrips": 1490996.0,
+      "localTrips": 1381291.0,
       "realm": "in-east"
     },
     {
@@ -78925,7 +78447,7 @@
       ],
       "place": 5307,
       "country": "IN",
-      "localTrips": 1782782.0,
+      "localTrips": 1510600.0,
       "realm": "in-central"
     },
     {
@@ -78951,7 +78473,7 @@
       ],
       "place": 5308,
       "country": "IN",
-      "localTrips": 1520400.0,
+      "localTrips": 1352680.0,
       "realm": "in-central"
     },
     {
@@ -78977,7 +78499,7 @@
       ],
       "place": 5309,
       "country": "IN",
-      "localTrips": 1568068.0,
+      "localTrips": 1407422.0,
       "realm": "india"
     },
     {
@@ -79003,7 +78525,7 @@
       ],
       "place": 5310,
       "country": "IN",
-      "localTrips": 1892702.0,
+      "localTrips": 1710228.0,
       "realm": "in-east"
     },
     {
@@ -79029,7 +78551,7 @@
       ],
       "place": 5313,
       "country": "IN",
-      "localTrips": 1384765.0,
+      "localTrips": 1229839.0,
       "realm": "india"
     },
     {
@@ -79055,34 +78577,8 @@
       ],
       "place": 5314,
       "country": "IN",
-      "localTrips": 1328449.0,
+      "localTrips": 1169302.0,
       "realm": "in-north"
-    },
-    {
-      "id": "skd",
-      "name": "Sikandrabad",
-      "kind": "zone",
-      "origin": {
-        "lon": 77.6977,
-        "lat": 28.4552
-      },
-      "center": [
-        77.6977,
-        28.4552
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        77.604,
-        28.23,
-        77.872,
-        28.642
-      ],
-      "place": 5315,
-      "country": "IN",
-      "localTrips": 1105246.0,
-      "realm": "in-central"
     },
     {
       "id": "rni",
@@ -79107,34 +78603,8 @@
       ],
       "place": 5318,
       "country": "IN",
-      "localTrips": 1184730.0,
+      "localTrips": 1006575.0,
       "realm": "in-east"
-    },
-    {
-      "id": "smt",
-      "name": "Shamirpet",
-      "kind": "zone",
-      "origin": {
-        "lon": 78.5575,
-        "lat": 17.5629
-      },
-      "center": [
-        78.5575,
-        17.5629
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        78.142,
-        17.526,
-        78.896,
-        18.085
-      ],
-      "place": 5319,
-      "country": "IN",
-      "localTrips": 957820.0,
-      "realm": "in-south"
     },
     {
       "id": "gih",
@@ -79159,7 +78629,7 @@
       ],
       "place": 5320,
       "country": "IN",
-      "localTrips": 951822.0,
+      "localTrips": 817247.0,
       "realm": "in-east"
     },
     {
@@ -79185,7 +78655,7 @@
       ],
       "place": 5321,
       "country": "IN",
-      "localTrips": 1079756.0,
+      "localTrips": 951234.0,
       "realm": "in-south"
     },
     {
@@ -79211,7 +78681,7 @@
       ],
       "place": 5322,
       "country": "IN",
-      "localTrips": 874314.0,
+      "localTrips": 752560.0,
       "realm": "in-east"
     },
     {
@@ -79237,7 +78707,7 @@
       ],
       "place": 5323,
       "country": "IN",
-      "localTrips": 823822.0,
+      "localTrips": 697644.0,
       "realm": "in-east"
     },
     {
@@ -79263,7 +78733,7 @@
       ],
       "place": 5324,
       "country": "IN",
-      "localTrips": 881288.0,
+      "localTrips": 802265.0,
       "realm": "india"
     },
     {
@@ -79289,7 +78759,7 @@
       ],
       "place": 5325,
       "country": "IN",
-      "localTrips": 631703.0,
+      "localTrips": 537645.0,
       "realm": "in-north"
     },
     {
@@ -79315,7 +78785,7 @@
       ],
       "place": 5326,
       "country": "IN",
-      "localTrips": 694903.0,
+      "localTrips": 593897.0,
       "realm": "in-east"
     },
     {
@@ -79341,7 +78811,7 @@
       ],
       "place": 5327,
       "country": "IN",
-      "localTrips": 514326.0,
+      "localTrips": 435706.0,
       "realm": "in-south"
     },
     {
@@ -79367,33 +78837,7 @@
       ],
       "place": 5329,
       "country": "IN",
-      "localTrips": 560733.0,
-      "realm": "in-east"
-    },
-    {
-      "id": "bku",
-      "name": "Baikunthpur, Basantpur",
-      "kind": "zone",
-      "origin": {
-        "lon": 84.7119,
-        "lat": 26.2888
-      },
-      "center": [
-        84.7119,
-        26.2888
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        84.569,
-        26.132,
-        84.928,
-        26.379
-      ],
-      "place": 5330,
-      "country": "IN",
-      "localTrips": 517942.0,
+      "localTrips": 493171.0,
       "realm": "in-east"
     },
     {
@@ -79419,33 +78863,7 @@
       ],
       "place": 5331,
       "country": "IN",
-      "localTrips": 604069.0,
-      "realm": "in-east"
-    },
-    {
-      "id": "zir",
-      "name": "Ziradei",
-      "kind": "zone",
-      "origin": {
-        "lon": 84.2469,
-        "lat": 26.2045
-      },
-      "center": [
-        84.2469,
-        26.2045
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        84.154,
-        25.97,
-        84.337,
-        26.314
-      ],
-      "place": 5332,
-      "country": "IN",
-      "localTrips": 488145.0,
+      "localTrips": 554694.0,
       "realm": "in-east"
     },
     {
@@ -79497,7 +78915,7 @@
       ],
       "place": 5337,
       "country": "IN",
-      "localTrips": 587291.0,
+      "localTrips": 531073.0,
       "realm": "in-south"
     },
     {
@@ -79523,7 +78941,7 @@
       ],
       "place": 5338,
       "country": "IN",
-      "localTrips": 271376.0,
+      "localTrips": 223471.0,
       "realm": "in-east"
     },
     {
@@ -79549,7 +78967,7 @@
       ],
       "place": 5339,
       "country": "IN",
-      "localTrips": 336180.0,
+      "localTrips": 289371.0,
       "realm": "in-east"
     },
     {
@@ -79575,7 +78993,7 @@
       ],
       "place": 5340,
       "country": "IN",
-      "localTrips": 290161.0,
+      "localTrips": 242882.0,
       "realm": "in-central"
     },
     {
@@ -79601,7 +79019,7 @@
       ],
       "place": 5341,
       "country": "IN",
-      "localTrips": 251363.0,
+      "localTrips": 212060.0,
       "realm": "in-central"
     },
     {
@@ -79627,7 +79045,7 @@
       ],
       "place": 5343,
       "country": "IN",
-      "localTrips": 1669453.0,
+      "localTrips": 1419597.0,
       "realm": "india"
     },
     {
@@ -79653,7 +79071,7 @@
       ],
       "place": 5347,
       "country": "IN",
-      "localTrips": 263202.0,
+      "localTrips": 225647.0,
       "realm": "in-central"
     },
     {
@@ -79679,7 +79097,7 @@
       ],
       "place": 5350,
       "country": "IN",
-      "localTrips": 257697.0,
+      "localTrips": 212404.0,
       "realm": "in-north"
     },
     {
@@ -79705,7 +79123,7 @@
       ],
       "place": 5351,
       "country": "IN",
-      "localTrips": 186292.0,
+      "localTrips": 159580.0,
       "realm": "in-south"
     },
     {
@@ -79731,33 +79149,8 @@
       ],
       "place": 5352,
       "country": "IN",
-      "localTrips": 129950.0,
+      "localTrips": 109911.0,
       "realm": "in-south"
-    },
-    {
-      "id": "ned",
-      "name": "New Delhi",
-      "origin": {
-        "lon": 77.2738,
-        "lat": 28.7101
-      },
-      "center": [
-        77.20901,
-        28.6139
-      ],
-      "zoom": 11.2,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        76.66,
-        28.011,
-        77.99,
-        29.238
-      ],
-      "place": 5354,
-      "country": "IN",
-      "localTrips": 93387052.0,
-      "realm": "in-north"
     },
     {
       "id": "gya",
@@ -79781,7 +79174,7 @@
       ],
       "place": 5355,
       "country": "IN",
-      "localTrips": 7348805.0,
+      "localTrips": 6652007.0,
       "realm": "in-central"
     },
     {
@@ -79806,7 +79199,7 @@
       ],
       "place": 5356,
       "country": "IN",
-      "localTrips": 3113040.0,
+      "localTrips": 3019531.0,
       "realm": "in-central"
     },
     {
@@ -79832,7 +79225,7 @@
       ],
       "place": 5357,
       "country": "IN",
-      "localTrips": 5022017.0,
+      "localTrips": 4390861.0,
       "realm": "in-north"
     },
     {
@@ -79858,7 +79251,7 @@
       ],
       "place": 5358,
       "country": "IN",
-      "localTrips": 4623910.0,
+      "localTrips": 3937905.0,
       "realm": "in-central"
     },
     {
@@ -79884,7 +79277,7 @@
       ],
       "place": 5359,
       "country": "IN",
-      "localTrips": 4558263.0,
+      "localTrips": 3879181.0,
       "realm": "in-central"
     },
     {
@@ -79910,7 +79303,7 @@
       ],
       "place": 5360,
       "country": "IN",
-      "localTrips": 4360301.0,
+      "localTrips": 3740495.0,
       "realm": "in-north"
     },
     {
@@ -79936,7 +79329,7 @@
       ],
       "place": 5361,
       "country": "IN",
-      "localTrips": 3525108.0,
+      "localTrips": 3050738.0,
       "realm": "in-central"
     },
     {
@@ -79962,7 +79355,7 @@
       ],
       "place": 5362,
       "country": "IN",
-      "localTrips": 3291043.0,
+      "localTrips": 2775355.0,
       "realm": "in-central"
     },
     {
@@ -79988,7 +79381,7 @@
       ],
       "place": 5363,
       "country": "IN",
-      "localTrips": 3529229.0,
+      "localTrips": 3063903.0,
       "realm": "in-north"
     },
     {
@@ -80014,7 +79407,7 @@
       ],
       "place": 5364,
       "country": "IN",
-      "localTrips": 3507464.0,
+      "localTrips": 3017160.0,
       "realm": "in-central"
     },
     {
@@ -80040,7 +79433,7 @@
       ],
       "place": 5365,
       "country": "IN",
-      "localTrips": 2634562.0,
+      "localTrips": 2220841.0,
       "realm": "in-central"
     },
     {
@@ -80066,7 +79459,7 @@
       ],
       "place": 5366,
       "country": "IN",
-      "localTrips": 2748926.0,
+      "localTrips": 2353787.0,
       "realm": "in-north"
     },
     {
@@ -80092,7 +79485,7 @@
       ],
       "place": 5367,
       "country": "IN",
-      "localTrips": 2667898.0,
+      "localTrips": 2403556.0,
       "realm": "in-central"
     },
     {
@@ -80118,7 +79511,7 @@
       ],
       "place": 5368,
       "country": "IN",
-      "localTrips": 2387676.0,
+      "localTrips": 2081857.0,
       "realm": "in-north"
     },
     {
@@ -80144,7 +79537,7 @@
       ],
       "place": 5369,
       "country": "IN",
-      "localTrips": 2324541.0,
+      "localTrips": 1990978.0,
       "realm": "in-north"
     },
     {
@@ -80170,7 +79563,7 @@
       ],
       "place": 5370,
       "country": "IN",
-      "localTrips": 1585239.0,
+      "localTrips": 1403276.0,
       "realm": "in-central"
     },
     {
@@ -80196,7 +79589,7 @@
       ],
       "place": 5371,
       "country": "IN",
-      "localTrips": 550846.0,
+      "localTrips": 454880.0,
       "realm": "in-central"
     },
     {
@@ -80248,7 +79641,7 @@
       ],
       "place": 5373,
       "country": "IN",
-      "localTrips": 152589.0,
+      "localTrips": 132802.0,
       "realm": "in-north"
     },
     {
@@ -80273,7 +79666,7 @@
       ],
       "place": 5374,
       "country": "IN",
-      "localTrips": 68510194.0,
+      "localTrips": 66052629.0,
       "realm": "in-east"
     },
     {
@@ -80298,32 +79691,7 @@
       ],
       "place": 5376,
       "country": "IN",
-      "localTrips": 9519951.0,
-      "realm": "in-east"
-    },
-    {
-      "id": "maj",
-      "name": "Maharajganj",
-      "origin": {
-        "lon": 84.504,
-        "lat": 26.1118
-      },
-      "center": [
-        84.504,
-        26.1118
-      ],
-      "zoom": 11.2,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        84.027,
-        25.79,
-        84.8,
-        26.533
-      ],
-      "place": 5377,
-      "country": "IN",
-      "localTrips": 11490026.0,
+      "localTrips": 9127307.0,
       "realm": "in-east"
     },
     {
@@ -80348,7 +79716,7 @@
       ],
       "place": 5378,
       "country": "IN",
-      "localTrips": 5507017.0,
+      "localTrips": 5074521.0,
       "realm": "in-east"
     },
     {
@@ -80373,7 +79741,7 @@
       ],
       "place": 5379,
       "country": "IN",
-      "localTrips": 4521992.0,
+      "localTrips": 4312673.0,
       "realm": "in-east"
     },
     {
@@ -80398,7 +79766,7 @@
       ],
       "place": 5380,
       "country": "IN",
-      "localTrips": 5702925.0,
+      "localTrips": 5348938.0,
       "realm": "in-east"
     },
     {
@@ -80423,7 +79791,7 @@
       ],
       "place": 5382,
       "country": "IN",
-      "localTrips": 9214749.0,
+      "localTrips": 8257609.0,
       "realm": "in-east"
     },
     {
@@ -80448,7 +79816,7 @@
       ],
       "place": 5383,
       "country": "IN",
-      "localTrips": 6734948.0,
+      "localTrips": 5969820.0,
       "realm": "in-east"
     },
     {
@@ -80474,7 +79842,7 @@
       ],
       "place": 5384,
       "country": "IN",
-      "localTrips": 4865376.0,
+      "localTrips": 4269704.0,
       "realm": "in-east"
     },
     {
@@ -80500,7 +79868,7 @@
       ],
       "place": 5385,
       "country": "IN",
-      "localTrips": 4769033.0,
+      "localTrips": 4172300.0,
       "realm": "in-east"
     },
     {
@@ -80526,7 +79894,7 @@
       ],
       "place": 5386,
       "country": "IN",
-      "localTrips": 4494577.0,
+      "localTrips": 3904591.0,
       "realm": "in-northeast"
     },
     {
@@ -80552,7 +79920,7 @@
       ],
       "place": 5387,
       "country": "IN",
-      "localTrips": 4074105.0,
+      "localTrips": 3526037.0,
       "realm": "in-east"
     },
     {
@@ -80578,7 +79946,7 @@
       ],
       "place": 5388,
       "country": "IN",
-      "localTrips": 2707282.0,
+      "localTrips": 2355610.0,
       "realm": "in-east"
     },
     {
@@ -80604,7 +79972,7 @@
       ],
       "place": 5389,
       "country": "IN",
-      "localTrips": 3155729.0,
+      "localTrips": 2738449.0,
       "realm": "in-northeast"
     },
     {
@@ -80630,7 +79998,7 @@
       ],
       "place": 5390,
       "country": "IN",
-      "localTrips": 2008863.0,
+      "localTrips": 1809457.0,
       "realm": "in-east"
     },
     {
@@ -80656,7 +80024,7 @@
       ],
       "place": 5391,
       "country": "IN",
-      "localTrips": 2002562.0,
+      "localTrips": 1758484.0,
       "realm": "in-east"
     },
     {
@@ -80682,7 +80050,7 @@
       ],
       "place": 5392,
       "country": "IN",
-      "localTrips": 1746310.0,
+      "localTrips": 1559574.0,
       "realm": "in-east"
     },
     {
@@ -80708,7 +80076,7 @@
       ],
       "place": 5393,
       "country": "IN",
-      "localTrips": 1755479.0,
+      "localTrips": 1480256.0,
       "realm": "in-east"
     },
     {
@@ -80734,7 +80102,7 @@
       ],
       "place": 5394,
       "country": "IN",
-      "localTrips": 1630504.0,
+      "localTrips": 1429866.0,
       "realm": "in-northeast"
     },
     {
@@ -80760,7 +80128,7 @@
       ],
       "place": 5395,
       "country": "IN",
-      "localTrips": 1494388.0,
+      "localTrips": 1329779.0,
       "realm": "in-east"
     },
     {
@@ -80786,7 +80154,7 @@
       ],
       "place": 5396,
       "country": "IN",
-      "localTrips": 1154717.0,
+      "localTrips": 1011810.0,
       "realm": "in-east"
     },
     {
@@ -80812,7 +80180,7 @@
       ],
       "place": 5397,
       "country": "IN",
-      "localTrips": 508455.0,
+      "localTrips": 480943.0,
       "realm": "in-east"
     },
     {
@@ -80838,7 +80206,7 @@
       ],
       "place": 5398,
       "country": "IN",
-      "localTrips": 387334.0,
+      "localTrips": 351165.0,
       "realm": "in-east"
     },
     {
@@ -80864,7 +80232,7 @@
       ],
       "place": 5399,
       "country": "IN",
-      "localTrips": 522842.0,
+      "localTrips": 437055.0,
       "realm": "in-northeast"
     },
     {
@@ -80890,7 +80258,7 @@
       ],
       "place": 5400,
       "country": "IN",
-      "localTrips": 302573.0,
+      "localTrips": 261353.0,
       "realm": "in-east"
     },
     {
@@ -80916,7 +80284,7 @@
       ],
       "place": 5401,
       "country": "IN",
-      "localTrips": 193833.0,
+      "localTrips": 164811.0,
       "realm": "in-northeast"
     },
     {
@@ -80941,7 +80309,7 @@
       ],
       "place": 5402,
       "country": "IN",
-      "localTrips": 18065281.0,
+      "localTrips": 16989600.0,
       "realm": "in-south"
     },
     {
@@ -80966,7 +80334,7 @@
       ],
       "place": 5403,
       "country": "IN",
-      "localTrips": 10879759.0,
+      "localTrips": 10001371.0,
       "realm": "in-south"
     },
     {
@@ -80991,7 +80359,7 @@
       ],
       "place": 5404,
       "country": "IN",
-      "localTrips": 3539320.0,
+      "localTrips": 3417956.0,
       "realm": "in-south"
     },
     {
@@ -81016,7 +80384,7 @@
       ],
       "place": 5405,
       "country": "IN",
-      "localTrips": 2723788.0,
+      "localTrips": 2449165.0,
       "realm": "in-south"
     },
     {
@@ -81042,7 +80410,7 @@
       ],
       "place": 5406,
       "country": "IN",
-      "localTrips": 4158700.0,
+      "localTrips": 3622421.0,
       "realm": "in-south"
     },
     {
@@ -81068,7 +80436,7 @@
       ],
       "place": 5407,
       "country": "IN",
-      "localTrips": 2766308.0,
+      "localTrips": 2402735.0,
       "realm": "in-south"
     },
     {
@@ -81094,7 +80462,7 @@
       ],
       "place": 5408,
       "country": "IN",
-      "localTrips": 126536.0,
+      "localTrips": 103843.0,
       "realm": "in-south"
     },
     {
@@ -81120,7 +80488,7 @@
       ],
       "place": 5409,
       "country": "IN",
-      "localTrips": 107849.0,
+      "localTrips": 88127.0,
       "realm": "in-south"
     },
     {
@@ -81146,7 +80514,7 @@
       ],
       "place": 5410,
       "country": "IN",
-      "localTrips": 2286925.0,
+      "localTrips": 2098489.0,
       "realm": "india"
     },
     {
@@ -81172,7 +80540,7 @@
       ],
       "place": 5411,
       "country": "IN",
-      "localTrips": 2367288.0,
+      "localTrips": 2226468.0,
       "realm": "india"
     },
     {
@@ -81198,7 +80566,7 @@
       ],
       "place": 5412,
       "country": "IN",
-      "localTrips": 139406.0,
+      "localTrips": 118940.0,
       "realm": "in-east"
     },
     {
@@ -108692,7 +108060,7 @@
       ],
       "place": 7577,
       "country": "IN",
-      "localTrips": 4602414.0,
+      "localTrips": 4299776.0,
       "realm": "in-north"
     },
     {
@@ -108717,7 +108085,7 @@
       ],
       "place": 7584,
       "country": "IN",
-      "localTrips": 10558470.0,
+      "localTrips": 10004539.0,
       "realm": "in-south"
     },
     {
@@ -108743,7 +108111,7 @@
       ],
       "place": 7585,
       "country": "IN",
-      "localTrips": 4902107.0,
+      "localTrips": 4245997.0,
       "realm": "in-south"
     },
     {
@@ -108793,7 +108161,7 @@
       ],
       "place": 7604,
       "country": "IN",
-      "localTrips": 32534874.0,
+      "localTrips": 31708033.0,
       "realm": "in-south"
     },
     {
@@ -108819,7 +108187,7 @@
       ],
       "place": 7605,
       "country": "IN",
-      "localTrips": 3399652.0,
+      "localTrips": 2993626.0,
       "realm": "in-south"
     },
     {
@@ -108845,7 +108213,7 @@
       ],
       "place": 7606,
       "country": "IN",
-      "localTrips": 2335255.0,
+      "localTrips": 2083496.0,
       "realm": "in-south"
     },
     {
@@ -108871,7 +108239,7 @@
       ],
       "place": 7610,
       "country": "IN",
-      "localTrips": 1445199.0,
+      "localTrips": 1222979.0,
       "realm": "in-east"
     },
     {
@@ -118522,7 +117890,7 @@
       ],
       "place": 8428,
       "country": "IN",
-      "localTrips": 6986439.0,
+      "localTrips": 6533535.0,
       "realm": "in-east"
     },
     {
@@ -118548,7 +117916,7 @@
       ],
       "place": 8430,
       "country": "IN",
-      "localTrips": 8690491.0,
+      "localTrips": 7802854.0,
       "realm": "in-east"
     },
     {
@@ -120387,7 +119755,7 @@
       ],
       "place": 8526,
       "country": "IN",
-      "localTrips": 10979999.0,
+      "localTrips": 10740531.0,
       "realm": "in-east"
     },
     {
@@ -120412,7 +119780,7 @@
       ],
       "place": 8527,
       "country": "IN",
-      "localTrips": 6304637.0,
+      "localTrips": 5972920.0,
       "realm": "in-east"
     },
     {
@@ -120438,7 +119806,7 @@
       ],
       "place": 8528,
       "country": "IN",
-      "localTrips": 9870953.0,
+      "localTrips": 9014447.0,
       "realm": "in-east"
     },
     {
@@ -173540,6 +172908,754 @@
       "country": "TR",
       "localTrips": 703982.0,
       "realm": "turkey"
+    },
+    {
+      "id": "ned",
+      "name": "New Delhi",
+      "origin": {
+        "lon": 77.2738,
+        "lat": 28.7101
+      },
+      "center": [
+        77.2738,
+        28.7101
+      ],
+      "zoom": 11.2,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        76.66,
+        28.011,
+        77.99,
+        29.238
+      ],
+      "place": 11393,
+      "country": "IN",
+      "localTrips": 91024478.0,
+      "realm": "in-north"
+    },
+    {
+      "id": "jal",
+      "name": "Jalandhar",
+      "origin": {
+        "lon": 75.5589,
+        "lat": 31.3245
+      },
+      "center": [
+        75.5589,
+        31.3245
+      ],
+      "zoom": 11.2,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        75.42,
+        31.184,
+        75.796,
+        31.575
+      ],
+      "place": 11394,
+      "country": "IN",
+      "localTrips": 3209356.0,
+      "realm": "in-north"
+    },
+    {
+      "id": "lkh",
+      "name": "Lakhimpur",
+      "kind": "zone",
+      "origin": {
+        "lon": 80.7796,
+        "lat": 27.9545
+      },
+      "center": [
+        80.7796,
+        27.9545
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        80.317,
+        27.693,
+        81.277,
+        28.238
+      ],
+      "place": 11395,
+      "country": "IN",
+      "localTrips": 3997123.0,
+      "realm": "in-central"
+    },
+    {
+      "id": "bdh",
+      "name": "Bhadohi",
+      "kind": "zone",
+      "origin": {
+        "lon": 82.5631,
+        "lat": 25.3964
+      },
+      "center": [
+        82.5631,
+        25.3964
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        82.452,
+        25.23,
+        82.894,
+        25.565
+      ],
+      "place": 11396,
+      "country": "IN",
+      "localTrips": 1811036.0,
+      "realm": "in-central"
+    },
+    {
+      "id": "ply",
+      "name": "Palayankottal",
+      "kind": "zone",
+      "origin": {
+        "lon": 77.6794,
+        "lat": 8.7274
+      },
+      "center": [
+        77.6794,
+        8.7274
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        77.155,
+        8.515,
+        77.992,
+        9.106
+      ],
+      "place": 11397,
+      "country": "IN",
+      "localTrips": 3907585.0,
+      "realm": "in-south"
+    },
+    {
+      "id": "kma",
+      "name": "Kamareddy",
+      "kind": "zone",
+      "origin": {
+        "lon": 78.3356,
+        "lat": 18.3296
+      },
+      "center": [
+        78.3356,
+        18.3296
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        77.5,
+        17.796,
+        78.631,
+        18.673
+      ],
+      "place": 11398,
+      "country": "IN",
+      "localTrips": 2720855.0,
+      "realm": "in-south"
+    },
+    {
+      "id": "dop",
+      "name": "Dodballapur",
+      "kind": "zone",
+      "origin": {
+        "lon": 77.5335,
+        "lat": 13.2893
+      },
+      "center": [
+        77.5335,
+        13.2893
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        77.298,
+        13.142,
+        78.038,
+        13.805
+      ],
+      "place": 11399,
+      "country": "IN",
+      "localTrips": 2203246.0,
+      "realm": "in-south"
+    },
+    {
+      "id": "slx",
+      "name": "Salcete",
+      "kind": "zone",
+      "origin": {
+        "lon": 73.9572,
+        "lat": 15.2702
+      },
+      "center": [
+        73.9572,
+        15.2702
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        73.656,
+        14.882,
+        74.355,
+        15.819
+      ],
+      "place": 11400,
+      "country": "IN",
+      "localTrips": 3526198.0,
+      "realm": "india"
+    },
+    {
+      "id": "bku",
+      "name": "Baikunthpur, Basantpur",
+      "kind": "zone",
+      "origin": {
+        "lon": 84.7119,
+        "lat": 26.2888
+      },
+      "center": [
+        84.7119,
+        26.2888
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        84.627,
+        26.185,
+        84.928,
+        26.379
+      ],
+      "place": 11401,
+      "country": "IN",
+      "localTrips": 321932.0,
+      "realm": "in-east"
+    },
+    {
+      "id": "ben",
+      "name": "Bengaluru",
+      "origin": {
+        "lon": 77.5439,
+        "lat": 12.9788
+      },
+      "center": [
+        77.5439,
+        12.9788
+      ],
+      "zoom": 11.2,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        77.164,
+        12.559,
+        77.977,
+        13.385
+      ],
+      "place": 11402,
+      "country": "IN",
+      "localTrips": 39888875.0,
+      "realm": "in-south"
+    },
+    {
+      "id": "zah",
+      "name": "Zahirabad",
+      "kind": "zone",
+      "origin": {
+        "lon": 77.612,
+        "lat": 17.6783
+      },
+      "center": [
+        77.612,
+        17.6783
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        77.424,
+        17.422,
+        78.339,
+        18.132
+      ],
+      "place": 11403,
+      "country": "IN",
+      "localTrips": 2233687.0,
+      "realm": "in-south"
+    },
+    {
+      "id": "toh",
+      "name": "Thoothukkudi",
+      "kind": "zone",
+      "origin": {
+        "lon": 78.1412,
+        "lat": 8.8005
+      },
+      "center": [
+        78.1412,
+        8.8005
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        77.768,
+        8.303,
+        78.245,
+        9.079
+      ],
+      "place": 11404,
+      "country": "IN",
+      "localTrips": 2528034.0,
+      "realm": "in-south"
+    },
+    {
+      "id": "var",
+      "name": "Varanasi",
+      "origin": {
+        "lon": 83.0126,
+        "lat": 25.3291
+      },
+      "center": [
+        83.0126,
+        25.3291
+      ],
+      "zoom": 11.2,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        82.705,
+        25.021,
+        83.235,
+        25.598
+      ],
+      "place": 11405,
+      "country": "IN",
+      "localTrips": 12326668.0,
+      "realm": "in-central"
+    },
+    {
+      "id": "hth",
+      "name": "Hathin",
+      "kind": "zone",
+      "origin": {
+        "lon": 77.1923,
+        "lat": 27.9799
+      },
+      "center": [
+        77.1923,
+        27.9799
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        76.868,
+        27.632,
+        77.767,
+        28.337
+      ],
+      "place": 11406,
+      "country": "IN",
+      "localTrips": 5238863.0,
+      "realm": "in-north"
+    },
+    {
+      "id": "sxx",
+      "name": "Sohna",
+      "kind": "zone",
+      "origin": {
+        "lon": 77.0725,
+        "lat": 28.2429
+      },
+      "center": [
+        77.0725,
+        28.2429
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        76.151,
+        27.945,
+        77.263,
+        28.656
+      ],
+      "place": 11407,
+      "country": "IN",
+      "localTrips": 3660653.0,
+      "realm": "in-north"
+    },
+    {
+      "id": "mhi",
+      "name": "Mihinpurwa",
+      "kind": "zone",
+      "origin": {
+        "lon": 81.3756,
+        "lat": 28.0308
+      },
+      "center": [
+        81.3756,
+        28.0308
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        80.883,
+        27.632,
+        81.773,
+        28.421
+      ],
+      "place": 11408,
+      "country": "IN",
+      "localTrips": 3358199.0,
+      "realm": "in-central"
+    },
+    {
+      "id": "hop",
+      "name": "Hoshiarpur-I",
+      "kind": "zone",
+      "origin": {
+        "lon": 75.9047,
+        "lat": 31.5307
+      },
+      "center": [
+        75.9047,
+        31.5307
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        75.454,
+        31.326,
+        76.128,
+        32.1
+      ],
+      "place": 11409,
+      "country": "IN",
+      "localTrips": 3120891.0,
+      "realm": "in-north"
+    },
+    {
+      "id": "gam",
+      "name": "Garh Mukteshwar",
+      "kind": "zone",
+      "origin": {
+        "lon": 78.0993,
+        "lat": 28.7867
+      },
+      "center": [
+        78.0993,
+        28.7867
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        77.672,
+        28.53,
+        78.231,
+        28.921
+      ],
+      "place": 11410,
+      "country": "IN",
+      "localTrips": 1518589.0,
+      "realm": "in-central"
+    },
+    {
+      "id": "skd",
+      "name": "Sikandrabad",
+      "kind": "zone",
+      "origin": {
+        "lon": 77.6977,
+        "lat": 28.4552
+      },
+      "center": [
+        77.6977,
+        28.4552
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        77.591,
+        28.23,
+        77.872,
+        28.642
+      ],
+      "place": 11411,
+      "country": "IN",
+      "localTrips": 1044224.0,
+      "realm": "in-central"
+    },
+    {
+      "id": "maj",
+      "name": "Maharajganj",
+      "origin": {
+        "lon": 84.504,
+        "lat": 26.1118
+      },
+      "center": [
+        84.504,
+        26.1118
+      ],
+      "zoom": 11.2,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        84.027,
+        25.79,
+        84.8,
+        26.533
+      ],
+      "place": 11412,
+      "country": "IN",
+      "localTrips": 10428998.0,
+      "realm": "in-east"
+    },
+    {
+      "id": "krj",
+      "name": "Khurja",
+      "kind": "zone",
+      "origin": {
+        "lon": 77.8534,
+        "lat": 28.2514
+      },
+      "center": [
+        77.8534,
+        28.2514
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        77.635,
+        27.832,
+        78.173,
+        28.401
+      ],
+      "place": 11413,
+      "country": "IN",
+      "localTrips": 2383116.0,
+      "realm": "in-central"
+    },
+    {
+      "id": "tdu",
+      "name": "Tandur",
+      "kind": "zone",
+      "origin": {
+        "lon": 77.5856,
+        "lat": 17.2665
+      },
+      "center": [
+        77.5856,
+        17.2665
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        77.342,
+        16.975,
+        78.238,
+        17.524
+      ],
+      "place": 11414,
+      "country": "IN",
+      "localTrips": 1749923.0,
+      "realm": "in-south"
+    },
+    {
+      "id": "smt",
+      "name": "Gajwel",
+      "kind": "zone",
+      "origin": {
+        "lon": 78.6848,
+        "lat": 17.8431
+      },
+      "center": [
+        78.6848,
+        17.8431
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        78.138,
+        17.64,
+        78.896,
+        18.085
+      ],
+      "place": 11415,
+      "country": "IN",
+      "localTrips": 692639.0,
+      "realm": "in-south"
+    },
+    {
+      "id": "zir",
+      "name": "Ziradei",
+      "kind": "zone",
+      "origin": {
+        "lon": 84.2469,
+        "lat": 26.2045
+      },
+      "center": [
+        84.2469,
+        26.2045
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        84.154,
+        25.97,
+        84.343,
+        26.314
+      ],
+      "place": 11416,
+      "country": "IN",
+      "localTrips": 469567.0,
+      "realm": "in-east"
+    },
+    {
+      "id": "hyd",
+      "name": "Hyderabad",
+      "origin": {
+        "lon": 78.5254,
+        "lat": 17.3653
+      },
+      "center": [
+        78.5254,
+        17.3653
+      ],
+      "zoom": 11.2,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        78.016,
+        17.06,
+        78.883,
+        17.836
+      ],
+      "place": 11417,
+      "country": "IN",
+      "localTrips": 27351624.0,
+      "realm": "in-south"
+    },
+    {
+      "id": "mhb",
+      "name": "Mahbubnagar",
+      "kind": "zone",
+      "origin": {
+        "lon": 78.0064,
+        "lat": 16.7482
+      },
+      "center": [
+        78.0064,
+        16.7482
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        77.217,
+        16.321,
+        78.609,
+        17.278
+      ],
+      "place": 11418,
+      "country": "IN",
+      "localTrips": 4565654.0,
+      "realm": "in-south"
+    },
+    {
+      "id": "nlg",
+      "name": "Nalgonda",
+      "kind": "zone",
+      "origin": {
+        "lon": 79.2683,
+        "lat": 17.069
+      },
+      "center": [
+        79.2683,
+        17.069
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        78.601,
+        16.846,
+        79.676,
+        17.905
+      ],
+      "place": 11419,
+      "country": "IN",
+      "localTrips": 3580217.0,
+      "realm": "in-south"
+    },
+    {
+      "id": "miy",
+      "name": "Miryalaguda",
+      "kind": "zone",
+      "origin": {
+        "lon": 79.5654,
+        "lat": 16.8715
+      },
+      "center": [
+        79.5654,
+        16.8715
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        79.014,
+        16.556,
+        80.149,
+        17.506
+      ],
+      "place": 11420,
+      "country": "IN",
+      "localTrips": 3175367.0,
+      "realm": "in-south"
+    },
+    {
+      "id": "dek",
+      "name": "Devarakonda",
+      "kind": "zone",
+      "origin": {
+        "lon": 78.914,
+        "lat": 16.6906
+      },
+      "center": [
+        78.914,
+        16.6906
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        78.232,
+        16.009,
+        79.331,
+        17.139
+      ],
+      "place": 11421,
+      "country": "IN",
+      "localTrips": 1913537.0,
+      "realm": "in-south"
     }
   ]
 }
