@@ -9877,7 +9877,7 @@
    "order": 100,
    "id": "ist",
    "name": "Istanbul",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -9969,9 +9969,8 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:51:51",
-    "shipped": "2026-11-29T16:23:05",
+    "shipped": "2026-12-18T21:18:15",
     "rebuilt_from": "shipped",
-    "claim": "20261218-192032",
     "steps": {
      "build": 174.9,
      "stations": 9.5,
@@ -9993,9 +9992,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "65bac1a3e5f8c2f15f7635cdb73c28ac93900c24589fcaa429b3a4c5cfef71e2",
-     "bin_sha256": "fc8da620363f055efccc94263668e155729a364a64fcc69838518f6a13750be0"
-    }
+     "json_sha256": "7583fcb807a98914270a974b3490bbb17c2246ad07555f7ef5c69f0241cfbf59",
+     "bin_sha256": "1c94d849e0eac0acf24d45f61a55ca67edcd7e3222f6ea563bfcb6af0e57bdb8"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -19728,7 +19728,7 @@
    "order": 207,
    "id": "ank",
    "name": "Ankara",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -19811,8 +19811,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:50:21",
-    "shipped": "2026-11-04T04:27:04",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:16",
     "steps": {
      "build": 88.2,
      "stations": 6.2,
@@ -19833,9 +19832,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "5dca159eb34fadf7a07f0b133a779e1c90a7442e859ed289a3d324eb63276b24",
-     "bin_sha256": "d46893a4321825dfe86d49822c7a6dceba6d68094b0dc96bc47de2c2fc0f3e29"
-    }
+     "json_sha256": "b1e2b98e3f462b5556fefb4aee4b8b0be884f89bc07a8b161d084bea9b161a96",
+     "bin_sha256": "3b3c186c3713724b2f6d00fbc1ef0eb6ba44a9f8dd0c8da0b1ed87b176edfd11"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -26980,7 +26980,7 @@
    "order": 290,
    "id": "izm",
    "name": "Izmir",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -27050,8 +27050,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:48:49",
-    "shipped": "2026-11-04T04:27:05",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:17",
     "steps": {
      "build": 97.1,
      "stations": 5.5,
@@ -27073,9 +27072,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "32c4f92499cc2f270332fd9d034c7e35c53bae8abc7083e2cf1eedfff0d5f0dd",
-     "bin_sha256": "1da43d326cc72b6d0b5ec3a37d8a475f92a82cb5db979855c5785385e3c248d3"
-    }
+     "json_sha256": "871055df96c30b0d97cacf1deaddbdce096062a2761f0b860c0e5aa0432e5635",
+     "bin_sha256": "e184bb99672ded646485cd4b56e26958a4e5fa6cd3d00a511dd5355ee736c48c"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -28296,7 +28296,7 @@
    "order": 301,
    "id": "bur",
    "name": "Bursa",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -28355,8 +28355,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:47:30",
-    "shipped": "2026-11-04T04:27:05",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:18",
     "steps": {
      "build": 70.6,
      "stations": 3.7,
@@ -28378,9 +28377,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "7e36c328d5df22b06dc33ed0474a1150b75efc43fca6642185352d8fcbf2f2de",
-     "bin_sha256": "ba240ef91b5efd22a7cb11a453bb9267785792d68ced1983f1d686e7402c7af7"
-    }
+     "json_sha256": "0d984f6154719dee38eed71bb12b5da62bffb72b95ee94f79d8c9dcf074ab1ae",
+     "bin_sha256": "d77ab675bfa54ac16374ec9bd352ea7e9c74979e7915f92c849994a4bde33ee7"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -32557,7 +32557,7 @@
    "order": 357,
    "id": "gai",
    "name": "Gaziantep",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -32622,8 +32622,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:48:16",
-    "shipped": "2026-11-04T04:27:06",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:19",
     "steps": {
      "build": 68.5,
      "stations": 3.7,
@@ -32646,9 +32645,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "9f513a42c10eb9fcdc3b9679bb7b65a5931a3f0c10ccc47a6425adf39e65a684",
-     "bin_sha256": "6fc041f6a3fcfd207b8c3f8e6441cfa5b282f1be93b00d5bbcab62364f8f9efd"
-    }
+     "json_sha256": "eb7b2618ff2670af76756648a605322d750662eb2a6268de38d29f92bfcd06c2",
+     "bin_sha256": "79741a43d38ff9e74946ba2d401ce6f01fe40847ef8d5087072577f1362828b9"
+    },
+    "claim": "20261218-202923"
    },
    "gate_relax": {
     "pop_vs_fua": "census hook: the 2022 register with the Syrians under temporary protection, over GHSL's FUA, and the metro row's units reach past the FUA"
@@ -37944,7 +37944,7 @@
    "order": 418,
    "id": "anl",
    "name": "Antalya",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -38006,8 +38006,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:47:58",
-    "shipped": "2026-11-04T04:27:06",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:20",
     "steps": {
      "build": 88.1,
      "stations": 8.4,
@@ -38030,9 +38029,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "df2aa10e15aa40d4657bd7b90251c6552fe921cff28605b9cf6f9f869da46349",
-     "bin_sha256": "ee61e48dc22016beee80c6b245e8b390109fffa0ee84c809cbdfdb250c01a939"
-    }
+     "json_sha256": "6dd3fdc15c9dca8028da8fce25ab43da5f0eb9d237df1f47b27dd749ea0bb64e",
+     "bin_sha256": "fa06d854b1dd5869e3de55f5289f0e261d6dc8431b55b6ac3a008002f12083b1"
+    },
+    "claim": "20261218-202923"
    },
    "gate_relax": {
     "pop_vs_fua": "census hook: the 2022 register with the Syrians under temporary protection, over GHSL's FUA, and the metro row's units reach past the FUA"
@@ -39034,7 +39034,7 @@
    "order": 434,
    "id": "kon",
    "name": "Konya",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -39108,8 +39108,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:52:36",
-    "shipped": "2026-11-04T04:27:07",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:21",
     "steps": {
      "build": 107.7,
      "stations": 5.4,
@@ -39131,9 +39130,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "77dc8c4cfecc0f1334a537226f10741b7749205f658b647cc92c3f05ded283e6",
-     "bin_sha256": "22d5923804a93c5f90af3fdd5944dc7b170e0b6b71a1482b03c20f39ff6e35ff"
-    }
+     "json_sha256": "92e8b19707a73ad812df38a79c6f11e65cd2d1a115c331d3d16ce4c2edac67b0",
+     "bin_sha256": "5a67edd0243be3d70fa7808a195fc2384d78851776086ef1840281e02d1c58af"
+    },
+    "claim": "20261218-202923"
    },
    "gate_relax": {
     "pop_vs_fua": "census hook: the 2022 register with the Syrians under temporary protection, over GHSL's FUA, and the metro row's units reach past the FUA"
@@ -206083,7 +206083,7 @@
    "id": "ipe",
    "name": "İpekyolu",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -206156,8 +206156,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:50:49",
-    "shipped": "2026-11-04T04:27:07",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:22",
     "steps": {
      "build": 92.3,
      "stations": 8.1,
@@ -206178,9 +206177,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "9301de6d6a8078cbfceedd7e16ade06998eb4921d175844ed5c28b9168732ec6",
-     "bin_sha256": "01801101dcbc58b1e0b1536083ac6e02b49f3c96a709b18ba31417836d98daa8"
-    }
+     "json_sha256": "3b282faea37d366053f19dae7bc1b1c9bc6412155c01dd64d1cb04c46cd20dec",
+     "bin_sha256": "b3b77f4bb53c0746d25e2fe1defabab6a45767763d186a9a761af7326e01623d"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -206188,7 +206188,7 @@
    "id": "ate",
    "name": "Altıeylül",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -206269,8 +206269,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:19:32",
-    "shipped": "2026-11-04T04:27:08",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:08",
     "steps": {
      "build": 121.8,
      "stations": 26.6,
@@ -206291,9 +206290,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "695704dbe2bf968a47148057ad2669512486a200d986369544ac2f918478679b",
-     "bin_sha256": "d780c2c1b8647cb6b0008aed0b6bad08216cc88ad09906df2a383fa3ce334f13"
-    }
+     "json_sha256": "1c2081b280ccdc3dca45e99db92304ac3bc48635f58b1c12dcb7a6590069b018",
+     "bin_sha256": "18d6529425a117e12fca4e24e79af8369480f0310eef3814b2afb2bb41596f7c"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -206301,7 +206301,7 @@
    "id": "sve",
    "name": "Nizip",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -206366,8 +206366,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:18:01",
-    "shipped": "2026-11-18T01:53:57",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:09",
     "steps": {
      "build": 71.2,
      "stations": 4.6,
@@ -206388,9 +206387,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "6de5248ce027cdf488488eaebc757c590a951546cad57089048202e650349766",
-     "bin_sha256": "05321950bbe758f49dc10ba1a9448adc1d2e943c3036fcc2adf180f756886016"
-    }
+     "json_sha256": "4812d0dbb0cc8364e3936f5505dea914b52ed970e3bb9c5c0c89ac6366a89b6b",
+     "bin_sha256": "e1da0380272ca766a1eacd65bfc39ee3e5e88b7d214b4f71e55c93172eea47b0"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -206398,7 +206398,7 @@
    "id": "agm",
    "name": "Ağrı merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -206489,8 +206489,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:52:00",
-    "shipped": "2026-11-04T04:27:09",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:23",
     "steps": {
      "build": 111.9,
      "stations": 18.2,
@@ -206513,9 +206512,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "0aac29122fcae273bd995101d06e333e209195b5ea28895c472fd039214b892c",
-     "bin_sha256": "5b9032442832d7435e5a57160b88083ab1a812f3fa423de63c464b215ad5586e"
-    }
+     "json_sha256": "9ea5680e7e0f1a68ff50a6c9aa3d3d77efa37f7dc225bef95b6762ef10503163",
+     "bin_sha256": "f357ac6c2f89156997023848d5c9073b71659ca222a77edf95099aac35f598c2"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -206523,7 +206523,7 @@
    "id": "ilk",
    "name": "İlkadım",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -206586,8 +206586,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:51:56",
-    "shipped": "2026-11-04T04:27:09",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:24",
     "steps": {
      "build": 83.6,
      "stations": 14.5,
@@ -206608,9 +206607,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "e03b48fa375635b0db51d8883ae9f0ecee1ed4829b32da9c70b332f80367ec7a",
-     "bin_sha256": "a70ce43d0da5f705b20a074399fde2940881dfe2536f42e150bde1319dc971ab"
-    }
+     "json_sha256": "70bc38d3473bebfe09f1a808ed4481300e5e90bc0a59847ff108f9be80a2bfc5",
+     "bin_sha256": "12ecdf7f86c9775dc79df6d8b26ddf041d9830aaec2c532912d41599b0394a72"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -206618,7 +206618,7 @@
    "id": "orh",
    "name": "Ortahisar",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -206743,8 +206743,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:55:38",
-    "shipped": "2026-11-18T01:53:57",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:25",
     "steps": {
      "build": 151.4,
      "stations": 14.2,
@@ -206767,9 +206766,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "897a188b1ecc877ab9017ad7041465168a66ce8390ce301a99aab11b87535adc",
-     "bin_sha256": "cbc5e3fe01fe582330db42565ced4c567febebea4960812426b84f68a3ff0031"
-    }
+     "json_sha256": "688e496e4ee8bffa7f81c68f289eb044a4c8793c6e336583cf2416c0dedee90b",
+     "bin_sha256": "bee3c5fa056fc0e4d54ca6cd06fe0ed905e5b1297033456255788d4f47cad7ce"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -206777,7 +206777,7 @@
    "id": "cok",
    "name": "Çorum merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -206882,8 +206882,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:56:58",
-    "shipped": "2026-11-04T04:27:10",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:26",
     "steps": {
      "build": 136.9,
      "stations": 9.5,
@@ -206904,9 +206903,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ea555a4443e4657f4e2f9fc631c8f26d4d04da2ff56ddb0a9908909b6ce07497",
-     "bin_sha256": "0ad8813d42813bbcccf26661988428a89554779eee5646442108c6d69d9cee66"
-    }
+     "json_sha256": "e95e81a05b7aaa83441e551a196fcfe212113a66816758b83ab22fa46f88a87f",
+     "bin_sha256": "505d7353533dec8a7c5b052e3ede65013d3b53ed853de351ea21451846d9a6a3"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -206914,7 +206914,7 @@
    "id": "yun",
    "name": "Yunusemre",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -206973,8 +206973,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:55:54",
-    "shipped": "2026-11-04T04:27:10",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:27",
     "steps": {
      "build": 105.0,
      "stations": 5.0,
@@ -206995,9 +206994,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "2b0779c0b700fd9861aba5ab87e8104b87085cfbaa8190cdb2003e8f93301b56",
-     "bin_sha256": "a5614ed007dfd6966d208173d073584963a5bc3c8c5144b6fc9556406c70e276"
-    }
+     "json_sha256": "bd40f015ca3ba1f669498d7770cc42b83c216a2e0a52f97e9ef6c7b5c8b51eb4",
+     "bin_sha256": "d4b75f5a1ebde681d98d7b5d6a28338a16bf08a6c3eae4f91b39b817acad6070"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -207005,7 +207005,7 @@
    "id": "akd",
    "name": "Akdeniz",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -207064,8 +207064,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:55:32",
-    "shipped": "2026-11-04T04:27:11",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:28",
     "steps": {
      "build": 103.5,
      "stations": 6.5,
@@ -207087,9 +207086,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "2de8f770f510d46d85e2e3d20eb376f3c6e1d1be10bb38dd218063b81401c403",
-     "bin_sha256": "7f4112eda205c55e663d15a4a01b5dee1d4ccc1400971905999419c55272e149"
-    }
+     "json_sha256": "c93bbf86903a28d65ace9d4f6f8240ef6ecfbebf3ec5493949984ad50a24c015",
+     "bin_sha256": "e3e30fb1cfe06c06ed570c7187a1663bd5256cee6e436394494a45d17755f4db"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -207097,7 +207097,7 @@
    "id": "efe",
    "name": "Efeler",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -207168,8 +207168,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:55:26",
-    "shipped": "2026-11-04T04:27:11",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:30",
     "steps": {
      "build": 99.6,
      "stations": 9.9,
@@ -207191,9 +207190,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "8760ec9e41ec057641a4f7797cc9a7078afbc84e5fc93f934018e5bbb0b9847a",
-     "bin_sha256": "bc7eac636dbde3fb9391c656147e428707ae2e485ec76ab2647d35b4c702e038"
-    }
+     "json_sha256": "0cbf47fbeca9cfc0180855f6d6c96c21a95ac957a8f726f1b2a3a2125f09fec7",
+     "bin_sha256": "029bdd1616df81004c042a0f4ba7c2394075aaa47ad121a18106f5ce19972a75"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -207201,7 +207201,7 @@
    "id": "kys",
    "name": "Kayseri",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -207244,8 +207244,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:17:40",
-    "shipped": "2026-11-04T04:27:12",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:10",
     "steps": {
      "build": 61.0,
      "stations": 5.6,
@@ -207266,9 +207265,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "bdd5f528ad3ef93629ec5d9afa8489f19397bac319b35b11e0c566dc0ee3bf2f",
-     "bin_sha256": "a30ae545b40e552ecc00f90c598ee4389d3a9cf88468f40f8b2e361bfad1fc86"
-    }
+     "json_sha256": "62ad0af0e88e96027c12e752deba21f5d6e58ac5897379542ffa2e1a377006cd",
+     "bin_sha256": "7e4c6a24b69df8e19e37385b00ac594a665fad959ff24362de7fd93d8fefcba2"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -207276,7 +207276,7 @@
    "id": "adp",
    "name": "Adapazarı",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -207345,8 +207345,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:55:57",
-    "shipped": "2026-11-04T04:27:12",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:30",
     "steps": {
      "build": 79.1,
      "stations": 6.8,
@@ -207367,9 +207366,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "0f3fa7eba10ef3f5841cbefe70412b199c7ec781e1249320238faa08ba7d2ea8",
-     "bin_sha256": "24802a3453cd5028713bde6f3f797175ff3e7d521f3d5e15cb482fbe45108ff5"
-    }
+     "json_sha256": "6a24b870292afc604fbbb0f7e340799565d79caf3654b52586e17fe26175937f",
+     "bin_sha256": "3022bfbf7b440f5ef71f129a9af06351a6d0ee9b3d3266cbd61bfc5e7407ad1c"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -207377,7 +207377,7 @@
    "id": "erg",
    "name": "Ereğli",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -207448,8 +207448,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:03:10",
-    "shipped": "2026-11-04T04:27:13",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:32",
     "steps": {
      "build": 71.0,
      "stations": 4.8,
@@ -207470,9 +207469,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "edbebe3b1462f5e4d986580c272d9632cd445225ef5534199ec34576b8e9f9ad",
-     "bin_sha256": "dea33a150fc23bf0af6f05d72779d4852127b9765f1426d6a7aaa3cf5575f8cd"
-    }
+     "json_sha256": "e1b099822a5c9d83cfb1571161dc1dc771c0ab1c64239157830ae05509ba7347",
+     "bin_sha256": "26b401eac04a56d95cddd40dff7d8c508dae6ca6dc960eeeb009b77b9b39c693"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -207480,7 +207480,7 @@
    "id": "kce",
    "name": "Kocaeli",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -207539,8 +207539,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:23:13",
-    "shipped": "2026-11-17T04:17:48",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:11",
     "steps": {
      "build": 74.5,
      "stations": 4.1,
@@ -207561,9 +207560,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "0632a8f3fc0e7f9db250b4dd57b4aa1c28ec7ee9d16f30f7f87ff3d1f7d81cf3",
-     "bin_sha256": "d4a6c93f607f208cf92af73eceb776a2adad8d4524d2fc07a11c5c61820ce8b2"
-    }
+     "json_sha256": "2b6d1953b488b387d76e2c9ef75e46c5a0a4d077dcc568af35aa43180a084a05",
+     "bin_sha256": "ee988b210a23deef85843a9d8971ae6bb0bde7628871ce33f793e2c8dad1282e"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -207571,7 +207571,7 @@
    "id": "ons",
    "name": "Onikişubat",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -207624,8 +207624,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:22:53",
-    "shipped": "2026-11-04T04:27:14",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:12",
     "steps": {
      "build": 51.3,
      "stations": 8.0,
@@ -207647,9 +207646,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "f0474839517dda6f7e5ffa9a5c1296319c6bc2b407369430b48f03a28ff46139",
-     "bin_sha256": "918286dbd41c48ba09827f37074d283185f5da3695727a1930f89b8b2ec59907"
-    }
+     "json_sha256": "2c2981234068f82e5fa7e91022b7cd10f93bf0411031bc9d09fc436a47f6dadd",
+     "bin_sha256": "ee992417ffc3dc0f37d49a9102d159881e9b861ffec9ad8a8d0f37729247479f"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -207657,7 +207657,7 @@
    "id": "atk",
    "name": "Antakya",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -207706,8 +207706,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:02:52",
-    "shipped": "2026-11-04T04:27:14",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:33",
     "steps": {
      "build": 59.0,
      "stations": 9.1,
@@ -207728,9 +207727,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "1028f9659041d7c9046bf77bb49db0426bd444bbcc4cacad78226435c26e69d4",
-     "bin_sha256": "baa0c3e58959d8d3f86ef08554fbd67e8f30aa5351fe2ef61bc6f24b28af2cb5"
-    }
+     "json_sha256": "d85183279d8ecc49e9ecb0d5d93a48476e524b1167f2dea050b69dad08adb958",
+     "bin_sha256": "5ef8ddbec297c9d04c8c0ee3303927409364b147ea819cbb747cd616f597b175"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -207738,7 +207738,7 @@
    "id": "bnz",
    "name": "Bingöl merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -207813,8 +207813,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:20:02",
-    "shipped": "2026-11-18T01:53:58",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:13",
     "steps": {
      "build": 71.0,
      "stations": 7.4,
@@ -207833,9 +207832,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "58b854227f1f6dabd739533b9540701ac3f693cfb88eca59a7e19827a759192f",
-     "bin_sha256": "2081c869e69b87b0052d23a1e9894dd511556fceea30dc807f5ddbe9cdb35540"
-    }
+     "json_sha256": "b5ff57e6de10e548c00c9eabbf6b42dc671674061d5b3df56dd4bcc00c6fcb01",
+     "bin_sha256": "6bc53d9a03d40125b5e288a9858cc1dec503f940f3d83b8d517e71b25e871082"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -207843,7 +207843,7 @@
    "id": "pmu",
    "name": "Pamukkale",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -207918,8 +207918,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:58:33",
-    "shipped": "2026-11-04T04:27:15",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:34",
     "steps": {
      "build": 86.2,
      "stations": 6.4,
@@ -207941,9 +207940,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "f138e17e4340339a763546c852f8fdd7569a25d6a227be27f7edb2d3b90d68cf",
-     "bin_sha256": "4974fc5b851459fac7a9e474bed709733ba6352c0ba41b0abc6b5b1f082427cd"
-    }
+     "json_sha256": "621b57433c99d7a4f990d6e5a3136cb6c321ba6d9299cdbded003f33a5b83c2f",
+     "bin_sha256": "c5458bd740fe2335b6967b7992dd63eb14a814b7059d7bbd3856ae9a2966bc05"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -207951,7 +207951,7 @@
    "id": "slr",
    "name": "Şanlıurfa",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -208004,8 +208004,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:20:08",
-    "shipped": "2026-11-18T01:53:58",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:14",
     "steps": {
      "build": 62.4,
      "stations": 11.3,
@@ -208026,9 +208025,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "f3f49131c69dcb0b67eff324efab81376086d357e9cdb893539b6d18e7f76dae",
-     "bin_sha256": "033be3ebd65a90c0067fdbfd75861e83d7bbb787393a335cca8d6cbd3592d3a9"
-    }
+     "json_sha256": "578b383f409f755b69afe754e68b786bd8a3ac07ce41c582878185b9ac77c4f1",
+     "bin_sha256": "39afed158b9cb9301e2f4afaea0f1f9b0d66493563952e26b289e43a5b855678"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -208036,7 +208036,7 @@
    "id": "dir",
    "name": "Diyarbakir",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -208089,8 +208089,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:20:00",
-    "shipped": "2026-11-18T01:53:59",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:15",
     "steps": {
      "build": 56.3,
      "stations": 16.7,
@@ -208112,9 +208111,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "f8b4e4c3a0751d322f297c52a9a6ab8a8b5ad5b03b7dea0f89fefb67b776b5b7",
-     "bin_sha256": "2947a2b9dd726d30a0d3f1af2cfc58704e48290fe6523ca36582bacd62ecf335"
-    }
+     "json_sha256": "651fea28abd3204daa2ad3e785a2b1ec73e08b95a0e418ee75a4ab12d130f09d",
+     "bin_sha256": "d920046989e35fad63e5dcb56b8fc8c12386c92cac03aec84f5a745e1acc05e7"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -208122,7 +208122,7 @@
    "id": "slh",
    "name": "Salihli",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -208185,8 +208185,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:58:39",
-    "shipped": "2026-11-04T04:27:16",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:35",
     "steps": {
      "build": 89.1,
      "stations": 4.6,
@@ -208207,9 +208206,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "a0ec6742a244e527333068a8633c5e7a0da546253dd18eb500110b8d8d917506",
-     "bin_sha256": "5ba389c38406a003ae75544a1734e5ac7813103041ee49954c9a9c28ba0c4c9f"
-    }
+     "json_sha256": "5fe5b3cbaa0c0a71ca7b3413a7c14979e0a11fb0faa35eb549fd02dce3760053",
+     "bin_sha256": "cbe96f58071e45c817082cc6dc407ca9d66b6b5292f5e8cc94542c51af534ef3"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -208217,7 +208217,7 @@
    "id": "odu",
    "name": "Odunpazarı",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -208274,8 +208274,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T19:58:17",
-    "shipped": "2026-11-04T04:27:17",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:36",
     "steps": {
      "build": 76.3,
      "stations": 4.4,
@@ -208296,9 +208295,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "02ec7a3bbf901e18ba3f4ca59605d285c3a77ed784ea1d386e31873cb8ab1540",
-     "bin_sha256": "08d90c481afec2222a342c184ed9e30b66f8c15c339a23a0a86406aadf77dbe5"
-    }
+     "json_sha256": "9cd3a0beb252ecc4593b9a06e44d5387b0eac3ae90d649b7662aa1e6e7d22241",
+     "bin_sha256": "f1bb814f1f95417bc76ef2a2d9e52e2bbe85697f6ef61f058740a2c9bf21bfdf"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -208306,7 +208306,7 @@
    "id": "bdm",
    "name": "Bodrum",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -208367,8 +208367,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:01:28",
-    "shipped": "2026-11-04T04:27:17",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:37",
     "steps": {
      "build": 184.7,
      "stations": 14.9,
@@ -208389,9 +208388,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "351df2d989bd6038bf6141b6903f91dd654e51604a5aaaf2009329e5a9fbf20c",
-     "bin_sha256": "8f7781ee565a643657bee394071f0c22ac06c44dfd32e82e5995d9456e83489c"
-    }
+     "json_sha256": "f83fdfca8958a24553d4bc981fc2d11b2237c29b5fdc2282f024f25e4ffff2ce",
+     "bin_sha256": "5b90198cf3fbad073c8f1bc5944a81ff773949abc8f109cf4866e757c83469d0"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -208399,7 +208399,7 @@
    "id": "isn",
    "name": "İskenderun",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -208454,8 +208454,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:00:31",
-    "shipped": "2026-11-04T04:27:18",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:38",
     "steps": {
      "build": 64.1,
      "stations": 3.0,
@@ -208477,9 +208476,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "bf6d7bbe805ac9ae4d6a8740fff7ef5c4b4c7752eadfd49b982fadee98697225",
-     "bin_sha256": "8d82209079636b30d85ab088bb2dc767e04defb6d67e235a2f583ead621ee1df"
-    }
+     "json_sha256": "9cedeba51a0e972dc34c3c5232a1bb94379e55cf4f164b04034026ea66cc8c20",
+     "bin_sha256": "aa851870ff96de5a2267bc843f7dca1d672f428078b5630af5032ad3732e1f07"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -208487,7 +208487,7 @@
    "id": "kpk",
    "name": "Kapaklı",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -208538,8 +208538,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:01:05",
-    "shipped": "2026-11-04T04:27:18",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:39",
     "steps": {
      "build": 74.1,
      "stations": 4.6,
@@ -208558,9 +208557,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "1f0a27236e5ba60ff94262fe33d01bb8f5b5b028855387e900620774354a82f7",
-     "bin_sha256": "5c0603a6217503998d76b6e928b77afa80e7ed0d2911ff3407848ae4c4fe9b96"
-    }
+     "json_sha256": "4860111f9f39a4f55cc9b57a230a992cafe86a65bb94df5820b7946b95b95491",
+     "bin_sha256": "55390d45d34c3496c204190603e14309bbcae33e43500b6ebab39ac528b901b3"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -208568,7 +208568,7 @@
    "id": "sey",
    "name": "Seyhan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -208629,8 +208629,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:02:18",
-    "shipped": "2026-11-04T04:27:19",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:40",
     "steps": {
      "build": 106.6,
      "stations": 15.3,
@@ -208653,9 +208652,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "a3c774cacd7f7e9023b5271b12174309c1123e299b8d6b737bac319c45d45e54",
-     "bin_sha256": "79988b623ecb4beb95759206b3a4cfa0bd0e255460390c9a6279be8645966e47"
-    }
+     "json_sha256": "f356b050751cde80a41b1f51978e1e712f227dfa0d9dfba501408f6227a1993d",
+     "bin_sha256": "695d03d7800b41a5b43a7d909538c4a6db6ec8fc49705b25f645e0a9a29d42fb"
+    },
+    "claim": "20261218-202923"
    },
    "gate_relax": {
     "pop_vs_plan": "census hook: the 2022 register with the Syrians under temporary protection by ilce (Adana's people sit in Seyhan's outline, not Ceyhan's)"
@@ -208666,7 +208666,7 @@
    "id": "ato",
    "name": "Altınordu",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -208771,8 +208771,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:03:52",
-    "shipped": "2026-11-04T04:27:19",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:41",
     "steps": {
      "build": 107.9,
      "stations": 5.8,
@@ -208794,9 +208793,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "b1906371396de0d9602fce474ecdf268d60bfdfa15f6821fbcb5ce735ec14984",
-     "bin_sha256": "0560fd6138990a22547bcc384dd9c9f4df7b4bc249388cd5e5b91571820acd51"
-    }
+     "json_sha256": "2827cba5b7d263eaf64d3478bb130f092587208dd483d1d1f6a29e71234e798a",
+     "bin_sha256": "2b5532a3911036ac2ae4a475fd954cd8dba2bf3547716df9774f2ee2b32e6f9d"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -208804,7 +208804,7 @@
    "id": "kzl",
    "name": "Kızıltepe",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -208861,8 +208861,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:07:46",
-    "shipped": "2026-11-04T04:27:20",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:42",
     "steps": {
      "build": 68.3,
      "stations": 4.0,
@@ -208883,9 +208882,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "945974af6ebc5e46255699a544afe9e6e11846f10505e7c3cc678b1bf037e584",
-     "bin_sha256": "0679a0bfa86eb9135c5cab6daa0947b15b40d96078b698ef062238579a65b829"
-    }
+     "json_sha256": "b0356f772e5bcaeb73765f776ac24188471d34e05feef9534e15702506bd6ed0",
+     "bin_sha256": "d7880e2acc6c90917f30861f06ef6f89fbde67211883aa43302e1c286d66bac9"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -208893,7 +208893,7 @@
    "id": "yes",
    "name": "Yeşilyurt",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -208952,8 +208952,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:08:50",
-    "shipped": "2026-11-04T04:27:20",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:43",
     "steps": {
      "build": 97.9,
      "stations": 14.9,
@@ -208975,9 +208974,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "0d6aaa48a2d77264c9f685f86bda93e5977d151b0c363d5e9b7c1f1f5958fee0",
-     "bin_sha256": "d125f4d67859a51853852fb36a681bfc872440bfbcedefad8f2c8f3a34f7c5cb"
-    }
+     "json_sha256": "8e1cd4168c8606960af0a6a0371695355d441ba9fda45587280291bd49b7ab54",
+     "bin_sha256": "0d3d7deac1fe8509c6699cf90d811e7484c559614b8d5d9174370a05edb3e68f"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -208985,7 +208985,7 @@
    "id": "aks",
    "name": "Aksaray merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -209054,8 +209054,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:04:53",
-    "shipped": "2026-11-04T04:27:20",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:44",
     "steps": {
      "build": 77.2,
      "stations": 4.9,
@@ -209076,9 +209075,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "77f791684c1a678bf54e96d4d23dc9b329afa2b645f2339c2c9f68062c02faae",
-     "bin_sha256": "9b9b3882d3f10cbdb62483568fe01ec855a4985003481ddb4ae8cc86683f93a6"
-    }
+     "json_sha256": "78126f68a0723d3089e81121a4e5856c08c4f158033ce58603b1985f0b84db51",
+     "bin_sha256": "cb46e5991fbe64755e1cdbb3170201e7b7cf65d43f50a78ac949ff33c1565014"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -209086,7 +209086,7 @@
    "id": "pld",
    "name": "Palandöken",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -209157,8 +209157,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:05:19",
-    "shipped": "2026-11-04T04:27:21",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:45",
     "steps": {
      "build": 69.7,
      "stations": 17.7,
@@ -209179,9 +209178,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "f675a9efbd25d90621bf87992bbf496ae700c464a8c24f6ce4eff76c64641839",
-     "bin_sha256": "c272940a2985c07cc45be78ffa8d6212747d3bc71874a4d36f1a7a20c8a0e9ce"
-    }
+     "json_sha256": "05f8df7d24e0116b69909b3b28c39a6b62f03fba014de1d0c2ef022bd99dc99c",
+     "bin_sha256": "93fa97a4e3de59ee03d333afbc3275bda96d1cb447d1abda59439a5e5d3fc318"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -209189,7 +209189,7 @@
    "id": "elz",
    "name": "Elazığ merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -209252,8 +209252,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:06:07",
-    "shipped": "2026-11-04T04:27:21",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:46",
     "steps": {
      "build": 90.2,
      "stations": 30.9,
@@ -209275,9 +209274,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "e5b1a6aaab70949259f30fd81572be5a0093410048e9fea66b17ebfc9865829c",
-     "bin_sha256": "f119fba066d2c57b749499cfbcbd9e7d61e5c73cd146dae2a89543d1f3e42f20"
-    }
+     "json_sha256": "1a384aa02c65533b454f297e8fab00660e2a3c126ab5f07b2cbe070ec284bcf6",
+     "bin_sha256": "03f9da61444d1e2aa80bed79becf579f3a294f6acabc1d88d19330031c5e7ee9"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -209285,7 +209285,7 @@
    "id": "aay",
    "name": "Alanya",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -209330,8 +209330,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:06:10",
-    "shipped": "2026-11-04T04:27:22",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:47",
     "steps": {
      "build": 79.6,
      "stations": 6.1,
@@ -209352,9 +209351,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "0a83aea3b2d1e0a8f3291ed6a2bcf2d761510c2d203aed203936e3c2d0dec423",
-     "bin_sha256": "2d195d6e224904194c57790151ac309154fd055bff9b8a4930c11ecd55c8cf84"
-    }
+     "json_sha256": "b69636dc287d99cc2f8cbe8184ef763efd6d5e8e0d0e754dba3b38785abef3ed",
+     "bin_sha256": "cab9b4a222f22ec9d2aca6042ef11842ce78384a13aa6f7d16fb5821cb7c59d3"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -209362,7 +209362,7 @@
    "id": "btm",
    "name": "Batman Merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -209411,8 +209411,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:06:55",
-    "shipped": "2026-11-04T04:27:22",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:48",
     "steps": {
      "build": 64.9,
      "stations": 11.1,
@@ -209433,9 +209432,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "bf3872a285da17c08695f824b2a7558035bf5d4029781c7f96defa8d4f6e83eb",
-     "bin_sha256": "312a757553c6bd46e92d8a4c7910de430e5477b309247bc733cee1d178d72ebc"
-    }
+     "json_sha256": "b605aae5767765ba1bde82d15fc8980a084744b6d9cbee35068f4c4bc9dc6bc6",
+     "bin_sha256": "38df7bc45be02de166634f483779e9f41204b9a009afc75770165cbd864844a6"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -209443,7 +209443,7 @@
    "id": "edi",
    "name": "Edirne merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -209504,8 +209504,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:08:31",
-    "shipped": "2026-11-04T04:27:23",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:49",
     "steps": {
      "build": 94.2,
      "stations": 10.2,
@@ -209524,9 +209523,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "b0168893089d0e100948017895774c9c88a351abb0cb1ec15d86d4a986df3197",
-     "bin_sha256": "86d6396d9ed82072ef07f15885dd57722e54c0a145cf5bf21dfb35b2dfe065e8"
-    }
+     "json_sha256": "f1f9b3bdd64153c941ac88ec51af4f0838f0708c9d75a3600bdf6b4ebdb8afcb",
+     "bin_sha256": "aea172ce2347b43643baa3153dc0fe2173fe9716ce3cc3186c7b362c69cb31c4"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -209534,7 +209534,7 @@
    "id": "isr",
    "name": "Isparta merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -209613,8 +209613,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:21:51",
-    "shipped": "2026-11-04T04:27:23",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:16",
     "steps": {
      "build": 65.9,
      "stations": 5.3,
@@ -209635,9 +209634,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "aad7917c9e8ac470735c33960d045d82b16da789fbc8d0588e985af86f2a3902",
-     "bin_sha256": "dd6c129e7f8d21a628be14d638029c5b848b7e8490fe6840d5dfd8633cf616d9"
-    }
+     "json_sha256": "28c6f88677785b46207126cd25b375c85d71a05020a95c5c1594dc2a106a173e",
+     "bin_sha256": "690b8e364552ce1a0104d9a87234e00b91b38133b83f31c46e4651e6c1af81f4"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -209645,7 +209645,7 @@
    "id": "ino",
    "name": "İnegöl",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -209702,8 +209702,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:08:46",
-    "shipped": "2026-11-04T04:27:24",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:50",
     "steps": {
      "build": 76.5,
      "stations": 4.9,
@@ -209724,9 +209723,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "b9d3b16b8018847685949f7bcdbbd8ad51dc200b6a55d208368491332aad6c07",
-     "bin_sha256": "e917a02be443f3ba15ca00ec9a53aeae87a851f243174ddd05e1bba4cf87cbfc"
-    }
+     "json_sha256": "78c764bf86a3f20e7471dd8a165f15b8b610aa90c58f424ee51387798f4d54ec",
+     "bin_sha256": "37ebcde75a90a91a17ec45390a5d86a45439dbaf49c119bca5d67d5ecad07985"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -209734,7 +209734,7 @@
    "id": "spx",
    "name": "Silopi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -209785,8 +209785,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:08:20",
-    "shipped": "2026-11-04T04:27:24",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:51",
     "steps": {
      "build": 69.3,
      "stations": 19.0,
@@ -209807,9 +209806,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "749ee984f4eb9027682b916a3de853050819b499686e60674136d03689cef77d",
-     "bin_sha256": "9734d77dd7cca966bdcb62075e3607f2ee5d99576c9fa0d649bd2f31d91e516a"
-    }
+     "json_sha256": "47e5f90701d9054db28e1dc1db8ce8c3e4025f002ffa87cc269ea87490e51c2c",
+     "bin_sha256": "61418095130a2e1e96c5800d45b6f5cfb84648fc1b427bad4632b4188cad40d5"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -209817,7 +209817,7 @@
    "id": "afy",
    "name": "Afyonkarahisar (Merkez İlçe)",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -209888,8 +209888,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:14:09",
-    "shipped": "2026-11-04T04:27:24",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:52",
     "steps": {
      "build": 76.5,
      "stations": 3.6,
@@ -209910,9 +209909,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "f265e3154aa332a40f27ef53d11d2befad6e4a90e0c419810a35aaaa941e478e",
-     "bin_sha256": "a68e33e61e13e643e178e74a926116178868d19d99c817f78d8854a71149ee91"
-    }
+     "json_sha256": "4d42f8de561ded35e9d2f9cf8e3ff24785dab01fa5d52cddab3e182c5cd18a4b",
+     "bin_sha256": "a48863095ad539d26b0ca4ac71a396998b76672793403ca49f4de352c5bfa6dc"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -209920,7 +209920,7 @@
    "id": "osi",
    "name": "Osmaniye (merkez)",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -209969,8 +209969,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:21:29",
-    "shipped": "2026-11-04T04:27:25",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:17",
     "steps": {
      "build": 43.9,
      "stations": 4.0,
@@ -209992,9 +209991,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ccc04cd9ed081d230e8e399d85532355a704fb34ed44a3d12b9dec9c16a7f216",
-     "bin_sha256": "77368f30e03dd8183c4f381f6e8c8b518051faaa3fa68a31e104b8cf9c7c5ed5"
-    }
+     "json_sha256": "75bee53619864038f154cc9c17819b92ad6fac8b43b88c6f5a53f97f512bc472",
+     "bin_sha256": "a49ea7e1fd7540430f171c7a7f9f7e51fe91fc39a0ee28164fd9ad5b6fe76265"
+    },
+    "claim": "20261218-202923"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one provincial town in its countryside: its centre is the zone's top job cell"
@@ -210005,7 +210005,7 @@
    "id": "kuy",
    "name": "Kütahya merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -210066,8 +210066,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:13:52",
-    "shipped": "2026-11-04T04:27:25",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:53",
     "steps": {
      "build": 71.5,
      "stations": 4.0,
@@ -210088,9 +210087,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "8106e615eaa612886c2eb37f01b1d6b6fd440a01a578a4a40ebf1ee6be0fb66e",
-     "bin_sha256": "968f2313e3439f8c4ca2e927dd6628f82ac1951215ceb9cd8751e73ec6e5f9de"
-    }
+     "json_sha256": "59597aa0ac7cd0f2ec0fe5068fdfa5977527e2105de25201bd96cdab817e1c4c",
+     "bin_sha256": "c33dada52adae7cb4399f181ef9ef2f972e76943a9213cbcb8dddbe395aeab40"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -210098,7 +210098,7 @@
    "id": "sly",
    "name": "Süleymanpaşa",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -210155,8 +210155,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:10:55",
-    "shipped": "2026-11-04T04:27:26",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:54",
     "steps": {
      "build": 81.5,
      "stations": 6.2,
@@ -210175,9 +210174,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "fe71e5d574341b7715cc6a0de46a118a74c5b0264b25fbe4b0d7b20aaed42243",
-     "bin_sha256": "602b43d9b37d2a66902d0826baa963889bbf3a19f8e70589c3ba0f369b4bfa75"
-    }
+     "json_sha256": "d9ac1bc64d8a02881e6187bf0d1c9c538012294ad033a19a38ba55834f6e7cf1",
+     "bin_sha256": "40c613a01f05a5d32aed4459009b84b9d143e5f4949f3071bab360976f76da23"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -210185,7 +210185,7 @@
    "id": "sva",
    "name": "Sivas merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -210232,8 +210232,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:10:22",
-    "shipped": "2026-11-04T04:27:26",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:55",
     "steps": {
      "build": 58.1,
      "stations": 8.3,
@@ -210256,9 +210255,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "02f4b80ab4defbd0ab019d91482df6c5ecae818e038a71d79972b03bc633b2d2",
-     "bin_sha256": "de6fe86f655c54ee19a0e1bad0232f9058c5cd10b8bf5d6e96a72de9376aded4"
-    }
+     "json_sha256": "1f1d5576d7ab70b55b7e260ce6a5ad12f5a9588c9b8b1befe8ffe90fa47f7c2c",
+     "bin_sha256": "35687cef9bf1d44e9a1ac89b33e0b06afe683ba0c0070aa457cdb401764c0bef"
+    },
+    "claim": "20261218-202923"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one provincial town in its countryside: its centre is the zone's top job cell"
@@ -210269,7 +210269,7 @@
    "id": "adm",
    "name": "Adıyaman merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -210322,8 +210322,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:22:30",
-    "shipped": "2026-11-04T04:27:27",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:18",
     "steps": {
      "build": 63.7,
      "stations": 42.5,
@@ -210344,9 +210343,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "4d33d342de75ccfb46f158bce7f92567a399316f44db46baa1ab653b21bb4610",
-     "bin_sha256": "2d5cff1fa2325311cbb6d16505eaa00c9ba180c1ce53e1d7317bbf7efe156351"
-    }
+     "json_sha256": "8420629cc41457fb5d5da89c841eac9edeb598820a06642738f8a31bd39eb51c",
+     "bin_sha256": "efb150965b7fb7a8bb9533059762e09837ac830623b4dcf8db6f5a16bbaef97f"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -210354,7 +210354,7 @@
    "id": "kse",
    "name": "Kırşehir merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -210407,8 +210407,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:21:41",
-    "shipped": "2026-11-04T04:27:27",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:19",
     "steps": {
      "build": 44.7,
      "stations": 4.2,
@@ -210430,9 +210429,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "93194a8cda39f1f1c61dc6217e60511d51670f14f76474311a1023d7dfa69f7a",
-     "bin_sha256": "ba80f85210f467a6127c04268b358e25c027739c8b5b98677e56b185c3f2b2c7"
-    }
+     "json_sha256": "61068875c680ea52ed5597639818db2a74a8ac4cf748f05a7cb12391e3461ca2",
+     "bin_sha256": "febce227cb319c493d6020f9a0c52d5a490fe5094a7e988b032304d1c0126085"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -210440,7 +210440,7 @@
    "id": "msm",
    "name": "Muş merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -210499,8 +210499,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:10:38",
-    "shipped": "2026-11-04T04:27:27",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:56",
     "steps": {
      "build": 57.5,
      "stations": 7.4,
@@ -210521,9 +210520,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "d90b4da8f0ac5b776999218a298bea598a12b3cfe7288db46743ce33b9b5fd65",
-     "bin_sha256": "899ea4e719534f0a10a753ade75f14f2c204ab1a191ecb48986cde3452bc9ece"
-    }
+     "json_sha256": "1a950c4d33903e0619ff952485c6c1ed9b661108127ac747d0c24988bcbec149",
+     "bin_sha256": "b7d693e67a03c4a88f89e0f97b26fb168a7a595f67304bfa97472a4fbc5335cd"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -210531,7 +210531,7 @@
    "id": "yum",
    "name": "Yumurtalık",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -210574,8 +210574,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:10:41",
-    "shipped": "2026-11-04T04:27:28",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:57",
     "steps": {
      "build": 52.3,
      "stations": 8.5,
@@ -210598,9 +210597,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "66e6fd12b4faae8dd6149d4a45cdf86ac8b970515b4bc04b6103200d23ed2379",
-     "bin_sha256": "175e46ac45578d4a36ed68a35960ccc8dd7e97cdc234c9e94150082242f000f9"
-    }
+     "json_sha256": "ecae2df0e341321d513af8c4fd021c1cb3c943401e079bcd463852f31301b197",
+     "bin_sha256": "e1f44707f9c2b97411b7170bada8a9fa5119e2e9d4b8e75c21b5e00534a78356"
+    },
+    "claim": "20261218-202923"
    },
    "gate_relax": {
     "pop_vs_plan": "census hook: the 2022 register with the Syrians under temporary protection by ilce (Adana's people sit in Seyhan's outline, not Ceyhan's)"
@@ -210611,7 +210611,7 @@
    "id": "cnk",
    "name": "Çanakkale merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -210668,8 +210668,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:12:44",
-    "shipped": "2026-11-04T04:27:28",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:58",
     "steps": {
      "build": 68.1,
      "stations": 4.2,
@@ -210690,9 +210689,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ee4071be3f1a4f9b31b603148d5e8fd749b1a530ff589a8426da99f29be01323",
-     "bin_sha256": "6b31818df97a2cfb5bcb44c4aaaf602cc5d826ed93324504be65b2f50b4c93ce"
-    }
+     "json_sha256": "f6be6201ec8f979bdfca0bd57ae4010674989ad75fd8305de472b82f7feb2269",
+     "bin_sha256": "ef07e1707f6fed08f9e4f004d0c38ced0d6175bd3f1dd082ed23f1171768c75a"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -210700,7 +210700,7 @@
    "id": "yae",
    "name": "Yalova merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -210757,8 +210757,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:12:25",
-    "shipped": "2026-11-17T04:17:48",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:18:59",
     "steps": {
      "build": 55.8,
      "stations": 2.8,
@@ -210777,9 +210776,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "9288d8decb5af39be9e559114decad36efb71a9aa85942f309a890f863a139c0",
-     "bin_sha256": "1f4b50176580091900300ccbcd143912abed70afae829d04814179711b25e414"
-    }
+     "json_sha256": "3d0ba4d6494aa8aa30c1a03a0ab7ea967b23eaf99a9c6f998fb752b23677f617",
+     "bin_sha256": "1532aebd47c9d6b3b306b0cda9e080179f429dd8eb8cd5b4381f1a6c6cab327d"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -210787,7 +210787,7 @@
    "id": "tom",
    "name": "Tokat merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -210848,8 +210848,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:13:19",
-    "shipped": "2026-11-04T04:27:29",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:00",
     "steps": {
      "build": 68.1,
      "stations": 10.1,
@@ -210872,9 +210871,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "8793586bc9209140b39ef91e2adb4a2ea711ecfa409ae02be036d7cee389c245",
-     "bin_sha256": "553eeb7499c2325a3f890c118f27135792e05167c1bba2e400aca689f73e9d7a"
-    }
+     "json_sha256": "b545cd6c4f6b0f4b1eff359ee0e5f86f3d5fad44e56391fdc7503be6b3a1d22f",
+     "bin_sha256": "98c5edd86a182e3d9ec2ce3b777ca8b7d29834c89f314791221a6be9ff123294"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -210882,7 +210882,7 @@
    "id": "tsu",
    "name": "Tarsus",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -210921,8 +210921,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:13:18",
-    "shipped": "2026-11-04T04:27:30",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:01",
     "steps": {
      "build": 73.7,
      "stations": 8.3,
@@ -210943,9 +210942,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "0a3380d6eca112eca04355cb947d3634d34e0a5cab89d968f1218fa87e4b6c8b",
-     "bin_sha256": "a1a301e5c6ab6ec32c6bf283ab02f711c9edd2eeb049c7be0b94c112ad611ec1"
-    }
+     "json_sha256": "f13def6df5b54d57c8d9453b2c228d2b63acd500d5ff18cf1ef587bdcb207f0d",
+     "bin_sha256": "5722bb720de006f34c1c21afc2bb95bdb1ea32fbebcd09823e1efc2a9abb98f1"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -210953,7 +210953,7 @@
    "id": "nix",
    "name": "Niğde (merkez)",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -211002,8 +211002,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:22:49",
-    "shipped": "2026-11-04T04:27:30",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:20",
     "steps": {
      "build": 40.4,
      "stations": 2.1,
@@ -211024,9 +211023,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "2519f99363163a83310f44998299e900785fc1e40f6ef83bc564676e1e61b153",
-     "bin_sha256": "12613559755322dcc841135ef6fb8a40c6feb3bcabd5667de16278f49e71582b"
-    }
+     "json_sha256": "e2404120c7df7ff5b515fdde6486736e19e4ca28a20d5c4b1b9a05904ecb2824",
+     "bin_sha256": "ceec2bab143aae12fcdf5e01b7ec8ade7d49cf2bd9f1a08d7138ea1495d562dd"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -211034,7 +211034,7 @@
    "id": "blm",
    "name": "Bolu Merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -211093,8 +211093,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:25:53",
-    "shipped": "2026-11-04T04:27:31",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:21",
     "steps": {
      "build": 65.2,
      "stations": 5.5,
@@ -211115,9 +211114,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "f10f098e5e29a6a169adfa5b29403897f6dc77242a25110b5df915cbf13585bd",
-     "bin_sha256": "de5db04e3af20d41a1e9dd3d85654a98362f733dcb588ee19ccc5b1b856cdb0f"
-    }
+     "json_sha256": "3a2b6b7cfb86b1f97c15584819075c4d5422506fdb578546e01d673f1ddffb3b",
+     "bin_sha256": "8ceb8439b1f1a42871734e5d901892cffd93658983afcaca655cf48f6046475f"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -211125,7 +211125,7 @@
    "id": "duz",
    "name": "Düzce merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -211178,8 +211178,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:17:41",
-    "shipped": "2026-11-04T04:27:31",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:02",
     "steps": {
      "build": 48.8,
      "stations": 2.7,
@@ -211200,9 +211199,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "7d3a72c54e77500d3c6b5d599eca3e4cf501ab2bd99bbcdfb309c96bfa070c80",
-     "bin_sha256": "ad53b7849322e01f3e5a838838c8431e485065bd080364b2e9962de36bc118c4"
-    }
+     "json_sha256": "7f74738398058211bf0b713ea6279d729bff7e058bae4dc2c55a5671f59bb768",
+     "bin_sha256": "63e2382c1324f845e8ef4670dd8fc2227e1a789807ebca1a6a366e635ca9e542"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -211210,7 +211210,7 @@
    "id": "srz",
    "name": "Siirt (merkez)",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -211261,8 +211261,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:17:50",
-    "shipped": "2026-11-04T04:27:31",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:03",
     "steps": {
      "build": 50.7,
      "stations": 9.8,
@@ -211285,9 +211284,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "f23d337e79a3f3dcef15a15aaad6f9b12c4c008bbcfe1f4c42943a3d3c7cfd7a",
-     "bin_sha256": "3d744eedd10f31256dfa1f3a0ee00db9d7d56d83753c3a4b950a54ae6d22ac25"
-    }
+     "json_sha256": "be139bc9dd1dc24a5cab383a27155619429153b00f4b12744db0d53405a38d32",
+     "bin_sha256": "cafdb48d49caa2bfc244ecfd9fed0b1ad29c1620d8e1b8aeceba03b6d6424937"
+    },
+    "claim": "20261218-202923"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one provincial town in its countryside: its centre is the zone's top job cell"
@@ -211298,7 +211298,7 @@
    "id": "usa",
    "name": "Uşak merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -211347,8 +211347,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:14:50",
-    "shipped": "2026-11-04T04:27:32",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:04",
     "steps": {
      "build": 42.2,
      "stations": 3.4,
@@ -211369,9 +211368,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "31391c74e5dc3c4f7451c576554151406401affe3a2eba04152490aa7ef34388",
-     "bin_sha256": "6a4d33544b388905c8196d7071e225511799ec03f1250a8b363825096ef0c171"
-    }
+     "json_sha256": "4dbf8016c47734b8e4ccecd1e736b4f2b1f2b5bf0571c99075b1e2fb13753862",
+     "bin_sha256": "3ccea710b5c00f96bb7e00849e23bb06457ae00c6f77153a4abe239c40fbc6b3"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -211379,7 +211379,7 @@
    "id": "bfr",
    "name": "Bafra",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -211440,8 +211440,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:15:26",
-    "shipped": "2026-11-04T04:27:32",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:05",
     "steps": {
      "build": 58.1,
      "stations": 8.7,
@@ -211462,9 +211461,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "8a587670f51802b9c4fbf42d3b1be7f63d8a57a61f8010f9bab78754006f2665",
-     "bin_sha256": "af42de2bc12da9e23cbbcc1624da30ff963395b2681d0aebaceb59fcc5d9931c"
-    }
+     "json_sha256": "9aa2f1ca4ed6b6ae2999defee3b03a8b9561b7d838035a16c59806be3d4f88b1",
+     "bin_sha256": "f32fe78b1d7ff315ce324a13641b56b93a0c77046b47cbc185831fd99e748a82"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -211472,7 +211472,7 @@
    "id": "ksa",
    "name": "Kastamonu merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -211545,8 +211545,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:25:43",
-    "shipped": "2026-11-04T04:27:33",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:22",
     "steps": {
      "build": 47.8,
      "stations": 2.8,
@@ -211568,9 +211567,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "f927e251a8b04514c40544516151c00a6d18cd78de24eb7369a73302aec5fea6",
-     "bin_sha256": "2e427138a627d9bfbe9b335ed640405cd391cb00376b9c7b7af76cc16c934a8a"
-    }
+     "json_sha256": "20d2e14b82ad982a53f358f6d4dd0b21d798666db742df9b7785bfd7a972412b",
+     "bin_sha256": "14f7c5019d04c0e816304e2fb22f1819a68d5be8c93ef11e1a7bebcfab05691e"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -211578,7 +211578,7 @@
    "id": "syi",
    "name": "Seydikemer",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -211625,8 +211625,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:23:46",
-    "shipped": "2026-11-04T04:27:33",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:23",
     "steps": {
      "build": 45.5,
      "stations": 3.1,
@@ -211648,9 +211647,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "d0edb819adf5ed2e64d63777c358e0155cb20ba277a966ca271765c63f2b53f6",
-     "bin_sha256": "d2f4890df3a8c016451d30db17d4017a5279f619536ab8fac37a9bab54cb3423"
-    }
+     "json_sha256": "c9bc37347be52b6f394c93f5565bcd35665e3b19e63d7950cce73229d4628888",
+     "bin_sha256": "4db15256b96a3bfa60db85b9e49fa7ba6d86fa67880d678561bf1b5ccf1858b7"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -211658,7 +211658,7 @@
    "id": "dve",
    "name": "Develi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -211721,8 +211721,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:24:51",
-    "shipped": "2026-11-04T04:27:34",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:25",
     "steps": {
      "build": 62.9,
      "stations": 5.5,
@@ -211741,9 +211740,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "2edab075a8b1d17d7f725880dffe5921e82b0ffb1df7f78e9ac081aaef95006a",
-     "bin_sha256": "d3ed0c6b515458ee7559c114ece8df48ae5a943c6fea05975cb219c049c5c20a"
-    }
+     "json_sha256": "3d9d44cf8b9f543c2796746d0d3e15d4b7046442086b1970c767583f54ebc2b9",
+     "bin_sha256": "a21a977a5515aaf3be3aade2dfa6b8b9c5354a4823afcd49c2d3bf8d3fbf3ed8"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -211751,7 +211751,7 @@
    "id": "kmn",
    "name": "Karaman merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -211802,8 +211802,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:24:12",
-    "shipped": "2026-11-04T04:27:34",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:26",
     "steps": {
      "build": 41.6,
      "stations": 4.4,
@@ -211824,9 +211823,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "de920e2785d61a10e63921b3edab70fc8580280ed16b5c80ccc2145714b1eaec",
-     "bin_sha256": "f50003744295eb241d48b1ca3650e2c661fa849f7801f0d45458d917c889b5af"
-    }
+     "json_sha256": "2434b42b52184891d456eae4611daff9afc7b5242c4703500767140d0d91aacf",
+     "bin_sha256": "f607dfba2df64cbb6ea23d797b29cd4cef47e6d19f91e6b50e5fcddc7a327b8a"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -211834,7 +211834,7 @@
    "id": "tba",
    "name": "Torbalı",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -211879,8 +211879,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:15:44",
-    "shipped": "2026-11-04T04:27:35",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:06",
     "steps": {
      "build": 56.9,
      "stations": 3.4,
@@ -211902,9 +211901,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "15595d8b2bf2f81fcfe783970982f77b4011289c5b11b707f5b426d999a46ff4",
-     "bin_sha256": "82029c2d565a30aa8babbac20586a8d3397fa9a6d3e475b35b319ac92ac1d612"
-    }
+     "json_sha256": "02bad14484e2aa895cc6fa4627ca82b1d8ab199fbe57eba9e1e2b7c9200a7f74",
+     "bin_sha256": "1009739ebd385cff66d04ea5db0128e78a63310fdedb36610b1fb7692f06cc30"
+    },
+    "claim": "20261218-202923"
    },
    "gate_relax": {
     "pop_vs_plan": "census hook: the 2022 register with the Syrians under temporary protection by ilce (Adana's people sit in Seyhan's outline, not Ceyhan's)"
@@ -211915,7 +211915,7 @@
    "id": "cnm",
    "name": "Çankırı merkez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -211966,8 +211966,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:24:37",
-    "shipped": "2026-11-04T04:27:35",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:27",
     "steps": {
      "build": 42.3,
      "stations": 2.9,
@@ -211988,9 +211987,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "e8f8c7a92b4636f9a35ff247c816945e404fffe0a9dee82daa6ab2c1077ee90e",
-     "bin_sha256": "76e2a996fb3ec78f41194ae770098f251e15020e8cf4789e4a9545b40f0fb194"
-    }
+     "json_sha256": "367f15eb4548deb0c4da45518c016b1ce2966ab04dc5a1482bfb628c65e30420",
+     "bin_sha256": "4a1c9025bd56b771af6d36247967ed3492e08f1d8e3f235acba8b493678a8b54"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
@@ -211998,7 +211998,7 @@
    "id": "kik",
    "name": "Kilis (merkez)",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -212039,8 +212039,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:15:30",
-    "shipped": "2026-11-04T04:27:36",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:07",
     "steps": {
      "build": 47.0,
      "stations": 2.1,
@@ -212065,9 +212064,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "0375dd92f29d90ec9e51322c4863e60e88e76703f8b291aac61fafa754614401",
-     "bin_sha256": "bcb05da00b03a108d8029c834953fdafbae23e66a36ce0a7c61544f76d49af4f"
-    }
+     "json_sha256": "a69ec09b14e3ba8cd98860f5bf95554807c559258201946e720e29dd86958ee7",
+     "bin_sha256": "44c2bda7b27b2db7dff83c44e000fc66c512b0d441cea4b557cd241923832de3"
+    },
+    "claim": "20261218-202923"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one provincial town in its countryside: its centre is the zone's top job cell"
@@ -212078,7 +212078,7 @@
    "id": "plt",
    "name": "Polatlı",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TUR"
@@ -212119,8 +212119,7 @@
    "run": {
     "run_batch": "20261218-192032",
     "built": "2026-12-18T20:16:13",
-    "shipped": "2026-11-04T04:27:36",
-    "claim": "20261218-192032",
+    "shipped": "2026-12-18T21:19:07",
     "steps": {
      "build": 46.8,
      "stations": 2.5,
@@ -212142,9 +212141,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "e53350abe92ea905da532c501eab59225815e92dc7486b41416b81d281126b04",
-     "bin_sha256": "fce4648b88f27f5cd91dc183af12a1dec9d882403aaf82da7c6da434a514c42f"
-    }
+     "json_sha256": "4cf050b2f7b4d9a5abf494cafca3366e9ebbc4f6ec424df3893f08f19116fb1a",
+     "bin_sha256": "01affe11f0dab5f8ab91275ed8a1620f0efd018c2cd482c540ab00c03fc986e0"
+    },
+    "claim": "20261218-202923"
    }
   },
   {
