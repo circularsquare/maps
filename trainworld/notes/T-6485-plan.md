@@ -8,8 +8,13 @@
    as stations.rs does today, not `away.hops.last()`. Deduplicate `keys` from `plats` before `platform_walk_from` (a two-way
    single track's Side gives two `PlatformAt::On` with one key).
 3. Readers to keep working (signatures unchanged): `bare_end_at` in wedge.rs and reach_tests.rs; `planned_mid` in across.rs and wedge.rs.
-4. Old saves' end and joint stations stay as they are (the plan's default; her answer on converting them is open, and a yes
-   would be its own task).
+4. Old saves' end and joint stations stay as they are (her 12-18: "no. stay as they are").
+5. Her 12-18: "can we remove the older kind of station please if we dont use it? we need to be actually removing these old
+   things so that they never get built and avoid confusing situations". After this change nothing a player does builds a
+   node station (a station sitting on a track end or joint point). Delete every path that still builds one: `one_for_node` as a
+   builder and the API's template-on-a-two-port-node path; the four tests that use it build an anchor station instead. Loading
+   and running node stations already in saves stays. List what you deleted in the report; if a builder turns out to be
+   reached by a player action, stop and report it.
 
 No goal is made less true (checked below). One landing, Neon, 75-90 min. Separate from T-6488 (a different stored fact; no shared function).
 
