@@ -1,5 +1,14 @@
 # T-6516 plan: mark the gap an automatic crossover gets around
 
+**Calls before build (orchestrator 19, 12-18 20:15), from notes/T-6516-check.md (PASS WITH FIXES); these override the plan below:**
+1. Edit time: in `route_faults`, make `NodeJoins::new` and both `Parts::new` lazy: build them only when a line takes the
+   broken/refused path or has an automatic crossover or reversal to walk. A running line with neither allocates nothing.
+   No full edge scan when `net.grid.in_box` returns `None`.
+2. Missed reader `routeFaults.ts:117`: keep the marked line while the Issues panel is open
+   (`refused?.line ?? markedLine.value`). TroubleList and LineInspector already gate on broken.
+3. Tests: test 1's two ends are 0 m apart at `M`, so test 2's `add_route` has zero length. Build the gap across `M` (or a
+   short gap between two nodes). The game run lays the gap the player's way (stop one track short of the other), since `unjoin` is test-only.
+
 Her answers 12-18 (orchestrator 17): the mark only. "12-14: doesn't have to remove. no more remov auto crossover." No line
 panel alert: "other alerts dont show up in line panel. its not necessarily a broken line, we might be misinterpreting something
 so we shouldnt show very prominent unsilenceable alerts." No crossover hover: "no auto crossover doesnt need anything hover."
