@@ -785,9 +785,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7129 [P2] {L:memory} A game left running for years gets no slower
-  - Context: Her 12-19: a player says the game gets slower after about 5 in-game years. T-3472 found no leak, but over 45 real minutes, not years of game time. Opus read-only diagnosis first: what grows with game days (history, logs, stats, save size) and whether anything reads all of it per tick, frame or save.
-  - Goal: Know what grows with game time; anything that slows the game as years pass is bounded or read incrementally
+- T-7129 [P3] {L:memory} The money history stays cheap however long a game runs
+  - Context: Her 12-19 player report (5 game years, laggy). Diagnosis (notes/T-7129-diagnosis.md): only the per-region money ledgers grow with game time; every game hour and edit copies and diffs them whole, and once folding starts each game day re-sends a 3.2 MB patch. About 11% of the clock worker on Asia-sized saves; not that player's lag (a big network on a weak laptop). Needs a plan.
+  - Goal: Hourly and edit posts send only the ledger days that changed; no whole-history patch per game day; the year-1 peak is gone
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
