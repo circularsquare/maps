@@ -203,9 +203,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The code landed 12-12 (24375d488). Left: one edit_bench run on NYC on master, to see whether removing a station now shows up in under 0.8 s; it was 1.06 s at landing, and T-6269 has cut more since. A bench builder runs it once T-6471 lets Claude builders run commands.
   - Goal: Removing a station on NYC shows up in under 0.8 s, with T-6273
   - Other: notes/T-6275.md, notes/T-6275-check.md
-- T-6311 [P1] {L:edit-speed} {goal:P2} Stop edits are within 20% of 0.4.7
-  - Context: Her 12-12: 'there are quite a few complaints about editing stops taking a while.' The slow slot search is fixed (T-6342) and quick clicks are grouped (T-6320). What's left is T-6345's browser bench on the three test saves; T-6804-T-6807 chase the edits still slower on NYC.
-  - Goal: Adding, removing or moving a stop shows up within 20% of 0.4.7 on the three test saves
 - T-6345 [P2] {L:edit-speed} A stop click reuses its hover's pick
   - Context: The browser edit_bench runs: Belgrade stop rows within 20% of v0.4.7.2, NYC not worse, NYC and Tokyo splits (T-6320's rest).
   - Goal: Belgrade's edit_bench stop rows within 20% of v0.4.7.2, NYC's not worse
