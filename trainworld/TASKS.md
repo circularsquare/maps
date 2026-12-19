@@ -722,6 +722,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7133 [P3] {L:map-look} A tiny segment's round cap can draw a sideways spike
   - Context: From the 0.5.0.4 second review (appmap2, display only, untested): at z11-z14 shared ribbons or z15+ parted tracks, a round cap on a segment about 1 px long where the lane shift changes can spike. STROKE_VS in app/src/map/rendererShaders.ts 521-533 guards width changes, not shift changes. Screenshot first.
   - Goal: No sideways spike at a lane change on a very short segment.
+- T-7135 [P3] {L:map-look} Every panel finds a line stopping only going back
+  - Context: Her 12-19 on a-2026-12-19-5: 'yes please unite this'. After T-6979 the transfer bullets beside a stop in the line panel, the group panel's lines at each place and the city panel's top lines still read only outbound stops, so a line stopping only on its way back is missing there. Fold them onto T-6979's runsOf lookup.
+  - Goal: The line, group and city panels list a line at every stop it serves either way, from one lookup
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -937,6 +940,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7132 [P3] {L:track-rework} An unbuilt crossover gives a running terminal two-platform turning
   - Context: From the 0.5.0.4 second review (tracknet, untested): a running line turning back at a built multi-track terminal gets two-platform turn capacity from a sketched unbuilt crossover. Network::end_turn (sim/src/track/net/turn_end.rs 277-282) checks built-only on the platform piece, not the crossovers. Test first.
   - Goal: Turn capacity and platform spreading count only built crossovers.
+- T-7134 [P3] {L:track-rework} A platform on a two-way track serves both directions
+  - Context: Her 12-19: 'i think ideally it would do both. how much complexity would that add? if its not easy lets just do whatever is simplest for now'. R17 says such a platform serves both; on a 3-track bundle's two-way middle track the code serves one. Plan first; if not simple, keep today's and reword R17, with her OK.
+  - Goal: A single platform on a two-way track serves trains both ways, or R17 says what the game does
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
