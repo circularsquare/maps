@@ -930,6 +930,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7125 [P3] {L:track-rework} Switchback stops with trains leaving the same way
   - Context: 1 report with pictures, 12-15: at a Hakone-style switchback station one train never leaves, then vanishes. Reach: few. Get the save from the player if possible.
   - Goal: At a switchback station every train leaves the way it came in and none vanishes.
+- T-7128 [P3] {L:track-rework} {after:T-7112} {goal:T2} A branch laid on a single changes no track's way
+  - Context: After T-7112 crossovers no longer change automatic single ways, but any other branch, siding or junction still ends the single's run, which can flip two-way (ways.rs end_vote and group_ways: a junction with no join votes both ways), so goal T2 stays untrue. Which leg carries on at an unlinked junction isn't stored, and many saves re-derive. Design round first.
+  - Goal: Laying or deleting any branch leaves every other track's way as it was, on her saves and the held saves
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

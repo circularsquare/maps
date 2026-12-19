@@ -1,15 +1,21 @@
 # T-7112 plan: lines turn back on a crossover between split singles (Berlin, Friesenstrasse)
 
-Planner p7112, 12-19, read-only, against master af8f0a26b. Cause: notes/T-7112-diagnosis.md (both rounds). Probes: artifacts/trainworld/scratch/d7112/, d7112b/, p7112/ (`mark56.json`: neither her drawn crossover 318 on day-56 nor 294 on day-55 carries the stored crossover mark, so the code knows them only by shape). Paths are under `trainworld/sim/src/track/` unless they start otherwise.
+Planner p7112, 12-19, read-only, against master af8f0a26b. Cause: notes/T-7112-diagnosis.md (both rounds). Probes: artifacts/trainworld/scratch/d7112/, d7112b/, p7112/ (`mark56.json`: neither her drawn crossover 318 on day-56 nor 294 on day-55 carries the stored crossover mark, so the code knows them only by shape). Revised after Neon's check (notes/T-7112-check.md, PASS WITH FIXES): both gaps are real, fixed under "Simplest model" (1) and (2), with a scene test each. Paths are under `trainworld/sim/src/track/` unless they start otherwise.
 
 **Differs from the diagnosis's proposal (1):** it said "a crossover single casts no vote in `link_vote`". That is not enough. At the crossover's node the through track's own halves (316 and 290 on day-56) end their runs too, and each votes "both ways" because the other half is a single (`link_vote` reads every linked single as two-way). So the fix is one level up: the crossover's node no longer ends the run.
 
 ## Simplest model and invariant
 - **Invariant:** turning back through a crossover depends only on the tracks the train runs against, and laying or deleting a crossover changes no other track's way.
 - **(1) Ways (`ways.rs`).** A single's automatic way comes from the ends of its run. Today a run ends at any node with 3 track ends, so a crossover cuts the run under it in two. Each half's crossover end votes "both ways", and the chain flips two-way. New: where a node has exactly one crossover end and the two other ends lie across from each other, the run carries on through it. The crossover is a run of its own, two-way as now.
-  - **What counts as a crossover here:** `stub_crossover(s, 0)` (stubturn.rs, already the identity for line cleanup in wasm/turns.rs `path_crossover`), plus one test. The track it leaves at one end and the track it reaches at the other share no piece. Without that test, both legs of a passing loop on single track read as crossovers, because their shape at each node is the same. Then a loop on a one-way single line would turn two-way. The stored mark (`Tracks::is_crossover`) can't be used: her drawn crossovers don't carry it, and tail merges do.
+  - **What counts as a crossover here:** `stub_crossover(s, 0)` (stubturn.rs, already the identity for line cleanup in wasm/turns.rs `path_crossover`), plus one test: the crossover's two ends lie on different tracks. At end X0, take the other single that leaves X0 on the crossover's own side (on day-56 at 355 that is 316 beside 318), and follow it through nodes with 2 ends (a station on it included) to the first node that doesn't have 2. If that node is the crossover's other end X1, it is a leg of a loop, not a crossover.
+    - This catches a passing loop of one piece a side (the other leg reaches X1 at once) and a bypass beside a side platform, the T-3672 shape (the other leg runs through its station node to X1). Both legs of either stay as today, one-way where the line is (Neon check, gap 2; the first wording, "the pairs share no piece", missed the bypass).
+    - Remaining shape it misreads: a loop whose other leg has its own branch partway, where the walk stops at that branch. With a bare siding there, the ways come out as today (today's `group_ways` already gives up on a bare end). With anything else there, the loop may turn two-way. That shape is rare, and `held-saves.mjs` shows it if a held save has it.
+    - Cost: one walk per crossover check, along the single to its next node with other than 2 ends.
+    - The stored mark (`Tracks::is_crossover`) can't be used: her drawn crossovers don't carry it, and tail merges do.
   - Any other node (a 4-way node, two crossovers at one node, a real branch) is handled exactly as today.
-- **(2) Stub turns (`stubturn.rs`).** `stub_track` lets a single into a stub turn only when it runs one way. So a wrong-way leg that passes a two-way single (her 293) is never built. New: any track lines run on (`line_slots` count above 0) can be walked. `stub_for_walk` already counts only the one-way pieces as wrong-way legs, as its comment says. `stubs_use_single` must then not mistake a two-way single on the leg for the crossover. While a leg still needs its crossover, a single reached by one of the leg's own stored moves (`stub_move_ok`) keeps it needing one. Only the move onto the crossover (`stub_w`) or a shunt ends it.
+- **(2) Stub turns (`stubturn.rs`).** `stub_track` lets a single into a stub turn only when it runs one way. So a wrong-way leg that passes a two-way single (her 293) is never built. New: any track lines run on (`line_slots` count above 0) can be walked. `stub_for_walk` already counts only the one-way pieces as wrong-way legs, as its comment says. `stubs_use_single` must then not mistake a two-way single on the leg for the crossover, in either direction (Neon check, gap 1). It walks the path backwards, as pairs (p, q) where q follows p:
+  - **The move between W and its crossover** (`stub_w(p, q)`, or a shunt) decides, whether or not p is itself a single. Going backwards into it from the crossover side, with q the crossover and p a two-way piece of W (arrival flavour), it sets `HasSingle`. Today the `if single` branch catches that pair first and resets the walk to `Normal`, then the turn at R finds `NeedsSingle` and the path is refused. Reached from a wrong-way leg (far flavour), it clears `NeedsSingle`, as now.
+  - **A move along W** (`stub_move_ok(p, q)`, other than that move and other than the turn at R, `turns_back`) keeps the state, `NeedsSingle` or `HasSingle`, whatever the pieces' track count. That way the two-way singles on W (293, 296) neither end a leg nor stand in for its crossover.
 - **Why nothing simpler works:**
   - Fix (2) alone may well make her clicks work: once the chain flips two-way, the stub walk could pass it. But laying the crossover would still flip her one-way side tracks to two-way. That breaks R12 and goal T2, and it is what she saw on day-56.
   - Pinning the old ways when a crossover is laid repairs derived state, needs undo bookkeeping, and breaks "Use automatic way".
@@ -26,7 +32,7 @@ Whether a train could turn back depended on the stored way of single pieces, and
 ## Track rules (docs/track-rules.md): 0 added, 0 removed, 0 reworded
 R12 already says no track's direction changes to let a train turn, and precedence 2 keeps existing tracks as they are. So "a crossover is not an end" in R55 is the only sane reading of rules already there (her 12-16). The code read R55 wrongly. Only the Code and Check columns change:
 - **R12** (wording unchanged: "Setting a track's direction changes only its direction without re-laying track or changing its joins; no track's direction changes to let a train turn."). Check: + `wasm/mend_tests.rs` `t7112_her_day56_crossover_changes_no_way`.
-- **R55** (unchanged: "Track direction is player-set or automatic: singles follow their ends, and 2+ tracks keep their laid direction."). Code: + `ways.rs` `run_through`, `crossover_across`. Check: + `wasm/turns_tests.rs` `t7112_crossover_keeps_automatic_leg_ways`.
+- **R55** (unchanged: "Track direction is player-set or automatic: singles follow their ends, and 2+ tracks keep their laid direction."). Code: + `ways.rs` `run_through`, `crossover_across`. Check: + `wasm/turns_tests.rs` `t7112_crossover_keeps_automatic_leg_ways`; `wasm/oneway_tests.rs` `t7112_passing_loop_keeps_its_ways`, `t7112_bypass_keeps_its_ways`.
 - **R73** (unchanged: "A train running against its track's way goes at most 40 km/h once more than 450 m from where it turns back."). Its one-way-single limit lived only in code and goes. Check: + `t7112_her_day55_turns_at_her_crossover`, `t7112_two_way_legs_turn_at_the_end`.
 - **R80** (unchanged). Check: + `t7112_her_day55_lays_a_crossover`, `t7112_her_day56_gets_an_auto_crossover`.
 - **R27, R1**: wording and columns unchanged. Both already say turning depends on tracks.
@@ -64,6 +70,10 @@ R12 already says no track's direction changes to let a train turn, and precedenc
 - **turns_tests.rs**, on `scenes::legs` laid as in `t6889_turnback_laid_across_split_singles`:
   - `t7112_crossover_keeps_automatic_leg_ways`: legs automatic. Laying the crossover keeps both legs one-way, and the line turns.
   - `t7112_two_way_legs_turn_at_the_end`: legs set both ways. The line turns back over a crossover through them into the one-way double's end platform, with a wrong-way leg only on the double.
+  - `t7112_arrival_turn_over_a_two_way_single`: the same scene, with the crossover behind the platform, so the turn is arrival flavour. The train comes in on the platform track's own way, turns, and runs wrong-way back over the double, then over a two-way single, onto the crossover. The stub table holds that turn, `stubs_use_single` accepts the line's path, and `check_line` passes. Pin the shape by the stop's arrival side, so the router can't choose the far flavour instead.
+- **wasm/oneway_tests.rs**, scenes drawn the game's way, with a one-way double at each end so the singles take their way automatically:
+  - `t7112_passing_loop_keeps_its_ways`: a single line with a passing loop, one single piece a side. Both legs are one-way along the line, the same as today (assert the values), and neither reads as `crossover_across`.
+  - `t7112_bypass_keeps_its_ways`: the T-3672 shape, a bypass single beside a side platform whose other leg runs through the station node. The bypass is one-way, the same as today, and is not `crossover_across`.
 - **Stop rules:**
   - A day-55 test still refused after both changes: stop and report the refusal kind and the check that decides it. Don't widen into `turn_room`, `mate` or propose.rs.
   - An existing test's expected result changes (passing loops, `group_ways`, stub tests): stop and ask, per CLAUDE.md.
@@ -92,7 +102,7 @@ On her Berlin save, a line from Friesenstrasse to Golssener Strasse turns back o
 
 ## Edit time
 - No whole-world scan in a loop over stops, pairs or lines, and no cache skipped.
-- (1): `past_crossover` reads the stored links at nodes with 3 ends that a run walk reaches, a few lookups each.
+- (1): `past_crossover` reads the stored links at nodes with 3 ends that a run walk reaches, a few lookups each. Each crossover check also walks one single to its next node with other than 2 ends. A long run with many crossovers walks a little more, and nothing grows with the size of the save.
 - (2): stub walks now continue along two-way singles from a crossover or branch end to the next station, track end or fork, as they already do on one-way track. T-6822 kept two-way singles out partly for edit time. The walks are bounded the same way and are rebuilt only for the singles an edit reaches (`update_stub_turns`). Loading builds them once. No benchmark is in this budget row. If the landing's perf ledger shows load or edit time up on a two-way single-track save (the Melbourne sandbox), these walks are the first suspect.
 
 ## Derived state
@@ -103,7 +113,8 @@ None new. Single ways and `StubTurns` stay derived, recomputed by the existing p
 - `trainworld/sim/src/track/stubturn.rs#stub_track#stub_at#stub_walk#stubs_use_single`
 - `trainworld/sim/src/track/wasm/tests/scenes.rs#one_way_legs#legs`
 - `trainworld/sim/src/track/wasm/mend_tests.rs#t6822_her_friesenstrasse_turns_at_her_crossover#t6889_her_friesenstrasse_gets_an_auto_crossover#t7112_her_day55_turns_at_her_crossover#t7112_her_day55_lays_a_crossover#t7112_her_day56_gets_an_auto_crossover#t7112_her_day56_crossover_changes_no_way`
-- `trainworld/sim/src/track/wasm/turns_tests.rs#t7112_crossover_keeps_automatic_leg_ways#t7112_two_way_legs_turn_at_the_end`
+- `trainworld/sim/src/track/wasm/turns_tests.rs#t7112_crossover_keeps_automatic_leg_ways#t7112_two_way_legs_turn_at_the_end#t7112_arrival_turn_over_a_two_way_single`
+- `trainworld/sim/src/track/wasm/oneway_tests.rs#t7112_passing_loop_keeps_its_ways#t7112_bypass_keeps_its_ways`
 - `trainworld/checks/fixtures/t7112-berlin-day-55.save`, `trainworld/checks/fixtures/t7112-berlin-day-56.save` (copied from artifacts/trainworld/scratch/p7112/, her Downloads files unchanged)
 - `trainworld/docs/track-rules.md` (R12, R55, R73, R80 Code and Check columns), `trainworld/docs/test-scenes.md` (Her saves)
 - Read only: stubturn_tests.rs (`all_ways`, `wrong_way`), tests/scenes.rs (`station_named`, `piece_near`), wasm/turns.rs, net/propose.rs.
@@ -117,6 +128,6 @@ None new. Single ways and `StubTurns` stay derived, recomputed by the existing p
 - Budget: "Trip figures, sim". The orchestrator's NYC figure diff at landing: NYC is mostly doubles, so a move there would be a surprise worth reporting.
 
 ## Estimate and builder
-About 120 lines (ways.rs about 40, stubturn.rs about 15, tests about 70 with the fixture helper, docs). Similar landings: T-6822 (+36/-18, the same stub code and the same her-save shape) took 93 minutes launch to landing, with three failed runs of its her-save test. T-6889 (+920/-529) took 115. **About 70-90 minutes, one landing, no split.** If it has to split, (2) with the day-55 tests can land first and (1) with day-56 after: they share only the fixtures. Builder: Gemini Neon (track work).
+About 170 lines (ways.rs about 50, stubturn.rs about 25, tests about 110 with the fixture helper and three scene tests, docs). Similar landings: T-6822 (+36/-18, the same stub code and the same her-save shape) took 93 minutes launch to landing, with three failed runs of its her-save test. T-6889 (+920/-529) took 115. **About 80-100 minutes, one landing, no split** (a little over the 90-minute guide, so splitting is reasonable if the queue is long). If it has to split, (2) with the day-55 tests can land first and (1) with day-56 after: they share only the fixtures. Builder: Gemini Neon (track work).
 
 VERDICT: simplest
