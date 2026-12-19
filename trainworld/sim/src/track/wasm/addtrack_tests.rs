@@ -442,3 +442,199 @@ fn t7157_same_side_branches_do_not_carry_side() {
     assert_eq!(new_keys(&a, br_a, &[0]), vec![(1, 0)], "branch A gets left (slot 0)");
     assert_eq!(new_keys(&a, br_b, &[0]), vec![(1, 0)], "branch B keeps left (slot 0), not flipped inside the V");
 }
+
+#[test]
+fn t7175_platform_plus_lays_the_box() {
+    use crate::track::addtrack::STATION_TRIM_MARGIN_M;
+    let mut a = api(true);
+    let r = a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false);
+    assert_eq!(r, 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let (x0, y0, _) = geom::pos_at(a.w.net.edge_pieces(e), 400.0);
+    let (xm, ym, _) = geom::pos_at(a.w.net.edge_pieces(e), 2000.0);
+    let (x1, y1, _) = geom::pos_at(a.w.net.edge_pieces(e), 3600.0);
+    assert_eq!(a.add_station_as(3, e, x0, y0, 200, "A".into(), super::stations::TEMPLATE_SIDE, 2, x0, y0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, xm, ym, 200, "M".into(), super::stations::TEMPLATE_SIDE, 2, xm, ym), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, x1, y1, 200, "B".into(), super::stations::TEMPLATE_SIDE, 2, x1, y1), 0, "{}", a.issues());
+    let st = |a: &TrackApi, name: &str| {
+        (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.station_data(n).is_some_and(|d| d.name == name)).unwrap()
+    };
+    let (sa, sm, sb) = (st(&a, "A"), st(&a, "M"), st(&a, "B"));
+    let l = line(&mut a, &[sa, sm, sb]);
+    assert!(a.w.net.check_line(l).is_ok());
+
+    let reach = a.w.net.platform_reach(sm);
+    let want_len = 2.0 * (reach + STATION_TRIM_MARGIN_M);
+    let saved_before = a.save();
+    let before = a.blueprint_cost();
+    let _ = a.w.svc.take_changed();
+    let preview = a.preview_add_platform_track(sm, -1);
+    assert!(a.w.svc.take_changed().is_empty(), "preview must not mark lines changed");
+    assert_eq!(&preview[1..3], &[1.0, 1.0], "{preview:?} {}", a.issues());
+    assert_eq!(a.add_platform_track(sm, -1), 0, "{}", a.issues());
+    assert!((a.blueprint_cost() - before - preview[0]).abs() < 1e-6, "preview equals edit cost (R36)");
+
+    let net = &a.w.net;
+    let (mid_e, _) = net.anchor_of(sm).unwrap();
+    assert!((net.edge_len[mid_e as usize] - want_len).abs() < 1e-3, "box length {}, want {want_len}", net.edge_len[mid_e as usize]);
+    assert_eq!(net.edge_tracks[mid_e as usize], 3);
+    // New track is on the right (slot 2): both ends loose with no partner.
+    let new_rec = net.edge_recs[mid_e as usize].recs()[2];
+    assert_eq!(new_rec.join, [Join::Loose; 2]);
+    assert!(!net.has_track_partner(mid_e, 0, 2));
+    assert!(!net.has_track_partner(mid_e, 1, 2));
+    // Original two tracks stay joined across both cuts, and the line still routes cleanly.
+    for slot in 0..2 {
+        assert!(net.has_track_partner(mid_e, 0, slot), "orig slot {slot} joined at a");
+        assert!(net.has_track_partner(mid_e, 1, slot), "orig slot {slot} joined at b");
+    }
+    assert!(net.check_line(l).is_ok());
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.save(), saved_before, "undo restores exact state");
+}
+
+#[test]
+fn t7175_node_station_box_joins_its_halves() {
+    use crate::track::addtrack::STATION_TRIM_MARGIN_M;
+    let mut s = test_util::scenes::joint_station();
+    let mid = s.mid;
+    let joint = s.a.w.net.edge_b[s.xm as usize];
+    let reach = s.a.w.net.platform_reach(mid);
+    let want_half = reach + STATION_TRIM_MARGIN_M;
+    let before = s.a.blueprint_cost();
+    let preview = s.a.preview_add_platform_track(mid, 1);
+    assert_eq!(&preview[1..3], &[1.0, 1.0], "{preview:?} {}", s.a.issues());
+    assert_eq!(s.a.add_platform_track(mid, 1), 0, "{}", s.a.issues());
+    assert!((s.a.blueprint_cost() - before - preview[0]).abs() < 1e-6, "preview equals edit cost (R36)");
+
+    let net = &s.a.w.net;
+    let ports = net.node_ports[joint as usize].ends();
+    assert_eq!(ports.len(), 2);
+    let (e0, w0) = (ports[0] >> 1, (ports[0] & 1) as usize);
+    let (e1, w1) = (ports[1] >> 1, (ports[1] & 1) as usize);
+    assert!((net.edge_len[e0 as usize] - want_half).abs() < 1e-3, "e0 len {}", net.edge_len[e0 as usize]);
+    assert!((net.edge_len[e1 as usize] - want_half).abs() < 1e-3, "e1 len {}", net.edge_len[e1 as usize]);
+    assert_eq!(net.edge_tracks[e0 as usize], 4);
+    assert_eq!(net.edge_tracks[e1 as usize], 4);
+    // New track (slot 0 on both) joins across `joint`, and its outer ends are loose.
+    assert_eq!(net.track_partner(e0, w0, 0), Some((e1, w1, 0)));
+    assert_eq!(net.edge_recs[e0 as usize].recs()[0].join[1 - w0], Join::Loose);
+    assert_eq!(net.edge_recs[e1 as usize].recs()[0].join[1 - w1], Join::Loose);
+    assert!(!net.has_track_partner(e0, 1 - w0, 0));
+    assert!(!net.has_track_partner(e1, 1 - w1, 0));
+    assert!(net.check_line(s.line).is_ok());
+
+    // Reversed joint (b-to-b at M): both anchor-at-joint and ported old_node_station keep the same physical side
+    // across M, join their halves at M, leave outer ends loose, and match preview cost (R36).
+    use crate::track::wasm::test_util::{at_node, old_node_station, scenes::piece_between};
+    for as_ported in [false, true] {
+        let mut a = api(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let m = node_near(&a, 1000.0, 0.0);
+        assert_eq!(a.add_route(&ends(free(2000.0, 0.0), at_node(&a, m)), &[], 2, false), 0, "{}", a.issues());
+        let st = if as_ported {
+            old_node_station(&mut a, m, 200, "Rev");
+            m
+        } else {
+            tool_station(&mut a, m, 200, "Rev")
+        };
+        let e0 = piece_between(&a, node_near(&a, 0.0, 0.0), m);
+        let e1 = piece_between(&a, node_near(&a, 2000.0, 0.0), m);
+        assert_eq!(a.w.net.edge_b[e0 as usize], m);
+        assert_eq!(a.w.net.edge_b[e1 as usize], m);
+
+        let before = a.blueprint_cost();
+        let preview = a.preview_add_platform_track(st, 1);
+        assert_eq!(&preview[1..3], &[1.0, 1.0], "as_ported={as_ported}: {preview:?} {}", a.issues());
+        assert_eq!(a.add_platform_track(st, 1), 0, "as_ported={as_ported}: {}", a.issues());
+        assert!((a.blueprint_cost() - before - preview[0]).abs() < 1e-6, "as_ported={as_ported}: preview equals edit cost (R36)");
+        let net = &a.w.net;
+        let ports = net.node_ports[m as usize].ends();
+        assert_eq!(ports.len(), 2);
+        let (p0, w0) = (ports[0] >> 1, (ports[0] & 1) as usize);
+        let (p1, w1) = (ports[1] >> 1, (ports[1] & 1) as usize);
+        assert_eq!(net.edge_tracks[p0 as usize], 3);
+        assert_eq!(net.edge_tracks[p1 as usize], 3);
+        let (north0, north1) = if net.node_x[net.edge_a[p0 as usize] as usize] < net.node_x[m as usize] { (0, 2) } else { (2, 0) };
+        assert_eq!(net.track_partner(p0, w0, north0), Some((p1, w1, north1)), "as_ported={as_ported}: reversed halves must join on the same physical side");
+        assert_eq!(net.edge_recs[p0 as usize].recs()[north0].join[1 - w0], Join::Loose);
+        assert_eq!(net.edge_recs[p1 as usize].recs()[north1].join[1 - w1], Join::Loose);
+    }
+}
+
+#[test]
+fn t7175_cut_too_near_an_end_goes_to_it() {
+    use crate::track::addtrack::STATION_TRIM_MARGIN_M;
+    let mut a = api(true);
+    // Two double pieces meeting at a plain joint at x = 1000. Place a 200 m anchor so its right box end
+    // (mid + 100 + 4) lands 3 m before the joint (< CUT_ROOM_M = 7 m), so it snaps to the joint with no refusal.
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(test_util::at_node(&a, j), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e0 = test_util::scenes::piece_between(&a, node_near(&a, 0.0, 0.0), j);
+    let mid_s = 1000.0 - (100.0 + STATION_TRIM_MARGIN_M + 3.0);
+    let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e0), mid_s);
+    assert_eq!(a.add_station_as(3, e0, x, y, 200, "Near".into(), super::stations::TEMPLATE_SIDE, 2, x, y), 0, "{}", a.issues());
+    let sm = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some()).unwrap();
+
+    assert_eq!(a.add_platform_track(sm, 1), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let (box_e, _) = net.anchor_of(sm).unwrap();
+    assert_eq!(net.edge_b[box_e as usize], j, "box end within CUT_ROOM_M snaps to joint j");
+    assert_eq!(net.edge_recs[box_e as usize].recs()[0].join, [Join::Loose; 2]);
+}
+
+#[test]
+fn t7175_short_hop_past_joint_does_not_spread_whole_piece() {
+    use crate::track::wasm::test_util::{at_node, scenes::piece_between};
+    let mut a = api(true);
+    // Two 1000 m double pieces meeting at plain joint j (x=1000). A 200 m anchor sits 100.5 m before j, so its
+    // platform walk crosses onto e1 with hop window (0, 3.5) (< CUT_ROOM_M = 7 m). That short hop must be dropped
+    // rather than spilling across all of e1.
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e0 = piece_between(&a, node_near(&a, 0.0, 0.0), j);
+    let e1 = piece_between(&a, j, node_near(&a, 2000.0, 0.0));
+    let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e0), 1000.0 - 100.5);
+    assert_eq!(a.add_station_as(3, e0, x, y, 200, "Hop".into(), super::stations::TEMPLATE_SIDE, 2, x, y), 0, "{}", a.issues());
+    let sm = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some()).unwrap();
+
+    assert_eq!(a.add_platform_track(sm, 1), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert_eq!(net.edge_tracks[e1 as usize], 2, "next piece e1 must stay 2 tracks (short hop dropped)");
+    let (box_e, _) = net.anchor_of(sm).unwrap();
+    assert_eq!(net.edge_b[box_e as usize], j, "box ends cleanly at joint j");
+    assert_eq!(net.edge_tracks[box_e as usize], 3);
+    assert_eq!(net.edge_recs[box_e as usize].recs()[0].join, [Join::Loose; 2]);
+}
+
+#[test]
+fn t7175_ramp_box_end_uses_nudged_cut() {
+    use crate::track::addtrack::STATION_TRIM_MARGIN_M;
+    let mut a = api(true);
+    // 2000 m double piece with a level transition (underground -> ground) at its right end: a 200 m anchor placed so
+    // its right box end (mid + 104 m) falls right on the ramp edge where split_plan refuses, while nudging 1-2.5 m
+    // toward the platform splits cleanly instead of running to the piece end.
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let nb = a.w.net.edge_b[e as usize];
+    // Raise node B to elevated (level 1), creating a ramp at the right end of `e`.
+    let (bx, by) = (a.w.net.node_x[nb as usize], a.w.net.node_y[nb as usize]);
+    assert_eq!(a.set_node(nb, bx, by, 1.0, false), 0, "{}", a.issues());
+    // Find the start of the ramp (first chainage s where split_plan refuses) and place the anchor so mid + 104 lands
+    // 1.5 m inside the ramp (refused at exact s, accepted when nudged back 2.0 m).
+    let ramp_start = (200..1950).map(|s| s as f64).find(|&s| a.w.net.split_plan(e, s).is_err()).expect("ramp on e");
+    let mid_s = ramp_start + 1.5 - (100.0 + STATION_TRIM_MARGIN_M);
+    let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e), mid_s);
+    assert_eq!(a.add_station_as(3, e, x, y, 200, "Ramp".into(), super::stations::TEMPLATE_SIDE, 2, x, y), 0, "{}", a.issues());
+    let sm = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some()).unwrap();
+    assert!(a.w.net.split_plan(e, mid_s + 100.0 + STATION_TRIM_MARGIN_M).is_err(), "exact box end is on ramp");
+
+    assert_eq!(a.add_platform_track(sm, -1), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let (box_e, _) = net.anchor_of(sm).unwrap();
+    let want_len = 2.0 * (100.0 + STATION_TRIM_MARGIN_M);
+    assert!((net.edge_len[box_e as usize] - want_len).abs() <= 2.5 + 1e-3, "box len {} should be nudged within 2.5 m of {want_len}, not run to piece end", net.edge_len[box_e as usize]);
+    assert_eq!(net.edge_tracks[box_e as usize], 3);
+}

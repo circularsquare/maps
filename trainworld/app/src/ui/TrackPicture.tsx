@@ -21,24 +21,28 @@ import { TrackArrows, type TrackArrowRow } from "./TrackArrows";
 
 const PLUS = 10;
 
-/** T-4024: Add a track's preview for the pick's pieces on `side` (1 left, -1 right of the first):
- * whether it can, its hover (the price and the segments, or why not; null while asked for), and the counts its notice
- * says. */
-export function useAddTrack(pieces: number[], side: -1 | 1): { tip: string | null; ok: boolean; counts: { done: number; total: number; why: string } | null } {
+/** T-4024, T-7175: Add a track's preview for the pick's pieces on `side` (1 left, -1 right of the first), or with
+ * `station` along that station's platform box: whether it can, its hover (the price and the segments, or why not; null
+ * while asked for), and the counts its notice says. */
+export function useAddTrack(pieces: number[], side: -1 | 1, station?: number): { tip: string | null; ok: boolean; counts: { done: number; total: number; why: string } | null } {
   const w = world.value;
   const key = pieces.join(",");
   const asker = useRef(null);
   const answer = useLatestAnswer(pieces.length ? async (live) => {
-    const d = await queryClock({ what: "addTrack", edges: pieces, side, asker }, false, live);
+    const d = await queryClock({ what: "addTrack", edges: pieces, side, ...(station !== undefined ? { station } : {}), asker }, false, live);
     if (!d) return null;
     const n = d.length > 3 ? d[3] : 0;
     const why = d.length > 4 + n ? describeIssues(String.fromCharCode(...d.subarray(4 + n)).split("\n").filter(Boolean)) : "";
     return { price: d[0], done: d[1], total: d[2], why };
-  } : null, [key, side, w?.version]);
+  } : null, [key, side, station, w?.version]);
   if (!pieces.length || !answer) return { tip: null, ok: false, counts: null };
   const ok = answer.price >= 0 && answer.done > 0;
   const tip = ok
-    ? [t("blueprint.addTrackFor", { segments: answer.done, price: money(answer.price * 1e6) }), ...(answer.why ? [t("blueprint.addTrackSome", { why: answer.why })] : [])].join("\n")
+    ? [
+        t("blueprint.addTrackFor", { segments: answer.done, price: money(answer.price * 1e6) }),
+        ...(answer.why ? [t("blueprint.addTrackSome", { why: answer.why })] : []),
+        ...(station !== undefined ? [t("trackPicture.addShift")] : []),
+      ].join("\n")
     : [t("blueprint.addTrack"), answer.why || t("blueprintPick.addNone")].join("\n");
   return { tip, ok, counts: { done: answer.done, total: answer.total, why: answer.why } };
 }

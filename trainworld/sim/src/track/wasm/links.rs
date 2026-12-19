@@ -714,7 +714,7 @@ impl TrackApi {
 
 /// Track kept past a trimmed station's platform end (T-1161, T-5164): `split_plan` may snap a split up to
 /// 2 m toward a piece boundary, and `check_station` wants 1 m clear of the platform.
-pub(super) const STATION_TRIM_MARGIN_M: f64 = 4.0;
+pub(super) use crate::track::addtrack::STATION_TRIM_MARGIN_M;
 /// Minimum distance from a piece end or between two cuts: `SPLIT_ROOM` (5 m) + `split_plan`'s 2 m boundary snap.
 const CUT_MARGIN_M: f64 = 7.0;
 
@@ -1136,10 +1136,8 @@ impl TrackApi {
                 if c < CUT_MARGIN_M || c > len - CUT_MARGIN_M {
                     continue;
                 }
-                let picked = adjust_cut(net, e, c, &no_cuts[ti]);
-                if let Some(s) = picked {
-                    valid_cuts.push(s);
-                }
+                let picked = crate::track::addtrack::adjust_cut(net, e, c, &no_cuts[ti]).unwrap_or(c);
+                valid_cuts.push(picked);
             }
             let mut bounds = Vec::with_capacity(valid_cuts.len() + 2);
             bounds.push(0.0);
@@ -1409,12 +1407,12 @@ fn is_staying_node_station(net: &Network, m: u32, removed: &[u32]) -> bool {
 }
 
 fn node_station_span(net: &Network, m: u32, len: f64, which: u32) -> (f64, f64) {
-    let keep = (net.platform_reach(m) + STATION_TRIM_MARGIN_M).min(len);
+    let keep = net.station_box_reach(m).min(len);
     if which == 0 { (0.0, keep) } else { ((len - keep).max(0.0), len) }
 }
 
 fn anchor_station_span(net: &Network, m: u32, mid: f64, len: f64) -> (f64, f64) {
-    let r = net.platform_len(m) as f64 / 2.0 + STATION_TRIM_MARGIN_M;
+    let r = net.station_box_reach(m);
     ((mid - r).max(0.0), (mid + r).min(len))
 }
 
@@ -1447,7 +1445,7 @@ fn node_station_has_slot(net: &Network, m: u32, e: u32, which: u32, slot: u8) ->
 }
 
 fn requested_intervals(net: &Network, e: u32, len: f64, anchors: &[(u32, f64)], parts: Option<&[u32]>) -> Vec<(f64, f64)> {
-    let margin = |m| if net.host_at(m, e).is_some() { 0.0 } else { net.platform_len(m) as f64 / 2.0 + STATION_TRIM_MARGIN_M };
+    let margin = |m| if net.host_at(m, e).is_some() { 0.0 } else { net.station_box_reach(m) };
     let Some(ks) = parts else { return vec![(0.0, len)] };
     let n = anchors.len() as u32;
     let mut out = vec![];
@@ -1534,25 +1532,4 @@ fn normalize_against(keep: &mut Vec<(f64, f64)>, no_cut: &[(f64, f64)], len: f64
         keep.extend(add);
         normalize_intervals(keep, len);
     }
-}
-
-fn adjust_cut(net: &Network, e: u32, s: f64, no_cut: &[(f64, f64)]) -> Option<f64> {
-    if net.split_plan(e, s).is_ok() {
-        return Some(s);
-    }
-    // If a ramp begins just past the 4 m stub, try pulling up to 2.5 m toward the platform while staying > 1 m clear.
-    for delta in [1.0, 2.0, 2.5] {
-        for cand in [s - delta, s + delta] {
-            if cand < 5.0 || cand > net.edge_len[e as usize] - 5.0 {
-                continue;
-            }
-            if no_cut.iter().any(|&(na, nb)| cand > na + 2.5 && cand < nb - 2.5) {
-                continue;
-            }
-            if net.split_plan(e, cand).is_ok() {
-                return Some(cand);
-            }
-        }
-    }
-    Some(s)
 }

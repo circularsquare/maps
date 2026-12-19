@@ -2837,6 +2837,7 @@
   "trackInspector.partOf": "{count, plural, =2 {Part of double track} other {Part of a bundle of # tracks}}",
   "trackPicture.label": "Tracks",
   "trackPicture.addSide": "Add a track on this side",
+  "trackPicture.addShift": "Shift-click to add along the whole segment",
   "trackPicture.reverse": "Right-click to flip direction",
   "trackPicture.makeTwoWay": "Shift-click to turn two-way",
   "trackPicture.makeOneWay": "Shift-click to turn one-way",

@@ -80,7 +80,8 @@ impl TrackWorld {
     pub(crate) fn passing_ops(&mut self, n: u32, free: bool) -> Result<(Vec<Op>, (Vec<u32>, Vec<u32>)), Issue> {
         passing_allowed(&self.net, n)?;
         let wins = if free { legacy_windows(&self.net, n)? } else { self.net.station_segment(n, passing_sides)? };
-        self.station_add_ops(n, passing_sides, wins, free, |net, laid, built_planned, ops| {
+        let wins = wins.into_iter().map(|(e, spans)| (e, false, spans)).collect();
+        self.station_add_ops(n, |t, rh, _| passing_sides(t, rh), wins, false, free, |net, laid, built_planned, ops| {
             Self::passing_platforms(net, n, laid, ops)?;
             if !built_planned {
                 ops.push(Op::Outer { stations: vec![n], through: false });

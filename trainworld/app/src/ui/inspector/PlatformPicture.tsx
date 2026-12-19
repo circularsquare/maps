@@ -107,13 +107,18 @@ async function change(op: EditOp): Promise<void> {
   else if (a.issues.length) say(platformRefusal(a.issues), true);
 }
 
-/** T-5229: "+" button above or below a station group's tracks to add a track on that side. */
-function AddTrackButton({ piece, side }: { piece: number; side: -1 | 1 }) {
-  const a = useAddTrack([piece], side);
+/** T-5229, T-7175: "+" button above or below a station group's tracks to add a track on that side (along the platform
+ * box; Shift-click runs it to the next junctions). */
+function AddTrackButton({ station, piece, side }: { station: number; piece: number; side: -1 | 1 }) {
+  const a = useAddTrack([piece], side, station);
+  // Keep Shift-click reachable if the box preview refuses while the whole-segment add would succeed.
+  const seg = useAddTrack(a.tip && !a.ok ? [piece] : [], side);
+  const ok = a.ok || seg.ok;
+  const tip = a.ok || !seg.ok ? a.tip : [a.tip, t("trackPicture.addShift")].filter(Boolean).join("\n");
   return (
-    <button class="btn icon pp-add-track" aria-label={t("trackPicture.addSide")} data-tip={a.tip ?? undefined} disabled={!a.ok}
-      onClick={async () => {
-        const res = await edit({ op: "addTrack", edges: [piece], side }, true);
+    <button class="btn icon pp-add-track" aria-label={t("trackPicture.addSide")} data-tip={tip ?? undefined} disabled={!ok}
+      onClick={async (e) => {
+        const res = await edit({ op: "addTrack", edges: [piece], side, ...(e.shiftKey ? {} : { station }) }, true);
         if (res.ok) { clearBadNotice(); refreshBlueprintQuote(); }
         else say(describeIssues(res.issues) || t("blueprintPick.addNone"), true);
       }}>
@@ -281,7 +286,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
       const dx = (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), dy = b.lat - a.lat;
       return dx * Math.cos(p.right) + dy * Math.sin(p.right) >= 0 ? 1 : -1;
     })();
-    if (gi === 0 && canAddTrack) out.push(<AddTrackButton key={`${g.station}:add:up`} piece={piece} side={upSide} />, <span key={`${g.station}:add:upx`} />);
+    if (gi === 0 && canAddTrack) out.push(<AddTrackButton key={`${g.station}:add:up`} station={g.station} piece={piece} side={upSide} />, <span key={`${g.station}:add:upx`} />);
     // a stop on single track takes its second platform with a passing loop
     if (n === 1 && !fixed && g.rows[0].platform >= 0) slots[0][1] = { group: g, row: g.rows[0], on: false };
     // T-5444: every gap a block may drop onto is drawn, bare where no block is (between the tracks of a station by axis or by track)
@@ -362,7 +367,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
       );
       if (i === n - 1 || slots[i][1] || (!slots[i + 1][0] && dropGaps.has(gapKey(g.station, i + 1)))) out.push(slotEl(slots[i][1], `${g.station}:${i}:down`, i, true), <span key={`${g.station}:${i}:downx`} />);
     });
-    if (gi === p.groups.length - 1 && canAddTrack) out.push(<AddTrackButton key={`${g.station}:add:down`} piece={piece} side={(upSide === 1 ? -1 : 1) as -1 | 1} />, <span key={`${g.station}:add:downx`} />);
+    if (gi === p.groups.length - 1 && canAddTrack) out.push(<AddTrackButton key={`${g.station}:add:down`} station={g.station} piece={piece} side={(upSide === 1 ? -1 : 1) as -1 | 1} />, <span key={`${g.station}:add:downx`} />);
   }
   return <div class="platform-picture" role="group" aria-label={t("stationInspector.platformPicture")}>{out}</div>;
 }

@@ -55,7 +55,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   stationLayout: (a, q) => new Float64Array(a.station_layout(q.node)),
   upgradeCost: (a, q) => packStationUpgradeCost(q.node, (n, b) => a.station_upgrade_cost(n, b), (n) => a.station_passing_state(n)),
   platformCost: (a, q) => new Float64Array([a.platform_cost(new Uint32Array(q.nodes), q.platform)]),
-  addTrack: (_a, q) => addTrackAnswer(q.edges, q.side),
+  addTrack: (_a, q) => addTrackAnswer(q.edges, q.side, q.station),
   oneWays: (a, q) => new Float64Array(a.oneway_effects_many(new Uint32Array(q.edges), new Uint8Array(q.dirs))),
   oneWayReach: (a, q) => new Float64Array(a.oneway_reach(new Uint32Array(q.edges))),
   trackWays: (a, q) => new Float64Array(a.track_way_effects(new Uint32Array(q.edges), new Uint8Array(q.slots), new Uint8Array(q.ways))),

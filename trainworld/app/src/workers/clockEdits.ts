@@ -256,7 +256,7 @@ function applyInner(op: EditOp): Applied {
     case "addBrtStation":
       return { r: a.add_brt_station(op.x, op.y, op.heading, op.name) };
     case "addTrack":
-      return { r: a.add_track(new Uint32Array(op.edges), op.side) };
+      return { r: op.station !== undefined ? a.add_platform_track(op.station, op.side) : a.add_track(new Uint32Array(op.edges), op.side) };
     case "oneWay":
       return { r: a.set_edges_oneway(new Uint32Array([op.edge]), new Uint8Array([op.dir])) };
     case "oneWays":
@@ -784,8 +784,8 @@ export function rebuildQuoteAnswer(edges: number[], stations: number[], level: n
 /** T-4024, T-6969: Add a track's preview (`TrackApi::preview_add_track`): `[price US$M (-1 refused), segments taking a track,
  * segments picked]`, then when refused or `done < total`: count `n` of skipped piece ids, the `n` piece ids, then the
  * first refused segment's reason as character codes (`n` is 0 on a refusal). */
-export function addTrackAnswer(edges: number[], side: number): Float64Array {
-  const p = cs.api!.preview_add_track(new Uint32Array(edges), side);
+export function addTrackAnswer(edges: number[], side: number, station?: number): Float64Array {
+  const p = station !== undefined ? cs.api!.preview_add_platform_track(station, side) : cs.api!.preview_add_track(new Uint32Array(edges), side);
   const head = [p[0], p[1] ?? 0, p[2] ?? 0];
   if (p[0] >= 0 && p[1] >= p[2]) return new Float64Array(head);
   const skipped = p.length > 3 ? p.subarray(3) : [];

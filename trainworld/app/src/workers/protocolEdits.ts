@@ -132,8 +132,8 @@ export type EditOp =
   | { op: "addBrtStation"; x: number; y: number; heading: number; name: string; ticket?: number }
   /** T-3999: a blueprint port on no ferry line, its landing at x, y and its berth at bx, by (world metres) */
   | { op: "addPort"; x: number; y: number; bx: number; by: number; name: string; ticket?: number }
-  /** T-4024: one more track on each segment of the picked pieces, on `side` of the first (1 left, -1 right looking a to b, 0 the side with more room); loose at the segments' ends; on constructed track paid at once */
-  | { op: "addTrack"; edges: EdgeId[]; side: -1 | 0 | 1 }
+  /** T-4024, T-7175: one more track on each segment of the picked pieces (or, with `station`, only along that station's platform box), on `side` of the first (1 left, -1 right looking a to b, 0 the side with more room); loose at the segments' ends; on constructed track paid at once */
+  | { op: "addTrack"; edges: EdgeId[]; side: -1 | 0 | 1; station?: NodeId }
   /** single track run one way (`dir` 1 a to b, 2 b to a) or both (0), the lines that ran against it taking another way in the same edit (T-3094), or showing broken when they have none */
   | { op: "oneWay"; edge: EdgeId; dir: 0 | 1 | 2 | 3 }
   | { op: "oneWays"; edges: EdgeId[]; dirs: (0 | 1 | 2 | 3)[] }
@@ -611,7 +611,7 @@ export type ToClock =
         | { what: "stationLayout"; node: number }
         | { what: "upgradeCosts"; nodes: number[]; bit: number }
         | { what: "platformCost"; nodes: number[]; platform: number }
-        | { what: "addTrack"; edges: number[]; side: number }
+        | { what: "addTrack"; edges: number[]; side: number; station?: number }
         | { what: "oneWays"; edges: number[]; dirs: number[] }
         | { what: "oneWayReach"; edges: number[] }
         | { what: "trackWays"; edges: number[]; slots: number[]; ways: number[] }

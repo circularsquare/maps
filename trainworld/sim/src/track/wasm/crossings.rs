@@ -1,11 +1,10 @@
 //! Add a track (T-4024) and doubling up (T-708, kept for the tests' old quad).
 
 use super::*;
-use crate::track::compile::{default_way, WAY_AB, WAY_BA};
+use crate::track::addtrack::{added_track_way, Addition, Laying, NewTrack};
 use crate::track::ends::MEET_M;
 use crate::track::lateral::{ramp_lens, Shape, TrackEase};
 use crate::track::tracks::MAX_TRACKS;
-use crate::track::addtrack::{Addition, Laying, NewTrack};
 
 /// T-4024: what `TrackApi::add_track` would do: the ops of one edit (tracks, lines moved),
 /// each picked segment's piece ids and outcome (`None` when it takes a track, `Some(issue)` when skipped).
@@ -95,9 +94,61 @@ impl TrackApi {
         out.extend(skipped);
         out
     }
+
+    /// T-7175 (R107): add one track on `side` (1 left, -1 right of the station's picture piece looking a to b)
+    /// along station `node`'s platform box (`platform_reach + STATION_TRIM_MARGIN_M` each side), with loose ends.
+    pub fn add_platform_track(&mut self, node: u32, side: i32) -> u32 {
+        match self.platform_track_plan(node, side) {
+            Ok((ops, fresh)) => {
+                let r = self.run(Op::Batch(ops));
+                if r != 0 {
+                    self.release(&fresh.0, &fresh.1);
+                }
+                r
+            }
+            Err(i) => self.refuse(i),
+        }
+    }
+
+    /// T-7175: preview of `add_platform_track(node, side)` in `preview_add_track`'s shape:
+    /// `[price, 1, 1]` when ok, `[-1, 0, 1]` when refused (`issue_kinds()` gives the reason).
+    pub fn preview_add_platform_track(&mut self, node: u32, side: i32) -> Vec<f64> {
+        let (ops, fresh) = match self.platform_track_plan(node, side) {
+            Ok(p) => p,
+            Err(i) => {
+                self.refuse(i);
+                return vec![-1.0, 0.0, 1.0];
+            }
+        };
+        let r = self.w.trial(Op::Batch(ops));
+        self.release(&fresh.0, &fresh.1);
+        let price = r.as_ref().map_or(-1.0, |r| r.cost_after - r.cost_before);
+        let ok = r.is_ok();
+        self.done(r.map(|mut r| {
+            r.dirty = Default::default();
+            r
+        }));
+        self.last = None;
+        if ok { vec![price, 1.0, 1.0] } else { vec![-1.0, 0.0, 1.0] }
+    }
 }
 
 impl TrackApi {
+    fn platform_track_plan(&mut self, node: u32, side: i32) -> Result<(Vec<Op>, (Vec<u32>, Vec<u32>)), Issue> {
+        let left = side > 0;
+        let wins = self.w.net.platform_windows(node)?;
+        self.w.station_add_ops(
+            node,
+            |tracks, rh, rev| {
+                let l = left != rev;
+                vec![(added_track_way(tracks, l, rh), l)]
+            },
+            wins,
+            true,
+            false,
+            |_, _, _, _| Ok(()),
+        )
+    }
     /// The segments of `edges` (`track_segment`), each once, in the order first picked; crossovers and dead pieces
     /// left out.
     fn segments_of(&self, edges: &[u32]) -> Vec<(Vec<(u32, bool)>, Vec<u32>)> {
@@ -396,30 +447,15 @@ impl TrackApi {
     fn segment_ops(&self, run: &[(u32, bool)], nodes: &[u32], left: bool, connect: bool) -> Result<Vec<Op>, Issue> {
         let net = &self.w.net;
         let rh = net.right_hand;
-        let (e0, n) = (run[0].0, net.edge_tracks[run[0].0 as usize] as usize);
-        // T-4085: no limit of the game's own, only the model's (a path entry's track key)
-        if n >= MAX_TRACKS {
-            return Err(Issue::AddTrack { edge: e0, why: "NoFit" });
-        }
-        // a busway takes none; street tram track does, staying street tram (her 12-03 call, T-5355)
-        if net.edge_kind[e0 as usize].is_busway() {
-            return Err(Issue::AddTrack { edge: e0, why: "NoFit" });
-        }
+        let e0 = run[0].0;
+        net.can_add_track(e0)?;
         let ring = nodes.first() == nodes.last();
         let join_at = |m: u32| if !connect && !ring && (m == nodes[0] || m == *nodes.last().unwrap()) { Join::Loose } else { Join::Auto };
         let pieces = run.iter().map(|&(e, rev)| {
             let d = net.edge_data(e).ok_or(Issue::NoSuchEdge { edge: e })?;
             // the segment's left is the piece's left (slot 0) where it runs a to b
             let left_side = left != rev;
-            let s = if left_side { 0 } else { n };
-            let new_way = if n == 1 {
-                default_way(2, s, rh)
-            } else {
-                let both = WAY_AB | WAY_BA;
-                let mut ways = d.tracks.ways(rh);
-                if !left_side { ways.reverse(); }
-                ways.into_iter().find(|&w| w != both).map_or(both, |w| w ^ both)
-            };
+            let new_way = added_track_way(&d.tracks, left_side, rh);
             let join = [d.a, d.b].map(join_at);
             let news = vec![NewTrack { left: left_side, way: new_way }];
             Ok(Addition { edge: e, data: d, news, join, spans: &[] })
