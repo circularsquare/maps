@@ -126,7 +126,16 @@ fn a_master_save_with_held_rows_opens_here() {
     let mut w = world();
     let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0)];
     single(&mut w, n[0], n[1], &[], 0).unwrap();
-    for &x in &n { super::super::tests::single_platform_terminus(&mut w, x, 200); }
+    // Old-save fixture: place legacy node stations via the legacy builder, as the old format holds no anchors.
+    let mut api = super::super::wasm::TrackApi::of_world(w);
+    for &x in &n {
+        let (px, py) = (api.w.net.node_x[x as usize], api.w.net.node_y[x as usize]);
+        api.set_station_one(&[px, py]);
+        assert_eq!(api.add_station(1, x, px, py, 200, format!("S{x}")), 0, "{}", api.issue_text());
+    }
+    api.set_station_one(&[]);
+    assert_eq!(api.construct(&[], &n), 0, "{}", api.issue_text());
+    let mut w = api.into_world();
     headway_line(&mut w, &n, [2.0, 2.0, 1.0]);
     let b = headway_line(&mut w, &n, [2.0, 2.0, 1.0]);
     nudge(&mut w, b, 0, -75.0);

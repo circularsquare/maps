@@ -93,8 +93,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   its middle. Lengthening follows the same tracks. A refusal names the obstruction (a track end,
   junction, another station or tram track meeting train track). A red dot marks the node.
   If no nearby spot fits, the tag gives the longest platform that fits there (R42, T-6067). A click closer to a loose end than half the platform plus 1 m puts the
-  station against that end, even across a joint the platform can cross (E14). On two or more tracks
-  the platform normally stops 3 m short. The end station can join compatible pieces behind it.
+  station against that end, even across a joint the platform can cross (E14). The platform normally
+  stops 3 m short.
   A platform ending less than 4 m short of a loose end keeps that gap when resized (E31).
   With automatic crossovers on, lengthening removes every crossover in the way, including
   ones the player drew and Terminal scissors (E32). Each affected line can reuse a reachable

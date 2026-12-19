@@ -139,7 +139,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     if (g.station >= 0) return void change({ op: "stationTracks", node: g.station, one: false });
     // the pair beside: a station there with this one platform, named as this one
     const one = { x: sl.row.x, y: sl.row.y };
-    void change({ op: "addStation", at: g.kind === 1 ? { kind: "node", node: g.id, one } : { kind: "edge", edge: g.id, x: sl.row.x, y: sl.row.y, one }, platform: s.length, name: "" }); // i18n-ignore: change op kinds
+    void change({ op: "addStation", at: { kind: "edge", edge: g.id, x: sl.row.x, y: sl.row.y, one }, platform: s.length, name: "" }); // i18n-ignore: change op kinds
   };
   // T-3977, T-5229: an edge's block steps through what it is for (both, boarding only, disembarking only), then goes where the platform's
   // other edge is there; a dashed box takes the edge (or adds a platform on an unplatformed track when `platform < 0`)

@@ -101,13 +101,15 @@ fn station_data(n: u32, platform: u16) -> StationData {
     StationData { platform, name: format!("S{n}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None }
 }
 
-pub fn single_platform_terminus(w: &mut TrackWorld, n: u32, platform: u16) {
+pub fn single_platform_terminus(w: &mut TrackWorld, n: u32, platform: u16) -> u32 {
     use super::wasm::test_util::scenes::TEMPLATE_SINGLE;
     let mut a = super::wasm::TrackApi::of_world(std::mem::replace(w, world()));
     let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
     assert_eq!(a.add_station_as(1, n, x, y, platform, format!("S{n}"), TEMPLATE_SINGLE, 0, x, y), 0, "{}", a.issue_text());
-    assert_eq!(a.construct(&[], &[n]), 0, "{}", a.issue_text());
+    let st = a.last_stations()[0];
+    assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issue_text());
     *w = a.into_world();
+    st
 }
 
 pub fn station(w: &mut TrackWorld, n: u32, platform: u16) {

@@ -207,9 +207,7 @@ fn single_bypass_line() -> (TrackApi, u32, [u32; 4], u32, Vec<u32>) {
     let d1 = single_edge(&mut w, ja, x1, &[(2500.0, 0.0), (2500.0, 15000.0)]);
     let far = single_edge(&mut w, x1, x2, &[]);
     let d3 = single_edge(&mut w, x2, jb, &[(9500.0, 15000.0), (9500.0, 0.0)]);
-    for n in [a, b] {
-        crate::track::tests::single_platform_terminus(&mut w, n, 200);
-    }
+    let [a, b] = [a, b].map(|n| crate::track::tests::single_platform_terminus(&mut w, n, 200));
     for n in [x1, x2] {
         station(&mut w, n, 200);
     }
@@ -238,9 +236,7 @@ fn stop_twice_line_binds_waypoint_to_exact_hop_occurrence() {
     single_edge(&mut w, ja, x1, &[(2500.0, 0.0), (2500.0, 15000.0)]);
     let far = single_edge(&mut w, x1, x2, &[]);
     single_edge(&mut w, x2, jb, &[(9500.0, 15000.0), (9500.0, 0.0)]);
-    for n in [a, b] {
-        crate::track::tests::single_platform_terminus(&mut w, n, 200);
-    }
+    let [a, b] = [a, b].map(|n| crate::track::tests::single_platform_terminus(&mut w, n, 200));
     let mut t = TrackApi::new(-73.985, 40.758, true);
     t.set_cash(1e9);
     t.w = w;

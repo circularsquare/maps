@@ -107,14 +107,9 @@ impl TrackApi {
         if let Some((e, s)) = self.station_place(first).filter(|_| alone) {
             if self.station_beside(e, s).is_none() {
                 if let Some((f, fs)) = self.pair_beside(e, s) {
-                    let rows = if f == u32::MAX {
-                        let m = fs as u32;
-                        self.node_place(m).map_or(vec![], |(g, gs)| self.piece_rows(g, gs, right, &lat))
-                    } else {
-                        self.piece_rows(f, fs, right, &lat)
-                    };
+                    let rows = self.piece_rows(f, fs, right, &lat);
                     if !rows.is_empty() {
-                        groups.push((-1.0, if f == u32::MAX { 1.0 } else { 2.0 }, if f == u32::MAX { fs } else { f as f64 }, rows));
+                        groups.push((-1.0, 2.0, f as f64, rows));
                     }
                 }
             }

@@ -400,7 +400,7 @@ fn platform_room_refusals_name_what_is_reached() {
     };
     let e = edge_under(&a, 60.0, 0.0);
     assert_eq!(a.add_station(2, e, 60.0, 0.0, 200, "End".into()), 0, "{}", a.issues());
-    assert_eq!(a.w.net.platform_len(near(&a, 0.0) as u32), 200);
+    assert_eq!(a.w.net.platform_len(a.last_stations()[0]), 200);
     let e = edge_under(&a, 3050.0, 0.0);
     assert_ne!(a.add_station(2, e, 3050.0, 0.0, 200, "Junction".into()), 0);
     let (meets, at, _) = room(&a);
@@ -598,4 +598,120 @@ fn t6934_unrouted_new_line_no_turnback_room_refuses_no_room() {
     assert_eq!(parts.len(), 4, "expected NoRoomForCrossovers:l:a:b, got {kinds}");
     assert_eq!(parts[0], "NoRoomForCrossovers", "got {kinds}");
     assert_eq!(parts[1].parse::<u32>().unwrap(), l);
+}
+
+#[test]
+fn t6485_single_keeps_its_side_at_a_loose_end() {
+    let mut a = scenes::straight(1, 3000.0, &[]).a;
+    let e = edge_under(&a, 40.0, 0.0);
+    let py = 10.0 * a.w.net.k_at(0.0);
+    assert_eq!(a.add_station_as(3, e, 40.0, 0.0, 200, "End".into(), scenes::TEMPLATE_SINGLE, 1, 40.0, py), 0, "{}", a.issues());
+    let n = a.last_stations()[0];
+    let (home, mid) = a.w.net.anchor_of(n).expect("end station on single track must be an anchor");
+    assert_eq!(home, e);
+    assert!((mid - 103.0).abs() < 0.001, "expected end_mid=103.0, got {mid}");
+    let d = a.w.net.station_data(n).unwrap();
+    let plats: Vec<_> = d.at.all().copied().collect();
+    assert_eq!(plats.len(), 1, "{plats:?}");
+    let crate::track::net::PlatformAt::On { face, .. } = plats[0];
+    assert_eq!(face & crate::track::net::FACE_SIDES, crate::track::net::FACE_LEFT, "expected FACE_LEFT, got {face}");
+}
+
+#[test]
+fn t6485_side_on_two_way_single_end_lays_its_loop() {
+    let mut a = scenes::straight(1, 3000.0, &[]).a;
+    let e = edge_under(&a, 40.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 40.0, 0.0, 200, "End".into(), scenes::TEMPLATE_SIDE, 2, 40.0, 0.0), 0, "{}", a.issues());
+    let n = a.last_stations()[0];
+    let (home, _) = a.w.net.anchor_of(n).expect("end station must be an anchor");
+    let d = a.w.net.station_data(n).unwrap();
+    assert_eq!(d.at.all().count(), 2, "expected two platforms on the loop: {:?}", d.at);
+    assert_eq!(a.w.net.edge_recs[home as usize].n(), 2, "expected passing loop track count 2");
+    assert!(crate::track::loops::on_loop(&a.w.net, n, false), "expected passing loop under end station");
+
+    let mut b = scenes::straight(1, 3000.0, &[]).a;
+    let eb = edge_under(&b, 40.0, 0.0);
+    let end = b.w.net.edge_a[eb as usize];
+    assert_eq!(b.add_station(1, end, 0.0, 0.0, 200, "End".into()), 0, "{}", b.issues());
+    assert!(crate::track::loops::on_loop(&b.w.net, end, false), "legacy node call must also lay a loop");
+}
+
+#[test]
+fn t6485_end_node_click_is_the_edge_click() {
+    let mut a = scenes::straight(1, 3000.0, &[]).a;
+    let e_a = edge_under(&a, 40.0, 0.0);
+    let end = a.w.net.edge_a[e_a as usize];
+    let py = 10.0 * a.w.net.k_at(0.0);
+    assert_eq!(a.add_station_as(1, end, 0.0, 0.0, 200, "End".into(), scenes::TEMPLATE_SINGLE, 1, 0.0, py), 0, "{}", a.issues());
+    let na = a.last_stations()[0];
+
+    let mut b = scenes::straight(1, 3000.0, &[]).a;
+    let e_b = edge_under(&b, 40.0, 0.0);
+    assert_eq!(b.add_station_as(3, e_b, 40.0, 0.0, 200, "End".into(), scenes::TEMPLATE_SINGLE, 1, 40.0, py), 0, "{}", b.issues());
+    let nb = b.last_stations()[0];
+
+    let (ha, ma) = a.w.net.anchor_of(na).expect("node click must place an anchor");
+    let (hb, mb) = b.w.net.anchor_of(nb).expect("edge click must place an anchor");
+    assert_eq!(ha, hb);
+    assert!((ma - mb).abs() < 0.001, "mid {ma} vs {mb}");
+    assert_eq!(a.w.net.station_data(na).unwrap().at, b.w.net.station_data(nb).unwrap().at);
+}
+
+#[test]
+fn t6485_picked_track_carries_across_a_joint() {
+    let (mut a, drawn) = terminus_track(30.0);
+    let py = -10.0 * a.w.net.k_at(0.0);
+    let preview = a.preview_station_pick(drawn[0], 10.0, 0.0, 200, scenes::TEMPLATE_SINGLE, 1, 10.0, py);
+    assert_eq!(preview[0], 1.0, "preview refused: {}", a.issue_kinds());
+    assert!(((preview[4] + preview[6]) / 2.0 - 103.0).abs() < 0.001, "hover box mid must match placed x=103: {preview:?}");
+    let way = a.preview_platform_way();
+    assert!(way.len() >= 11, "{way:?}");
+    assert!(((way[5] + way[way.len() - 3]) / 2.0 - 103.0).abs() < 0.001, "preview way mid must match placed x=103: {way:?}");
+    assert_eq!(a.add_station_as(3, drawn[0], 10.0, 0.0, 200, "End".into(), scenes::TEMPLATE_SINGLE, 1, 10.0, py), 0, "{}", a.issues());
+    let n = a.last_stations()[0];
+    let (home, mid) = a.w.net.anchor_of(n).expect("end station must be an anchor");
+    assert_eq!(home, drawn[1]);
+    assert!((a.w.net.node_x[n as usize] - 103.0).abs() < 0.001, "x={}", a.w.net.node_x[n as usize]);
+    assert!((mid - 73.0).abs() < 0.001, "mid={mid}");
+    let d = a.w.net.station_data(n).unwrap();
+    let plats: Vec<_> = d.at.all().copied().collect();
+    assert_eq!(plats.len(), 1, "{plats:?}");
+    let crate::track::net::PlatformAt::On { piece, key, face, .. } = plats[0];
+    assert_eq!(piece, drawn[1]);
+    assert_eq!(a.w.net.edge_recs[drawn[1] as usize].slot_of(key), Some(1), "expected right-hand track (slot 1)");
+    assert_eq!(face & crate::track::net::FACE_SIDES, crate::track::net::FACE_RIGHT, "expected FACE_RIGHT, got {face}");
+}
+
+#[test]
+fn t6485_one_track_of_each_double_ending_together() {
+    let mut a = api_rich();
+    a.set_route_tangent(true);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e0 = a.route_pieces[0];
+    let k = a.w.net.k_at(0.0);
+    a.set_route_beside(e0, e0);
+    assert_eq!(a.add_route(&[free(0.0, 14.0 * k), free(3000.0, 14.0 * k)].concat(), &[], 2, false), 0, "{}", a.issues());
+    a.set_route_beside(u32::MAX, u32::MAX);
+    let e1 = a.route_pieces[0];
+    let gap = a.beside_gap(e0, e0, 1.0, 2);
+    let mid_y = gap / 2.0;
+
+    let preview = a.preview_station_pick(e0, 10.0, 0.0, 200, scenes::TEMPLATE_SIDE, 2, 10.0, mid_y);
+    assert_eq!(preview[0], 1.0, "preview refused: {}", a.issue_kinds());
+    assert_eq!(a.add_station_as(3, e0, 10.0, 0.0, 200, "End".into(), scenes::TEMPLATE_SIDE, 2, 10.0, mid_y), 0, "{}", a.issues());
+
+    let placed = a.last_stations();
+    assert_eq!(placed.len(), 2, "expected one anchor per double, got {placed:?}");
+    let mut on_e0 = vec![];
+    let mut on_e1 = vec![];
+    for &st in &placed {
+        let (home, _) = a.w.net.anchor_of(st).expect("anchor");
+        for &crate::track::net::PlatformAt::On { piece, key, .. } in a.w.net.station_data(st).unwrap().at.all() {
+            assert_eq!(piece, home);
+            let slot = a.w.net.edge_recs[piece as usize].slot_of(key).unwrap();
+            if piece == e0 { on_e0.push(slot); } else if piece == e1 { on_e1.push(slot); }
+        }
+    }
+    assert_eq!(on_e0, vec![0], "expected inner (left) track of lower double e0");
+    assert_eq!(on_e1, vec![1], "expected inner (right) track of upper double e1");
 }

@@ -139,7 +139,7 @@ impl TrackApi {
     }
 
     /// Only piece `e`'s own tracks at chainage `s` as `Lane`s (left to right looking a to b), for picks that stay on `e`
-    /// (`old_pick`, `free_station`, `anchor_clear_of`).
+    /// (`old_pick`, `free_station`).
     pub(super) fn own_lanes(&self, e: u32, s: f64) -> Vec<Lane> {
         let net = &self.w.net;
         if !net.edge_ok(e) {
@@ -303,14 +303,28 @@ impl TrackApi {
         if !self.w.net.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
         }
-        let lanes = if pick.room && pick.pt.is_some() {
-            self.lanes_at(e, s, platform)
+        let (pick_e, pick_s, slid, lanes) = if let Some((at_b, _, dist)) = self.bare_end_at(e, s, platform) {
+            let keys: Vec<_> = self.w.net.edge_recs[e as usize].recs().iter().map(|t| t.key).collect();
+            let (he, hs) = self.end_slide(e, s, at_b, dist, &keys, platform).map_or((e, s), |sl| (sl.home, sl.s));
+            let lanes = if pick.room && pick.pt.is_some() { self.lanes_at(he, hs, platform) } else { self.own_lanes(he, hs) };
+            (he, hs, true, lanes)
+        } else if pick.room && pick.pt.is_some() {
+            (e, s, false, self.lanes_at(e, s, platform))
         } else {
-            self.own_lanes(e, s)
+            (e, s, false, self.own_lanes(e, s))
         };
-        let plan = self.pick_plan(e, s, &lanes, pick);
+        let mut plan = self.pick_plan(pick_e, pick_s, &lanes, pick);
+        if slid && pick_e == e {
+            if let Ok(parts) = &mut plan {
+                for part in parts.iter_mut() {
+                    if part.0 == e {
+                        part.1 = s;
+                    }
+                }
+            }
+        }
         let stays_on_e = match &plan {
-            Ok(parts) => parts.len() == 1 && parts[0].0 == e,
+            Ok(parts) => parts.len() == 1 && parts[0].0 == pick_e,
             Err(Issue::IslandHere { .. }) => true,
             Err(_) => false,
         };
@@ -445,9 +459,8 @@ impl TrackApi {
                 }
             }
         }
-        let wholly_on_e = planned.len() == 1 && planned[0].0 == e;
-        let rows_lanes: Vec<Lane> = if wholly_on_e {
-            lanes.iter().copied().filter(|l| l.piece == e).collect()
+        let rows_lanes: Vec<Lane> = if planned.len() == 1 && lanes.iter().any(|l| l.piece == planned[0].0) {
+            lanes.iter().copied().filter(|l| l.piece == planned[0].0).collect()
         } else {
             lanes.to_vec()
         };

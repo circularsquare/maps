@@ -1133,8 +1133,26 @@ fn t6579_node_station_shortens_at_a_slope() {
     let st = a.w.net.edge_b[a.route_pieces[0] as usize];
     assert_eq!(a.add_route(&ends(at_node(&a, st), [0.0, 0.0, 2100.0, 0.0, 1.0]), &[], 2, false), 0, "{}", a.issues());
     let e = a.route_pieces[0];
-    assert_eq!(a.add_station_as(1, st, 1500.0, 0.0, 200, "S".into(), super::stations::TEMPLATE_SIDE, 2, 1500.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station(1, st, 1500.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
     assert!(a.w.net.anchor_of(st).is_none());
+    let full = 100.0 + crate::track::lateral::ramp_lens([10.0, 0.0], f64::INFINITY, |_| false)[0].ceil();
+    assert!(a.w.net.split_plan(e, full).is_err());
+    lay_passing(&mut a, st);
+    assert!(a.w.net.edge_len[e as usize] < full);
+    assert_eq!(a.w.net.edge_tracks[e as usize], 4);
+}
+
+#[test]
+fn t6579_anchor_station_at_joint_shortens_at_a_slope() {
+    let mut a = api_rich();
+    a.set_design_speed(160.0);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let st = a.w.net.edge_b[a.route_pieces[0] as usize];
+    assert_eq!(a.add_route(&ends(at_node(&a, st), [0.0, 0.0, 2100.0, 0.0, 1.0]), &[], 2, false), 0, "{}", a.issues());
+    let e = a.route_pieces[0];
+    assert_eq!(a.add_station_as(1, st, 1500.0, 0.0, 200, "S".into(), super::stations::TEMPLATE_SIDE, 2, 1500.0, 0.0), 0, "{}", a.issues());
+    let st = a.last_stations()[0];
+    assert!(a.w.net.anchor_of(st).is_some());
     let full = 100.0 + crate::track::lateral::ramp_lens([10.0, 0.0], f64::INFINITY, |_| false)[0].ceil();
     assert!(a.w.net.split_plan(e, full).is_err());
     lay_passing(&mut a, st);
