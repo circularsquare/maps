@@ -506,9 +506,9 @@ export function blueprintPolylines(): number[][] {
   return out;
 }
 
-/** T-3196: Construct waits at most this long for the ground under the blueprint, ms; what has not landed by
- * then refuses it (the downloads go on, for the next try). Every other message waits behind it. */
+/** T-3196, T-7122: Construct is refused once the ground still missing under the blueprint has not changed for this long, ms (the downloads go on for the next try). Every other message waits behind it. */
 const GROUND_WAIT_MS = 20_000;
+const GROUND_CHECK_MS = 1_000;
 /** `p` settled, or `until` (performance.now() ms) passed */
 const within = (p: Promise<unknown>, until: number) =>
   Promise.race([p.then(() => {}), new Promise<void>((r) => setTimeout(r, Math.max(0, until - performance.now())))]);
@@ -532,10 +532,38 @@ function blueprintGroundMissing({ zones, roads }: BlueprintGround): string | nul
   return roadFeed.missing(roads) ? "RoadsMissing" : null;
 }
 
+function blueprintGroundLeft({ zones, roads }: BlueprintGround): number {
+  let n = roadFeed.missing(roads);
+  if (!groundState.worldWaterIn) n++;
+  if (!groundState.terrainIndexIn) n++;
+  for (const id of zones) if (!masksIn.has(id)) n++;
+  for (const k of cs.api!.terrain_blocks_under(true)) if (!blocksIn.has(k)) n++;
+  return n;
+}
+
 export async function groundForBlueprint(): Promise<string | null> {
   const need = blueprintGroundNeed();
   if (!need) return null;
-  await within(fetchBlueprintGround(need), performance.now() + GROUND_WAIT_MS);
+  let left = blueprintGroundLeft(need);
+  if (!left) return null;
+  const key = () => `${+groundState.worldWaterIn},${+groundState.terrainIndexIn},${left}`;
+  const done = fetchBlueprintGround(need);
+  let settled = false;
+  // Side branch marks completion and handles late rejections after an early exit, while `within(done, ...)` still throws on a model crash during the wait.
+  void done.then(() => { settled = true; }, () => { settled = true; });
+  let seen = key();
+  let idleSince = performance.now();
+  while (!settled && left > 0) {
+    const waitLeft = GROUND_WAIT_MS - (performance.now() - idleSince);
+    if (waitLeft <= 0) break;
+    await within(done, performance.now() + Math.min(GROUND_CHECK_MS, waitLeft));
+    left = blueprintGroundLeft(need);
+    const next = key();
+    if (next !== seen) {
+      seen = next;
+      idleSince = performance.now();
+    }
+  }
   return blueprintGroundMissing(need);
 }
 

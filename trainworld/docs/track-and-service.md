@@ -2446,8 +2446,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   again when it lands, the blueprint quote following. A game being opened waits for the blocks under
   it, within 15 s, so its Built figure is right from the first state; one later than that reprices its
   stretch when it lands (Built moves, no cash). Construct waits for the blocks, water masks and world
-  water under the blueprint, and is refused ("The terrain here did not load. Try again.") while one of
-  them could not be had, so nothing is paid on a guess (T-2613). A listed block that answers 404, or
+  water under the blueprint, however long they take while they keep landing, and is refused ("The terrain here did not load. Try again.") once what is still missing under the blueprint has not changed for 20 s or one of
+  them could not be had, so nothing is paid on a guess (T-2613, T-7122). A listed block that answers 404, or
   bytes that are not a block, is a failure like any other, never flat. A download gives up after 60 s; a
   failed one still needed by the view or by track on the map is fetched again 2 s later, doubling to
   30 s (the status tag says so, ui-panels.md). Blocks stay in the track model while an edge stands on
@@ -2478,8 +2478,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   tile landing adds its own to the edges near it (found in the 1 km edge grid) and changes nothing
   else; a split, a reshape or a load works them out from the tiles in hand, nothing is saved.
   No preview or quote waits for tiles: one priced before they land is asked again when they do, and
-  Construct waits for the tiles under the blueprint and is refused ("The roads here did not load.
-  Try again.") while one cannot be fetched, so nothing is paid on a guess (T-2613; a 404 or 204 tile
+  Construct waits for the tiles under the blueprint, however long they take while they keep landing, and is refused ("The roads here did not load.
+  Try again.") once what is still missing under the blueprint has not changed for 20 s or one cannot be fetched, so nothing is paid on a guess (T-2613, T-7122; a 404 or 204 tile
   has no roads). The blueprint quote has one "Road crossings" row, kind 7,
   the weighted count and price.
 - The Build tab shows only the multiplier and price of the level currently selected, not the
