@@ -1,9 +1,9 @@
-// T-3933, T-4396: a load that ran out of memory opens again once with less. Two ways a load ends so
-// (notes/T-3933.md): the tab dies (iOS kills it; Chrome's renderer exits with its out of memory code), and the next
-// page load in the same tab finds the died-load flag (game/loading.ts); or the last solving worker fails a WASM grow
-// the page sees, and the page saves and reloads itself into that same state. Either way the next page: when the load
-// ran more than one solving worker, half of them (at least 1) become the tab's pool cap (`rememberPoolCap`, as a
-// worker's own memory failure does); when it already ran one solving worker, intercity trips are turned off
+// T-3933, T-4396, T-7121: a load or game in play that ran out of memory opens again once with less. Two ways it ends so
+// (notes/T-3933.md): the tab dies while loading or playing (iOS kills it; Chrome's renderer exits with its out of memory
+// code), and the next page load in the same tab finds the died-load flag (game/loading.ts); or the last solving worker
+// fails a WASM grow during a load, and the page saves and reloads itself into that same state. Either way the next page:
+// when the load ran more than one solving worker, half of them (at least 1) become the tab's pool cap (`rememberPoolCap`,
+// as a worker's own memory failure does); when it already ran one solving worker, intercity trips are turned off
 // (`dropMarket`), or if they were already off, less detail (`coarseDemand`) is turned on, and a game in a slot opens
 // again from it. Once: a retry that runs out too, or a load with nothing left to drop, gets the out of memory screen.
 import type { GameChoice } from "../workers/clockClient";
@@ -43,6 +43,8 @@ function retryPlan(d: Load): RetryPlan | null {
 export function retryDiedLoad(): GameChoice | null {
   const d = diedLoad();
   if (!d) return no("an older flag");
+  // T-7121: a tab evicted while hidden in the background is not out of memory; reopen normally
+  if (d.hidden) return d.slot ? { slot: d.slot } : null;
   const plan = retryPlan(d);
   if (!plan) return null;
   if (!d.slot) return no("its game was not in a slot yet");

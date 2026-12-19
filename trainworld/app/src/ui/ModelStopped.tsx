@@ -3,13 +3,14 @@
 
 import { t } from "../i18n";
 import { modelStopped } from "../game/modelStopped";
+import { reloadIntoGame } from "../workers/clockClient";
 
 export function ModelStopped() {
   if (!modelStopped.value) return null;
   return <div class="demand-stopped-note" role="alert">
     <div class="dsn-row">
       <span>{t("clockWorker.modelDown")}</span>
-      <button class="btn" onClick={() => location.reload()}>{t("demandStopped.reload")}</button>
+      <button class="btn" onClick={() => reloadIntoGame({ save: false })}>{t("demandStopped.reload")}</button>
     </div>
   </div>;
 }

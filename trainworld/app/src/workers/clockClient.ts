@@ -376,8 +376,6 @@ export class ClockClient {
   /** the last game load: where it came from and whether its save was converted to the world frame
    * (T-308; read by `?debug=1` checks, the player is told nothing) */
   lastLoad: { from: "autosave" | "file" | "new"; converted: boolean } | null = null;
-  /** T-3933: the slot the last "loaded" named ("" for none): noted for a retry once the saves list shows it written */
-  private loadedInto = "";
   /** the renderer's hooks, set by main.ts */
   onState: (s: Pick<ClockState, "net" | "upTo" | "version" | "service" | "touched" | "effectiveAt" | "loadsFollow"> & { render: Pick<ClockState["render"], "phases" | "meta"> }) => void = () => {};
   /** T-2159: the network diagram's graph, while the diagram is shown (diagram/view.ts) */
@@ -1201,7 +1199,6 @@ export class ClockClient {
         this.post({ kind: "autoCrossovers", on: display.peek().autoCrossovers });
         this.lastLoad = { from: msg.from, converted: !!msg.converted };
         noteLoad(msg.error ? "clock worker: game did not open" : `game open in clock worker (${msg.from})`); // i18n-ignore: diagnostics, not shown to players
-        this.loadedInto = msg.error ? "" : msg.slot ?? "";
         this.fitState = this.fitNext && msg.from !== "new" && !msg.error;
         this.fitNext = false;
         const opened = !msg.error && msg.reason !== "rebuilt";
@@ -1275,8 +1272,8 @@ export class ClockClient {
         saveSlotsState.value = { slots: msg.slots, active: msg.active, game: msg.game, writable: msg.writable, at: msg.at, reason: workerText(msg.reason), error: workerText(msg.error), backups: msg.backups, viewing: msg.viewing };
         lastSaved.value = msg.at;
         openingSlots(saveSlotsState.peek());
-        // T-3933: the slot a load that dies is opened again from: the one the game went into, once it is written
-        if (this.loadedInto && msg.active === this.loadedInto && msg.slots.some((s) => s.key === msg.active && !s.unreadable)) noteLoadSlot(msg.active);
+        // T-3933, T-7121: the slot a tab death reopens: the active slot once written (never a test page or viewed network)
+        if (!this.testPage && !msg.viewing && msg.active && msg.slots.some((s) => s.key === msg.active && !s.unreadable)) noteLoadSlot(msg.active);
         if (msg.at > 0 && !this.testPage) void keepStorage(); // T-1214: a slot is written
         // a test page does not make its slot the one the next page opens, until it changes (T-320)
         if (msg.active && ((!this.sawSlots && !this.testPage) || before.active !== msg.active)) {

@@ -296,20 +296,22 @@ function slotToReload(st: typeof saveSlotsState.value, w: () => WorldView | null
   const v = w();
   return !!v && (v.nodes.size > 0 || v.save.lines.length > 0);
 }
-/** T-2867, T-3932: save and reload back into the same game through `leave()` (waits for the real write, refuses with
- * the save-failure notice if blocked or failed, and reloads with this game's own `?slot=` rather than `?continue=1`).
- * `before` runs only once the save has succeeded, right before navigating. T-6180: the target is read at navigation,
- * since a tolerant wait can outlast the open. */
-export function reloadIntoGame(before?: () => void, tolerant = false) {
+/** T-2867, T-3932, T-7121: save and reload back into the same game through `leave()` (waits for the real write, refuses
+ * with the save-failure notice if blocked or failed, and reloads with this game's own `?slot=` rather than `?continue=1`).
+ * `before` runs only once the save has succeeded, right before navigating. `{ save: false }` skips `leave()` (when the
+ * model is down or setup failed before a game started) and goes straight to `reloadTarget()`. T-6180: the target is read
+ * at navigation, since a tolerant wait can outlast the open. */
+export function reloadIntoGame(before?: (() => void) | { save?: boolean; before?: () => void; tolerant?: boolean }, tolerant = false) {
+  const opts = typeof before === "function" ? { before, tolerant } : { tolerant, ...before };
   const go = () => {
-    before?.();
+    opts.before?.();
     const to = reloadTarget();
     afterDrops(() => { if (to === location.href) location.reload(); else location.replace(to); });
   };
-  if (host) host.leave({ go, tolerant });
+  if (opts.save !== false && host) host.leave({ go, tolerant: opts.tolerant });
   else go();
 }
-/** The address `reloadIntoGame` goes to: the game being opened or viewed (`opening`), else the game in hand's slot,
+/** The one address every in-game reload uses: the game being opened or viewed (`opening`), else the game in hand's slot,
  * else this address (a check's `?new=1` page, or no choice: the start menu). */
 export function reloadTarget(): string {
   if (opening?.url) return opening.url;

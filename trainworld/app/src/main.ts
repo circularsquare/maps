@@ -152,6 +152,7 @@ import { viewStart } from "./ui/locate";
 import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
 import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, onTrackAhead, retryGround, saveSlotsState, saveThen, setFilesGate, stayInSlot } from "./workers/clockClient";
+import { openingFrom } from "./workers/clockSaves";
 import { warmWorkerFiles, workerFilesIn } from "./workers/workerWarm";
 import { language, t } from "./i18n";
 import { demandStuckSince, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
@@ -208,6 +209,7 @@ if (!hasWasmSimd()) {
 // with fewer solving workers
 const lastDied = lastLoadDied();
 const urlChoice = lastDied ? retryDiedLoad() : choiceFromUrl();
+if (urlChoice) openingFrom(urlChoice);
 if (lastDied && !urlChoice) loadCannotFinish(outOfMemoryText(), true);
 setFilesGate(workerFilesIn); // T-4725
 // T-4725: an error while the game starts (a worker the browser refuses, say) ends the load with its message at once,
@@ -265,9 +267,9 @@ render(h(Fragment, null,
   h(MapToolBar, null),
   h(BlueprintBar, null),
   h("div", { class: "map-top-notices" },
-    h(DemandStopped, { save: saveGame }),
-    h(NewVersion, { save: saveGame }),
-    h(FiguresStopped, { save: saveGame }),
+    h(DemandStopped, null),
+    h(NewVersion, null),
+    h(FiguresStopped, null),
     h(ModelStopped, null),
   ),
 ), topCenterRoot);

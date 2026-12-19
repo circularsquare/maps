@@ -57,3 +57,34 @@ button, lost graphics, the browser after a crash) reopens it, or says why it can
 ## Old saves on the server
 Not at risk from this: the path never writes or marks a save. All 22 of yomogi's games check intact and the five read
 load in master. What a player can lose is play since the last autosave when the tab dies.
+
+## Why the Neon build run (t7121, 12-19 11:29) went silent (d7121, 12-19 second look)
+- **Premise the run assumed:** in Playwright, `await cdp.send('Page.crash')` returns (or throws) once the tab is
+  down, and `page.reload()` then reopens that same tab with its sessionStorage.
+- **Test** (scratch/t7121/d7121_crash_probe.mjs, a blank page, every await raced against a timer):
+  `page crash event fired` at +3.5 s; `await cdp.send("Page.crash"): STILL PENDING after 20 s`;
+  `page.reload after crash: rejected Error: page.reload: Page crashed`; `page.evaluate after crash: rejected ... Target crashed`;
+  `close(): resolved` in 2 s. So the send never answers, and a crashed Playwright page cannot be reloaded at all.
+- **Where it hung:** the last step (agy.log step 132, 11:48) ran `node .../scratch/t7121/verify_crash.mjs`, whose
+  step 2 awaits `cdp.send('Page.crash')` with no timeout. It never returned, so its `finally { close() }` never ran: its
+  Chrome and 3-core claim stayed, and agy's run_command (no timeout) waited on it until the 13:15 stop. The run never
+  read the 12:39 rebase or 13:00 cores messages.
+- **The play.mjs serve on 6173** was a second casualty: the 11:35 `play.mjs do --file verify.js` ran the same crash in
+  play.mjs's own page. Its log: "16:35:48 page crashed", "stopping", then nothing; its state file stayed, so `status`
+  kept saying "ready" and pid 14448 held 3 cores. Why its shutdown never finished is not proven (follow-up for play.mjs).
+- **Code against the plan: done, and sound.** Every plan item is in the diff (record kept as `playing` with its slot,
+  `noteLoad`/`noteLoadWorkers`/`loadStepNow`/`loadInHand`/`loadFailed` idle while playing, "while playing" in the
+  report, saveSlots follows the active slot, `loadedInto` gone, `reloadIntoGame({ save: false })`, the four notes and
+  the graphics reload, `openingFrom` in main.ts, the gate and its tests, docs). Before the game runs: typecheck exit 0,
+  gates.test.mjs 6/6, `gates.mjs --change fix` ok. Step 1 (Save and reload lands back in the game) passed twice by
+  screenshot (11:35, and 11:50 in scratch/t7121/T-7121-reload.png); its assertions never printed. Small gap, not a
+  regression: a page put in the back-forward cache drops the record at `pagehide` and does not set it again on restore.
+- **Next run:** (1) `node trainworld/checks/agent-tree.mjs rebase t7121`: master's T-7154 clockClient hunks (EditAnswer
+  `stations`, lines 158 and 1342) don't touch this diff's (374, 1199, 1273); ui-panels.md also moved on master, so check
+  that it merged cleanly. (2) typecheck and gates again. (3) One game run in its own script, every await raced against
+  a timer and the script stopped by a hard `setTimeout(process.exit)`: step 1 as written, printing its JSON. Step 2
+  without a Playwright crash: while playing, assert `sessionStorage['tw-load-started']` holds `playing: true` and the
+  slot; then fire `cdp.send('Page.crash')` without awaiting it, `await page.waitForEvent('crash', { timeout: 15000 })`, and
+  reopen with raw CDP `Page.reload` on the same session, raced against 20 s. If that rejects or comes back on the menu
+  with no record, stop and report it (the plan's own stop rule); never crash play.mjs's page. (4) changelog item,
+  notes/T-7121.md, report.

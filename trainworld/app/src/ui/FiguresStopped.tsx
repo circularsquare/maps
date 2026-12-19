@@ -7,9 +7,9 @@ import { useEffect, useState } from "preact/hooks";
 import { t, tDuration } from "../i18n";
 import { figuresStopped } from "../game/figuresStopped";
 import { lastSaved } from "../game/money";
+import { reloadIntoGame } from "../workers/clockClient";
 
-/** `save` writes the autosave and resolves when it is safe to leave the page. */
-export function FiguresStopped({ save }: { save: () => Promise<void> }) {
+export function FiguresStopped() {
   const on = figuresStopped.value;
   const [, tick] = useState(0);
   useEffect(() => {
@@ -25,7 +25,7 @@ export function FiguresStopped({ save }: { save: () => Promise<void> }) {
   return <div class="demand-stopped-note" role="alert">
     <div class="dsn-row">
       <span>{text}</span>
-      <button class="btn" onClick={() => { void save().finally(() => location.reload()); }}>{t("figuresStopped.reload")}</button>
+      <button class="btn" onClick={() => reloadIntoGame(undefined, true)}>{t("figuresStopped.reload")}</button>
     </div>
   </div>;
 }

@@ -105,6 +105,26 @@ function swapGate(dir, files, into) {
   }
 }
 
+// T-7121: workers/clockSaves.ts owns page navigations (reloadIntoGame, toStartMenu, switchGame);
+// game/loading.ts keeps reloadForRetry
+const RAW_NAVIGATION = /\blocation\.(?:(?:reload|replace|assign)\s*\(|href\s*=(?!=))/g;
+const navigationFile = (f) => /^trainworld\/app\/src\/.*\.[cm]?[jt]sx?$/.test(f)
+  && f !== 'trainworld/app/src/workers/clockSaves.ts'
+  && f !== 'trainworld/app/src/game/loading.ts';
+
+export function rawNavigations(text) {
+  return (text.replace(JS_QUOTED, "''").match(RAW_NAVIGATION) ?? []).length;
+}
+
+// only what the change adds, as shapeOpGate
+function navigationGate(dir, files, into) {
+  const bad = sourcePairs(dir, files, into, navigationFile).filter((p) => rawNavigations(p.after) > rawNavigations(p.before));
+  if (bad.length) {
+    throw new Error(`a raw navigation in app/src/, so nothing was landed or changed:\n${bad.map((p) => `  ${p.file}`).join('\n')}\n`
+      + "the page's game lives in reloadTarget(): go through reloadIntoGame, toStartMenu or switchGame (workers/clockSaves.ts)");
+  }
+}
+
 export function rawTrackWrites(text) {
   const code = text.replace(RUST_QUOTED, ' ');
   let count = code.match(/\bTrackRec\s*\{|\bTracks\s*::\s*from_recs\s*\(/g)?.length ?? 0;
@@ -206,6 +226,7 @@ export function sourceGates(dir, files, into, gate) {
   cssGate(dir, files, into);
   shapeOpGate(dir, files, into);
   swapGate(dir, files, into);
+  navigationGate(dir, files, into);
   trackWriteGate(dir, files, into);
   const docs = docGate(dir, files, into);
   const trackRules = trackRulesGate(dir, files, into);

@@ -219,7 +219,7 @@ function graphicsLostAtStart(reason: string) {
     if (freshContextWorks()) {
       clearInterval(timer);
       try { sessionStorage.setItem(GL_RELOAD_KEY, "1"); } catch { /* storage unavailable: no second try either way */ }
-      location.reload();
+      reloadIntoGame({ save: false });
     } else if (performance.now() > until) {
       clearInterval(timer);
       giveUp();

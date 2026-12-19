@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { rawShapeOps, rawSwaps, rawTrackWrites, sourceGates, windowRisks } from './gates.mjs';
+import { rawNavigations, rawShapeOps, rawSwaps, rawTrackWrites, sourceGates, windowRisks } from './gates.mjs';
 
 const edge = 'Op::Edge { id, data: Some(d) }';
 
@@ -109,6 +109,24 @@ test('the gates refuse what a change adds to docs and process starts, not what m
   assert.throws(() => gates('checks/y.py'), /raw file swap[\s\S]*trainworld\/checks\/y\.py[\s\S]*shared_lock\.py/);
   put('pipeline/shared_lock.py', 'os.replace(a, b)\n');
   assert.match(gates('pipeline/shared_lock.py'), /no raw swaps/);
+
+  put('app/src/ui/old.tsx', 'location.assign(other);\n');
+  git('add', '.');
+  git('commit', '-qm', 'an old navigation');
+  put('app/src/ui/old.tsx', 'location.assign(other); // kept\nconst x = 1;\n');
+  assert.doesNotThrow(() => gates('app/src/ui/old.tsx'));
+  put('app/src/ui/bad.tsx', 'location.reload();\n');
+  assert.throws(() => gates('app/src/ui/bad.tsx'), /raw navigation[\s\S]*trainworld\/app\/src\/ui\/bad\.tsx[\s\S]*reloadIntoGame/);
+  put('app/src/workers/clockSaves.ts', 'location.reload();\n');
+  assert.doesNotThrow(() => gates('app/src/workers/clockSaves.ts'));
+  put('app/src/game/loading.ts', 'location.reload();\n');
+  assert.doesNotThrow(() => gates('app/src/game/loading.ts'));
+});
+
+test('a raw navigation counts; strings, comments and href reads do not', () => {
+  assert.equal(rawNavigations('location.reload(); location.replace(u); location.assign(u); location.href = u;'), 4);
+  assert.equal(rawNavigations('window.location.reload(); if (to === location.href) return;'), 1);
+  assert.equal(rawNavigations('// location.reload()\n/* location.replace(u) */ "location.assign(u)" `location.href = u`'), 0);
 });
 
 test('a raw swap counts; the shared_lock helpers, str.replace, keyword renames, prose and strings do not', () => {

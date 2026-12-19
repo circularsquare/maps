@@ -1965,14 +1965,15 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   works best on a computer." [T-2545]; the cause goes to the console. The same two sentences come
   back for a game or a real network the clock worker could not load, and as the hover of the status
   tag's "Demand could not load". A page that finds the flag set in sessionStorage at its start
-  (set when a game starts loading, cleared when the load ends, fails or the page is left) was
-  reloaded by the browser mid-load, as iOS does on running out of memory (desktop Chrome's tab dies so too, and
+  (set when a game starts loading, kept through play once in a slot, and cleared when the page leaves on purpose) was
+  reloaded by the browser after a tab death, as iOS does on running out of memory (desktop Chrome's tab dies so too, and
   is reloaded by the player): if its game was in a slot and it was not already a retry, the page opens that slot again
   once with less — half the solving workers (at least 1, the tab's pool cap, as `memoryShort`'s) when it ran more than
   one, else with intercity trips off (`dropMarket`), or with less detail on (`coarseDemand`) if intercity trips were
   already off — and a note at the bottom of the map says so ("This game ran out of memory, so it loaded again with fewer
   cores." / "... without intercity trips." / "... in less detail.") from the start of that load until 45 s after it
-  [T-3933, T-4396; `game/oomRetry.ts`, notes/T-3933.md, notes/T-4396.md]. A load whose last solving worker fails for
+  [T-3933, T-4396; `game/oomRetry.ts`, notes/T-3933.md, notes/T-4396.md]. A tab that dies while playing opens its game
+  again the same way; one closed while hidden in the background reopens its slot normally, with nothing lowered [T-7121]. A load whose last solving worker fails for
   memory in the page's sight is saved and reloaded into the same retry. Otherwise, or when the retry runs out too, it
   starts no game and shows the memory sentence with Try again (whose load then has the lower cap). A browser with no WebGL2 at all (no `WebGL2RenderingContext`;
   MapLibre cannot start; `webgl2State`, `map/webgl2.ts`, asked at the top of main.ts) gets its own screen

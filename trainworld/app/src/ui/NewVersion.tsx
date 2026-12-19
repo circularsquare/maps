@@ -3,14 +3,14 @@
 
 import { t } from "../i18n";
 import { staleBuild } from "../game/staleBuild";
+import { reloadIntoGame } from "../workers/clockClient";
 
-/** `save` writes the autosave and resolves when it is safe to leave the page. */
-export function NewVersion({ save }: { save: () => Promise<void> }) {
+export function NewVersion() {
   if (!staleBuild.value) return null;
   return <div class="demand-stopped-note new-version-note" role="alert">
     <div class="dsn-row">
       <span>{t("newVersion.note")}</span>
-      <button class="btn" onClick={() => { void save().finally(() => location.reload()); }}>{t("newVersion.reload")}</button>
+      <button class="btn" onClick={() => reloadIntoGame(undefined, true)}>{t("newVersion.reload")}</button>
     </div>
   </div>;
 }

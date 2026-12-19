@@ -302,32 +302,36 @@ if (typeof document !== "undefined") {
   });
 }
 
-/** T-2545: iOS may reload a page that ran out of memory without a word. A flag in sessionStorage is set
- * when a game starts loading and cleared when the load ends (or fails, or the page is left on purpose);
- * found still set at the next start, the last load died, and main.ts says so. */
+/** T-2545, T-7121: iOS may reload a page that ran out of memory without a word. A flag in sessionStorage is set
+ * when a game starts loading, stays through play (`playing: true`) once in a slot, and is cleared only when the page
+ * leaves on purpose (`pagehide`) or starts the next pick; found still set at the next start, the last game died, and
+ * main.ts retries it or says so. */
 const LOAD_FLAG = "tw-load-started";
 /** T-3927: what the flag also holds, so a report after a died load says which game it was: the kind, the zones, the
  * save's station and line counts, the last step reached and when (ms since the pick). No slot name or account.
  * T-3933: also what a retry needs, kept out of the report: the most solving workers the load ran (`workers`; a worker
  * that ran out of memory may have cut them before the tab died), the slot the game is in once the page knows it
  * (`slot`), whether this load is itself the retry of one that died (`retry`), and whether the page saw its failure and
- * reloaded for the retry (`caught`). */
+ * reloaded for the retry (`caught`). T-7121: `playing` once the game is ready, so a tab death mid-play reopens it too. */
 /** T-3933, T-4396: what an out-of-memory retry lowered for the next load */
 export type RetryKind = "cores" | "intercity" | "detail";
-interface LoadMark { kind: string; zones?: string; city?: string; stations?: number; lines?: number; step: string; ms: number; workers?: number; slot?: string; retry?: boolean | RetryKind; caught?: boolean }
+interface LoadMark { kind: string; zones?: string; city?: string; stations?: number; lines?: number; step: string; ms: number; workers?: number; slot?: string; retry?: boolean | RetryKind; caught?: boolean; playing?: true; hidden?: true }
 let mark: (LoadMark & { t0: number }) | null = null;
 /** T-3933, T-4396: the next load to start is the retry of one that died (main.ts) */
 let nextIsRetry: RetryKind | null = null;
 function writeMark() {
   try {
-    if (!mark) { sessionStorage.removeItem(LOAD_FLAG); return; }
+    if (!mark || (mark.playing && !mark.slot)) { sessionStorage.removeItem(LOAD_FLAG); return; }
     const { t0: _t0, ...out } = mark; void _t0;
     sessionStorage.setItem(LOAD_FLAG, JSON.stringify(out));
   } catch { /* storage unavailable */ }
 }
 function setLoadFlag(on: boolean, kind = "unknown") {
-  if (on) { mark = { kind, step: "picked", ms: 0, t0: Date.now(), ...(nextIsRetry ? { retry: nextIsRetry } : {}) }; nextIsRetry = null; }
-  else mark = null;
+  if (on) {
+    const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+    mark = { kind, step: "picked", ms: 0, t0: Date.now(), ...(nextIsRetry ? { retry: nextIsRetry } : {}), ...(hidden ? { hidden: true as const } : {}) };
+    nextIsRetry = null;
+  } else mark = null;
   writeMark();
 }
 /** T-3940: the slot whose load last died in this browser, in localStorage so a closed tab keeps it too: the start
@@ -342,7 +346,7 @@ function setDiedSlot(slot: string | null) {
 /** T-3927: a step of the load in hand (a name), and what is known of the game; no-op when no load is in hand or nothing
  * changed. Zones, a city, counts and the solving workers are kept once known. */
 export function noteLoad(step: string, known: { zones?: string[]; city?: string; stations?: number; lines?: number; workers?: number } = {}) {
-  if (!mark) return;
+  if (!mark || mark.playing) return;
   const m = mark;
   const zones = known.zones?.length ? known.zones.slice(0, 12).join(",") : undefined;
   if (step === m.step && (!zones || zones === m.zones) && known.city === undefined && known.stations === m.stations && known.lines === m.lines && (known.workers === undefined || known.workers <= (m.workers ?? 0))) return;
@@ -357,7 +361,7 @@ export function noteLoad(step: string, known: { zones?: string[]; city?: string;
 }
 /** T-3933: the pool was cut by plan (by memory estimate, not a failure): from here the load runs `n` solving workers */
 export function noteLoadWorkers(n: number) {
-  if (!mark || mark.workers === n) return;
+  if (!mark || mark.playing || mark.workers === n) return;
   mark.workers = n;
   writeMark();
 }
@@ -372,7 +376,7 @@ export function noteLoadSlot(slot: string) {
 export let diedLoadReport = "";
 /** T-4072: the load in hand's last step and when, for a report or the reason of a load that never ends; "" when none */
 export function loadStepNow(): string {
-  if (!mark) return "";
+  if (!mark || mark.playing) return "";
   return `${mark.step}, ${Math.round(mark.ms / 1000)} s after the pick, ${Math.round((Date.now() - mark.t0 - mark.ms) / 1000)} s ago`; // i18n-ignore
 }
 /** T-4072: the clock worker's own last step toward its game (the demand pool's steps follow in `noteLoad` and replace it
@@ -383,21 +387,31 @@ export function noteClockStep(step: string) {
   noteLoad("clock: " + step); // i18n-ignore
 }
 export const clockStepNow = () => (clockStep ? `${clockStep.step}, ${Math.round((performance.now() - clockStep.at) / 1000)} s ago` : ""); // i18n-ignore
-/** T-3933: what a retry of the died load needs (null when none died, or an old flag) */
-let died: { workers?: number; slot?: string; retry?: boolean } | null = null;
+/** T-3933: what a retry of the died load needs (null when none died, or an old flag); `hidden`: the tab was closed in the background */
+let died: { workers?: number; slot?: string; retry?: boolean; hidden?: boolean } | null = null;
 export const diedLoad = () => died;
-/** Whether the last load in this tab never ended; the flag is cleared. */
+/** Whether the last load or game in this tab never ended; the flag is cleared. */
 export function lastLoadDied(): boolean {
   try {
     const raw = sessionStorage.getItem(LOAD_FLAG);
     sessionStorage.removeItem(LOAD_FLAG);
     if (!raw) return false;
+    died = null;
+    diedLoadReport = "";
     try {
       const m = JSON.parse(raw) as Partial<LoadMark> | null;
       if (m && typeof m === "object") {
+        const slot = typeof m.slot === "string" && m.slot ? m.slot : undefined;
+        // T-7121: a tab evicted while hidden in the background is not out of memory; reopen its slot normally (or the menu if none)
+        if (m.hidden) {
+          if (!slot) return false;
+          died = { slot, hidden: true };
+          return true;
+        }
         const secs = (n?: number) => Math.round((n ?? 0) / 1000);
         diedLoadReport = [
           String(m.kind ?? "unknown").slice(0, 40),
+          m.playing ? "while playing" : "", // i18n-ignore: diagnostics, not shown to players
           m.zones ? "zones " + String(m.zones).slice(0, 200) : "",
           m.city ? "start city " + String(m.city).slice(0, 40) : "", // i18n-ignore: diagnostics, not shown to players
           m.stations !== undefined ? `${m.stations} stations, ${m.lines ?? "?"} lines` : "counts not known yet", // i18n-ignore: diagnostics, not shown to players
@@ -410,7 +424,7 @@ export function lastLoadDied(): boolean {
         ].filter(Boolean).join("; ");
         died = {
           workers: Number.isInteger(m.workers) && m.workers! >= 1 ? m.workers : undefined,
-          slot: typeof m.slot === "string" && m.slot ? m.slot : undefined,
+          slot,
           retry: Boolean(m.retry),
         };
         if (died.slot) setDiedSlot(died.slot);
@@ -425,14 +439,20 @@ export function startRetry(kind: RetryKind) {
   nextIsRetry = kind;
   loadRetried.value = kind;
 }
-/** T-3933: the load in hand, for a retry of it (null when none) */
-export const loadInHand = (): { workers?: number; slot?: string; retry?: boolean } | null => mark && { workers: mark.workers, slot: mark.slot, retry: Boolean(mark.retry) };
+/** T-3933: the load in hand, for a retry of it (null when none or already playing) */
+export const loadInHand = (): { workers?: number; slot?: string; retry?: boolean } | null => mark && !mark.playing ? { workers: mark.workers, slot: mark.slot, retry: Boolean(mark.retry) } : null;
+function markPlaying() {
+  if (!mark || mark.playing) return;
+  mark.playing = true;
+  delete mark.retry;
+  writeMark();
+}
 /** T-3933: the page is about to reload to open the load in hand again (it saves first), so its flag stays set for the
  * next page; `keepLoadForRetry(false)` lets it go after all */
 let leavingForRetry = false;
 export function keepLoadForRetry(on: boolean) {
   leavingForRetry = on;
-  if (!on && (gameReady.peek() || demandIdle.peek())) setLoadFlag(false);
+  if (!on && (gameReady.peek() || demandIdle.peek())) markPlaying();
 }
 export function reloadForRetry() {
   if (!mark) return;
@@ -447,17 +467,27 @@ export function reloadForRetry() {
 let onLoadFail: ((why: string, memory: boolean) => boolean) | null = null;
 export const handleLoadFail = (f: (why: string, memory: boolean) => boolean) => { onLoadFail = f; };
 if (typeof addEventListener === "function") addEventListener("pagehide", () => { if (!leavingForRetry) setLoadFlag(false); });
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (!mark) return;
+    const hidden = document.visibilityState === "hidden";
+    if (!!mark.hidden === hidden) return;
+    if (hidden) mark.hidden = true;
+    else delete mark.hidden;
+    writeMark();
+  });
+}
 effect(() => {
   if (!(gameReady.value || demandIdle.value) || leavingForRetry) return;
   // T-3940: the slot that died loaded whole this time
   if (mark?.slot && mark.slot === diedSlot() && !loadFailure.peek()) setDiedSlot(null);
-  setLoadFlag(false);
+  markPlaying();
 });
 
 /** Demand could not load (`updated`: because the game was published again since this tab opened). At startup the loading screen says so and offers a way on; later the
  * clock is released at once, since there is no result to wait for. `retried`: T-3933's retry already passed on it. */
 export function loadFailed(why: string, retried = false, updated = false) {
-  if (!retried && mark && onLoadFail?.(why, isMemoryFailure(why))) { console.warn("load failed, opening it again:", why); return; } // i18n-ignore
+  if (!retried && mark && !mark.playing && onLoadFail?.(why, isMemoryFailure(why))) { console.warn("load failed, opening it again:", why); return; } // i18n-ignore
   console.error("load failed:", why); // i18n-ignore
   loadFailure.value = why;
   endConverting();
