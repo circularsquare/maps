@@ -53,8 +53,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    headers at 25/1/no flat/1, rebuilt_for on the ten (world_plan.json); airports moved onto terminals (jobs within 3 km
    JFK +6%, IAD +26%, PHL -1%: pulled in from beyond 3 km, totals equal, accepted as the intended move); nine medical
    audits name relations; OSM water with piers on all ten. hospital_beds.py pool NOT run yet (writes
-   pipeline/hospital_beds.json): run it after Pakistan's job. T-6814 left as its clean-up (tasks.py left). Keep
-   pre-T6814 until trainworld's NYC riders check reports. Told trainworld orch 10 (NYC figure
+   pipeline/hospital_beds.json): run it after Pakistan's job. T-6814 left as its clean-up (tasks.py left). NYC riders
+   check (trainworld, review/riders-20261219-110022.md): rail 11.90M -> 11.87M (-0.3%), nothing over 2%; pre-T6814
+   deleted. Gate fix is T-7154, owned by trainworld orch 12 (session a7da1cf4). Told trainworld orch 10 (NYC figure
    diffs; riders check on her NYC save asked). Left after the checks: plan's Deletes (code, docs) as a builder,
    pre-T6814 delete, close T-6814; T-1933, T-203, T-3568 notes. c853 widened to the US. A China pair check (bei-gua,
    sha-gua before/after) runs read-only in a helper (scratchpad cnpairs) for her question. Tell trainworld orch when done. NYC real-save check to her
