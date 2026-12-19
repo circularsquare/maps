@@ -45207,7 +45207,7 @@
   {
    "id": "bal",
    "name": "Baltimore",
-   "status": "gated",
+   "status": "shipped",
    "iso2": "US",
    "order": 6592,
    "extracts": [
@@ -45239,9 +45239,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "f0e66cccdbdc03ce0fa9e5aba385fd616c22202c02497bdec6415e5d559dd3bf",
-     "bin_sha256": "e6bf48d6b70337f91a9cba3771bbdd3ea288a89a40a61f7a293987ab21267d4b"
-    }
+     "json_sha256": "ced93c922e7ccc718449002ed1e5cfbf0de0d944470e5ccc35274a0144e5e84d",
+     "bin_sha256": "88fa70ab400cac5f4bf19c703fd11654c9d76f16e5014e5827645ceee4719545"
+    },
+    "claim": "20261219-092336",
+    "shipped": "2026-12-19T10:46:39"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45260,7 +45262,7 @@
   {
    "id": "bos",
    "name": "Boston",
-   "status": "gated",
+   "status": "shipped",
    "iso2": "US",
    "order": 6594,
    "extracts": [
@@ -45291,9 +45293,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "e3a82db4732f6b2bb008a464de5154b0cd0e9fa59530bbaef1d1700188747a49",
-     "bin_sha256": "ee608c57b3f1ad3c4f442da912fd926f4e2676982cadf19266b83e1d53d73120"
-    }
+     "json_sha256": "fcd8fa8707135d5494208055f807ba7e9fe03de1a07eb07eb5d78d9a69d60137",
+     "bin_sha256": "f7e3281d156114b64581774f44b045bc6fa0836fdf85ef9dd7597a89a539cbf5"
+    },
+    "claim": "20261219-092336",
+    "shipped": "2026-12-19T10:46:40"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45581,7 +45585,7 @@
   {
    "id": "nhv",
    "name": "New Haven",
-   "status": "gated",
+   "status": "shipped",
    "iso2": "US",
    "order": 6615,
    "extracts": [
@@ -45613,9 +45617,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "371f81200e2bc9bb18e918c93e79102b990b497f5eea8d6a9a0cd4d899cf5964",
-     "bin_sha256": "8772b7896c8cc7d2de60465636fbddc528e8d4c353bd3edb60d5567e893df642"
-    }
+     "json_sha256": "82095141ddde43cac1f2e96d5a0c19c8abcefa45e5797a52abca3104704dfa4e",
+     "bin_sha256": "3a333446232d7ffba812d6bae3f295d5b7a9ae5ab27e281cde462d7a1218c2d9"
+    },
+    "claim": "20261219-092336",
+    "shipped": "2026-12-19T10:46:41"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45634,7 +45640,7 @@
   {
    "id": "nyc",
    "name": "New York",
-   "status": "gated",
+   "status": "shipped",
    "iso2": "US",
    "order": 6617,
    "extracts": [
@@ -45669,9 +45675,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "9b75e4adfeaf1592f15354ca62922168bd7b32d17259ca2aa24eb294eeeb04ad",
-     "bin_sha256": "4596c8466c6b8cc8158ba66dbf463129d3318eb03f26a72d68371cc0fbbe6f68"
-    }
+     "json_sha256": "6f5f88f6ac461b0c2f919788c270328e7a265f9676ca06d9bdff71a57fe2c97c",
+     "bin_sha256": "1e9c8279f99e902446144d2c04cefec6b42b0dd56b6b1d816751a34e2b3aa741"
+    },
+    "claim": "20261219-092336",
+    "shipped": "2026-12-19T10:46:43"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45745,7 +45753,7 @@
   {
    "id": "phl",
    "name": "Philadelphia",
-   "status": "gated",
+   "status": "shipped",
    "iso2": "US",
    "order": 6624,
    "extracts": [
@@ -45776,9 +45784,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "6998a5a8b6c3b328dcee1ce46a7f576169950dbbbd679d0f2f6f1478ec811808",
-     "bin_sha256": "cfba26dac1cca8b44f71e905029df3cb7e2df60d133c348aa3ffd05a029adb72"
-    }
+     "json_sha256": "aed6d8ff5aa402b398be191915917a7ceec0a336cc617cfed801f08a6330d1f8",
+     "bin_sha256": "b5050909e6204094df49192940480c465d231739933b53815df9424697c8c6ed"
+    },
+    "claim": "20261219-092336",
+    "shipped": "2026-12-19T10:46:44"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45787,7 +45797,7 @@
   {
    "id": "pvd",
    "name": "Providence",
-   "status": "gated",
+   "status": "shipped",
    "iso2": "US",
    "order": 6625,
    "extracts": [
@@ -45818,9 +45828,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "1a8e834ecdfa7b34ffc8715fac7075f7f141e7e41dc51009711a3cc499fe1cef",
-     "bin_sha256": "ff296e206588ebe5c5c1b3033e4a39f9b9b7faeafb5cbca7fcd8bd4aef4d3004"
-    }
+     "json_sha256": "169dd43d14b75c258d9a3fe8f071c5688b4f61010df3b7db6ce4aee8f1f64dc4",
+     "bin_sha256": "042f79510599459382db9b90adef733c91a925713538a30a4f64e4ae67b3ebd5"
+    },
+    "claim": "20261219-092336",
+    "shipped": "2026-12-19T10:46:45"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -45968,7 +45980,7 @@
   {
    "id": "spf",
    "name": "Springfield",
-   "status": "gated",
+   "status": "shipped",
    "iso2": "US",
    "order": 6633,
    "extracts": [
@@ -46001,9 +46013,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "5620a685999853a0fbed55a3abab727fc16f3081c7a6bef2ecfc6bdc8dbcb98c",
-     "bin_sha256": "eaa8385a78758e37704cf9bcddaeaa8c78a8a06a990eeeb9c0bcef46ee5204d5"
-    }
+     "json_sha256": "dbf8e8ccf1c8a6015babc1f5355add1113e06294cd9a4b3c72af9a3d66ecc3c7",
+     "bin_sha256": "4edfe2739d0699f62082c30f093fc8eaf628b8a2d052e5bb26f173e0f3b41c80"
+    },
+    "claim": "20261219-092336",
+    "shipped": "2026-12-19T10:46:46"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -46102,7 +46116,7 @@
   {
    "id": "wdc",
    "name": "Washington, DC",
-   "status": "gated",
+   "status": "shipped",
    "iso2": "US",
    "order": 6643,
    "extracts": [
@@ -46134,9 +46148,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "249186953f3bb4ef1a3b1b8729dfa8da6e0e3d48028cda0fbb83f70cd36e28e8",
-     "bin_sha256": "73d1117d576d707ee42e62166b219ea3568a59b1cba682d494ac62aa734eadb7"
-    }
+     "json_sha256": "15700b207f94994464803aeb58f3e1d1436da9ddb7927b49d9bb846655d78817",
+     "bin_sha256": "2f15d2d068248006a2f0fc9becb3d07e3674781412329d4b0f307f45a92a46d1"
+    },
+    "claim": "20261219-092336",
+    "shipped": "2026-12-19T10:46:47"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -46155,7 +46171,7 @@
   {
    "id": "wor",
    "name": "Worcester County",
-   "status": "gated",
+   "status": "shipped",
    "iso2": "US",
    "order": 6645,
    "extracts": [
@@ -46188,9 +46204,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "b729fcfe7fb0c92bd8f2cc1acae7a9339dec6b683638bb10d25906daffcbbbfd",
-     "bin_sha256": "fa3e07a0be56272ddafd7c9ca78d76186c109e94af124d45f0f4b4f508189ad5"
-    }
+     "json_sha256": "468c1373c5b0eae7f446aa118c621fdb7f0150c1f045cf42fd9d7a72c9631dd9",
+     "bin_sha256": "8d8023023205f1f41c17d0c835293d24f127b6fa06cbe70acabda73f1db1efee"
+    },
+    "claim": "20261219-092336",
+    "shipped": "2026-12-19T10:46:48"
    },
    "source": {
     "rebuilt_for": "T-6814"
@@ -246019,7 +246037,7 @@
    "id": "kuc",
    "name": "Kauai County",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "USA"
@@ -246059,7 +246077,7 @@
    "run": {
     "run_batch": "20261217-113913",
     "built": "2026-12-17T11:50:45",
-    "shipped": "2026-10-24T01:53:10",
+    "shipped": "2026-12-19T10:46:38",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.7,
@@ -246083,7 +246101,8 @@
     "gate_sha": {
      "json_sha256": "23988312f78e064a94e020f356cf233e20efe5e056974190b41536508f087eac",
      "bin_sha256": "42822d8827382fd579ec22631e563a0f7de1e2b25cbc4bb14b692e3d6ad382be"
-    }
+    },
+    "claim": "20261219-092336"
    }
   },
   {
