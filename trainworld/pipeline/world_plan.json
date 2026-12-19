@@ -14692,8 +14692,7 @@
     "gate_sha": {
      "json_sha256": "e7fe8af4ead77b84b0102cb35c2452f97e159c287fbc29948898cbe8c1be75ea",
      "bin_sha256": "fc073b1495b388c8093d4988b9a66f9fdc543ac1c646c7446294e26b1fceb178"
-    },
-    "claim": "20261219-133629"
+    }
    }
   },
   {
@@ -16214,8 +16213,7 @@
     "gate_sha": {
      "json_sha256": "436df015e38a75c973e4ec57808fe023463b0042b20780de7833fcad8be6a81e",
      "bin_sha256": "e7c56afd686b75178ab108e3ae736d481027aca2a10fab5a1900a1e55afd0f5d"
-    },
-    "claim": "20261219-133629"
+    }
    }
   },
   {
@@ -401030,8 +401028,7 @@
     "gate_sha": {
      "json_sha256": "9d5e2faabca1913cc9797e75495d4e3129fc08064efabe1e19b638e45f99bbe0",
      "bin_sha256": "949a51fa2d6afef8fae94c2514b4672992ad16caec7969250a6a90da57457273"
-    },
-    "claim": "20261219-133629"
+    }
    }
   },
   {
@@ -403500,8 +403497,7 @@
     "gate_sha": {
      "json_sha256": "fe06f60b19a7a1a710cd7f3d0702379974e613a779e72745fdc7d4cf84b4784e",
      "bin_sha256": "0e61a191eebb6bceed38982f2969b94348474f5a8f29706ed65442db4703a842"
-    },
-    "claim": "20261219-133629"
+    }
    }
   },
   {
@@ -403967,8 +403963,7 @@
     "gate_sha": {
      "json_sha256": "7a9f55e99cec97c802f46d658f3e18b55f3d4dd0ffce2f528114fb7e4b52f9b0",
      "bin_sha256": "dd5047f12880c0fe2b9eea60f69753a2a10066876c0f1a44ddc5d6433551c166"
-    },
-    "claim": "20261219-133629"
+    }
    }
   },
   {
@@ -407963,8 +407958,7 @@
     "gate_sha": {
      "json_sha256": "eb65f7fb822af8f22bab77950be70daf02bbc743ef29d18eafdce1287042004b",
      "bin_sha256": "9ac3d84c591472f315f8d9da443d207c2a1c9703228e84839d0390aa686f31ba"
-    },
-    "claim": "20261219-133629"
+    }
    }
   },
   {
