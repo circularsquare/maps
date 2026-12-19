@@ -260,7 +260,7 @@ pub const EVEN_RIDE_MIN: f32 = (crate::shared::SAME_RIDE_S / 60.0) as f32;
 /// in about the same time (`EVEN_RIDE_MIN`) share that track with no stop between to pass at, and
 /// the timetable spaces such lines evenly (track-and-service.md "Spaced from other lines"). A line
 /// skipping a stop has another next stop. Buses and ferries can pass, so are in no class. Per route
-/// node, the least route node of its class of two or more lines, else `NONE`; empty when no class is.
+/// node, the least route node of its class of two or more runs (different line or run), else `NONE`; empty when no class is.
 #[allow(clippy::too_many_arguments)]
 fn even_classes(net: &Network, s: usize, rn_station: &[u32], rn_line: &[u32], rn_next: &[u32], rn_ride: &[f32], rn_dx: &[f32], rn_dy: &[f32], rn_on: &[bool], rn_tph: &[f32]) -> Vec<u32> {
     let nr = rn_line.len();
@@ -287,8 +287,8 @@ fn even_classes(net: &Network, s: usize, rn_station: &[u32], rn_line: &[u32], rn
         while j < by.len() && by[j].0 == by[i].0 && f32::from_bits(by[j].1) - f32::from_bits(by[i].1) <= EVEN_RIDE_MIN {
             j += 1;
         }
-        // (one line's two runs, as a balloon's down its trunk, are not spaced against each other)
-        if by[i..j].iter().any(|x| rn_line[x.2 as usize] != rn_line[by[i].2 as usize]) {
+        let run_of = |r: u32| { let l = rn_line[r as usize] as usize; (l, r >= net.line_off[l] + net.line_off[l + 1]) };
+        if by[i..j].iter().any(|x| run_of(x.2) != run_of(by[i].2)) {
             let least = by[i..j].iter().map(|x| x.2).min().unwrap();
             for x in &by[i..j] {
                 out[x.2 as usize] = least;

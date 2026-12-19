@@ -147,7 +147,8 @@ levels:
    an express every 40 against a local every 10 that is 25 minutes slower: the local 41%.
    **Lines on one track and stops are one service** (Anita 2026-11-22, T-4050: "lines like the 4
    and 5 trains that are on the same track and same stops, no passing rails ... assumed as evenly
-   spaced. but the 4 and 6 should be independent"). Departures of two or more lines whose trains
+   spaced. but the 4 and 6 should be independent"). Departures of two or more runs (different lines,
+   or both laps of one line on a shared stem, R106) whose trains
    leave one platform (station and platform position) for one platform at the next stop, rides
    within 0.5 minutes (`EVEN_RIDE_MIN`, the track side's one pattern), neither a bus nor a ferry
    (`Graph::rn_even`), share that track with no stop between to pass at, and the timetable spaces

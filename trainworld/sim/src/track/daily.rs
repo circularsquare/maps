@@ -198,8 +198,9 @@ impl DailySchedule {
 
     /// Evenly spaced daily trains (`count` departures per direction, or run 0 alone if `one_way`).
     /// Run 1 departures are offset by `trip0` (run 0 duration + turnaround, rounded up to 60 s)
-    /// so the returning train can turn around cleanly.
-    pub fn spaced(count: u32, trip0: f64, one_way: bool) -> DailySchedule {
+    /// so the returning train can turn around cleanly, or half a headway at `loop_meet` for a
+    /// two-way loop whose laps share same-direction track.
+    pub fn spaced(count: u32, trip0: f64, one_way: bool, loop_meet: Option<[f64; 2]>) -> DailySchedule {
         let n = (count as usize).min(MAX_DAILY_DEPS);
         if n == 0 {
             return DailySchedule::default();
@@ -224,7 +225,12 @@ impl DailySchedule {
                 (0..n).map(|i| snap60((i * DAY_U as usize) / n)).collect()
             }
         };
-        let off = ((trip0.max(600.0) / 60.0).ceil() as u32) * 60;
+        let off = if let Some(meet) = loop_meet {
+            let h = if run0.len() >= 2 { (run0[1] - run0[0]) as f64 } else { DAY_F };
+            snap60(super::service::loop_meet_offset(meet, h).round() as usize)
+        } else {
+            ((trip0.max(600.0) / 60.0).ceil() as u32) * 60
+        };
         let run1: Vec<u32> = if one_way {
             vec![]
         } else {

@@ -1763,7 +1763,7 @@ fn a_lollipop_line_changes_onto_itself_at_its_junction() {
     // first, and the cost is a little over the direct train's)
     assert!(sk.r[3] >= 2.5 + 6.0 && sk.r[3] < 2.5 + 6.0 + 0.1, "{}", sk.r[3]);
     assert!(sk.r[10 * s] >= 2.5 + 6.0 && sk.r[10 * s] < 2.5 + 6.0 + 0.1, "{}", sk.r[10 * s]);
-    assert!((sk.r[s] - first_two(2.0, 0.0, 5.0).0).abs() < 1e-4, "{}", sk.r[s]);
+    assert!((sk.r[s] - (2.0 + (5.0 / 2.0) / 2.0)).abs() < 1e-4, "{}", sk.r[s]);
     let mut od = vec![0.0; s * s];
     od[3 * s + 10] = 100.0;
     od[10 * s] = 30.0;
@@ -1797,7 +1797,7 @@ fn a_lollipop_line_changes_onto_itself_at_its_junction() {
     let sk = skims(&g, &p);
     // (T-4041: a train out round the whole loop takes a few riders when it comes first, those who
     // take the first train a few more, so about the two trains in alone)
-    let two_in = first_two(22.0, 0.0, 5.0).0;
+    let two_in = 22.0 + (5.0 / 2.0) / 2.0;
     assert!(sk.r[s] > 22.0 && (sk.r[s] - two_in).abs() < 0.05, "{} against {two_in}", sk.r[s]);
 }
 
@@ -2977,4 +2977,35 @@ fn graphs_of_one_network_hold_their_arrays_once() {
         assert_eq!(sk.r, skims(&b, &p).r);
     }
     assert_eq!((held::<u32>(), held::<f32>()), (u0, f0));
+}
+
+/// T-6545: docs/demand-kernel.md "Access and station-to-station times" (both laps of a two-way
+/// end loop share an even-spacing class on the stem and keep their own lap's wait on the loop).
+#[test]
+fn t6545_end_loop_stem_wait_is_half_headway_loop_is_own() {
+    let p = common_test_params();
+    // End loop: stem T0(0) - T1(1) - J(2), loop J(2) - L1(3) - L2(4) - J(2), back T1(1) - T0(0).
+    // 10 min headway per lap (6 tph each way), 2 min per hop.
+    let stops = vec![0, 1, 2, 3, 4, 2, 1, 0];
+    let n = stops.len();
+    let st = [(-4000.0, 0.0), (-2000.0, 0.0), (0.0, 0.0), (1500.0, 1000.0), (1500.0, -1000.0)];
+    let net = Network {
+        st_x: st.iter().map(|s| s.0).collect(), st_y: st.iter().map(|s| s.1).collect(),
+        line_name: vec![String::new()], line_off: vec![0, n as u32], line_stops: stops,
+        hop_min: (0..n).map(|k| if k + 1 < n { 2.0 } else { 0.0 }).collect(), hop_back: vec![], line_speed_kmh: vec![0.0],
+        line_headway_min: vec![[10.0; network::PERIODS]], line_seats: vec![100.0], line_rated: vec![], line_crush: vec![200.0],
+        st_group: vec![], stop_x: vec![], stop_y: vec![], line_on: vec![], span: vec![], gap_f: vec![], rn_island: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
+    };
+    let g = build_graph(&net, &p);
+    // Run 0: 0..8 (T0->T1 at 0, J->L1 at 2); Run 1: 8..16 (T0->T1 at 8, J->L2 at 10).
+    assert!(g.rn_even[0] != NONE && g.rn_even[0] == g.rn_even[8], "stem T0->T1 both laps share class: {:?}", g.rn_even);
+    assert_eq!(g.rn_even[2], NONE, "loop J->L1 is only run 0");
+    assert_eq!(g.rn_even[10], NONE, "loop J->L2 is only run 1");
+    let sk = skims(&g, &p);
+    let s = g.n_st;
+    // Stem T0 -> T1: combined evenly spaced headway is 5 min -> mean wait 2.5 min + 2 min ride = 4.5 min.
+    assert!((sk.r[0 * s + 1] - (2.5 + 2.0)).abs() < 1e-4, "stem wait: {}", sk.r[0 * s + 1]);
+    // Loop L1 -> L2: only run 0 serves L1->L2 directly (own lap 5.0 min wait + 2 min ride, plus T-4041 first-arrival detour via J).
+    let loop_want = first_two(2.0, 9.0, 10.0).0;
+    assert!((sk.r[3 * s + 4] - loop_want).abs() < 1e-4, "loop wait: {} vs {loop_want}", sk.r[3 * s + 4]);
 }

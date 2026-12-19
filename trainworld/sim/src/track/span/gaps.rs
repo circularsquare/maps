@@ -174,19 +174,31 @@ fn members_now(members: &[Member], q: usize, pats: &HashMap<u32, Vec<Option<Pat>
 
 /// A hop two or more lines run, in `shared_hops`.
 pub const SHARED: u32 = u32::MAX;
+/// Both runs of one line share the hop (preserved separately from `SHARED` so `gap_pass`, which
+/// moves whole lines apart, continues to see only multi-line hops).
+const SAME_LINE_BIT: u32 = 1 << 31;
+const RUN_BIT: u32 = 1 << 30;
+const LINE_MASK: u32 = (1 << 30) - 1;
 
-/// The hops (node, next node) of the running train and tram lines: per hop its first line, or `SHARED` once another runs it
+/// The hops (node, next node) of the running train and tram lines: per hop its first `(line, run)`,
+/// `line | SAME_LINE_BIT` once both runs of that line use it, or `SHARED` once another line runs it
 /// too (none on a save of lines with their own stations, so no departures need laying out).
 pub fn shared_hops(svc: &Service) -> HashMap<(u32, u32), u32> {
     let mut hops: HashMap<(u32, u32), u32> = HashMap::new();
     for l in 0..svc.lines.len() {
         let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { continue };
-        for r in 0..2 {
+        for r in 0..ls.live_runs() {
+            let tag = (l as u32) | if r == 1 { RUN_BIT } else { 0 };
             for k in 0..ls.run_stop_count(r).saturating_sub(1) {
                 let (Some(a), Some(b)) = (ls.stop_node(r, k), ls.stop_node(r, k + 1)) else { continue };
-                let h = hops.entry((a, b)).or_insert(l as u32);
-                if *h != l as u32 {
+                let h = hops.entry((a, b)).or_insert(tag);
+                if *h == SHARED {
+                    continue;
+                }
+                if *h & LINE_MASK != l as u32 {
                     *h = SHARED;
+                } else if *h != tag {
+                    *h = (l as u32) | SAME_LINE_BIT;
                 }
             }
         }
@@ -195,11 +207,9 @@ pub fn shared_hops(svc: &Service) -> HashMap<(u32, u32), u32> {
 }
 
 /// Every shared stretch of the running train and tram lines, per period: runs leaving one station node for one station
-/// node at the next stop, rides within `SAME_RIDE_S` of the shortest, of two or more lines (one line's two runs, as
-/// a balloon's down its trunk, are not spaced against each other), as demand's `even_classes` makes its classes.
+/// node at the next stop, rides within `SAME_RIDE_S` of the shortest, of two or more distinct `(line, run)` pairs,
+/// as demand's `even_classes` makes its classes.
 pub fn groups(net: &Network, svc: &Service) -> Vec<Group> {
-    // hops (node, next node) two or more lines run, the only ones that can be shared: per hop its first line, or
-    // `SHARED` once another runs it too (none on a save of lines with their own stations, so no departures laid out)
     let rail = |l: usize| svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry);
     let hops = shared_hops(svc);
     let mut pats: HashMap<u32, Vec<Option<Pat>>> = HashMap::new();
@@ -207,7 +217,7 @@ pub fn groups(net: &Network, svc: &Service) -> Vec<Group> {
     let mut by: Vec<(u8, u32, u32, f64, Member)> = vec![];
     for l in 0..svc.lines.len() as u32 {
         let Some(ls) = rail(l as usize) else { continue };
-        let hop = |r: usize, k: usize| Some((ls.stop_node(r, k)?, ls.stop_node(r, k + 1)?)).filter(|h| hops.get(h) == Some(&SHARED));
+        let hop = |r: usize, k: usize| Some((ls.stop_node(r, k)?, ls.stop_node(r, k + 1)?)).filter(|h| hops.get(h).is_some_and(|&v| v == SHARED || v & SAME_LINE_BIT != 0));
         if !(0..2).any(|r| (0..ls.run_stop_count(r).saturating_sub(1)).any(|k| hop(r, k).is_some())) {
             continue;
         }
@@ -234,7 +244,7 @@ pub fn groups(net: &Network, svc: &Service) -> Vec<Group> {
         while j < by.len() && (by[j].0, by[j].1, by[j].2) == (by[i].0, by[i].1, by[i].2) && by[j].3 - by[i].3 <= SAME_RIDE_S {
             j += 1;
         }
-        if by[i..j].iter().any(|x| x.4.line != by[i].4.line) {
+        if by[i..j].iter().any(|x| (x.4.line, x.4.run) != (by[i].4.line, by[i].4.run)) {
             let q = by[i].0 as usize;
             let members: Vec<Member> = by[i..j].iter().map(|x| x.4).collect();
             let (factor, wait) = real_wait(&members_now(&members, q, &pats, svc), period_s(q));

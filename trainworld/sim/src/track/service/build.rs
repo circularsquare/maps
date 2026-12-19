@@ -468,7 +468,25 @@ pub(crate) fn build_line(net: &Network, l: u32) -> LineSvc {
             + run.revisits.iter().filter(|v| !v.turn).count()
             + usize::from(ls.carries_on[r]);
     }
+    ls.loop_meet = loop_meet(&ls);
     ls
+}
+
+/// Run offsets `[s0, s1]` (m) at the exit of the first derived track entry both laps of a two-way
+/// loop traverse in the same direction; `None` when the laps never share same-direction track
+/// (circles) or for non-loops.
+fn loop_meet(ls: &LineSvc) -> Option<[f64; 2]> {
+    if !ls.ok || !ls.paired() || ls.runs[0].segs.is_empty() || ls.runs[1].segs.is_empty() {
+        return None;
+    }
+    let mut r1_at: std::collections::HashMap<DEntry, usize> = std::collections::HashMap::with_capacity(ls.runs[1].segs.len());
+    for (i, &seg) in ls.runs[1].segs.iter().enumerate() {
+        r1_at.entry(seg).or_insert(i);
+    }
+    ls.runs[0].segs.iter().enumerate().find_map(|(i0, seg)| {
+        let &i1 = r1_at.get(seg)?;
+        Some([ls.runs[0].node_s[i0 + 1], ls.runs[1].node_s[i1 + 1]])
+    })
 }
 
 impl LineSvc {
@@ -698,7 +716,7 @@ thread_local! {
 fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
     let LineSvc {
         ok: _, running: _, stops: _, kind: _, carries_on: _, ends: _, dwell_stops: _, one_way: _, asymmetric: _, runs: _,
-        cars: _, train_len: _, round_trip: _, end_wait: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
+        cars: _, train_len: _, round_trip: _, loop_meet: _, end_wait: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
         boat: _, bus_size: _, timed: _, only: _,
     } = a;
     let run = |x: &Run, y: &Run| {
@@ -711,7 +729,7 @@ fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
             && same_track(x, y) && x.away == y.away && x.free == y.free
     };
     a.ok == b.ok && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.carries_on == b.carries_on && a.ends == b.ends && a.one_way == b.one_way
-        && a.cars == b.cars && a.train_len == b.train_len && a.shift == b.shift && a.ferry == b.ferry && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
+        && a.cars == b.cars && a.train_len == b.train_len && a.loop_meet == b.loop_meet && a.shift == b.shift && a.ferry == b.ferry && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
 }
 
 /// T-4431: line `l`'s service `ls` is as a build of it now lays it, each worked slot's profile the one its holds give.

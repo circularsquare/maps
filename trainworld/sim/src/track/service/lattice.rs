@@ -598,7 +598,13 @@ impl Service {
             if ls.one_way {
                 return f64::INFINITY;
             }
-            if net.line_trains[l].is_none() || t <= 0.0 || ls.is_loop() {
+            if t <= 0.0 {
+                return 0.0;
+            }
+            if ls.is_loop() {
+                return ls.loop_offset(lev, 3600.0 / t);
+            }
+            if net.line_trains[l].is_none() {
                 return 0.0;
             }
             let (h, there) = (3600.0 / t, ls.trip_len(net, l as u32, 0, lev));

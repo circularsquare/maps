@@ -607,8 +607,10 @@ impl TrackApi {
             return self.refuse(Issue::NoSuchLine { line: id });
         }
         let one_way = self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way);
-        let trip0 = self.w.svc.lines.get(l).filter(|ls| ls.ok).map_or(600.0, |ls| ls.trip_len(net, id, 0, MEDIUM));
-        let spaced = crate::track::daily::DailySchedule::spaced(count, trip0, one_way);
+        let ls = self.w.svc.lines.get(l).filter(|ls| ls.ok);
+        let trip0 = ls.map_or(600.0, |ls| ls.trip_len(net, id, 0, MEDIUM));
+        let loop_meet = ls.and_then(|ls| ls.loop_meet_times(MEDIUM));
+        let spaced = crate::track::daily::DailySchedule::spaced(count, trip0, one_way, loop_meet);
         let was_daily = net.daily_of(l).is_some();
         let next = if weekend {
             let mut cur = net.daily_of(l).map(|d| (**d).clone()).unwrap_or_else(|| spaced.clone());

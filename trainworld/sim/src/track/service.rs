@@ -220,6 +220,10 @@ pub struct LineSvc {
     /// Per slot: both runs with dwell, holds and their closing stands (`LineSvc::lap`);
     /// for a loop, twice the longer lap.
     pub round_trip: [f64; SLOTS],
+    /// Two-way loop only: run offsets `[s0, s1]` (m) at the exit of the first derived track entry
+    /// both laps traverse in the same direction, used to space lap 1 half a headway after lap 0
+    /// there. `None` for circles (no shared same-direction track) and open/one-way lines.
+    pub loop_meet: Option<[f64; 2]>,
     /// T-3931: per slot and run, whole headways more its trains stand at the end of that run, so
     /// the one whose own timetable runs longest still makes its next departure there (headway lines,
     /// `timing::own_ends`). In the round trip and each trip's length, never in the departure
@@ -290,6 +294,12 @@ impl Run {
         let x = self.segs[i];
         crate::track::derived::along_in(self.window(net, i), x.dir(), net.edge_len[net.d_piece(x.edge()) as usize], s)
     }
+}
+
+/// Offset of lap 1 from lap 0 so lap 1 passes their first shared same-direction track entry
+/// (`meet = [t0, t1]`) half a headway after lap 0, within `[0, headway)`.
+pub fn loop_meet_offset(meet: [f64; 2], headway: f64) -> f64 {
+    (meet[0] + headway / 2.0 - meet[1]).rem_euclid(headway)
 }
 
 /// Flat index for period `q`, run `r`, stop `k` in a per-run array of `n0` then `n1` stops per period
@@ -545,6 +555,21 @@ impl LineSvc {
     }
     pub fn is_loop(&self) -> bool {
         self.kind != LoopKind::None
+    }
+    /// Times `[t0, t1]` from each lap's departure to `loop_meet` in slot `lev` (falling back to
+    /// `free` when `prof[lev]` is unworked).
+    pub fn loop_meet_times(&self, lev: usize) -> Option<[f64; 2]> {
+        let [s0, s1] = self.loop_meet?;
+        let at = |r: usize, s: f64| {
+            let ph = &self.runs[r].prof[lev].phases;
+            let ph = if ph.is_empty() { &self.runs[r].free.phases } else { ph };
+            profile::time_at(ph, s)
+        };
+        Some([at(0, s0), at(1, s1)])
+    }
+    /// Run 1's departure offset from run 0 for a two-way loop whose laps share track in the same direction.
+    pub fn loop_offset(&self, lev: usize, headway: f64) -> f64 {
+        self.loop_meet_times(lev).map_or(0.0, |t| loop_meet_offset(t, headway))
     }
     /// T-5535, T-7000: the trains that can stand waiting at the end of each run (`LineSvc::ends`); 1 on a circle or
     /// with no track.

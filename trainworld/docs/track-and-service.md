@@ -1970,7 +1970,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   they start coming back (a circle's closing stop off, a turned line's way back), keeping the way back's stops as
   stored (`runs::opened`, T-6030). On a loop set both ways, run 0 goes around one way and run 1 the other.
   Each lap has its own trains and starts and ends at A. A circle stands the dwell there and a balloon
-  stands the turnaround.
+  stands the turnaround. Where both laps share track in the same direction (an end loop's stem or a
+  barbell's middle, `LineSvc::loop_meet`), lap 1 is offset so it passes the exit of their first shared
+  track entry half a headway after lap 0 (for headway/count periods, weekends, and exact daily counts
+  alike); circles share no same-direction track and keep offset 0 (R106).
   **One way** (T-2981, `LineData::one_way`, toggled in the line
   panel, `TrackApi::set_line_one_way`): run 1 carries no trains. Its lattice's `off` is infinite, so it has
   no departures, trips, account or boarding (its span is 0: demand sees no train due, T-842), and it takes
@@ -2182,7 +2185,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   A whole-line fleet's reverse departures are offset by the forward trip so
   each train turns straight back; a headway line's by the forward trip and a share of the time its trains
   wait out (Headway mode above, `Service::spare`), so they stand that share at the last stop and the
-  rest at the first (T-2607; the share is `Network::line_split`, below, 0.5 where none is set). **Spaced from other lines** (T-1925, notes/T-1900.md D1): every
+  rest at the first (T-2607; the share is `Network::line_split`, below, 0.5 where none is set). A two-way
+  loop offsets lap 1 by `(t0 + h / 2 - t1) mod h` at its first shared same-direction track entry (`LineSvc::loop_meet`,
+  0 when none, R106), and `span::gaps` counts both laps together on shared hops (while `gap_pass` still moves
+  only different lines apart). **Spaced from other lines** (T-1925, notes/T-1900.md D1): every
   departure of a level, both runs, leaves a phase after those times, under a headway
   (`Network::line_phase`, `Lattice::phase`), picked so the line's trains and those of each line it
   shares track, a platform or a flat junction move with reach the first place they meet as far apart

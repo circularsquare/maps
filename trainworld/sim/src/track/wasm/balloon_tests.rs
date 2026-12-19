@@ -518,3 +518,171 @@ fn t6544_end_loop_one_way_track() {
     assert_eq!(b.load_changes(), [0, id, 0]);
     assert_eq!(b.load_stopped(), [id]);
 }
+
+#[test]
+fn t6545_end_loop_even_spacing_periods_daily_weekend() {
+    use crate::track::params::SLOTS;
+    use crate::track::service::lattice_deps_local;
+
+    let (mut s, id) = end_loop();
+    // Different weekend trains so weekends exercise `rest_off` (weekdays already have 6/4/2).
+    assert_eq!(s.a.set_line_weekend_counts(id, 4, 2, 2), 0, "{}", s.a.issues());
+    let check_even = |a: &TrackApi, what: &str| {
+        let ls = &a.w.svc.lines[id as usize];
+        assert!(ls.loop_meet.is_some(), "{what}: expected loop_meet");
+        let lat = a.w.svc.lattice(&a.w.net, id as usize).unwrap();
+        // Check every worked slot on weekdays and weekends.
+        for (day_kind, tph, off) in [("weekday", lat.tph, lat.off), ("weekend", lat.rest_tph, lat.rest_off)] {
+            for lev in 0..SLOTS {
+                if !a.w.net.slot_worked(lev) || tph[lev] <= 0.0 {
+                    continue;
+                }
+                let h = 3600.0 / tph[lev] as f64;
+                // Stem stops going out: k = 0 (first) and k = 1 (mid).
+                for k in [0usize, 1] {
+                    let d0 = ls.runs[0].prof[lev].dep[k];
+                    let d1 = off[lev] + ls.runs[1].prof[lev].dep[k];
+                    let gap = (d1 - d0).rem_euclid(h);
+                    assert!(
+                        (gap - h / 2.0).abs() < 1.0,
+                        "{what} {day_kind} slot {lev} stop {k}: gap={gap:.2}s vs h/2={:.2}s",
+                        h / 2.0
+                    );
+                }
+            }
+        }
+    };
+    check_even(&s.a, "explicit fleet");
+
+    // Default fleet (`line_trains == None`) must also space evenly.
+    s.a.w.net.line_trains[id as usize] = None;
+    check_even(&s.a, "default fleet");
+
+    // Exact daily count (9/day -> 06:00..22:00 every 2 h; half-headway = 1 h = 3600 s), weekdays and weekends.
+    assert_eq!(s.a.set_line_daily_count(id, 9, false), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_daily_count(id, 9, true), 0, "{}", s.a.issues());
+    let lat = s.a.w.svc.lattice(&s.a.w.net, id as usize).unwrap();
+    let ls = &s.a.w.svc.lines[id as usize];
+    let (mut deps0, mut deps1) = (vec![], vec![]);
+    lattice_deps_local(&lat, 0, 0.0, 86400.0, &mut deps0);
+    lattice_deps_local(&lat, 1, 0.0, 86400.0, &mut deps1);
+    assert_eq!((deps0.len(), deps1.len()), (9, 9));
+    let lev0 = s.a.w.net.slots().next().unwrap();
+    for k in [0usize, 1] {
+        let t0 = ls.runs[0].prof[lev0].dep[k];
+        let t1 = ls.runs[1].prof[lev0].dep[k];
+        for i in 0..9 {
+            let gap = (deps1[i].0 + t1) - (deps0[i].0 + t0);
+            assert!((gap - 3600.0).abs() < 60.0, "daily stop {k} dep {i}: gap={gap:.1}s");
+        }
+    }
+}
+
+#[test]
+fn t6545_double_ring_both_ways_keeps_zero_offset() {
+    use crate::track::params::SLOTS;
+    let mut s = super::test_util::scenes::double_ring();
+    let id = s.a.new_line_id();
+    assert_eq!(
+        s.a.set_line_with_trains(id, &[s.st_a, s.st_b, s.st_c, s.st_d, s.st_a], 6, 4, 2, 30.0, 180.0, 0, 0, "C".into()),
+        0,
+        "{}",
+        s.a.issues()
+    );
+    let ls = &s.a.w.svc.lines[id as usize];
+    assert!(ls.running && ls.paired());
+    assert_eq!(ls.loop_meet, None, "a circle has no shared same-direction track");
+    let lat = s.a.w.svc.lattice(&s.a.w.net, id as usize).unwrap();
+    assert_eq!(lat.off, [0.0; SLOTS]);
+    assert_eq!(lat.rest_off, [0.0; SLOTS]);
+}
+
+#[test]
+fn t6545_barbell_both_ways_even_at_first_middle_stop() {
+    use crate::track::tests::terminals_at_dead_ends;
+    let mut w = world();
+    let a0 = node(&mut w, -4000.0, 0.0, 0);
+    let b = node(&mut w, -2000.0, 0.0, 0);
+    let m = node(&mut w, 0.0, 0.0, 0);
+    let j = node(&mut w, 250.0, 0.0, 0);
+    let k = node(&mut w, 500.0, 180.0, 0);
+    let jw = node(&mut w, -4250.0, 0.0, 0);
+    let x = node(&mut w, -4500.0, 180.0, 0);
+    edge(&mut w, a0, b, &[], 0).unwrap();
+    edge(&mut w, b, m, &[], 0).unwrap();
+    edge(&mut w, m, j, &[], 0).unwrap();
+    edge(&mut w, j, k, &[(300.0, 0.0)], 0).unwrap();
+    edge(&mut w, k, j, &[(700.0, 360.0), (875.0, -180.0), (350.0, 0.0)], 0).unwrap();
+    edge(&mut w, jw, a0, &[], 0).unwrap();
+    edge(&mut w, jw, x, &[(-4300.0, 0.0)], 0).unwrap();
+    edge(&mut w, x, jw, &[(-4700.0, 360.0), (-4875.0, -180.0), (-4350.0, 0.0)], 0).unwrap();
+    for n in [a0, b, m, k, x] {
+        node_station(&mut w, n, 200);
+    }
+    terminals_at_dead_ends(&mut w);
+    let mut a = crate::track::wasm::test_util::api_rich();
+    a.w = w;
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[x], 8, 6, 4, 30.0, 180.0, 0, 0, "BB".into()), 0, "{}", a.issues());
+    for st in [a0, b, m, k] {
+        assert_eq!(a.add_stop(id, st), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    for _ in 0..2 {
+        let Some(t) = turn_offers(&a.w.net, id).into_iter().next() else { break };
+        assert_eq!(a.turn_end(id, t.branch), 0, "{}", a.issues());
+        let _ = a.construct_all();
+    }
+    assert!(!a.line_one_way(id));
+    let ls = &a.w.svc.lines[id as usize];
+    assert!(ls.running && ls.paired(), "barbell must be a two-way loop");
+    assert!(ls.loop_meet.is_some(), "barbell shares middle track in the same direction");
+    let lat = a.w.svc.lattice(&a.w.net, id as usize).unwrap();
+    // First stop in the middle going east: a0 followed by b.
+    let find_east = |r: usize| {
+        (0..ls.run_stop_count(r).saturating_sub(1))
+            .find(|&i| ls.stop_node(r, i) == Some(a0) && ls.stop_node(r, i + 1) == Some(b))
+            .expect("eastbound a0->b stop")
+    };
+    let (k0, k1) = (find_east(0), find_east(1));
+    for lev in a.w.net.slots() {
+        if lat.tph[lev] <= 0.0 {
+            continue;
+        }
+        let h = 3600.0 / lat.tph[lev] as f64;
+        let d0 = ls.runs[0].prof[lev].dep[k0];
+        let d1 = lat.off[lev] + ls.runs[1].prof[lev].dep[k1];
+        let gap = (d1 - d0).rem_euclid(h);
+        assert!((gap - h / 2.0).abs() < 2.0, "barbell middle stop slot {lev} gap={gap:.2}s vs h/2={:.2}s", h / 2.0);
+    }
+}
+
+#[test]
+fn t6545_end_loop_gaps_group_and_circle_gap_pass() {
+    use crate::track::span::gaps::{groups, shared_hops, SHARED};
+
+    let (s, id) = end_loop();
+    let hops = shared_hops(&s.a.w.svc);
+    assert_ne!(hops.get(&(s.first, s.mid)), Some(&SHARED), "same-line stem hop is not multi-line SHARED");
+    let gs = groups(&s.a.w.net, &s.a.w.svc);
+    let ls = &s.a.w.svc.lines[id as usize];
+    let stem_g = gs
+        .iter()
+        .find(|g| g.q == 0 && g.members.iter().any(|m| m.line == id && m.run == 0 && ls.stop_node(0, m.k as usize) == Some(s.first)))
+        .expect("stem hop should form a spacing group for both laps");
+    assert!(stem_g.members.iter().any(|m| m.line == id && m.run == 1), "group includes both laps");
+    assert!((stem_g.factor - 1.0).abs() < 0.05, "evenly spaced stem has factor ~1, got {}", stem_g.factor);
+
+    // Two-way circle: `shared_hops` has no `SHARED` entry, loop stops form no group, and `gap_pass` produces no moves.
+    let mut ring = super::test_util::scenes::double_ring();
+    let cid = ring.a.new_line_id();
+    assert_eq!(
+        ring.a.set_line_with_trains(cid, &[ring.st_a, ring.st_b, ring.st_c, ring.st_d, ring.st_a], 6, 4, 2, 30.0, 180.0, 0, 0, "C".into()),
+        0,
+        "{}",
+        ring.a.issues()
+    );
+    assert!(shared_hops(&ring.a.w.svc).values().all(|&v| v != SHARED));
+    assert!(groups(&ring.a.w.net, &ring.a.w.svc).is_empty(), "circle loop stops are not shared between laps");
+    assert!(ring.a.w.svc.moves_of(cid as usize).is_empty());
+}
