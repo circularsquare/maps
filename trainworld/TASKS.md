@@ -719,6 +719,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
+- T-7133 [P3] {L:map-look} A tiny segment's round cap can draw a sideways spike
+  - Context: From the 0.5.0.4 second review (appmap2, display only, untested): at z11-z14 shared ribbons or z15+ parted tracks, a round cap on a segment about 1 px long where the lane shift changes can spike. STROKE_VS in app/src/map/rendererShaders.ts 521-533 guards width changes, not shift changes. Screenshot first.
+  - Goal: No sideways spike at a lane change on a very short segment.
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -931,6 +934,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7128 [P3] {L:track-rework} {after:T-7112} {goal:T2} A branch laid on a single changes no track's way
   - Context: After T-7112 crossovers no longer change automatic single ways, but any other branch, siding or junction still ends the single's run, which can flip two-way (ways.rs end_vote and group_ways: a junction with no join votes both ways), so goal T2 stays untrue. Which leg carries on at an unlinked junction isn't stored, and many saves re-derive. Design round first.
   - Goal: Laying or deleting any branch leaves every other track's way as it was, on her saves and the held saves
+- T-7132 [P3] {L:track-rework} An unbuilt crossover gives a running terminal two-platform turning
+  - Context: From the 0.5.0.4 second review (tracknet, untested): a running line turning back at a built multi-track terminal gets two-platform turn capacity from a sketched unbuilt crossover. Network::end_turn (sim/src/track/net/turn_end.rs 277-282) checks built-only on the platform piece, not the crossovers. Test first.
+  - Goal: Turn capacity and platform spreading count only built crossovers.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -942,6 +948,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6352 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: From the flicker diagnosis (notes/flicker-2026-12-12.md): her new line's first train stood 15 minutes behind another line's train at the shared Palam Village platform, while its timetable showed it gone. A display lie, not a flicker.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
+- T-7131 [P3] {L:timetables} A pair of timed lines averages on weekends only
+  - Context: From the 0.5.0.4 release findings (T-4510): when one of two timed lines is released alone, or a pair is timed later, the pair's averaged offset shows on weekends only. Saves are fine. Reach: few.
+  - Goal: A pair of timed lines averages the same on weekdays and weekends however it was timed.
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.
