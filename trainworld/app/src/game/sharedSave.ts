@@ -136,8 +136,8 @@ export async function forShare(bytes: Uint8Array): Promise<Uint8Array | "big" | 
 }
 
 /** `h` with each region's day ledger cut to its last DAYS_KEPT days (the 30-day chart, yesterday's figures), keeping
- * its last entry: the region ledgers are most of a long game's header, one entry per region per day for 90 weeks before
- * `foldLedger` folds them (notes/T-3642.md). The network's own ledger stays whole. */
+ * its last entry: the region ledgers are most of a long game's header even after `foldLedger` folds older days into
+ * weeks and months (notes/T-3642.md). The network's own ledger stays whole. */
 function recentRegions(h: SaveHeader): SaveHeader {
   const today = h.ledger.at(-1)?.day;
   if (!h.regions || today === undefined) return h;

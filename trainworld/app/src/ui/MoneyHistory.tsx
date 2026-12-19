@@ -71,7 +71,7 @@ function entries(hours: boolean, zone: string | null): Entry[] {
 function binDays(list: Entry[], shift: number): { cols: Entry[]; binned: boolean } {
   const first = list[0].at, last = list[list.length - 1].at;
   if (last - first + 1 <= MAX_COLS) return { cols: list, binned: false };
-  // T-3757: past HISTORY_COLS weeks the clock worker folds old days by month (ledgerFold.ts), so this must group by month there
+  // ledgerFold.ts folds days older than DAYS_KEPT into (Monday week, month) buckets up to HISTORY_COLS weeks and by month past it, so week/month grouping here matches
   const weeks = weeksSpanned(first, last);
   const months = monthIndex(last) - monthIndex(first) + 1;
   const per = Math.ceil(months / MAX_COLS);

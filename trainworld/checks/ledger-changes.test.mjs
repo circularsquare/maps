@@ -7,20 +7,26 @@ import assert from 'node:assert/strict';
 import { loadApp } from './lib.mjs';
 
 const {
+  DAYS_KEPT,
+  HISTORY_COLS,
   LEDGER_HOURS,
   applyLedgerChanges,
   clearLedgers,
   dayEntry,
   entryIn,
+  foldLedger,
   hourEntry,
   ledgerDays,
   ledgerHours,
   ledgerRegions,
   loadLedgers,
+  monthIndex,
   regionEntries,
   replaceLedgers,
   snapshotLedgers,
   takeLedgerChanges,
+  weekdayOf,
+  weeksSpanned,
   withLedgers,
   diffValue,
   applyPatch,
@@ -30,6 +36,8 @@ const {
     ledgerDays, ledgerHours, ledgerRegions, loadLedgers, regionEntries, replaceLedgers,
     snapshotLedgers, takeLedgerChanges, withLedgers,
   } from '@app/src/workers/ledgerStore.ts';
+  export { DAYS_KEPT, HISTORY_COLS, foldLedger, monthIndex, weeksSpanned } from '@app/src/workers/ledgerFold.ts';
+  export { weekdayOf } from '@app/src/game/days.ts';
   export { diffValue, applyPatch } from '@app/src/workers/valuePatch.ts';
 `);
 
@@ -97,21 +105,22 @@ for (let d = 1; d <= 1100; d++) {
     assert.ok((ch.hours?.drop?.length ?? 0) <= 1, `day ${d}: at most 1 net hour drop`);
     if (ch.hours?.drop?.length) capDropsSeen++;
 
-    // Day list: on steady-state days (past the first bulk fold), at most today + 1 grown month and 1 removed day
+    // Day list: on steady-state days (week-folding 125..625 or month-folding >640), at most today + 1 grown bucket and 1 removed day
+    const steady = (d > 125 && d < 625) || d > 640;
     if (ch.days?.drop?.length) {
       foldsSeen++;
-      if (d > 640) {
-        steadyFoldSteps++;
+      if (steady) {
+        if (d > 640) steadyFoldSteps++;
         assert.ok((ch.days.put?.length ?? 0) <= 2, `day ${d}: steady fold puts <= 2`);
         assert.ok(ch.days.drop.length <= 1, `day ${d}: steady fold drops <= 1`);
       }
-    } else if (d > 640) {
+    } else if (steady) {
       assert.ok((ch.days?.put?.length ?? 0) <= 1, `day ${d}: non-fold puts <= 1`);
     }
 
     page = applyLedgerChanges(page, structuredClone(ch));
-    // Check every step around fold onset, cap onset, and periodically across all 3 years
-    if (d <= 20 || (d >= 625 && d <= 650) || d % 50 === 0 || d === 1100) {
+    // Check every step around week-fold onset, month-fold onset, cap onset, and periodically across all 3 years
+    if (d <= 20 || (d >= 120 && d <= 140) || (d >= 625 && d <= 650) || d % 50 === 0 || d === 1100) {
       assertSame(page, `day ${d} h ${h}`);
     }
   }
@@ -202,4 +211,97 @@ rebuilt = withLedgers(patch ? applyPatch(clientMoney, patch) : clientMoney, appl
 checkMoney = withLedgers(body3, snapshotLedgers());
 assert.equal(JSON.stringify(rebuilt), JSON.stringify(checkMoney), 'optional key removed matches checkMoney');
 
-console.log(`ledger-changes: PASS (1100 days, ${foldsSeen} folds, ${capDropsSeen} cap drops, chargeShares, reload, unsettle, p.keys)`);
+// 7. Week-and-month folding invariants (T-7136): every folded entry lies in one Monday week and one month while
+// spanning <= HISTORY_COLS weeks (and one month after), and per-week / per-month sums equal the unfolded days.
+const FIELDS = ['fares', 'running', 'upkeep', 'loan', 'trains', 'build', 'rides', 'points'];
+const weekStart = (d) => d - weekdayOf(d);
+function sumBy(list, keyOf) {
+  const out = new Map();
+  for (const e of list) {
+    const k = keyOf(e.day);
+    let acc = out.get(k);
+    if (!acc) out.set(k, (acc = Object.fromEntries(FIELDS.map((f) => [f, 0]))));
+    for (const f of FIELDS) acc[f] += e[f] ?? 0;
+  }
+  return out;
+}
+function assertMapsClose(a, b, label) {
+  assert.deepEqual([...a.keys()].sort((x, y) => x - y), [...b.keys()].sort((x, y) => x - y), `${label}: keys`);
+  for (const [k, av] of a) {
+    const bv = b.get(k);
+    for (const f of FIELDS) assert.ok(Math.abs(av[f] - bv[f]) < 1e-9, `${label} key ${k} ${f}: ${av[f]} vs ${bv[f]}`);
+  }
+}
+
+function assertListsClose(a, b, label) {
+  assert.equal(a.length, b.length, `${label}: length`);
+  for (let i = 0; i < a.length; i++) {
+    assert.equal(a[i].day, b[i].day, `${label}[${i}]: day`);
+    for (const f of FIELDS) assert.ok(Math.abs((a[i][f] ?? 0) - (b[i][f] ?? 0)) < 1e-9, `${label}[${i}] ${f}: ${a[i][f]} vs ${b[i][f]}`);
+  }
+}
+
+const fullDays = [];
+const incFolded = [];
+const checkpoints = new Set([120, 150, 365, 629, 630, 631, 730, 1100]);
+for (let d = 1; d <= 1100; d++) {
+  const e = {
+    day: d,
+    fares: 10 + (d % 17) * 0.13,
+    running: 4 + (d % 11) * 0.07,
+    upkeep: 1.3,
+    loan: d % 7 === 0 ? 3.1 : 0,
+    trains: d % 40 === 0 ? 12.2 : 0,
+    build: d % 23 === 0 ? 5.7 : 0,
+    rides: 100 + (d % 29) * 0.3,
+    points: 20 + (d % 13) * 0.1,
+  };
+  fullDays.push(e);
+  incFolded.push({ ...e });
+  foldLedger(incFolded, d);
+
+  if (!checkpoints.has(d)) continue;
+  const oneShot = fullDays.map((x) => ({ ...x }));
+  foldLedger(oneShot, d);
+  assertListsClose(incFolded, oneShot, `day ${d}: incremental fold matches one-shot fold`);
+
+  const cut = d - DAYS_KEPT;
+  const recent = incFolded.filter((x) => x.day >= cut);
+  assert.ok(recent.length <= DAYS_KEPT + 1, `day ${d}: at most DAYS_KEPT+1 single days (${recent.length})`);
+  const folded = incFolded.filter((x) => x.day < cut);
+  const byMonth = weeksSpanned(incFolded[0].day, incFolded[incFolded.length - 1].day) > HISTORY_COLS;
+
+  if (!byMonth) {
+    // Every folded entry covers a contiguous run of days within one Monday week and one calendar month
+    for (let i = 0; i < folded.length; i++) {
+      const start = folded[i].day;
+      const end = (i + 1 < folded.length ? folded[i + 1].day : cut) - 1;
+      for (let x = start; x <= end; x++) {
+        assert.equal(weekStart(x), weekStart(start), `day ${d}: folded entry ${start}..${end} spans weeks at ${x}`);
+        assert.equal(monthIndex(x), monthIndex(start), `day ${d}: folded entry ${start}..${end} spans months at ${x}`);
+      }
+      if (i > 0) {
+        const prev = folded[i - 1].day;
+        assert.ok(
+          weekStart(prev) !== weekStart(start) || monthIndex(prev) !== monthIndex(start),
+          `day ${d}: adjacent folded entries ${prev}, ${start} share a (week, month) bucket`,
+        );
+      }
+    }
+    assertMapsClose(sumBy(incFolded, weekStart), sumBy(fullDays, weekStart), `day ${d} week sums`);
+  } else {
+    for (let i = 1; i < folded.length; i++) {
+      assert.notEqual(monthIndex(folded[i - 1].day), monthIndex(folded[i].day), `day ${d}: adjacent folded months`);
+    }
+  }
+  assertMapsClose(sumBy(incFolded, monthIndex), sumBy(fullDays, monthIndex), `day ${d} month sums`);
+}
+// Quiet region (days 1..10, folded at day 365): last entry stays, week & month sums match
+const quietRaw = fullDays.slice(0, 10).map((x) => ({ ...x }));
+const quietFolded = quietRaw.map((x) => ({ ...x }));
+foldLedger(quietFolded, 365);
+assert.equal(quietFolded[quietFolded.length - 1].day, 10, 'quiet region keeps its last day');
+assertMapsClose(sumBy(quietFolded, weekStart), sumBy(quietRaw, weekStart), 'quiet region week sums');
+assertMapsClose(sumBy(quietFolded, monthIndex), sumBy(quietRaw, monthIndex), 'quiet region month sums');
+
+console.log(`ledger-changes: PASS (1100 days, ${foldsSeen} folds, ${capDropsSeen} cap drops, chargeShares, reload, unsettle, p.keys, week/month fold)`);

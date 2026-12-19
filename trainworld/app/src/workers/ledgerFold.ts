@@ -1,7 +1,7 @@
-// T-3757: the day ledgers (the network's and each region's) keep every day for the History chart's all time, which
-// past HISTORY_COLS weeks draws a column per month or run of months. Once a ledger spans that long, its days older
-// than DAYS_KEPT fold into one entry per calendar month: the chart's sums come out the same, and a ledger grows by
-// 12 entries a year instead of 365 (notes/T-3757.md).
+// Day ledgers (the network's and each region's) keep every day within DAYS_KEPT for the 30-day chart, the loan's
+// week, and yesterday's figures. Older days fold into one entry per Monday week cut at month starts while the ledger
+// spans at most HISTORY_COLS weeks, and into one entry per calendar month after. Every folded entry lies inside one
+// chart week and one chart month, so the History chart's sums come out identical while a ledger stays compact.
 
 import { dateOf, DAY1_OF_YEAR, weekdayOf } from "../game/days";
 import type { DayLedger } from "./saveFile";
@@ -22,20 +22,24 @@ export interface Folded {
   removed: number[];
 }
 
-/** Fold `list`'s days before `today - DAYS_KEPT` into one entry per month, in place, once its own entries span more
- * weeks than the chart has columns (the chart reaches at least its last entry, so it groups by month). A folded entry
- * keeps its month's earliest day, so the chart's first day stays. Returns the days grown and removed, or null when
- * nothing folded. */
+/** Fold `list`'s days before `today - DAYS_KEPT` in place (never the last entry, so a quiet region keeps where its
+ * chart ends): into one entry per (Monday week, month) while `list` spans at most `HISTORY_COLS` weeks, and one entry
+ * per calendar month once it spans more. Each folded entry keeps its bucket's earliest day, so the chart's first day
+ * stays. Returns the days grown and removed, or null when nothing folded. */
 export function foldLedger(list: DayLedger[], today: number): Folded | null {
-  if (list.length < 2 || weeksSpanned(list[0].day, list[list.length - 1].day) <= HISTORY_COLS) return null;
+  if (list.length < 2) return null;
   const cut = today - DAYS_KEPT;
+  const byMonth = weeksSpanned(list[0].day, list[list.length - 1].day) > HISTORY_COLS;
+  const sameBucket = byMonth
+    ? (a: number, b: number) => monthIndex(a) === monthIndex(b)
+    : (a: number, b: number) => a - weekdayOf(a) === b - weekdayOf(b) && monthIndex(a) === monthIndex(b);
   const out: DayLedger[] = [];
   let grown: number[] | null = null, removed: number[] | null = null;
   let i = 0;
   // (never the last entry: a region quiet since keeps where its chart ends)
   for (; i < list.length - 1 && list[i].day < cut; i++) {
     const e = list[i], into = out[out.length - 1];
-    if (into && monthIndex(into.day) === monthIndex(e.day)) {
+    if (into && sameBucket(into.day, e.day)) {
       addFolded(into, e);
       (removed ??= []).push(e.day);
       if (!grown || grown[grown.length - 1] !== into.day) (grown ??= []).push(into.day);
