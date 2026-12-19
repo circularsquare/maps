@@ -61,65 +61,6 @@
       "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
     },
     {
-      "id": "t3033-in-w1",
-      "task": "T-6054",
-      "what": "bku built again after the unit moves (wave 1 of 2), then the join for IND and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3033",
-        "bku",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
-      "hold": {
-        "until": [
-          "T-6992"
-        ],
-        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
-      }
-    },
-    {
-      "id": "t3033-in-w2",
-      "task": "T-6054",
-      "what": "maj built again after the unit moves (wave 2 of 2), then the join for IND and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3033",
-        "maj",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t3033-in-w1"
-      ],
-      "est_min": 30,
-      "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
-    },
-    {
       "id": "t3033-pk-w1",
       "task": "T-6055",
       "what": "fai built again after the unit moves (wave 1 of 2), then the join for PAK and a freeze",
@@ -177,141 +118,6 @@
       ],
       "est_min": 30,
       "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t5059-in-plan",
-      "task": "T-5059",
-      "what": "the IND plan edit for zones in pieces: Tigaon (46k) from Palwal to Delhi, Nandigama (39k) from Hyderabad to Mahbubnagar, Shamirpet (126k) from its zone to Hyderabad, which zone is renamed Gajwel",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/notes/T-3688/kit/plan_edit.py",
-        "trainworld/notes/T-5059/IND.json",
-        "--go"
-      ],
-      "cores": 1,
-      "writes": [
-        "plan"
-      ],
-      "after": [
-        "t3033-in-w2"
-      ],
-      "est_min": 2,
-      "note": "sets ned, hth, hyd, mhb and smt planned; the outline-rule waves rebuild them, hyd twice (wave 1 gives Nandigama up, wave 4 takes Shamirpet once smt has left it in wave 3)"
-    },
-    {
-      "id": "t3033-in-k2-w1",
-      "task": "T-6054",
-      "what": "ply, lkh, ned, hyd, kma, jal built again under the outline rule (kind 2, wave 1 of 4), ned with Tigaon and hyd without Nandigama (T-5059), then the join for IND and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3033",
-        "ply,lkh,ned,hyd,kma,jal",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t5059-in-plan"
-      ],
-      "est_min": 60,
-      "note": "only after the T-3033 osm_units change has landed; each leaves a tenth or more of a neighbour row's units, rebuilt in the waves after; exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t3033-in-k2-w2",
-      "task": "T-6054",
-      "what": "toh, mhi, gam, hop (mended) and hth, sxx, skd, nlg, mhb, zah, zir (taking back land) built again (kind 2, wave 2 of 4; mhb takes Nandigama, hth no longer holds Tigaon: T-5059), then the join for IND and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3033",
-        "toh,mhi,gam,hth,sxx,skd,nlg,mhb,zah,hop,zir",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t3033-in-k2-w1"
-      ],
-      "est_min": 90,
-      "note": "zir takes back Ziradei, which maj (t3033-in-w2) leaves under the rule; zah, hth, nlg, mhb leave land to wave 3; exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t3033-in-k2-w3",
-      "task": "T-6054",
-      "what": "smt (now Gajwel, leaving Shamirpet to hyd: T-5059), tdu, krj, miy built again (kind 2, wave 3 of 4), then the join for IND and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-3033",
-        "smt,tdu,krj,miy",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t3033-in-k2-w2"
-      ],
-      "est_min": 45,
-      "note": "smt after kma and zah, which leave it land, and before hyd takes Shamirpet in wave 4; miy leaves land to dek; exit 3 names the restore.py undo; Shamirpet (about 116,000 people) is in no zone from here until wave 4: no publish or freeze shipped between them"
-    },
-    {
-      "id": "t3033-in-k2-w4",
-      "task": "T-6054",
-      "what": "dek, and hyd a second time to take Shamirpet now that smt (wave 3) has left it (T-5059), built again (kind 2, wave 4 of 4), then the join for IND and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-5059",
-        "dek,hyd",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t3033-in-k2-w3"
-      ],
-      "est_min": 60,
-      "note": "dek takes back what nlg, mhb and miy leave; hyd's first build (wave 1) was cut by smt's old outline, which held 83% of Shamirpet; exit 3 names the restore.py undo; run it straight after wave 3, no publish between (Shamirpet is in no zone until it ends)",
-      "again_after": "t3033-in-k2-w1"
     },
     {
       "id": "t3754-relax",
@@ -618,285 +424,6 @@
       }
     },
     {
-      "id": "t4876-ank-tr",
-      "task": "T-6991",
-      "what": "Bodrum, Tarsus, Gaziantep built again on today's code so DLM, BJV, COV, GZT get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "bdm,tsu,gai",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 150,
-      "need_gb": 1.5,
-      "note": "jobs short of the staff figure near the airport: 11,044 (before, packs today: DLM 1004/4510; BJV 1273/3245; COV 621/4347; GZT 616/2455); notes/T-4876.md",
-      "folded_into": "t4562-ankara"
-    },
-    {
-      "id": "t4562-ankara",
-      "task": "T-4562",
-      "what": "Ankara takes in Sincan and Turkey rows move to the turkey module: plan edit, retire sic, rebuild 72 rows (Bodrum, Tarsus, Gaziantep airport staff folded in), then Turkey joined with no cut at 5 km (T-6991)",
-      "kind": "country",
-      "cmd": [
-        "powershell",
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "trainworld/notes/T-4562/kit/ankara.ps1",
-        "-All",
-        "-SimDir",
-        "C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\t4562sim"
-      ],
-      "cores": 6,
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry",
-        "plan"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 240,
-      "note": "replaces T-2296's replan (zone-turkey 11-30: no Turkey replan, notes/zone-maps.md); the script backs up (T4562 pre) and claims cores itself; zonediff's Turkey page draws it; Anita approved 11-30",
-      "rows": [
-        "aay",
-        "adm",
-        "adp",
-        "afy",
-        "agm",
-        "akd",
-        "aks",
-        "ank",
-        "anl",
-        "ate",
-        "atk",
-        "ato",
-        "bdm",
-        "bfr",
-        "blm",
-        "bnz",
-        "btm",
-        "bur",
-        "cnk",
-        "cnm",
-        "cok",
-        "dir",
-        "duz",
-        "dve",
-        "edi",
-        "efe",
-        "elz",
-        "erg",
-        "gai",
-        "ilk",
-        "ino",
-        "ipe",
-        "isn",
-        "isr",
-        "ist",
-        "izm",
-        "kce",
-        "kik",
-        "kmn",
-        "kon",
-        "kpk",
-        "ksa",
-        "kse",
-        "kuy",
-        "kys",
-        "kzl",
-        "msm",
-        "nix",
-        "odu",
-        "ons",
-        "orh",
-        "osi",
-        "pld",
-        "plt",
-        "pmu",
-        "sey",
-        "slh",
-        "slr",
-        "sly",
-        "spx",
-        "srz",
-        "sva",
-        "sve",
-        "syi",
-        "tba",
-        "tom",
-        "tsu",
-        "usa",
-        "yae",
-        "yes",
-        "yum",
-        "yun"
-      ]
-    },
-    {
-      "id": "t4876-mum-in-maharashtra",
-      "task": "T-4876",
-      "what": "Salcete built again on today's code so GOX get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "slx",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 95,
-      "need_gb": 2.5,
-      "note": "jobs short of the staff figure near the airport: 3,332 (before, packs today: GOX 970/4301); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-6646"
-        ],
-        "why": "waits for T-6646 (a run touches only the places its job names), orch 11 12-15 after the Mexico slip; Bolivia (t5571-bo-w1) first after it"
-      }
-    },
-    {
-      "id": "t5571-in-w1",
-      "task": "T-5571",
-      "kind": "rebuild",
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "what": "dop built again without the moved unit, then the join and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-5571",
-        "dop",
-        "--jobs",
-        "{cores}"
-      ],
-      "est_min": 60,
-      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
-      "hold": {
-        "until": [
-          "T-6992"
-        ],
-        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
-      }
-    },
-    {
-      "id": "t5571-in-w2",
-      "task": "T-5571",
-      "kind": "rebuild",
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "what": "ben built again with the moved unit, then the join and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-5571",
-        "ben",
-        "--jobs",
-        "{cores}"
-      ],
-      "after": [
-        "t5571-in-w1"
-      ],
-      "est_min": 60,
-      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t5571-in-vns-w1",
-      "task": "T-5571",
-      "kind": "rebuild",
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "what": "bdh built again without the moved unit, then the join and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-5571",
-        "bdh",
-        "--jobs",
-        "{cores}"
-      ],
-      "est_min": 40,
-      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo",
-      "hold": {
-        "until": [
-          "T-6992"
-        ],
-        "why": "rides with this country's no-cut solve once its fit is prepared (her 12-18; notes/no-cut-plan.md, Countries with held fixes)"
-      }
-    },
-    {
-      "id": "t5571-in-vns-w2",
-      "task": "T-5571",
-      "kind": "rebuild",
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "what": "var built again with the moved unit, then the join and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-5571",
-        "var",
-        "--jobs",
-        "{cores}"
-      ],
-      "after": [
-        "t5571-in-vns-w1"
-      ],
-      "est_min": 40,
-      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
-    },
-    {
       "id": "t5571-pk-w1",
       "task": "T-5571",
       "kind": "rebuild",
@@ -956,33 +483,61 @@
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
     },
     {
-      "id": "t6990-mm-solve",
-      "task": "T-6990",
-      "what": "Myanmar solved with no cut at 5 km, its farm and family workers half off the commute (T-7041), then a freeze",
+      "id": "t6992-in",
+      "task": "T-6992",
+      "what": "India solved with no cut at 5 km, its farm and family workers half off the commute (T-7041), its held fixes folded in: T-5059's plan edit (Tigaon to Delhi, Nandigama to Mahbubnagar, Shamirpet to Hyderabad, its old zone renamed Gajwel), 29 rows built in seven waves with no solve between (Basantpur, the Bengaluru and Varanasi airport moves, the outline-rule rows, Goa's airport staff), then one solve of all 21 Indian units and a freeze",
       "kind": "rebuild",
       "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-6990",
-        "MM",
-        "--jobs",
-        "{cores}"
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "artifacts/trainworld/scratch/t6992prep/kit/india.ps1"
       ],
-      "min": 2,
+      "cores": 6,
+      "min": 3,
       "writes": [
         "packs",
-        "registry"
+        "registry",
+        "plan"
       ],
       "locks": "own",
-      "backup": true,
-      "need_gb": 2,
-      "est_min": 60,
-      "after": [
-        "t4562-ankara"
+      "backup": false,
+      "need_gb": 6,
+      "est_min": 480,
+      "rows": [
+        "bku",
+        "dop",
+        "bdh",
+        "slx",
+        "ned",
+        "ply",
+        "lkh",
+        "kma",
+        "jal",
+        "maj",
+        "ben",
+        "var",
+        "hth",
+        "sxx",
+        "skd",
+        "gam",
+        "toh",
+        "mhi",
+        "zah",
+        "hop",
+        "zir",
+        "krj",
+        "smt",
+        "tdu",
+        "hyd",
+        "nlg",
+        "mhb",
+        "miy",
+        "dek"
       ],
-      "note": "Myanmar is its own solve unit (in Thailand's mug-th join its packs were fixed neighbours); MM 5 and vulnerable_at_home MM 0.5 in borders.json; fit board before: between 3.00 with cut"
+      "note": "replaces t3033-in-w1/-w2, t5059-in-plan, t3033-in-k2-w1..w4, t5571-in-w1/-w2, t5571-in-vns-w1/-w2, t4876-mum-in-maharashtra (drop those first: their rows overlap); IN 5 and vulnerable_at_home IN 0.5 in borders.json before it starts; the kit backs up IN,PK,BD,CN,MM itself (pre and prejoin), undo lines in its FAILED message; fit board before: with cut, trips 2.47, far 0.190, between 5.79 (12-18); scratch at 5 km with the share, India less Maharashtra: trips 2.25, far 0.149, between 3.15 (same packs with cut 2.48, 0.191, 5.94); Maharashtra's unit (mum-in-maharashtra) did not settle in the scratch solve (1.3-3.1% for 50 steps, stopped at step 110): test it before this job (t6992prep report)"
     }
   ]
 }
