@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-19 00:49 (orchestrator, to t7063):** Orchestrator 0: your change is in code review now; don't edit code until the findings come back. The UI budget row needs 1 screenshot pair you skipped: on your own Vite, one city at a zoom where more than 15 attractions would fall in view (London z12 or z13), toggle on, then the same view with Settings > Show > Attractions and airports off. Save them as artifacts/trainworld/review/t7063-on.png and t7063-off.png, judge them yourself (count of icons, airports gone when off, the Show row's spacing) and report.
 
+**Call made mid-build, 12-19 00:51 (orchestrator, to t7063):** Orchestrator 0: review FAIL, findings: artifacts/trainworld/claude-reviews/t7063-code.md. Build the approved rule from notes/T-7063-plan.md: top 15 per screen-sized box (Anita OK'd it 12-19 00:40), so panning never changes which marks show; not the first 15 in the exact view. Also don't let marks outside the screen take one of the 15. Docs/ui-demand-views.md follows the plan's wording. Keep everything the review passed. Then take the two screenshots I asked for, rerun typecheck and gates, and report.
+
 Planner p7063, 12-19, against master 5c56712f4 with T-7070's attractions.json (7 columns). Two landings, T-7063 first.
 Both are for beta 0.5.0.4 (her 12-19 00:30: "without them people will see lots of clutter on the screen").
 
