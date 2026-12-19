@@ -502,35 +502,6 @@
       ]
     },
     {
-      "id": "t4366-origins",
-      "task": "T-6990",
-      "what": "Mae Sot (mso) built again with its centre on its own town, then Thailand and Myanmar joined with no cut at 5 km (T-6990) and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4366",
-        "mso",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry",
-        "plan"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 120,
-      "note": "both centres lay in a neighbour's outline (mwh in meu's, mso in hpa's across the Moei), so the gate's jump to the centre would fail; about 1 core-min a build; exit 3 names the restore.py undo; Tabatinga (tbt) takes its centre through t3747-br; notes/T-4366.md",
-      "after": [
-        "t4366-mso-plan"
-      ]
-    },
-    {
       "id": "t4722-spikes",
       "task": "T-4722",
       "what": "the 115 pack outlines with a hairline spike (Karbala's runs 59 km across the zone) written again without it, no area change",
@@ -983,6 +954,35 @@
       ],
       "est_min": 30,
       "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t6990-mm-solve",
+      "task": "T-6990",
+      "what": "Myanmar solved with no cut at 5 km, its farm and family workers half off the commute (T-7041), then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-6990",
+        "MM",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 2,
+      "est_min": 60,
+      "after": [
+        "t4562-ankara"
+      ],
+      "note": "Myanmar is its own solve unit (in Thailand's mug-th join its packs were fixed neighbours); MM 5 and vulnerable_at_home MM 0.5 in borders.json; fit board before: between 3.00 with cut"
     }
   ]
 }
