@@ -54,6 +54,9 @@ pub const SHARED_NODE_CLEAR: f64 = 25.0;
 pub const TRACK_PITCH_M: f64 = 4.0;
 /// T-4865: the widest centre-to-centre spacing between parallel tracks the track tool sets, m.
 pub const TRACK_PITCH_MAX_M: f64 = 20.0;
+/// T-7156: widest rail-to-rail gap a pair stroke covers at every zoom, m (where doubles start to spread,
+/// `TRACK_PITCH_M` is 4/7 of a line width, so one line width is 7 m there).
+pub const PAIR_COVER_M: f64 = 1.75 * TRACK_PITCH_M;
 /// How far the outer tracks of a piece of `n` tracks `pitch` m apart lie from its centre line, m.
 pub fn outer_offset_at(n: usize, pitch: f64) -> f64 {
     (n.max(1) as f64 - 1.0) / 2.0 * pitch

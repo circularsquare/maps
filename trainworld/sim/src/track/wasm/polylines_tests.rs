@@ -286,7 +286,7 @@ fn check_strokes(net: &Network, all: &[&[f64]], pts: &[[f64; 2]], raw: &[f64], l
                     let (qs, qe_s) = own_span(fq, start, end);
                     let rp = overlap_pts(net, r, pts, rs, re);
                     let qp = overlap_pts(net, q, pts, qs, qe_s);
-                    let fits = |a: &[[f64; 2]], b: &[[f64; 2]]| a.iter().all(|&p| dist_to(p, b) <= PAIR_LIMIT_M * net.k_at(p[1]));
+                    let fits = |a: &[[f64; 2]], b: &[[f64; 2]]| a.iter().all(|&p| dist_to(p, b) <= crate::track::params::PAIR_COVER_M * net.k_at(p[1]));
                     assert!(!(fits(&rp, &qp) && fits(&qp, &rp)), "{label}: missing pair stroke for {r:?} and {q:?}");
                 }
             }
@@ -525,6 +525,15 @@ fn t6592_four_track_line_on_two_tracks_is_one_stroke() {
                     assert!(!shared, "non-neighbours {r:?} {q:?}");
                     continue;
                 }
+                let ra = net.rail(scene.main, r[4] as u8);
+                let rb = net.rail(scene.main, q[4] as u8);
+                let fits = mid_chainages(&ra, &rb, r[6], r[7])
+                    .iter()
+                    .all(|&s| (ra.off_at(s) - rb.off_at(s)).abs() <= crate::track::params::PAIR_COVER_M);
+                if !fits {
+                    assert!(!shared, "wide stretch paired {r:?} {q:?}");
+                    continue;
+                }
                 assert!(shared, "separate strokes {r:?} {q:?}");
                 let s = strokes[r[14] as usize];
                 assert_ne!(s[8] as u32 & LINE_PAIR, 0);
@@ -540,49 +549,115 @@ fn t6592_four_track_line_on_two_tracks_is_one_stroke() {
 }
 
 #[test]
-fn t6004_pushed_apart_double_is_one_stroke_on_the_middle() {
-    let (a, l) = run(2, &[800.0, 4000.0, 7200.0], true, true);
+fn t7147_pushed_apart_double_pairs_only_where_one_stroke_covers() {
+    use crate::track::wasm::test_util::{at_node, ends, node_near};
+
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2500.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n1 = node_near(&a, 2500.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n1), free(5500.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n2 = node_near(&a, 5500.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n2), free(8000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e0 = edge_over(&a, 800.0);
+    assert_eq!(a.add_station(3, e0, 800.0, 0.0, 200, "S0".into()), 0, "{}", a.issues());
+    let e1 = edge_over(&a, 4000.0);
+    assert_eq!(a.add_station_as(3, e1, 4000.0, 0.0, 200, "S1".into(), TEMPLATE_ISLAND, 2, 4000.0, 0.0), 0, "{}", a.issues());
+    let e2 = edge_over(&a, 7200.0);
+    assert_eq!(a.add_station(3, e2, 7200.0, 0.0, 200, "S2".into()), 0, "{}", a.issues());
+    let st: Vec<u32> = [800.0, 4000.0, 7200.0].into_iter().map(|x| station_at(&a, x)).collect();
+    let l = line(&mut a, &st);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let net = &a.w.net;
     let lv = a.line_polylines_of(&[l]);
-    let (all, pts) = unpack(&lv, LINE_STRIDE);
+    let (all, _) = unpack(&lv, LINE_STRIDE);
     let raw = &lv[1 + all.len() * LINE_STRIDE..];
     let rows = routed(&all);
     let piece = edge_over(&a, 4000.0);
     assert!(net.spread_all().pieces.contains(&piece));
-    let mut pitches = vec![];
     let strokes: Vec<_> = all.iter().copied().filter(|s| s[8] as u32 & LINE_STROKE != 0).collect();
-    let mut windows = vec![];
-    for (i, &s) in strokes.iter().enumerate() {
-        if s[3] != piece as f64 || s[8] as u32 & LINE_PAIR == 0 {
-            continue;
-        }
-        let members: Vec<_> = rows.iter().copied().filter(|r| r[14] == i as f64).collect();
-        assert!(members.iter().any(|r| r[4] != members[0][4]));
-        let samples = stroke_points(raw, s);
-        let (a, b) = (samples.clone().next().unwrap(), samples.clone().next_back().unwrap());
-        windows.push(if a[0] < b[0] { (a, b) } else { (b, a) });
-        for p in samples {
-            pitches.push(p[3]);
-            check_straight_pair(net, p, &members, &pts);
+
+    // On the 2500-5500 piece, the plain stretches (gap <= PAIR_COVER_M) pair into LINE_PAIR strokes while
+    // the spread stretch around the island (gap > PAIR_COVER_M, up to 10 m) stays one row per track,
+    // each sending half its gap toward the double's two-rail middle.
+    let spread_rows: Vec<_> = rows.iter().copied().filter(|r| r[3] == piece as f64).collect();
+    assert!(!spread_rows.is_empty(), "line should run on spread piece {piece}");
+    let recs = net.edge_recs[piece as usize].recs();
+    assert_eq!(recs.len(), 2);
+    let r0 = net.rail(piece, recs[0].key);
+    let r1 = net.rail(piece, recs[1].key);
+    let mut saw_spread_plain_pair = false;
+    let mut saw_wide = false;
+    for r in &spread_rows {
+        let is_pair = r[14] >= 0.0 && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0;
+        let mid_s = 0.5 * (r[6] + r[7]);
+        let mid_gap = (r0.off_at(mid_s) - r1.off_at(mid_s)).abs();
+        if mid_gap <= crate::track::params::PAIR_COVER_M {
+            assert!(is_pair, "plain stretch of spread piece (mid_gap={mid_gap:.2}) should pair: {r:?}");
+            saw_spread_plain_pair = true;
+        } else {
+            assert!(!is_pair, "wide stretch of spread piece (mid_gap={mid_gap:.2}) must not pair: {r:?}");
+            let key = r[4] as u8;
+            let (own_rail, other_rail) = if recs[0].key == key { (&r0, &r1) } else { (&r1, &r0) };
+            for p in stroke_points(raw, r) {
+                let s = net.project(piece, p[0], p[1]).0;
+                let want = 0.5 * (other_rail.off_at(s) - own_rail.off_at(s));
+                assert!((p[6] - want).abs() < 0.05, "spread row at s={s:.1} shared_mid {} != {want}", p[6]);
+                if want.abs() > 4.5 {
+                    saw_wide = true;
+                }
+            }
         }
     }
-    // The middle stop cuts this straight piece into two windows. Neither rail may peel off there.
-    windows.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
-    assert_eq!(windows.len(), 2, "{windows:?}");
-    let ends = [net.edge_a[piece as usize], net.edge_b[piece as usize]].map(|n| net.node_x[n as usize]);
-    assert!((windows[0].0[0] - ends[0].min(ends[1])).abs() < 0.01 && (windows[1].1[0] - ends[0].max(ends[1])).abs() < 0.01, "{ends:?} {windows:?}");
-    let (left, right) = (windows[0].1, windows[1].0);
-    assert!((left[0] - right[0]).hypot(left[1] - right[1]) < 0.01);
-    assert!((left[3] - right[3]).abs() < 0.001 && (left[3] - 2.5).abs() < 0.001);
-    for r in rows {
-        if r[3] == piece as f64 {
-            assert!(r[14] >= 0.0 && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0, "unpaired {r:?}");
+    assert!(saw_spread_plain_pair, "expected paired plain stretches on the 2500-5500 piece");
+    assert!(saw_wide, "spread piece should reach ~5 m half-gap at the island");
+
+    // Plain 4 m double pieces between the terminal crossovers and the spread piece still pair into LINE_PAIR strokes.
+    let mut saw_plain_pair = false;
+    for x in [1800.0, 6200.0] {
+        let pe = edge_over(&a, x);
+        assert!(!net.spread_all().pieces.contains(&pe), "piece {pe} at x={x} should be a plain double");
+        let plain_rows: Vec<_> = rows.iter().copied().filter(|r| r[3] == pe as f64).collect();
+        assert!(!plain_rows.is_empty(), "line should run on plain piece {pe}");
+        for r in plain_rows {
+            assert!(r[14] >= 0.0 && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0, "plain double row should pair: {r:?}");
+            saw_plain_pair = true;
         }
     }
-    for want in [1.0, 2.5] {
-        assert!(pitches.iter().any(|v| (v - want).abs() < 0.001), "missing {want} pitches: {pitches:?}");
+    assert!(saw_plain_pair, "expected paired rows on plain double pieces");
+    check_i5(&a, "t7147-islands");
+
+    // A crossover bridging a 12 m wide double (> PAIR_COVER_M) stays one unbroken single-track stroke with no I5 break.
+    {
+        use crate::track::wasm::test_util::draw_xo;
+        let mut b = api();
+        b.set_auto_crossovers(true);
+        assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", b.issues());
+        let e = edge_over(&b, 1500.0);
+        // Delete the two inner tracks (+2, -2) so the remaining double sits 12 m apart (+6, -6).
+        assert_eq!(b.delete_tracks(&[e, e], &[1, 2]), 0, "{}", b.issues());
+        assert_eq!(b.set_tracks_way(&[e, e], &[0, 1], &[2, 1]), 0, "{}", b.issues());
+        assert_eq!(b.add_station(3, e, 300.0, 0.0, 120, "S0".into()), 0, "{}", b.issues());
+        assert_eq!(b.add_station(3, e, 2700.0, 0.0, 120, "S1".into()), 0, "{}", b.issues());
+        assert_eq!(b.construct_all(), 0, "{}", b.issues());
+        let xo = draw_xo(&mut b, 1000.0, 6.0, 1150.0, -6.0);
+        assert_eq!(b.construct_all(), 0, "{}", b.issues());
+        let (s0, s1) = (station_at(&b, 300.0), station_at(&b, 2700.0));
+        let lx = line(&mut b, &[s0, s1]);
+        assert_eq!(b.construct_all(), 0, "{}", b.issues());
+        let lv = b.line_polylines_of(&[lx]);
+        let (all, _) = unpack(&lv, LINE_STRIDE);
+        let strokes: Vec<_> = all.iter().copied().filter(|s| s[8] as u32 & LINE_STROKE != 0).collect();
+        let on_xo: Vec<_> = routed(&all).into_iter().filter(|r| r[3] as u32 == xo).collect();
+        assert!(!on_xo.is_empty(), "line should use 12 m wide-double crossover {xo}");
+        let xo_len = b.w.net.edge_len[xo as usize];
+        for r in &on_xo {
+            let is_pair = r[14] >= 0.0 && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0;
+            assert!(!is_pair, "wide-double crossover must not pair: {r:?}");
+            assert!((r[6] - 0.0).abs() < SAME_S && (r[7] - xo_len).abs() < SAME_S, "wide-double crossover must stay unbroken: {r:?} (len={xo_len})");
+        }
+        check_i5(&b, "t7156-wide-double-crossover");
     }
-    check_i5(&a, "t6004-islands");
 }
 
 /// T-6004 (E19): on a built double with one track still in the blueprint, a line over both tracks keeps a stroke on each,
@@ -1165,4 +1240,60 @@ fn t7147_station_single_pulls_to_the_double_it_meets() {
         }
     }
     assert!(saw_joint && saw_zero, "expected joint ({saw_joint}) and faded ({saw_zero}) samples on single");
+}
+
+#[test]
+fn t7156_double_fades_to_zero_at_multi_track_joint() {
+    use crate::track::drawn::SHARED_MID_FADE_M;
+    use crate::track::wasm::test_util::{at_node, ends, node_near};
+
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    // 2-track piece meeting a 4-track piece at j = (2000, 0) (Mestre node 10185 shape).
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let dbl = edge_over(&a, 1000.0);
+    let quad = edge_over(&a, 3000.0);
+    assert_eq!(a.w.net.edge_tracks[dbl as usize], 2);
+    assert_eq!(a.w.net.edge_tracks[quad as usize], 4);
+    assert_eq!(a.set_tracks_way(&[dbl, dbl], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, dbl, 500.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, quad, 3500.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (sw, se) = (station_at(&a, 500.0), station_at(&a, 3500.0));
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = line(&mut a, &[sw, se]);
+
+    let lv = a.line_polylines_of(&[l]);
+    let n = lv[0] as usize;
+    let all: Vec<&[f64]> = lv[1..1 + n * LINE_STRIDE].chunks(LINE_STRIDE).collect();
+    let raw = &lv[1 + n * LINE_STRIDE..];
+    let net = &a.w.net;
+    let dbl = (0..net.edge_count() as u32)
+        .find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 2 && (net.edge_a[e as usize] == j || net.edge_b[e as usize] == j))
+        .expect("double piece at joint");
+    let joint_s = if net.edge_a[dbl as usize] == j { 0.0 } else { net.edge_len[dbl as usize] };
+    let dbl_rows: Vec<&[f64]> = routed(&all).into_iter().filter(|r| r[3] as u32 == dbl).collect();
+    assert!(!dbl_rows.is_empty(), "line should run on double {dbl}");
+    let mut saw_joint = false;
+    let mut saw_interior = false;
+    for r in dbl_rows {
+        let pts: Vec<&[f64]> = stroke_points(raw, r).collect();
+        let at_start = (r[6] - joint_s).abs() < 1.0;
+        let at_end = (r[7] - joint_s).abs() < 1.0;
+        if at_start || at_end {
+            let p = if (at_start && r[5] == 0.0) || (at_end && r[5] == 1.0) { pts[0] } else { pts[pts.len() - 1] };
+            assert!(p[6].abs() < 1e-6, "double at 4-track joint must fade to 0, got {}", p[6]);
+            saw_joint = true;
+        }
+        for p in &pts {
+            let s = net.project(dbl, p[0], p[1]).0;
+            if (s - joint_s).abs() > SHARED_MID_FADE_M + 1.0 {
+                assert!((p[6].abs() - 2.0).abs() < 0.05, "double past fade distance should send +-2 m, got {}", p[6]);
+                saw_interior = true;
+            }
+        }
+    }
+    assert!(saw_joint && saw_interior, "expected joint ({saw_joint}) and interior ({saw_interior}) samples on double");
+    check_i5(&a, "t7156-double-multi");
 }

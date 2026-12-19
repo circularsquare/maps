@@ -130,7 +130,7 @@ export const WIDTH_CHANGES: readonly {
   {
     key: "parting",
     reason: "A double grows into two separate tracks close up (T-6998).",
-    predicate: ({ lane, G, loneW }) => lane > 0 && lineGrowth(G, loneW) > 0,
+    predicate: ({ lane, G, loneW }) => lane > 0 && lineSpreadPx(lane * G, lineGrowth(G, loneW), loneW) > 0,
   },
   {
     key: "stationBox",
@@ -149,14 +149,15 @@ export const pieceOuterPx = (track: number, G: number, n: number) => track + (n 
 /** Double-track spread growth (0-1) as 4 m on screen (`G`) runs from 4/7 of `partAt` to all of it. */
 export const lineGrowth = (G: number, partAt: number) =>
   partAt <= 0 ? 1 : Math.max(0, Math.min(1, (7 * G / partAt - 4) / 3));
-/** Tracks farther apart at islands still start spreading at the same zoom as an ordinary double. */
-export const lineSpreadPx = (g: number, growth: number, _W: number, ribbon = 0) =>
-  g * growth * (1 - ribbon);
+/** Tracks farther apart at islands still start spreading at the same zoom as an ordinary double,
+ * and spread never draws a double narrower than its own rails (`g - W`). */
+export const lineSpreadPx = (g: number, growth: number, W: number, ribbon = 0) =>
+  Math.max(g * growth, g - W) * (1 - ribbon);
 export const LINE_SPREAD_GLSL = `float lineGrowth(float G, float partAt) {
   return partAt <= 0.0 ? 1.0 : clamp((7.0 * G / partAt - 4.0) / 3.0, 0.0, 1.0);
 }
 float lineSpreadPx(float g, float growth, float W, float ribbon) {
-  return g * growth * (1.0 - ribbon);
+  return max(g * growth, g - W) * (1.0 - ribbon);
 }`;
 
 /** Blueprint track (T-322): a dark blue rail this share of a line's width (at least a pixel) along each edge of a light

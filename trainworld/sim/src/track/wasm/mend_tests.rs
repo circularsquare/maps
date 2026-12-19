@@ -767,7 +767,8 @@ fn city_saves() -> [(&'static str, String); 2] {
 #[test]
 #[ignore]
 fn t6592_real_saves_two_track_strokes() {
-    use super::polylines::{crossover_spans, mid_chainages, neighbouring_tracks, same_window, LINE_PAIR, LINE_PT_STRIDE, LINE_STRIDE, LINE_STROKE, PAIR_LIMIT_M};
+    use super::polylines::{crossover_spans, mid_chainages, neighbouring_tracks, same_window, LINE_PAIR, LINE_PT_STRIDE, LINE_STRIDE, LINE_STROKE};
+    use crate::track::params::PAIR_COVER_M;
     use crate::track::drawn::SAME_S;
     let leeds = std::env::var("T7008_SAVE").unwrap_or_else(|_| {
         let in_tree = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/t6904/trainsworld-leeds-day-2.save");
@@ -818,7 +819,7 @@ fn t6592_real_saves_two_track_strokes() {
                     if end - start > SAME_S && !window(q) && neighbouring_tracks(net, e, r[4] as u8, q[4] as u8, (start + end) / 2.0) {
                         let rail_of = |key: u8| net.piece_tracks(e).find(|&t| net.track(t).key == key).map(|t| net.track_rail(t));
                         let fits = rail_of(r[4] as u8).zip(rail_of(q[4] as u8)).is_none_or(|(ra, rb)| {
-                            mid_chainages(&ra, &rb, start, end).iter().all(|&s| (ra.off_at(s) - rb.off_at(s)).abs() <= PAIR_LIMIT_M)
+                            mid_chainages(&ra, &rb, start, end).iter().all(|&s| (ra.off_at(s) - rb.off_at(s)).abs() <= PAIR_COVER_M)
                         });
                         if fits {
                             mismatches += 1;
@@ -869,7 +870,7 @@ fn t6592_real_saves_two_track_strokes() {
                         let rb = net.rail(h.piece, q[4] as u8);
                         let (pa, pb) = (ra.point(s_mid), rb.point(mid));
                         let dist = (pa[0] - pb[0]).hypot(pa[1] - pb[1]) / net.k_at(0.5 * (pa[1] + pb[1]));
-                        if dist <= PAIR_LIMIT_M {
+                        if dist <= PAIR_COVER_M {
                             xo_unpaired += 1;
                             let mid_pt = (r[15] as usize + r[16] as usize / 2) * LINE_PT_STRIDE;
                             let (lon, lat) = net.frame().to_lonlat(pts[mid_pt], pts[mid_pt + 1]);

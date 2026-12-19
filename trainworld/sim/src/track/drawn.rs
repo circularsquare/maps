@@ -52,24 +52,27 @@ fn laid_off(net: &Network, e: u32, key: u8, own: f64, s: f64) -> f64 {
 
 /// One track's drawn lateral offset along its piece, with its station pushes looked up once.
 /// Every reader of where a rail sits (drawing, previews, simulation) sums the layers through `Rail`.
-/// Distance over which a 1-track piece's shared-middle shift eases out from a joint with a 2-track piece, m.
+/// Distance over which a rail's shared-middle pull eases to what the rail across a joint sends, m.
 pub(crate) const SHARED_MID_FADE_M: f64 = 30.0;
 /// Along a rail from a point, m, to read its tangent.
 const TANGENT_M: f64 = 1.0;
 
-/// Precomputed double-middle context for `Rail::shared_mid_with`, built once per sampled row.
-pub(crate) enum SharedMid<'a> {
-    None,
+/// Interior double-middle source for a rail before end fades.
+enum SharedMidBase<'a> {
+    Zero,
     TwoTrack(Rail<'a>),
     Crossover {
-        len: f64,
         chain_len: f64,
         spans: Vec<(HostSpan, Rail<'a>, Rail<'a>)>,
     },
-    Single {
-        len: f64,
-        ends: [Option<f64>; 2],
-    },
+}
+
+/// Precomputed double-middle context for `Rail::shared_mid_with`, built once per sampled row.
+pub(crate) struct SharedMid<'a> {
+    base: SharedMidBase<'a>,
+    len: f64,
+    /// End-fade corrections `[delta_a, delta_b]` eased linearly over `SHARED_MID_FADE_M.min(len)`.
+    end_deltas: [f64; 2],
 }
 
 #[derive(Clone)]
@@ -108,23 +111,21 @@ impl<'a> Rail<'a> {
     }
 
     /// Chainages for line sampling (`sample_into::<LINE_PT_STRIDE>` and `mid_chainages`): `chainages` plus the
-    /// 30 m fade-out knots on a 1-track piece meeting a double (kept out of `chainages` so `chords` stay unchanged).
+    /// 30 m fade knots wherever an end eases its shared-middle pull (kept out of `chainages` so `chords` stay unchanged).
     pub(super) fn line_chainages(&self, a: f64, b: f64) -> Vec<f64> {
         let mut ss = self.chainages(a, b);
-        if self.net.edge_tracks[self.e as usize] == 1 {
-            let len = self.len();
-            let mut extra = false;
-            if self.end_double(0).is_some() && SHARED_MID_FADE_M > a && SHARED_MID_FADE_M < b {
-                ss.push(SHARED_MID_FADE_M);
-                extra = true;
-            }
-            if self.end_double(1).is_some() && len - SHARED_MID_FADE_M > a && len - SHARED_MID_FADE_M < b {
-                ss.push(len - SHARED_MID_FADE_M);
-                extra = true;
-            }
-            if extra {
-                return spaced(a, b, ss);
-            }
+        let len = self.len();
+        let mut extra = false;
+        if self.has_end_fade(0) && SHARED_MID_FADE_M > a && SHARED_MID_FADE_M < b {
+            ss.push(SHARED_MID_FADE_M);
+            extra = true;
+        }
+        if self.has_end_fade(1) && len - SHARED_MID_FADE_M > a && len - SHARED_MID_FADE_M < b {
+            ss.push(len - SHARED_MID_FADE_M);
+            extra = true;
+        }
+        if extra {
+            return spaced(a, b, ss);
         }
         ss
     }
@@ -274,98 +275,130 @@ impl<'a> Rail<'a> {
         ((m[0] - p[0]) * across[0] + (m[1] - p[1]) * across[1]) / self.net.k_at(p[1])
     }
 
-    /// Resolve partner rail, host rails, or joint middles once before sampling a row (`shared_mid_with`).
-    pub(crate) fn shared_mid_ctx(&self) -> SharedMid<'a> {
-        let tracks = self.net.edge_tracks[self.e as usize];
-        if tracks == 2 {
-            let Some(other) = self.net.edge_recs[self.e as usize].recs().iter().find(|t| t.key != self.key) else {
-                return SharedMid::None;
-            };
-            return SharedMid::TwoTrack(self.net.rail(self.e, other.key));
-        }
-        if tracks != 1 {
-            return SharedMid::None;
-        }
-        let len = self.len();
-        if self.net.edge_recs[self.e as usize].is_crossover() {
-            if let Some(run) = self.net.crossover(self.e) {
-                if !run.chain.is_empty() && run.chain.iter().all(|&(h, _)| self.net.edge_tracks[h as usize] == 2) {
-                    let (spans, chain_len) = run.spans(self.net);
-                    if len > 0.0 && chain_len > 0.0 {
-                        let host_spans: Option<Vec<_>> = spans
-                            .into_iter()
-                            .map(|span| {
-                                let [r0, r1] = self.net.edge_recs[span.piece as usize].recs() else { return None };
-                                Some((span, self.net.rail(span.piece, r0.key), self.net.rail(span.piece, r1.key)))
-                            })
-                            .collect();
-                        if let Some(spans) = host_spans {
-                            return SharedMid::Crossover { len, chain_len, spans };
-                        }
-                    }
-                }
-            }
-        }
-        let ends = [0, 1].map(|end| {
-            let (d, dw) = self.end_double(end)?;
-            let [r0, r1] = self.net.edge_recs[d as usize].recs() else { return None };
-            let ds = if dw == 0 { 0.0 } else { self.net.edge_len[d as usize] };
-            let (x0, y0, _) = self.net.rail(d, r0.key).pos_at(ds);
-            let (x1, y1, _) = self.net.rail(d, r1.key).pos_at(ds);
-            let s_end = if end == 0 { 0.0 } else { len };
-            let p_end = self.point(s_end);
-            let [tx, ty] = self.tangent(s_end, 1.0);
-            Some(self.double_mid_from(p_end, [-ty, tx], [0.5 * (x0 + x1), 0.5 * (y0 + y1)]))
-        });
-        if ends[0].is_none() && ends[1].is_none() {
-            return SharedMid::None;
-        }
-        SharedMid::Single { len, ends }
+    /// Whether this 1-track rail is a crossover whose host pieces are all doubles.
+    fn is_double_crossover(&self) -> bool {
+        self.net.edge_tracks[self.e as usize] == 1
+            && self.net.edge_recs[self.e as usize].is_crossover()
+            && self.net.crossover(self.e).is_some_and(|run| {
+                !run.chain.is_empty() && run.chain.iter().all(|&(h, _)| self.net.edge_tracks[h as usize] == 2)
+            })
     }
 
-    /// Metres left of this rail toward its double's two-rail middle at chainage `s`, given precomputed `ctx`,
-    /// drawn point `p` and left unit normal `across`.
-    pub(crate) fn shared_mid_with(&self, ctx: &SharedMid<'a>, s: f64, p: [f64; 3], across: [f64; 2]) -> f64 {
-        match ctx {
-            SharedMid::None => 0.0,
-            SharedMid::TwoTrack(other) => {
-                let sc = s.clamp(0.0, self.len());
+    /// Whether this rail meets only 3+ track piece(s) (which send `shared_mid = 0`) at its `end` (0 a, 1 b).
+    fn end_meets_multi(&self, end: usize) -> bool {
+        let Some(slot) = self.net.edge_recs[self.e as usize].slot_of(self.key) else {
+            return false;
+        };
+        let linked = self.net.linked_ends(self.e << 1 | end as u32, slot as usize);
+        !linked.is_empty()
+            && linked.into_iter().all(|(o, _)| {
+                let d = o >> 1;
+                d != self.e && self.net.edge_ok(d) && self.net.edge_tracks[d as usize] >= 3
+            })
+    }
+
+    /// Whether this rail eases its `shared_mid` at `end` (0 a, 1 b) to match what the rail across the joint sends.
+    fn has_end_fade(&self, end: usize) -> bool {
+        match self.net.edge_tracks[self.e as usize] {
+            1 if self.is_double_crossover() => self.end_meets_multi(end),
+            1 => self.end_double(end).is_some(),
+            2 => self.end_meets_multi(end),
+            _ => false,
+        }
+    }
+
+    fn base_shared_mid(&self, base: &SharedMidBase<'a>, sc: f64, len: f64, p: [f64; 3], across: [f64; 2]) -> f64 {
+        match base {
+            SharedMidBase::Zero => 0.0,
+            SharedMidBase::TwoTrack(other) => {
                 // Use stored_at for this piece's own rail so a lead-moved end still aims at the double's true middle.
                 let mid_off = 0.5 * (self.stored_at(sc) + other.off_at(sc));
                 let (mx, my, _) = self.centre_at(sc).at_off(mid_off);
                 self.double_mid_from(p, across, [mx, my])
             }
-            SharedMid::Crossover { len, chain_len, spans } => {
-                let sc = s.clamp(0.0, *len);
-                let s_chain = (sc / *len) * *chain_len;
+            SharedMidBase::Crossover { chain_len, spans } => {
+                let s_chain = (sc / len) * *chain_len;
                 let (span, r0, r1) = spans.iter().find(|(h, _, _)| s_chain < h.s1).or_else(|| spans.last()).unwrap();
-                let hs = span.to_host(sc, *len, *chain_len);
+                let hs = span.to_host(sc, len, *chain_len);
                 let (x0, y0, _) = r0.pos_at(hs);
                 let (x1, y1, _) = r1.pos_at(hs);
                 self.double_mid_from(p, across, [0.5 * (x0 + x1), 0.5 * (y0 + y1)])
             }
-            SharedMid::Single { len, ends } => {
-                let sc = s.clamp(0.0, *len);
-                match *ends {
-                    [Some(m0), Some(m1)] if *len < SHARED_MID_FADE_M => {
-                        if *len > 0.0 { m0 + (m1 - m0) * (sc / *len) } else { 0.5 * (m0 + m1) }
-                    }
-                    [a, b] => {
-                        let fa = a.map_or(0.0, |m| m * (1.0 - sc / SHARED_MID_FADE_M).clamp(0.0, 1.0));
-                        let fb = b.map_or(0.0, |m| m * (1.0 - (*len - sc) / SHARED_MID_FADE_M).clamp(0.0, 1.0));
-                        fa + fb
-                    }
-                }
-            }
         }
     }
 
-    /// Metres left of this rail toward its double's two-rail middle (0 on 3+ tracks or a single meeting no double).
-    pub fn shared_mid_at(&self, s: f64) -> f64 {
-        let ctx = self.shared_mid_ctx();
-        let p = self.point(s);
-        let [tx, ty] = self.tangent(s, 1.0);
-        self.shared_mid_with(&ctx, s, p, [-ty, tx])
+    /// Resolve partner rail, host rails, and joint end-fade deltas once before sampling a row (`shared_mid_with`).
+    pub(crate) fn shared_mid_ctx(&self) -> SharedMid<'a> {
+        let len = self.len();
+        let tracks = self.net.edge_tracks[self.e as usize];
+        let base = if tracks == 2 {
+            match self.net.edge_recs[self.e as usize].recs().iter().find(|t| t.key != self.key) {
+                Some(other) => SharedMidBase::TwoTrack(self.net.rail(self.e, other.key)),
+                None => SharedMidBase::Zero,
+            }
+        } else if tracks == 1 && self.is_double_crossover() && len > 0.0 {
+            let spans = self.net.crossover(self.e).and_then(|run| {
+                let (spans, chain_len) = run.spans(self.net);
+                (chain_len > 0.0).then(|| {
+                    spans
+                        .into_iter()
+                        .map(|span| {
+                            let [r0, r1] = self.net.edge_recs[span.piece as usize].recs() else { return None };
+                            Some((span, self.net.rail(span.piece, r0.key), self.net.rail(span.piece, r1.key)))
+                        })
+                        .collect::<Option<Vec<_>>>()
+                        .map(|s| (chain_len, s))
+                })?
+            });
+            match spans {
+                Some((chain_len, spans)) => SharedMidBase::Crossover { chain_len, spans },
+                None => SharedMidBase::Zero,
+            }
+        } else {
+            SharedMidBase::Zero
+        };
+        let end_deltas = [0, 1].map(|end| {
+            if !self.has_end_fade(end) {
+                return 0.0;
+            }
+            let s_end = if end == 0 { 0.0 } else { len };
+            match &base {
+                SharedMidBase::Zero => {
+                    let Some((d, dw)) = self.end_double(end) else { return 0.0 };
+                    let [r0, r1] = self.net.edge_recs[d as usize].recs() else { return 0.0 };
+                    let ds = if dw == 0 { 0.0 } else { self.net.edge_len[d as usize] };
+                    let (x0, y0, _) = self.net.rail(d, r0.key).pos_at(ds);
+                    let (x1, y1, _) = self.net.rail(d, r1.key).pos_at(ds);
+                    let p_end = self.point(s_end);
+                    let [tx, ty] = self.tangent(s_end, 1.0);
+                    self.double_mid_from(p_end, [-ty, tx], [0.5 * (x0 + x1), 0.5 * (y0 + y1)])
+                }
+                SharedMidBase::TwoTrack(_) | SharedMidBase::Crossover { .. } => {
+                    let p_end = self.point(s_end);
+                    let [tx, ty] = self.tangent(s_end, 1.0);
+                    -self.base_shared_mid(&base, s_end, len, p_end, [-ty, tx])
+                }
+            }
+        });
+        SharedMid { base, len, end_deltas }
+    }
+
+    /// Metres left of this rail toward its double's two-rail middle at chainage `s`, given precomputed `ctx`,
+    /// drawn point `p` and left unit normal `across`.
+    pub(crate) fn shared_mid_with(&self, ctx: &SharedMid<'a>, s: f64, p: [f64; 3], across: [f64; 2]) -> f64 {
+        let sc = s.clamp(0.0, ctx.len);
+        let base = self.base_shared_mid(&ctx.base, sc, ctx.len, p, across);
+        let [d0, d1] = ctx.end_deltas;
+        if d0 == 0.0 && d1 == 0.0 {
+            return base;
+        }
+        let fade = SHARED_MID_FADE_M.min(ctx.len);
+        if fade <= 0.0 {
+            return base + 0.5 * (d0 + d1);
+        }
+        let w0 = (1.0 - sc / fade).clamp(0.0, 1.0);
+        let w1 = (1.0 - (ctx.len - sc) / fade).clamp(0.0, 1.0);
+        base + w0 * d0 + w1 * d1
     }
 
     /// Piece centre at already-clamped chainage `sc`, with heading trig and Mercator scale.

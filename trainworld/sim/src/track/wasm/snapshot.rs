@@ -272,9 +272,9 @@ impl TrackApi {
     pub fn preview_off_line(&self) -> bool {
         self.preview_off_line
     }
-    /// T-5171: shared rail-drawing geometry constants from `params.rs`: `[TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M]`.
+    /// T-5171, T-7156: shared rail-drawing geometry constants from `params.rs`: `[TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M, PAIR_COVER_M]`.
     pub fn draw_params() -> Vec<f64> {
-        vec![TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M]
+        vec![TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M, PAIR_COVER_M]
     }
     pub fn node_name(&self, id: u32) -> String {
         if (id as usize) < self.w.net.node_count() { self.w.net.station_name(id).to_string() } else { String::new() }
