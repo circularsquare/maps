@@ -13117,7 +13117,6 @@
     "run_batch": "20261219-155131",
     "built": "2026-12-19T16:14:14",
     "shipped": "2026-11-07T05:45:24",
-    "claim": "20261219-155131",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 81.5,
@@ -16273,7 +16272,6 @@
     "run_batch": "20261219-155131",
     "built": "2026-12-19T16:32:58",
     "shipped": "2026-11-07T05:45:25",
-    "claim": "20261219-155131",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 321.3,
@@ -33837,7 +33835,7 @@
    "order": 372,
    "id": "mei",
    "name": "Medina",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SAU"
@@ -33894,32 +33892,41 @@
     "hand_edit": {
      "task": "T-3033",
      "why": "Taif zone: Rabigh, Khulays and Al Kamil lie apart from the rest; they go to Medina, which they border most (T-3033, stage 3 of T-3012)"
-    }
+    },
+    "rebuilt_for": "T-6994"
    },
    "run": {
-    "run_batch": "20261107-000321",
+    "run_batch": "20261219-163550",
+    "built": "2026-12-19T16:43:30",
+    "shipped": "2026-11-07T05:45:33",
+    "claim": "20261219-163550",
     "steps": {
-     "build": 52.9,
-     "stations": 1.0,
-     "places": 1.7,
-     "routes": 135.9,
-     "merge": 6.3,
-     "nocar": 2.0,
-     "everyday": 1.0
+     "build": 63.4,
+     "stations": 2.0,
+     "places": 2.8,
+     "routes": 147.3,
+     "merge": 7.4,
+     "everyday": 2.0
     },
-    "built": "2026-11-07T00:37:15",
+    "built_sha": {
+     "json_sha256": "01b56f3fc87632b64b814afbf6cb4c2c145766cf9cbcaf3d6b8da6b42d25c154",
+     "bin_sha256": "dffd7a2f4e1c82cf186e986fa063cdda29847adbbaa6ba68383cda000a4371bf"
+    },
+    "built_on": "c5c4bc84cc860adc",
+    "gated": "2026-12-19T16:45:47",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.5607455987964995",
-      "area_km2 103591.3376192472",
-      "top_school_cell_pupils 6208.21923828125",
-      "road_snap_median_m 550.3",
+      "pop_vs_fua 1.6917195272394518",
+      "area_km2 117320.95587503279",
+      "top_school_cell_pupils 6208.92138671875",
+      "road_snap_median_m 521.6",
       "fleet_range 2"
      ]
     },
-    "parked": "2026-11-07T00:54:56",
-    "gated": "2026-11-07T01:57:53",
-    "shipped": "2026-11-07T05:45:33"
+    "gate_sha": {
+     "json_sha256": "01b56f3fc87632b64b814afbf6cb4c2c145766cf9cbcaf3d6b8da6b42d25c154",
+     "bin_sha256": "dffd7a2f4e1c82cf186e986fa063cdda29847adbbaa6ba68383cda000a4371bf"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "T-2697: the metro is its whole governorate (Dammam with Khobar, Dhahran and Qatif; Medina's), against GHS-FUA's built-up part, as Brasilia (T-2437)"
@@ -341729,7 +341736,6 @@
     "run_batch": "20261219-155131",
     "built": "2026-12-19T16:11:31",
     "shipped": "2026-11-07T05:47:22",
-    "claim": "20261219-155131",
     "steps": {
      "build": 54.7,
      "stations": 1.7,
