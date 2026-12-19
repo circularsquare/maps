@@ -6,7 +6,7 @@
 import { LANE_ONE } from "./networkTypes";
 import type { PreviewAnswer } from "../workers/clockClient";
 import type { ClockEdge } from "../workers/protocol";
-import { acrossDirection, axisAngle, writeAcross, BAND_STRIDE, bendWriter, type BandKnots, newBand, writeBandEnd, writeTrackTangent } from "./bandConstants";
+import { acrossDirection, axisAngle, writeAcross, writeRailOff, BAND_STRIDE, bendWriter, type BandKnots, newBand, writeBandEnd, writeTrackTangent } from "./bandConstants";
 import { kAtY, WORLD_ANCHOR, type Pts } from "./geo";
 import { levelCode } from "./levelCode";
 import { M_CROSSING, M_JUNCTION, rampMarks } from "./markData";
@@ -87,12 +87,12 @@ export class StrokeBuilder {
    * shift (line widths), `1 - width share` and metres (`Strokes.band`); `from`, if given, gets each
    * added segment's first segment of `pts` (a to b order), which differ once `minSeg` drops points; `knot`: per point of
    * `pts`, its local knot position before adding the Traffic section's base */
-  add(pts: ArrayLike<number>, colour: number, edge: number, flags: number, reverse = false, dist0 = 0, stretch?: number, lane: number | ArrayLike<number> = LANE_ONE, band?: ArrayLike<number>, ease?: Uint8Array, from?: number[], knot?: ArrayLike<number>, knots?: BandKnots, across?: Float32Array): number {
+  add(pts: ArrayLike<number>, colour: number, edge: number, flags: number, reverse = false, dist0 = 0, stretch?: number, lane: number | ArrayLike<number> = LANE_ONE, band?: ArrayLike<number>, ease?: Uint8Array, from?: number[], knot?: ArrayLike<number>, knots?: BandKnots, across?: Float32Array, mid?: Float32Array): number {
     const n = pts.length / 3;
     let d = dist0;
     this.grow(this.count + Math.max(0, n - 1));
     // (the segments added before the first band have none, 0)
-    if ((band || across) && !this.banded) (this.banded = true), (this.band = newBand(this.cap));
+    if ((band || across || mid) && !this.banded) (this.banded = true), (this.band = newBand(this.cap));
     if (stretch !== undefined && this.withStretch) this.stretch.fill(stretch, this.count, this.count + Math.max(0, n - 1));
     const write = knots ? bendWriter(this.bends, knots) : undefined;
     const base = knots?.base ?? 0;
@@ -132,6 +132,11 @@ export class StrokeBuilder {
       if (across) {
         writeAcross(this.band, c, 0, across[i]);
         writeAcross(this.band, c, 1, across[j]);
+      }
+      if (mid) {
+        const sgn = reverse ? -1 : 1;
+        writeRailOff(this.band, c, 0, sgn * mid[i]);
+        writeRailOff(this.band, c, 1, sgn * mid[j]);
       }
       if (band) {
         writeBandEnd(this.band, c, 0, band[i * 3], band[i * 3 + 1], band[i * 3 + 2], write, knot?.[i]);
@@ -426,7 +431,7 @@ export function setDrawParams(p: ArrayLike<number>) {
 /** An edge's points as drawn, with their `Strokes.lane` values; `src`, when points were added: per
  * segment, the edge's own segment it lies on. `more`: a piece of more than two tracks' further tracks, each its own
  * single-track points (T-3955). */
-export interface LanePoints<P extends Pts = Float32Array> { across?: Float32Array; lpts: P; lane: number | Uint8Array; src: number[] | null; more?: { pts: P; src: number[] }[] }
+export interface LanePoints<P extends Pts = Float32Array> { across?: Float32Array; mid?: Float32Array; lpts: P; lane: number | Uint8Array; src: number[] | null; more?: { pts: P; src: number[] }[] }
 
 /** A piece's tracks (T-3955, `ClockEdge.offsets`): per track its offset and where it is drawn at the piece's a and
  * b ends, m left looking from a to b; without rows, today's: single on the centre line, double 2 m either side (more

@@ -844,3 +844,146 @@ fn t7008_double_cut_on_one_track_is_one_pair() {
     }
     check_i5(&xs.a, "t7021-crossover-pair");
 }
+
+#[test]
+fn t7025_rows_send_shared_middle() {
+    use crate::track::drawn::SHARED_MID_FADE_M;
+    use crate::track::wasm::test_util::{ends, node_near, scenes};
+
+    fn raw_of(lv: &[f64]) -> (Vec<&[f64]>, &[f64]) {
+        let n = lv[0] as usize;
+        (lv[1..1 + n * LINE_STRIDE].chunks(LINE_STRIDE).collect(), &lv[1 + n * LINE_STRIDE..])
+    }
+
+    // 1. Two one-way single legs drawn from picked tracks of doubles (her Leeds split shape).
+    {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let (j0, j1) = (node_near(&a, 2000.0, 0.0), node_near(&a, 4000.0, 0.0));
+        scenes::one_way_legs(&mut a, j0, j1, 3000.0, 200.0);
+        let legs: Vec<u32> = (0..a.w.net.edge_count() as u32)
+            .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
+            .collect();
+        assert_eq!(legs.len(), 2);
+        let east = |net: &Network, e: u32, w: u8| {
+            (net.node_x[net.edge_a[e as usize] as usize] < net.node_x[net.edge_b[e as usize] as usize]) == (w == 1)
+        };
+        for (k, &e) in legs.iter().enumerate() {
+            let w = if east(&a.w.net, e, 1) == (k == 0) { 1 } else { 2 };
+            assert_eq!(a.set_edge_oneway(e, w), 0, "{}", a.issues());
+        }
+        let e0 = edge_over(&a, 1000.0);
+        assert_eq!(a.add_station(3, e0, 1000.0, 0.0, 120, "S0".into()), 0, "{}", a.issues());
+        let e1 = edge_over(&a, 5000.0);
+        assert_eq!(a.add_station(3, e1, 5000.0, 0.0, 120, "S1".into()), 0, "{}", a.issues());
+        let (s0, s1) = (station_at(&a, 1000.0), station_at(&a, 5000.0));
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = line(&mut a, &[s0, s1]);
+        let lv = a.line_polylines_of(&[l]);
+        let (all, raw) = raw_of(&lv);
+        let net = &a.w.net;
+        for &leg in &legs {
+            let rows: Vec<&[f64]> = routed(&all).into_iter().filter(|r| r[3] as u32 == leg).collect();
+            assert!(!rows.is_empty(), "line should run on leg {leg}");
+            let r = rows[0];
+            let rail = net.rail(leg, r[4] as u8);
+            let len = rail.len();
+            let pts: Vec<&[f64]> = stroke_points(raw, r).collect();
+            assert!(pts.len() >= 3);
+            let (first, last) = (pts[0], pts[pts.len() - 1]);
+            let (s_first, s_last) = if r[5] == 0.0 { (0.0, len) } else { (len, 0.0) };
+            let want_first = -rail.off_at(s_first);
+            let want_last = -rail.off_at(s_last);
+            assert!(want_first.abs() > 1.0 && want_last.abs() > 1.0, "leg {leg} starts/ends on double's tracks: {want_first}, {want_last}");
+            assert!((first[6] - want_first).abs() < 1e-6, "leg {leg} start shared_mid {} != {want_first}", first[6]);
+            assert!((last[6] - want_last).abs() < 1e-6, "leg {leg} end shared_mid {} != {want_last}", last[6]);
+            let mut saw_zero = false;
+            for p in &pts {
+                let s = net.project(leg, p[0], p[1]).0;
+                if s > SHARED_MID_FADE_M + 1.0 && s < len - SHARED_MID_FADE_M - 1.0 {
+                    assert!(p[6].abs() < 1e-9, "leg {leg} past 30 m at s={s:.1} should be 0, got {}", p[6]);
+                    saw_zero = true;
+                }
+            }
+            assert!(saw_zero, "leg {leg} should have points past 30 m");
+        }
+    }
+
+    // 2. Single off a double (end ramp): leg sends minus its ramp offset at the joint and 0 past 30 m.
+    {
+        let sc = scenes::single_off_double(None);
+        let lv = sc.a.line_polylines_of(&[sc.line]);
+        let (all, raw) = raw_of(&lv);
+        let net = &sc.a.w.net;
+        let rows: Vec<&[f64]> = routed(&all).into_iter().filter(|r| r[3] as u32 == sc.single).collect();
+        assert!(!rows.is_empty(), "single_off_double should have rows on single");
+        let joint_end = if net.edge_a[sc.single as usize] == sc.joint { 0.0 } else { net.edge_len[sc.single as usize] };
+        let mut saw_joint = false;
+        for r in rows {
+            let rail = net.rail(sc.single, r[4] as u8);
+            let pts: Vec<&[f64]> = stroke_points(raw, r).collect();
+            let at_start = (r[6] - joint_end).abs() < 1.0;
+            let at_end = (r[7] - joint_end).abs() < 1.0;
+            if at_start || at_end {
+                let p = if (at_start && r[5] == 0.0) || (at_end && r[5] == 1.0) { pts[0] } else { pts[pts.len() - 1] };
+                let want = -rail.off_at(joint_end);
+                assert!((p[6] - want).abs() < 1e-6, "single_off_double joint shared_mid {} != {want}", p[6]);
+                saw_joint = true;
+            }
+        }
+        assert!(saw_joint, "single_off_double should visit the joint");
+    }
+
+    // 3. Double line with a one-way stop: one-track rows on the 2-track piece send +-2 m, pair rows send 0.
+    {
+        let mut sc = scenes::double_line();
+        assert_eq!(sc.a.one_way_stop(sc.line, sc.mid), 0, "{}", sc.a.issues());
+        let lv = sc.a.line_polylines_of(&[sc.line]);
+        let (all, raw) = raw_of(&lv);
+        let net = &sc.a.w.net;
+        let mut saw_one_track = false;
+        let mut saw_pair = false;
+        for r in &all {
+            let flags = r[8] as u32;
+            let e = r[3] as u32;
+            if net.edge_tracks[e as usize] != 2 {
+                continue;
+            }
+            if flags & LINE_PAIR != 0 {
+                saw_pair = true;
+                for p in stroke_points(raw, r) {
+                    assert!(p[6].abs() < 1e-9, "pair row must send 0, got {}", p[6]);
+                }
+            } else if flags & LINE_STROKE == 0 {
+                let rail = net.rail(e, r[4] as u8);
+                let off = rail.off_at(0.5 * (r[6] + r[7]));
+                if (off.abs() - 2.0).abs() < 0.1 {
+                    saw_one_track = true;
+                    let pts: Vec<&[f64]> = stroke_points(raw, r).collect();
+                    let mid_pt = pts[pts.len() / 2];
+                    assert!((mid_pt[6].abs() - 2.0).abs() < 0.1, "2-track one-track row should send +-2, got {}", mid_pt[6]);
+                }
+            }
+        }
+        assert!(saw_one_track && saw_pair, "double_line should have both one-track ({saw_one_track}) and pair ({saw_pair}) rows");
+    }
+
+    // 4. Four-track piece: always sends 0.
+    {
+        let sc = scenes::four_track();
+        let lv = sc.a.line_polylines_of(&[sc.local, sc.express]);
+        let (all, raw) = raw_of(&lv);
+        let net = &sc.a.w.net;
+        let mut saw_four = false;
+        for r in &all {
+            if net.edge_tracks[r[3] as usize] == 4 {
+                saw_four = true;
+                for p in stroke_points(raw, r) {
+                    assert!(p[6].abs() < 1e-9, "4-track piece must send 0, got {}", p[6]);
+                }
+            }
+        }
+        assert!(saw_four, "four_track should have rows on 4-track pieces");
+    }
+}

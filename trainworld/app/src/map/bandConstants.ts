@@ -3,7 +3,7 @@
 // worker-only imports so main-thread modules never pull `lineBands.ts` / `corridors.ts` into the UI bundle.
 
 import { kAtY, unitPerPxAt, type Anchor, type Pts } from "./geo";
-import { LINE_K, LINE_SCALE_MAX, lineRampPx } from "./strokeWidth";
+import { LINE_K, LINE_SCALE_MAX, lineRampPx, lineSpreadPx } from "./strokeWidth";
 export { LINE_VIEW_WIDTH } from "./strokeWidth";
 
 /** Slot pitch as a share of the line width ramp (Anita, 2026-10-29) */
@@ -71,13 +71,17 @@ export const BAND_END = 8;
 const END = BAND_END, SCALE = 32767, RADIX = 128;
 const AXES = 2 * END;
 const COUNTS = AXES + 2;
+const RAIL_OFF = COUNTS + 2;
 const COUNT_SCALE = 256;
 export const COUNT_RANGE = SCALE / COUNT_SCALE;
-export const BAND_STRIDE = COUNTS + 2;
+/** Rail offset range stored per segment end in `a_rail_off` (Int16 normalized: ~0.5 mm steps; island doubles reach ~13 m). */
+export const RAIL_OFF_RANGE_M = 16;
+export const BAND_STRIDE = RAIL_OFF + 2;
 export const BAND_ATTRS = [
   { name: "a_start", offset: 0 }, { name: "a_start_ref", offset: 4 },
   { name: "a_end", offset: END }, { name: "a_end_ref", offset: END + 4 },
   { name: "a_across", offset: AXES, normalized: true, size: 4 },
+  { name: "a_rail_off", offset: RAIL_OFF, normalized: true, size: 2 },
 ];
 
 const STEP = Math.PI / SCALE, MIN_NORMAL = 0.05;
@@ -95,6 +99,15 @@ export function mixAxis(a: number, b: number, t: number) {
 
 export function writeAcross(b: Int16Array, i: number, side: number, angle: number) {
   b[i * BAND_STRIDE + AXES + side] = Number.isFinite(angle) ? 1 + ((Math.round(angle / STEP) % SCALE + SCALE) % SCALE) : 0;
+}
+
+export function writeRailOff(b: Int16Array, i: number, side: number, metres: number) {
+  const clamped = Math.max(-RAIL_OFF_RANGE_M, Math.min(RAIL_OFF_RANGE_M, metres));
+  b[i * BAND_STRIDE + RAIL_OFF + side] = Math.round((clamped / RAIL_OFF_RANGE_M) * SCALE);
+}
+
+export function readRailOff(b: Int16Array, i: number, side: number) {
+  return (b[i * BAND_STRIDE + RAIL_OFF + side] / SCALE) * RAIL_OFF_RANGE_M;
 }
 
 export function copyAcross(out: Int16Array, i: number, src: Int16Array, j: number, last = j) {
@@ -186,21 +199,24 @@ function addHinge(value: { slot: number; metres: number; n: number }, pitch: num
   value.metres -= at * delta;
 }
 
-const widestShift = new WeakMap<Int16Array, { bends?: Float32Array; bounds: [number, number] }>();
-export function bandBounds(b: Int16Array, bends?: Float32Array): [number, number] {
+const widestShift = new WeakMap<Int16Array, { bends?: Float32Array; bounds: [number, number, number] }>();
+export function bandBounds(b: Int16Array, bends?: Float32Array): [number, number, number] {
   const had = widestShift.get(b);
   if (had && had.bends === bends) return had.bounds;
-  let slot = 0, metres = 0;
-  for (let i = 0; i < b.length; i += BAND_STRIDE) for (let o = i; o < i + AXES; o += END) {
-    let s = Math.abs(b[o] * BAND_UNIT), m = Math.abs(b[o + 1] * BAND_M_UNIT);
-    if (bends && b[o + 3]) visitBends(b, o, bends, (at, delta) => {
-      s += Math.abs(delta) * BAND_SHARE;
-      m += Math.abs(at * delta);
-    });
-    slot = Math.max(slot, s);
-    metres = Math.max(metres, m);
+  let slot = 0, metres = 0, railOff = 0;
+  for (let i = 0; i < b.length; i += BAND_STRIDE) {
+    for (let o = i; o < i + AXES; o += END) {
+      let s = Math.abs(b[o] * BAND_UNIT), m = Math.abs(b[o + 1] * BAND_M_UNIT);
+      if (bends && b[o + 3]) visitBends(b, o, bends, (at, delta) => {
+        s += Math.abs(delta) * BAND_SHARE;
+        m += Math.abs(at * delta);
+      });
+      slot = Math.max(slot, s);
+      metres = Math.max(metres, m);
+    }
+    railOff = Math.max(railOff, Math.abs(b[i + RAIL_OFF] / SCALE) * RAIL_OFF_RANGE_M, Math.abs(b[i + RAIL_OFF + 1] / SCALE) * RAIL_OFF_RANGE_M);
   }
-  const bounds: [number, number] = [slot, metres];
+  const bounds: [number, number, number] = [slot, metres, railOff];
   widestShift.set(b, { bends, bounds });
   return bounds;
 }
@@ -259,7 +275,7 @@ export function writeTrackTangent(b: Int16Array, segment: number, side: 0 | 1, x
 }
 
 export const TRACK_TANGENT_GLSL = `
-${BAND_ATTRS.map(({ name, normalized }) => (normalized ? "in vec4 " : "in ivec4 ") + name + ";").join("\n")}
+${BAND_ATTRS.map(({ name, normalized, size = 4 }) => `${normalized ? "in vec" : "in ivec"}${size} ${name};`).join("\n")}
 vec2 trackTangent(float along) {
   return vec2(along < 0.5 ? a_start.xy : a_end.xy) / ${SCALE}.0;
 }`;
@@ -360,8 +376,9 @@ export function sameBands(a: Int16Array, first: number, b: Int16Array, other: nu
 
 export function bandDiffers(b: Int16Array, a: number, next: number, bends?: Float32Array) {
   const o = a * BAND_STRIDE, p = next * BAND_STRIDE;
-  const n = b[o + COUNTS];
+  const n = b[o + COUNTS], r = b[o + RAIL_OFF];
   return n !== b[o + COUNTS + 1] || n !== b[p + COUNTS] || n !== b[p + COUNTS + 1]
+    || r !== b[o + RAIL_OFF + 1] || r !== b[p + RAIL_OFF] || r !== b[p + RAIL_OFF + 1]
     || !sameEnd(b, o, b, o + END, bends, bends, true)
     || !sameEnd(b, o, b, p, bends, bends, true)
     || !sameEnd(b, o, b, p + END, bends, bends, true);
@@ -443,25 +460,30 @@ export const SMOOTH_KNOTS = 9;
  * them, lines go back to their own tracks (lineBands.ts `fitGroups`) */
 export const HOLD_RUN_M = 2000;
 export const HOLD_M = 50;
-/** How far a ribbon pulls a line off its own track: all the way to the ribbon's middle (T-6147, reversing T-2141's
- * cap of half a slot pitch, which left a gap between two tracks' lines in one ribbon as wide as a band). A ribbon
- * holds only where its lines would not fit on their own tracks (lineBands.ts `fitGroups`), so a line is pulled off its
- * track only by lines drawn in its way. None with no band (`linePx` 0). `mPx` and `linePx` in any one unit;
- * `RIBBON_PULL_GLSL` for the shaders. */
-export const ribbonPull = (mPx: number, linePx: number) => (linePx > 0 ? mPx : 0);
-export const RIBBON_PULL_GLSL = `float ribbonPull(float mPx, float linePx) {
-  return linePx > 0.0 ? mPx : 0.0;
+/** Across shift of a line stroke end in px (left of its polyline): shared by STROKE_VS, oneWayMarks chevrons,
+ * drawnJoins.ts, pick.ts, networkEval.ts and TRAIN_VS. Ribbon shift (`midPx`) is scaled by `bandOn`; outside-ribbon
+ * double-narrowing shift reads its own `doubleMidPx` (`a_rail_off`), weighted `1 - bandOn` inside a ribbon (`inRibbon`)
+ * and `1` outside one. */
+export const lineShiftPx = (
+  bandOn: number,
+  slotPx: number,
+  midPx: number,
+  lineW: number,
+  pairEdgePx = 0,
+  capScale = 1,
+  doubleMidPx = 0,
+  growth = 1,
+  loneW = lineW,
+  inRibbon = 0,
+) =>
+  (bandOn > 0 ? bandOn * (slotPx + (lineW > 0 ? midPx : 0) + 0.5 * pairEdgePx) * capScale : 0)
+  + (doubleMidPx !== 0 && growth < 1 && (1 - inRibbon * bandOn) > 0
+    ? Math.sign(doubleMidPx) * (Math.abs(doubleMidPx) - 0.5 * lineSpreadPx(2 * Math.abs(doubleMidPx), growth, loneW, 0)) * (1 - inRibbon * bandOn)
+    : 0);
+export const LINE_SHIFT_GLSL = `float lineShiftPx(float bandOn, float slotPx, float midPx, float lineW, float pairEdgePx, float capScale, float doubleMidPx, float growth, float loneW, float inRibbon) {
+  return (bandOn > 0.0 ? bandOn * (slotPx + (lineW > 0.0 ? midPx : 0.0) + 0.5 * pairEdgePx) * capScale : 0.0)
+    + (doubleMidPx != 0.0 && growth < 1.0 && (1.0 - inRibbon * bandOn) > 0.0 ? sign(doubleMidPx) * (abs(doubleMidPx) - 0.5 * lineSpreadPx(2.0 * abs(doubleMidPx), growth, loneW, 0.0)) * (1.0 - inRibbon * bandOn) : 0.0);
 }`;
-/** Across shift of a line stroke end in px (left of its polyline): shared by STROKE_VS, oneWayMarks chevrons and
- * drawnJoins.ts (T-7029). Calls `ribbonPull` inside. */
-export const lineShiftPx = (bandOn: number, slotPx: number, midPx: number, lineW: number, pairEdgePx = 0, capScale = 1) =>
-  bandOn > 0 ? bandOn * (slotPx + ribbonPull(midPx, lineW) + 0.5 * pairEdgePx) * capScale : 0;
-export const LINE_SHIFT_GLSL = `float lineShiftPx(float bandOn, float slotPx, float midPx, float lineW, float pairEdgePx, float capScale) {
-  return bandOn > 0.0 ? bandOn * (slotPx + ribbonPull(midPx, lineW) + 0.5 * pairEdgePx) * capScale : 0.0;
-}`;
-/** Samples and strokes measure the ribbon's middle from the same base point. */
-export const bandShiftAt = (slot: number, toMid: number, lineW: number, bandOn: number) =>
-  slot * lineW + ribbonPull(toMid * bandOn, lineW);
 /** numbers per recipe of a line's Traffic section (`SlotTable`): ribbon, slot, sign (+1: the ribbon's left to right is
  * left to right of the stroke's travel); the ribbon's middle from the line's track is the strokes' metres (`Strokes.band`),
  * the same in both views */

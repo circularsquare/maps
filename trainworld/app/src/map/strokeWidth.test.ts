@@ -12,8 +12,8 @@ import { STROKE_FS, STROKE_VS } from "./rendererShaders";
 import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
 import { kAtY } from "./geo";
 import { linePoints } from "./networkLines";
-import { HALF_GAP_M } from "./trackStrokes";
-import { BAND_SHARE, COUNT_RANGE, LINE_VIEW_WIDTH, bandGapPx, bandPitch, bandWidth, lineShiftPx, pairExtra, widthRamp } from "./bandConstants";
+import { HALF_GAP_M, StrokeBuilder } from "./trackStrokes";
+import { BAND_SHARE, COUNT_RANGE, LINE_VIEW_WIDTH, acrossAt, bandAt, bandGapPx, bandPitch, bandWidth, lineShiftPx, pairExtra, readRailOff, widthRamp } from "./bandConstants";
 import demandSrc from "./demandLayers.ts?raw";
 import rendererPartsSrc from "./rendererParts.ts?raw";
 import rendererDrawSrc from "./rendererDraw.ts?raw";
@@ -97,7 +97,7 @@ const quiet = {
   LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64,
   vec4: (_colour: number, offset: number) => offset,
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
-  u_band: 0, u_band_pitch: 0, a_across: { x: 0, y: 0, z: 0, w: 0 }, a_start: 0, a_start_ref: { w: 0 }, a_end: 0, a_end_ref: { w: 0 }, bandEnd: () => ({ x: 0, w: 0, z: 0 }),
+  u_band: 0, u_band_pitch: 0, a_across: { x: 0, y: 0, z: 0, w: 0 }, a_rail_off: { x: 0, y: 0 }, a_start: 0, a_start_ref: { w: 0 }, a_end: 0, a_end_ref: { w: 0 }, bandEnd: () => ({ x: 0, w: 0, z: 0 }),
   a_full: { x: 0, y: 0 }, u_cap: 0, u_band_gap: 0,
   u_paint: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0, u_band_m: 0,
   striped: false, busway: false, road: false, hsr: false,
@@ -148,7 +148,7 @@ type Kind = { name: string; tram?: boolean; hsr?: boolean };
 type Look = { kind: number; width: number; overlay?: boolean; blueprint?: boolean; ghost?: boolean; casing?: number; bp: Bp; tram?: boolean; hsr?: number; rail?: (z: number) => number; oneHsr?: number; layer?: (w: number) => number };
 const kinds: Kind[] = [{ name: "rail" }, { name: "tram", tram: true }, { name: "high speed", hsr: true }];
 const pairBody = /float pairExtra\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
-const LINE_SHIFT_CALL = "shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap);";
+const LINE_SHIFT_CALL = "shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap, railOff * 16.0 * u_band_m, shiftGrowth, c.loneW, n > 1.0 ? 1.0 : 0.0);";
 assert(pairBody && STROKE_VS.includes(LINE_SHIFT_CALL), "missing pair edge / lineShiftPx adjustment");
 const shaderPair = new Function("lonePx", "linePx", "gapPx", "n", "max", "abs", pairBody);
 for (let i = 100; i <= 150; i++) for (const k of kinds) {
@@ -990,3 +990,63 @@ for (const len of [0, 0.01, 0.5, 2, 10]) for (const [q0, q1] of [[1, 20], [20, 1
   assert(v0.we > 0 && v1.we > 0, `T-7027 bowtie on len=${len} q=${q0}->${q1}: we=${v0.we}, ${v1.we}`);
 }
 console.log(`strokeWidth: ${taperCases} T-7027 tapered-segment exactness & joint-continuity cases; ok`);
+
+// T-7025: two one-track strokes at +-g/2 shifted by lineShiftPx cover the pair stroke's outline at every zoom,
+// without changing the pair's width (lineSpreadPx unchanged); LINE_SHIFT_GLSL matches CPU; forward and reversed
+// StrokeBuilder rows at +2 m both shift toward the piece's middle via a_rail_off without touching ribbon metres.
+{
+  const shiftBody = /float lineShiftPx\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
+  assert(shiftBody, "STROKE_VS missing LINE_SHIFT_GLSL");
+  const gpuShift = new Function("bandOn", "slotPx", "midPx", "lineW", "pairEdgePx", "capScale", "doubleMidPx", "growth", "loneW", "inRibbon", "abs", "sign", "lineSpreadPx", shiftBody) as (
+    bandOn: number, slotPx: number, midPx: number, lineW: number, pairEdgePx: number, capScale: number, doubleMidPx: number, growth: number, loneW: number, inRibbon: number,
+    abs: typeof Math.abs, sign: typeof Math.sign, spread: typeof lineSpreadPx,
+  ) => number;
+  let t7025Cases = 0;
+  for (let zi = 180; zi <= 400; zi++) {
+    const zoom = zi / 20, lanes = laneState(zoom), { gap: G, t, share } = lanes;
+    const width = lineRampPx(zoom, 1, 1), lt = share * G;
+    for (const k of kinds) {
+      for (const state of ["plain", "muted", "selected"] as const) {
+        const muteW = state === "muted" ? 0.45 : 1, extra = state === "selected" ? 2 : 0;
+        const lineK = LINE_K * (k.tram ? TRAM_WIDTH : 1);
+        const loneW = Math.max(1, (width * lineK * muteW + extra) * (1 - t) + lt * (k.tram ? TRAM_WIDTH : 1) * t);
+        const growth = lineGrowth(G, loneW);
+        for (const ribbon of [false, true]) {
+          const bandOn = ribbon ? 1 : 0, bandShare = ribbon ? 1 : 0;
+          const pairSpread = lineSpreadPx(G, growth, loneW, bandShare);
+          const pairHalf = 0.5 * (loneW + pairSpread);
+          for (const side of [-1, 1]) {
+            const truePos = side * 0.5 * G;
+            const doubleMidPx = -truePos;
+            const ribMidPx = ribbon ? -truePos : 0;
+            const sCpu = lineShiftPx(bandOn, 0, ribMidPx, width, 0, 1, doubleMidPx, growth, loneW, bandShare);
+            const sGpu = gpuShift(bandOn, 0, ribMidPx, width, 0, 1, doubleMidPx, growth, loneW, bandShare, Math.abs, Math.sign, lineSpreadPx);
+            assert(near(sCpu, sGpu), `T-7025 GLSL ${sGpu} != CPU ${sCpu} at z=${zoom} ${k.name} ${state} ribbon=${ribbon}`);
+            const centre = truePos + sCpu;
+            const outer = Math.abs(centre) + 0.5 * loneW;
+            assert(Math.abs(outer - pairHalf) < 1e-6, `T-7025 outline mismatch at z=${zoom} ${k.name} ${state} ribbon=${ribbon}: outer=${outer} pairHalf=${pairHalf}`);
+            t7025Cases++;
+          }
+        }
+      }
+    }
+  }
+  // Sign test: a one-track row at +2 m (y = -2 in local y-down, mid = -2 m left of a->b) added forward and reversed
+  // shifts toward the piece's middle (y = 0, i.e. +y in local y-down) via a_rail_off, leaving ribbon metres 0.
+  const pts = Float64Array.from([0, -2, 0, 100, -2, 0]);
+  const across = Float32Array.from([-Math.PI / 2, -Math.PI / 2]); // unit (0, -1) = north = left of east (+x)
+  const mid = Float32Array.from([-2, -2]); // -off_at = -2 m toward middle (south = +y)
+  for (const rev of [false, true]) {
+    const sb = new StrokeBuilder(true, 0, false, true);
+    sb.add(pts, 1, 1, 0, rev, 0, 0, 0, undefined, undefined, undefined, undefined, undefined, across, mid);
+    const s = sb.build();
+    const axis = acrossAt(s.band, 0, 0, s.seg);
+    const b = bandAt(s.band!, 0, 0);
+    assert(b.metres === 0, `T-7025 sign rev=${rev}: ribbon metres must stay 0, got ${b.metres}`);
+    const ro = readRailOff(s.band!, 0, 0);
+    const shift = lineShiftPx(0, 0, 0, 10, 0, 1, ro * 1, 0, 10, 0);
+    // axis * shift must point in +y (toward y = 0 from y = -2).
+    assert(axis.y * shift > 1.9, `T-7025 sign rev=${rev}: shift vector (${axis.x * shift}, ${axis.y * shift}) should move toward middle (+y)`);
+  }
+  console.log(`strokeWidth: ${t7025Cases} T-7025 outline & sign cases; ok`);
+}

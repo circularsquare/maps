@@ -146,7 +146,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   until 4 m on screen reaches 4/7 of its eased unbanded width (`lineGrowth`, `lineSpreadPx` in `map/strokeWidth.ts`),
   then grows to its width plus the true spacing by the time 4 m reaches that width (never narrower than covers both
   rails, and zero inside a ribbon); once the gap between its two tracks is wider than one track, a see-through gap
-  opens between them (a pale middle with a thin centre line on high-speed doubles). As spacing grows from 10 to 16 px the width narrows to 1.92 m
+  opens between them (a pale middle with a thin centre line on high-speed doubles). One-track line strokes on a double, and singles within 30 m of a joint with a double, shift toward the double's middle by what the double narrows by through the same shift ribbons use (`lineShiftPx` in `map/bandConstants.ts`, T-7025), so splits and station approaches start flush with the double's drawn tracks while trains stay on their true rails. As spacing grows from 10 to 16 px the width narrows to 1.92 m
   (80%; `LANE_NARROW`, T-713) so the riders waiting behind show. Blueprint track and the ghost follow the same rule at
   blueprint's width (`bpTrackPx`: its middle 0.71 of its full width, easing to all of it as 4 m goes from 4 to 7 px,
   between its two rails), parting where built track does. High-speed blueprints and ghosts keep their centre stripe. A

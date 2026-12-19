@@ -61,7 +61,7 @@ globalThis.postMessage = (m, o) => {
 globalThis.self ??= globalThis;
 globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
 globalThis.__TW_SAVE_LEVEL__ ??= 0;
-const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { cs, syncFrame } from '@app/src/workers/clockState.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { ownPathOf, backPathOf, foldedRowWindows, ROW } from '@app/src/map/runRows.ts'; export { matchRunRows } from '@app/src/map/networkLines.ts'; export { setAnchor, makeAnchor, anchor, kAtY } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { trafficBands } from '@app/src/map/trafficBands.ts'; export { netWork, netSelfTest, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, strokeSpans, backBaseOf, tripAt } from '@app/src/map/networkEval.ts'; export { profileLine, profileRun } from '@app/src/map/profiles.ts'; export { FIXED_PITCH, bandAt as strokeBand, bandShiftAt, acrossAt, strokeRange } from '@app/src/map/bandConstants.ts'; export { F_FADED } from '@app/src/map/networkTypes.ts'; export { BAY_STRIDE } from '@app/src/map/terminalBays.ts'; export { LINE_FADED } from '@app/src/workers/railPolylines.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
+const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { cs, syncFrame } from '@app/src/workers/clockState.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { ownPathOf, backPathOf, foldedRowWindows, ROW } from '@app/src/map/runRows.ts'; export { matchRunRows } from '@app/src/map/networkLines.ts'; export { setAnchor, makeAnchor, anchor, kAtY } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { trafficBands } from '@app/src/map/trafficBands.ts'; export { netWork, netSelfTest, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, strokeSpans, backBaseOf, tripAt } from '@app/src/map/networkEval.ts'; export { profileLine, profileRun } from '@app/src/map/profiles.ts'; export { FIXED_PITCH, bandAt as strokeBand, lineShiftPx, acrossAt, strokeRange } from '@app/src/map/bandConstants.ts'; export { F_FADED } from '@app/src/map/networkTypes.ts'; export { BAY_STRIDE } from '@app/src/map/terminalBays.ts'; export { LINE_FADED } from '@app/src/workers/railPolylines.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
 await app.initSim({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 
 const FAULTS = ['splits', 'legs', 'lined', 'facilities', 'corridors', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
@@ -219,10 +219,10 @@ function distToStrokeRangeM(net, sStart, sEnd, px, py, bandM, bandOn, pitch) {
     let x0 = L.seg[j], y0 = L.seg[j + 1], x1 = L.seg[j + 2], y1 = L.seg[j + 3];
     if (L.band && bandM) {
       const a0 = app.acrossAt(L.band, seg, 0, L.seg), b0 = app.strokeBand(L.band, seg, 0, L.bends, pitch);
-      const s0 = app.bandShiftAt(b0.slot, b0.metres, bandM, bandOn) * app.kAtY(y0, anc);
+      const s0 = app.lineShiftPx(bandOn > 0 ? 1 : 0, b0.slot * bandM, b0.metres * bandOn, bandM, 0, 1, 0, 1, bandM, 0) * app.kAtY(y0, anc);
       x0 += a0.x * s0; y0 += a0.y * s0;
       const a1 = app.acrossAt(L.band, seg, 1, L.seg), b1 = app.strokeBand(L.band, seg, 1, L.bends, pitch);
-      const s1 = app.bandShiftAt(b1.slot, b1.metres, bandM, bandOn) * app.kAtY(y1, anc);
+      const s1 = app.lineShiftPx(bandOn > 0 ? 1 : 0, b1.slot * bandM, b1.metres * bandOn, bandM, 0, 1, 0, 1, bandM, 0) * app.kAtY(y1, anc);
       x1 += a1.x * s1; y1 += a1.y * s1;
     }
     const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;

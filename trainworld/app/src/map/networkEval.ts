@@ -2,7 +2,7 @@
 // lookups, platform shapes, line sampling, stroke spans) plus client-side `mergeNet`/`netIn`.
 // Kept free of worker-only network builder and `lineBands.ts` imports.
 
-import { FIXED_PITCH, bandAt as strokeBand, bandShiftAt, sameBands } from "./bandConstants";
+import { FIXED_PITCH, bandAt as strokeBand, lineShiftPx, sameBands } from "./bandConstants";
 import { anchor, kAtY } from "./geo";
 import { TAIL_N, tailAt, tailBase } from "./lineTails";
 import { carsOf, DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type Strokes } from "./networkTypes";
@@ -372,7 +372,7 @@ function pointAt(n: NetworkBuffers, line: number, d: number, run: number, across
   if (len > 1e-9) {
     // left of run 0's direction (local y points south, so left of (dx, dy) is (dy, -dx)), as the train shader's `shiftAt`
     const [lw, m] = bandM && band ? bandAt(n, band, line, d, pitch) : [0, 0];
-    const shift = (run === 0 ? side : -side) * across + bandShiftAt(lw, m, bandM, bandOn);
+    const shift = (run === 0 ? side : -side) * across + lineShiftPx(bandOn > 0 ? 1 : 0, lw * bandM, m * bandOn, bandM, 0, 1, 0, 1, bandM, 0);
     const k = shift * kAtY(y, n.anchor ?? anchor()) / len;
     ox += dy * k;
     oy -= dx * k;

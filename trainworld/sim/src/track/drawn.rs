@@ -52,6 +52,9 @@ fn laid_off(net: &Network, e: u32, key: u8, own: f64, s: f64) -> f64 {
 
 /// One track's drawn lateral offset along its piece, with its station pushes looked up once.
 /// Every reader of where a rail sits (drawing, previews, simulation) sums the layers through `Rail`.
+/// Distance over which a 1-track piece's shared-middle shift eases out from a joint with a 2-track piece, m.
+pub(crate) const SHARED_MID_FADE_M: f64 = 30.0;
+
 #[derive(Clone)]
 pub struct Rail<'a> {
     pub(crate) net: &'a Network,
@@ -85,6 +88,28 @@ impl<'a> Rail<'a> {
             }
         }
         spaced(a, b, ss)
+    }
+
+    /// Chainages for line sampling (`sample_into::<LINE_PT_STRIDE>` and `mid_chainages`): `chainages` plus the
+    /// 30 m fade-out knots on a 1-track piece meeting a double (kept out of `chainages` so `chords` stay unchanged).
+    pub(super) fn line_chainages(&self, a: f64, b: f64) -> Vec<f64> {
+        let mut ss = self.chainages(a, b);
+        if self.net.edge_tracks[self.e as usize] == 1 {
+            let len = self.len();
+            let mut extra = false;
+            if self.end_meets_double(0) && SHARED_MID_FADE_M > a && SHARED_MID_FADE_M < b {
+                ss.push(SHARED_MID_FADE_M);
+                extra = true;
+            }
+            if self.end_meets_double(1) && len - SHARED_MID_FADE_M > a && len - SHARED_MID_FADE_M < b {
+                ss.push(len - SHARED_MID_FADE_M);
+                extra = true;
+            }
+            if extra {
+                return spaced(a, b, ss);
+            }
+        }
+        ss
     }
 
     // The chord's ground distance is the centre-line chainage span, so hits interpolate
@@ -161,6 +186,34 @@ impl<'a> Rail<'a> {
     /// Drawn offset without this track's own station pushes (`off_at - push_at`), m left looking a to b.
     pub fn unpushed_at(&self, s: f64) -> f64 {
         self.off_at(s) - self.push_at(s)
+    }
+
+    pub(crate) fn end_meets_double(&self, end: usize) -> bool {
+        let n = self.net.end_node(self.e, end as u32);
+        self.net.node_ok(n)
+            && self.net.node_ports[n as usize]
+                .ends()
+                .iter()
+                .map(|&c| c >> 1)
+                .any(|o| o != self.e && self.net.edge_ok(o) && self.net.edge_tracks[o as usize] == 2)
+    }
+
+    /// Metres left of this rail toward its double's middle (`-off_at` on a 2-track piece; faded over
+    /// `SHARED_MID_FADE_M` from any end of a 1-track piece that meets a double; 0 on 3+ tracks).
+    pub fn shared_mid_at(&self, s: f64) -> f64 {
+        let tracks = self.net.edge_tracks[self.e as usize];
+        if tracks == 2 {
+            return -self.off_at(s);
+        }
+        if tracks != 1 {
+            return 0.0;
+        }
+        let len = self.len();
+        let sc = s.clamp(0.0, len);
+        let fa = if self.end_meets_double(0) { (1.0 - sc / SHARED_MID_FADE_M).clamp(0.0, 1.0) } else { 0.0 };
+        let fb = if self.end_meets_double(1) { (1.0 - (len - sc) / SHARED_MID_FADE_M).clamp(0.0, 1.0) } else { 0.0 };
+        let f = (fa + fb).min(1.0);
+        if f > 0.0 { -self.off_at(sc) * f } else { 0.0 }
     }
 
     /// Piece centre at already-clamped chainage `sc`, with heading trig and Mercator scale.

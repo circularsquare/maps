@@ -1,11 +1,11 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
-import { bandGapPx, BAND_SHARE, bandShiftAt, bandWidth, copyBands, lineShiftPx, newBand, ribbonPull, sampleOnStroke, slotShift, strokeRange, strokeWalk, writeBandEnd } from "./bandConstants";
+import { bandGapPx, BAND_SHARE, bandWidth, copyBands, lineShiftPx, newBand, readRailOff, sampleOnStroke, slotShift, strokeRange, strokeWalk, writeBandEnd, writeRailOff } from "./bandConstants";
 import { BAND_END, COUNT_RANGE, acrossAt, bandDiffers, joinBand, writeAcross, BAND_STRIDE, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
 import { runBreak, significance, simplified } from "./strokeLod";
 import { kAtY } from "./geo";
-import { STROKE_VS } from "./rendererShaders";
+import { STROKE_VS, TRAIN_VS } from "./rendererShaders";
 import oneWayMarksSrc from "./oneWayMarks.ts?raw";
-import { LINE_K, lineRampPx, TRACK_K, TRAM_WIDTH } from "./strokeWidth";
+import { LINE_K, lineGrowth, lineRampPx, lineSpreadPx, lineWidthEased, TRACK_K, TRAM_WIDTH } from "./strokeWidth";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -31,6 +31,16 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
   joinBand(merged, 0, b, 0, 1);
   assert(bandAt(merged, 0, 1).n === 1, "join keeps the last pool count");
   assert(near(acrossAt(merged, 0, 0, seg).x, 1) && acrossAt(merged, 0, 1, seg).y < -0.99999, "merged stroke keeps outer axes");
+  const ro = newBand(2);
+  assert(!bandDiffers(ro, 0, 1), "equal zero rail_off does not break simplification");
+  writeRailOff(ro, 1, 1, 2);
+  assert(bandDiffers(ro, 0, 1), "changed rail_off breaks simplification so LOD never stretches a ramp");
+  joinBand(merged, 0, ro, 0, 1);
+  assert(Math.abs(readRailOff(merged, 0, 0)) < 1e-4 && Math.abs(readRailOff(merged, 0, 1) - 2) < 1e-3, "joinBand keeps outer rail_off");
+  // Finding 2: sampleOnStroke on a stroke carrying only rail_off leaves train sample metres = 0.
+  const sampOut = new Float32Array(2);
+  sampleOnStroke({ seg: Float32Array.of(0, 0, 100, 0), edge: Uint32Array.of(1), colour: Uint32Array.of(1), band: merged, count: 1 }, strokeWalk(), 0, Float32Array.of(50, 0), 0, 0, 1, null, sampOut, 0);
+  assert(sampOut[0] === 0 && sampOut[1] === 0, "sampleOnStroke must never copy rail_off into train samples");
 }
 
 // Execute the shader's own loop. JS needs GLSL's integer division and texture addressing.
@@ -50,7 +60,7 @@ function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: num
   });
 }
 {
-  assert(KNOT === 9 && BAND_STRIDE === 20, "pool counts fit in knots and both band ends");
+  assert(KNOT === 9 && BAND_STRIDE === 22, "pool counts and rail offsets fit in knots and both band ends");
   const head = new Float32Array(3 + 4 * KNOT);
   head.set([1, 0, 4]);
   for (const [i, n] of [1, 2, 2, 4].entries()) head[3 + i * KNOT + 8] = n;
@@ -143,28 +153,64 @@ for (const kind of kinds) {
 }
 // T-6147: a ribbon's metres to its middle are drawn as they are at every zoom (no cap: T-2141 reversed)
 const W = 10;
-for (const m of [-60, -0.2, 0, 0.2, 5, 60]) assert(ribbonPull(m, W) === m, `${m} px to the middle is drawn as it is`);
-assert(ribbonPull(5, 0) === 0 && ribbonPull(5, -0) === 0, "no band, no pull");
+for (const m of [-60, -0.2, 0, 0.2, 5, 60]) assert(lineShiftPx(1, 0, m, W, 0, 1, 0, 1, W, 1) === m, `${m} px to the middle is drawn as it is`);
+assert(lineShiftPx(1, 0, 5, 0, 0, 1, 0, 1, 0, 1) === 0 && lineShiftPx(1, 0, 5, -0, 0, 1, 0, 1, 0, 1) === 0, "no band, no pull");
+// T-7025 findings: ribbon metres never trigger double-narrowing when bandOn=0;
+// ribbon term matches master when inRibbon=0 or 1;
+// inRibbon=1 gives weight (1 - bandOn) even when midPx === 0 (two one-way lines on one track of a double), with no jump when midPx becomes non-zero.
+for (const m of [-20, -4, 4, 20]) {
+  assert(lineShiftPx(0, 0, m, W, 0, 1, 0, 0.4, W, 0) === 0, `4-track/parallel ribbon metres not shifted when bandOn=0 (${m})`);
+  assert(near(lineShiftPx(1, 0, m, W, 0, 1, 0, 0.4, W, 0), m), `Traffic pick keeps full ribbon pull (${m})`);
+  assert(near(lineShiftPx(0.5, 0, m, W, 0, 1, 0, 0.4, W, 1), 0.5 * m), `fold/ramp zone keeps bandOn*midPx (${m})`);
+  assert(near(lineShiftPx(1, 0, m, W, 0, 1, 0, 1, W, 0), m), `train reader keeps ribbon pull (${m})`);
+  // Two lines sharing one track of a double (midPx=0, inRibbon=1) vs ribbon off-rail (midPx=m, inRibbon=1):
+  // their double-narrowing contribution is identical (1 - bandOn) at every bandOn.
+  for (const on of [0, 0.3, 1]) {
+    const onTrack = lineShiftPx(on, 0, 0, W, 0, 1, m, 0.4, W, 1);
+    const offTrack = lineShiftPx(on, 0, m, W, 0, 1, m, 0.4, W, 1) - on * m;
+    assert(near(onTrack, offTrack), `inRibbon=1 double weight must not depend on midPx===0 (m=${m}, on=${on}): ${onTrack} vs ${offTrack}`);
+  }
+}
 
-// T-7029: LINE_SHIFT_GLSL read from STROKE_VS equals lineShiftPx, and both STROKE_VS and oneWayMarks call it verbatim.
+// T-7029 / T-7025: LINE_SHIFT_GLSL read from STROKE_VS equals lineShiftPx, and STROKE_VS, oneWayMarks and TRAIN_VS call it verbatim.
 const shiftBody = /float lineShiftPx\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
 assert(shiftBody, "STROKE_VS missing LINE_SHIFT_GLSL");
-const shaderShift = new Function("bandOn", "slotPx", "midPx", "lineW", "pairEdgePx", "capScale", "ribbonPull", shiftBody) as (
-  bandOn: number, slotPx: number, midPx: number, lineW: number, pairEdgePx: number, capScale: number, pull: typeof ribbonPull,
+const shaderShift = new Function("bandOn", "slotPx", "midPx", "lineW", "pairEdgePx", "capScale", "doubleMidPx", "growth", "loneW", "inRibbon", "abs", "sign", "lineSpreadPx", shiftBody) as (
+  bandOn: number, slotPx: number, midPx: number, lineW: number, pairEdgePx: number, capScale: number, doubleMidPx: number, growth: number, loneW: number, inRibbon: number,
+  abs: typeof Math.abs, sign: typeof Math.sign, spread: typeof lineSpreadPx,
 ) => number;
-assert(STROKE_VS.includes("shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap);"),
+assert(STROKE_VS.includes("shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap, railOff * 16.0 * u_band_m, shiftGrowth, c.loneW, n > 1.0 ? 1.0 : 0.0);"),
   "STROKE_VS must call lineShiftPx verbatim");
-assert(oneWayMarksSrc.includes("nrm * lineShiftPx(u_band, u_line * band.x, band.y * u_band_m, u_line, 0.0, 1.0)"),
+assert(oneWayMarksSrc.includes("nrm * lineShiftPx(u_band, u_line * band.x, band.y * u_band_m, u_line, 0.0, 1.0, a_along * u_band_m, lineGrowth("),
   "oneWayMarks chevron shader must call lineShiftPx verbatim");
+assert(TRAIN_VS.includes("lineShiftPx(u_bands > 0.0 ? 1.0 : 0.0, lb.y * u_bands, lb.z * u_bands_m, u_bands, 0.0, 1.0, 0.0, 1.0, u_bands, 0.0)"),
+  "TRAIN_VS must call lineShiftPx verbatim");
 
-// T-2141: a line's stroke, its one-way chevrons, its picking and its trains (JS and shader) are drawn at one offset at
-// every zoom, track kind and bandOn. Each written as its reader computes it: a stroke's and chevron's points lie on
-// their track `off` with metres from there (`bandPoints`); picking takes bandOn inside both numbers (`topSeg`); a
-// train samples on a spread rail measure from that rail too.
-const stroke = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + lineShiftPx(on, w * slot, (M - off) * pxm, w, 0, 1);
-const pick = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + slot * on * w + ribbonPull((M - off) * on * pxm, on * w);
-const trainJs = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + bandShiftAt(slot, M - off, (on * w) / pxm, on) * pxm;
-const trainGl = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + slot * on * w + ribbonPull((M - off) * on * pxm, on * w);
+// T-7025 finding A: one-way arrows' loneW expression matches STROKE_VS's loneW and double shift (rail & tram, plain & selected).
+const arrowWExpr = /float loneW = (lineWidthEased\([^;]+\));/.exec(oneWayMarksSrc)?.[1];
+assert(arrowWExpr, "oneWayMarks missing loneW = lineWidthEased(...)");
+const arrowLoneW = new Function("u_line", "a_more", "u_ease", "extra", "lineWidthEased", "LINE_K", `return ${arrowWExpr.replace(/\$\{LINE_K\.toFixed\(\d+\)\}/g, "LINE_K")};`) as (
+  u_line: number, a_more: { z: number }, u_ease: { x: number; y: number; z: number }, extra: number, fn: typeof lineWidthEased, lineK: number,
+) => number;
+for (const tw of [1, TRAM_WIDTH]) {
+  for (const [wLine, G, t, extra] of [[10.6, 8, 0.33, 0], [10.6, 8, 0.33, 2], [8.58, 5, 0, 0], [12, 9.5, 0.83, 2]]) {
+    const lt = 0.6 * G;
+    const strokeW = lineWidthEased(wLine * tw * LINE_K, lt * tw, 1, extra, t, 0);
+    const arrowW = arrowLoneW(wLine, { z: tw }, { x: lt, y: extra, z: t }, extra, lineWidthEased, LINE_K);
+    assert(near(arrowW, strokeW), `oneWayMarks loneW ${arrowW} != STROKE_VS ${strokeW} (tw=${tw}, wLine=${wLine}, G=${G})`);
+    const pxm = G / 4;
+    const sStroke = lineShiftPx(0, 0, 0, wLine, 0, 1, -2 * pxm, lineGrowth(G, strokeW), strokeW, 0);
+    const sArrow = lineShiftPx(0, 0, 0, wLine, 0, 1, -2 * pxm, lineGrowth(G, arrowW), arrowW, 0);
+    assert(near(sArrow, sStroke), `oneWayMarks shift ${sArrow} != STROKE_VS ${sStroke}`);
+  }
+}
+
+// T-2141 / T-7025: a line's stroke, its one-way chevrons, its picking and its trains (JS and shader) are drawn at one offset at
+// every zoom, track kind and bandOn (with bandOn applied once).
+const stroke = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + lineShiftPx(on, w * slot, (M - off) * pxm, w, 0, 1, 0, 1, w, 0);
+const pick = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + lineShiftPx(on, w * slot, (M - off) * pxm, w, 0, 1, 0, 1, w, 0);
+const trainJs = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + lineShiftPx(on > 0 ? 1 : 0, slot * ((on * w) / pxm), (M - off) * on, (on * w) / pxm, 0, 1, 0, 1, (on * w) / pxm, 0) * pxm;
+const trainGl = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + lineShiftPx(on * w > 0 ? 1 : 0, slot * on * w, (M - off) * on * pxm, on * w, 0, 1, 0, 1, on * w, 0);
 // plain single/double track, a double drawn track by track, 4- and 6-track bundles (m left of the piece's centre line)
 const bundles = [[0], [-2, 2], [-6, -2, 2, 6], [-10, -6, -2, 2, 6, 10]];
 let checked = 0;
@@ -183,10 +229,10 @@ for (const offs of bundles) {
               if (on === 1) assert(Math.abs(s - (M * pxm + slot * w)) <= 1e-9 * Math.max(1, Math.abs(s)), `at its slot from the ribbon's middle (${what})`);
               if (on === 0) assert(s === off * pxm, `bands off: on its own track (${what})`);
               if (offs.length === 1 && (z === 12 || z === 16 || z === 20)) {
-                for (const pe of [-2, 0, 2]) for (const cap of [0.5, 1]) {
-                  const cpu = lineShiftPx(on, w * slot, (M - off) * pxm, w, pe, cap);
-                  const gpu = shaderShift(on, w * slot, (M - off) * pxm, w, pe, cap, ribbonPull);
-                  assert(near(cpu, gpu), `LINE_SHIFT_GLSL ${gpu} != lineShiftPx ${cpu} (${what}, pe=${pe}, cap=${cap})`);
+                for (const pe of [-2, 0, 2]) for (const cap of [0.5, 1]) for (const dm of [-4, 0, 4]) for (const g of [0, 0.4, 1]) for (const ir of [0, 1]) {
+                  const cpu = lineShiftPx(on, w * slot, (M - off) * pxm, w, pe, cap, dm, g, w, ir);
+                  const gpu = shaderShift(on, w * slot, (M - off) * pxm, w, pe, cap, dm, g, w, ir, Math.abs, Math.sign, lineSpreadPx);
+                  assert(near(cpu, gpu), `LINE_SHIFT_GLSL ${gpu} != lineShiftPx ${cpu} (${what}, pe=${pe}, cap=${cap}, dm=${dm}, g=${g}, ir=${ir})`);
                 }
               }
               checked++;
@@ -225,7 +271,7 @@ for (const W of [2, 4.3, 8.58, 14]) {
       const total = ws.reduce((a, b) => a + b, 0);
       // the shader's colour: wmul x bandWidth(lineK = 1, 0) line widths (bandOut is 0 in the Traffic view), a pixel less
       // in a ribbon, never under a pixel; centred on its slot (`a_wmul.yz`), the pull alike for every line on one track
-      const pull = ribbonPull(3, W);
+      const pull = lineShiftPx(1, 0, 3, W, 0, 1, 0, 1, W, 0);
       let left = (total / 2) * W + pull, prevRight = NaN;
       for (let s = 0; s < n; s++) {
         const slotPx = ws[s] * W, mid = left - slotPx / 2;

@@ -183,6 +183,14 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.bandShiftM = rnd.bandPx / (pxPerUnitAt(zoom) * kAtY(0));
   rnd.bandOn = bandOn;
   rnd.bandMPx = bandOn * pxPerUnitAt(zoom) * kAtY(0);
+  rnd.pickEase = {
+    lt: lanes.share * lanes.gap,
+    extra: c.wSel / dpr,
+    t: lanes.t,
+    muteW: mute ? mute[0] : 1,
+    selLine: opt.selLine,
+    selLines: opt.selLines?.length ? opt.selLines : null,
+  };
   gl.uniform1f(u.u_band, bandOn);
   rnd.bandPitch = setup.pitch;
   gl.uniform1f(u.u_band_pitch, rnd.bandPitch);
@@ -404,7 +412,7 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
   rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, opt.flatMarks === false ? 0 : opt.allFlatMarks ? 2 : 1, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, "built");
   // T-2991: one-way loops' chevrons on the Line view's strokes (the Traffic view's bands move apart)
   if (c.setup.oneWayChevrons)
-    rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, pitch: rnd.bandPitch, bends: rnd.lines?.bendTex?.tex, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1 });
+    rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, pitch: rnd.bandPitch, bends: rnd.lines?.bendTex?.tex, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1, selLine: opt.selLine, ease: [lanes.share * G, c.wSel, lanes.t] });
   // T-5264, T-6069: track chevrons, shown in the Direction view and while placing track/stations, editing stops, or deleting
   if (opt.showOneWayTrack) {
     rnd.oneWayTrack.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, lanes.share * G * 1.25)), band: 0, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(c, c.paintCode) });

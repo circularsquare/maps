@@ -9,7 +9,7 @@ import { sameBytes, sameNumbers } from "../same";
 import type { DrawnLineRow, LineRails } from "./protocol";
 
 /** Numbers per rail row, line entry row and stand row, and per point (`TrackApi.polyline_strides`). */
-export const RAIL_STRIDE = 11, LINE_STRIDE = 17, STAND_STRIDE = 16, PT_STRIDE = 3, LINE_PT_STRIDE = 6;
+export const RAIL_STRIDE = 11, LINE_STRIDE = 17, STAND_STRIDE = 16, PT_STRIDE = 3, LINE_PT_STRIDE = 7;
 /** `line_polylines` row flags (the sim's `LINE_*`): faded (no train runs it yet), blueprint, a turn leg off the spines, a
  * terminal platform past a spine's end, an alt end, on the middle of a double's two rails, and (T-6004, track-rules E19)
  * a stroke row, drawing the routed rows that name it */
@@ -163,7 +163,7 @@ export function lineRailsOf(buf: Float64Array, world: (p: Float64Array) => Float
   for (const { pts, run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy } of lineEntryRows(buf)) {
     const n = pts.length / LINE_PT_STRIDE, ab = new Float64Array(n * PT_STRIDE);
     const across = new Float32Array(n);
-    let lane: number | Uint8Array = 0;
+    let lane: number | Uint8Array = 0, mid: Float32Array | undefined;
     for (let i = 0; i < n; i++) {
       const j = (dir === 1 ? n - 1 - i : i) * LINE_PT_STRIDE;
       ab[i * PT_STRIDE] = pts[j];
@@ -171,12 +171,14 @@ export function lineRailsOf(buf: Float64Array, world: (p: Float64Array) => Float
       ab[i * PT_STRIDE + 2] = pts[j + 2];
       // Local Mercator flips y. Subtracting local Float32 positions loses the normal far from the anchor.
       across[i] = axisAngle(pts[j + 4], -pts[j + 5]);
+      const m = pts[j + 6];
+      if (m) (mid ??= new Float32Array(n))[i] = m;
       const v = Math.min(255, Math.round(LANE_ONE * pts[j + 3]));
       if (!i) lane = v;
       else if (typeof lane === "number" && lane !== v) lane = new Uint8Array(n).fill(lane, 0, i);
       if (typeof lane !== "number") lane[i] = v;
     }
-    (flags & LINE_STROKE ? strokes : rows).push({ run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, lane, across, pts: world(ab) });
+    (flags & LINE_STROKE ? strokes : rows).push({ run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, lane, across, mid, pts: world(ab) });
   }
   return { key: buf, rows, strokes };
 }

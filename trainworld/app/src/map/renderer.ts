@@ -229,6 +229,8 @@ export class NetworkRenderer {
    * its ribbon's middle; and CSS px those metres are drawn, a metre each (picking) */
   bandOn = 0;
   bandMPx = 0;
+  /** Line width easing state at the last draw (CSS px), so picking's `lineWidthEased` matches `STROKE_VS`. */
+  pickEase = { lt: 0, extra: 0, t: 0, muteW: 1, selLine: -1, selLines: null as readonly number[] | null };
   /** T-1799: the bands picked against (`Strokes.band`'s layout) and CSS px a unit of their shift is
    * drawn at the last draw; the Traffic view's own (`TrafficBands.pick`) while it is shown */
   get pickBand() {

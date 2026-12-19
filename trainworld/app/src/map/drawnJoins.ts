@@ -1,7 +1,7 @@
 import { F_BLUEPRINT, F_TRAM, LANE_ONE } from "./networkTypes";
 import type { DrawnLineRow, LineRails } from "../workers/protocol";
 import { consecutiveRows, I5_JOIN_M, LINE_PAIR, type I5Break } from "../workers/railPolylines";
-import { acrossAt, BAND_SHARE, bandAt, bandGapPx, bandPitch, lineShiftPx, pairExtra, pitchAt } from "./bandConstants";
+import { acrossAt, BAND_SHARE, bandAt, bandGapPx, bandPitch, lineShiftPx, pairExtra, pitchAt, readRailOff } from "./bandConstants";
 import { kAtY, pxPerUnitAt, toLngLat, WORLD_ANCHOR } from "./geo";
 import { bandFold, bandStrength, LANE_M } from "./rendererParts";
 import { LINE_K, LINE_SCALE_MAX, LINE_SCALE_MIN, lineGrowth, lineRampPx, lineSpreadPx, TRAM_WIDTH } from "./strokeWidth";
@@ -68,12 +68,14 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
     if (!s.band) return 0;
     const band = bandAt(s.band, seg, side, s.bends, pitch);
     const loneW = line * lineK;
+    const growth = blueprint ? 1 : lineGrowth(G, loneW);
     let pairEdge = 0;
     if (on > 0 && band.widthLoss > 0 && !blueprint) {
-      const lone = loneW + lineSpreadPx(laneVal * G, lineGrowth(G, loneW), loneW, 0);
+      const lone = loneW + lineSpreadPx(laneVal * G, growth, loneW, 0);
       pairEdge = pairExtra(lone, line, gapPx, band.n) * Math.max(-1, Math.min(1, band.slot / (BAND_SHARE / 2)));
     }
-    return lineShiftPx(on, line * band.slot, band.metres * perM, line, pairEdge, 1);
+    const railOff = readRailOff(s.band, seg, side);
+    return lineShiftPx(on, line * band.slot, band.metres * perM, line, pairEdge, 1, railOff * perM, growth, loneW, band.n > 1 ? 1 : 0);
   };
   return { x, y, px: x + axis.x * offset, py: y + axis.y * offset, axis, h, shift };
 }

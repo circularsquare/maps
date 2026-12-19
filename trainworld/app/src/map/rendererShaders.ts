@@ -7,7 +7,7 @@ import { BUSES } from "../game/buses";
 import { LANE_ONE, BUS_CAR, LOOK_SHIFT, PAIR_LOOK_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
-import { ACROSS_GLSL, COUNT_RANGE, BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, RIBBON_PULL_GLSL, TRACK_TANGENT_GLSL } from "./bandConstants";
+import { ACROSS_GLSL, COUNT_RANGE, BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, RAIL_OFF_RANGE_M, TRACK_TANGENT_GLSL } from "./bandConstants";
 import { PROJECT_GLSL } from "./gl";
 import { F_HOLE } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
@@ -286,7 +286,6 @@ ${LEVEL_SHOWN_GLSL}
 ${BAND_WIDTH_GLSL}
 ${LINE_WIDTH_GLSL}
 ${LINE_SPREAD_GLSL}
-${RIBBON_PULL_GLSL}
 ${LINE_SHIFT_GLSL}
 ${PAIR_LOOK_GLSL}
 ${TRACK_PAINT_GLSL}
@@ -298,7 +297,7 @@ struct StrokeCtx {
 };
 struct StrokeEnd { float w, cw, lineWidth, pairW, pairEdge, innerGap, midCw, faint, shift; };
 // Per-end width, gap and shift chain (T-7027); called for both ends and at one track pitch for HSR's plain middle (T-7028).
-StrokeEnd strokeEnd(StrokeCtx c, float lineK, float lv, vec4 band, float count, float tShift) {
+StrokeEnd strokeEnd(StrokeCtx c, float lineK, float lv, vec4 band, float count, float tShift, float railOff) {
   float bandOut = c.tBand ? 0.0 : c.bandOn * band.z; // view: ridersRibbon
   float bandW = (1.0 - bandOut) * c.muteW;
   float bandShare = c.bandOn * clamp(band.z / ${(1 - BAND_SHARE).toFixed(4)}, 0.0, 1.0);
@@ -306,6 +305,7 @@ StrokeEnd strokeEnd(StrokeCtx c, float lineK, float lv, vec4 band, float count, 
   float loneSpread = lineSpreadPx(lv * c.G, c.growth, c.loneW, 0.0);
   float pairW = c.bpLine ? lv * c.G * (1.0 - bandShare) : loneSpread * (1.0 - bandShare);
   float lineWidth = lineWidthEased(u_width.x * c.wmul * bandWidth(lineK, bandOut), c.lt, c.muteW, c.extra, c.builtLine ? c.t : 0.0, u_cap);
+  float n = count * ${COUNT_RANGE} + band.w;
   float w, pairEdge = 0.0, bareSpacing = 0.0;
   if (c.lm == 0) {
     if (c.bareOpen) {
@@ -317,7 +317,6 @@ StrokeEnd strokeEnd(StrokeCtx c, float lineK, float lv, vec4 band, float count, 
     }
     // Grow only the outside edge, leaving the gap and every slot reader in place.
     if (c.shared && !c.trafficLine && !c.bpLine) { // view: ridersRibbon
-      float n = count * ${COUNT_RANGE} + band.w;
       float lone = u_width.x * c.wmul * lineK + loneSpread;
       pairEdge = pairExtra(lone, u_width.x, u_band_gap, n) * clamp(slot / ${BAND_SHARE / 2}, -1.0, 1.0);
       w += abs(pairEdge) * c.bandOn;
@@ -352,7 +351,8 @@ StrokeEnd strokeEnd(StrokeCtx c, float lineK, float lv, vec4 band, float count, 
   float midCw = c.trafficBand ? max(strokeW, 1.0) : cw; // view: paleBand
   float shift = 0.0;
   if (c.lm > 1) shift -= (c.lm == 2 ? 1.0 : -1.0) * lv * c.lane_off;
-  shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap); // view: ridersRibbon
+  float shiftGrowth = c.builtLine && c.lm == 0 ? c.growth : 1.0;
+  shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap, railOff * ${RAIL_OFF_RANGE_M}.0 * u_band_m, shiftGrowth, c.loneW, n > 1.0 ? 1.0 : 0.0); // view: ridersRibbon
   return StrokeEnd(w, cw, lineWidth, pairW, pairEdge, innerGap, midCw, faint, shift);
 }
 void main() {
@@ -495,8 +495,8 @@ void main() {
   float bandCap = u_cap > 0.0 ? min(1.0, u_cap / (${BAND_SHARE.toFixed(2)} * u_width.x)) : 1.0;
   StrokeCtx ctx = StrokeCtx(hsr, bpLine, bpTrack, bpShape, bareOpen, trafficLine, builtLine, road, ghost, shared, tBand, casing, full, hsrFill, trafficBand, // view: ridersRibbon
     lm, lfm, G, t, tk, lt, core, wl, bandOn, wmul, muteW, extra, cas, look, lane_off, loneW, growth, bandCap);
-  StrokeEnd e0 = strokeEnd(ctx, lineK, lane0, band0, a_across.z, a_wmul.y);
-  StrokeEnd e1 = strokeEnd(ctx, lineK, lane1, band1, a_across.w, a_wmul.z);
+  StrokeEnd e0 = strokeEnd(ctx, lineK, lane0, band0, a_across.z, a_wmul.y, a_rail_off.x);
+  StrokeEnd e1 = strokeEnd(ctx, lineK, lane1, band1, a_across.w, a_wmul.z, a_rail_off.y);
   float q0 = e0.w, q1 = e1.w;
   if (late) {
     q0 += u_full_px + ${FULL_WIDTH_SHARE} * e0.cw + u_full_out;
@@ -622,8 +622,8 @@ void main() {
   if (u_kind == 1 && hsr && !placement && !casing && !full && (lm < 2 || lfm <= 0.0)) {
     bool hsrMid = builtLine && lfm > 0.0 && u_cap <= 0.0;
     if (lm != 1 || hsrMid) {
-      float pMid0 = lane0 > 1.0 ? strokeEnd(ctx, lineK, 1.0, band0, a_across.z, a_wmul.y).midCw : e0.midCw;
-      float pMid1 = lane1 > 1.0 ? strokeEnd(ctx, lineK, 1.0, band1, a_across.w, a_wmul.z).midCw : e1.midCw;
+      float pMid0 = lane0 > 1.0 ? strokeEnd(ctx, lineK, 1.0, band0, a_across.z, a_wmul.y, 0.0).midCw : e0.midCw;
+      float pMid1 = lane1 > 1.0 ? strokeEnd(ctx, lineK, 1.0, band1, a_across.w, a_wmul.z, 0.0).midCw : e1.midCw;
       float solid = min(1.0, t / ${HSR_SOLID_BY});
       float hsrK = ${HSR_WHITE_SHARE / 2} * (lfm > 0.0 ? 1.0 : 1.0 - solid);
       v_wire = vec4(hsrMid ? mix(u_wire, mix(v_color, u_casing_rgb, ${PALE_SHARE}), solid) : u_wire, 0.0);
@@ -1512,7 +1512,8 @@ out float v_detail;
 out float v_cab;
 flat out float v_boat;
 
-${RIBBON_PULL_GLSL}
+${LINE_SPREAD_GLSL}
+${LINE_SHIFT_GLSL}
 ${trainBandGLSL(TEX_W)}
 vec4 laneSample(int i) {
   vec4 lane = texelFetch(u_lane_tex, tc(i, ${TEX_W}), 0);
@@ -1533,7 +1534,7 @@ int g_run = 0;
 float g_len = 0.0;
 
 float shiftAt(vec4 lb, float side, float across, float pxm) {
-  return (g_run == 0 ? side : -side) * across * pxm + lb.y * u_bands + ribbonPull(lb.z * u_bands_m, u_bands);
+  return (g_run == 0 ? side : -side) * across * pxm + lineShiftPx(u_bands > 0.0 ? 1.0 : 0.0, lb.y * u_bands, lb.z * u_bands_m, u_bands, 0.0, 1.0, 0.0, 1.0, u_bands, 0.0);
 }
 
 /** A place distance of a_bay (terminalBays.ts bayP): below 0 is a through end's, \`-p - 1\` m. */

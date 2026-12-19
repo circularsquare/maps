@@ -442,7 +442,7 @@ function speedPhases(id: number, r: ClockState["render"]): Float32Array {
 }
 
 /** T-4153: `bandPoints`' working arrays, grown as needed; what it returns lies in them until its next call */
-const bpScratch = { at: new Float64Array(64), pts: new Float64Array(192), lane: new Uint8Array(64), across: new Float32Array(64), band: new Float32Array(192), ease: new Uint8Array(64), knot: new Float64Array(64), cuts: [] as number[], ms: [] as number[] };
+const bpScratch = { at: new Float64Array(64), pts: new Float64Array(192), lane: new Uint8Array(64), across: new Float32Array(64), mid: new Float32Array(64), band: new Float32Array(192), ease: new Uint8Array(64), knot: new Float64Array(64), cuts: [] as number[], ms: [] as number[] };
 
 /**
  * An edge's drawn points for a line on it (T-1799): with a point added at each knot of its band
@@ -452,7 +452,7 @@ const bpScratch = { at: new Float64Array(64), pts: new Float64Array(192), lane: 
  * `base` (T-6077): the offset added to local knot positions for Traffic (-1:
  * none). (T-4153: views of `bpScratch`, read before the next call.)
  */
-function bandPoints(dr: LanePoints<Float64Array>, reverse: boolean, b: BandProfile, entry: number, win?: readonly [number, number], base = -1): { pts: Float64Array; lane: number | Uint8Array; across?: Float32Array; band: Float32Array; ease: Uint8Array; knot: Float64Array; knots?: BandKnots } {
+function bandPoints(dr: LanePoints<Float64Array>, reverse: boolean, b: BandProfile, entry: number, win?: readonly [number, number], base = -1): { pts: Float64Array; lane: number | Uint8Array; across?: Float32Array; mid?: Float32Array; band: Float32Array; ease: Uint8Array; knot: Float64Array; knots?: BandKnots } {
   const p = dr.lpts, n = p.length / 3, S = bpScratch;
   if (S.at.length < n) S.at = new Float64Array(n * 2);
   const at = S.at;
@@ -493,6 +493,7 @@ function bandPoints(dr: LanePoints<Float64Array>, reverse: boolean, b: BandProfi
     S.pts = new Float64Array(cap * 6);
     S.lane = new Uint8Array(cap * 2);
     S.across = new Float32Array(cap * 2);
+    S.mid = new Float32Array(cap * 2);
     S.band = new Float32Array(cap * 6);
     S.ease = new Uint8Array(cap * 2);
     S.knot = new Float64Array(cap * 2);
@@ -508,6 +509,7 @@ function bandPoints(dr: LanePoints<Float64Array>, reverse: boolean, b: BandProfi
     out[np * 3 + 2] = z;
     lane[np] = t ? Math.round(laneAt(k) + (laneAt(k + 1) - laneAt(k)) * t) : laneAt(k);
     if (dr.across) S.across[np] = t ? mixAxis(dr.across[k], dr.across[k + 1], t) : dr.across[k];
+    if (dr.mid) S.mid[np] = t ? dr.mid[k] + (dr.mid[k + 1] - dr.mid[k]) * t : dr.mid[k];
     ms.push(m);
     const q3 = np * 3;
     np++;
@@ -551,11 +553,35 @@ function bandPoints(dr: LanePoints<Float64Array>, reverse: boolean, b: BandProfi
     ease[i] = (a && z && (a.contact !== z.contact || a.bends || z.bends || a.slot !== z.slot || a.widthLoss !== z.widthLoss || a.recipe !== z.recipe || a.recipe < 0 || a.metres !== z.metres)) ? 1 : 0;
   }
   const same = np * 3 === p.length;
-  return { across: dr.across && S.across.subarray(0, np), pts: same ? p : out.subarray(0, np * 3), lane: typeof dr.lane === "number" && same ? dr.lane : lane.subarray(0, np), band: band.subarray(0, np * 3), ease: ease.subarray(0, ne), knot: knot.subarray(0, np), knots };
+  return { across: dr.across && S.across.subarray(0, np), mid: dr.mid && S.mid.subarray(0, np), pts: same ? p : out.subarray(0, np * 3), lane: typeof dr.lane === "number" && same ? dr.lane : lane.subarray(0, np), band: band.subarray(0, np * 3), ease: ease.subarray(0, ne), knot: knot.subarray(0, np), knots };
 }
 
 export function linePoints(dr: LanePoints<Float64Array>, reverse: boolean, prof: BandProfile | null, entry: number, win?: Parameters<typeof bandPoints>[4], base = -1): ReturnType<typeof bandPoints> | null {
   return prof && bandPoints(dr, reverse, prof, entry, win, base);
+}
+
+/** Sample a row's shared-middle offsets (`src` covering `[w0, w1]`) onto whole-piece points `dst` (station-split single track). */
+function sampleMid(dst: Float64Array, src: Float64Array, mid: Float32Array, w0: number, w1: number): Float32Array {
+  const dn = dst.length / 3, sn = src.length / 3;
+  const out = new Float32Array(dn);
+  if (dn === 0 || sn === 0) return out;
+  if (sn === 1) return out.fill(mid[0]);
+  const sat = new Float64Array(sn);
+  for (let k = 1; k < sn; k++) sat[k] = sat[k - 1] + Math.hypot(src[k * 3] - src[k * 3 - 3], src[k * 3 + 1] - src[k * 3 - 2]);
+  const dat = new Float64Array(dn);
+  for (let k = 1; k < dn; k++) dat[k] = dat[k - 1] + Math.hypot(dst[k * 3] - dst[k * 3 - 3], dst[k * 3 + 1] - dst[k * 3 - 2]);
+  const slen = sat[sn - 1], dlen = dat[dn - 1], ws = w1 - w0;
+  let j = 0;
+  for (let i = 0; i < dn; i++) {
+    const f = dlen > 0 ? dat[i] / dlen : 0;
+    const u = ws > 0 ? Math.max(0, Math.min(1, (f - w0) / ws)) : 0;
+    const target = u * slen;
+    while (j < sn - 2 && sat[j + 1] < target) j++;
+    const span = sat[j + 1] - sat[j];
+    const t = span > 0 ? Math.max(0, Math.min(1, (target - sat[j]) / span)) : 0;
+    out[i] = mid[j] + (mid[j + 1] - mid[j]) * t;
+  }
+  return out;
 }
 
 /**
@@ -564,13 +590,13 @@ export function linePoints(dr: LanePoints<Float64Array>, reverse: boolean, prof:
  * along (`ClockLine.windows`): a line that ends or turns at a station placed on the piece runs only to it. As given where
  * that is all of it.
  */
-export function windowPoints(pts: Float64Array, lane: number | Uint8Array, w0: number, w1: number, band?: Float32Array, ease?: Uint8Array, knot?: ArrayLike<number>, across?: Float32Array): { pts: Float64Array; across?: Float32Array; lane: number | Uint8Array; band?: Float32Array; ease?: Uint8Array; knot?: ArrayLike<number> } {
+export function windowPoints(pts: Float64Array, lane: number | Uint8Array, w0: number, w1: number, band?: Float32Array, ease?: Uint8Array, knot?: ArrayLike<number>, across?: Float32Array, mid?: Float32Array): { pts: Float64Array; across?: Float32Array; mid?: Float32Array; lane: number | Uint8Array; band?: Float32Array; ease?: Uint8Array; knot?: ArrayLike<number> } {
   const n = pts.length / 3;
-  if ((w0 <= 0 && w1 >= 1) || n < 2) return { pts, lane, band, ease, knot, across };
+  if ((w0 <= 0 && w1 >= 1) || n < 2) return { pts, lane, band, ease, knot, across, mid };
   const at = new Float64Array(n);
   for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
   const s0 = Math.max(0, w0) * at[n - 1], s1 = Math.max(s0, Math.min(1, w1) * at[n - 1]);
-  const out: number[] = [], ln: number[] = [], bd: number[] = [], ez: number[] = [], kn: number[] = [], axes: number[] = [];
+  const out: number[] = [], ln: number[] = [], bd: number[] = [], ez: number[] = [], kn: number[] = [], axes: number[] = [], mids: number[] = [];
   /** the point `f` of the way along segment `k`, ending an output segment on segment `seg` (-1: the first point) */
   const put = (k: number, f: number, seg: number) => {
     const j = k + 1;
@@ -579,6 +605,7 @@ export function windowPoints(pts: Float64Array, lane: number | Uint8Array, w0: n
     if (band) for (let c = 0; c < 3; c++) bd.push(band[k * 3 + c] + (band[j * 3 + c] - band[k * 3 + c]) * f);
     if (ease && seg >= 0) ez.push(ease[seg]);
     if (across) axes.push(mixAxis(across[k], across[j], f));
+    if (mid) mids.push(mid[k] + (mid[j] - mid[k]) * f);
     if (knot) kn.push(knot[k] < 0 ? -1 : knot[k] + (knot[j] - knot[k]) * f);
   };
   const fOn = (k: number, s: number) => (at[k + 1] > at[k] ? Math.min(1, Math.max(0, (s - at[k]) / (at[k + 1] - at[k]))) : 0);
@@ -587,7 +614,7 @@ export function windowPoints(pts: Float64Array, lane: number | Uint8Array, w0: n
   put(k, fOn(k, s0), -1);
   for (; k < n - 2 && at[k + 1] < s1; k++) put(k, 1, k);
   put(k, fOn(k, s1), k);
-  return { pts: Float64Array.from(out), lane: typeof lane === "number" ? lane : Uint8Array.from(ln), band: band && Float32Array.from(bd), ease: ease && Uint8Array.from(ez), knot: knot && kn, across: across && Float32Array.from(axes) };
+  return { pts: Float64Array.from(out), lane: typeof lane === "number" ? lane : Uint8Array.from(ln), band: band && Float32Array.from(bd), ease: ease && Uint8Array.from(ez), knot: knot && kn, across: across && Float32Array.from(axes), mid: mid && Float32Array.from(mids) };
 }
 
 /** T-4153: per drawn points of a piece of track whose lanes change along it, the points' distances along (`laneAlong`) */
@@ -1139,9 +1166,9 @@ export function buildLines(
    * distance along */
   const addAlong = (lines: StrokeBuilder, id: number, e: number, dr: LanePoints<Float64Array>, rev: boolean, prof: BandProfile | null, base: number, w0: number, w1: number, flags: number, at: number, stretchOf: number, whole = false): number => {
     const bp = dr.lpts.length >= 6 ? linePoints(dr, rev, prof, 0, whole ? [w0, w1] : undefined, base) : null;
-    const p: ReturnType<typeof windowPoints> = bp ?? { pts: dr.lpts, lane: dr.lane, across: dr.across };
-    const wp = whole ? p : windowPoints(p.pts, p.lane, w0, w1, p.band, p.ease, p.knot, p.across);
-    return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease, undefined, wp.knot, bp?.knots, wp.across);
+    const p: ReturnType<typeof windowPoints> = bp ?? { pts: dr.lpts, lane: dr.lane, across: dr.across, mid: dr.mid };
+    const wp = whole ? p : windowPoints(p.pts, p.lane, w0, w1, p.band, p.ease, p.knot, p.across, p.mid);
+    return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease, undefined, wp.knot, bp?.knots, wp.across, wp.mid);
   };
   /** shares of a piece `len` m long `m` m from a, its ends exact */
   const shareOf = (m: number, len: number) => { const f = len > 0 ? Math.max(0, Math.min(1, m / len)) : 0; return f < 1e-6 ? 0 : f > 1 - 1e-6 ? 1 : f; };
@@ -1243,8 +1270,12 @@ export function buildLines(
       const flags = strokeFlags(l, e, (q.flags & LINE_FADED) !== 0, (q.flags & LINE_BLUEPRINT) !== 0), at = lines.count;
       const prof = sl?.prof[k] ?? null, base = sl?.base[k] ?? -1;
       // (T-3212: single track split at a station has its lanes on its piece's own points, which are its rail)
-      if (ec.rails.length === 1 && typeof ec.lane !== "number") d = addAlong(lines, l.id, e, ec, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch);
-      else d = addAlong(lines, l.id, e, { lpts: q.pts, lane: q.lane, across: q.across, src: null }, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch, true);
+      if (ec.rails.length === 1 && typeof ec.lane !== "number") {
+        const dr = q.mid ? { ...ec, mid: sampleMid(ec.lpts, q.pts, q.mid, s.w0, s.w1) } : ec;
+        d = addAlong(lines, l.id, e, dr, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch);
+      } else {
+        d = addAlong(lines, l.id, e, { lpts: q.pts, lane: q.lane, across: q.across, mid: q.mid, src: null }, s.rev, prof, base, s.w0, s.w1, flags, d, s.stretch, true);
+      }
       return at;
     };
     lr.rows.forEach((q, i) => {

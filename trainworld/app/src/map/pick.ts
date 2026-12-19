@@ -12,13 +12,14 @@ import { clock } from "../game/clock";
 import { world } from "../game/world";
 import type { Selection } from "../game/types";
 import { profileS, trainCarAt, trainFrame, tripAt } from "./networkEval";
-import { LANE_ONE, carsOf, LANE_HALF_M, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
+import { LANE_ONE, carsOf, LANE_HALF_M, F_BLUEPRINT, F_TRAM, type NetworkBuffers } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
 import { unitPerPxAt } from "./geo";
 import { LOT_STRIDE } from "./facilityPlace";
-import { acrossAt, bandBounds, bandAt, bandCount, ribbonPull } from "./bandConstants";
+import { acrossAt, bandBounds, bandAt, bandCount, lineShiftPx, readRailOff } from "./bandConstants";
+import { LINE_K, lineGrowth, lineWidthEased, TRAM_WIDTH } from "./strokeWidth";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
 import { hidden, nodeOff, pickSkip } from "./visibility";
@@ -156,18 +157,21 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   // off the globe nothing is under the pointer
   if (!at && ov.globe) return [-1, best];
   const lx = at ? at[0] : 0, ly = at ? at[1] : 0, perPx = at ? at[2] : 0;
-  const bands = band?.band && slot > 0 && bandCount(band.band) >= count ? band.band : null;
   const net = ov.renderer.net, line = net?.lines.seg === seg;
+  const bands = band?.band && (slot > 0 || line) && bandCount(band.band) >= count ? band.band : null;
   const source = line ? net.lines : !bands && net?.track.seg === seg ? net.track : undefined;
   const rails = line ? ov.renderer.stationStyle.halfPitchPx : source ? ov.renderer.laneOffPx : 0;
   const lane = source?.lane;
-  // CSS px a band's metre to its ribbon's middle is drawn (T-2132)
-  const mPx = bands ? ov.renderer.bandMPx : 0, linePx = ov.renderer.bandPx;
+  const bandOn = ov.renderer.bandOn ?? 0;
+  const G = line ? 2 * (ov.renderer.stationStyle?.halfPitchPx ?? 0) : 0;
+  const rawMPx = G > 0 ? G / (2 * LANE_HALF_M) : (bandOn > 0 ? ov.renderer.bandMPx / bandOn : 0);
+  const slotUnit = bandOn > 0 ? slot / bandOn : 0;
+  const lineW = ov.renderer.slotPx;
   // the most any segment is moved across, CSS px
   let maxShift = 0;
   if (bands) {
     const had = bandBounds(bands, band?.bends);
-    maxShift = had[0] * slot + had[1] * mPx;
+    maxShift = had[0] * slot + had[1] * (bandOn * rawMPx) + had[2] * rawMPx;
   }
   let near: Int32Array | null = null, nearCount = 0;
   // T-3420: what the player hid is passed over
@@ -201,8 +205,18 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     const b = rails && lane ? rails * lane[2 * i + 1] / LANE_ONE : rails;
     const reach = half + 1 + (line ? Math.max(a, b) : 0);
     const start = bands && bandAt(bands, i, 0, band?.bends, ov.renderer.bandPitch), finish = bands && bandAt(bands, i, 1, band?.bends, ov.renderer.bandPitch);
-    const o0 = start ? start.slot * slot + ribbonPull(start.metres * mPx, linePx) : 0;
-    const o1 = finish ? finish.slot * slot + ribbonPull(finish.metres * mPx, linePx) : 0;
+    const flags = line ? net.lines.flags[i] : 0;
+    const pe = ov.renderer.pickEase;
+    const tw = !ov.renderer.trafficBands && (flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1;
+    const lineK = ov.renderer.trafficBands ? 1 : LINE_K * tw;
+    const col = line ? net.lines.colour[i] : -1;
+    const isSel = !!pe && (col === pe.selLine || !!pe.selLines?.includes(col));
+    const baseW = lineW * (wide ? wide[i] : 1) * lineK;
+    const loneW = pe ? lineWidthEased(baseW, pe.lt * tw, isSel ? 1 : pe.muteW, isSel ? pe.extra : 0, pe.t, 0) : baseW;
+    const growth = !line || (flags & F_BLUEPRINT) !== 0 ? 1 : lineGrowth(G, loneW);
+    const d0 = bands ? readRailOff(bands, i, 0) * rawMPx : 0, d1 = bands ? readRailOff(bands, i, 1) * rawMPx : 0;
+    const o0 = start ? lineShiftPx(bandOn, start.slot * slotUnit, start.metres * rawMPx, lineW, 0, 1, d0, growth, loneW, start.n > 1 ? 1 : 0) : 0;
+    const o1 = finish ? lineShiftPx(bandOn, finish.slot * slotUnit, finish.metres * rawMPx, lineW, 0, 1, d1, growth, loneW, finish.n > 1 ? 1 : 0) : 0;
     const om = Math.max(Math.abs(o0), Math.abs(o1));
     if (at) {
       const rl = (reach + om) * perPx;
