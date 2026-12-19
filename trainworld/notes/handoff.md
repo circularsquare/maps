@@ -1,7 +1,8 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 33f17184-6eac-4b40-a30c-11cb1b495549, name trainworld orchestrator 8, account 1, since 2026-12-19 08:42
-Updated: 2026-12-19 10:20
+Orchestrator: session 97111b6c-d101-41e3-ad09-06052056b99f, name trainworld orchestrator 10, account 1, since 2026-12-19 10:15
+Previous: session 33f17184-6eac-4b40-a30c-11cb1b495549, name trainworld orchestrator 8, handed over 2026-12-19 10:15, finishing in-flight work
+Updated: 2026-12-19 10:15
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.4 (published 12-19 ~09:34), live 0.4.7.4; no hotfixes unless she calls one. Her 12-19: speed feels good (T-6311 closed on her feel test); "so we're basically primarily looking at bug reports". Plan file: notes/plan-0.5.0.5.md (rewrite in place as things land). next.json: c842-c850, c852, c853. Her words today: artifacts/trainworld/scratch/orchestrator/her-words-orch4-2026-12-19.md and her-words-orch8-2026-12-19.md.

@@ -369,6 +369,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7124 [P2] {L:small-fixes} Movement reasons graph colors in every language
   - Context: 1 report, 12-17 (Spanish): the movement-reasons graph has no colors outside English. Every non-English player sees it when they open that graph. Reach: many of the non-English players.
   - Goal: The movement-reasons graph shows its colors in every language.
+- T-7141 [P2] {L:small-fixes} A long line bullet wraps, leaving room for the name
+  - Context: Her 12-19: 'we need to reserve some space for the name and have the bullet be aable to go on multiple lines i guess.' The line panel header squeezes 'New Delhi - CSMT (Via Kota)' into a one-letter column beside a long bullet. Screenshot: artifacts/trainworld/scratch/orchestrator/na-1219/line-bullet-long-name.png. UI only, about 20 minutes.
+  - Goal: A long bullet wraps onto more lines and the name keeps a readable width, wherever a bullet sits beside a name.
+- T-7142 [P2] {L:small-fixes} The lines view lists 50 lines, not 80
+  - Context: Her 12-19: 'the lines view cutting off at 80 entries: maybe we could cut it off at 50 if thats an easy change? to make it a bit smoother feeling'. One number if the cap sits in one place; about 10 minutes.
+  - Goal: The lines view shows at most 50 lines before it cuts off.
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).

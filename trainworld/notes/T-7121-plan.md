@@ -3,6 +3,7 @@
 Written 12-19 by d7121 against master c9bfe5890, after notes/T-7121-diagnosis.md. Paths are under `trainworld/app/src/`
 unless they say otherwise. Nothing here was run. One landing. No goal is made less true (GOALS.md names nothing on
 reloads), and the plan does what the task asks.
+Folded the plan check's four fixes, 12-19.
 
 ## Simplest model and invariant
 - **Invariant: the game a tab holds is written once, in the tab's session record, from the pick until the page leaves
@@ -30,7 +31,7 @@ reloads), and the plan does what the task asks.
 | ui/FiguresStopped.tsx:28 "Save and reload" | same as above | same as above |
 | ui/NewVersion.tsx:13 "Save and reload" | same as above | same as above |
 | ui/ModelStopped.tsx:12 "Reload page" (model down, can't save) | `location.reload()` to the menu | `reloadIntoGame` with no save (new `save: false` option), same game from its last autosave |
-| ui/LoadingScreen.tsx:222 graphics lost while the page starts | reloads to the bare address; `pagehide` clears the record: menu | goes to `reloadTarget()`, the picked game's own address |
+| ui/LoadingScreen.tsx:222 graphics lost while the page starts | reloads to the bare address; `pagehide` clears the record: menu | `reloadIntoGame({ save: false })`: the picked game's own address (`reloadTarget()`) |
 | Browser reload after a tab death (iOS jetsam, Android renderer kill), while loading | record found: T-3933 retry, then the out-of-memory screen | unchanged |
 | Same, while playing (the record was gone) | bare menu, nothing said | record found (phase `playing`): the same retry (half the solving workers, then intercity off, then less detail); then the out-of-memory screen |
 | Player's own reload from the browser | `pagehide` clears the record: menu (T-1196) | unchanged |
@@ -42,9 +43,12 @@ reloads), and the plan does what the task asks.
 - **game/loading.ts**
   - `LoadMark` gets `playing?: true`. The effect that clears the mark at `gameReady || demandIdle` sets `playing`
     instead, and writes it once. The died-slot clear stays where it is.
-  - Clear the mark only on: `pagehide` (as today), `setLoadFlag(true)` for the next pick (as today), and a page with
-    no slot after ready (`?new=1` check pages and viewed Community networks keep today's clear at ready, since
-    nothing could reopen them).
+  - Clear the mark only on `pagehide` (as today) and `setLoadFlag(true)` for the next pick (as today).
+  - `writeMark` persists `LOAD_FLAG` only when `!mark.playing || mark.slot`; with `mark.playing && !mark.slot` it
+    removes the key. The mark stays in memory with `playing: true` either way, so a new game from the menu (no
+    `choice.slot`) that is ready before its first autosave still gets `noteLoadSlot(msg.active)` at that autosave and
+    is persisted from then on. `?new=1` pages and viewed Community networks never get a slot (see the `saveSlots`
+    case), so they leave nothing in sessionStorage while playing.
   - `noteLoad`, `noteLoadWorkers` and `loadStepNow` do nothing while `playing`. This keeps a sessionStorage write out
     of every edit's demand steps, and keeps the watchdog's step text to loads.
   - `loadInHand` returns null while `playing`. Its readers are the in-page retry (oomRetry.ts:72, :82), so a demand
@@ -53,24 +57,32 @@ reloads), and the plan does what the task asks.
   - `noteLoadSlot` follows the active slot while playing, so a game saved under a new name is the one reopened.
   - `lastLoadDied` adds "while playing" to `diedLoadReport` when the record had `playing`. The retry fields are read
     the same way.
-- **workers/clockClient.ts `saveSlots` case:** call `noteLoadSlot(active)` whenever the active slot is a readable
-  listed slot. Today it only does this for the slot just loaded (`loadedInto`).
+- **workers/clockClient.ts `saveSlots` case:** call `noteLoadSlot(msg.active)` whenever `!this.testPage &&
+  !msg.viewing` and the active slot is a readable listed slot. Today it only does this for the slot just loaded
+  (`loadedInto`). The guard matters: on `?new=1`, `slot` still defaults to `anitabuilder-save-slot` from localStorage
+  (line 461-462), which can be a listed slot unrelated to the page. Delete the now-unused `private loadedInto` (field
+  and its assignment in the open-result case).
 - **workers/clockSaves.ts**
   - `reloadIntoGame` gets an options form with `save: false` for ModelStopped. It goes straight to `reloadTarget()`
     after `afterDrops`, through no `host.leave`.
   - `reloadTarget`'s doc comment: the one address every in-game reload uses.
-- **main.ts:** call `openingFrom(urlChoice)` as soon as the choice is read, so `reloadTarget()` knows the game before
+- **main.ts:** import `openingFrom` from `./workers/clockSaves` (clockClient does not re-export it) and call
+  `openingFrom(urlChoice)` as soon as the choice is read, so `reloadTarget()` knows the game before
   the page's setup ends (graphics loss happens there). `ClockClient.start` calls it again; that is harmless.
 - **ui/DemandStopped.tsx `DemandStopped`, ui/FiguresStopped.tsx `FiguresStopped`, ui/NewVersion.tsx `NewVersion`:**
   the button calls `reloadIntoGame(undefined, true)`. The `save` prop and main.ts's `saveGame` pass-through go,
   because `leave` saves.
 - **ui/ModelStopped.tsx `ModelStopped`:** `reloadIntoGame({ save: false })`.
-- **ui/LoadingScreen.tsx `graphicsLostAtStart`:** `location.replace(reloadTarget())` through the clockSaves helper.
-  The `GL_RELOAD_KEY` once-per-tab guard stays.
+- **ui/LoadingScreen.tsx `graphicsLostAtStart`:** `reloadIntoGame({ save: false })` in place of `location.reload()`.
+  It handles `reloadTarget() === location.href` (reload instead of a no-op replace) and passes the gate. The
+  `GL_RELOAD_KEY` once-per-tab guard stays.
 - **game/oomRetry.ts:** only the header comment (a death while playing is retried the same way).
 - **checks/gates.mjs:** `rawNavigations(text)` counts `location.reload(`, `location.replace(`, `location.assign(`
-  and `location.href =` in code (strings and comments blanked with `JS_QUOTED`), and `navigationGate` refuses any of
-  them in `trainworld/app/src/**` outside workers/clockSaves.ts and game/loading.ts (`reloadForRetry`). The error:
+  and `location.href =` in code (strings and comments blanked with `JS_QUOTED`), and `navigationGate` refuses a change
+  that adds any in `trainworld/app/src/**` outside workers/clockSaves.ts and game/loading.ts (`reloadForRetry`): it
+  compares `rawNavigations(p.after) > rawNavigations(p.before)` per file, a delta like `shapeOpGate`, so
+  SavesPanel.tsx:515 and SettingsTab.tsx:269 (`location.assign(otherChannelHref())`, a switch to the other channel,
+  not a reload) stay as they are and are not blocked. The error:
   "the page's game lives in reloadTarget(): go through reloadIntoGame, toStartMenu or switchGame
   (workers/clockSaves.ts)". It sits in `sourceGates` beside `shapeOpGate`. This is a check whose error names the
   fix, not a written rule.
@@ -80,14 +92,18 @@ reloads), and the plan does what the task asks.
 ## Readers, from a search (one owner each)
 - **Record (`mark`, `tw-load-started`), owner game/loading.ts:** writes in `setLoadFlag`, `noteLoad`,
   `noteLoadWorkers`, `noteLoadSlot`, `reloadForRetry`; read by `lastLoadDied`. Outside: `noteLoad` from
-  clockClient.ts:455, :1018, :1198, main.ts:997, demandProgress.ts:294; `noteLoadSlot` from loading.ts:161,
-  clockClient.ts:1274; `loadInHand` from oomRetry.ts:72, :82; `diedLoad` from oomRetry.ts:44; `loadStepNow` from
-  LoadingScreen.tsx:189; `diedLoadReport` from FeedbackPanel.tsx:77; `lastLoadDied`/`retryDiedLoad` from main.ts:209-210.
+  clockClient.ts:455, :1018, :1198, main.ts:997, demandProgress.ts:294; `noteLoadWorkers` from
+  demandClientMemory.ts:609, :621 (no-op while playing, so a later shrink writes nothing); `noteLoadSlot` from
+  loading.ts:161, clockClient.ts:1274; `loadInHand` from oomRetry.ts:72, :82; `diedLoad` from oomRetry.ts:44;
+  `loadStepNow` from LoadingScreen.tsx:189 and game/diagnostics.ts:36 (the diagnostics "load" part is empty while
+  playing, as it is after ready today); `diedLoadReport` from FeedbackPanel.tsx:77; `lastLoadDied`/`retryDiedLoad` from main.ts:209-210.
 - **`reloadTarget` / `reloadIntoGame`, owner workers/clockSaves.ts:** LoadingScreen.tsx:47, :54; SettingsTab.tsx:512;
   DemandStopped.tsx:13; and, after this plan, the four stopped notes and `graphicsLostAtStart`.
-- **`openingFrom`:** clockClient.ts:446, plus main.ts after this plan.
+- **`openingFrom`** (owner workers/clockSaves.ts; clockClient imports it from there, no re-export): clockClient.ts:446,
+  plus main.ts after this plan.
 - **Navigations today:** DemandStopped.tsx:22, FiguresStopped.tsx:28, NewVersion.tsx:13, ModelStopped.tsx:12,
-  LoadingScreen.tsx:222, loading.ts:442, clockSaves.ts:177, :279, :307, :335-336.
+  LoadingScreen.tsx:222, loading.ts:442, clockSaves.ts:177, :279, :307, :335-336, and the channel switches
+  SavesPanel.tsx:515, SettingsTab.tsx:269 (`location.assign(otherChannelHref())`, unchanged).
 - **`tw-open-failures`:** not touched. It stays the record of opens the worker refused.
 
 ## Deletes
@@ -138,8 +154,8 @@ area loading).
 - app/src/game/loading.ts#setLoadFlag#noteLoad#noteLoadWorkers#noteLoadSlot#loadStepNow#lastLoadDied#loadInHand#loadFailed (and the ready effect)
 - app/src/game/oomRetry.ts (header comment only)
 - app/src/workers/clockSaves.ts#reloadIntoGame#reloadTarget
-- app/src/workers/clockClient.ts (the `saveSlots` case of the message handler)
-- app/src/main.ts (choice read; the notes' mount)
+- app/src/workers/clockClient.ts (the `saveSlots` case of the message handler; delete `loadedInto`)
+- app/src/main.ts (choice read; the `openingFrom` import; the notes' mount)
 - app/src/ui/DemandStopped.tsx#DemandStopped
 - app/src/ui/FiguresStopped.tsx#FiguresStopped
 - app/src/ui/NewVersion.tsx#NewVersion
