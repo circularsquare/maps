@@ -3,6 +3,12 @@
 Planner p7114, 12-19, against master abb1ccf91. Paths under `trainworld/sim/src/track/` unless they start with `app/`,
 `docs/` or `checks/`. Scratch, scripts and outputs: `artifacts/trainworld/scratch/p7114/`.
 
+**Calls after the plan check (orchestrator 8, 12-19):** (1) Neon's check (notes/T-7114-check.md) found block 2 of
+`t6570_ring_close_stations_and_refresh_after_joint_clamp` also breaks (B ends 50 m from the joint, needs 51.55 m): list it
+under expected results that change and move its joint to x = 1360 so B builds and the A-B gap cases stay. (2) Message wording
+from the Neon text review: "The track branches too close to the platform." / tram "...to the stop." (text-style.md keeps
+"split" for cutting a segment). (3) No sliding to a spot that fits and no "how far" in the message (not asked for).
+
 **For Anita before the build (9b, 9c):**
 - This adds a refusal a player can meet where a station builds today (Track goals 4 and 9, quoted under "Goals"). Her
   12-19 words are the yes for the refusal itself; the rule row wording below still goes to her.
