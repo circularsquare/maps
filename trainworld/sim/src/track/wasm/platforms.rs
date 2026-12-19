@@ -712,9 +712,9 @@ fn route_on_track(
     route_on_track_fresh(net, id, d, limit)
 }
 
-fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
+fn routing_base<'a>(net: &Network, id: u32, d: &'a LineData) -> std::borrow::Cow<'a, LineData> {
     let old = net.line_data(id);
-    let split = if routes_simply(d)
+    if routes_simply(d)
         && crate::track::runs::exact_closed(&d.runs[0])
         && !old.as_ref().is_some_and(|o| {
             let mut after = d.clone();
@@ -725,15 +725,19 @@ fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, limit: f64) -> (Re
             !has_new && kept_o == kept_a
         })
     {
-        simple_split(net, id, d)
-    } else {
-        None
-    };
-    let base = split.as_ref().unwrap_or(d);
-    let (cycle, cut, searched) = CycleInput::route_under(net, id, base, limit);
+        if let Some(split) = simple_split(net, id, d) {
+            return std::borrow::Cow::Owned(split);
+        }
+    }
+    std::borrow::Cow::Borrowed(d)
+}
+
+fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
+    let base = routing_base(net, id, d);
+    let (cycle, cut, searched) = CycleInput::route_under(net, id, &base, limit);
     let result = match cycle {
         Some(cy) => {
-            let mut ld = base.clone();
+            let mut ld = base.into_owned();
             ld.back = CycleInput::apply_runs(net, id, &mut ld, cy.runs);
             Ok((ld, SlotPrice {
                 #[cfg(test)]
@@ -742,7 +746,7 @@ fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, limit: f64) -> (Re
                 entries: cy.entries,
             }))
         }
-        None => Err(unrouted(net, base)),
+        None => Err(unrouted(net, &base)),
     };
     (result, cut, searched)
 }
@@ -864,11 +868,17 @@ pub(super) fn choose_runs_in(
 #[cfg(test)]
 thread_local! {
     static SLOT_CUTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static END_SKIPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]
 pub(super) fn take_slot_cuts() -> usize {
     SLOT_CUTS.with(|n| n.take())
+}
+
+#[cfg(test)]
+pub(super) fn take_end_skips() -> usize {
+    END_SKIPS.with(|n| n.take())
 }
 
 fn price_slots(
@@ -894,81 +904,95 @@ fn price_slots(
     }
     let d0_ends = run_ends(&d0.runs);
     let mut best: Option<(usize, f64, f64, Option<f64>, Option<LineData>, Option<RouteMemo>)> = None;
-    for i in order {
-        let cand = &cands[i];
-        let mut ld = d0.clone();
-        ld.runs = cand.clone();
-        if !settle_edit(net, id, &mut ld, false) {
-            continue;
-        }
-        // A new turnback can beat even a complete existing cycle when an end moves.
-        let limit = if !bounded || (auto_xo && run_ends(cand) != d0_ends) {
-            f64::INFINITY
-        } else {
-            best.as_ref().map_or(f64::INFINITY, |b| b.1).min(initial.unwrap_or(f64::INFINITY))
-        };
-        let (result, cut, seed) = route_on_track(net, id, &ld, limit, None);
-        let (cost, routed) = match &result {
-            Ok((routed, _router)) if on_track_ok(net, id, routed, false) => {
-                let Some(cost) = super::route_search::line_cycle_cost(net, id, routed) else { continue };
-                #[cfg(test)]
-                if check_price {
-                    let input = CycleInput::filled(net, id, routed).unwrap();
-                    let back = super::route_search::line_back(net, routed);
-                    input.runs().assert_visits(net, [&routed.path, &back], &_router.entries, Some(i));
-                    input.runs().assert_price(_router.seconds, cost, Some(i));
+    crate::track::net::HopBounds::scoped(net, || {
+        for i in order {
+            let cand = &cands[i];
+            let mut ld = d0.clone();
+            ld.runs = cand.clone();
+            if !settle_edit(net, id, &mut ld, false) {
+                continue;
+            }
+            let end_move = auto_xo && run_ends(cand) != d0_ends;
+            let bound = best.as_ref().map_or(f64::INFINITY, |b| b.1).min(initial.unwrap_or(f64::INFINITY));
+            if bounded && end_move && bound.is_finite() {
+                let floor_of = |line: &LineData| {
+                    CycleInput::of(net, id, line, false).and_then(|inp| net.cycle_floor(&inp.runs()))
+                };
+                let base = routing_base(net, id, &ld);
+                let skip = floor_of(&base).is_some_and(|f| f > bound + 0.001)
+                    && (matches!(base, std::borrow::Cow::Borrowed(_))
+                        || floor_of(&ld).is_some_and(|f| f > bound + 0.001));
+                if skip {
+                    #[cfg(test)]
+                    END_SKIPS.with(|n| n.set(n.get() + 1));
+                    continue;
                 }
-                if auto_xo && run_ends(&routed.runs) != d0_ends {
-                    let post = unrouted(net, routed);
-                    let mut filter = super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, true);
-                    if let Some(p) = CycleInput::of(net, id, &post, false)
-                        .and_then(|inp| net.propose_cycle(&inp.runs(), &mut filter))
-                        .filter(|p| !p.laid.is_empty() && p.cycle.cost_s < cost)
-                    {
-                        (p.cycle.cost_s, None)
+            }
+            // A new turnback can beat even a complete existing cycle when an end moves.
+            let limit = if !bounded || end_move { f64::INFINITY } else { bound };
+            let (result, cut, seed) = route_on_track(net, id, &ld, limit, None);
+            let (cost, routed) = match &result {
+                Ok((routed, _router)) if on_track_ok(net, id, routed, false) => {
+                    let Some(cost) = super::route_search::line_cycle_cost(net, id, routed) else { continue };
+                    #[cfg(test)]
+                    if check_price {
+                        let input = CycleInput::filled(net, id, routed).unwrap();
+                        let back = super::route_search::line_back(net, routed);
+                        input.runs().assert_visits(net, [&routed.path, &back], &_router.entries, Some(i));
+                        input.runs().assert_price(_router.seconds, cost, Some(i));
+                    }
+                    if auto_xo && run_ends(&routed.runs) != d0_ends {
+                        let post = unrouted(net, routed);
+                        let mut filter = super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, true);
+                        if let Some(p) = CycleInput::of(net, id, &post, false)
+                            .and_then(|inp| net.propose_cycle(&inp.runs(), &mut filter))
+                            .filter(|p| !p.laid.is_empty() && p.cycle.cost_s < cost)
+                        {
+                            (p.cycle.cost_s, None)
+                        } else {
+                            (cost, Some(routed.clone()))
+                        }
                     } else {
                         (cost, Some(routed.clone()))
                     }
-                } else {
-                    (cost, Some(routed.clone()))
                 }
-            }
-            Err(_) if cut => {
-                #[cfg(test)]
-                SLOT_CUTS.with(|n| n.set(n.get() + 1));
-                skipped(i);
+                Err(_) if cut => {
+                    #[cfg(test)]
+                    SLOT_CUTS.with(|n| n.set(n.get() + 1));
+                    skipped(i);
+                    continue;
+                }
+                res => {
+                    let target = match res {
+                        Ok(_) => &ld,
+                        Err(unrouted) => unrouted,
+                    };
+                    if net.new_dup_refused(id, target, false) {
+                        continue;
+                    }
+                    let Some(inp) = CycleInput::of(net, id, target, false) else { continue };
+                    let mut filter = super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, false);
+                    let Some(p) = net.propose_cycle(&inp.runs(), &mut filter) else { continue };
+                    if p.laid.is_empty() {
+                        continue;
+                    }
+                    (p.cycle.cost_s, None)
+                }
+            };
+            if initial.is_some_and(|limit| cost > limit + 0.001) {
                 continue;
             }
-            res => {
-                let target = match res {
-                    Ok(_) => &ld,
-                    Err(unrouted) => unrouted,
-                };
-                if net.new_dup_refused(id, target, false) {
-                    continue;
-                }
-                let Some(inp) = CycleInput::of(net, id, target, false) else { continue };
-                let mut filter = super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, false);
-                let Some(p) = net.propose_cycle(&inp.runs(), &mut filter) else { continue };
-                if p.laid.is_empty() {
-                    continue;
-                }
-                (p.cycle.cost_s, None)
+            let wins = match &mut best {
+                None => true,
+                Some(b) => beats_choice(net, id, d0, (b.0, b.1, &cands[b.0], b.4.as_ref()), &mut b.3, (i, cost, cand, routed.as_ref())),
+            };
+            if wins {
+                let bound = best.as_ref().map_or(cost, |b| b.1.min(cost));
+                let memo = (!cut || result.is_ok()).then(|| RouteMemo { id, data: ld, result, seed });
+                best = Some((i, bound, cost, None, routed, memo));
             }
-        };
-        if initial.is_some_and(|limit| cost > limit + 0.001) {
-            continue;
         }
-        let wins = match &mut best {
-            None => true,
-            Some(b) => beats_choice(net, id, d0, (b.0, b.1, &cands[b.0], b.4.as_ref()), &mut b.3, (i, cost, cand, routed.as_ref())),
-        };
-        if wins {
-            let bound = best.as_ref().map_or(cost, |b| b.1.min(cost));
-            let memo = (!cut || result.is_ok()).then(|| RouteMemo { id, data: ld, result, seed });
-            best = Some((i, bound, cost, None, routed, memo));
-        }
-    }
+    });
     best.map(|(i, bound, own_cost, _, ld, memo)| (i, bound, ld, own_cost, memo))
 }
 

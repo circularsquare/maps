@@ -68,14 +68,16 @@ fn y_line() -> (TrackApi, u32, [u32; 8]) {
 #[test]
 fn t6342_bounded_pick_matches() {
     use crate::track::net::{with_bound, Bound};
-    use crate::track::wasm::platforms::{beats_choice, take_slot_cuts};
+    use crate::track::wasm::platforms::{beats_choice, take_end_skips, take_slot_cuts};
 
     let click = |mode| with_bound(mode, || {
         let (mut a, id, [s0, s1, t, _, _, b1, b2, b3]) = y_line();
         let before = a.w.net.line_data(id).unwrap();
         take_slot_cuts();
+        take_end_skips();
         assert_eq!(a.toggle_stop(id, s1), 0, "{}", a.issues());
         assert_eq!(take_slot_cuts() > 0, mode == Bound::On, "only the bounded click prunes slots");
+        assert_eq!(take_end_skips() > 0, mode == Bound::On, "only the bounded click skips losing end gaps");
         let net = &a.w.net;
         assert_eq!(net.line_stops(id), &[s0, s1, t, b1, b2, b3]);
         let near = net.line_data(id).unwrap();

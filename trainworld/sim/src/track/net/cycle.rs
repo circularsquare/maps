@@ -521,9 +521,13 @@ fn distance_to(net: &Network, n: u32, [a, b]: StopNodes) -> f64 {
     if a == b { d } else { d.min(net.passage_m(n, b)) }
 }
 
-struct HopBounds {
+pub struct HopBounds {
     v_top: f64,
     times: HashMap<(StopNodes, StopNodes), Option<f64>>,
+}
+
+thread_local! {
+    static SCOPED_BOUNDS: RefCell<Option<(usize, HopBounds)>> = const { RefCell::new(None) };
 }
 
 impl HopBounds {
@@ -532,10 +536,66 @@ impl HopBounds {
         Self { v_top, times: HashMap::new() }
     }
 
+    /// Share one `HopBounds` cache across every cycle search and floor check on `net` during `f`.
+    pub fn scoped<R>(net: &Network, f: impl FnOnce() -> R) -> R {
+        let key = net as *const Network as usize;
+        let prev = SCOPED_BOUNDS.with(|cell| cell.borrow_mut().replace((key, HopBounds::new(net))));
+        struct Guard(Option<(usize, HopBounds)>);
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                SCOPED_BOUNDS.with(|cell| *cell.borrow_mut() = self.0.take());
+            }
+        }
+        let _g = Guard(prev);
+        f()
+    }
+
+    fn with<R>(net: &Network, f: impl FnOnce(&mut HopBounds) -> R) -> R {
+        let key = net as *const Network as usize;
+        SCOPED_BOUNDS.with(|cell| {
+            if let Ok(mut slot) = cell.try_borrow_mut() {
+                if let Some((k, ref mut bounds)) = *slot {
+                    if k == key {
+                        return f(bounds);
+                    }
+                }
+            }
+            f(&mut HopBounds::new(net))
+        })
+    }
+
     fn between(&mut self, net: &Network, a: StopNodes, b: StopNodes) -> Option<f64> {
         // A reverse lap can reuse even a disconnected hop. Leave room for the cycle to sum in another order.
-        *self.times.entry((a.min(b), a.max(b))).or_insert_with(|| net.hop_time(a, b, self.v_top).map(|t| t * (1.0 - 1e-9)))
+        let (lo, hi) = (a.min(b), a.max(b));
+        *self.times.entry((lo, hi)).or_insert_with(|| net.hop_time(lo, hi, self.v_top).map(|t| t * (1.0 - 1e-9)))
     }
+}
+
+fn build_aim(
+    net: &Network,
+    c: &CycleRuns,
+    layers: &[Layer],
+    k0: usize,
+    circle: bool,
+    bounds: &mut HopBounds,
+) -> Option<Vec<(StopNodes, f64)>> {
+    let first = *c.runs[0].first()?;
+    // Ignoring waypoints can only shorten a hop.
+    let mut aim = vec![([first; 2], 0.0); layers.len()];
+    let mut next: Option<(StopNodes, f64)> = None;
+    for k in (0..layers.len()).rev() {
+        if let Layer::Stop { stand: Stand { node: s, serves, .. }, .. } = layers[k] {
+            let nodes = [s, serves];
+            let on = match next {
+                Some((target, rest)) => bounds.between(net, nodes, target)? + rest,
+                None => 0.0,
+            };
+            let stand = if !circle && (k == k0 || k == layers.len() - 1) { c.turn_s.terminus_s } else { 0.0 };
+            next = Some((nodes, on + stand));
+        }
+        aim[k] = next?;
+    }
+    Some(aim)
 }
 
 impl Network {
@@ -657,21 +717,7 @@ impl<'a> Pass<'a> {
         // (run 0's last stop: the open line's far end, or the lap's own close)
         let k0 = laps[0];
         let v_top = bounds.v_top;
-        // Ignoring waypoints can only shorten a hop.
-        let mut aim = vec![([first; 2], 0.0); layers.len()];
-        let mut next: Option<(StopNodes, f64)> = None;
-        for k in (0..layers.len()).rev() {
-            if let Layer::Stop { stand: Stand { node: s, serves, .. }, .. } = layers[k] {
-                let nodes = [s, serves];
-                let on = match next {
-                    Some((target, rest)) => bounds.between(net, nodes, target)? + rest,
-                    None => 0.0,
-                };
-                let stand = if !circle && (k == k0 || k == layers.len() - 1) { c.turn_s.terminus_s } else { 0.0 };
-                next = Some((nodes, on + stand));
-            }
-            aim[k] = next?;
-        }
+        let aim = build_aim(net, c, &layers, k0, circle, bounds)?;
         let first_stop = layers.iter().position(|l| matches!(l, Layer::Stop { .. }))?;
         let last_stretch = layers.iter().enumerate().rev().filter(|(_, l)| matches!(l, Layer::Stop { .. })).nth(1).map_or(0, |(k, _)| k + 1);
         let kind = if circle { LoopKind::Circle } else if c.one_way { LoopKind::Balloon } else { LoopKind::None };
@@ -1033,6 +1079,27 @@ pub fn with_bound<R>(mode: Bound, f: impl FnOnce() -> R) -> R {
 }
 
 impl Network {
+    /// Admissible lower bound (s) on an open line's cycle cost (existing track or crossover proposal):
+    /// undirected per-hop fastest times plus both terminus stands. None for loops or disconnected stops.
+    pub fn cycle_floor(&self, c: &CycleRuns) -> Option<f64> {
+        if c.one_way || stops_closed(c.runs[0]) {
+            return None;
+        }
+        let (mut layers, mut laps) = (vec![], vec![]);
+        for r in 0..2 {
+            append_layers(self, c, r, false, &mut layers);
+            laps.push(layers.len().checked_sub(1)?);
+        }
+        let first = *c.runs[0].first()?;
+        if !matches!(layers.last(), Some(&Layer::Stop { stand: Stand { node, serves, .. }, .. }) if node == first || serves == first) || !self.node_ok(first) {
+            return None;
+        }
+        HopBounds::with(self, |bounds| {
+            let aim = build_aim(self, c, &layers, laps[0], false, bounds)?;
+            Some(bounds.between(self, [first; 2], aim[0].0)? + aim[0].1)
+        })
+    }
+
     /// T-5415: the cheapest full cycle of `c` over existing track; None where no cycle closes. Optimal (section 1.6 of
     /// the note) unless `Cycle::capped`, except through waypoints (no repeated segment after one). An Auto stop leans
     /// 0.05 s (`AUTO_MOVE_TIE_S`) to the platform it has.
@@ -1130,42 +1197,43 @@ impl Network {
         #[cfg(test)]
         crate::track::scans::note(crate::track::scans::Scan::RouteCycle);
         let base = cands.as_deref().cloned();
-        let mut bounds = HopBounds::new(self);
         // (every lap shunts as far in as the line does: from its forward stops, as the line check and timing)
         let e = self.shunt_m(c.runs[0]);
-        let (prop, disabled) = if !(c.one_way || stops_closed(c.runs[0])) {
-            self.search_one(c, false, &[], &[], base, cap, e, ub, cut, &mut bounds)?
-        } else {
-            let lap = |r: usize| CycleRuns { runs: [c.runs[r], &[]], vias: [c.vias[r], &[]], exact: [c.exact[r], &[]], one_way: true, ..*c };
-            let (lap0, lap1) = (lap(0), lap(1));
-            let (l0, d0, l0_balloon) = self.route_lap(&lap0, c.lap, &[], &[], base.as_ref(), cap, e, ub, cut, &mut bounds)?;
-            if !c.one_way {
-                if !stops_closed(c.runs[1]) {
-                    return None;
-                }
-                let rem = ub - l0.cycle.cost_s;
-                if rem <= 0.0 {
-                    *cut = true;
-                    return None;
-                }
-                let mode = if l0_balloon { LapMode::Balloon } else { LapMode::Circle };
-                let (l1, d1, _) = self.route_lap(&lap1, mode, &self.mirror_of(&l0.cycle.runs[0]), &l0.laid, base.as_ref(), cap, e, rem, cut, &mut bounds)
-                    .filter(|(l1, _, _)| l1.cycle.runs[0] != l0.cycle.runs[0])?;
-                let [r0, _] = l0.cycle.runs;
-                let [r1, _] = l1.cycle.runs;
-                let p = Proposal {
-                    shunt_m: e,
-                    cycle: Cycle { runs: [r0, r1],
-                        #[cfg(test)]
-                        entries: [l0.cycle.entries[0].clone(), l1.cycle.entries[0].clone()],
-                        cost_s: l0.cycle.cost_s + l1.cycle.cost_s, capped: l0.cycle.capped || l1.cycle.capped },
-                    laid: l0.laid.into_iter().chain(l1.laid).collect(),
-                };
-                (p, d0.into_iter().chain(d1).collect())
+        let (prop, disabled) = HopBounds::with(self, |bounds| {
+            if !(c.one_way || stops_closed(c.runs[0])) {
+                self.search_one(c, false, &[], &[], base, cap, e, ub, cut, bounds)
             } else {
-                (l0, d0)
+                let lap = |r: usize| CycleRuns { runs: [c.runs[r], &[]], vias: [c.vias[r], &[]], exact: [c.exact[r], &[]], one_way: true, ..*c };
+                let (lap0, lap1) = (lap(0), lap(1));
+                let (l0, d0, l0_balloon) = self.route_lap(&lap0, c.lap, &[], &[], base.as_ref(), cap, e, ub, cut, bounds)?;
+                if !c.one_way {
+                    if !stops_closed(c.runs[1]) {
+                        return None;
+                    }
+                    let rem = ub - l0.cycle.cost_s;
+                    if rem <= 0.0 {
+                        *cut = true;
+                        return None;
+                    }
+                    let mode = if l0_balloon { LapMode::Balloon } else { LapMode::Circle };
+                    let (l1, d1, _) = self.route_lap(&lap1, mode, &self.mirror_of(&l0.cycle.runs[0]), &l0.laid, base.as_ref(), cap, e, rem, cut, bounds)
+                        .filter(|(l1, _, _)| l1.cycle.runs[0] != l0.cycle.runs[0])?;
+                    let [r0, _] = l0.cycle.runs;
+                    let [r1, _] = l1.cycle.runs;
+                    let p = Proposal {
+                        shunt_m: e,
+                        cycle: Cycle { runs: [r0, r1],
+                            #[cfg(test)]
+                            entries: [l0.cycle.entries[0].clone(), l1.cycle.entries[0].clone()],
+                            cost_s: l0.cycle.cost_s + l1.cycle.cost_s, capped: l0.cycle.capped || l1.cycle.capped },
+                        laid: l0.laid.into_iter().chain(l1.laid).collect(),
+                    };
+                    Some((p, d0.into_iter().chain(d1).collect()))
+                } else {
+                    Some((l0, d0))
+                }
             }
-        };
+        })?;
         #[cfg(test)]
         if cands.is_none() {
             c.assert_visits(self, [&prop.cycle.runs[0], &prop.cycle.runs[1]], &prop.cycle.entries, None);
