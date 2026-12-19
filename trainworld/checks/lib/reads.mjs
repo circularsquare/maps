@@ -240,6 +240,12 @@ export const SEE = {
     } : null;
     return { notes, tags, ask, ring, said };
   },
+  /** the active dock list tab's name filter (Lines or Stations): whether the button is shown, whether the box is open, and its text */
+  listFilter: () => {
+    const btn = document.querySelector('#dock .line-list-actions button[aria-label="Filter by name"]');
+    const input = document.querySelector('#dock .pane .list-find input');
+    return { has: !!btn, open: !!input, text: input?.value ?? '' };
+  },
   /** Structured rows require the debug hook on dev and built pages alike. */
   invariants: () => window.tw.invariants(),
 };

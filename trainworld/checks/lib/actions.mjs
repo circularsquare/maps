@@ -323,19 +323,42 @@ export function actions(d) {
       return see('panel');
     },
 
-    /** open a line's panel from the Lines tab by its name. T-4294: the list sorts by riders and keeps its row elements
-     * in place when it sorts again, so while trips are calculated the row found by the name can hold another line by
-     * the press: pressed again until the panel open is that line's (`again` on the panel read: the presses that opened
-     * another) */
-    async openLine(name) {
+    /** open a line's panel from the Lines tab by its name (or `id` when several lines may share a name).
+     * Filters by name first so lines past the list's initial row batch (ROWS_FIRST) are rendered, then restores
+     * the filter. T-4294: the list sorts by riders and keeps its row elements in place when it sorts again, so
+     * while trips are calculated the row found can hold another line by the press: pressed again until the open
+     * line matches (`again` on the panel read: the presses that opened another). */
+    async openLine(name, { id = null, world = false } = {}) {
       await act.tab('lines');
-      let p = null;
-      for (let k = 0; k < 3; k++) {
-        await d.control({ css: `#dock .pane li:has(.line-name:text-is("${name}"))` });
-        p = await until(d, () => see('panel'), (x) => x?.title === name, { timeout: 3000, what: `the panel of ${name}` }).catch(() => null);
-        if (p) return k ? { ...p, again: k } : p;
+      if (world) await d.control({ css: '#dock .line-list-actions .scope button:last-child' });
+      const filter = await see('listFilter');
+      const findBtn = { name: 'Filter by name', within: '#dock .line-list-actions' };
+      const findInput = { css: '#dock .pane .list-find input' };
+      const filtered = !!filter?.has;
+      if (filtered) {
+        if (!filter.open) await d.control(findBtn);
+        await d.fill(findInput, name);
       }
-      throw new Error(`pressed the row of ${name} three times; the panel open is ${JSON.stringify((await see('panel'))?.title ?? null)}`);
+      const row = id ? `#dock .pane li[data-drop="l:${id}"]` : `#dock .pane li:has(.line-name:text-is("${name}"))`;
+      try {
+        for (let k = 0; k < 3; k++) {
+          await d.control({ css: row });
+          const ok = id
+            ? await until(d, () => state('selection'), (s) => s?.kind === 'line' && s.line === id, { timeout: 3000, what: `line ${id} (${name})` }).catch(() => null)
+            : await until(d, () => see('panel'), (x) => x?.title === name, { timeout: 3000, what: `the panel of ${name}` }).catch(() => null);
+          if (ok) {
+            const p = id ? await see('panel') : ok;
+            return k ? { ...p, again: k } : p;
+          }
+        }
+        throw new Error(`pressed the row of ${name} three times; the panel open is ${JSON.stringify((await see('panel'))?.title ?? null)}`);
+      } finally {
+        if (filtered) {
+          if (!filter.open) await d.control(findBtn).catch(() => {});
+          else if (filter.text) await d.fill(findInput, filter.text).catch(() => {});
+          else { await d.control(findInput).catch(() => {}); await d.key('Escape').catch(() => {}); }
+        }
+      }
     },
 
     /** the open line panel's trains by demand level, typed into each row's value: [high, medium, low] (null leaves one) */

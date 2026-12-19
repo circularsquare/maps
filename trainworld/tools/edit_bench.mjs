@@ -690,20 +690,9 @@ async function play(g, runs, only, acc, note, records, list) {
 
   const openStops = async (line) => {
     await g.act.key('Escape');
-    await g.act.tab('lines');
     // The previous burst can leave the camera in a different place from the next line.
-    await g.driver.control({ css: '#dock .line-list-actions .scope button:last-child' });
-    const row = '#dock .pane li[data-drop="l:' + line.id + '"]';
-    for (let i = 0; i < 3; i++) {
-      await g.driver.control({ css: row });
-      const selected = await page.waitForFunction((id) => {
-        const s = window.tw.selection.value;
-        return s?.kind === 'line' && s.line === id;
-      }, line.id, { timeout: 3000 }).then(() => true, () => false);
-      if (selected) break;
-      if (i === 2) throw new Error('could not select line ' + line.id + ' (' + line.name + ')');
-      note('  stop: the Lines tab sorted under the press, retrying ' + line.name);
-    }
+    const p = await g.act.openLine(line.name, { id: line.id, world: true });
+    if (p?.again) note('  stop: the Lines tab sorted under the press, retrying ' + line.name);
     await g.act.click('Edit stops', { exact: false });
     return page.waitForFunction((num) => window.tw.tools.stops?.line?.num === num, line.num, { timeout: 10000 }).then(() => true, () => false);
   };
@@ -965,7 +954,7 @@ async function play(g, runs, only, acc, note, records, list) {
   // delete the lines made above
   if (want('delete')) for (const name of names) {
     await g.act.key('Escape');
-    await g.act.openLine(name);
+    await g.act.openLine(name, { world: true });
     await sample(() => g.act.click('Delete line', { within: '#inspector', exact: false }), ['removeLine'], { shows: 'delete a line: shows', built: 'delete a line: gone' }, 'delete ' + name);
   }
 
