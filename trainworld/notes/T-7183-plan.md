@@ -86,18 +86,32 @@ the two.**
   - `app/src/map/bandConstants.ts`: one exported predicate for membership and its GLSL twin beside `LINE_SHIFT_GLSL`;
     `lineShiftPx` takes the count (or the predicate's value), not a caller-made flag.
   - Callers: `rendererShaders.ts` STROKE_VS (`n > 1.0 ? 1.0 : 0.0`), `drawnJoins.ts#drawnEnd`, `pick.ts` (both ends),
-    `oneWayMarks.ts` (`loss > 0.0`: give it the count from its band attributes; if they lack it, keep `loss` and name
-    the copy in the report). TRAIN_VS and `networkEval.ts` pass growth 1, so no R38 term: unchanged.
-  - `app/src/map/networkLines.ts#planOf`: each `SlotStroke` carries its row's `mid` (the array `addAlong` already gets).
-  - `app/src/map/ribbonSlots.ts`: `SlotStroke` gains `mid`; `context#covers` / `#railMean` / `#members` take a covered
-    track at its R38 place (packed); the unpacked fold (`members`' `off: 0`, and wherever `lineSlots` subtracts the own
-    track) adds a single-track stroke's `mid`. `valAt` unchanged.
+    `oneWayMarks.ts` (`loss > 0.0`). The chevrons already have the count (`trainChevrons` reads `bandAt`, and
+    `setNetwork` gets `bands`), so pass `n`. Falling back to `loss` would leave lone one-way loop chevrons
+    double-shifted against their stroke. TRAIN_VS and `networkEval.ts` pass growth 1, so no R38 term: unchanged.
+  - `app/src/map/networkLines.ts#planOf`: each `SlotStroke` carries its row's `mid`. This is a reference to the array
+    `addAlong` already gets, not a copy.
+  - `app/src/map/ribbonSlots.ts`:
+    - `SlotStroke` gains `mid`.
+    - `shapeOf` and `sameStrokes` include `mid` (`sameBytes`, as for `drawn`). Otherwise an edit that changes only a
+      row's `shared_mid` reuses stale `LineSlots` (T-7188 check).
+    - Only the **place side** adds `mid`: `context#covers` / `#members` count a covered track at its R38 place (packed),
+      by adding that stroke's `mid` to the `railMean` sum in `members`. `railMean` itself stays the raw track offset,
+      because `valAt` calls it to subtract the stroke's own rail. If `railMean` added `mid`, `valAt` would take it back
+      out (T-7188 check). `valAt` unchanged.
+    - The unpacked fold (`members`' `off: 0`, and wherever `lineSlots` subtracts the own track) adds a single-track
+      stroke's `mid` on the place side the same way.
 - **Tests:** `bandConstants.test.ts` asserts at :183-191 pin today's `inRibbon` behaviour; with `n` in place of the
   flag they keep their expected values (a count of 2 for the ribbon cases, 0 for the "Traffic pick" one). Any expected
   value that must change: ask with question.py (test, expected, got). New: `drawnJoins.test.ts`, a lone line's row
   continuing its pair at a 7 m cut (shape of Tashkent piece 23: pair 1.75 lane, rows 3.5 m off, n 1) reads no gap at
   the fold views; `ribbonSlots.test.ts`, packed, a lone line on one track of a double has its place at the double's
-  middle, and one on both tracks the same. `strokeWidth.test.ts` T-7025 cases pass unchanged.
+  middle, and one on both tracks the same.
+  - `strokeWidth.test.ts` changes setup only. Its verbatim STROKE_VS call string (`LINE_SHIFT_CALL`, :151-152) follows
+    the new last argument. Its `new Function(...)` compile of `LINE_SHIFT_GLSL` (:1042-1047) follows the renamed
+    parameter, and any new GLSL helper the body calls is passed in as `lineSpreadPx` is. The T-7025 outline cases'
+    expected values stay; their ribbon case passes a count of 2 where it passed 1. `bandConstants.test.ts`:199-208,
+    with the same verbatim call strings, follows the same way.
 - **Stop rules:** after L1 and L2, the copied probe on the five saves plus Tashkent, `--pack` and without, run on master
   and on the tree in the same run: every class A/A'/B place gone. Class C (6, packed) is expected to stay: name its
   pieces in the report as a new task. Any place that is new on the tree and not on master: stop and report it.
@@ -109,13 +123,13 @@ the two.**
 | `has_end_fade` / `shared_mid_ctx` | drawn.rs:301 / :331 | drawn.rs:119, :123, :361; polylines.rs:48 |
 | `sample_mid` (pair middle) | polylines.rs:69 | polylines.rs:1133 |
 | `readRailOff` (R38 pull in px) | bandConstants.ts:109 | drawnJoins.ts:83; pick.ts:217; oneWayMarks.ts:84; STROKE_VS via `a_rail_off` |
-| `lineShiftPx` last argument | bandConstants.ts:468, GLSL :484 | rendererShaders.ts:354, :1561; drawnJoins.ts:84; pick.ts:218-219; oneWayMarks.ts:475; networkEval.ts:351; tests bandConstants.test.ts:177-256, strokeWidth.test.ts:1068, :1097, drawnJoins.test.ts:28 |
+| `lineShiftPx` last argument | bandConstants.ts:468, GLSL :484 | rendererShaders.ts:354, :1561; drawnJoins.ts:84; pick.ts:218-219; oneWayMarks.ts:475; networkEval.ts:351; tests bandConstants.test.ts:177-256 (verbatim calls :199-208), strokeWidth.test.ts:151-152 (verbatim call), :1042-1047 (GLSL compiled by name), :1068, :1097, drawnJoins.test.ts:28 |
 | `railMean` / `covers` / `members` | ribbonSlots.ts:294 / :305 / :317 | ribbonSlots.ts:331, :335, :431 |
-| `SlotStroke` | ribbonSlots.ts:33 | networkLines.ts:990 (`NO_STROKE`), :1176-1185 (`planOf`), :1213, :1222; network.ts:109 |
+| `SlotStroke` | ribbonSlots.ts:33 | ribbonSlots.ts:100 (`shapeOf`), :102-104 (`sameStrokes`); networkLines.ts:990 (`NO_STROKE`), :1176-1185 (`planOf`), :1213, :1222; network.ts:109 |
 
 ## Deletes
 - The four caller-made gates: `n > 1.0 ? 1.0 : 0.0` (STROKE_VS), `band.n > 1 ? 1 : 0` (drawnJoins), `start.n > 1`,
-  `finish.n > 1` (pick), and `loss > 0.0 ? 1.0 : 0.0` (chevrons) unless kept as named.
+  `finish.n > 1` (pick), and `loss > 0.0 ? 1.0 : 0.0` (chevrons).
 - The `inRibbon` parameter name and its doc line in bandConstants.ts:466 (rewritten to the member rule).
 
 ## What the player will see
@@ -140,8 +154,9 @@ None new. `shared_mid` stays the one source of R38's pull; ribbon places read it
   `sim/src/track/wasm/polylines_tests.rs#*`
 - L2: `app/src/map/bandConstants.ts#lineShiftPx#LINE_SHIFT_GLSL`, `app/src/map/rendererShaders.ts#STROKE_VS`,
   `app/src/map/drawnJoins.ts#drawnEnd`, `app/src/map/pick.ts#topSeg`, `app/src/map/oneWayMarks.ts#*`,
-  `app/src/map/networkLines.ts#planOf`, `app/src/map/ribbonSlots.ts#SlotStroke#context#lineSlots`,
-  `app/src/map/bandConstants.test.ts#*`, `app/src/map/drawnJoins.test.ts#*`, `app/src/map/ribbonSlots.test.ts#*`
+  `app/src/map/networkLines.ts#planOf`, `app/src/map/ribbonSlots.ts#SlotStroke#shapeOf#sameStrokes#context#lineSlots`,
+  `app/src/map/bandConstants.test.ts#*`, `app/src/map/strokeWidth.test.ts#*`, `app/src/map/drawnJoins.test.ts#*`,
+  `app/src/map/ribbonSlots.test.ts#*`
 - Read only: networkTypes.ts, strokeWidth.ts, railPolylines.ts. Overlap: T-7174 landing 2 (ribbonSlots.ts).
 
 ## Done command and tests
