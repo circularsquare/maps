@@ -300,6 +300,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6972 [P2] {L:edit-speed} {goal:P1} Stop clicks repeat a 200,000-state search that never closes
   - Context: A Seoul stop click without a hover first still runs 2-5 capped searches (L14 Daebang 5, Yongsan 3) and hovers 3-4; accepted clicks still redo their hover's crossover lay, and quickest_runs runs 1.0-1.7 s before the memo (notes/T-6972.md, close check artifacts/trainworld/review/close-check-T-6972-2026-12-18.md).
   - Goal: A Seoul stop click runs at most one capped search.
+- T-7102 [P2] {L:edit-speed} {goal:P1} An accepted stop click skips the capped detour search (taking, 2026-12-19, agent t7102)
+  - Context: After T-6972 an accepted Seoul stop click after its hover replays the hover's op, then with_detour_offer runs check_detour_offer: one capped propose_cycle, 711k states on line 14 Daebang (notes/T-6972.md). Needs a plan; about 60 min.
+  - Goal: An accepted Seoul stop click after its hover runs no capped search (about 0.7 s off Daebang's 1.73 s)
+  - Other: notes/T-6972.md
+- T-7103 [P2] {L:edit-speed} {goal:P1} Prove a stop order unroutable without a capped search
+  - Context: 6 of 9 capped searches on Seoul clicks without a hover are unroutable slots searched before any best exists (notes/T-7103.md). Bounding or reordering them changes picks (notes/T-7103-plan-L2.md: L14 Geumjeong gets a 28 min longer trip), so picks stay master's. Opus read-and-probe design round first; about 1.2 s off Daebang's click.
+  - Goal: A Seoul stop click without a hover first runs at most one capped search
+  - Other: notes/T-6972.md
   - Other: notes/T-6934-plan3.md
 - T-7009 [P2] {L:edit-speed} Figures landing unpack one kind of day at a time
   - Context: The change is in. Left: show the frame gone in a bench where master's sums answer stalls (55-129 ms on Asia in T-6976's bench; none in bench1, notes/T-7009-bench.md). Fold into the next Asia bench.
