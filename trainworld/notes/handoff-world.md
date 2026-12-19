@@ -36,7 +36,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    (571acf0ab), runner bohc91wpi (log scratch/orchestrator/rq-run-in.log), queue cores 6; waiting on machine cores
    (trainworld's Rust builds). At its end: fit board (expect held; `fit_board.py yes IN` if as scratch), close
    T-6054, India parts of T-5571/T-5059, T-6992; if Maharashtra fails, wait for T-7110 then `-From solve`. Then
-   prepare Pakistan (add mwh's rebuild), SA, BR, HT, CA.
+   prepare Pakistan (add mwh's rebuild), SA, BR, HT, CA. India STARTED 02:46 (kit log artifacts/trainworld/t6992-run.log).
+   **T-7110 real-unit checks are mine** (trainworld orch 0 asked; it lands on my verdict, keeps tree t7110): when the
+   world cores free (after India), resume the India-prep helper (it knows scratch/t6992prep/mumstage.py) on t7110's
+   build against the done-when at the top of notes/T-7110-plan.md.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.
