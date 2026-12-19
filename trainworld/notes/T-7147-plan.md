@@ -2,6 +2,8 @@
 
 **Call made mid-build, her 12-19:** "E19: okay / r38: okay": both rule wordings in landing 2 (T-7156) are approved as written below.
 
+**Call made mid-build, 12-19 12:07 (orchestrator, answering t7147's question 1):** Take A: the shader shifts along across, so t7087's expected value becomes what projecting onto across gives (a 1.3 mm change on a tilted S-curve). Say in your report which assert changed, old and new value, and why. No other expected results change without asking. Question: "In t7087_crossover_row_sends_host_middle (polylines_tests.rs:1029), projecting (host_mid - p) onto across = [-ty, tx] (per T-7147-check.md item 5) gives -0.87170 m at s=35.0 on the 100 m S-curve crossover vs -rail.off_at(s) = -0.87300 m (diff 0.0013 m > 1e-3 tol) because the S-curve rail tangent is tilted ~3.1 deg from the centre line (cos 3.1 deg = 0.9985); endpoints match to 1e-6. Options: (A) update t7087 expected value to rail.double_mid_from(p, across, host_mid) per the plan (keeps projecting onto the exact shader across vector), or (B) project onto centre_at left normal [-sin, cos] in do"
+
 Planner p7147, 12-19, against master ed585c2ae. Nothing here was run. Paths are under `trainworld/` unless they say otherwise.
 
 ## For Anita first
