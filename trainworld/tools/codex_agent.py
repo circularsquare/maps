@@ -272,6 +272,7 @@ def run(a):
         "effort": a.effort or None,
         "timeout": a.timeout,
         "game_arg": a.game,
+        "banner_task": getattr(a, "banner_task", None),
         "pool": getattr(a, "pool", None),
     }
     changed_before = []

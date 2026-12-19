@@ -333,7 +333,7 @@ def _resolve_game(tree, what):
     return what
 
 
-def open_game(tree, what, timeout_min, run_dir, say):
+def open_game(tree, what, timeout_min, run_dir, say, banner_task=None):
     """T-4261: agy's job object ends everything a tool call starts, so the harness (outside that job) starts the agent's Vite
     and its play.mjs game, and close_game stops them. Returns the cleanup record and worker instructions."""
     target = _resolve_game(tree, what)
@@ -357,8 +357,11 @@ def open_game(tree, what, timeout_min, run_dir, say):
                 if time.time() - t0 > 120:
                     raise RuntimeError("Vite not answering after 120 s")
                 time.sleep(1)
-        code, out = sh(["node", "trainworld/checks/play.mjs", "start", target, "--port", str(port),
-                        "--idle", str(timeout_min), "--timeout", "150"], cwd=tree, timeout=240)
+        cmd = ["node", "trainworld/checks/play.mjs", "start", target, "--port", str(port),
+               "--idle", str(timeout_min), "--timeout", "150"]
+        if banner_task:
+            cmd += ["--banner-task", banner_task]
+        code, out = sh(cmd, cwd=tree, timeout=240)
         summary_out = out.partition("\n")[0].strip()[:240] or "(no output)"
         say("play.mjs start: exit %d %s" % (code, summary_out))
         loading = re.match(r"still loading after \d+ s\b", summary_out)
@@ -368,6 +371,8 @@ def open_game(tree, what, timeout_min, run_dir, say):
         close_game(tree, game, say)
         raise
     instructions = GAME_TEXT.format(what=what, port=port)
+    if banner_task:
+        instructions += "\n  Its opening banners are covered by %s." % banner_task
     if loading:
         instructions += "\n  The game is still loading. Your first play.mjs do or reload call waits for it."
     return game, instructions
@@ -467,7 +472,9 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
     game_text = GAME_NONE
     if a.game:
         try:
-            state["game"], game_text = open_game(tree, a.game, a.timeout, run_dir, say)
+            state["game"], game_text = open_game(
+                tree, a.game, a.timeout, run_dir, say, banner_task=getattr(a, "banner_task", None)
+            )
             save_json(state_path, state)
         except Exception as ex:   # the run goes on without a game, and the agent is told
             say("game: %s: %s" % (type(ex).__name__, ex))
@@ -774,7 +781,7 @@ def run(a):
     state = {"name": a.name, "pid": os.getpid(), "born": run_history.born(os.getpid()),
              "status": "running", "started": now(), "tree": a.tree,
              "task": a.task, "model": a.model, "trial": a.trial, "effort": a.effort or None, "timeout": a.timeout,
-             "game_arg": a.game, "pool": getattr(a, "pool", None)}
+             "game_arg": a.game, "banner_task": getattr(a, "banner_task", None), "pool": getattr(a, "pool", None)}
     changed_before = []
     if a.resume:
         old = load_json(state_path, {})
@@ -1029,6 +1036,8 @@ def run_args(script, a, run_dir):
         args.append("--diagnosis")
     if a.game:
         args += ["--game", a.game]
+    if getattr(a, "banner_task", None):
+        args += ["--banner-task", a.banner_task]
     if getattr(a, "pool", None):
         args += ["--pool", a.pool]
     return args
@@ -1061,7 +1070,8 @@ def resume_run(a, runs_dir, script, label, key, extra=lambda r: [], held=lambda 
     win_pin.pin_self()
     run_dir = Path(r["dir"])
     again = argparse.Namespace(name=a.name, brief=str(run_dir / "brief.md"), tree=r["tree"], task=r.get("task"),
-                               model=r["model"], effort=r.get("effort"), game=r.get("game_arg"), pool=r.get("pool"),
+                               model=r["model"], effort=r.get("effort"), game=r.get("game_arg"),
+                               banner_task=r.get("banner_task"), pool=r.get("pool"),
                                new_tree=False, timeout=a.timeout or r.get("timeout") or worker_clock.LIMIT_MIN)
     # The child moves question.json aside as soon as it resumes.
     asked = worker_messages.question_for_answer(r, resume=True) if a.note else None
@@ -1126,6 +1136,7 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
         s.add_argument("--effort", default="", choices=("", "low", "medium", "high"),
                        help="reasoning effort (omitted unless passed)")
         s.add_argument("--game", help="a city id (nyc) or .save path: a game is opened for the agent before the run (play.mjs)")
+        s.add_argument("--banner-task", help="open P1-P3 task id in TASKS.md covering opening red banners (play.mjs)")
         s.add_argument("--pool", help="core pool for cores.py (e.g. world; auto-set for tasks.WORLD_LINES)")
         if add_extra:
             add_extra(s)

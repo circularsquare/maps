@@ -250,8 +250,14 @@ export const SEE = {
   invariants: () => window.tw.invariants(),
 };
 
+const OPENING_TAG = ', since opening';
+
 export function formatInvariant(b) {
-  return [b.inv, b.cause].filter(Boolean).join(' ') + (b.opening ? ', since opening' : ', found later');
+  return [b.inv, b.cause].filter(Boolean).join(' ') + (b.opening ? OPENING_TAG : ', found later');
+}
+
+export function uncoveredBanners(texts, task) {
+  return task ? texts.filter((t) => !t.endsWith(OPENING_TAG)) : [...texts];
 }
 
 export const STATE = {

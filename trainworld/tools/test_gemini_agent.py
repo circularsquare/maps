@@ -279,23 +279,43 @@ class HostedGameTests(unittest.TestCase):
             mock.patch.object(gemini_agent, "sh") as start,
             mock.patch.object(gemini_agent, "close_game") as close,
         ):
-            def launch(code, output):
+            def launch(code, output, banner_task=None):
                 start.return_value = code, output
-                return gemini_agent.open_game(tree, "nyc", 30, tree, lambda _m: None)
+                return gemini_agent.open_game(tree, "nyc", 30, tree, lambda _m: None, banner_task=banner_task)
 
             game, prompt = launch(0, slow)
             self.assertNotIn("--cores", start.call_args.args[0])
+            self.assertNotIn("--banner-task", start.call_args.args[0])
             self.assertEqual(game["port"], 6150)
             self.assertIn("still loading", prompt)
             self.assertIn("first play.mjs do or reload call waits", prompt)
-            ready, prompt = launch(0, "ready: nyc")
+            ready, prompt = launch(0, "ready: nyc", banner_task="T-1")
             self.assertEqual(ready, game)
             self.assertNotIn("still loading", prompt)
+            cmd = start.call_args.args[0]
+            self.assertIn("--banner-task", cmd)
+            self.assertEqual(cmd[cmd.index("--banner-task") + 1], "T-1")
+            self.assertIn("Its opening banners are covered by T-1.", prompt)
             close.assert_not_called()
             for code, output in [(1, slow), (1, "ready: nyc"), (0, "unexpected\n" + slow)]:
                 with self.subTest(code=code, output=output), self.assertRaises(RuntimeError):
                     launch(code, output)
             self.assertEqual(close.call_count, 3)
+
+    def test_banner_task_cli_and_run_args(self):
+        tree = testroot.make(self)
+        brief = tree / "brief.md"
+        brief.write_text("Do T-1.\n", encoding="utf-8")
+        argv = ["agent", "start", "w1", "--brief", str(brief), "--game", "nyc", "--banner-task", "T-1"]
+        with mock.patch.object(sys, "argv", argv):
+            a = gemini_agent.parse_agent_cli("", "neon")
+        self.assertEqual(a.banner_task, "T-1")
+        args = gemini_agent.run_args(__file__, a, tree / "r")
+        self.assertIn("--banner-task", args)
+        self.assertEqual(args[args.index("--banner-task") + 1], "T-1")
+        bare = argparse.Namespace(name="w1", brief=str(brief), tree="w1", timeout=30, model="neon",
+                                  task=None, effort="", new_tree=False, game="nyc")
+        self.assertNotIn("--banner-task", gemini_agent.run_args(__file__, bare, tree / "r"))
 
 
 class PrepareRunTreeTests(unittest.TestCase):

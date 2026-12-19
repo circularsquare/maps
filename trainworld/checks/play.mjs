@@ -3,11 +3,11 @@
 // answers with one line of JSON in a few seconds, waiting on conditions, never fixed times.
 //
 //   node trainworld/checks/play.mjs start <city|file.save> --port 6195 [--cores 3] [--mode sandbox] [--run] [--ready <seconds>]
-//        [--query 'opened=all&x=1'] [--size 1400x900] [--touch] [--phone] [--via panel] [--idle 30] [--timeout 100] [--base trainworld] (default on :8800, the production build)
+//        [--banner-task T-####] [--query 'opened=all&x=1'] [--size 1400x900] [--touch] [--phone] [--via panel] [--idle 30] [--timeout 100] [--base trainworld] (default on :8800, the production build)
 //   node trainworld/checks/play.mjs do '<calls>' [--timeout 60] [--full]      or  do --file probe.js
 //   node trainworld/checks/play.mjs sim <read> ['<json arg>']                  or  sim '<page expression>'
 //   node trainworld/checks/play.mjs edits <file.json>
-//   node trainworld/checks/play.mjs reload [<city|file.save>]                  (after restarting your Vite)
+//   node trainworld/checks/play.mjs reload [<city|file.save>] [--banner-task T-####] (after restarting your Vite)
 //   node trainworld/checks/play.mjs status | stop
 //
 // `--port` is your Vite's; leave it out when this tree has one game open. Quoting: from Git Bash the calls in
@@ -17,9 +17,9 @@
 // cores). Past `--timeout` it says still loading, and the next command waits for the load. `--timeout` is at most
 // 170 s (a tool call is moved to the background at 180 s): a wait that times out is simply asked again. The game
 // stops by itself after `--idle` minutes unused (30). `--ready` sets the game's open wait independently of `--timeout`.
-// Banners seen through start or reload are listed as knownInvariants. Later banners fail probes
-// and appear in invariants until the next reload. The first new place found later adds a
-// banner even for a cause seen at opening. Further places for that cause only raise its count.
+// Any red invariant banner fails start, reload, and probes unless the game was opened (or reloaded
+// with a save) with --banner-task naming an open P1-P3 task in TASKS.md, which covers only banners
+// tagged "since opening". Any banner "found later" still fails the call.
 //
 // `do` runs JS in the open game; a lone expression is its answer, else end with `return`. In scope:
 //   act, see, state      the harness (lib/play.mjs, lib/actions.mjs): act.camera(lngLat, zoom), act.click(name),
@@ -65,7 +65,9 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinSelf } from './cores.mjs';
 import { placeStationEdit } from './lib/actions.mjs';
+import { uncoveredBanners } from './lib/reads.mjs';
 import { setReadyWait } from './lib/ready.mjs';
+import { openTask } from './twpaths.mjs';
 
 const ME = fileURLToPath(import.meta.url);
 const TREE = fileURLToPath(new URL('../../', import.meta.url)).replace(/[\\/]$/, '');
@@ -157,6 +159,13 @@ async function call(s, path, body, timeoutS) {
 
 const secs = (opt, dflt) => { const t = Number(opt.timeout ?? dflt); if (!(t > 0)) fail('--timeout wants seconds'); if (t > MAX_S) fail(`--timeout ${t} is over ${MAX_S} s (a tool call is moved to the background at 180 s): wait again in a second call`); return t; };
 
+function checkBannerTask(opt) {
+  if (!('banner-task' in opt)) return null;
+  const id = opt['banner-task'];
+  if (!id || !openTask(id)) fail(`${id ?? '(missing)'} is not an open task in TASKS.md`);
+  return id;
+}
+
 // ---- the commands
 
 async function start({ pos, opt }) {
@@ -170,6 +179,7 @@ async function start({ pos, opt }) {
   if (!what) fail('start wants a city id (nyc) or a .save file');
   const save = /\.save$/i.test(what) || existsSync(what) ? resolve(what) : null;
   if (save && !existsSync(save)) fail(`no such save: ${save}`);
+  const bannerTask = checkBannerTask(opt);
   const old = readState(port);
   if (old && ours(old.pid)) {
     if (old.tree !== TREE) fail(`:${port} has a game from another tree (${old.tree}); pick your own Vite port`);
@@ -185,7 +195,7 @@ async function start({ pos, opt }) {
   mkdirSync(DIR, { recursive: true });
   rmSync(statePath(port), { force: true });
   const fd = openSync(logPath(port), 'w');
-  const conf = { port, url, what, save, mode: opt.mode ?? null, run: !!opt.run, query: opt.query ?? '', size: opt.size ?? (opt.phone ? '412x915' : null), touch: !!opt.touch || !!opt.phone, phone: !!opt.phone, via: opt.via ?? 'post', idle: Number(opt.idle ?? 30) };
+  const conf = { port, url, what, save, mode: opt.mode ?? null, run: !!opt.run, query: opt.query ?? '', size: opt.size ?? (opt.phone ? '412x915' : null), touch: !!opt.touch || !!opt.phone, phone: !!opt.phone, via: opt.via ?? 'post', idle: Number(opt.idle ?? 30), bannerTask };
   if (opt.cores) env.TW_CORES_WANT = String(opt.cores);
   // cwd outside the tree, so the open game never holds a tree a landing wants to remove
   const child = spawn(process.execPath, [ME, 'serve', JSON.stringify(conf)], { cwd: DIR, detached: true, stdio: ['ignore', fd, fd], windowsHide: true, env });
@@ -199,8 +209,15 @@ async function start({ pos, opt }) {
         await call(s, 'stop', {}, 20);
         process.exit(1);
       }
+      const opening = s.openingBanners ?? [];
+      const uncovered = uncoveredBanners(opening, s.bannerTask);
+      if (uncovered.length) {
+        for (const text of uncovered) console.log(`red banner on opening that no open task names: ${text}. File a task for it (or name the open one) and start again with --banner-task T-####`);
+        await call(s, 'stop', {}, 20);
+        process.exit(1);
+      }
       console.log(`ready: ${s.what} on :${port} in ${s.loadS} s; ${s.cores} cores, pid ${s.pid}, log ${s.log}`);
-      for (const text of s.knownInvariants) console.log(`known invariant: ${text}`);
+      for (const text of opening) console.log(`banner covered by ${s.bannerTask}: ${text}`);
       return;
     }
     if (!alive(child.pid)) { console.log(`failed: the game process ended\n${tail(logPath(port))}`); process.exit(1); }
@@ -251,7 +268,9 @@ async function client(cmd, { pos, opt }) {
     body = { items: JSON.parse(readFileSync(pos[0], 'utf8')) };
   } else if (cmd === 'reload') {
     const what = pos[0];
-    body = what ? { what, save: /\.save$/i.test(what) || existsSync(what) ? resolve(what) : null } : {};
+    const bannerTask = checkBannerTask(opt);
+    body = what ? { what, save: /\.save$/i.test(what) || existsSync(what) ? resolve(what) : null, bannerTask }
+      : ('banner-task' in opt ? { bannerTask } : {});
   } else fail(`unknown command ${cmd}`);
   const r = await call(s, cmd, { ...body, timeout }, timeout);
   emit(r, full);
@@ -273,7 +292,7 @@ async function serve(conf) {
   const { corePlan } = await import('./cores.mjs');
   // Chrome stays pinned between commands, even when the lease is dropped after 8 quiet seconds.
   const plan = corePlan({ lazy: true }), lease = plan?.lease ?? null;
-  const state = { port: conf.port, pid: process.pid, tree: TREE, what: conf.what, phase: 'starting', startedAt: Date.now(), log: logPath(conf.port), token: randomBytes(12).toString('hex'), ctl: null, cores: plan?.n ?? null, profile: null };
+  const state = { port: conf.port, pid: process.pid, tree: TREE, what: conf.what, bannerTask: conf.bannerTask ?? null, openingBanners: [], phase: 'starting', startedAt: Date.now(), log: logPath(conf.port), token: randomBytes(12).toString('hex'), ctl: null, cores: plan?.n ?? null, profile: null };
   const save = (patch) => { Object.assign(state, patch); writeState(state); };
   const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   save({});
@@ -284,13 +303,13 @@ async function serve(conf) {
   const ready = new Promise((r) => { loaded = r; });
   const [w, h] = (conf.size ?? '1400x900').split('x').map(Number);
 
-  async function open(what, savePath) {
+  async function open(what, savePath, bannerTask = state.bannerTask) {
     const t0 = Date.now();
     const city = savePath ? null : what;
     g = await gamesOf.open({ url: conf.url, city, save: savePath, saveVia: conf.via, mode: conf.mode, paused: !conf.run, query: conf.query, failOnInvariant: false });
     lastErr = 0;
     g.page.on('crash', () => { log('page crashed'); shutdown(1); });
-    save({ what, knownInvariants: await g.checkInvariants() });
+    save({ what, bannerTask, openingBanners: await g.checkInvariants() });
     conf.save = savePath;
     const loadS = Math.round((Date.now() - t0) / 100) / 10;
     log(`opened ${what} in ${loadS} s`);
@@ -362,10 +381,7 @@ async function serve(conf) {
       out.ms = Date.now() - t0;
       const errs = g?.pageErrors() ?? [];
       if (errs.length > lastErr) { out.pageErrors = errs.slice(lastErr).map((s) => s.slice(0, 300)); lastErr = errs.length; }
-      const { knownInvariants } = state;
-      if (knownInvariants.length) out.knownInvariants = knownInvariants;
-      // lib/play appends each distinct banner once, so the load snapshot stays a prefix.
-      const inv = what === 'reload' ? [] : (await g.checkInvariants()).slice(knownInvariants.length);
+      const inv = g ? uncoveredBanners(await g.checkInvariants(), state.bannerTask) : [];
       if (inv.length) {
         const msg = `red invariant banner (${inv.length}): ${inv.join(' | ')}`;
         const { ok: _ok, error: prevErr, ...rest } = out;
@@ -396,8 +412,10 @@ async function serve(conf) {
     }
     if (what === 'reload') {
       const target = body.what ?? state.what, savePath = body.what ? body.save : conf.save;
+      const nextTask = 'bannerTask' in body ? body.bannerTask : state.bannerTask;
       await g.close().catch(() => {});
-      const loadS = await open(target, savePath);
+      g = null;
+      const loadS = await open(target, savePath, nextTask);
       return { reopened: target, loadS };
     }
     throw new Error(`unknown call ${what}`);

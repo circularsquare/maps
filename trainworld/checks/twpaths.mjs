@@ -15,3 +15,21 @@ function realMaps() {
 }
 
 export const maps = () => (process.env.TW_TEST_ROOT ? path.resolve(process.env.TW_TEST_ROOT) : realMaps());
+
+// Same head pattern as HEAD in tools/tasks.py; P4 is someday and does not count as open.
+const TASK_HEAD = /^- (T-\d+) \[(P\d)\] (.*)$/;
+
+export function openTask(id) {
+  if (typeof id !== 'string' || !/^T-\d+$/.test(id)) return false;
+  let text;
+  try {
+    text = readFileSync(path.join(maps(), 'trainworld', 'TASKS.md'), 'utf8');
+  } catch {
+    return false;
+  }
+  for (const line of text.split(/\r?\n/)) {
+    const m = TASK_HEAD.exec(line);
+    if (m && m[1] === id) return m[2] === 'P1' || m[2] === 'P2' || m[2] === 'P3';
+  }
+  return false;
+}
