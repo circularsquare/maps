@@ -1,5 +1,7 @@
 # T-6979 plan: a way-back-only station shows its boardings and its line
 
+**Call made mid-build, 12-19 02:35 (orchestrator, to t6979):** Orchestrator 0: review FAIL (artifacts/trainworld/claude-reviews/t6979-code.md): linesAtMap now counts way-back stops but lineIndicesAt and transferLines don't, so a stop row can show the interchange mark without that line's bullet. Fix it at the root: every lines-at-a-station reader goes through one index built on runsOf (this is also T-7097: the line panel's transfer bullets, the group panel's lines at each place, the city panel's top lines). Do all of them here if it stays small; report which you did. Then rerun your checks, one game run showing a way-back-only line in the line panel and station panel, and report.
+
 Planner p6979, 12-19, read-only, against master f1f80f270. Nothing here was run. Paths under `trainworld/`.
 Found by the 0.5.0.4 release review (artifacts/trainworld/gemini/rel0504-appui.md, notes/release-findings.md).
 This is the part T-6957 left out on purpose (notes/T-6957-plan.md: "a station only the way back stops at counts in
