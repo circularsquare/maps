@@ -306,11 +306,12 @@ StrokeEnd strokeEnd(StrokeCtx c, float lineK, float lv, vec4 band, float count, 
   float loneSpread = lineSpreadPx(lv * c.G, c.growth, c.loneW, 0.0);
   float pairW = c.bpLine ? lv * c.G * (1.0 - bandShare) : loneSpread * (1.0 - bandShare);
   float lineWidth = lineWidthEased(u_width.x * c.wmul * bandWidth(lineK, bandOut), c.lt, c.muteW, c.extra, c.builtLine ? c.t : 0.0, u_cap);
-  float w, pairEdge = 0.0;
+  float w, pairEdge = 0.0, bareSpacing = 0.0;
   if (c.lm == 0) {
     if (c.bareOpen) {
       float bw = c.core * (c.hsr && !c.bpShape ? u_hsr.x : 1.0);
-      w = bw + c.lfm * c.G + c.extra + c.look;
+      w = bw + c.extra + c.look;
+      bareSpacing = c.lfm * c.G;
     } else {
       w = c.bpLine ? (u_bp.x * c.tk + pairW) * bandW + c.extra + c.cas : lineWidth + pairW + c.cas;
     }
@@ -338,6 +339,7 @@ StrokeEnd strokeEnd(StrokeCtx c, float lineK, float lv, vec4 band, float count, 
   }
   if (c.road && u_kind == 0 && (c.lm == 0 || c.lm == 2)) w = max(w, c.G + c.lt + c.extra + c.cas);
   if (u_cap > 0.0 && !(c.builtLine && c.lm == 0)) w = min(w, u_cap);
+  w += bareSpacing;
   if (c.ghost) {
     w = max(w, u_ghost_min.x);
     w = u_ghost_layer == 0 ? w + u_ghost_min.y : u_ghost_layer == 2 ? max(0.0, w - 2.0 * u_bp.y) : w;
@@ -469,7 +471,8 @@ void main() {
   // its colour pass the middle between them (T-322); the ghost's layers are drawn from it below
   float look = bpTrack ? (u_casing > 0.0 ? 0.0 : -2.0 * u_bp.y) : cas;
   float wl = mix(core, lt, t);
-  float loneW = lineWidthEased(u_width.x * wmul * lineK, lt, muteW, extra, t, u_cap);
+  // A station thins each stroke without moving its centre away from the approach.
+  float loneW = lineWidthEased(u_width.x * wmul * lineK, lt, muteW, extra, t, 0.0);
   float growth = lineGrowth(G, loneW);
   const float STRIPE_SHARE = 0.18;
   // A road stays one stroke even when its rails pass draws both lanes.

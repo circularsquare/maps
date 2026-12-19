@@ -185,6 +185,11 @@ const views = viewsAt(Z, kinds[0]);
 // 4 m on screen as it grows (4 to 7 px) and as the tracks part (7 to 10 px), rendererParts' LANE_*_PX
 const gapAt = (z: number, t: number) => (t > 0 ? 7 + 3 * t : 4 + 3 * z);
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+for (const lane of [0, 1, 2.5]) {
+  const G = 2, cap = 1;
+  const bare = env({ kind: 0, traffic: 0, z: 0, flags: 0, mode: 0, lane, G });
+  assert(near(drawnOf({ ...bare, u_cap: cap })!.w, cap + lane * G), "station cap must preserve bare track spacing");
+}
 for (let i = 90; i <= 200; i++) {
   const zoom = i / 10, lanes = laneState(zoom), { t, gap: G, grow: z, share } = lanes;
   for (const traffic of [0, 1]) {
@@ -209,15 +214,17 @@ for (const kind of kinds) for (const mute of [1, MUTE![0]]) for (const cap of [0
   for (let i = 180; i <= 400; i++) {
     const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
     const ramp = lineRampPx(zoom, 1, 1), gap = G * lane;
-    const width = Math.min(cap || Infinity, lineWidthPx(zoom, 1, 1, lanes, kind.tram ? TRAM_WIDTH : 1) * mute);
+    const loneW = lineWidthPx(zoom, 1, 1, lanes, kind.tram ? TRAM_WIDTH : 1) * mute;
+    const width = Math.min(cap || Infinity, loneW);
     const stroke = (lane: number, casing = 0) => drawnOf({
       ...env({ kind: 1, traffic: 0, z, flags: 0, lane, mode: 0, t, lt: share * G, G, width: ramp, tram: kind.tram, hsr: kind.hsr ? 1 : undefined, casing }),
       u_mute: { x: mute }, u_cap: cap,
     })!;
     const what = [kind.name, zoom, mute, cap, lane].join(" ");
     const pair = stroke(lane);
-    const spread = lineSpreadPx(gap, lineGrowth(G, width), width);
-    const plainSpread = lineSpreadPx(Math.min(lane, 1) * G, lineGrowth(G, width), width);
+    const growth = lineGrowth(G, loneW);
+    const spread = lineSpreadPx(gap, growth, loneW);
+    const plainSpread = lineSpreadPx(Math.min(lane, 1) * G, growth, loneW);
     const stripe = kind.hsr ? HSR_WHITE_SHARE * Math.max(1, width + plainSpread) : 0;
     const isMid = (pair.flags & 256) !== 0;
     assert(isMid === (!!kind.hsr && cap === 0), what + ": MIDDLE flag");
@@ -740,8 +747,8 @@ for (const kind of kinds) for (const sv of spreadViews) for (const mute of [1, M
     const ramp = lineRampPx(zoom, 1, 1), lt = share * G * tw;
     const lineK = sv.traffic ? 1 : LINE_K * tw;
     const baseW = ramp * sv.wmul * lineK * mute;
-    const loneW = Math.min(cap || Infinity, mix(baseW, lt * mute, t));
-    const oneW = loneW;
+    const loneW = mix(baseW, lt * mute, t);
+    const oneW = Math.min(cap || Infinity, loneW);
     const g = lane * G, growth = lineGrowth(G, loneW), spread = lineSpreadPx(g, growth, loneW);
     assert(near(glsl.lineGrowth(G, loneW), growth) && near(glsl.lineSpreadPx(g, growth, loneW, 0), spread), `GLSL spread twin differs at z=${zoom}`);
     const mk = (ln: number, bandOn = 0, zLoss = 0) => drawnOf({
@@ -758,7 +765,7 @@ for (const kind of kinds) for (const sv of spreadViews) for (const mute of [1, M
     if (cap === 0) assert(pair.w / 2 >= g / 2 - 1e-6, `${what}: rails outside stroke (${pair.w / 2} < ${g / 2})`);
     for (const bs of [0.5, 1]) {
       const rib = mk(lane, bs, 1 - BAND_SHARE);
-      const ribLoneW = cap > 0 ? Math.min(cap, mix(ramp * lineK * mute, lt * mute, t)) : loneW;
+      const ribLoneW = cap > 0 ? mix(ramp * lineK * mute, lt * mute, t) : loneW;
       const wantRib = lineSpreadPx(g, lineGrowth(G, ribLoneW), ribLoneW, bs);
       assert(near(rib.pairW, wantRib), `${what}: ribbon (${bs}) pairW ${rib.pairW} != ${wantRib}`);
     }
