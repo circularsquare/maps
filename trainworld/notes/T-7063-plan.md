@@ -1,5 +1,7 @@
 # T-7063 and T-7064 plan: the biggest attractions per screen, and an icon per kind
 
+**Call made mid-build, 12-19 00:37 (orchestrator, to t7063):** Change from Anita (00:40): ONE Show toggle for both attractions and airports, not two. One checkbox under Settings' Show heading, label 'Attractions and airports', one stored display flag (on by default) read by both attractionMarks.ts and airportMarks.ts. List the string old -> new in your report. Also her OK on your top-15 rule: 'ye that rule is fine'.
+
 Planner p7063, 12-19, against master 5c56712f4 with T-7070's attractions.json (7 columns). Two landings, T-7063 first.
 Both are for beta 0.5.0.4 (her 12-19 00:30: "without them people will see lots of clutter on the screen").
 
