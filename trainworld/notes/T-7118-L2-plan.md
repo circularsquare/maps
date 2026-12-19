@@ -1,5 +1,7 @@
 # T-7118 plan, landing 2: an unjoined end joins the rail it meets, even a joined one
 
+**Call made mid-build, 12-19 18:11 (orchestrator, to t7118b):** review findings: artifacts/trainworld/claude-reviews/t7118b-code-written.md (Opus, VERDICT: PASS, no findings). Run your full tests now (agent_cargo.py test --full, since the change moves routes), fix your own code if anything fails and carry on; stop and ask only before you change a test's expected result, loosen or skip a check, or change a rule. Then the gates, and report.
+
 Read-only planner, 12-19, against master at 44ce0832b (landing 1 is 0b335dedd; T-7176, T-7152, T-7175, T-7156 checked:
 none touches `meet_pairs`, `lay_joins` or the load heal). Her words: "yes lets please attach any loose ends that match up
 exactly. we can fold in R90 sure." (R90 folded in landing 1.) R9's wording, approved ("7118: sure"), stays as is.
