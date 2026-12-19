@@ -251,6 +251,28 @@ function clBold(s) {
 
 function clItem(it, nKids) {
   const id = it.id;
+  const when = new Date(it.at).toLocaleDateString([], { day: 'numeric', month: 'short' });
+  const folded = !!CL.folded[id];
+  const taskCell = it.group ? el('button', { class: `link fold cl-task cl-fold${folded ? '' : ' open'}`, type: 'button',
+    'aria-expanded': String(!folded), title: folded ? 'Expand group' : 'Collapse group',
+    onclick: () => { CL.folded[id] = !folded; renderChangelog(); } }, icon('chev'), `group (${nKids})`)
+    : it.task ? el('span', { class: 'cl-task' }, rich(it.task)) : el('span', { class: 'cl-task meta' }, 'no task');
+  const areaTitle = `${(CL_AREAS.find(([k]) => k === it.area) || [0, 'No area yet'])[1]}${it.fix ? ', bug fix' : ''}`;
+  const cls = `cl-item${it.release ? ' is-released' : ''}${it.highlight ? ' is-highlight' : ''}${it.hidden ? ' is-hidden' : ''}${it.fix ? ' is-fix' : ''}${it.group ? ' is-group' : ''}${it.child ? ' is-child' : ''}`;
+  if (it.release) {
+    return el('div', { class: cls, 'data-item': id },
+      el('div', { class: 'cl-row' },
+        el('span', { class: 'cl-grip off', 'aria-hidden': 'true' }),
+        el('span', { class: 'cl-area-cell' },
+          el('span', { class: 'icon-btn cl-area-btn cl-ro-icon', title: areaTitle }, clAreaIcon(it.area))),
+        taskCell,
+        el('span', { class: 'cl-wrap' }, el('div', { class: 'cl-view cl-ro' }, ...clBold(clShown(it)))),
+        el('span', { class: 'cl-by' }, `${it.release}, ${when}`),
+        el('span', { class: 'cl-state' }),
+        el('span', { class: 'icon-btn ghost' }),
+        it.highlight && !it.child ? el('span', { class: 'icon-btn star cl-ro-icon', 'aria-pressed': 'true', title: 'Highlight' }, icon('star')) : el('span', { class: 'icon-btn ghost' }),
+        el('span', { class: 'icon-btn ghost' })));
+  }
   const bv = el('div', { class: 'cl-view', 'aria-hidden': 'true' }, ...clBold(clDraft(it)));
   const area = el('textarea', {
     class: 'input cl-text', rows: 1, spellcheck: 'true', 'data-key': `cl:${id}`,
@@ -272,9 +294,6 @@ function clItem(it, nKids) {
   });
   area.value = clDraft(it);
   const mine = CL.conflict[id];
-  const when = new Date(it.at).toLocaleDateString([], { day: 'numeric', month: 'short' });
-  const folded = !!CL.folded[id];
-  const cls = `cl-item${it.highlight ? ' is-highlight' : ''}${it.hidden ? ' is-hidden' : ''}${it.fix ? ' is-fix' : ''}${it.group ? ' is-group' : ''}${it.child ? ' is-child' : ''}`;
   return el('div', { class: cls, 'data-item': id,
     ondragstart: (e) => {
       if (!e.currentTarget.draggable || e.target !== e.currentTarget) { e.preventDefault(); return; }
@@ -313,13 +332,10 @@ function clItem(it, nKids) {
         onpointerup: (e) => { e.currentTarget.closest('.cl-item').draggable = false; } }, icon('grip')),
       el('span', { class: 'cl-area-cell' },
         el('button', { class: 'icon-btn cl-area-btn', type: 'button', 'aria-expanded': String(CL.menu === id),
-          title: `${(CL_AREAS.find(([k]) => k === it.area) || [0, 'No area yet'])[1]}${it.fix ? ', bug fix' : ''}. Click to change`,
+          title: `${areaTitle}. Click to change`,
           onclick: (e) => { e.stopPropagation(); CL.menu = CL.menu === id ? null : id; renderChangelog(); } }, clAreaIcon(it.area)),
         CL.menu === id ? clMenu(it) : null),
-      it.group ? el('button', { class: `link fold cl-task cl-fold${folded ? '' : ' open'}`, type: 'button',
-        'aria-expanded': String(!folded), title: folded ? 'Expand group' : 'Collapse group',
-        onclick: () => { CL.folded[id] = !folded; renderChangelog(); } }, icon('chev'), `group (${nKids})`)
-        : it.task ? el('span', { class: 'cl-task' }, rich(it.task)) : el('span', { class: 'cl-task meta' }, 'no task'),
+      taskCell,
       el('span', { class: 'cl-wrap' }, area, bv),
       el('span', { class: 'cl-by' }, `added by ${it.by || 'an agent'}, ${when}`, it.edited ? ', edited' : it.reworded ? ', reworded by an agent' : ''),
       el('span', { class: 'cl-state' }, CL.status[id] || ''),
@@ -399,13 +415,14 @@ function drawChangelog() {
     return;
   }
   const q = query();
-  const { since, items } = CL.data;
-  const recent = since && !CL.all;
-  const sinceLabel = `Since ${since}`;
-  const allLabel = since && `All of ${since.split('.').slice(0, 2).join('.')}`;
-  const scope = recent ? items.filter((i) => i.isNew) : items;
-  const rows = recent ? clWithHeadings(items, scope) : items;
-  const matches = (i) => (i.text + ' ' + (i.reworded || '') + ' ' + (i.edited || '') + ' ' + (i.task || '')).toLowerCase().includes(q);
+  const { since, items, lineVersion, released = [] } = CL.data;
+  const hasAll = !!(since || released.length);
+  const recent = hasAll && !CL.all;
+  const sinceLabel = since ? `Since ${since}` : 'Next update';
+  const allLabel = hasAll && `All of ${lineVersion || since.split('.').slice(0, 2).join('.')}`;
+  const scope = recent ? (since ? items.filter((i) => i.isNew) : items) : [...items, ...released];
+  const rows = recent && since ? clWithHeadings(items, scope) : scope;
+  const matches = (i) => (i.text + ' ' + (i.reworded || '') + ' ' + (i.edited || '') + ' ' + (i.task || '') + ' ' + (i.release || '')).toLowerCase().includes(q);
   const all = q ? clWithHeadings(rows, rows.filter(matches)) : rows;
   const row = (it) => clItem(it, it.group ? rows.filter((c) => c.parent === it.id).length : 0);
   const hid = scope.filter((i) => i.hidden).length;
@@ -415,7 +432,7 @@ function drawChangelog() {
       el('h2', { class: 'section' }, recent ? sinceLabel : allLabel || 'Next update',
         el('span', { class: 'n' }, ` ${scope.length - hid} shown, ${hid} hidden`)),
       el('div', { class: 'cl-head-actions' },
-        since ? el('button', { class: 'btn plain', type: 'button', onclick: () => {
+        hasAll ? el('button', { class: 'btn plain', type: 'button', onclick: () => {
           CL.all = !CL.all;
           try { localStorage.setItem(CL_ALL_KEY, CL.all ? '1' : '0'); } catch (e) { /* not remembered */ }
           renderChangelog(null);

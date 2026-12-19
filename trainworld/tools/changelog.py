@@ -95,9 +95,75 @@ def write_file(data, path=NEXT):
     os.replace(tmp, path)
 
 
+def release_version(path):
+    return tuple(map(int, path.stem[1:].split(".")))
+
+
 def newest_release(directory):
     files = (p for p in Path(directory).glob("v*.json") if re.fullmatch(r"v\d+(?:\.\d+)+", p.stem))
-    return max(files, key=lambda p: tuple(map(int, p.stem[1:].split("."))), default=None)
+    return max(files, key=release_version, default=None)
+
+
+def line_releases(directory):
+    newest = newest_release(directory)
+    if not newest:
+        return None, []
+    prefix = release_version(newest)[:2]
+    files = [p for p in Path(directory).glob("v*.json")
+             if re.fullmatch(r"v\d+(?:\.\d+)+", p.stem) and release_version(p)[:2] == prefix]
+    files.sort(key=release_version, reverse=True)
+    return ".".join(map(str, prefix)), files
+
+
+def released_items(path, current_items):
+    """Published items in the newest release's major.minor line, newest release first, excluding items still in next.json.
+    An item that shipped (hidden=False) is taken from that release; an item hidden in every release appears once from the
+    newest release it appeared in. IDs are prefixed with the release stem so they stay distinct from next.json and any
+    reused ID across releases."""
+    line_ver, files = line_releases(Path(path).parent)
+    if not files:
+        return None, []
+    current_ids = {i["id"] for i in current_items}
+    loaded = [(f.stem, read(f)["items"]) for f in files]
+    shown_rows = []
+    shown_ids = set()
+    group_id = {}
+    for rel, rel_items in loaded:
+        for i in rel_items:
+            if not i.get("hidden"):
+                nid = f"{rel}:{i['id']}"
+                shown_rows.append((rel, nid, i))
+                shown_ids.add(i["id"])
+                if i.get("group"):
+                    group_id[i["id"]] = nid
+    hidden_rows = []
+    seen_hidden = set()
+    for rel, rel_items in loaded:
+        for i in rel_items:
+            iid = i["id"]
+            if i.get("hidden") and iid not in current_ids and iid not in shown_ids and iid not in seen_hidden:
+                nid = f"{rel}:{iid}"
+                hidden_rows.append((rel, nid, i))
+                seen_hidden.add(iid)
+                if i.get("group") and iid not in group_id:
+                    group_id[iid] = nid
+    kept_ids = {nid for _, nid, _ in shown_rows} | {nid for _, nid, _ in hidden_rows}
+    out = []
+    for rel, nid, i in shown_rows + hidden_rows:
+        copy = dict(i)
+        copy["id"] = nid
+        copy["release"] = rel
+        p = copy.get("parent")
+        if p:
+            same = f"{rel}:{p}"
+            if same in kept_ids:
+                copy["parent"] = same
+            elif p in group_id:
+                copy["parent"] = group_id[p]
+            else:
+                copy.pop("parent", None)
+        out.append(copy)
+    return line_ver, out
 
 
 def mark_changes(items, path):
@@ -115,6 +181,7 @@ def state(path=NEXT):
     """What the page reads: the file plus its version (mtime in microseconds, 0 with no file)."""
     d = read(path)
     d["since"] = mark_changes(d["items"], path)
+    d["lineVersion"], d["released"] = released_items(path, d["items"])
     try:
         d["version"] = os.stat(path).st_mtime_ns // 1000
     except OSError:

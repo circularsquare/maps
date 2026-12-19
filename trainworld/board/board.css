@@ -797,6 +797,7 @@ select.small {
 .cl-wrap { position: relative; display: block; min-width: 0; }
 .cl-view { position: absolute; inset: 0; padding: 4px 7px; border: 1px solid transparent; font-size: 13px; line-height: normal;
   white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; overflow: hidden; }
+.cl-view.cl-ro { position: static; pointer-events: auto; overflow: visible; }
 .cl-view b { font-weight: 700; }
 /* outranks the is-fix and is-hidden colours, or the box's own text shows under the overlay, doubled */
 .cl-item .cl-text.cl-text:not(:focus) { color: transparent; text-decoration: none; }
@@ -822,6 +823,9 @@ select.small {
   cursor: pointer;
 }
 .icon-btn:hover { border-color: var(--line); color: var(--text); }
+.icon-btn.cl-ro-icon { cursor: default; }
+.icon-btn.cl-ro-icon:hover { border-color: transparent; color: var(--muted); }
+.icon-btn.star.cl-ro-icon[aria-pressed="true"]:hover { color: var(--accent); }
 .icon-btn.ghost { visibility: hidden; cursor: default; }
 .icon-btn .ic { width: 16px; height: 16px; }
 .icon-btn.eye[aria-pressed="true"] { color: var(--accent); }
