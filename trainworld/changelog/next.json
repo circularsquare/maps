@@ -255,12 +255,12 @@
       "task": "T-5548",
       "by": "world data orch 0",
       "at": "2026-12-19T14:31:58Z",
-      "rev": 3,
+      "rev": 4,
       "area": "demand",
       "fix": false,
       "note": "missed in 0.5.0.4 (her 12-19: leave out, add later); most of these countries shipped no-cut in 0.5.0.4, India after; widen when the rest of the US (T-6814) and more countries ship",
-      "reworded": "commutes are no longer cut off at zone and state lines in China, India, Europe, the US, Pakistan, Korea, Mexico, the Philippines, Turkey, Ukraine, Thailand, Myanmar, Cambodia and Bolivia, so more people commute between neighbouring cities there",
-      "changed": "2026-12-19T20:21:11Z"
+      "reworded": "commutes are no longer cut off at zone and state lines in China, India, Europe, the US, Pakistan, Saudi Arabia, Korea, Mexico, the Philippines, Turkey, Ukraine, Thailand, Myanmar, Cambodia and Bolivia, so more people commute between neighbouring cities there",
+      "changed": "2026-12-19T22:40:34Z"
     },
     {
       "id": "c852",

@@ -33,10 +33,8 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    **Pakistan DONE 12-19 15:10** (t6993-pk; freeze 20261219-150940, approved 15:11 freeze 20261219-151126): trips
    2.47 -> 2.33, far 0.150 -> 0.122, between 4.20 -> 2.28, as its scratch. Its World Bank rural share was cached from
    the bulk CSV (the API 502s for PK). T-6993, T-6055, T-5571 closed; docs T-7178; pre-T6993 deleted. The world gate
-   broke 11:19 on a check fault (T-7154, fixed 13:00). **Saudi Arabia QUEUED 12-19 ~15:45** (t6994-sa,
-   scratch/t6994prep; SA 10 in borders.json aca7630cf; three held jobs dropped; waves atf,riy,dam / mei, then solve
-   riy-sa, about 2.5 h; scratch 2.82/0.187/1.41 -> 2.86/0.178/1.33, expect unheld; no farm share: vulnerable 1.7%;
-   runner b9b78j82g, log scratch/orchestrator/rq-run-sa.log). **Haiti QUEUED** after SA (t6997-ht,
+   broke 11:19 on a check fault (T-7154, fixed 13:00). **Saudi Arabia DONE 17:39** (t6994-sa, freeze 20261219-173800): trips 2.82 ->
+   2.86, far 0.187 -> 0.174, between 1.41 -> 1.34, unheld; T-6994 closed, docs folded into T-7178, pre-T6994 deleted. **Haiti QUEUED** after SA (t6997-ht,
    scratch/t6997prep; HT 5 and HT 0.5 in borders.json 5bf5d28ff; t3754 jobs dropped; ase relaxed, built, then solve
    cpe-ht, about 1 h; scratch 2.45/0.159/3.84 -> 2.22/0.126/1.88, expect held; T-3754's after-steps listed in the
    job note, mine to run). Brazil (T-6996): planned (5 waves by region, one solve, kit drafted in scratch/t6996prep),
