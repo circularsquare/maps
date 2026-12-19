@@ -1,5 +1,7 @@
 # T-7104 plan: a line keeps its width past an island platform
 
+**Call made mid-build, 12-19 07:40 (orchestrator, answering t7104's question 1):** Do the plan's sweep sheet (a change to how lines are drawn always gets the zoom sweep every 0.2 from 14 to 18, which overrides the one-screenshot budget) and its named tests. Save the sheet as artifacts/trainworld/T-7104/island-sweep.png or in your scratch folder if that is refused. Add your own changelog item in your tree with tools/changelog.py add; the landing merges it. Question: "Plan calls for one comparison sheet of 42 crops plus four named TS tests and a baseline strokeWidth run. Brief says one screenshot and no extra measuring, and lists changelog/next.json under t7102. I would do the plan sheet in scratch and named tests, and add the required independent changelog item in my own tree. OK or restrict to one shot and leave changelog to landing?"
+
 Written 12-19 against master 8e2fa25fd (T-6592 L2 landed: `WIDTH_CHANGES` in strokeWidth.ts and its loop in
 strokeWidth.test.ts; T-7087 2f91a602e and T-7025 3cf521f8d in the same shaders). Read only; nothing run. Paths under
 `trainworld/app/src/map/` unless they say otherwise.
