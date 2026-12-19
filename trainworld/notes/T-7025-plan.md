@@ -1,5 +1,7 @@
 # T-7025 plan: a double's crossovers and splits stay inside its outline
 
+**Mid-build call (orchestrator 19, 12-18 20:40), from the Code written review (artifacts/trainworld/claude-reviews/tdraw-code-written.md finding 3):** send `off` only on 2-track pieces, plus the end ramps from lead-moved ends. A single track is in no pair, so it has no pair outline to stay inside and is never pulled. This replaces the plan's "1-2 track pieces".
+
 Call, 12-18 18:10 (orchestrator 17, for T-7027, T-7028 and T-7025): her words "lets try to keep this drawing code simpel and
 reuse things where possible". Each builder reuses the existing width chain, spread helper and band block rather than adding
 a parallel path, and its report says what it reused and what it added.
