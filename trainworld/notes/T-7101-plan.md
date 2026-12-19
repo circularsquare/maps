@@ -1,5 +1,7 @@
 # T-7101 plan: the stop-order check searches each station heading once
 
+**Call made mid-build, 12-19 06:17 (orchestrator, to t7101):** Heads-up from the orchestrator: t6972 (T-6972) also changes order_table.rs quickest_runs (its current_best) and lands first, within the hour. Your plan edits only HopTable: keep quickest_runs unchanged if you can; if you must touch it, keep it small. When t6972 has landed I'll tell you to run node trainworld/checks/agent-tree.mjs rebase t7101 before you report.
+
 Written 12-19 against master 5b58fdd81. Paths are under `trainworld/sim/src/track/wasm/` unless they start with
 `trainworld/`. Read only: nothing here was run. Figures: notes/T-6972.md, notes/T-6934.md (native `agent` profile,
 `Bound::On`, her Seoul save `artifacts/trainworld/scratch/discord-seoul/fetched/trainsworld-seoul-day-113.save`).
