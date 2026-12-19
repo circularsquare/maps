@@ -4,8 +4,9 @@
 //!
 //! How far a train moves (notes/T-4511.md "How far it moves"), worked out on the slot's own timetable:
 //! 1. its train makes its next departure, standing at the far end no less than `TURN_MIN_S` (and the train that runs it
-//!    stood at the first stop that long before): a line set by train counts stands exactly its turnaround, so about 2
-//!    minutes either way; a Headway or paced line adds its spare time;
+//!    stood at the first stop that long before); a train going into or out of service has no stand to keep: a line set
+//!    by train counts stands exactly its turnaround, so about 2 minutes either way; a Headway or paced line adds its
+//!    spare time;
 //! 2. it keeps clear of its own line's trains before and after it, by the longest time one of its trains holds a place it
 //!    uses that way (`User::occ`) and at least a minute;
 //! 3. its line runs a timetable: a running rail or tram line, not a circle.
@@ -51,6 +52,8 @@ pub enum Why {
 pub struct Range {
     /// where its pattern draws it on that day, unmoved
     pub base: f64,
+    /// the picked departure's headway, seconds
+    pub hw: f64,
     /// the seconds the player has moved it (not the game's gap moves)
     pub now: f64,
     pub lo: f64,
@@ -93,7 +96,8 @@ impl TrackWorld {
             _ => return Err(none(Why::NoTimetable)),
         };
         let (dur, hcap) = self.svc.reach(net, l);
-        let trips = self.svc.line_trips(net, l, dep - dur - hcap - 120.0, dep + 2.0 * hcap + MAX_MOVE_S + 120.0);
+        let (earlier, later) = self.svc.move_reach(l, self.svc.eras_of(l), false);
+        let trips = self.svc.line_trips(net, l, dep - dur - hcap - earlier - 120.0, dep + 2.0 * hcap + later + 120.0);
         let Some(me) = trips.iter().find(|t| t.run == run && (t.dep - dep).abs() < 0.5) else { return Err(none(Why::NoTrain)) };
         let base = me.draw - me.moved as f64;
         // the game's own moves (the gap's, auto-space's) are not the player's: a step starts from the player's
@@ -129,13 +133,25 @@ impl TrackWorld {
         // rule 2: clear of its own line's trains before and after it, as they run
         let gap = self.line_occ(line, run).max(MIN_APART_S);
         let same = |t: &&super::service::Trip| t.run == run;
-        if let Some(p) = trips.iter().filter(same).filter(|t| t.dep < me.dep).max_by(|a, b| a.dep.total_cmp(&b.dep)) {
+        let mut prev_same = trips.iter().filter(same).filter(|t| t.dep < me.dep).max_by(|a, b| a.dep.total_cmp(&b.dep)).copied();
+        let mut next_same = trips.iter().filter(same).filter(|t| t.dep > me.dep).min_by(|a, b| a.dep.total_cmp(&b.dep)).copied();
+        if prev_same.is_none() || next_same.is_none() {
+            let span = MAX_MOVE_S + dur + hcap + earlier.max(later) + 120.0;
+            let wide = self.svc.line_trips(net, l, dep - span, dep + span);
+            if prev_same.is_none() {
+                prev_same = wide.iter().filter(same).filter(|t| t.dep < me.dep).max_by(|a, b| a.dep.total_cmp(&b.dep)).copied();
+            }
+            if next_same.is_none() {
+                next_same = wide.iter().filter(same).filter(|t| t.dep > me.dep).min_by(|a, b| a.dep.total_cmp(&b.dep)).copied();
+            }
+        }
+        if let Some(p) = prev_same {
             let room = p.draw + gap - base;
             if room > lo {
                 (lo, lo_why) = (room, Why::Close { line, at: p.draw });
             }
         }
-        if let Some(n) = trips.iter().filter(same).filter(|t| t.dep > me.dep).min_by(|a, b| a.dep.total_cmp(&b.dep)) {
+        if let Some(n) = next_same {
             let room = n.draw - gap - base;
             if room < hi {
                 (hi, hi_why) = (room, Why::Close { line, at: n.draw });
@@ -149,7 +165,7 @@ impl TrackWorld {
         if hi < cur {
             (hi, hi_why) = (cur, hi_why);
         }
-        Ok(Range { base, now: cur, lo, hi, lo_why, hi_why, raw_lo, raw_hi })
+        Ok(Range { base, hw: me.hw, now: cur, lo, hi, lo_why, hi_why, raw_lo, raw_hi })
     }
 
     /// The trains that move with the one of line `line` leaving at `dep` (T-4548): those `retime` timed directly with it, as
@@ -171,7 +187,8 @@ impl TrackWorld {
             let ofs = pl.shift + pl.lead;
             // the partner's departure nearest this one's, on the same day
             let g = dep + (k - ofs - dep + 0.5 * DAY).rem_euclid(DAY) - 0.5 * DAY;
-            let trips = self.svc.line_trips(net, p.line as usize, g - 7200.0, g + 7200.0);
+            let (pe, pl_later) = self.svc.move_reach(p.line as usize, self.svc.eras_of(p.line as usize), false);
+            let trips = self.svc.line_trips(net, p.line as usize, g - 7200.0 - pe, g + 7200.0 + pl_later);
             let Some(t) = trips.iter().filter(|t| t.run == p.run && moves::apart(moves::key_of(t.dep, ofs), k) < 0.5 * t.hw).min_by(|a, b| moves::apart(moves::key_of(a.dep, ofs), k).total_cmp(&moves::apart(moves::key_of(b.dep, ofs), k))) else { continue };
             if let Ok(r) = self.move_range(p.line, p.run, t.dep) {
                 out.push((p.line, p.run, t.dep, r));
@@ -271,7 +288,7 @@ impl TrackWorld {
             let total = if i == 0 { to } else { rg.now + delta };
             let total = if total.abs() < MIN_STEP_S { 0.0 } else { total };
             // the headway of that departure: the moves of its run within half of it are its own
-            let hw = self.svc.line_trips(&self.net, l as usize, dep - 1.0, dep + 1.0).iter().find(|t| t.run == run && (t.dep - dep).abs() < 0.5).map_or(0.0, |t| t.hw);
+            let hw = rg.hw;
             let Some(lat) = self.svc.lattice(&self.net, l as usize) else {
                 if i == 0 {
                     return Err(none(Why::NoTimetable));

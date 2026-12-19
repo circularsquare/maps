@@ -393,4 +393,78 @@ fn an_express_passing_two_locals_moves_only_with_the_one_moved() {
     assert!(!theirs.is_empty() && theirs.iter().all(|m| m.kind == MoveKind::With && (m.secs - ours[0].secs).abs() < 1e-3), "{theirs:?}");
 }
 
+/// A train on a sparse line (1 train every 4 h, leaving service between trips) moves hours either way until it meets
+/// its own line's neighbour, is found in its new hour by `line_trips` and `trips`, ends at its moved end when moved
+/// earlier, and undoes to the bit.
+#[test]
+fn a_train_with_hours_of_slack_moves_hours() {
+    let (mut w, h, c) = corridor(3);
+    w.apply(Op::Line { id: c as u32, data: None }).unwrap();
+    set_headway(&mut w, h as u32, [0.25, 0.25, 0.25]);
+    let v: Vec<Trip> = trips(&w, h, 2.0 * DAY + 4.0 * 3600.0, 2.0 * DAY + 20.0 * 3600.0).into_iter().filter(|t| t.run == 0).collect();
+    assert!(v.len() >= 3, "{} departures", v.len());
+    let t = v[v.len() / 2];
+    assert!(t.next.is_none(), "sparse line's trains leave service between trips: {t:?}");
+    let r = w.move_range(h as u32, t.run, t.dep).unwrap();
+    assert!(r.hi > 3600.0 && r.lo < -3600.0, "{r:?}");
+    assert!(matches!(r.hi_why, Why::Close { .. }) && matches!(r.lo_why, Why::Close { .. }), "{r:?}");
+
+    let (base, shape0) = (dump(&w, h), shape(&w, h));
+    let mut steps = 0;
+    let (up, why) = walk(&mut w, h as u32, &t, 600.0, &mut steps);
+    assert!((up - r.hi).abs() < 1e-3 && matches!(why, Why::Close { .. }), "{up} {why:?}");
+    assert_eq!(shape(&w, h), shape0);
+    let from_line = trips(&w, h, t.dep + 2.0 * 3600.0, t.dep + r.hi + 3600.0)
+        .into_iter()
+        .find(|x| x.run == t.run && x.dep == t.dep)
+        .expect("moved trip found in window starting 2 h after unmoved dep");
+    let from_trips = w.svc.trips(&w.net, from_line.draw - 60.0, from_line.draw + 3600.0)
+        .into_iter()
+        .find(|x| x.line == h as u32 && x.run == t.run && x.dep == t.dep)
+        .expect("moved trip found by svc.trips over its new hour");
+    assert_eq!(from_line, from_trips);
+    assert!((from_line.draw - (t.draw + up)).abs() < 1e-3, "{from_line:?}");
+
+    let (down, why) = walk(&mut w, h as u32, &t, -600.0, &mut steps);
+    assert!((down - r.lo).abs() < 1e-3 && matches!(why, Why::Close { .. }), "{down} {why:?}");
+    assert_eq!(shape(&w, h), shape0);
+    let early = trips(&w, h, t.dep + down - 60.0, t.dep + down + 3600.0)
+        .into_iter()
+        .find(|x| x.run == t.run && x.dep == t.dep)
+        .expect("earlier-moved trip found in its new window");
+    assert!(early.next.is_none(), "{early:?}");
+    assert!((early.end - (early.ready + early.moved as f64)).abs() < 1e-3, "ends at moved end: {early:?}");
+    assert!(
+        w.svc.trips(&w.net, early.end + 60.0, t.ready).iter().all(|x| !(x.line == h as u32 && x.run == t.run && x.dep == t.dep)),
+        "not drawn parked at far end after moved end"
+    );
+
+    for _ in 0..steps {
+        w.undo().unwrap().unwrap();
+    }
+    assert_eq!(dump(&w, h), base);
+    assert!(w.svc.moves_of(h).is_empty());
+}
+
+/// A headway line whose trains hand over and wait ~10 min at each end moves as far as each end's stand minus 60 s.
+#[test]
+fn a_train_moves_as_far_as_it_stands() {
+    let (mut w, h, _) = corridor(3);
+    let rt = w.svc.lines[h].round_trip[HIGH];
+    let tph = (3600.0 / (rt + 1200.0)) as f32;
+    set_headway(&mut w, h as u32, [tph, tph, tph]);
+    let v: Vec<Trip> = trips(&w, h, 2.0 * DAY + 7.0 * 3600.0, 2.0 * DAY + 13.0 * 3600.0).into_iter().filter(|t| t.run == 0).collect();
+    assert!(v.len() >= 3, "{} departures", v.len());
+    let t = v[v.len() / 2];
+    let next = t.next.expect("train hands over at far end");
+    let prev = trips(&w, h, t.draw - 4000.0, t.draw).into_iter().find(|x| x.next == Some(t.draw)).expect("train handed over from prior trip");
+    let ls = &w.svc.lines[h];
+    let far_stand = next - (t.draw + ls.prof_of(t.run as usize, t.level as usize, 0).duration);
+    let first_stand = t.draw - (prev.draw + ls.prof_of(prev.run as usize, prev.level as usize, 0).duration);
+    let r = w.move_range(h as u32, t.run, t.dep).unwrap();
+    assert!(r.hi > 120.0 && -r.lo > 120.0, "{r:?}");
+    assert!((r.hi - (far_stand - 60.0)).abs() < 1.0 && matches!(r.hi_why, Why::Leaves { .. }), "{r:?} far_stand={far_stand}");
+    assert!((r.lo + (first_stand - 60.0)).abs() < 1.0 && matches!(r.lo_why, Why::Arrives { .. }), "{r:?} first_stand={first_stand}");
+}
+
 

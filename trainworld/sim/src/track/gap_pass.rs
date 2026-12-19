@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use super::moves::{self, Move, Pair, Train, MAX_MOVE_S};
+use super::moves::{self, Move, Pair, Train};
 use super::net::{LoopKind, ALIGHT_ONLY};
 use super::params::{first_day_of_row, row_of_day, DAY_ROWS, SLOTS, WEEKDAYS, WEEKEND};
 use super::service::{Lattice, Service};
@@ -33,6 +33,8 @@ const KEEP: usize = 2;
 pub const MIN_GAP_S: f64 = 90.0;
 /// Fewest seconds between two trains of one line leaving one way (as `move_train::MIN_APART_S`).
 const MIN_OWN_S: f64 = 60.0;
+/// Furthest the game's own shifts (`Gap`, `Auto`) move a train either way.
+const SHIFT_MAX_S: f64 = 1800.0;
 const DAY: f64 = 86400.0;
 /// A shift under this is none.
 const MIN_SHIFT_S: f64 = 0.5;
@@ -151,7 +153,7 @@ impl Seen {
             return Seen::default();
         }
         // a shift and the gap either side reach this far past the departures as they stand
-        let pad = 2.0 * MAX_MOVE_S + 2.0 * MIN_GAP_S + SEEN_S;
+        let pad = 2.0 * SHIFT_MAX_S + 2.0 * MIN_GAP_S + SEEN_S;
         let n = ((hi - lo + 2.0 * pad) / SEEN_S) as usize + 1;
         Seen { on: true, step: 1, base: lo - pad, hop: vec![vec![0; n]; hops.len()], moved: vec![0; trains], failed: vec![0; trains] }
     }
@@ -183,10 +185,10 @@ impl Model {
     /// The seconds the trains of `g` may be shifted to either way (they share one shift), counting their neighbours as they
     /// are now; None where none can.
     fn range(&self, g: &[u32]) -> Option<(f64, f64)> {
-        let (mut lo, mut hi) = (-MAX_MOVE_S, MAX_MOVE_S);
+        let (mut lo, mut hi) = (-SHIFT_MAX_S, SHIFT_MAX_S);
         for &t in g {
             let tr = &self.trs[t as usize];
-            let (mut l, mut h) = (-MAX_MOVE_S, MAX_MOVE_S);
+            let (mut l, mut h) = (-SHIFT_MAX_S, SHIFT_MAX_S);
             if let Some(n) = tr.next {
                 h = h.min(self.trs[n as usize].s + tr.room);
             }
@@ -229,7 +231,7 @@ impl Model {
                 }
             }
             // a wider window would search the same range again
-            if reach >= MAX_MOVE_S || (lo <= full_lo && hi >= full_hi) {
+            if reach >= SHIFT_MAX_S || (lo <= full_lo && hi >= full_hi) {
                 return None;
             }
             reach *= 4.0;
@@ -674,7 +676,8 @@ impl TrackWorld {
             // the day's trains are those whose pattern leaves in it, not where they are drawn (a moved train would leave or enter
             // the day with its move); trains of the days either side stay as the neighbours that bound a move
             let (dur, hcap) = svc.reach_over(net, l, &[]);
-            let pad = dur + hcap + MAX_MOVE_S + 120.0;
+            let (earlier, later) = svc.move_reach(l, &[], true);
+            let pad = dur + hcap + earlier.max(later) + 120.0;
             let trips: Vec<_> = svc
                 .line_trips_plain(net, l, day - pad, day + DAY + pad)
                 .into_iter()

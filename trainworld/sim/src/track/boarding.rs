@@ -1100,7 +1100,7 @@ impl Boarding {
     fn trip_loads(&self, t: &Trip, day: usize, r1_cover: Option<&[std::ops::Range<usize>]>, loads: &mut Vec<f32>) -> f32 {
         let Some(Some(acc)) = self.accounts[day].get(t.line as usize) else { return -1.0 };
         let ra = &acc.runs[t.run as usize];
-        let Some(i) = ra.find(t.dep + acc.shift) else { return -1.0 };
+        let Some(i) = ra.find(t.draw + acc.shift) else { return -1.0 };
         let s0 = acc.runs[0].n.saturating_sub(1);
         let at = loads.len();
         loads.resize(at + s0, 0.0);
@@ -1711,18 +1711,21 @@ pub fn simulate_with(net: &Network, svc: &Service, l: usize, r: usize, lr: &Line
     let cap = ls.crush();
     let t0 = svc.account_start(l, eras, START_HOUR);
     let from = if warm { t0 - DAY } else { t0 };
+    let (earlier, later) = svc.move_reach(l, eras, false);
     let mut trips: Vec<Trip> = vec![];
-    svc.run_deps_over(net, l, r, from, t0 + DAY, row, eras, &mut trips);
+    svc.run_deps_over(net, l, r, from - later, t0 + DAY + earlier, row, eras, &mut trips);
     // T-680: a change from a pattern with no trains is when the line's trains started; nobody
     // waited for them before it
     let open = eras.iter().rev().find(|e| e.lat.tph.iter().all(|&t| t <= 0.0)).map(|e| e.until).filter(|&u| u > t0);
     let open = open.map_or(f64::NEG_INFINITY, |u| u + ls.shift);
     // T-309: from here on, times are the line's local time (its periods, hours and days)
     let t0 = t0 + ls.shift;
+    let from = from + ls.shift;
     for t in &mut trips {
-        t.dep += ls.shift;
+        t.draw += ls.shift;
     }
-    trips.sort_by(|a, b| a.dep.total_cmp(&b.dep));
+    trips.retain(|t| t.draw >= from && t.draw < t0 + DAY);
+    trips.sort_by(|a, b| a.draw.total_cmp(&b.draw));
     let m = trips.len();
     // T-3346 stage 2: each trip's own timetable
     let stop_dep = |t: &Trip| &ls.prof_of(r, t.level as usize, t.var).dep;
@@ -1741,23 +1744,23 @@ pub fn simulate_with(net: &Network, svc: &Service, l: usize, r: usize, lr: &Line
     let alpha = alight_shares(lr, r, fed, rides_on);
     let seg_m = seg_m(&ls.runs[r].stop_s, n);
     let ride_km = ride_km(&alpha, &seg_m, n);
-    let time = |i: usize, k: usize| trips[i].dep + stop_dep(&trips[i]).get(k).copied().unwrap_or(0.0);
+    let time = |i: usize, k: usize| trips[i].draw + stop_dep(&trips[i]).get(k).copied().unwrap_or(0.0);
     // the last day's trips are the account, by time of day
-    let kept = |i: usize| trips[i].dep >= t0;
+    let kept = |i: usize| trips[i].draw >= t0;
     let mut keep: Vec<usize> = (0..m).filter(|&i| kept(i)).collect();
-    keep.sort_by(|&a, &b| trips[a].dep.rem_euclid(DAY).total_cmp(&trips[b].dep.rem_euclid(DAY)));
+    keep.sort_by(|&a, &b| trips[a].draw.rem_euclid(DAY).total_cmp(&trips[b].draw.rem_euclid(DAY)));
     let mut slot = vec![u32::MAX; m];
     for (j, &i) in keep.iter().enumerate() {
         slot[i] = j as u32;
     }
     let mk = keep.len();
     let mut trains = RunTrains {
-        deps: keep.iter().map(|&i| trips[i].dep.rem_euclid(DAY)).collect(),
+        deps: keep.iter().map(|&i| trips[i].draw.rem_euclid(DAY)).collect(),
         levels: keep.iter().map(|&i| trips[i].level).collect(),
         vars: keep.iter().map(|&i| trips[i].var).collect(),
         stop_dep: (0..SLOTS * PROFILE_VARS).map(|x| { let (lev, v) = (x / PROFILE_VARS, x % PROFILE_VARS); if v == 0 || v <= ls.runs[r].vars[lev].len() { ls.prof_of(r, lev, v as u8).dep.clone() } else { vec![] } }).collect(),
         order: TripOrder::zeros(mk * n, mk),
-        dep0: keep.iter().map(|&i| trips[i].dep).collect(),
+        dep0: keep.iter().map(|&i| trips[i].draw).collect(),
     };
     let mut acc = RunAccount {
         n,

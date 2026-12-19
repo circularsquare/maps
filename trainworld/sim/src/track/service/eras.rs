@@ -328,7 +328,8 @@ impl Service {
                 continue;
             }
             let (dur, hcap) = if l < self.lines.len() { self.reach(net, l) } else { (0.0, 0.0) };
-            let keep = now - 3600.0 - dur - 2.0 * hcap - 60.0;
+            let (_, later) = self.move_reach(l, self.eras_of(l), false);
+            let keep = now - 3600.0 - dur - 2.0 * hcap - 60.0 - later;
             if let Some(v) = self.eras.get_mut(l) {
                 v.retain(|e| e.until > keep && e.until <= now + ERA_AHEAD_S);
             }

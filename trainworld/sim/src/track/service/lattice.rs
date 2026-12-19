@@ -338,7 +338,7 @@ pub(crate) fn move_dep(lat: &Lattice, m: &Move, day: i64, buf: &mut Vec<Dep>) ->
     let ofs = lat.shift + lat.lead;
     let g = day as f64 * DAY_S + m.at - ofs;
     buf.clear();
-    // (a headway is at most two hours)
+    // (half a headway is at most two hours)
     lattice_deps(&lat, m.run as usize, g - 7200.0, g + 7200.0, buf);
     buf.iter()
         .filter_map(|d| {
@@ -355,8 +355,9 @@ pub(crate) fn lattice_deps_moved(lat: &Lattice, mv: &[Move], r: usize, a: f64, b
     if mv.is_empty() || lat.daily.is_some() {
         return lattice_deps(lat, r, a, b, out);
     }
+    let (earlier, later) = moves::reach(mv);
     let start = out.len();
-    lattice_deps(lat, r, a - moves::MAX_MOVE_S, b + moves::MAX_MOVE_S, out);
+    lattice_deps(lat, r, a - later, b + earlier, out);
     keep_moved(mv, r, 0.0, lat.shift + lat.lead, a, b, start, out, |g| lat.row_at(g));
 }
 
@@ -365,8 +366,9 @@ pub(crate) fn lattice_deps_local_moved(lat: &Lattice, mv: &[Move], r: usize, a: 
     if mv.is_empty() || lat.daily.is_some() {
         return lattice_deps_local(lat, r, a, b, out);
     }
+    let (earlier, later) = moves::reach(mv);
     let start = out.len();
-    lattice_deps_local(lat, r, a - moves::MAX_MOVE_S, b + moves::MAX_MOVE_S, out);
+    lattice_deps_local(lat, r, a - later, b + earlier, out);
     keep_moved(mv, r, lat.shift, lat.shift + lat.lead, a, b, start, out, |g| lat.row_at(g));
 }
 

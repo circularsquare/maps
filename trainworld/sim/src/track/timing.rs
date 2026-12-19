@@ -26,7 +26,7 @@ use super::overtake::{self, Pass, PASS_CLEAR_S};
 use super::params::*;
 use super::profile::{self, Hold, Profile};
 use super::moves::{self, Move, Moves, Pair, Train};
-use super::service::{TimingKey, hold_plan, lattice_deps_local, lattice_deps_local_moved, lattice_deps_moved, profile_with_plan, Cal, Dep, Lattice, Run, Service, Variant, HANDOVER_TOL_S, NO_PLACE};
+use super::service::{TimingKey, hold_plan, lattice_deps_local, lattice_deps_local_moved, lattice_deps_moved, profile_with_plan, Cal, Dep, Lattice, Run, Service, Variant, HANDOVER_MAX_S, HANDOVER_TOL_S, NO_PLACE};
 
 /// Variants per run and slot, besides the slot's own timetable.
 pub const MAX_VARS: usize = 16;
@@ -813,10 +813,11 @@ fn train_lost(net: &Network, svc: &Service, lat: &Lattice, mv: &[Move], l: usize
         return none;
     }
     let (a, b) = (DAY_REF as f64 * DAY - 3.0 * 3600.0, (DAY_REF + 1) as f64 * DAY);
+    let (earlier, later) = moves::reach(mv);
     // (unmoved local time, move) of a run's departures, as `day_deps` keeps them
     let moves_of = |r: usize| {
         let mut buf: Vec<Dep> = vec![];
-        lattice_deps_local(lat, r, a - moves::MAX_MOVE_S, b + moves::MAX_MOVE_S, &mut buf);
+        lattice_deps_local(lat, r, a - later, b + earlier, &mut buf);
         let mut seen: Vec<std::collections::HashSet<u32>> = vec![Default::default(); SLOTS];
         let mut out = vec![vec![]; SLOTS];
         for (d, l, hw, place) in buf {
@@ -825,30 +826,33 @@ fn train_lost(net: &Network, svc: &Service, lat: &Lattice, mv: &[Move], l: usize
             if lev >= SLOTS || place == NO_PLACE || !(d + m >= a && d + m < b) || !seen[lev].insert(place) {
                 continue;
             }
-            out[lev].push((d - lat.shift, m));
+            out[lev].push((d - lat.shift, m, hw));
         }
         out
     };
     let (mine, other) = (moves_of(r), moves_of(1 - r));
-    let mut next: Vec<(f64, f64)> = other.into_iter().flatten().collect();
+    let mut next: Vec<(f64, f64, f64)> = other.into_iter().flatten().collect();
     next.sort_by(|x, y| x.0.total_cmp(&y.0));
     if next.is_empty() {
         return none;
     }
-    let run = &ls.runs[r];
     mine.iter()
         .enumerate()
         .map(|(lev, v)| {
             if v.is_empty() {
                 return vec![];
             }
-            let ready = run.prof[lev].duration + slot_stand(net, svc, l, r, lev) + ls.end_wait[lev][r];
+            let ready = ls.trip_len(net, l as u32, r, lev);
             v.iter()
-                .map(|&(d, m)| {
-                    let t = d + ready;
-                    let i = next.partition_point(|x| x.0 < t).min(next.len() - 1);
-                    let j = if i > 0 && (t - next[i - 1].0).abs() < (next[i].0 - t).abs() { i - 1 } else { i };
-                    m.max(0.0) + (-next[j].1).max(0.0)
+                .map(|&(d, m, _)| {
+                    let r0 = d + ready;
+                    let i = next.partition_point(|x| x.0 < r0 - HANDOVER_TOL_S);
+                    match next.get(i) {
+                        Some(&(nd, nm, nhw)) if nd - r0 <= HANDOVER_MAX_S.min(nhw.max(1.0)) + HANDOVER_TOL_S => {
+                            m.max(0.0) + (-nm).max(0.0)
+                        }
+                        _ => 0.0,
+                    }
                 })
                 .collect()
         })

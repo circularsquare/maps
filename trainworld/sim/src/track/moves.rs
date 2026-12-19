@@ -76,8 +76,22 @@ pub type Moves = Arc<[Move]>;
 
 const DAY: f64 = 86400.0;
 
-/// No train moves further than this: the window a lookup widens by to find a departure moved into it.
-pub const MAX_MOVE_S: f64 = 1800.0;
+/// Half a day: a move shifts a time of day, so a train never moves further than this.
+pub const MAX_MOVE_S: f64 = 43200.0;
+
+/// Largest shift earlier and later (seconds, >= 0) among `moves`, each at most `MAX_MOVE_S`.
+pub fn reach(moves: &[Move]) -> (f64, f64) {
+    let (mut earlier, mut later) = (0.0f64, 0.0f64);
+    for m in moves {
+        let s = (m.secs as f64).clamp(-MAX_MOVE_S, MAX_MOVE_S);
+        if s < 0.0 {
+            earlier = earlier.max(-s);
+        } else {
+            later = later.max(s);
+        }
+    }
+    (earlier, later)
+}
 
 /// A list of moves, sorted.
 pub fn sorted(mut v: Vec<Move>) -> Moves {

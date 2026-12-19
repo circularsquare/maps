@@ -387,7 +387,7 @@ mod tests {
         let dem = api.line_demand_tph(l);
         assert!(dem[0] > 0.0 && dem[2] > 0.0, "morning and afternoon have service: {dem:?}");
         assert_eq!((dem[1], dem[3], dem[4]), (0.0, 0.0, 0.0), "other periods have 0: {dem:?}");
-        // Nudge the 08:00 train freely by +2 hours (way beyond simple mode's MAX_MOVE_S)
+        // Nudge the 08:00 train freely by +2 hours (an exact line keeps no stand)
         assert_eq!(api.move_daily_train(l, 0, t0, t0 + 7200, false), 0);
         let after = api.line_daily_deps(l, false);
         assert_eq!(after[4] as u32, 10 * 3600);

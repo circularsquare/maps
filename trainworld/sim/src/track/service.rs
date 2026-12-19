@@ -852,6 +852,22 @@ impl Service {
         self.moves.get(l).cloned().unwrap_or_default()
     }
 
+    /// Largest shift earlier and later (seconds, >= 0) among the moves a reader of line `l` applies:
+    /// when `plain`, the player's moves alone (as `run_deps_with` applies them); otherwise `moves_of(l)` and `eras`.
+    pub(crate) fn move_reach(&self, l: usize, eras: &[Era], plain: bool) -> (f64, f64) {
+        if plain {
+            let own = moves::player(&self.moves_of(l));
+            return moves::reach(&own);
+        }
+        let (mut earlier, mut later) = moves::reach(&self.moves_of(l));
+        for e in eras {
+            let (e0, l0) = moves::reach(&e.moves);
+            earlier = earlier.max(e0);
+            later = later.max(l0);
+        }
+        (earlier, later)
+    }
+
     /// T-4547: the moves line `l` runs, whatever the network stores (`TrackWorld::clamp_moves`), noting the line as changed so
     /// what reads its departures does so again.
     pub fn set_eff(&mut self, l: usize, v: Vec<Move>) {
@@ -1190,6 +1206,14 @@ impl Service {
                 *count += 1;
             }
         }
+        // a moved trip whose train takes no next departure ends at its moved end (not floored at its unmoved `ready`),
+        // still floored by an era wait (`f > t.ready`) when one holds it across an edit
+        for (t, &f) in trips.iter_mut().zip(&from) {
+            if t.next.is_none() && t.moved != 0.0 {
+                let end = t.ready + t.moved as f64;
+                t.end = if f > t.ready { end.max(f) } else { end };
+            }
+        }
         let mut removed = dropped.into_iter();
         trips.retain(|_| !removed.next().unwrap());
     }
@@ -1251,9 +1275,10 @@ impl Service {
         // far enough back that every train drawn in the window is handed over as it would be
         // from any other window
         let (dur, hcap) = self.reach_over(net, l, eras);
+        let (earlier, later) = self.move_reach(l, eras, plain);
         let caps = self.fleet_caps(net, l);
         let extra = caps.as_ref().map_or(0.0, |_| self.fleet_lookback(net, l));
-        let (a, b) = (t0 - dur - 2.0 * hcap - 60.0 - extra, t1 + dur + hcap + HANDOVER_TOL_S + 1.0);
+        let (a, b) = (t0 - dur - 2.0 * hcap - 60.0 - extra - later, t1 + dur + hcap + HANDOVER_TOL_S + 1.0 + earlier);
         buf.clear();
         for r in 0..2 {
             self.run_deps_with(net, l, r, a, b, None, plain, eras, buf);
