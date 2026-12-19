@@ -1297,7 +1297,7 @@ impl TrackApi {
         let res = match (outcome, offer_opt) {
             (PlacerOutcome::Offer, Some(mut offer)) => {
                 offer.pre_ops = pre_ops.clone();
-                self.crossover_offer = Some(offer);
+                self.set_offer(offer);
                 let code = self
                     .finish_placer(id, PlacerOutcome::Offer)
                     .unwrap_or_else(|| self.refuse(Issue::LinePath { line: id }));

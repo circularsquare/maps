@@ -13,7 +13,7 @@ fn t6392_a_stop_in_neither_run_fails_the_line_check() {
     assert!(matches!(net.check_line(s.line), Err(crate::track::net::Issue::StopsOffPath { line }) if line == s.line));
 }
 
-fn has_offer(t: &TrackApi) -> bool {
+fn has_offer(t: &mut TrackApi) -> bool {
     !t.crossover_offer_info().is_empty()
 }
 
@@ -69,10 +69,10 @@ fn t5416_can_equals_click_and_dry_is_clean() {
         for c in rows.chunks_exact(7) {
             let (s, side, on, place) = (c[0] as u32, c[1] as u8, c[3] == 1.0, c[4] as u32);
             let issues_before = t.issue_text();
-            let offer_before = has_offer(&t);
+            let offer_before = has_offer(&mut t);
             let reach = if on { PlatReach::Ok } else { t.can_platform_stop(l, s, side, place) };
             assert_eq!(t.issue_text(), issues_before, "dry run must not touch issues");
-            assert_eq!(has_offer(&t), offer_before, "dry run must not touch crossover_offer");
+            assert_eq!(has_offer(&mut t), offer_before, "dry run must not touch crossover_offer");
 
             // Replay on a fresh clone to verify `can_platform_stop == Ok` <=> click succeeds or opens an offer.
             let snap = t.save();
@@ -80,12 +80,12 @@ fn t5416_can_equals_click_and_dry_is_clean() {
             assert!(probe.load(&snap));
             probe.set_cash(1e9);
             let code = probe.platform_stop(l, s, side as u32, place);
-            let accepted = code == 0 || has_offer(&probe);
+            let accepted = code == 0 || has_offer(&mut probe);
             assert_eq!(
                 reach == PlatReach::Ok,
                 accepted,
                 "tracks={tracks} exact={exact} break={break_first} s={s} side={side} place={place} on={on}: reach={reach:?} code={code} offer={}",
-                has_offer(&probe)
+                has_offer(&mut probe)
             );
         }
     }
@@ -593,7 +593,7 @@ fn t6029_one_way_keeps_picked_platform() {
 
     // Circle pick pins run 0's B to alt_b0.
     let code = t.platform_stop(l, b, 0, alt_b0 as u32);
-    if code != 0 && has_offer(&t) {
+    if code != 0 && has_offer(&mut t) {
         assert_eq!(t.accept_crossover_offer(), 0, "{}", t.issue_text());
     } else {
         assert_eq!(code, 0, "{}", t.issue_text());
@@ -610,7 +610,7 @@ fn t6029_one_way_keeps_picked_platform() {
 
     // Shift-click B back to both ways: one clears, run 0's B is still Pinned on alt_b0.
     let code = t.one_way_stop(l, b);
-    if code != 0 && has_offer(&t) {
+    if code != 0 && has_offer(&mut t) {
         assert_eq!(t.accept_crossover_offer(), 0, "{}", t.issue_text());
     } else {
         assert_eq!(code, 0, "{}", t.issue_text());

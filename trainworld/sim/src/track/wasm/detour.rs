@@ -16,7 +16,7 @@ pub(super) const DETOUR_LEN_RATIO: f64 = 1.5;
 pub(super) const DETOUR_TIME_S: f64 = 120.0;
 
 /// One stop-to-stop hop of a live run path.
-type RunHop = (u32, u32, Vec<PathEntry>);
+pub(in crate::track::wasm) type RunHop = (u32, u32, Vec<PathEntry>);
 
 fn split_run_hops(net: &Network, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<RunHop> {
     if stops.len() < 2 || path.is_empty() {
@@ -118,7 +118,7 @@ impl TrackApi {
         self.unsketch_laid(&mut laid);
         self.release(&laid.nodes, &laid.edges);
         if saved_s > 1.0 && laid.specs.len() == laid.singles.len() {
-            self.crossover_offer = Some(CrossoverOffer { line: id, price, previews: laid.previews, specs: laid.specs, edit, pre_ops: vec![], saved_s: Some(saved_s) });
+            self.set_offer(CrossoverOffer { line: id, price, previews: laid.previews, specs: laid.specs, edit, pre_ops: vec![], saved_s: Some(saved_s) });
         }
     }
 }

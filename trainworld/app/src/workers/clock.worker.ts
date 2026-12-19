@@ -736,17 +736,20 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // Capture refusal issues synchronously before `later()` yields so a preview in between cannot clobber them.
   const editIssues = r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === VIA_REFUSED ? viaWhy() : r === MOVE_REFUSED && why ? why : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(); // i18n-ignore
   for (const v of editViolations(msg.op.op, msg.seq, r, editIssues, skipped)) invariants.event(v);
-  // T-5054 / T-5055: capture pending crossover offer synchronously (manual unreachable offer when r !== 0, or detour offer when r === 0)
-  let crossoverOffer: { line: number; count: number; price: number; verts: number[]; savedS?: number } | undefined;
-  if ((r !== 0 && editIssues.some((k) => k.startsWith("NeedCrossovers:"))) || r === 0) {
+  // The first read can search for a shorter route. Post the line first, but read before yielding to another edit.
+  const readOffer = () => {
+    if (r !== 0 && !editIssues.some((k) => k.startsWith("NeedCrossovers:"))) return;
     const info = a.crossover_offer_info();
     const savedS = a.crossover_offer_saved_s();
-    if (info.length >= 3 && (r !== 0 || savedS > 0)) {
-      crossoverOffer = { line: info[0], count: info[1], price: info[2], verts: Array.from(a.crossover_offer_verts()), ...(savedS > 0 ? { savedS } : {}) };
-    }
-  }
+    if (info.length < 3 || (r === 0 && !(savedS > 0))) return;
+    return { line: info[0], count: info[1], price: info[2], verts: Array.from(a.crossover_offer_verts()), ...(savedS > 0 ? { savedS } : {}) };
+  };
+  let crossoverOffer: ReturnType<typeof readOffer>;
   const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, charge, line, node, paid: paidFor(op), skipped, pasted, crossovers, crossoverOffer, autoSpaceWhy, ms: { apply: tB - tA, ...cs.timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
-  if (r !== 0 && !dirty) return answer();
+  if (r !== 0 && !dirty) {
+    crossoverOffer = readOffer();
+    return answer();
+  }
   if (r === 0) successfulEdits++;
   placedNameless(a, msg.op, game);
   // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)
@@ -763,6 +766,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   if (!patch) cs.timing.noPatch = 1;
   if (import.meta.env.DEV && !patch && !service && !named && !msg.rows) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);
   send({ kind: "applied", seq, word, ...(noNet ? { noNet: true as const } : {}), ...(patch ? { patch } : {}) });
+  crossoverOffer = readOffer();
   markEdited();
   if (line !== undefined) { newLineShape(op, line); newLineFare(op, line); }
   // T-3581: a line deleted or brought back by an undo or redo has its fare multiple dropped or given back in the

@@ -95,6 +95,8 @@ impl TrackApi {
     pub(crate) fn commit(&mut self, op: Op, mode: EditMode) -> u32 {
         if mode.clear_offer {
             self.crossover_offer = None;
+        } else {
+            self.resolved_offer();
         }
         if self.dry.is_some() {
             return self.dry_commit(op);

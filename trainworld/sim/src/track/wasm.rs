@@ -97,8 +97,7 @@ pub struct TrackApi {
     /// reused), holding any buffer-stop track ways and station pin changed when laid so cleanup restores them and
     /// never deletes a player-drawn two-way crossover.
     placed_turnbacks: HashMap<(u32, u32), crossovers::TurnbackRecord>,
-    /// T-3975: pending crossover offer when a line edit failed for want of crossovers.
-    crossover_offer: Option<crossovers::CrossoverOffer>,
+    crossover_offer: Option<crossovers::OfferState>,
     /// T-5475: active during a dry run (`edits::dry`), holding the rollback stack for trial commits.
     dry: Option<edits::DryRun>,
     /// T-3092: the crossing legs of the flyovers the last route asked about lays, each with its ramps.

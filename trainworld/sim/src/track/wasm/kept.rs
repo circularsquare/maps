@@ -484,6 +484,9 @@ impl TrackApi {
     // Passages and buildings can change the available stand-ins without touching a track record.
     pub(super) fn note_model_change(&mut self, change: ModelChange<'_>) {
         self.w.stop_memo = Default::default();
+        if !matches!(change, ModelChange::Refused) && matches!(self.crossover_offer, Some(crossovers::OfferState::Detour { .. })) {
+            self.clear_crossover_offer();
+        }
         match change {
             ModelChange::Edit(d) => {
                 if !d.edges.is_empty() || !d.nodes.is_empty() {

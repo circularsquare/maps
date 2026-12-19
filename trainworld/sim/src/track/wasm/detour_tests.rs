@@ -143,14 +143,20 @@ fn add_west_feeder_station(a: &mut TrackApi) -> u32 {
 
 #[test]
 fn t5055_detour_1_5x_length_offer_accept_and_decline() {
-    // Trunk 0..2000 with west feeder W(-400) -> slot 0; direct leg ~4450 m;
-    // North detour loop via y=2200 -> ~8100 m (~1.8x direct >= 1.5x).
-    let (mut a, _sa, sb) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
-    let sw = add_west_feeder_station(&mut a);
-    a.set_auto_crossovers(true);
+    let make_line = || {
+        let (mut a, _, sb) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
+        let sw = add_west_feeder_station(&mut a);
+        a.set_auto_crossovers(true);
+        let lay = |a: &mut TrackApi| a.set_line_with_trains(1, &[sw, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into());
+        Network::take_search_counts();
+        assert_eq!(a.dry(false, lay).value, 0);
+        let lay_proposals = Network::take_search_counts().2;
+        assert_eq!(lay(&mut a), 0, "{}", a.issues());
+        assert_eq!(Network::take_search_counts().2, lay_proposals);
+        a
+    };
 
-    // Creating the line succeeds via the detour and stores a detour offer (never silently auto-built even when auto_crossovers is ON).
-    assert_eq!(a.set_line_with_trains(1, &[sw, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into()), 0, "{}", a.issues());
+    let mut a = make_line();
     let detour_len = path_len_m(&a, 1);
     assert!(detour_len > 6000.0, "expected detour path > 6000 m, got {detour_len}");
 
@@ -170,17 +176,24 @@ fn t5055_detour_1_5x_length_offer_accept_and_decline() {
     assert!((path_len_m(&a, 1) - detour_len).abs() < 1.0, "declining must keep the longer route");
 
     // On a fresh copy, accepting builds the crossover on the trunk and shortens the route by >= 1.5x.
-    let (mut b, _sa2, sb2) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
-    let sw2 = add_west_feeder_station(&mut b);
-    b.set_auto_crossovers(true);
-    assert_eq!(b.set_line_with_trains(1, &[sw2, sb2], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into()), 0, "{}", b.issues());
+    let mut b = make_line();
     let len_before = path_len_m(&b, 1);
     assert!(b.crossover_offer_saved_s() > 0.0);
+    assert!(Network::take_search_counts().2 > 0);
+    assert_eq!(b.crossover_offer_saved_s(), saved_s);
+    assert_eq!(b.crossover_offer_info()[0], 1.0);
+    assert!(!b.crossover_offer_verts().is_empty());
+    assert_eq!(Network::take_search_counts().0, 0);
     assert_eq!(b.accept_crossover_offer(), 0, "{}", b.issues());
     let len_after = path_len_m(&b, 1);
     assert!(len_after * 1.5 <= len_before, "accepting must shorten route by >= 1.5x: {len_before} -> {len_after}");
     assert!(b.crossover_offer_info().is_empty());
     assert_eq!(b.crossover_offer_saved_s(), 0.0);
+
+    let mut c = make_line();
+    assert_eq!(c.set_line_look(1, "West".into(), 0x3366cc), 0);
+    assert!(c.crossover_offer_info().is_empty());
+    assert_eq!(Network::take_search_counts().2, 0);
 }
 
 /// T-5420: an offer whose cycle crosses twice on one piece (over to M's platform on the other track and back to A's)

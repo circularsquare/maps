@@ -319,7 +319,7 @@ fn t5685_click_path_is_the_commit() {
         let hover_edges = super::lines::tail_edges(&hover, 3);
         if hover_edges.is_empty() {
             assert!(
-                code != 0 || a.crossover_offer.is_some() || a.w.net.line_path(id).is_empty(),
+                code != 0 || a.resolved_offer().is_some() || a.w.net.line_path(id).is_empty(),
                 "{tag}: empty hover edges must refuse, offer crossovers, or leave no path"
             );
             false
@@ -575,7 +575,7 @@ fn t6966_ghost_rows_are_the_clicks_rows() {
     let mut s = crate::track::wasm::test_util::scenes::four_track();
     let a = &mut s.a;
     let snap = |a: &mut TrackApi| {
-        (a.save(), a.can_undo(), a.can_redo(), a.issue_text(), a.crossover_offer.is_some(), a.removal_done(), a.kept_gen(), a.w.net.line_broken.clone())
+        (a.save(), a.can_undo(), a.can_redo(), a.issue_text(), a.resolved_offer().is_some(), a.removal_done(), a.kept_gen(), a.w.net.line_broken.clone())
     };
     let row_keys_on = |buf: &[f64], piece: u32| -> std::collections::BTreeSet<u32> {
         let n = buf.first().copied().unwrap_or(0.0) as usize;

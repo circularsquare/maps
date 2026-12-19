@@ -1098,8 +1098,6 @@ impl TrackApi {
     /// (`turns.rs`), writing its runs as that cycle where they did not join, and removing blueprint turnbacks no line
     /// uses any more, in one undoable edit without charging construction. Refuses with `NoRoomForCrossovers` where a
     /// crossover the line needs finds no room and it closed a cycle before.
-    /// T-5055: after a rail line edit succeeds, checks changed hops for a long way around (`>= 1.5x` length or `>= 2 min`
-    /// slower) and stores a detour crossover offer when one fits.
     pub(super) fn run_line_turnbacks(&mut self, id: u32, d: LineData) -> u32 {
         self.with_detour_offer(id, |a| a.run_line_turnbacks_inner(id, d, vec![], false))
     }
@@ -1108,7 +1106,7 @@ impl TrackApi {
         let before_hops = if self.dry.is_none() { self.snapshot_line_hops(id) } else { HashSet::new() };
         let r = f(self);
         if r == 0 && self.dry.is_none() {
-            self.check_detour_offer(id, &before_hops);
+            self.crossover_offer = Some(OfferState::Detour { id, before_hops });
         }
         r
     }
@@ -1430,6 +1428,11 @@ pub(super) enum PendingLineEdit {
     },
 }
 
+pub(super) enum OfferState {
+    Detour { id: u32, before_hops: HashSet<detour::RunHop> },
+    Ready(Box<CrossoverOffer>),
+}
+
 /// T-3975 / T-5055: a pending crossover offer ready for preview (`crossover_offer_info` / `crossover_offer_verts`)
 /// and single-undo apply (`accept_crossover_offer`).
 #[derive(Clone, Debug)]
@@ -1629,7 +1632,7 @@ impl TrackApi {
     pub(super) fn plan_crossovers_for_edit(&mut self, edit: PendingLineEdit) -> PlacerOutcome {
         let (outcome, offer) = self.plan_crossovers_for_edit_inner(edit, None);
         if let Some(o) = offer {
-            self.crossover_offer = Some(o);
+            self.set_offer(o);
         }
         outcome
     }
@@ -1671,7 +1674,7 @@ impl TrackApi {
     pub(super) fn finish_placer(&mut self, line: u32, outcome: PlacerOutcome) -> Option<u32> {
         match outcome {
             PlacerOutcome::Offer => {
-                let tb_only = self.crossover_offer.as_ref().is_some_and(|o| o.turns_only());
+                let tb_only = self.resolved_offer().is_some_and(|o| o.turns_only());
                 if self.auto_crossovers || (tb_only && self.turnbacks_enabled()) {
                     Some(self.apply_crossover_offer())
                 } else {
@@ -1686,10 +1689,26 @@ impl TrackApi {
     /// T-3975 / T-5049: apply the pending crossover offer together with its line edit (and any turnback crossovers) in one
     /// undoable edit, without charging construction for blueprint crossovers on constructed track.
     pub(super) fn apply_crossover_offer(&mut self) -> u32 {
-        let Some(offer) = self.crossover_offer.take() else { return 1 };
-        match self.apply_offer_inner(offer) {
+        self.resolved_offer();
+        let Some(OfferState::Ready(offer)) = self.crossover_offer.take() else { return 1 };
+        match self.apply_offer_inner(*offer) {
             Ok(r) => r,
             Err(issue) => self.refuse(issue),
+        }
+    }
+
+    pub(super) fn set_offer(&mut self, offer: CrossoverOffer) {
+        self.crossover_offer = Some(OfferState::Ready(Box::new(offer)));
+    }
+
+    // The worker can post the line before this search. Take the question first so a miss is final too.
+    pub(super) fn resolved_offer(&mut self) -> Option<&CrossoverOffer> {
+        if let Some(OfferState::Detour { id, before_hops }) = self.crossover_offer.take_if(|s| matches!(s, OfferState::Detour { .. })) {
+            self.check_detour_offer(id, &before_hops);
+        }
+        match &self.crossover_offer {
+            Some(OfferState::Ready(offer)) => Some(offer),
+            _ => None,
         }
     }
 
@@ -1839,21 +1858,21 @@ impl TrackApi {
         vec![to_build.len() as f64, charged, 0.0, 0.0, stay_bp as f64, cleaned as f64]
     }
     /// T-3975: info for the pending crossover offer: `[line, count, price_usdm]`, or empty when none is pending.
-    pub fn crossover_offer_info(&self) -> Vec<f64> {
-        let Some(o) = &self.crossover_offer else { return vec![] };
+    pub fn crossover_offer_info(&mut self) -> Vec<f64> {
+        let Some(o) = self.resolved_offer() else { return vec![] };
         vec![o.line as f64, o.specs.len() as f64, o.price]
     }
 
     /// T-5055: running time saved (s) by the pending detour crossover offer, or 0 when none is pending or it is an
     /// unreachable-track offer (`T-5054`).
-    pub fn crossover_offer_saved_s(&self) -> f64 {
-        self.crossover_offer.as_ref().and_then(|o| o.saved_s).unwrap_or(0.0)
+    pub fn crossover_offer_saved_s(&mut self) -> f64 {
+        self.resolved_offer().and_then(|o| o.saved_s).unwrap_or(0.0)
     }
 
     /// T-3975: preview S-curve vertices of the pending crossover offer: 4 vertices `[x, y, radius, level]` per
     /// planned crossover (16 floats each), or empty when none is pending.
-    pub fn crossover_offer_verts(&self) -> Vec<f64> {
-        let Some(o) = &self.crossover_offer else { return vec![] };
+    pub fn crossover_offer_verts(&mut self) -> Vec<f64> {
+        let Some(o) = self.resolved_offer() else { return vec![] };
         let mut out = Vec::with_capacity(o.previews.len() * 16);
         for verts in &o.previews {
             for p in verts {
