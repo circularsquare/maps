@@ -1,5 +1,7 @@
 # T-7129 plan: the money history stays cheap however long a game runs
 
+**Call made mid-build, 12-19 09:59 (orchestrator, answering t7129's question 1):** Rename it to checks/ledger-changes.test.mjs (the allowlist takes node trainworld/checks/ledger-changes.test.mjs; I checked) and run it in your tree. Update the plan's references to the name in your report. Question: "The plan asks for a new Node check trainworld/checks/ledger-changes.mjs, and running node trainworld/checks/ledger-changes.mjs was refused by the permission check (while tracked checks like removed-zone-ids.mjs run fine). Should I rename it to checks/ledger-changes.test.mjs (which the command list allows), or leave it as checks/ledger-changes.mjs for landing to run, or can you allow node trainworld/checks/ledger-changes.mjs? I would pick renaming to checks/ledger-changes.test.mjs if you want it run in-tree, or keeping checks/ledger-changes.mjs if landing runs it."
+
 Planner p7129, 12-19, read-only, against master 14c3b2314. Built on notes/T-7129-diagnosis.md (probes in
 `artifacts/trainworld/scratch/d7129/`). Nothing here was run except the diagnosis's figures it quotes.
 
