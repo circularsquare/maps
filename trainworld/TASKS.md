@@ -1013,7 +1013,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by the 0.5.0.2 saves review (gemini/b0502-saves-review.md, 6): on a very big save, a reload prompt waits at most 1.5 s for the save, but a stop click's train work can take 3 s first, so the click is lost. Very few players. About 30 min, Astra.
   - Goal: Reloading or closing right after a stop click keeps the click, on the biggest saves too
   - Other: artifacts/trainworld/gemini/b0502-saves-review.md
-- T-7121 [P1] {L:accounts-server} A save that returns to the menu on opening
+- T-7121 [P1] {L:accounts-server} A save that returns to the menu on opening (taking, 2026-12-19, agent t7121)
   - Context: 2 reports, 12-18 and 12-19: the game sends the player back to the menu when they open it, and after a crash the 0.5 page won't open the game. Reach: few, but the save is lost. The saves can come from the server (T-6547 route).
   - Goal: Both players' saves open, and the cause is found and fixed.
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
@@ -1196,7 +1196,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7149 [P1] {L:checks} {after:T-7148} Agents' game runs fail on banners no open task names
   - Context: From T-7138: play.mjs treats banners present at start as known and never fails on them, and held-saves.mjs is WASM only, so the drawn check never runs at landing. Proposed: play.mjs fails on any banner unless --banner-task names an open task; a Node check runs the clock worker's sweep on held saves at landing for map, railPolylines and sim track changes.
   - Goal: A banner an agent's run meets either names an open task or fails the run, and a landing that adds one on a held save is refused.
-- T-7154 [P1] {L:checks} Checks place stations the player's way, then use their numbers
+- T-7154 [P1] {L:checks} Checks place stations the player's way, then use their numbers (taking, 2026-12-19, agent t7154)
   - Context: T-7062 (12-19 05:27) made a station placed on a joint a new anchor node, so checks that pass joint ids as a line's stops get LinePath: the world gate (city-browser.mjs checkZone, blocking every world build), lib.mjs buildLine/acrossLine and play.mjs EDIT line/across. notes/gate-linepath-2026-12-19.md. Players unaffected.
   - Goal: One shared helper places a station and returns its number; the gate passes on Macau and Pakistan, and buildLine checks pass.
 
