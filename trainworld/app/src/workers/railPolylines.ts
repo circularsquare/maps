@@ -42,6 +42,42 @@ export function drawnRows(lr: LineRails): DrawnLineRow[] {
   return [...lr.rows.filter((q) => q.drawnBy < 0), ...lr.strokes];
 }
 
+export interface PairCrossover { row: DrawnLineRow; flip: boolean }
+
+/** Per `LINE_PAIR` stroke of `lr`, its member rows on another piece (crossovers folded into the pair),
+ * one per piece (running over `LINE_FADED`), with whether the row's points run opposite to the pair's. */
+export function pairCrossovers(lr: LineRails): Map<DrawnLineRow, PairCrossover[]> {
+  const out = new Map<DrawnLineRow, PairCrossover[]>();
+  const byPair = new Map<DrawnLineRow, Map<number, PairCrossover>>();
+  for (const row of lr.rows) {
+    const pair = lr.strokes[row.drawnBy];
+    if (!pair || !(pair.flags & LINE_PAIR) || row.piece === pair.piece) continue;
+    let seen = byPair.get(pair);
+    if (!seen) byPair.set(pair, (seen = new Map()));
+    const prev = seen.get(row.piece);
+    if (prev && (!(prev.row.flags & LINE_FADED) || (row.flags & LINE_FADED))) continue;
+    let flip = false;
+    if (row.pts.length >= 6 && pair.pts.length >= 6) {
+      const pn = pair.pts.length - 3, rn = row.pts.length - 3;
+      const ax = pair.pts[0], ay = pair.pts[1], bx = pair.pts[pn], by = pair.pts[pn + 1];
+      const r0x = row.pts[0], r0y = row.pts[1], r1x = row.pts[rn], r1y = row.pts[rn + 1];
+      flip = Math.hypot(r0x - ax, r0y - ay) + Math.hypot(r1x - bx, r1y - by)
+        > Math.hypot(r1x - ax, r1y - ay) + Math.hypot(r0x - bx, r0y - by);
+    }
+    const entry: PairCrossover = { row, flip };
+    if (prev) {
+      const list = out.get(pair)!;
+      list[list.indexOf(prev)] = entry;
+    } else {
+      let list = out.get(pair);
+      if (!list) out.set(pair, (list = []));
+      list.push(entry);
+    }
+    seen.set(row.piece, entry);
+  }
+  return out;
+}
+
 /** A piece's rails in the sim's plane (x, y, height each, a to b): its tracks in id order (`ClockEdge.offsets`' order)
  * and their keys, `order`: per slot from the left looking a to b (the sim's), its track's index in them, and its
  * single-lead links, each with whether it is built (both its pieces are). */

@@ -4,7 +4,7 @@
 import { CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
 import { BOATS } from "../game/boats";
 import { BUSES } from "../game/buses";
-import { LANE_ONE, BUS_CAR, LOOK_SHIFT, PAIR_LOOK_GLSL } from "./networkTypes";
+import { LANE_ONE, BUS_CAR, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
 import { ACROSS_GLSL, COUNT_RANGE, BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, RAIL_OFF_RANGE_M, TRACK_TANGENT_GLSL } from "./bandConstants";
@@ -413,10 +413,12 @@ void main() {
   // a single track is; while they touch, one stroke a single's width plus G covers both. \`t\` and \`u_lanes.z\` only ease widths
   // a single-lead crossover (T-3161, F_TURNBACK) goes from one track to the other: drawn once, as a track
   bool turnback = (flags & 128) != 0;
+  bool pairXo = (flags & ${F_PAIR_XO}) != 0;
   if (turnback && (u_lane_mode != 2 || u_casing > 0.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   const float laneScale = 255.0 / ${LANE_ONE}.0;
-  float lane0 = turnback ? 2.0 * a_lane.x - 1.0 : a_lane.x * laneScale;
-  float lane1 = turnback ? 2.0 * a_lane.y - 1.0 : a_lane.y * laneScale;
+  float pairLane0 = a_lane.x * laneScale, pairLane1 = a_lane.y * laneScale;
+  float lane0 = turnback ? 2.0 * a_lane.x - 1.0 : pairXo ? 0.0 : pairLane0;
+  float lane1 = turnback ? 2.0 * a_lane.y - 1.0 : pairXo ? 0.0 : pairLane1;
   float lfm = turnback ? 1.0 : max(lane0, lane1), G = u_lanes.x, t = u_lanes.y;
   // (a station's split on single track, T-3212, is drawn as a double where it has parted, \`a_lane\`)
   bool bpShape = bpTrack || bpLine || ghost;
@@ -547,6 +549,16 @@ void main() {
   // that do not run (faded) stay see-through.
   bool bp = blueprint && !placement;
   v_alpha = (!placement && !bp && (flags & 2) != 0 ? 0.55 : 1.0) * (u_kind == 1 && !sel ? u_dim : 1.0) * clamp(mix(e0.faint * shown0, e1.faint * shown1, u), 0.0, 1.0);
+  if (pairXo && lm < 2) {
+    // Open only past the pair's white casing (~0.14 * u_width.x per side) and fade over ~0.3 * u_width.x so colour appears with master's grey crossover in both views.
+    float casHalf = casing ? 0.0 : 0.14 * u_width.x;
+    float g0 = strokeEnd(ctx, lineK, pairLane0, band0, a_across.z, a_wmul.y, 0.0).innerGap - casHalf;
+    float g1 = strokeEnd(ctx, lineK, pairLane1, band1, a_across.w, a_wmul.z, 0.0).innerGap - casHalf;
+    float xo0 = smoothstep(0.06 * u_width.x, 0.36 * u_width.x, g0);
+    float xo1 = smoothstep(0.06 * u_width.x, 0.36 * u_width.x, g1);
+    if (max(xo0, xo1) <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    v_alpha *= clamp(mix(xo0, xo1, u), 0.0, 1.0);
+  }
   // the height at this end (map/levelCode.ts), its colour blended between the whole levels either side
   vec3 lc = levelRgb(along < 0.5 ? ${LEVEL_OF_GLSL("a_level", 0)} : ${LEVEL_OF_GLSL("a_level", 1)}); // i18n-ignore: GLSL
   bool bpMid = false;

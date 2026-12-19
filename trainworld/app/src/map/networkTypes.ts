@@ -36,6 +36,8 @@ export const F_HSR = 256;
 /** A line segment inside an ease or where its band's knots differ (T-1799): strokeLod
  * never merges it with segments either side, whose Traffic view shift may differ. */
 export const F_EASE = 512;
+/** A crossover drawn over its pair, shown as the pair's middle opens (T-7087). */
+export const F_PAIR_XO = 1024;
 /** Tram track (T-2926), both kinds alike, and lines over it: thinner than rail, with two wires along it (T-2927). */
 export const F_TRAM = 4096;
 /** Single track splitting through a station (T-3212), and lines over it: its lanes widen the stroke

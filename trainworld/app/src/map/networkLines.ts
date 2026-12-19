@@ -7,7 +7,7 @@ import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
-import { consecutiveRows, drawnRows, LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_TURN } from "../workers/railPolylines";
+import { consecutiveRows, drawnRows, pairCrossovers, LINE_ALT, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_TURN } from "../workers/railPolylines";
 import { mixAxis, writeAcross, KNOT, bandKnots, knotBand, sameBands, sampleOnStroke, strokeRange, strokeWalk, type BandKnots, type BandProfile } from "./bandConstants";
 import { kAtY, WORLD_ANCHOR } from "./geo";
 import { bandChecking, lineBands, type BandLine, type BandState } from "./lineBands";
@@ -33,6 +33,7 @@ import {
   F_FADED,
   F_HSR,
   F_OFF,
+  F_PAIR_XO,
   F_SPLIT,
   F_TRAM,
   MIN_SEG_M,
@@ -580,6 +581,28 @@ function sampleMid(dst: Float64Array, src: Float64Array, mid: Float32Array, w0: 
     const span = sat[j + 1] - sat[j];
     const t = span > 0 ? Math.max(0, Math.min(1, (target - sat[j]) / span)) : 0;
     out[i] = mid[j] + (mid[j + 1] - mid[j]) * t;
+  }
+  return out;
+}
+
+/** Sample a pair stroke's track-pitch lanes onto an absorbed crossover's points by arc length. */
+function samplePairLane(dst: Float64Array, src: Float64Array, lane: number | Uint8Array, flip: boolean): number | Uint8Array {
+  if (typeof lane === "number") return lane;
+  const dn = dst.length / 3, sn = src.length / 3, out = new Uint8Array(dn);
+  if (dn === 0 || sn === 0) return out;
+  if (sn === 1) return out.fill(lane[0]);
+  const sat = new Float64Array(sn), dat = new Float64Array(dn);
+  for (let k = 1; k < sn; k++) sat[k] = sat[k - 1] + Math.hypot(src[k * 3] - src[k * 3 - 3], src[k * 3 + 1] - src[k * 3 - 2]);
+  for (let k = 1; k < dn; k++) dat[k] = dat[k - 1] + Math.hypot(dst[k * 3] - dst[k * 3 - 3], dst[k * 3 + 1] - dst[k * 3 - 2]);
+  const slen = sat[sn - 1], dlen = dat[dn - 1];
+  for (let i = 0; i < dn; i++) {
+    const f = dlen > 0 ? dat[i] / dlen : 0;
+    const target = (flip ? 1 - f : f) * slen;
+    let j = 0;
+    while (j < sn - 2 && sat[j + 1] < target) j++;
+    const span = sat[j + 1] - sat[j];
+    const t = span > 0 ? Math.max(0, Math.min(1, (target - sat[j]) / span)) : 0;
+    out[i] = Math.round(lane[j] + (lane[j + 1] - lane[j]) * t);
   }
   return out;
 }
@@ -1187,27 +1210,10 @@ export function buildLines(
       ({ e, w0, w1, rev, stretch: faded ? -1 : at, key: faded && !lineFaded ? -1 : keys[at] ?? -2 });
     const strokes: SlotStroke[] = [];
     if (lr) {
-      const pairs = new Map<DrawnLineRow, number[]>(), xoEnds = new Map<DrawnLineRow, [[number, number][], [number, number][]]>();
-      const addPt = (list: [number, number][], p: [number, number]) => {
-        if (!list.some((q) => q[0] === p[0] && q[1] === p[1])) list.push(p);
-      };
+      const pairs = new Map<DrawnLineRow, number[]>(), xos = pairCrossovers(lr);
       for (const row of lr.rows) {
         const pair = lr.strokes[row.drawnBy];
-        if (!pair || !(pair.flags & LINE_PAIR)) continue;
-        if (row.piece !== pair.piece) {
-          const ends = xoEnds.get(pair) ?? [[], []];
-          if (row.pts.length >= 6 && pair.pts.length >= 6) {
-            const pn = pair.pts.length - 3, rn = row.pts.length - 3;
-            const ax = pair.pts[0], ay = pair.pts[1], bx = pair.pts[pn], by = pair.pts[pn + 1];
-            const r0: [number, number] = [row.pts[0], row.pts[1]], r1: [number, number] = [row.pts[rn], row.pts[rn + 1]];
-            const flip = Math.hypot(r0[0] - ax, r0[1] - ay) + Math.hypot(r1[0] - bx, r1[1] - by)
-              > Math.hypot(r1[0] - ax, r1[1] - ay) + Math.hypot(r0[0] - bx, r0[1] - by);
-            addPt(ends[0], flip ? r1 : r0);
-            addPt(ends[1], flip ? r0 : r1);
-          }
-          xoEnds.set(pair, ends);
-          continue;
-        }
+        if (!pair || !(pair.flags & LINE_PAIR) || row.piece !== pair.piece) continue;
         const t = trackOf(edgesSeen, row.piece, row.key);
         if (t < 0) continue;
         const tracks = pairs.get(pair) ?? [];
@@ -1228,10 +1234,18 @@ export function buildLines(
         const plan = stroke(q.piece, w0, Math.max(w0, shareOf(q.to, len)), q.dir === 1, s, (q.flags & LINE_FADED) !== 0, lineFaded);
         plan.drawn = q.pts;
         plan.tracks = pairs.get(q) ?? [trackOf(edgesSeen, q.piece, q.key)];
-        const ends = xoEnds.get(q);
-        if (ends) {
+        const pairXos = xos.get(q);
+        if (pairXos) {
           if (plan.tracks.length === 1) plan.drawnOff = true;
-          if (ends[0].length || ends[1].length) plan.rowEnds = ends;
+          const e0: [number, number][] = [], e1: [number, number][] = [];
+          for (const { row, flip } of pairXos) {
+            if (row.pts.length < 6 || q.pts.length < 6) continue;
+            const rn = row.pts.length - 3;
+            const r0: [number, number] = [row.pts[0], row.pts[1]], r1: [number, number] = [row.pts[rn], row.pts[rn + 1]];
+            e0.push(flip ? r1 : r0);
+            e1.push(flip ? r0 : r1);
+          }
+          if (e0.length || e1.length) plan.rowEnds = [e0, e1];
         }
         strokes.push(plan);
       }
@@ -1284,6 +1298,7 @@ export function buildLines(
         rowSegs[2 * i + 1] = lines.count;
       }
     });
+    const strokePlanAt = next;
     const shared = lr.strokes.map((q) => {
       chain = NaN;
       return [draw(q, next++), lines.count];
@@ -1292,6 +1307,25 @@ export function buildLines(
       if (shared[q.drawnBy]) rowSegs.set(shared[q.drawnBy], 2 * i);
     });
     joinLineAxes(lr, rowSegs, lines.band);
+    // Appended last so `rowSegs` and train stroke indices stay on the pair; shown by the shader as the pair's middle opens.
+    const xos = pairCrossovers(lr);
+    lr.strokes.forEach((pair, si) => {
+      const list = xos.get(pair);
+      if (!list) return;
+      const k = strokePlanAt + si, s = plan[k];
+      if (s === NO_STROKE || s.drawnOff) return;
+      const prof = sl?.prof[k] ?? null, base = sl?.base[k] ?? -1;
+      for (const { row, flip } of list) {
+        const e = row.piece;
+        if (!edgesSeen.has(e)) continue;
+        const flags = strokeFlags(l, e, (row.flags & LINE_FADED) !== 0, (row.flags & LINE_BLUEPRINT) !== 0) | F_PAIR_XO;
+        // Mirror the window when `rev` flips so `bandPoints` samples the same knot range in `prof`.
+        const w0 = flip ? 1 - s.w1 : s.w0, w1 = flip ? 1 - s.w0 : s.w1;
+        // Carry the pair's lane pitch in `a_lane` so widened pairs open the crossover in step with their middle.
+        const pairLane = samplePairLane(row.pts, pair.pts, pair.lane, flip);
+        addAlong(lines, l.id, e, { lpts: row.pts, lane: pairLane, across: row.across, mid: row.mid, src: null }, s.rev !== flip, prof, base, w0, w1, flags, 0, s.stretch, true);
+      }
+    });
     /** a matched entry's rows: its window of its piece (from `rrWins` whenever the run has rows), its first row's track,
      * the stroke of each row and where each after the first begins, as shares of the window along it */
     const entryOf = (v: number[] | null | undefined, rrW0?: number, rrW1?: number) => {

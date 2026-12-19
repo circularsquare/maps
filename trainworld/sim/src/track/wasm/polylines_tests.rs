@@ -987,3 +987,48 @@ fn t7025_rows_send_shared_middle() {
         assert!(saw_four, "four_track should have rows on 4-track pieces");
     }
 }
+
+#[test]
+fn t7087_crossover_row_sends_host_middle() {
+    use crate::track::drawn::SHARED_MID_FADE_M;
+    use crate::track::wasm::test_util::{draw_xo, scenes::straight};
+
+    let mut xs = straight(2, 3000.0, &[(300.0, "A"), (2700.0, "B")]);
+    assert_eq!(xs.a.construct_all(), 0, "{}", xs.a.issues());
+    xs.a.set_auto_crossovers(true);
+    // 100 m crossover (> 2 * SHARED_MID_FADE_M) so interior points past 30 m from both ends still send -off_at.
+    let xo = draw_xo(&mut xs.a, 450.0, 2.0, 550.0, -2.0);
+    assert_eq!(xs.a.construct_all(), 0, "{}", xs.a.issues());
+    let line = xs.a.new_line_id();
+    assert_eq!(xs.a.set_line_with_trains(line, &[xs.stations[0], xs.stations[1]], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", xs.a.issues());
+
+    let lv = xs.a.line_polylines_of(&[line]);
+    let n = lv[0] as usize;
+    let all: Vec<&[f64]> = lv[1..1 + n * LINE_STRIDE].chunks(LINE_STRIDE).collect();
+    let raw = &lv[1 + n * LINE_STRIDE..];
+    let net = &xs.a.w.net;
+    let on_xo: Vec<&[f64]> = routed(&all).into_iter().filter(|r| r[3] as u32 == xo).collect();
+    assert!(!on_xo.is_empty(), "line should have a routed row on crossover {xo}");
+    let r = on_xo[0];
+    let rail = net.rail(xo, r[4] as u8);
+    let len = rail.len();
+    assert!(len > 2.0 * SHARED_MID_FADE_M + 10.0, "crossover length {len} should exceed 2 * SHARED_MID_FADE_M");
+    let pts: Vec<&[f64]> = stroke_points(raw, r).collect();
+    assert!(pts.len() >= 5);
+    let (s_first, s_last) = if r[5] == 0.0 { (r[6], r[7]) } else { (r[7], r[6]) };
+    let want_first = -rail.off_at(s_first);
+    let want_last = -rail.off_at(s_last);
+    assert!(want_first.abs() > 1.5 && want_last.abs() > 1.5, "crossover ends on double tracks: {want_first}, {want_last}");
+    assert!((pts[0][6] - want_first).abs() < 1e-6, "crossover start shared_mid {} != {want_first}", pts[0][6]);
+    assert!((pts[pts.len() - 1][6] - want_last).abs() < 1e-6, "crossover end shared_mid {} != {want_last}", pts[pts.len() - 1][6]);
+    let mut saw_interior = false;
+    for p in &pts {
+        let s = net.project(xo, p[0], p[1]).0;
+        if s > SHARED_MID_FADE_M + 1.0 && s < len - SHARED_MID_FADE_M - 1.0 && rail.off_at(s).abs() > 0.2 {
+            let want = -rail.off_at(s);
+            assert!((p[6] - want).abs() < 1e-3, "crossover interior at s={s:.1} shared_mid {} != {want}", p[6]);
+            saw_interior = true;
+        }
+    }
+    assert!(saw_interior, "crossover should have interior points past 30 m with nonzero host offset");
+}

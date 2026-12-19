@@ -198,8 +198,9 @@ impl<'a> Rail<'a> {
                 .any(|o| o != self.e && self.net.edge_ok(o) && self.net.edge_tracks[o as usize] == 2)
     }
 
-    /// Metres left of this rail toward its double's middle (`-off_at` on a 2-track piece; faded over
-    /// `SHARED_MID_FADE_M` from any end of a 1-track piece that meets a double; 0 on 3+ tracks).
+    /// Metres left of this rail toward its double's middle (`-off_at` on a 2-track piece or a crossover
+    /// between two tracks of a double; faded over `SHARED_MID_FADE_M` from any end of another 1-track piece
+    /// that meets a double; 0 on 3+ tracks).
     pub fn shared_mid_at(&self, s: f64) -> f64 {
         let tracks = self.net.edge_tracks[self.e as usize];
         if tracks == 2 {
@@ -210,6 +211,11 @@ impl<'a> Rail<'a> {
         }
         let len = self.len();
         let sc = s.clamp(0.0, len);
+        if self.net.edge_recs[self.e as usize].is_crossover()
+            && self.net.crossover(self.e).is_some_and(|r| !r.chain.is_empty() && r.chain.iter().all(|&(h, _)| self.net.edge_tracks[h as usize] == 2))
+        {
+            return -self.off_at(sc);
+        }
         let fa = if self.end_meets_double(0) { (1.0 - sc / SHARED_MID_FADE_M).clamp(0.0, 1.0) } else { 0.0 };
         let fb = if self.end_meets_double(1) { (1.0 - (len - sc) / SHARED_MID_FADE_M).clamp(0.0, 1.0) } else { 0.0 };
         let f = (fa + fb).min(1.0);
