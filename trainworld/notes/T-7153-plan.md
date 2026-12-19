@@ -1,5 +1,7 @@
 # T-7153 plan: a line that isn't running says why in its panel
 
+**Call made mid-build, 12-19 11:45 (orchestrator, to t7153):** Opus review FAIL on one string (artifacts/trainworld/claude-reviews/t7153-code.md): the weekend alert ignores the row in force. Name the row there too, as the weekday ones do: 'No trains set for High demand on weekends' (and the tram and Rush versions in the same shape). Fix any other finding in the review, rerun typecheck, i18n.mjs and your game run, and report the final strings old -> new.
+
 Written 12-19 against master ed585c2ae. Diagnosis: notes/exact-stops-add-2026-12-19.md; her calls: notes/T-7152.md.
 Nothing here was run. Kind: App logic. Builder: Astra (app only, no `sim/`).
 
