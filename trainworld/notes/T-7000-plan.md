@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-18 14:11 (orchestrator, to t7000):** review findings: artifacts/trainworld/claude-reviews/t7000-review.md (FIX - 1, no plan change). Fix it, then run the full suite (agent_cargo.py test --full), gates --change refactor, changelog only if a player would notice, and report. A failing test: fix your own code; ask before changing an expected result, loosening a check or changing a rule.
 
+**Call made mid-build, 12-18 19:30 (orchestrator, to t7005):** Review: C:\Users\anita\projects\maps\artifacts\trainworld\claude-reviews\t7005-code.md (PASS WITH FIXES). Take findings 1, 2 and 4 (4: rewrite the station-upgrades wiki line as plain sentences with no dashes). Call on finding 3's PLAN CHANGE, orchestrator 17: keep the plan; A stays on the station-wide count (it still means 'let the game pick the arrival platform'), and T-7026 covers telling the player when a missing leg stops a Terminal. Reword the line-capacity wiki line so it says what the code does. Then run your full tests (agent_cargo.py test --full, since this moves capacity) and the held saves check, and report. As always: ask before you change a test's expected result, loosen a check or change a rule.
+
 Written against master abe7e8859 by p7000, read only (nothing run). Paths are under `trainworld/sim/src/track/` unless
 they start with `app/` or `docs/`. Builder **Gemini Neon** for every landing. Her words (12-18, on T-6973's wrong A):
 "why do we have two methods for this that can disagree when picking the "A"? should these be unified in a more
