@@ -2,6 +2,7 @@
 
 Planner d7137, 2026-12-19, against master a4dbddad8. Rewritten after Neon's check (notes/T-7137-check.md), which I
 checked claim by claim and found right. Cause and figures: notes/T-7137-diagnosis.md. Nothing here was run.
+Folded the plan check's four fixes, 12-19.
 
 **Differs from an earlier call of hers.** DECISIONS.md (2026-11-06, T-2607): a headway at the track's limit is "clamped at the
 track's limit (a typed 4:00 runs 4:07, no alert)". On Line 5 that clamp turned 8 min into 11.6 min. Her 12-19 words ("we
@@ -41,7 +42,8 @@ Every goal holds. Nothing here adds a refusal, rollback or undo (GOALS.md Track 
   - `clamp_auto` goes.
   - `auto_counts`: its `line_limits` call goes (it only fed `fleet_for`).
   - `weekend_counts_in` and `weekend_own_in`: they lose their `most` parameter and the `weekend_limits(true)` call.
-  - `weekend_places` is unchanged apart from the call.
+  - With `most` gone, `weekend_counts_in` and `weekend_own_in` duplicate `weekend_places` and `weekend_own`: fold them in (the
+    same fold as `cars_needed_with` and `line_weekend_in` below). `weekend_places` keeps its name and callers.
   - `weekend_limits` stays: `line_row_limits_rest` still reads it.
   - Doc comments on `fleet_for` and `auto_counts` say the count is the headway's, with no clamp.
 - **sim/src/track/world.rs:** the re-export drops `clamp_auto`.
@@ -76,13 +78,16 @@ Every goal holds. Nothing here adds a refusal, rollback or undo (GOALS.md Track 
 - **app/src/game/world.ts**
   - `autoTrainsFor` loses `limitS` and its clamp lines.
   - `restHeadwayStep`, `stepRowWeekendHeadway` and `typeRowWeekendHeadway` lose the `limitS` they only passed on.
+  - `headwayOfTrains` (467) passes `0` and `rowHeadwayTrains` (569) passes `lim[i]` as `limitS`: drop those arguments.
   - `rowHeadwayTrains` keeps its limit read: its "under the limit, the worker decides" check stays.
-- **app/src/ui/inspector/schedule.tsx** `LevelCells` and `WeekendCells`: the calls drop `lim`. The red rule in `rowLimit` stays.
+- **app/src/ui/inspector/schedule.tsx** `LevelCells` and `WeekendCells`: the calls drop `lim`, and the `const lim = limit?.s ?? 0;`
+  lines (146, 229) go, now unused. The red rule in `rowLimit` stays.
 - **docs/track-and-service.md:** the "At the track's limit the count is clamped (T-679, `clamp_auto`)" paragraph becomes: a
   headway line takes the trains its headway needs, whatever the limit. Past the limit, trains wait at the ends and the panel warns.
   A shorter headway never gives fewer trains (T-7137).
-- **docs/ui-inspectors.md:** drop the stale clause about a muted "runs at" headway ("8 trains run every 4m07s"). schedule.tsx
-  no longer has it; only the red row's `schedule.limitWait` hover is left.
+- **docs/ui-inspectors.md:** drop the stale clause about a muted "runs at" headway ("8 trains run every 4m07s", line 384).
+  schedule.tsx no longer has it; only the red row's `schedule.limitWait` hover is left. Lines 378-379 also lose "with the
+  level's limit" and "and the muted running headway waits for the edit".
 - **DECISIONS.md:** rewrite the 2026-11-06 T-2607 line in place: the typed headway runs at the limit, no alert (her 12-19).
 - **Changelog:** one item, area timetables, `--fix`. Draft: "A headway set at the track's limit no longer runs fewer trains than a
   longer one."
@@ -148,7 +153,7 @@ Every goal holds. Nothing here adds a refusal, rollback or undo (GOALS.md Track 
 - trainworld/sim/src/track/wasm.rs#cars_needed_with
 - trainworld/sim/src/track/wasm/tests/fleet_tests.rs#clamp_auto_binds_only_at_the_limit#auto_trains_never_pass_the_vehicle_cap#a_headway_at_the_track_limit_holds_no_train_out#fleet_never_drops_as_headway_shortens#a_balloon_never_drops_trains_as_headway_shortens
 - trainworld/sim/src/track/wasm/t1071_tests.rs#t3521_a_headway_weekend_rounds_down_to_a_minute
-- trainworld/app/src/game/world.ts#autoTrainsFor#restHeadwayStep#stepRowWeekendHeadway#typeRowWeekendHeadway
+- trainworld/app/src/game/world.ts#autoTrainsFor#headwayOfTrains#rowHeadwayTrains#restHeadwayStep#stepRowWeekendHeadway#typeRowWeekendHeadway
 - trainworld/app/src/ui/inspector/schedule.tsx#LevelCells#WeekendCells
 - trainworld/docs/track-and-service.md
 - trainworld/docs/ui-inspectors.md
