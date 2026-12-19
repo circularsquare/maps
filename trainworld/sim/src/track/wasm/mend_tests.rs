@@ -4,16 +4,29 @@ use super::*;
 use crate::track::save::{LEVEL, OLD_CYCLES};
 use crate::track::wasm::test_util::{api_rich as api, auto_off, free, node_near};
 
-fn load_t7112_fixture(file: &str) -> (TrackApi, u32, u32) {
+/// Loads a private save fixture from `checks/fixtures/`. Skips when that folder is absent
+/// (the open-source copy leaves out `checks/fixtures/`), and panics if the folder is present
+/// but the named file is missing so typos fail loudly in the main repo.
+pub(crate) fn load_fixture_save(file: &str) -> Option<(u32, Vec<u8>)> {
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../checks/fixtures"));
+    if !dir.is_dir() {
+        eprintln!("skipped: no {} (private fixtures)", dir.display());
+        return None;
+    }
+    let path = dir.join(file);
+    let path_str = path.to_str().expect("utf-8 fixture path");
+    Some(save_net(path_str).unwrap_or_else(|| panic!("no fixture at {path_str}")))
+}
+
+fn load_t7112_fixture(file: &str) -> Option<(TrackApi, u32, u32)> {
     use super::test_util::scenes::station_named;
-    let path = format!("{}/../checks/fixtures/{file}", env!("CARGO_MANIFEST_DIR"));
-    let (level, raw) = save_net(&path).unwrap_or_else(|| panic!("no fixture at {path}"));
+    let (level, raw) = load_fixture_save(file)?;
     let mut a = TrackApi::new(13.4, 52.52, true);
     a.set_load_level(level);
-    assert!(a.load(&raw), "failed to load {path}");
+    assert!(a.load(&raw), "failed to load {file}");
     let west = station_named(&a, "Friesenstraße");
     let east = station_named(&a, "Golßener Straße");
-    (a, west, east)
+    Some((a, west, east))
 }
 
 fn assert_ways_by_pos(before: &TrackApi, after: &TrackApi, skip: &[u32]) {
@@ -40,7 +53,7 @@ fn assert_ways_by_pos(before: &TrackApi, after: &TrackApi, skip: &[u32]) {
 fn t7112_her_day55_turns_back_at_friesenstrasse() {
     use crate::track::net::path_edge;
     use crate::track::wasm::stubturn_tests::{all_ways, wrong_way};
-    let (mut a, west, east) = load_t7112_fixture("t7112-berlin-day-55.save");
+    let Some((mut a, west, east)) = load_t7112_fixture("t7112-berlin-day-55.save") else { return };
     a.set_auto_crossovers(false);
     let before = all_ways(&a);
     let l = a.new_line_id();
@@ -66,7 +79,7 @@ fn t7112_her_day55_turns_back_at_friesenstrasse() {
 fn t7112_her_day55_turns_without_her_crossover() {
     use crate::track::net::path_edge;
     use crate::track::wasm::stubturn_tests::{all_ways, wrong_way};
-    let (mut a, west, east) = load_t7112_fixture("t7112-berlin-day-55.save");
+    let Some((mut a, west, east)) = load_t7112_fixture("t7112-berlin-day-55.save") else { return };
     assert_eq!(a.delete_edge(294), 0, "delete her crossover 294: {}", a.issues());
     let before_singles: std::collections::HashSet<u32> = (0..a.w.net.edge_count() as u32)
         .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
@@ -99,7 +112,7 @@ fn t7112_her_day55_turns_without_her_crossover() {
 #[test]
 fn t7112_her_day56_gets_an_auto_crossover() {
     use crate::track::net::path_edge;
-    let (mut a, west, east) = load_t7112_fixture("t7112-berlin-day-56.save");
+    let Some((mut a, west, east)) = load_t7112_fixture("t7112-berlin-day-56.save") else { return };
     let before_singles: std::collections::HashSet<u32> = (0..a.w.net.edge_count() as u32)
         .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1)
         .collect();
@@ -120,7 +133,7 @@ fn t7112_her_day56_gets_an_auto_crossover() {
     let path_edges: Vec<u32> = path.iter().map(|&p| path_edge(p)).collect();
     assert!(path.iter().any(|&p| path_edge(p) == new_xo[0]), "line runs over the new crossover {}; path edges: {path_edges:?}", new_xo[0]);
 
-    let (mut b, west, east) = load_t7112_fixture("t7112-berlin-day-56.save");
+    let (mut b, west, east) = load_t7112_fixture("t7112-berlin-day-56.save").unwrap();
     assert_ways_by_pos(&b, &a, &new_xo);
     b.set_auto_crossovers(false);
     b.auto_turnbacks = false;
@@ -136,8 +149,8 @@ fn t7112_her_day56_gets_an_auto_crossover() {
 fn t7112_her_day56_crossover_changes_no_way() {
     use crate::track::net::path_edge;
     use crate::track::wasm::test_util::{at_node, ends};
-    let (before, _, _) = load_t7112_fixture("t7112-berlin-day-56.save");
-    let (mut a, west, east) = load_t7112_fixture("t7112-berlin-day-56.save");
+    let Some((before, _, _)) = load_t7112_fixture("t7112-berlin-day-56.save") else { return };
+    let (mut a, west, east) = load_t7112_fixture("t7112-berlin-day-56.save").unwrap();
     a.set_route_kind(3);
     assert_eq!(a.add_route(&ends(at_node(&a, 354), at_node(&a, 355)), &[], 1, false), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -1399,11 +1412,10 @@ fn t7155_her_tashkent_line2_loads_joined() {
 #[test]
 fn t7118_her_warsaw_joints_heal_on_load() {
     use crate::track::tracks::Join;
-    let path = format!("{}/../checks/fixtures/t7118-warsaw-day-357.save", env!("CARGO_MANIFEST_DIR"));
-    let (level, raw) = save_net(&path).unwrap_or_else(|| panic!("no fixture at {path}"));
+    let Some((level, raw)) = load_fixture_save("t7118-warsaw-day-357.save") else { return };
     let mut healed = TrackApi::new(21.0, 52.23, true);
     healed.set_load_level(level);
-    assert!(healed.load(&raw), "failed to load {path}");
+    assert!(healed.load(&raw), "failed to load t7118-warsaw-day-357.save");
     let all_nodes: Vec<u32> = (0..healed.w.net.node_count() as u32)
         .filter(|&n| healed.w.net.node_ok(n) && healed.w.net.port_count(n) >= 2)
         .collect();
@@ -1429,7 +1441,7 @@ fn t7118_her_warsaw_joints_heal_on_load() {
 
     let mut skipped = TrackApi::new(21.0, 52.23, true);
     skipped.set_load_level(crate::track::save::MET_PAIRS_LEVEL);
-    assert!(skipped.load(&raw), "failed to load {path} at MET_PAIRS_LEVEL");
+    assert!(skipped.load(&raw), "failed to load t7118-warsaw-day-357.save at MET_PAIRS_LEVEL");
     let missing = skipped.w.net.meet_pairs(&all_nodes);
     assert!(missing.pairs.len() >= cuts.len(), "unhealed load finds all 7 cuts: {:?}", missing.pairs);
     for &(node, ea, _, slot) in &cuts {

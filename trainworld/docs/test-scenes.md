@@ -56,7 +56,7 @@ A test's empty world comes from the same file's start helpers (`api_bare`, `api_
 
 ## Her saves
 
-Her-save tests live under `trainworld/checks/fixtures/` (tracked, left out of the open-source copy), load the save as stored without rewriting its tracks or ways, and are not `#[ignore]`d so every landing runs them.
+Her-save tests live under `trainworld/checks/fixtures/` (tracked, left out of the open-source copy), load the save as stored without rewriting its tracks or ways through `mend_tests::load_fixture_save` (skips when `checks/fixtures/` is absent in the open-source copy; panics if a named fixture is missing in the main repo), and are not `#[ignore]`d so every landing runs them.
 
 - `trainworld/checks/fixtures/t7112-berlin-day-55.save` (her 12-19 08:34, Berlin Friesenstraße -> Golßener Straße): split two-way singles with manual crossover 294 (`mend_tests.rs` `t7112_her_day55_turns_back_at_friesenstrasse`, `t7112_her_day55_turns_without_her_crossover`; T-7112).
 - `trainworld/checks/fixtures/t7112-berlin-day-56.save` (her 12-19, Berlin Friesenstraße -> Golßener Straße): crossover deleted, side tracks automatic one-way (`mend_tests.rs` `t7112_her_day56_gets_an_auto_crossover`, `t7112_her_day56_crossover_changes_no_way`; T-7112).
