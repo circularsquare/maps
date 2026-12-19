@@ -715,22 +715,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-7025 [P2] {L:map-look} Lines on one track of a double stay inside it (taking, 2026-12-18, agent tdraw)
+- T-7025 [P2] {L:map-look} Lines on one track of a double stay inside it
   - Context: Landing 2 of notes/T-7025-plan.md; landings 1 and 3 are T-7027 and T-7028. Check notes/T-7025-check.md failed only here: her ask a-2026-12-18-31 (lines shift toward a double's middle at mid zoom) and 10 missed Strokes.lane stride-2 readers. Starts after her answer and T-7021.
   - Goal: Crossovers, splits and station approaches stay inside the pair's outline at every zoom, meeting at one endpoint.
   - Other: notes/T-7025.md
-- T-7027 [P2] {L:map-look} Tapered segments are exact at their own ends (taking, 2026-12-18, agent tdraw)
-  - Context: Landing 1 of notes/T-7025-plan.md (check notes/T-7025-check.md: clean). Her 12-18 picture 8: a tram drawn into an island station steps at every segment, because each segment spreads its end values over its round-cap overhang and neighbours disagree at joints. Edits STROKE_VS, so it starts after T-6998 landing 2.
-  - Goal: A line's width, gap, wires and shift change smoothly along its length, with no step at any joint.
-  - Other: notes/T-7025-plan.md
-- T-7028 [P2] {L:map-look} {after:T-7027} High speed's middle line keeps one width (taking, 2026-12-18, agent tdraw)
-  - Context: Landing 3 of notes/T-7025-plan.md, checked clean. Her 12-18: the middle 'should never get thicker as the gap between the tracks space apart.' Near an island the white middle and thin centre line widen with the gap. Extra room: white far out, pale only close in (her 12-18 a-31: "it should not be pale because pale only happens when ur zoomed in"). Uses T-7027's width.
-  - Goal: On high speed track the white middle far out and the thin centre line close in are each one width along the whole line.
-  - Other: notes/T-7025-plan.md
-- T-7029 [P1] {L:map-look} Drawn join check measures ends where the shader draws them (taking, 2026-12-18, agent tdraw)
-  - Context: Her North America save shows a red banner with 38 false I5 'drawn gap' breaks (notes/na-i5-gaps-2026-12-18.md): drawnJoins.ts drawnEnd adds a pair end's rail offset on top of band metres already measured from the rail, so the 2 m half spacing counts twice. From T-6900. The map itself joins up.
-  - Goal: The drawn join check places every stroke end as STROKE_VS does, through one shared function, and finds no break where the map joins up.
-  - Other: notes/na-i5-gaps-2026-12-18.md
 - T-7063 [P3] {L:map-look} Only the biggest attractions show on screen
   - Context: Her 12-18, with a Paris screenshot after world data added more attractions: 'i think theres maybe too many displayed in some cities like paris. i think it'd be nice to only show the biggest like 15 or so on screen.' Rank by visitors among those in view.
   - Goal: At most about 15 attraction icons show in view, the biggest by visitors; the rest appear as you zoom in.
@@ -746,7 +734,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: At a Terminal where trains turn on both platforms, the map makes up a 50 m crossover for a train on the other platform (her 12-18 Middleton screenshot, Leeds day-26 save, line 19). The sim already picks that platform (EndAlt) but never says which track such a train runs. Landing 1 of notes/T-7082-plan.md, about 100 min, Neon.
   - Goal: For every Terminal end that turns on both platforms, the sim sends the partner train's way in and way out as points, and each turning end's throat length.
   - Other: notes/T-7082-plan.md; notes/T-7082-diagnosis.md
-- T-7084 [P2] {L:map-look} {after:T-7028} A line keeps its outside spacing through a station box
+- T-7084 [P2] {L:map-look} A line keeps its outside spacing through a station box (taking, 2026-12-18, agent t7084)
   - Context: Her 12-18 screenshots: a double's line jumps to the box sides inside an island station, then back. Drawing only: the box's thinned width also feeds the line's spread (rendererShaders.ts loneW, about :416), so the edges move out. Pass the uncapped width there; the box only thins strokes. Keeps her a-2026-12-18-31 mid-zoom look. After tdraw.
   - Goal: A line enters, crosses and leaves a station box with no sideways jump at any zoom.
   - Other: notes/station-box-lines-2026-12-18.md
@@ -754,7 +742,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The train shader, picking and the train guard draw a train on the other platform with a made-up 50 m swerve (acrossAt, TURNBACK_M). T-7082 sends the real ways. Takes over T-7055's bay and row maths. Landing 2 of notes/T-7082-plan.md, about 90 min, Neon.
   - Goal: A train on the other platform is drawn, clicked and followed along the track it runs; acrossAt and TURNBACK_M are gone.
   - Other: notes/T-7082-plan.md
-- T-7087 [P2] {L:map-look} {after:T-7028} {goal:L3} A line's colour runs along the crossovers its trains use
+- T-7087 [P2] {L:map-look} {goal:L3} A line's colour runs along the crossovers its trains use
   - Context: Close in, a double's pair stroke opens its middle, so a crossover folded into it (T-7021) shows bare grey. Her 12-18: 'yes of course a lines color should be drawn along the crossover.' A crossover no train of the line uses stays grey. Landing 3 of notes/T-7082-plan.md, about 50 min, Neon.
   - Goal: Once a pair parts, a used crossover is drawn in its line's colour; zoomed out the double looks as now.
   - Other: notes/T-7082-plan.md
@@ -1167,16 +1155,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
   - Context: Cut the rest toward about 500 track tests in scope, per notes/T-6768.md
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
-- T-7081 [P3] {L:checks} 8800 rebuilds reuse the WASM the landing already built (taking, 2026-12-18, agent t7081)
-  - Context: The 12-18 21:19 rebuild took 14.5 min, 12 of them compiling the sim to WASM twice on 2 cores; Vite took 1.4 min. Each landing already rebuilds the main tree's WASM for the same sim/ code, so key the built WASM by the sim/ tree hash and copy it when it matches.
-  - Goal: An 8800 rebuild after a landing takes about 3 minutes instead of 15, with the same files served.
-- T-7083 [P2] {L:checks} Workers run the close check before reporting done (taking, 2026-12-18, agent t7083)
-  - Context: Her yes 12-18 22:55. Four of 8 refused landings on 12-18 were workers adding unplanned cases after review. The worker runs tools/close_check.py on its own tree and report draft, on the other model, just before reporting; the landing still runs the real check.
-  - Goal: A worker's done report has already passed the close check, so landings stop being refused for unplanned additions.
-  - Other: notes/T-7083.md
 - T-7085 [P1] {L:checks} Landings take minutes, not half an hour
-  - Context: Her 12-18 23:12: 'we need to cut this down. we shouldn't need to test 40 saves.' T-6488's landing: close check ~3 min, then full Rust tests ~6 min, then 40 held saves ~15 min, one after another. Plan: a few varied held saves at landing, all 40 at release prep; the close check runs beside the tests.
-  - Goal: A landing that touches the load path takes under 10 minutes; one that doesn't, under 5.
+  - Context: Her 12-18 23:12: 'we need to cut this down. we shouldn't need to test 40 saves.' T-6488's landing: close check ~3 min, then full Rust tests ~6 min, then 40 held saves ~15 min, one after another. Landing 1 of notes/T-7085-plan.md: 8 held saves at landing, all 40 at release prep; light WASM without wasm-opt; the close check in the background, reusing the worker's draft verdict. About 60 min, Astra.
+  - Goal: A landing that touches the load path takes about 10 minutes, not 25; one with no sim change, about 1-2.
+  - Other: notes/T-7085-plan.md
+- T-7088 [P2] {L:checks} {after:T-7085} Landings rerun only the changed sim modules' tests
+  - Context: Her 12-18 23:45: 'running only the related parts tests is probably fine and will save time overall.' Landing 2 of notes/T-7085-plan.md: when the worker's full suite passed on its exact sim/ and master changed none of its sim/ files, the landing runs only those modules' tests; full suite at release prep. Waits on the cross-area break count (artifacts/trainworld/scratch/xbreak/result.md).
+  - Goal: A sim landing with no overlap saves the full suite's rerun, about 2 min, and the full suite still runs before every publish.
+  - Other: notes/T-7085-plan.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
