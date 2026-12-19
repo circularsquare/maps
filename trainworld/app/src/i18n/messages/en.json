@@ -1378,6 +1378,8 @@
   "routeFault.noTurn": "{vehicle, select, tram {Trams can't turn back here} other {Trains can't turn back here}}",
   "routeFault.disconnected": "These tracks don't connect",
   "routeFault.missing": "No track here for {distance}",
+  "routeFault.byCrossover": "{vehicle, select, tram {Trams use a crossover to get around this} other {Trains use a crossover to get around this}}",
+  "routeFault.byReversal": "{vehicle, select, tram {Trams reverse to get around this} other {Trains reverse to get around this}}",
   "lineInspector.brokenNoRoute": "No route between these stops",
   "lineInspector.brokenNoTurn": "{vehicle, select, tram {Trams can't turn back at the end of this line} other {Trains can't turn back at the end of this line}}",
   "lineInspector.brokenNoLap": "This loop's track only goes around one way. Set the line to One way to run it.",

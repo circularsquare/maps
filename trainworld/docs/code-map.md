@@ -103,7 +103,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `ferry.rs`: ferry line exports
 - `flip.rs`: switching running side
 - `flyover.rs`: flyover placement at junctions
-- `gap.rs`: route fault places (missing track, one-way track, can't turn back) for broken lines and refused stop additions
+- `gap.rs`: route fault places (missing track, one-way track, can't turn back, bypassed gaps) for broken lines, refused stop additions, and running lines using automatic crossovers or reversals
 - `groups.rs`: line groups and manual order
 - `joins.rs`: joining and splitting stations
 - `keeps.rs`: kept bus stop exports

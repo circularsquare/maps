@@ -40,7 +40,7 @@ export function showFault(f: RouteFault) {
   locatePoints(f.ends, 15, STATIONS_ZOOM);
 }
 
-export const REASON = { gap: 1, oneWay: 2, noTurn: 3 } as const;
+export const REASON = { gap: 1, oneWay: 2, noTurn: 3, byCrossover: 4, byReversal: 5 } as const;
 
 export function brokenIssueText(issue: string | undefined, tram?: boolean) {
   if (issue === "NoLapBack") return t("lineInspector.brokenNoLap");
@@ -113,14 +113,13 @@ export function startRouteFaults() {
   let framed: typeof refusedStop.value = null;
   effect(() => {
     const open = troubleOpen.value, refused = refusedStop.value;
-    // While Issues is open the selection is already covered by the batch.
-    const line = open ? refused?.line ?? null : markedLine.value;
+    const line = refused?.line ?? markedLine.value;
     const w = (open || line !== null) && version.value !== undefined ? world.peek() : null;
     const lines: number[] = [];
     if (w && open) {
       for (const l of w.save.lines) if (w.lineStats[l.id]?.status === "broken") lines.push(l.num);
     }
-    if (w && line !== null && (refused || w.lineStats[String(line)]?.status === "broken") && !lines.includes(line)) lines.push(line);
+    if (w && line !== null && !lines.includes(line)) lines.push(line);
     if (!lines.length) {
       answer.value = empty;
       return;

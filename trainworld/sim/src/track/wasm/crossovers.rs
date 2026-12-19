@@ -20,7 +20,7 @@ mod detour;
 #[path = "manual_crossover.rs"]
 mod manual_crossover;
 #[path = "turns.rs"]
-mod turns;
+pub(super) mod turns;
 
 /// Result of planning a crossover (`plan_crossover` on one piece, or `plan_crossover_across` between two singles).
 pub(crate) struct PlannedCrossover {

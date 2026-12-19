@@ -1387,6 +1387,15 @@ running line's trains stop at then wins over one they do; then the nearest.
   on a refused stop click. When every pair reaches on a broken line with all stored path entries live
   and `line_gap` finds a broken step (other than a loop's return lap, reason 3), one red ring sits at
   that entry's end node (hover: "Trains can't turn back here").
+- **Bypassed gaps** (T-6516, `map/routeMarks.ts`, `TrackApi::route_faults`). A running rail or tram line
+  selected or being edited walks straight on along joined non-crossover tracks (up to 2 km, stopping at
+  its next/previous stop) from each automatic crossover it crosses (forward along the track it left,
+  backward along the track it returns to; reason 4) and each free-turn reversal away from its stops
+  (reason 5). It marks the first loose end that lines up with a free end at the same joint (facing ≥ 135°,
+  ≤ 2 m sideways), or, if not at or within 30 m past a platform on its piece, with a free end or track
+  side straight ahead (≤ 50 m, within 20° past 4 m, meeting ≤ 45°, within 0.5 level).
+  Hover shows the gap text plus "Trains use a crossover to get around this" or "Trains reverse to get
+  around this". Not shown in the line panel or Issues list.
 - **Loops** (T-798): the first stop's marker says "Right click to close the loop" (tier 5, under "Click
   to remove the stop") while the line has two or more stops and track leads round from the last stop back to it
   without the train going back the way it came or back over the line's own track (a ring, a circle; T-3021); the

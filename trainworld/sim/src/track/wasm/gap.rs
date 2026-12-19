@@ -1,19 +1,43 @@
-//! Where a line's route fails (`route_faults`, T-6515, T-6517): missing track (1), one-way track (2), or can't turn back (3).
+//! Where a line's route fails or turns aside (`route_faults`, T-6515, T-6517, T-6516):
+//! missing track (1), one-way track (2), can't turn back (3), or a gap bypassed by an automatic crossover (4) or reversal (5).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::f64::consts::PI;
 
 use super::lines::HopWay;
 use super::*;
 use crate::track::compile::TrackId;
 use crate::track::complexes::ComplexesOnce;
+use crate::track::net::path_dir;
+use crate::track::params::LEVEL_H;
 use crate::track::runs::{autofill_in, departing, exact_closed, Runs};
 
 const REASON_GAP: f64 = 1.0;
 const REASON_ONE_WAY: f64 = 2.0;
 const REASON_NO_TURN: f64 = 3.0;
+const REASON_BY_CROSSOVER: f64 = 4.0;
+const REASON_BY_REVERSAL: f64 = 5.0;
 const TIE_M: f64 = 1.0;
 /// Lateral margin (m) subtracted from a piece's centre-line distance floor so offset rails are never skipped.
 const LATERAL_PAD_M: f64 = 50.0;
+/// Max walk (m) from an automatic crossover or reversal to the loose end it bypasses (`aside.py`).
+const ASIDE_WALK_M: f64 = 2000.0;
+/// Max sideways offset (m) between two unjoined ends facing each other at the same joint (`neartest.py`).
+const JOINT_SIDE_M: f64 = 2.0;
+/// Min angle (deg) between two pieces' headings out of a joint to count as facing each other (`neartest.py`).
+const JOINT_FACE_DEG: f64 = 135.0;
+/// Max reach (m) straight ahead from a loose end to a free end or track side (`neartest.py`).
+const AHEAD_M: f64 = 50.0;
+/// Distance (m) within which a free end ahead is accepted regardless of bearing cone (`neartest.py`).
+const AHEAD_ANY_ANGLE_M: f64 = 4.0;
+/// Half-angle (deg) of the straight-ahead search cone past `AHEAD_ANY_ANGLE_M` (`neartest.py`).
+const CONE_DEG: f64 = 20.0;
+/// Max angle (deg) between the loose end's forward heading and the target track's direction (`neartest.py`).
+const MEET_DEG: f64 = 45.0;
+/// Max vertical separation (levels) between a loose end and the track it lines up with (`neartest.py`).
+const LEVEL_GAP: f64 = 0.5;
+/// Skip a loose end within this distance (m) past a platform on its piece (E14, `neartest.py`).
+const PLATFORM_PAST_M: f64 = 30.0;
 
 enum PairGap {
     Joined,
@@ -513,24 +537,340 @@ impl TrackApi {
         let runs = autofill_in(net, net.line_runs(line), first, self.line_one_way(line), None, cx);
         Some((runs, net.stops_tram(first)))
     }
+
+    /// Walk straight on from track `start` out of end `start_w` along joined non-crossover tracks until reaching a loose
+    /// end, stopping at `ASIDE_WALK_M` or `limit_stop`.
+    fn walk_on(
+        &self,
+        joins: &mut NodeJoins,
+        start: TrackId,
+        start_w: usize,
+        tram: bool,
+        limit_stop: u32,
+    ) -> Option<(TrackId, usize)> {
+        let net = &self.w.net;
+        let mut cur_t = start;
+        let mut cur_w = start_w;
+        let mut walked = 0.0;
+        let mut seen = HashSet::new();
+        while seen.insert(cur_t) {
+            let piece = net.track(cur_t).piece;
+            if piece == u32::MAX {
+                return None;
+            }
+            let node = net.end_node(piece, cur_w as u32);
+            if node == limit_stop {
+                return None;
+            }
+            let h_out = head_in(net, piece, cur_w) + PI;
+            let me = (cur_t, cur_w);
+            let mut next: Option<(f64, TrackId, usize)> = None;
+            for &(a, b) in joins.pairs(net, node) {
+                let (ot, ow) = if a == me {
+                    b
+                } else if b == me {
+                    a
+                } else {
+                    continue;
+                };
+                let np = net.track(ot).piece;
+                if np == u32::MAX || net.edge_barred(np, tram) || net.is_crossover_single(np) || self.is_auto_turnback(np) {
+                    continue;
+                }
+                let turn = ang_deg(head_in(net, np, ow), h_out);
+                if next.is_none_or(|(best, _, _)| turn < best) {
+                    next = Some((turn, ot, ow));
+                }
+            }
+            let Some((_, nt, nw)) = next else {
+                return Some((cur_t, cur_w));
+            };
+            let np = net.track(nt).piece;
+            if net.stops_cut_on(np).any(|s| s == limit_stop) {
+                return None;
+            }
+            walked += net.edge_len[np as usize];
+            if walked > ASIDE_WALK_M {
+                return None;
+            }
+            cur_t = nt;
+            cur_w = 1 - nw;
+        }
+        None
+    }
+
+    /// Whether loose end `(t, w)` looks meant to join track at the same joint or straight ahead (`neartest.py`).
+    fn lined_up(&self, joins: &mut NodeJoins, t: TrackId, w: usize, tram: bool) -> Option<(f64, [f64; 2], [f64; 2])> {
+        let net = &self.w.net;
+        let e = net.track(t).piece;
+        if e == u32::MAX || !net.edge_ok(e) {
+            return None;
+        }
+        let node = net.end_node(e, w as u32);
+        let s_me = if w == 0 { 0.0 } else { net.edge_len[e as usize] };
+        let rail_me = net.rail(e, net.track(t).key);
+        let [x, y, z_me] = rail_me.point(s_me);
+        let pt_a = [x, y];
+        let h_me = head_in(net, e, w);
+        let off_me = rail_me.off_at(s_me);
+        let side_me = if w == 0 { off_me } else { -off_me };
+
+        // Same joint: a free end of another piece at this node facing us within `JOINT_SIDE_M`.
+        let mut best_joint: Option<(f64, [f64; 2])> = None;
+        for &c in net.node_ports[node as usize].ends() {
+            let oe = c >> 1;
+            let ov = (c & 1) as usize;
+            if oe == e || !net.edge_ok(oe) || net.edge_barred(oe, tram) || net.is_crossover_single(oe) {
+                continue;
+            }
+            if ang_deg(h_me, head_in(net, oe, ov)) < JOINT_FACE_DEG {
+                continue;
+            }
+            let s_o = if ov == 0 { 0.0 } else { net.edge_len[oe as usize] };
+            for ot in net.piece_tracks(oe) {
+                if joins.has_partner(net, node, ot, ov, tram) {
+                    continue;
+                }
+                let rail_o = net.rail(oe, net.track(ot).key);
+                let off_o = rail_o.off_at(s_o);
+                let side_o = if ov == 0 { off_o } else { -off_o };
+                let g = (side_me + side_o).abs();
+                if g <= JOINT_SIDE_M && best_joint.is_none_or(|(bg, _)| g < bg) {
+                    let p = rail_o.point(s_o);
+                    best_joint = Some((g, [p[0], p[1]]));
+                }
+            }
+        }
+        if let Some((_, pt_b)) = best_joint {
+            let k_gap = net.k_at(0.5 * (pt_a[1] + pt_b[1]));
+            let metres = (pt_a[0] - pt_b[0]).hypot(pt_a[1] - pt_b[1]) / k_gap;
+            return Some((metres, pt_a, pt_b));
+        }
+
+        // Skip the straight-ahead check at a platform's own buffer end (E14, `aside.py` order: same-joint first).
+        if at_platform(net, e, w) {
+            return None;
+        }
+
+        // Ahead: a free end or track side of another piece within `AHEAD_M`.
+        let k = net.k_at(y);
+        let h = h_me + PI;
+        let (ux, uy) = (h.cos(), h.sin());
+        let box_r = (AHEAD_M + LATERAL_PAD_M) * k;
+        // `in_box` returns None only when the grid has fewer cells than this ~200 m box (<= 3 cells total).
+        let cands = net.grid.in_box([x - box_r, y - box_r, x + box_r, y + box_r])
+            .unwrap_or_else(|| (0..net.edge_count() as u32).collect());
+        let here = net.node_ports[node as usize].ends();
+        let max_dz = LEVEL_GAP * LEVEL_H;
+        let mut best_m = f64::INFINITY;
+        let mut best_pt: Option<[f64; 2]> = None;
+
+        for oe in cands {
+            if oe == e
+                || !net.edge_ok(oe)
+                || net.edge_barred(oe, tram)
+                || net.is_crossover_single(oe)
+                || here.iter().any(|&c| (c >> 1) == oe)
+            {
+                continue;
+            }
+            for ov in 0..2 {
+                if ang_deg(h, head_in(net, oe, ov)) > MEET_DEG {
+                    continue;
+                }
+                let onode = net.end_node(oe, ov as u32);
+                let s_o = if ov == 0 { 0.0 } else { net.edge_len[oe as usize] };
+                for ot in net.piece_tracks(oe) {
+                    if joins.has_partner(net, onode, ot, ov, tram) {
+                        continue;
+                    }
+                    let [ex, ey, ez] = net.rail(oe, net.track(ot).key).point(s_o);
+                    let dm = (ex - x).hypot(ey - y) / k;
+                    if dm > AHEAD_M || (ez - z_me).abs() > max_dz {
+                        continue;
+                    }
+                    if dm > AHEAD_ANY_ANGLE_M && ang_deg(h, (ey - y).atan2(ex - x)) > CONE_DEG {
+                        continue;
+                    }
+                    if dm < best_m {
+                        best_m = dm;
+                        best_pt = Some([ex, ey]);
+                    }
+                }
+            }
+            let (_, d_proj) = net.project(oe, x, y);
+            if d_proj / k > AHEAD_M + LATERAL_PAD_M {
+                continue;
+            }
+            let vert = net.edge_vert(oe);
+            let len_o = net.edge_len[oe as usize];
+            for ot in net.piece_tracks(oe) {
+                let chords = net.rail(oe, net.track(ot).key).chords(0.0, len_o);
+                for ch in chords {
+                    let (x0, y0) = (ch.x0, ch.y0);
+                    let (sx, sy) = (ch.th0.cos() * ch.plen, ch.th0.sin() * ch.plen);
+                    let den = ux * sy - uy * sx;
+                    if den.abs() < 1e-9 {
+                        continue;
+                    }
+                    let f = ((x0 - x) * sy - (y0 - y) * sx) / den;
+                    let g = ((x0 - x) * uy - (y0 - y) * ux) / den;
+                    let dm = f / k;
+                    if f > 0.0 && (0.0..=1.0).contains(&g) && dm <= AHEAD_M {
+                        let a = ang_deg(h, ch.th0);
+                        if a.min(180.0 - a) > MEET_DEG {
+                            continue;
+                        }
+                        let z_hit = geom::height_at(vert, ch.s0 + g * ch.len);
+                        if (z_hit - z_me).abs() > max_dz {
+                            continue;
+                        }
+                        if dm < best_m - 1e-6 {
+                            best_m = dm;
+                            best_pt = Some([x + ux * f, y + uy * f]);
+                        }
+                    }
+                }
+            }
+        }
+        let pt_b = best_pt?;
+        let k_gap = net.k_at(0.5 * (pt_a[1] + pt_b[1]));
+        let metres = (pt_a[0] - pt_b[0]).hypot(pt_a[1] - pt_b[1]) / k_gap;
+        Some((metres, pt_a, pt_b))
+    }
+
+    /// Rule B (T-6516): on a running line, mark the first gap an automatic crossover or free-turn reversal gets around.
+    fn aside_place(
+        &self,
+        line: u32,
+        runs: &Runs,
+        tram: bool,
+        joins: &mut Option<NodeJoins>,
+    ) -> Option<(f64, u32, u32, f64, [f64; 2], [f64; 2])> {
+        let net = &self.w.net;
+        let path0 = net.line_path(line);
+        if path0.is_empty() {
+            return None;
+        }
+        let back_owned: Vec<PathEntry> = if runs[1].len() >= 2 {
+            if let Some(bp) = net.back_path(line).filter(|b| !b.is_empty()) {
+                bp
+            } else {
+                let s0: Vec<u32> = runs[0].iter().map(|s| s.node).collect();
+                net.return_path(&s0, path0, None)
+            }
+        } else {
+            vec![]
+        };
+        let run_paths: [&[PathEntry]; 2] = [path0, &back_owned];
+
+        for (r, &path) in run_paths.iter().enumerate() {
+            if path.len() < 2 || runs[r].len() < 2 {
+                continue;
+            }
+            let mut stop_nodes: Option<Vec<u32>> = None;
+            let mut places: Option<Option<Vec<usize>>> = None;
+
+            for q in 1..path.len() {
+                let (p0, p1) = (path[q - 1], path[q]);
+                let (e0, e1) = (path_edge(p0), path_edge(p1));
+                let auto0 = self.is_auto_turnback(e0);
+                let auto1 = self.is_auto_turnback(e1);
+                let enter_xo = auto1 && !auto0;
+                let leave_xo = auto0 && !auto1;
+                let rev = !enter_xo && !leave_xo && net.turns_back(p0, p1) && {
+                    let sn = stop_nodes.get_or_insert_with(|| runs[r].iter().map(|s| s.node).collect());
+                    let turn_n = net.path_nodes(p1).0;
+                    !sn.contains(&turn_n) && net.free_turn(sn, path, q)
+                };
+                if !enter_xo && !leave_xo && !rev {
+                    continue;
+                }
+
+                let (track, start_w, reason, forward) = if enter_xo {
+                    let Some(t) = net.entry_track(p0) else { continue };
+                    (t, 1 - path_dir(p0) as usize, REASON_BY_CROSSOVER, true)
+                } else if leave_xo {
+                    let Some(t) = net.entry_track(p1) else { continue };
+                    (t, path_dir(p1) as usize, REASON_BY_CROSSOVER, false)
+                } else {
+                    let Some(t) = net.entry_track(p0) else { continue };
+                    (t, 1 - path_dir(p0) as usize, REASON_BY_REVERSAL, true)
+                };
+
+                let sn = stop_nodes.get_or_insert_with(|| runs[r].iter().map(|s| s.node).collect());
+                let pos = places.get_or_insert_with(|| net.stop_places(line, r as u8, sn, path).map(|(p, _)| p));
+                let (from, to, limit_stop) = if let Some(pos) = pos {
+                    let j = pos.partition_point(|&p| p < q).saturating_sub(1).min(runs[r].len() - 2);
+                    (runs[r][j].serves, runs[r][j + 1].serves, if forward { runs[r][j + 1].node } else { runs[r][j].node })
+                } else {
+                    (runs[r][0].serves, runs[r][runs[r].len() - 1].serves, u32::MAX)
+                };
+
+                let j = joins.get_or_insert_with(|| NodeJoins::new(net));
+                let Some((end_t, end_w)) = self.walk_on(j, track, start_w, tram, limit_stop) else {
+                    continue;
+                };
+                if let Some((metres, pt_a, pt_b)) = self.lined_up(j, end_t, end_w, tram) {
+                    return Some((reason, from, to, metres, pt_a, pt_b));
+                }
+            }
+        }
+        None
+    }
+}
+
+/// Heading (rad) pointing into piece `e` from its end `w` (0 = a, 1 = b).
+fn head_in(net: &Network, e: u32, w: usize) -> f64 {
+    let s = if w == 0 { 0.0 } else { net.edge_len[e as usize] };
+    let (_, _, th) = geom::pos_at(net.edge_pieces(e), s);
+    if w == 0 { th } else { th + PI }
+}
+
+/// Unsigned angle difference in degrees, in `[0, 180]`.
+fn ang_deg(a: f64, b: f64) -> f64 {
+    geom::wrap(a - b).abs().to_degrees()
+}
+
+/// Whether end `w` of piece `e` is at a platform or within `PLATFORM_PAST_M` past one on `e` (E14).
+fn at_platform(net: &Network, e: u32, w: usize) -> bool {
+    let node = net.end_node(e, w as u32);
+    if net.platform_len(node) > 0 {
+        return true;
+    }
+    let len = net.edge_len[e as usize];
+    for &(_, s_cut, m) in net.cuts_of(e) {
+        let plen = net.platform_len(m) as f64;
+        if plen > 0.0 {
+            let d = if w == 0 { s_cut } else { len - s_cut };
+            if d <= plen * 0.5 + PLATFORM_PAST_M {
+                return true;
+            }
+        }
+    }
+    let other = net.end_node(e, (1 - w) as u32);
+    let olen = net.platform_len(other) as f64;
+    olen > 0.0 && len <= olen * 0.5 + PLATFORM_PAST_M
 }
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// T-6515, T-6517: where each queried line's route fails, as flat rows of 9:
+    /// T-6515, T-6517, T-6516: where each queried line's route fails or turns aside, as flat rows of 9:
     /// `[line, reason, from, to, metres, lon a, lat a, lon b, lat b]`.
     /// - `stations[k]` is the refused station node id for `lines[k]`, or `u32::MAX` for the line as it stands.
-    /// - `reason`: `1` = missing track (gap), `2` = one-way track running the wrong way, `3` = can't turn back.
+    /// - `reason`: `1` = missing track (gap), `2` = one-way track running the wrong way, `3` = can't turn back,
+    ///   `4` = gap bypassed by an automatic crossover, `5` = gap bypassed by a reversal.
     /// - `from`, `to`: station node ids (`RunStop::serves`) in travel order (swapped on the return run; equal for reason 3).
     /// - `metres`: straight-line ground metres between point a and point b (`k_at` at the gap); `0` for reasons 2 and 3.
-    /// - `lon a, lat a` is on `from`'s side; `lon b, lat b` is on `to`'s side (equal for reasons 2 and 3).
+    /// - `lon a, lat a` is on `from`'s side (or the loose end for reasons 4-5); `lon b, lat b` is on `to`'s side
+    ///   (or the point it lines up with; equal for reasons 2 and 3).
     /// - At most one row per line; no row means no named fault was found, or `line` is a bus, ferry, or dead line.
     ///   Match rows by `line`, not by index in the input slice.
     pub fn route_faults(&self, lines: &[u32], stations: &[u32]) -> Vec<f64> {
         let net = &self.w.net;
-        let mut joins = NodeJoins::new(net);
-        let mut rail_parts = Parts::new(net, false);
-        let mut tram_parts = Parts::new(net, true);
+        let mut joins: Option<NodeJoins> = None;
+        let mut rail_parts: Option<Parts> = None;
+        let mut tram_parts: Option<Parts> = None;
         let cx = ComplexesOnce::new();
         let f = net.frame();
         let mut out = vec![];
@@ -538,11 +878,32 @@ impl TrackApi {
             let Some((runs, tram)) = self.line_runs_for(line, station, &cx) else {
                 continue;
             };
+            if station == u32::MAX && !self.line_broken(line) {
+                if let Some((reason, from, to, metres, pt_a, pt_b)) = self.aside_place(line, &runs, tram, &mut joins) {
+                    let (lon_a, lat_a) = f.to_lonlat(pt_a[0], pt_a[1]);
+                    let (lon_b, lat_b) = f.to_lonlat(pt_b[0], pt_b[1]);
+                    out.extend([
+                        line as f64,
+                        reason,
+                        from as f64,
+                        to as f64,
+                        metres,
+                        lon_a,
+                        lat_a,
+                        lon_b,
+                        lat_b,
+                    ]);
+                }
+                continue;
+            }
+            let joins = joins.get_or_insert_with(|| NodeJoins::new(net));
+            let rail_parts = rail_parts.get_or_insert_with(|| Parts::new(net, false));
+            let tram_parts = tram_parts.get_or_insert_with(|| Parts::new(net, true));
             let open = !exact_closed(&runs[0]);
             let mut found = false;
             'line: for r in 0..runs.len() {
                 for i in 0..runs[r].len().saturating_sub(1) {
-                    match self.pair_gap(&mut joins, &mut rail_parts, &mut tram_parts, &runs, r, i, tram) {
+                    match self.pair_gap(joins, rail_parts, tram_parts, &runs, r, i, tram) {
                         PairGap::Gap(metres, pt_a, pt_b) => {
                             let (lon_a, lat_a) = f.to_lonlat(pt_a[0], pt_a[1]);
                             let (lon_b, lat_b) = f.to_lonlat(pt_b[0], pt_b[1]);

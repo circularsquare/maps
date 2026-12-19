@@ -1078,4 +1078,4 @@ impl TrackApi {
 
 #[cfg(test)]
 #[path = "turns_tests.rs"]
-mod turns_tests;
+pub(in crate::track::wasm) mod turns_tests;

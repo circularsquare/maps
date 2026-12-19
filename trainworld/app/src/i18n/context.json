@@ -1366,6 +1366,8 @@
   "routeFault.noTurn": "Hover on a red ring where trains or trams on a broken line can't turn back. vehicle: tram or train.",
   "routeFault.disconnected": "Hover on a red ring where two nearby tracks fail to join.",
   "routeFault.missing": "Hover on a red ring. {distance} is the length of missing track including its unit.",
+  "routeFault.byCrossover": "Second line of hover on a red ring where a working line uses an automatic crossover to get around a gap. vehicle: tram or train.",
+  "routeFault.byReversal": "Second line of hover on a red ring where a working line reverses to get around a gap. vehicle: tram or train.",
   "lineInspector.brokenNoRoute": "Alert in a line view when no track was removed but the line's stops have no valid route (for example after removing an exact stop).",
   "lineInspector.brokenNoTurn": "Alert in a line view when its track is intact but trains or trams have no way to turn back at the end of the line. vehicle: tram or train.",
   "lineInspector.brokenNoLap": "Alert in a line view when a loop set to Both ways has track that only goes around one way.",

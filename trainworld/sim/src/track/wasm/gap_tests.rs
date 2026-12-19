@@ -276,3 +276,159 @@ fn one_way_before_gap_reports_one_way() {
     assert_eq!(fs.len(), 1, "{fs:?}");
     assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (lid, 2, s1, s2));
 }
+
+#[test]
+fn seoul_joint_marks_crossover_gap() {
+    use crate::track::tracks::Join;
+    use crate::track::wasm::test_util::scenes;
+
+    let scenes::Chain { mut a, nodes, xm, my } = scenes::chain_with_tracks(api(), [2; 4], None);
+    let [w, x, m, y, e] = nodes;
+    let (wx, ye) = (piece(&a, w, x), piece(&a, y, e));
+    // Unjoin slot 1 at M on both pieces (Seoul shape: two loose ends at the same joint).
+    a.unchecked(|a| {
+        for piece in [xm, my] {
+            let end_w = if a.w.net.edge_a[piece as usize] == m { 0 } else { 1 };
+            let d = a.w.net.edge_data(piece).unwrap();
+            let mut tracks = d.tracks.clone();
+            tracks.recs_mut()[1].join[end_w] = Join::Loose;
+            tracks.recs_mut()[1].end[end_w] = 0;
+            a.w.apply(crate::track::wasm::test_util::from_old_save(piece, EdgeData { tracks, ..d })).unwrap();
+        }
+    });
+    // Both tracks two-way on both sides of the cut at M so automatic crossovers can route around slot 1.
+    assert_eq!(a.set_tracks_way(&[xm, xm, my], &[0, 1, 1], &[3, 3, 3]), 0, "{}", a.issues());
+    // Compute M's track 1 end before laying the line (the laid crossover splits xm).
+    let xm_end = if a.w.net.edge_a[xm as usize] == m { 0.0 } else { a.w.net.edge_len[xm as usize] };
+    let k1 = a.w.net.edge_recs[xm as usize].recs()[1].key;
+    let p_t1 = a.w.net.rail(xm, k1).point(xm_end);
+    let k1_w = a.w.net.edge_recs[wx as usize].recs()[1].key;
+    let k1_e = a.w.net.edge_recs[ye as usize].recs()[1].key;
+
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(id, w, 1, k1_w as u32), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(id, e, 0, k1_e as u32), 0, "{}", a.issues());
+    assert!(!a.line_broken(id), "line should run around the unjoined slot via automatic crossovers");
+    let has_auto = a.w.net.line_path(id).iter().any(|&p| a.is_auto_turnback(crate::track::net::path_edge(p)));
+    assert!(has_auto, "expected automatic crossover around M");
+
+    let fs = faults(&a, &[id], &[u32::MAX]);
+    assert_eq!(fs.len(), 1, "{fs:?}");
+    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 4, w, e));
+    assert!(near(fs[0].a, [p_t1[0], p_t1[1]], 2.0) && near(fs[0].b, [p_t1[0], p_t1[1]], 2.0), "{:?} vs {p_t1:?}", fs[0]);
+}
+
+#[test]
+fn joined_gap_clears_mark_and_keeps_crossover() {
+    use crate::track::wasm::test_util::edge_at;
+
+    let mut a = api();
+    // Two double pieces with a 30 m gap between x = 2000 and x = 2030.
+    route(&mut a, 0.0, 0.0, 2000.0, 0.0);
+    route(&mut a, 2030.0, 0.0, 4000.0, 0.0);
+    // Join only track 0 (north, y = +2) across the gap; track 1 (south, y = -2) stays open.
+    let e_left = edge_at(&a, 1000.0);
+    let e_right = edge_at(&a, 3000.0);
+    assert_eq!(a.set_tracks_way(&[e_left, e_left, e_right, e_right], &[0, 1, 0, 1], &[3; 4]), 0, "{}", a.issues());
+    let n_left = node_near(&a, 2000.0, 0.0);
+    let n_right = node_near(&a, 2030.0, 0.0);
+    let k0_l = a.w.net.edge_recs[e_left as usize].recs()[0].key;
+    let k0_r = a.w.net.edge_recs[e_right as usize].recs()[0].key;
+    let p0_l = a.w.net.rail(e_left, k0_l).point(a.w.net.edge_len[e_left as usize]);
+    let p0_r = a.w.net.rail(e_right, k0_r).point(0.0);
+    let k1_l = a.w.net.edge_recs[e_left as usize].recs()[1].key;
+    let k1_r = a.w.net.edge_recs[e_right as usize].recs()[1].key;
+    let p1_l = a.w.net.rail(e_left, k1_l).point(a.w.net.edge_len[e_left as usize]);
+    let p1_r = a.w.net.rail(e_right, k1_r).point(0.0);
+    a.set_route_join(&[p0_l[0], p0_l[1], p0_r[0], p0_r[1]]);
+    assert_eq!(a.add_route(&ends(at_node(&a, n_left), at_node(&a, n_right)), &[], 1, false), 0, "{}", a.issues());
+
+    let sw = station(&mut a, 500.0, 0.0, "W");
+    let se = station(&mut a, 3500.0, 0.0, "E");
+    let k1_w = a.w.net.edge_recs[edge_at(&a, 1200.0) as usize].recs()[1].key;
+    let k1_e = a.w.net.edge_recs[edge_at(&a, 2800.0) as usize].recs()[1].key;
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(id, sw, 1, k1_w as u32), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(id, se, 0, k1_e as u32), 0, "{}", a.issues());
+    assert!(!a.line_broken(id), "line should run via automatic crossovers across the single-track bridge");
+
+    let fs = faults(&a, &[id], &[u32::MAX]);
+    assert_eq!(fs.len(), 1, "{fs:?}");
+    assert_eq!(fs[0].reason, 4, "{:?}", fs[0]);
+    assert!((fs[0].metres - 30.0 / a.w.net.k_at(0.0)).abs() < 3.0, "{:?}", fs[0]);
+    let auto_xos: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.is_auto_turnback(e)).collect();
+    assert!(!auto_xos.is_empty(), "expected automatic crossovers");
+
+    // Now join track 1 (south, y = -2) across the 30 m gap.
+    a.set_route_join(&[p1_l[0], p1_l[1], p1_r[0], p1_r[1]]);
+    assert_eq!(a.add_route(&ends(at_node(&a, n_left), at_node(&a, n_right)), &[], 1, false), 0, "{}", a.issues());
+
+    let fs_after = faults(&a, &[id], &[u32::MAX]);
+    assert!(fs_after.is_empty(), "joining the gap must clear the mark: {fs_after:?}");
+    assert!(auto_xos.iter().any(|&xo| a.is_auto_turnback(xo)), "goal-keeping: automatic crossovers stay after join");
+}
+
+#[test]
+fn end_turnback_gets_no_mark() {
+    let (a, _, _) = crate::track::wasm::crossovers::turns::turns_tests::double_line(true, 0);
+    assert!(!a.line_broken(0));
+    let back = a.w.net.back_path(0).unwrap_or_default();
+    let has_auto = a.w.net.line_path(0).iter().chain(back.iter()).any(|&p| a.is_auto_turnback(crate::track::net::path_edge(p)));
+    assert!(has_auto, "fixture must actually cross an automatic turnback crossover");
+    let fs = faults(&a, &[0], &[u32::MAX]);
+    assert!(fs.is_empty(), "ordinary end turnback must get no mark: {fs:?}");
+}
+
+#[test]
+fn small_network_ahead_mark_when_in_box_none() {
+    let mut a = api();
+    // Short network spanning <= 2 grid cells (1 km each) so the ~200 m search box straddling y = 0 and x = 1000
+    // covers 4 cells > grid.cells.len(), making `grid.in_box` return None.
+    assert_eq!(a.add_route(&ends(free(100.0, 0.0), free(950.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_route(&ends([2.0, main as f64, 650.0, 0.0, 0.0], free(350.0, 250.0)), &[], 1, false), 0, "{}", a.issues());
+    let sa = station(&mut a, 250.0, 0.0, "A");
+    let sb = station(&mut a, 450.0, 166.0, "B");
+    let id = line(&mut a, &[sa, sb]);
+    assert!(!a.line_broken(id));
+    assert!(!a.w.net.path_reversals(a.w.net.line_path(id)).is_empty(), "expected a reversal at the stub end");
+
+    // Add a piece 30 m ahead at (980, 0)..(1150, 0): still only 2 cells ((0,0) and (1,0)).
+    assert_eq!(a.add_route(&ends(free(980.0, 0.0), free(1150.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let k = a.w.net.k_at(0.0);
+    let r = 100.0 * k;
+    assert!(a.w.net.grid.in_box([950.0 - r, -r, 950.0 + r, r]).is_none(), "precondition: in_box must return None on tiny grid");
+
+    let fs = faults(&a, &[id], &[u32::MAX]);
+    assert_eq!(fs.len(), 1, "{fs:?}");
+    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 5, sa, sb));
+    assert!(near(fs[0].a, [950.0, 0.0], 2.0) && near(fs[0].b, [980.0, 0.0], 2.0), "{:?}", fs[0]);
+}
+
+#[test]
+fn reversal_past_branch_marks_ahead_gap_only() {
+    let mut a = api();
+    // Main single 0..2600, branch off at x = 2000 back toward (1000, 800): train from A(500, 0) to B(1000, 800)
+    // must run into the stub 2000..2600, reverse at 2600, and take the branch.
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2600.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_route(&ends([2.0, main as f64, 2000.0, 0.0, 0.0], free(1000.0, 800.0)), &[], 1, false), 0, "{}", a.issues());
+    let sa = station(&mut a, 500.0, 0.0, "A");
+    let sb = station(&mut a, 1200.0, 640.0, "B");
+    let id = line(&mut a, &[sa, sb]);
+    assert!(!a.line_broken(id));
+    assert!(!a.w.net.path_reversals(a.w.net.line_path(id)).is_empty(), "expected a reversal at the stub end");
+
+    // With no track ahead of the stub end: no mark.
+    assert!(faults(&a, &[id], &[u32::MAX]).is_empty(), "no piece ahead must get no mark");
+
+    // Add a piece lined up 30 m beyond the stub end at (2630, 0).
+    assert_eq!(a.add_route(&ends(free(2630.0, 0.0), free(3600.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let fs = faults(&a, &[id], &[u32::MAX]);
+    assert_eq!(fs.len(), 1, "{fs:?}");
+    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 5, sa, sb));
+    assert!(near(fs[0].a, [2600.0, 0.0], 2.0) && near(fs[0].b, [2630.0, 0.0], 2.0), "{:?}", fs[0]);
+    assert!((fs[0].metres - 30.0 / a.w.net.k_at(0.0)).abs() < 3.0, "{:?}", fs[0]);
+}

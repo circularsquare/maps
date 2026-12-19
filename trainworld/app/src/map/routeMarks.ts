@@ -55,11 +55,12 @@ export class RouteMarks {
     const tk = this.tk;
     if (stopEditing.peek() && (viaTap.peek() || stopRowAdd.peek() || tk.stops?.pick(x, y) || tk.stops?.viaAt(x, y) || xoAt(tk, x, y))) return null;
     if (f.reason === REASON.oneWay) return [t("stopMarkers.wrongWay")];
-    if (f.reason === REASON.noTurn) {
-      const vehicle = world.peek()?.lineStats[String(f.line)]?.tram ? "tram" : "train";
-      return [t("routeFault.noTurn", { vehicle })];
-    }
-    return [f.metres > 50 ? t("routeFault.missing", { distance: distance(f.metres) }) : t("routeFault.disconnected")];
+    const vehicle = world.peek()?.lineStats[String(f.line)]?.tram ? "tram" : "train";
+    if (f.reason === REASON.noTurn) return [t("routeFault.noTurn", { vehicle })];
+    const head = f.metres > 50 ? t("routeFault.missing", { distance: distance(f.metres) }) : t("routeFault.disconnected");
+    if (f.reason === REASON.byCrossover) return [head, t("routeFault.byCrossover", { vehicle })];
+    if (f.reason === REASON.byReversal) return [head, t("routeFault.byReversal", { vehicle })];
+    return [head];
   }
 
   private draw() {

@@ -26,7 +26,7 @@ fn add_line(a: &mut TrackApi, l: u32, w: u32, es: u32) {
 
 /// `double` with line `l` between W and E; without `auto`, as a save from before full cycles holds it (T-5414: no
 /// crossover, so not running).
-fn double_line(auto: bool, l: u32) -> (TrackApi, u32, u32) {
+pub(in crate::track::wasm) fn double_line(auto: bool, l: u32) -> (TrackApi, u32, u32) {
     let (mut a, w, es) = double(auto);
     if auto {
         add_line(&mut a, l, w, es);
