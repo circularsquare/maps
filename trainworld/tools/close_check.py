@@ -109,8 +109,12 @@ def task_lines(r, tid):
     return [block[0]] + [ln.strip() for ln in block[1:] if ln.strip().startswith(("- Context:", "- Goal:"))]
 
 
-def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, rest=None):
-    (worker, report), later = tasks.closing_reports(r, tid)
+def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, rest=None, draft=None):
+    if draft:
+        newest, later = f"Newest worker report (draft): {os.path.abspath(draft)}", []
+    else:
+        (worker, report), later = tasks.closing_reports(r, tid)
+        newest = f"Newest worker report ({worker['name']}): {os.path.join(r.root, report)}" if worker else "Newest worker report: none"
     names = {f"notes/{tid}.md"} | ({notes.replace(os.sep, "/")} if notes else set())
     plan = tasks.plan_path(r, tid)
     plan_names = {n for n in names if re.search(r"-plan\d*\.md$", n) or os.path.normpath(os.path.join(r.root, n)) == plan}
@@ -168,7 +172,7 @@ def write_brief(r, tid, tree, notes, patch, untracked, path, post_review=None, r
         f"Close check for {tid}: is this task done as its goal says, on the evidence below? Read-only; change nothing.",
         "", "The task in TASKS.md:", *(f"    {ln}" for ln in task), "",
         *rest_block,
-        f"Newest worker report ({worker['name']}): {os.path.join(r.root, report)}" if worker else "Newest worker report: none",
+        newest,
         *(f"Agent report ({rec['name']}): {os.path.join(r.root, where)}" for rec, where in later),
         f"Notes: {', '.join(note_files) or 'none'}",
         *([f"Plan (on master; calls made mid-build sit at its top and count): {', '.join(plan_files)}"]
@@ -242,8 +246,11 @@ def opus(brief, patch, out):
 REVIEWERS = [("Neon", neon), ("Claude Opus", opus)]
 
 
-def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=None, today=None, goal_ok=None):
-    """(exit code, message): 0 with the archive line's sentence, 1 with the refusal."""
+def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=None, today=None, goal_ok=None,
+          draft=None, builder=None):
+    """Draft checks reserve exit 1 for a reviewer's refusal. Exit 2 lets the landing retry a failed check."""
+    if draft and not tasks.fate_done(tasks.read(draft)[0]):
+        return 0, "Close check: not run (Fate is not done)."
     if goal_ok is not None and not any(e.get("id") == goal_ok for e in asks.answers(asks.Store(r.root).logged())):
         return 1, f"{tid}: --goal-ok {goal_ok}: no recorded answer for this ask."
     if skip:
@@ -252,8 +259,9 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
     name = os.path.basename(os.path.normpath(tree))
     gem = os.path.join(maps, "artifacts", "trainworld", "gemini")
     os.makedirs(gem, exist_ok=True)
-    patch = os.path.join(gem, f"close-{name}-{tid}.patch")
-    brief = os.path.join(gem, f"close-{name}-{tid}-brief.md")
+    suffix = "-draft" if draft else ""
+    patch = os.path.join(gem, f"close-{name}-{tid}{suffix}.patch")
+    brief = os.path.join(gem, f"close-{name}-{tid}-brief{suffix}.md")
     base = git(tree, "merge-base", "master", "HEAD").strip()
     write_patch(tree, patch, base)
 
@@ -261,21 +269,23 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
     cw = code_written_info(r, tid, tree, maps)
     post_review = None
     if cw:
-        builder, rev, review_patch = cw
+        _, rev, review_patch = cw
         after_patch, has_after = None, False
         if rev:
-            after_patch = os.path.join(gem, f"close-{name}-{tid}-after.patch")
+            after_patch = os.path.join(gem, f"close-{name}-{tid}-after{suffix}.patch")
             has_after = write_patch(tree, after_patch, rev=rev)
         post_review = (rev, after_patch, has_after, review_patch)
     try:
-        write_brief(r, tid, tree, notes, patch, untracked, brief, post_review=post_review, rest=rest)
+        write_brief(r, tid, tree, notes, patch, untracked, brief, post_review=post_review, rest=rest, draft=draft)
     except tasks.PlanError as exc:
-        return 1, str(exc)
+        return (2 if draft else 1), str(exc)
     stem = os.path.join(maps, "artifacts", "trainworld", "review", f"close-check-{tid}-{(today or date.today()).isoformat()}")
-    order = list(reviewers) if reviewers is not None else reviewers_for(cw[0] if cw else None, cw is not None)
+    order = list(reviewers) if reviewers is not None else reviewers_for(builder if draft else cw and cw[0], bool(draft or cw))
+    if draft:
+        order = order[:1]
     failed = []
     for who, run in order:
-        out = f"{stem}{'-' + who.split()[-1].lower() if failed else ''}.md"
+        out = f"{stem}{suffix}{'-' + who.split()[-1].lower() if failed else ''}.md"
         why = run(brief, patch, out)
         answer = None if why else answer_of(out)
         if answer is None:
@@ -285,6 +295,8 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
         ans, findings = answer
         if ans == "done":
             return 0, " ".join([f"Close check ({by}): done.", *findings])
+        if draft:
+            return 1, f"{tid}: the close check ({by}) on the draft says {ans}"
         if REGRESSION.fullmatch(ans):
             if goal_ok:
                 return 0, f"Close check ({by}): goal trade approved: {goal_ok}."
@@ -294,6 +306,8 @@ def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=N
                        f"Land with --left {tid} \"<what is left>\" to keep it open, or file it as a task and pass --rest.")
         return 1, (f"{tid}: the close check ({by}) says {ans} ({out}). Land with --left {tid} \"<what is left>\" to keep it "
                    f"open, or file the rest and pass --rest T-y.")
+    if draft:
+        return 2, f"{tid}: the draft close check failed ({'; '.join(failed)})."
     return 1, (f"{tid}: the close check failed ({'; '.join(failed)}). Run finish again, or pass --no-close-check \"<why>\" "
                f"(the reason goes in the archive line).")
 
@@ -304,12 +318,19 @@ def main(argv=None):
     ap.add_argument("id")
     ap.add_argument("--tree", required=True, help="the worktree folder whose landing is checked")
     ap.add_argument("--notes")
+    ap.add_argument("--draft", help="worker report to check once before handback")
+    ap.add_argument("--builder", choices=("gemini", "claude", "codex"))
     ap.add_argument("--rest", help="open tasks holding the rest: their goals go into the brief as evidence (\"not done\" still refuses)")
     review = ap.add_mutually_exclusive_group()
     review.add_argument("--skip", help="no check; the reason goes in the archive line")
     review.add_argument("--goal-ok", help="answered ask approving a goal regression")
     a = ap.parse_args(argv)
-    code, msg = check(tasks.Root(str(twpaths.main())), a.id, a.tree, a.notes, a.rest, a.skip, goal_ok=a.goal_ok)
+    if bool(a.draft) != bool(a.builder):
+        ap.error("--draft and --builder must be given together")
+    if a.draft and any(v is not None for v in (a.rest, a.skip, a.goal_ok)):
+        ap.error("--draft cannot be combined with --rest, --skip or --goal-ok")
+    code, msg = check(tasks.Root(str(twpaths.main())), a.id, a.tree, a.notes, a.rest, a.skip, goal_ok=a.goal_ok,
+                      draft=a.draft, builder=a.builder)
     print(msg)
     return code
 

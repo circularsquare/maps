@@ -1201,6 +1201,20 @@ def newest_report(r, tid):
     return worker
 
 
+def fate_of(text):
+    """Last Fate line with its one-based report line number."""
+    lines = text.split("\n")
+    for n in range(len(lines), 0, -1):
+        line = bare(lines[n - 1])
+        if line.startswith("fate:"):
+            return n, line
+
+
+def fate_done(text):
+    fate = fate_of(text)
+    return fate is not None and fate[1][5:].strip() == "done"
+
+
 def open_work(r, tid, notes=None, tree=None):
     """Why task tid is not done, one reason per finding with its file and line; [] when nothing says so. Reads the newest
     worker report for the task (its Fate line; an older report without one: a line starting "Not done") and the headings
@@ -1208,14 +1222,14 @@ def open_work(r, tid, notes=None, tree=None):
     rec, where = newest_report(r, tid)
     out = []
     if rec:
-        ls = [(n, bare(l)) for n, l in enumerate(str(rec.get("text", "")).split("\n"), 1)]
-        fates = [(n, l) for n, l in ls if l.startswith("fate:")]
-        if fates:
-            n, l = fates[-1]
+        text = str(rec.get("text", ""))
+        if fate := fate_of(text):
+            n, l = fate
             if l[5:].strip().startswith("left"):
                 out.append(f"the newest report ({where}, report line {n}) says {l!r}")
         else:
-            out += [f"the newest report ({where}, report line {n}) says {l[:80]!r}" for n, l in ls if l.startswith("not done")]
+            out += [f"the newest report ({where}, report line {n}) says {l[:80]!r}"
+                    for n, l in enumerate(map(bare, text.split("\n")), 1) if l.startswith("not done")]
     names = {os.path.join("notes", f"{tid}.md")} | ({os.path.normpath(notes)} if notes else set())
     roots = [r.root] + ([os.path.join(tree, "trainworld")] if tree else [])
     for p in sorted({os.path.normpath(os.path.join(root, nm)) for root in roots for nm in names}):

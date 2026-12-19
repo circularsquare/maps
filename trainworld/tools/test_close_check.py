@@ -9,6 +9,7 @@ import sys
 import unittest
 from datetime import date, datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parent
 if str(TOOLS) not in sys.path:
@@ -73,9 +74,22 @@ class CloseCheck(unittest.TestCase):
         self.git("add", ".")
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", msg, env=env)
 
-    def check(self, reviewers=None, rest=None, skip=None, notes=None, goal_ok=None):
+    def check(self, reviewers=None, rest=None, skip=None, notes=None, goal_ok=None, **kwargs):
         return close_check.check(self.r, "T-7", str(self.tree), notes=notes, rest=rest, skip=skip, reviewers=reviewers,
-                                 maps=str(self.maps), today=date(2026, 12, 8), goal_ok=goal_ok)
+                                 maps=str(self.maps), today=date(2026, 12, 8), goal_ok=goal_ok, **kwargs)
+
+    def test_draft_skips_left_and_does_not_retry_failed_reviewer(self):
+        draft = self.maps / "report-draft.md"
+        reviewers = [("Neon", failing(self.log)), ("Claude Opus", answering("done", self.log))]
+        with mock.patch.object(close_check, "REVIEWERS", reviewers):
+            draft.write_text("Fate: done\nFate: left: tests", encoding="utf-8")
+            self.assertEqual(self.check(draft=draft, builder="codex")[0], 0)
+            self.assertFalse(self.log)
+            draft.write_text("**Fate:** done", encoding="utf-8")
+            code, msg = self.check(draft=draft, builder="codex")
+            self.assertEqual(code, 2)
+            self.assertIn("quota", msg)
+            self.assertEqual(len(self.log), 1)
 
     def test_goal_trade_needs_a_recorded_answer_and_only_covers_regressions(self):
         store = asks.Store(self.tw)
@@ -236,6 +250,27 @@ class CloseCheck(unittest.TestCase):
         after_diff = after.read_text(encoding="utf-8")
         self.assertIn("+x = 3", after_diff)
         self.assertNotIn("+x = 1", after_diff)
+
+        draft = self.maps / "report-draft.md"
+        draft.write_text("Fate: done", encoding="utf-8")
+        reports.Box(str(self.tw)).write({"id": "r-2", "at": "2026-12-08T10:01:00Z", "name": "other", "task": "T-7",
+                                         "kind": "codex", "text": "Old report"})
+        reports.Box(str(self.tw)).write({"id": "r-3", "at": "2026-12-08T10:02:00Z", "name": "later", "task": "T-7",
+                                         "kind": "review", "text": "Later report"})
+        self.log.clear()
+        reviewers = [("Neon", failing(self.log)), ("Claude Opus", answering("not done: new rule", self.log))]
+        with mock.patch.object(close_check, "REVIEWERS", reviewers):
+            self.assertEqual(self.check(draft=draft, builder="gemini"),
+                             (1, "T-7: the close check (Claude Opus) on the draft says not done: new rule"))
+        self.assertEqual(len(self.log), 1)
+        for path in self.log[0]:
+            self.assertTrue(Path(path).stem.endswith("-draft"), path)
+        brief = Path(self.log[0][0]).read_text(encoding="utf-8")
+        self.assertIn(f"Newest worker report (draft): {draft}", brief)
+        self.assertNotIn("Agent report (", brief)
+        draft_after = after.with_name("close-t7-T-7-after-draft.patch")
+        self.assertIn(str(draft_after), brief)
+        self.assertEqual(draft_after.read_text(encoding="utf-8"), after_diff)
 
     def test_brief_names_only_masters_plan(self):
         (self.tw / "notes").mkdir(exist_ok=True)

@@ -72,6 +72,7 @@ DENIED = [venv(c) for c in [
     "node trainworld/checks/smoke.mjs",
     "node trainworld/checks/dev-nowatch.mjs 8800",
     "python trainworld/tools/tasks.py done T-1",
+    "python trainworld/tools/close_check.py T-7083 --tree .tw-trees/t7083",
     "python trainworld/tools/handoff.py",
     "python cores.py claim 3 x",
     "python trainworld/tools/claude_agent.py start x --brief b.md",

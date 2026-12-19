@@ -609,8 +609,8 @@ def held_stop_report(report_text, why, expired=False):
     return head if reports.report_refusal(combined) else combined
 
 
-def report_held(tree, say, state=None):
-    """A diagnosis must leave sources unchanged. Builds need a passing compile check for sim/ changes."""
+def report_held(tree, say, state=None, text=None, run_dir=None, kind=None):
+    """Diagnoses leave sources unchanged. Builds pass the sim gate before the first done draft is reviewed."""
     if state and "diagnosis" in state:
         changed = run_history.changed_since(tree, state["diagnosis"].get("start"))
         if changed is None:
@@ -624,13 +624,49 @@ def report_held(tree, say, state=None):
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, **hidden())
     except (OSError, subprocess.TimeoutExpired) as ex:
         say("report gate: %s: %s" % (type(ex).__name__, ex))
+    else:
+        out = ((r.stdout or "") + (r.stderr or "")).strip()
+        if r.returncode == 1:
+            return out or "sim/ changed since its last passing compile check"
+        if r.returncode:
+            say("report gate exited %d: %s" % (r.returncode, out[-400:]))
+    if text and run_dir and state:
+        return draft_hold(tree, say, worker_messages.task_ids(state.get("task")), text, Path(run_dir), kind)
+
+
+def draft_hold(tree, say, ids, text, run_dir, kind):
+    import tasks
+    marker = run_dir / "close-check-draft.txt"
+    if not ids or not tasks.fate_done(text) or marker.exists():
         return None
-    out = ((r.stdout or "") + (r.stderr or "")).strip()
-    if r.returncode == 1:
-        return out or "sim/ changed since its last passing compile check"
-    if r.returncode:
-        say("report gate exited %d: %s" % (r.returncode, out[-400:]))
-    return None
+    draft = run_dir / "report-draft.md"
+    lines = []
+    hold = None
+    try:
+        draft.write_text(text, encoding="utf-8")
+        for tid in ids:
+            cmd = [sys.executable, str(HERE / "close_check.py"), tid, "--tree", str(tree),
+                   "--draft", str(draft), "--builder", kind]
+            try:
+                r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                   timeout=660, **hidden())
+                line = (r.stdout.strip() or r.stderr.strip() or f"{tid}: close check exited {r.returncode}").splitlines()[-1]
+                if r.returncode == 1 and r.stdout.strip():
+                    hold = (f"{line}\nIf the plan covers it, fix it the way the plan says. If the plan doesn't settle it, "
+                            "ask (question.py) or say so in your report. Where the check differs from the plan, follow "
+                            "the plan. If you think the check is wrong, say why in your report. It runs once. "
+                            "Your next report goes to the orchestrator.")
+            except (OSError, subprocess.TimeoutExpired) as ex:
+                line = f"{tid}: draft close check failed: {ex}"
+            lines.append(line)
+            if hold:
+                break
+            say(line)
+        marker.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    except OSError as ex:
+        say(f"draft close check: {ex}")
+        return None
+    return hold
 
 
 def held_prompt(why):
@@ -682,7 +718,7 @@ def turn_end(reported, run_dir, state, state_path, sess, tree, say, until=None, 
     held = None
     if reported:
         reply = final_reply(run_dir / "agy.log", {}, MARK)
-        held = reports.report_refusal(reply) or report_held(tree, say, state)
+        held = reports.report_refusal(reply) or report_held(tree, say, state, text=reply, run_dir=run_dir, kind="gemini")
     if held:
         say("report held: %s" % held.splitlines()[0])
         if holds is not None:

@@ -72,6 +72,42 @@ class DeliveryTests(unittest.TestCase):
             reported, self.run_dir, self.state, self.state_path, sess, self.root, self.said.append
         )
 
+    def gate(self, text, **state):
+        return gemini_agent.report_held(self.root, self.said.append, {"task": "T-1", **state},
+                                        text=text, run_dir=self.run_dir, kind="gemini")
+
+    def test_first_done_draft_only_after_resume(self):
+        marker = self.run_dir / "close-check-draft.txt"
+        passed = subprocess.CompletedProcess([], 0, "", "")
+        refusal = subprocess.CompletedProcess([], 1, "not done: missing test\n", "")
+        with mock.patch.object(subprocess, "run", side_effect=[passed, passed, passed, refusal, passed]) as run:
+            self.assertIsNone(self.gate("Code written"))
+            self.assertIsNone(self.gate("Fate: left: tests"))
+            self.assertEqual(run.call_count, 2)
+            self.assertFalse(marker.exists())
+            self.assertIn("not done: missing test", self.gate("**Fate:** done", task="T-1, T-2"))
+            cmd = run.call_args.args[0]
+            self.assertEqual(cmd[2], "T-1")
+            self.assertEqual(cmd[cmd.index("--builder") + 1], "gemini")
+            draft = Path(cmd[cmd.index("--draft") + 1])
+            self.assertEqual(draft.read_text(encoding="utf-8"), "**Fate:** done")
+            self.assertIn("missing test", marker.read_text(encoding="utf-8"))
+            self.assertIsNone(self.gate("Fate: done"))
+            self.assertEqual(run.call_count, 5)
+
+    def test_draft_failures_do_not_hold(self):
+        passed = subprocess.CompletedProcess([], 0, "", "")
+        failed = subprocess.CompletedProcess([], 2, "quota", "")
+        with mock.patch.object(subprocess, "run", side_effect=[passed, failed, subprocess.TimeoutExpired("check", 660)]):
+            self.assertIsNone(self.gate("Fate: done", task="T-1, T-2"))
+        self.assertIn("quota", self.said)
+        self.assertIn("timed out", self.said[-1])
+
+    def test_diagnosis_skips_draft(self):
+        with mock.patch.object(gemini_agent.run_history, "changed_since", return_value=[]), mock.patch.object(subprocess, "run") as run:
+            self.assertIsNone(self.gate("Fate: done", diagnosis={}))
+            run.assert_not_called()
+
     def test_between_turns_delivers_message_with_carry_on_without_nudge(self):
         self.append_msg("use the cheaper fixture")
         sess = FakeSession(["still working", "done\n" + gemini_agent.MARK])
@@ -102,7 +138,7 @@ class DeliveryTests(unittest.TestCase):
     def test_at_report_with_held_and_message_carries_both_in_one_turn(self):
         calls = []
 
-        def fake_held(_tree, _say, _state=None):
+        def fake_held(_tree, _say, _state=None, **_kw):
             calls.append(1)
             if len(calls) == 1:
                 # Message arriving while agent_cargo.py checked runs rides along in the same turn.

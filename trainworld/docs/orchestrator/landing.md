@@ -81,6 +81,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   adds T-y's Goal to the brief, as evidence for the reviewer, never bypassing a refusal), both reviewers failing refuses unless
   `--no-close-check "<why>"`, and the answer ends the archive line. A `--task`'s notes with a `## Deletes` block are the `--deletes` file
   without the flag.
+  The runner asks the other model to check the first `Fate: done` draft once per task per run, and landing still runs the full check even if the draft reviewer failed.
   Only for a `further away` verdict, pass `finish --goal-ok <ask id>` with her answered ask approving the trade. The archive and commit record the id.
 - **A not-done refusal is answered, never routed around**: do the rest, or file each unfinished item as its own task for `--rest`; never
   `tasks.py close` a landed code task. Where the left step is one only you can run, run it and resume the worker to check it and report

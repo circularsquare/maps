@@ -395,7 +395,8 @@ def run(a):
                 break
             raw = last_path.read_text(encoding="utf-8", errors="replace") if last_path.is_file() else ""
             done, text = parse_result(rc, raw, events_info, stderr_text)
-            held = done and (reports.report_refusal(text) or gemini_agent.report_held(tree, say))
+            held = done and (reports.report_refusal(text) or gemini_agent.report_held(
+                tree, say, state, text=text, run_dir=run_dir, kind="codex"))
             if held:
                 say("report held: %s" % held.splitlines()[0])
                 holds.append(held)

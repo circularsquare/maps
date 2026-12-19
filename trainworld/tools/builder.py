@@ -18,8 +18,8 @@ of its own transcript), and the run to that one agent (agent.txt, written once).
     and worker environment so auto mode sees the final call.
   - Edit, Write and MultiEdit are allowed inside the tree and its scratch folder only, never through a link to a shared
     folder or into a file a worker doesn't write (worker_allowlist.protected_path).
-  - SubagentHandback (the report) is held while sim/ changed since its last passing compile check, as a worker's report
-    is (gemini_agent.report_held). A diagnosis is held while sources differ from the start.
+  - SubagentHandback is held for unchecked sim/ changes or a draft close-check refusal (gemini_agent.report_held).
+    A diagnosis is held while sources differ from the start.
   - Time limit (worker_clock.py; clock resets after an allowed SubagentHandback): warned once via additionalContext,
     then at the limit only reads, edits to the run's notes file, and SubagentHandback (warning on diagnosis changes) are
     allowed; at the hard stop only SubagentHandback is allowed (other calls are denied with `continue: false`).
@@ -419,7 +419,8 @@ def judge(data, log):
         import gemini_agent
         if expired and "diagnosis" not in state:
             return "allow", ""
-        held = gemini_agent.report_held(tree, lambda m: write_log(run, f"report gate: {m}"), state)
+        held = gemini_agent.report_held(tree, lambda m: write_log(run, f"report gate: {m}"), state,
+                                        text=ti.get("message"), run_dir=run, kind="claude")
         verdict = ("allow", "")
         if held:
             prior = sum(1 for ln in _session_lines(run)[0] if " report held: " in ln)

@@ -115,6 +115,10 @@ def save_json(path, obj):
     shared_lock.replace_atomic(tmp, path)
 
 
+def task_ids(task):
+    return list(dict.fromkeys(t.strip() for t in str(task or "").split(",") if t.strip()))
+
+
 def task_pool(task, explicit=None):
     """Core pool for a worker run: explicit --pool, else 'world' when any task id is on tasks.WORLD_LINES."""
     if explicit:
@@ -124,7 +128,7 @@ def task_pool(task, explicit=None):
     try:
         import tasks
         r = tasks.Root(str(twpaths.main()))
-        for tid in (t.strip() for t in str(task).split(",") if t.strip()):
+        for tid in task_ids(task):
             block = tasks.task_block(r, tid)
             if block and tasks.world_task(block.splitlines()[0]):
                 return "world"
@@ -303,7 +307,7 @@ def question_for_answer(state, resume=False):
 
 def record_message(state, asked, message):
     import tasks
-    ids = dict.fromkeys(t.strip() for t in (state.get("task") or "").split(",") if t.strip())
+    ids = task_ids(state.get("task"))
     if not ids:
         print("no task on this run: the message is on no plan")
         return

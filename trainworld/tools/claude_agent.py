@@ -23,7 +23,7 @@ the `aws/guard.py` hook; with
 default -> ~/.claude-2) and `gemini_agent` game hosting (--game starts Vite + play.mjs outside claude and stops
 them in finally). Saves state and logs under `artifacts/trainworld/claude/agents/` and posts the final reply via
 `reports.py add` (kind "claude"). A refusal is the refused call's answer and the session goes on (T-5754); a report that
-arrives while sim/ changed since its last passing compile check goes back to the session (--resume) as the next prompt
+arrives with unchecked sim/ changes or a draft close-check refusal goes back to the session (--resume) as the next prompt
 (gemini_agent.report_held, T-5755). Only the time limit or `stop` ends it: warned first, then at the limit the session
 (started with its own --session-id) is ended and resumed with Read, Edit and Write for notes/<task>.md only, no Bash,
 for its notes and report until the hard stop (worker_clock.py).
@@ -485,7 +485,8 @@ def run(a):
             out = log_path.read_text(encoding="utf-8", errors="replace")
             err = (run_dir / "claude-stderr.txt").read_text(encoding="utf-8", errors="replace")
             done, text = result(rc, out, err)
-            held = done and (reports.report_refusal(text) or gemini_agent.report_held(tree, say, state))
+            held = done and (reports.report_refusal(text) or gemini_agent.report_held(
+                tree, say, state, text=text, run_dir=run_dir, kind="claude"))
             if held:
                 say("report held: %s" % held.splitlines()[0])
                 holds.append(held)
