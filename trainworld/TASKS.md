@@ -716,21 +716,29 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-6955 [P2] {L:map-look} {goal:L1} Two tracks of a four-track piece draw as one stroke (taking, 2026-12-18, agent t6955)
-  - Context: Landing 1 of notes/T-6592-plan.md: neighbouring tracks of any built piece pair into one stroke (stroke_groups, shares_line_stroke), so her Leeds four-track approach stops being two thin wired strokes. Widths unchanged; T-6592 follows. Astra, about 45 min.
-  - Goal: Panning along her Leeds high speed line shows no jump in width where four tracks become two.
-  - Plan: notes/T-6592-plan.md
-  - Other: notes/T-6900.md
-- T-6968 [P2] {L:map-look} High speed track's middle line drawn half as thick
-  - Context: Her 12-18: she asked for the middle line of high speed track to be drawn half as thick; it still looks as thick as the outer rails, which is confusing (her Leeds save, east of Regent St). Not found filed before.
-  - Goal: High speed track's middle line is half the thickness of its outer rails.
-- T-6967 [P1] {L:map-look} {goal:L1} High speed white centre, a fixed share of width
-  - Context: Her 12-18, fifth report: a high speed line still draws fully filled with no white centre in some places (Edward St approach in her Leeds save, near Swan St). The white centre must be a constant fraction of the drawn line width in every form and zoom, with one owner and a test.
-  - Goal: A high speed line always shows its white centre, a fixed share of its drawn width.
-  - Other: notes/T-6900.md
-- T-6974 [P2] {L:map-look} {goal:L4} Removing a station draws its train off the track
-  - Context: Her 12-18 on 8800, Leeds Regent St: with a train standing in the station, removing the station draws the train diagonally off the track, pointing away from the station, for about 2 frames before it settles. Likely the train's position read against the old run paths after the edit, or a stale sample.
-  - Goal: Removing a station with a train in it never draws the train off its track, not even for a frame.
+- T-7025 [P2] {L:map-look} Lines on one track of a double stay inside it (taking, 2026-12-18, agent tdraw)
+  - Context: Landing 2 of notes/T-7025-plan.md; landings 1 and 3 are T-7027 and T-7028. Check notes/T-7025-check.md failed only here: her ask a-2026-12-18-31 (lines shift toward a double's middle at mid zoom) and 10 missed Strokes.lane stride-2 readers. Starts after her answer and T-7021.
+  - Goal: Crossovers, splits and station approaches stay inside the pair's outline at every zoom, meeting at one endpoint.
+  - Other: notes/T-7025.md
+- T-7027 [P2] {L:map-look} Tapered segments are exact at their own ends (taking, 2026-12-18, agent tdraw)
+  - Context: Landing 1 of notes/T-7025-plan.md (check notes/T-7025-check.md: clean). Her 12-18 picture 8: a tram drawn into an island station steps at every segment, because each segment spreads its end values over its round-cap overhang and neighbours disagree at joints. Edits STROKE_VS, so it starts after T-6998 landing 2.
+  - Goal: A line's width, gap, wires and shift change smoothly along its length, with no step at any joint.
+  - Other: notes/T-7025-plan.md
+- T-7028 [P2] {L:map-look} {after:T-7027} High speed's middle line keeps one width (taking, 2026-12-18, agent tdraw)
+  - Context: Landing 3 of notes/T-7025-plan.md, checked clean. Her 12-18: the middle 'should never get thicker as the gap between the tracks space apart.' Near an island the white middle and thin centre line widen with the gap. Extra room: white far out, pale only close in (her 12-18 a-31: "it should not be pale because pale only happens when ur zoomed in"). Uses T-7027's width.
+  - Goal: On high speed track the white middle far out and the thin centre line close in are each one width along the whole line.
+  - Other: notes/T-7025-plan.md
+- T-7029 [P1] {L:map-look} Drawn join check measures ends where the shader draws them (taking, 2026-12-18, agent tdraw)
+  - Context: Her North America save shows a red banner with 38 false I5 'drawn gap' breaks (notes/na-i5-gaps-2026-12-18.md): drawnJoins.ts drawnEnd adds a pair end's rail offset on top of band metres already measured from the rail, so the 2 m half spacing counts twice. From T-6900. The map itself joins up.
+  - Goal: The drawn join check places every stroke end as STROKE_VS does, through one shared function, and finds no break where the map joins up.
+  - Other: notes/na-i5-gaps-2026-12-18.md
+- T-7063 [P3] {L:map-look} Only the biggest attractions show on screen
+  - Context: Her 12-18, with a Paris screenshot after world data added more attractions: 'i think theres maybe too many displayed in some cities like paris. i think it'd be nice to only show the biggest like 15 or so on screen.' Rank by visitors among those in view.
+  - Goal: At most about 15 attraction icons show in view, the biggest by visitors; the rest appear as you zoom in.
+  - Other: her screenshot of Paris, 12-18
+- T-7064 [P3] {L:map-look} Attraction icons by kind
+  - Context: Her 12-18: 'would be nice to get more icons, they currently all get the museum lookin icon. we could draw liek church/mosque/temple icons or park icons or whatever other categories we have.' Which kinds the attractions data holds is world data's to say.
+  - Goal: Each attraction kind the data holds (places of worship, parks, museums and so on) has its own map icon.
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network

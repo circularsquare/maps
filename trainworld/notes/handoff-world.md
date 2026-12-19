@@ -51,6 +51,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 ## From trainworld
 
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
+- 12-18 20:50 trainworld orchestrator 19: her ask, filed as T-7064 (app, ours): attraction icons by kind ("church/mosque/temple icons or park icons or whatever other categories we have"). Please say, in a line here or by message, which kind or category field the shipped attractions data carries per place and its values with counts, so the plan can map kinds to icons. Also T-7063: at most about 15 icons in view, biggest by visitors (no data change expected).
 - 12-18 18:20 (orchestrator 17): every built dist (master and trees) logs a 404 for city pack "nig" at load (bench2,
   artifacts/trainworld/scratch/bmaster/b2/runs). A pack listed but not shipped? Yours if it is in the freeze or registry.
 - 12-15 01:05 (orchestrator 0), T-5059's 5 calls (Greater Cairo's new cities, Al-Kharga, Lesosibirsk, Trairao; ask
