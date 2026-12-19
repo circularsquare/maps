@@ -15,12 +15,12 @@ import { GOAL_SHARES, goalsReached, pointsShown, pointsText, STAR_SHARE } from "
 import { splitTable } from "../../game/splitTip";
 import { zoneTransit } from "../../game/transitModes";
 import { lengthsOf } from "../../game/zoneLengths";
-import { stationsToday, today, useToday } from "../../game/today";
+import { lineBoardingsAt, stationsToday, today, useToday } from "../../game/today";
 import { selection, shownDay, shownDayOn, shownDayPhrase } from "../../game/ui";
 import { builtCities } from "../../game/worldTotals";
 import { AVERAGE_DAY } from "../../game/days";
-import { stationsById, world } from "../../game/world";
-import type { LineInput, StationInput } from "../../game/types";
+import { linesAtMap, stationsById, world } from "../../game/world";
+import type { LineInput, StationInput, WorldView } from "../../game/types";
 import { figures, moneyTip, net, pointsTip } from "../Cities";
 import { goalTip } from "../GoalTicks";
 import { Chip, Icon } from "../widgets";
@@ -30,14 +30,14 @@ import { pct1, pctWhole } from "../../game/tripText";
 /** How many lines and stations the city view lists. */
 const TOP = 5;
 
-/** Each line stopping in the city, with the indices of its stops there. */
-function cityScope(ids: ReadonlySet<CityId>, stations: Map<string, StationInput>, lines: readonly LineInput[]): { line: LineInput; at: number[] }[] {
-  const out: { line: LineInput; at: number[] }[] = [];
-  for (const l of lines) {
-    const at = l.stops.flatMap((s, k) => { const st = stations.get(s); return st && ids.has(stationZone(st)!) ? [k] : []; });
-    if (at.length) out.push({ line: l, at });
+/** Each line stopping in the city, with the station ids it stops at there (both runs on an exact-stops line). */
+function cityScope(ids: ReadonlySet<CityId>, stations: Map<string, StationInput>, w: WorldView): { line: LineInput; stations: string[] }[] {
+  const byLine = new Map<LineInput, string[]>(), atMap = linesAtMap(w);
+  for (const s of stations.values()) {
+    if (!ids.has(stationZone(s)!)) continue;
+    for (const l of atMap.get(s.id) ?? []) (byLine.get(l) ?? byLine.set(l, []).get(l)!).push(s.id);
   }
-  return out;
+  return [...byLine].map(([line, st]) => ({ line, stations: st }));
 }
 
 export function CityFigures({ city, built }: { city: City; built: boolean }) {
@@ -51,7 +51,7 @@ export function CityFigures({ city, built }: { city: City; built: boolean }) {
   // T-1892: the same counts as the Cities tab's hover and Trips column, and the lines that stop here
   const w = world.value;
   const stations = builtCities().get(city.id) ?? 0;
-  const lines = w ? cityScope(new Set([city.id]), stationsById(w), w.save.lines).length : 0;
+  const lines = w ? cityScope(new Set([city.id]), stationsById(w), w).length : 0;
   return (
     <>
     <ul class="rows">
@@ -105,17 +105,15 @@ export function PlacesNetwork({ ids, name, headed = true }: { ids: ReadonlySet<C
   const w = world.value;
   if (!w) return null;
   const byId = stationsById(w);
-  const scope = cityScope(ids, byId, w.save.lines);
+  const scope = cityScope(ids, byId, w);
   if (!scope.length) return null;
   const t = today.value, known = t.size > 0;
   const lineRows = scope
-    .map(({ line, at }) => ({ line, n: at.reduce((s, k) => s + (t.get(line.id)?.stops[k] ?? 0), 0) }))
+    .map(({ line, stations }) => ({ line, n: stations.reduce((s, id) => s + lineBoardingsAt(t.get(line.id), id), 0) }))
     .sort((a, b) => b.n - a.n)
     .slice(0, TOP);
   // one row per complex (as the Stations tab), named after its member with most lines
-  const cx = complexes.value, by = stationsToday.value;
-  const linesAt = new Map<string, number>();
-  for (const l of w.save.lines) for (const s of new Set(l.stops)) linesAt.set(s, (linesAt.get(s) ?? 0) + 1);
+  const cx = complexes.value, by = stationsToday.value, atMap = linesAtMap(w);
   const seen = new Set<string>();
   const stationRows: { lead: StationInput; n: number }[] = [];
   for (const s of w.save.stations) {
@@ -125,13 +123,13 @@ export function PlacesNetwork({ ids, name, headed = true }: { ids: ReadonlySet<C
     for (const id of members) {
       seen.add(id);
       const m = byId.get(id);
-      if (m && (linesAt.get(id) ?? 0) > (linesAt.get(lead.id) ?? 0)) lead = m;
+      if (m && (atMap.get(id)?.length ?? 0) > (atMap.get(lead.id)?.length ?? 0)) lead = m;
       n += by.get(id) ?? 0;
     }
     stationRows.push({ lead, n });
   }
   stationRows.sort((a, b) => b.n - a.n);
-  const purposeScope: SplitScope = scope.map(({ line, at }) => ({ line: line.id, at }));
+  const purposeScope: SplitScope = [{ stations: [...new Set(scope.flatMap((x) => x.stations))] }];
   const purposes = purposeSplit(demandView.value, purposeScope);
   return (
     <>

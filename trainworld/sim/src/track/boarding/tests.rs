@@ -1731,14 +1731,30 @@ fn t6957_the_way_back_boards_on_its_own_stops() {
         let v = s.a.today(2.0 * DAY + 23.999 * 3600.0);
         assert_eq!(v[0], 1.0, "{label}: one line in today");
         assert_eq!(v[1], l as f64);
-        assert_eq!(v[2], n0 as f64);
+        let want_n = if fwd_kind { n0 } else { n0 + 1 };
+        assert_eq!(v[2], want_n as f64, "{label}: slot count includes way-back-only stops");
         let sum = ra0.boarded + ra1.boarded;
         assert!((v[3] - sum).abs() < 0.02 * sum, "{label}: today riders {} != sum {sum}", v[3]);
         let spans = v[7] as usize;
-        let stops = &v[8 + 2 * spans..8 + 2 * spans + n0];
+        let stops = &v[8 + 2 * spans..8 + 2 * spans + want_n];
+        let slots_sum: f64 = stops.iter().sum();
+        assert!((slots_sum - v[3]).abs() < 0.02 * v[3], "{label}: slot sum {slots_sum} != riders {}", v[3]);
         assert!((stops[0] - ra0.boarded).abs() < 0.02 * ra0.boarded, "{label}: West boardings {} != {}", stops[0], ra0.boarded);
         let east_want = ra1.boarded * (300.0 / (300.0 + r1_mid as f64));
         assert!((stops[n0 - 1] - east_want).abs() < 0.02 * east_want, "{label}: East boardings {} != {east_want}", stops[n0 - 1]);
+        if !fwd_kind {
+            let mid_want = ra1.boarded * (r1_mid as f64 / (300.0 + r1_mid as f64));
+            assert!((stops[n0] - mid_want).abs() < 0.02 * mid_want, "{label}: Mid boardings {} != {mid_want}", stops[n0]);
+        }
+        let visits = s.a.line_visits(l);
+        let visit_r1_places: Vec<Option<usize>> = visits
+            .chunks_exact(7)
+            .filter(|c| c[0] == 1.0)
+            .map(|c| (c[1] >= 0.0).then_some(c[1] as usize))
+            .collect();
+        let (svc_slots, svc_n) = s.a.w.svc.lines[l as usize].back_slots(n0, n1);
+        assert_eq!(svc_n, want_n, "{label}: back_slots total");
+        assert_eq!(visit_r1_places, svc_slots, "{label}: line_visits run-1 places match back_slots");
 
         let h = s.a.boarding_hour(2.0 * DAY + 8.0 * 3600.0);
         let (nt, nl, nq) = (h[0] as usize, h[1] as usize, h[2] as usize);

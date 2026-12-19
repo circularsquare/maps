@@ -22,6 +22,7 @@ import { hourSpan, hourText, PERIODS } from "./periods";
 import { CROWD_STOPS, crowdColour, crowdRgb } from "./palette";
 import { tipBars, tipEnds, tipStrip } from "../ui/tip";
 import { holidayOn, kindIn, lineCountry } from "./holidays";
+import { countedStops } from "./lineRuns";
 import type { Demand, LineInput, LineStats } from "./types";
 import type { Vehicle } from "./vehicle";
 import { cameraMoving, guideVerbose } from "./ui";
@@ -29,8 +30,10 @@ import { cameraMoving, guideVerbose } from "./ui";
 export interface LineToday {
   /** riders boarded in the past 24 hours, or yesterday (a change of line boards again), the line's own stops */
   riders: number;
-  /** boardings at each stop, in the line's stop order */
+  /** boardings at each slot, in the order of `at` */
   stops: number[];
+  /** station id of each slot in `stops`: the line's stops, then any stations only the way back stops at */
+  at: readonly string[];
   /** fares taken, US$ */
   fares: number;
   /** T-2475: fares a whole day of the line's local day now takes, US$: the expected profit's */
@@ -48,8 +51,6 @@ export interface LineToday {
   /** T-2236: the period now on today's kind of day: the busiest hour's load on the line's fullest
    * stretch as a share of the rated load (`period_peaks` in boarding.rs) */
   crowdLoad: number;
-  /** T-3335: boardings per station id when a quad share stops at other stations than the line's own */
-  byStation?: Map<string, number>;
 }
 
 /** T-2236: grades of a load as a share of the rated load (`CROWD_STOPS`): 0 within it, 1 past 100%
@@ -280,55 +281,41 @@ export const todayLoaded = computed(() => today.value.size > 0);
 
 export function readToday(d: Float64Array): Map<string, LineToday> {
   const out = new Map<string, LineToday>();
+  const w = world.peek();
+  const byId = new Map((w?.save.lines ?? []).map((l) => [l.id, l]));
   const count = d[0];
   let i = 1;
-  const at: { id: string; t: LineToday }[] = [];
+  const rows: { id: string; t: LineToday }[] = [];
   for (let k = 0; k < count; k++) {
     // d[i + 5] is the fullest train and d[i + 7 ..] the spans of full trains, which nothing shows
-    const id = d[i], n = d[i + 1], nSpans = d[i + 6];
+    const id = String(d[i]), n = d[i + 1], nSpans = d[i + 6];
     const stops = Array.from(d.subarray(i + 7 + 2 * nSpans, i + 7 + 2 * nSpans + n));
     const e = i + 7 + 2 * nSpans + n;
-    const t: LineToday = { riders: d[i + 2], fullTrains: d[i + 3], leftBehind: d[i + 4], came: d[e + 6], stops, fares: 0, dayFares: 0, trainsNow: d[e], fullNow: d[e + 1], trains: d[e + 2], crowdLoad: d[e + 7] };
-    at.push({ id: String(id), t });
+    const l = byId.get(id);
+    const at = l ? countedStops(l.stops, w?.lineStats[id]?.backRun) : [];
+    const t: LineToday = { riders: d[i + 2], fullTrains: d[i + 3], leftBehind: d[i + 4], came: d[e + 6], stops, at, fares: 0, dayFares: 0, trainsNow: d[e], fullNow: d[e + 1], trains: d[e + 2], crowdLoad: d[e + 7] };
+    rows.push({ id, t });
     i = e + 8;
   }
-  at.forEach((a, k) => { a.t.fares = (d[i + k] ?? 0) * 1e6; a.t.dayFares = (d[i + count + k] ?? 0) * 1e6; out.set(a.id, a.t); });
-  let j = i + 2 * count;
-  if (j < d.length) {
-    const nBy = d[j++];
-    for (let k = 0; k < nBy && j + 1 < d.length; k++) {
-      const id = String(d[j++]), m = d[j++];
-      const map = new Map<string, number>();
-      for (let q = 0; q < m && j + 1 < d.length; q++) map.set(String(d[j++]), d[j++]);
-      const line = out.get(id);
-      if (line) line.byStation = map;
-    }
-  }
+  rows.forEach((a, k) => { a.t.fares = (d[i + k] ?? 0) * 1e6; a.t.dayFares = (d[i + count + k] ?? 0) * 1e6; out.set(a.id, a.t); });
   return out;
 }
 
-/** Boardings onto line `l` at station `station` in the past 24 hours: from `d.byStation` when a quad share
- * stops at other stations than `l`'s own (T-3335), else `l`'s own stops at `station`. */
-export function lineBoardingsAt(l: LineInput, d: LineToday | undefined, station: string): number {
+/** Boardings onto a line at station `station` in the past 24 hours. */
+export function lineBoardingsAt(d: LineToday | undefined, station: string): number {
   if (!d) return 0;
-  if (d.byStation) return d.byStation.get(station) ?? 0;
   let s = 0;
-  for (let k = 0; k < l.stops.length; k++) if (l.stops[k] === station) s += d.stops[k] ?? 0;
+  for (let k = 0; k < d.at.length; k++) if (d.at[k] === station) s += d.stops[k] ?? 0;
   return s;
 }
 
 /** Boardings in the past 24 hours per station id (stations with a counted line), summed once per answer. */
 export const stationsToday = computed(() => {
   const out = new Map<string, number>();
-  const t = today.value, w = world.peek();
-  if (!w) return out;
-  for (const l of w.save.lines) {
-    const d = t.get(l.id);
-    if (!d) continue;
-    if (d.byStation) {
-      for (const [s, n] of d.byStation) out.set(s, (out.get(s) ?? 0) + n);
-    } else {
-      l.stops.forEach((s, k) => out.set(s, (out.get(s) ?? 0) + (d.stops[k] ?? 0)));
+  for (const d of today.value.values()) {
+    for (let k = 0; k < d.at.length; k++) {
+      const s = d.at[k];
+      out.set(s, (out.get(s) ?? 0) + (d.stops[k] ?? 0));
     }
   }
   return out;
@@ -336,13 +323,11 @@ export const stationsToday = computed(() => {
 
 function sameToday(a: LineToday, b: LineToday): boolean {
   if (a === b) return true;
-  if (a.riders !== b.riders || a.fares !== b.fares || a.dayFares !== b.dayFares || a.came !== b.came ||
-      a.fullTrains !== b.fullTrains || a.trains !== b.trains || a.leftBehind !== b.leftBehind ||
-      a.trainsNow !== b.trainsNow || a.fullNow !== b.fullNow || a.crowdLoad !== b.crowdLoad ||
-      a.stops.length !== b.stops.length || a.stops.some((v, i) => v !== b.stops[i]) ||
-      a.byStation?.size !== b.byStation?.size) return false;
-  if (a.byStation) for (const [id, n] of a.byStation) if (b.byStation?.get(id) !== n) return false;
-  return true;
+  return a.riders === b.riders && a.fares === b.fares && a.dayFares === b.dayFares && a.came === b.came &&
+    a.fullTrains === b.fullTrains && a.trains === b.trains && a.leftBehind === b.leftBehind &&
+    a.trainsNow === b.trainsNow && a.fullNow === b.fullNow && a.crowdLoad === b.crowdLoad &&
+    a.stops.length === b.stops.length && a.stops.every((v, i) => v === b.stops[i]) &&
+    a.at.length === b.at.length && a.at.every((s, i) => s === b.at[i]);
 }
 
 const ASK_MS = 250;
@@ -369,14 +354,13 @@ function ask(force = false, soon = force) {
     busy = false;
     if (!d) return;
     const w = world.peek();
-    readFor = new Map((w?.save.lines ?? []).map((l) => [l.id, l.stops]));
     const next = readToday(d), prev = today.peek();
     // A line's account is worked out again a while after its stops change (new riders, T-164);
     // until then its counts may be per the old stops. The ones moved to the new stops stand meanwhile.
     const pend = linesPending.peek();
     for (const l of w?.save.lines ?? []) {
       const t = next.get(l.id), p = prev.get(l.id);
-      if (t && t.stops.length !== l.stops.length && p?.stops.length === l.stops.length) next.set(l.id, { ...t, stops: p.stops });
+      if (t && t.stops.length !== t.at.length && p?.stops.length === t.at.length) next.set(l.id, { ...t, stops: p.stops, at: p.at });
       // T-1419: no account at all for a running line yet (new riders being solved, or solved and not
       // yet counted, T-2793): the last counts stand, moved onto its stops above
       // (only while they can still be replaced: a line left with no riders has neither a pending mark nor a demand entry)
@@ -386,8 +370,10 @@ function ask(force = false, soon = force) {
     // half-done answer's (a local solve reads a long line far low); the final one replaces them when it lands
     for (const [id, x] of next) {
       const s = settled.get(id);
-      if (pend.get(id) === "change" && s) next.set(id, { ...x, riders: s.riders, fullTrains: s.fullTrains, leftBehind: s.leftBehind, fares: s.fares, dayFares: s.dayFares, stops: s.stops.length === x.stops.length ? s.stops : x.stops, byStation: s.stops.length === x.stops.length ? s.byStation : x.byStation });
-      else settled.set(id, x);
+      if (pend.get(id) === "change" && s) {
+        const keep = s.stops.length === x.stops.length && s.at.length === x.at.length && s.at.every((st, k) => st === x.at[k]);
+        next.set(id, { ...x, riders: s.riders, fullTrains: s.fullTrains, leftBehind: s.leftBehind, fares: s.fares, dayFares: s.dayFares, stops: keep ? s.stops : x.stops, at: keep ? s.at : x.at });
+      } else settled.set(id, x);
     }
     for (const id of settled.keys()) if (!next.has(id) && !pend.has(id)) settled.delete(id);
     const held = todayService.peek();
@@ -408,9 +394,6 @@ function ask(force = false, soon = force) {
   });
 }
 
-/** the stops each line's counts are in the order of: the world's when they were read */
-let readFor = new Map<string, string[]>();
-
 /** T-648: a stop edit renumbers the line's stops, and the counts (until the next answer) would sit
  * one row off: they follow their stations to the new order now, a new stop at 0. */
 world.subscribe((w) => {
@@ -419,17 +402,18 @@ world.subscribe((w) => {
   if (!w || !t.size) return;
   let out: Map<string, LineToday> | null = null;
   for (const l of w.save.lines) {
-    const d = t.get(l.id), was = readFor.get(l.id);
-    if (!d || !was || (was.length === l.stops.length && was.every((s, k) => s === l.stops[k]))) continue;
-    const used = was.map(() => false);
-    const stops = l.stops.map((s) => {
-      const k = was.findIndex((x, j) => !used[j] && x === s);
+    const d = t.get(l.id);
+    if (!d) continue;
+    const at = countedStops(l.stops, w.lineStats[l.id]?.backRun);
+    if (d.at.length === at.length && d.at.every((s, k) => s === at[k])) continue;
+    const used = d.at.map(() => false);
+    const stops = at.map((s) => {
+      const k = d.at.findIndex((x, j) => !used[j] && x === s);
       if (k < 0) return 0;
       used[k] = true;
       return d.stops[k] ?? 0;
     });
-    (out ??= new Map(t)).set(l.id, { ...d, stops });
-    readFor.set(l.id, l.stops);
+    (out ??= new Map(t)).set(l.id, { ...d, stops, at });
   }
   if (out) {
     today.value = out;

@@ -193,9 +193,14 @@ impl DayKept {
 
     /// The block (`Boarding::today` has the layout).
     fn block(&self, l: usize, ls: &LineSvc, acc: &LineAccount, ya: Option<&LineAccount>, cap: f64) -> Vec<f64> {
-        let n = acc.runs[0].n;
+        let n0 = acc.runs[0].n;
+        let (r1_slots, n) = if ls.asymmetric {
+            let (slots, total) = ls.back_slots(n0, acc.runs[1].n);
+            (Some(slots), total)
+        } else {
+            (None, n0)
+        };
         let mut stops = vec![0.0f64; n];
-        let r1_stops = ls.asymmetric.then(|| ls.run0_stops(1, acc.runs[1].n));
         let (mut boarded, mut left, mut came, mut fullest, mut trains) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
         let mut full: Vec<f64> = vec![];
         for part in &self.parts {
@@ -206,7 +211,7 @@ impl DayKept {
                         continue;
                     }
                     let b = st.boarded();
-                    let idx = if run.r == 0 { Some(k) } else if let Some(m) = &r1_stops { m.get(k).copied().flatten() } else { ls.stop_index(1, k) };
+                    let idx = if run.r == 0 { Some(k) } else if let Some(m) = &r1_slots { m.get(k).copied().flatten() } else { ls.stop_index(1, k) };
                     if let Some(i) = idx.filter(|&i| i < n) {
                         stops[i] += b;
                     }

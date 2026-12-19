@@ -299,6 +299,26 @@ pub fn run_slot(n0: usize, n1: usize, q: usize, r: usize, k: usize) -> usize {
     q * (n0 + n1) + if r == 0 { 0 } else { n0 } + k
 }
 
+/// Run-1 stop slots in the per-stop boardings array for an asymmetric line, and the total slot count:
+/// each stop's index in `stops`, or a fresh slot from `extra_from.max(stops.len())` in run-1 order
+/// for a station only the way back stops at.
+pub fn back_slots(stops: &[u32], extra_from: usize, r1: impl IntoIterator<Item = Option<u32>>) -> (Vec<Option<usize>>, usize) {
+    let mut next = extra_from.max(stops.len());
+    let slots = r1
+        .into_iter()
+        .map(|s| {
+            s.map(|s| {
+                stops.iter().position(|&x| x == s).unwrap_or_else(|| {
+                    let i = next;
+                    next += 1;
+                    i
+                })
+            })
+        })
+        .collect();
+    (slots, next)
+}
+
 impl LineSvc {
     /// Whether a run names track an edit took away since it was built (an answered edit's owed services, T-4272). The
     /// readers that look up the piece under each entry answer such a line as one not running until it is built again.
@@ -345,6 +365,11 @@ impl LineSvc {
     /// Run `r`'s stop indices mapped to run 0's `stops` (`stop_index`), built once per line.
     pub fn run0_stops(&self, r: usize, n: usize) -> Vec<Option<usize>> {
         (0..n).map(|k| self.stop_index(r, k)).collect()
+    }
+    /// Run 1's slots in the per-stop boardings array and the total slot count on an asymmetric line:
+    /// each stop's index in `stops`, or a fresh slot from `n0.max(stops.len())` in run-1 order.
+    pub fn back_slots(&self, n0: usize, n1: usize) -> (Vec<Option<usize>>, usize) {
+        back_slots(&self.stops, n0, (0..n1).map(|k| self.stop_node(1, k)))
     }
     /// Per stretch of run `r` (`0..n.saturating_sub(1)`), the run-0 stretch range it lies over
     /// between the nearest stops both runs share (empty when either side has no shared stop), built

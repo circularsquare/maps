@@ -21,6 +21,7 @@ import { LINE_PALETTE } from "../../game/palette";
 import { ColourPicker } from "../ColourPicker";
 import { GroupPill } from "../GroupPill";
 import { LINE, ROUND_MAX, TALL_MAX, barOffset, pillHeight } from "../../game/relatedLayout";
+import { countedStops } from "../../game/lineRuns";
 import { today, useToday } from "../../game/today";
 import { count } from "../../game/format";
 import type { LineInput, WorldView } from "../../game/types";
@@ -150,7 +151,7 @@ export function GroupInspector({ group }: { group: number }) {
   for (const o of w.save.lines) {
     if (inGroup.has(o.id)) continue;
     const at = new Map<string, number>();
-    o.stops.forEach((s, k) => { const key = rowKey(s); at.set(key, (at.get(key) ?? 0) + (d.get(o.id)?.stops[k] ?? 0)); });
+    countedStops(o.stops, w.lineStats[o.id]?.backRun).forEach((s, k) => { const key = rowKey(s); at.set(key, (at.get(key) ?? 0) + (d.get(o.id)?.stops[k] ?? 0)); });
     for (const [key, n] of at) (outside.get(key) ?? outside.set(key, []).get(key)!).push({ l: o, n });
   }
   const across = (key: string) => sortByLine((outside.get(key) ?? []).sort((a, b) => b.n - a.n), (x) => x.l, (x) => x.n).map((x) => x.l);

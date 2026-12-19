@@ -6,6 +6,7 @@
 import { t } from "../i18n";
 import { groundDist, groundScale } from "./coords";
 import { busPlaces } from "./busLinks";
+import { runsOf } from "./lineRuns";
 import { checkPatches, freshly, freshNow, sameBuilt, worldDiff } from "./worldDiff";
 import { timed } from "./stepTimes";
 import type { KeepInput, LineInput, LineStats, Save, StationInput, WorldView } from "./types";
@@ -150,26 +151,26 @@ export const stopLabel = (w: WorldView, id: string): string => stationNames(w).g
 export const stationsByNum = (w: WorldView) => lookup(w.save.stations, "stationNums", (s) => { const m = new Map<number, StationInput>(); for (const x of s) m.set(x.num, x); return m; });
 export const linesById = (w: WorldView) => lookup(w.save.lines, "lines", (s) => new Map(s.map((l) => [l.id, l])));
 export const linesByNum = (w: WorldView) => lookup(w.save.lines, "lineNums", (s) => new Map(s.map((l) => [l.num, l])));
-/** The lines that stop at each station, in line order. */
-export const linesAtMap = (w: WorldView) => lookup(w.save.lines, "linesAt", (s) => {
-  const at = new Map<string, LineInput[]>();
-  for (const l of s) {
-    for (const st of new Set(l.stops)) {
-      const v = at.get(st) ?? at.set(st, []).get(st)!;
-      v.push(l);
-    }
-  }
-  return at;
-});
-
-/** T-4125: the lines stopping at each station, as indices into the save's lines, ascending and once each. */
-export const lineIndicesAt = (w: WorldView) => lookup(w.save.lines, "lineIndicesAt", (s) => {
-  const at = new Map<string, number[]>();
-  s.forEach((l, i) => {
-    for (const st of l.stops) {
-      const v = at.get(st) ?? at.set(st, []).get(st)!;
-      if (v[v.length - 1] !== i) v.push(i);
+const linesAtMemo = new WeakMap<WorldView, { lines: Map<string, LineInput[]>; indices: Map<string, number[]> }>();
+function linesAtBuilt(w: WorldView) {
+  let cached = linesAtMemo.get(w);
+  if (cached) return cached;
+  const lines = new Map<string, LineInput[]>(), indices = new Map<string, number[]>();
+  w.save.lines.forEach((l, i) => {
+    for (const st of runsOf(l.stops, w.lineStats[l.id])) {
+      const idx = indices.get(st) ?? indices.set(st, []).get(st)!;
+      if (idx[idx.length - 1] !== i) {
+        idx.push(i);
+        (lines.get(st) ?? lines.set(st, []).get(st)!).push(l);
+      }
     }
   });
-  return at;
-});
+  cached = { lines, indices };
+  linesAtMemo.set(w, cached);
+  return cached;
+}
+/** The lines that stop at each station, in line order (both runs on an exact-stops line). */
+export const linesAtMap = (w: WorldView) => linesAtBuilt(w).lines;
+
+/** T-4125: the lines stopping at each station, as indices into the save's lines, ascending and once each. */
+export const lineIndicesAt = (w: WorldView) => linesAtBuilt(w).indices;

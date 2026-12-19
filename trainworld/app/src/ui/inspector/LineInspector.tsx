@@ -11,7 +11,7 @@ import { lineRunFactor } from "../../game/regionMoney";
 import { t as tr, tList, tNumber, tSeries } from "../../i18n";
 import { tipKeys } from "../tip";
 import { mobileDevice } from "../../workers/deviceMemory";
-import { peakLoadText, today, useToday } from "../../game/today";
+import { lineBoardingsAt, peakLoadText, today, useToday } from "../../game/today";
 import { CAR_M, CRUSH_PER_CAR, PLATFORM_MAX_M, RATED_PER_CAR, type CrowdedStretch } from "../../game/boarding";
 import { describeIssues } from "../../game/issues";
 import { complexOf } from "../../game/complexView";
@@ -275,7 +275,7 @@ export function transferLines(l: LineInput, i: number, drawn?: ReadonlySet<numbe
   const w = world.value;
   const members = new Set(complexOf(l.stops[i]));
   const d = today.value;
-  const riders = (o: LineInput) => o.stops.reduce((n, s, k) => n + (members.has(s) ? (d.get(o.id)?.stops[k] ?? 0) : 0), 0);
+  const riders = (o: LineInput) => [...members].reduce((n, s) => n + lineBoardingsAt(d.get(o.id), s), 0);
   if (!w) return [];
   // T-4125: the lines stopping in the complex from the stations' index, in the save's order (as a scan of every line)
   const at = lineIndicesAt(w), idx = new Set<number>();
@@ -283,7 +283,7 @@ export function transferLines(l: LineInput, i: number, drawn?: ReadonlySet<numbe
   const self = w.save.lines.findIndex((o) => o.id === l.id);
   if (self >= 0) idx.add(self);
   const busiest = [...idx].sort((a, b) => a - b).map((k) => w.save.lines[k])
-    .filter((o) => !drawn?.has(o.num) && (o.id === l.id ? !noSelf && selfTransfer(l, i) : o.stops.some((s) => members.has(s))))
+    .filter((o) => !drawn?.has(o.num) && (o.id !== l.id || (!noSelf && selfTransfer(l, i))))
     .map((o) => ({ o, n: riders(o) })).sort((a, b) => b.n - a.n);
   return sortByLine(busiest, (x) => x.o, (x) => x.n).map((x) => x.o);
 }

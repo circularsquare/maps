@@ -30,6 +30,16 @@ export function run0Stop(stops: Stops, back: Stops | undefined, m: number, index
   return index ? index.get(back[m]) ?? -1 : stops.lastIndexOf(back[m]);
 }
 
+export function countedStops<T extends string | number>(stops: readonly T[], back: readonly T[] | undefined): readonly T[] {
+  if (!back) return stops;
+  const index = new Map<string | number, number>(stops.map((id, k) => [id, k]));
+  let out: T[] | null = null;
+  for (let m = 0; m < back.length; m++) {
+    if (run0Stop(stops, back, m, index) < 0) (out ??= [...stops]).push(back[m]);
+  }
+  return out ?? stops;
+}
+
 // Only shared stops bound a stretch on both runs. Grouping them keeps a whole line linear even
 // when many consecutive stops are served in just one direction.
 function* sharedSpans(stops: Stops, back: Stops) {

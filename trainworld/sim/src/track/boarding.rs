@@ -1178,7 +1178,8 @@ impl Boarding {
     /// count `n`, riders boarded, trains that left packed full, riders left behind by a full
     /// train, the fullest train's riders as a share of crush, the number of spans of full trains,
     /// per span its first and last time (s into the day), then boardings at each stop in the
-    /// line's own stop order (both directions), then its trains in service at `t` and how many
+    /// line's own stop order (both directions), then the stations only the way back stops at, then
+    /// its trains in service at `t` and how many
     /// of them are packed full on their trip (`DayKept::under_way`, T-472), then the trips counted, the
     /// number the full ones are out of (T-481), then for the period now on `t`'s kind of day the
     /// rider-seconds waited after full trains, riders arriving and the trips' riders aboard by distance

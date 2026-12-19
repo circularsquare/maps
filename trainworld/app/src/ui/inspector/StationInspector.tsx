@@ -95,7 +95,7 @@ function complexRows(members: string[], lines: LineInput[], byId: Map<string, St
       if (seen.has(p.id)) continue;
       seen.add(p.id);
       const t = today.get(p.id);
-      if (t) todayB = (todayB ?? 0) + lineBoardingsAt(p, t, m);
+      if (t) todayB = (todayB ?? 0) + lineBoardingsAt(t, m);
     }
     const own = sortLines([...byName.values()]);
     const first = own[0] && world.peek()?.lineStats[own[0].id];
@@ -196,13 +196,13 @@ function ComplexStations({ id, members, lines, byId, now }: { id: string; member
 }
 
 /** A station's or complex's boardings in the past 24 hours (T-446), with the purpose
- * shares; `stations`: station ids counted (T-3335, handles quad shares at other stations), or `at`: the
+ * shares; `stations`: station ids counted, or `at`: the
  * stops of each line counted. Its own component, re-rendered as counts move. */
 export function BoardingsToday({ lines, at, stations }: { lines: LineInput[]; at?: (l: LineInput) => number[]; stations?: string[] }) {
   const t = today.value;
   const known = lines.some((l) => t.has(l.id));
   const total = stations
-    ? lines.reduce((a, l) => a + stations.reduce((b, s) => b + lineBoardingsAt(l, t.get(l.id), s), 0), 0)
+    ? lines.reduce((a, l) => a + stations.reduce((b, s) => b + lineBoardingsAt(t.get(l.id), s), 0), 0)
     : lines.reduce((a, l) => a + (at ? at(l) : []).reduce((b, k) => b + (t.get(l.id)?.stops[k] ?? 0), 0), 0);
   const scope = stations ? [{ stations }] : lines.map((l) => ({ line: l.id, at: at?.(l) }));
   return (
@@ -483,9 +483,9 @@ function StationDetails({ s, lines, props, pic }: {
 }) {
   // T-446: each line's boardings here in the past 24 hours (re-rendered as they move: a small part of the panel)
   const t = today.value;
-  // a line may stop here twice (T-797: on both sides of a reversal) or via a quad share (T-3335): all visits count
+  // a line may stop here more than once (e.g. both sides of a reversal, or only on its way back): all visits count
   const nodes = stationNodes(s.id);
-  const here = sortByLine(lines.map((l) => [l, nodes.reduce((n, m) => n + lineBoardingsAt(l, t.get(l.id), m), 0)] as const), (x) => x[0], (x) => x[1]);
+  const here = sortByLine(lines.map((l) => [l, nodes.reduce((n, m) => n + lineBoardingsAt(t.get(l.id), m), 0)] as const), (x) => x[0], (x) => x[1]);
   const m = moneyState.value;
   return (
     <>

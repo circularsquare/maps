@@ -1807,7 +1807,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   exact line a click never moves or drops another stop; where the track can't keep them all it offers crossovers or is
   refused (T-6019). Demand packs two runs that share no order as two one-way lines and keeps their figures per
   run. Riders pay on their own run's stretches (T-4897, T-6879), and the boarding account runs each on its own
-  stops (T-6957). Left for later (T-3981, T-2920):
+  stops (T-6957), with per-stop counts listing the line's stops followed by any stations only the way back stops at
+  (T-6979). Left for later (T-3981, T-2920):
   clicks on a stop point's circle, a station stopped at twice.
 - **Waypoints** (T-4929, T-5175, T-6488, notes/T-4929.md, notes/T-5175.md; `track/vias.rs`, `LineData::vias`): a rail line may
   hold points it passes through without stopping, each on one single track (a piece's track at a place along it) and

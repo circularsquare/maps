@@ -1,5 +1,5 @@
 // docs/ui-demand-views.md "Line width by riders" counts both directions even when their stops differ.
-import { backLoadAt, backStretches, run0Cover, run0Stop, run0Stretch, runStops } from "./lineRuns";
+import { backLoadAt, backStretches, countedStops, run0Cover, run0Stop, run0Stretch, runStops } from "./lineRuns";
 
 function check(got: unknown, want: unknown) {
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${got}, expected ${want}`);
@@ -15,6 +15,8 @@ check(run0Stretch(stops, ["G", "F", "E", "A"], 1, 0), -1);
 check([...backStretches(["A", "E"], ["G", "F", "E", "C", "A"])], [-1, -1, 0, 0]);
 check([0, 1, 2, 3].map(k => backLoadAt(row, stops, back, k)), [40, 30, 30, 20]);
 check(run0Stop(["A", "E"], ["E", "C", "A"], 1), -1);
+check(countedStops(["W", "E"], ["E", "M", "W"]), ["W", "E", "M"]);
+check(countedStops(["W", "E"], undefined), ["W", "E"]);
 check(backLoadAt(new Float32Array([1, 50, 20]), ["A", "E"], ["E", "C", "A"], 0), 50);
 
 const mirror = [1, 2, 3, 4], n = mirror.length;

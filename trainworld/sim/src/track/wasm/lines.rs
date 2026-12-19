@@ -154,7 +154,8 @@ impl TrackApi {
         self.run(Op::Line { id, data: Some(d) })
     }
     /// T-3980, T-5244, T-5416: a rail line's stops as stop points in running order, out and back, seven numbers each:
-    /// `[run, place, node, stops_here, side, plat_place, pin]` (pin: 0 Auto, 1 Pinned). Emitted directly from `d.runs`
+    /// `[run, place, node, stops_here, side, plat_place, pin]` (`place`: the stop's slot in the line's per-stop
+    /// counts, or -1; `pin`: 0 Auto, 1 Pinned). Emitted directly from `d.runs`
     /// for every rail line (including when not running). Empty for a bus or ferry line.
     pub fn line_visits(&self, id: u32) -> Vec<f64> {
         let Some(d) = self.w.net.line_data(id).filter(|d| d.bus.is_none() && d.ferry.is_none()) else {
@@ -162,6 +163,7 @@ impl TrackApi {
         };
         let asym = self.w.net.exact_asymmetric(id);
         let [r0, r1] = crate::track::net::made(&d);
+        let asym_slots = asym.then(|| crate::track::service::back_slots(&d.stops, d.stops.len(), r1.iter().map(|rs| Some(rs.node))).0);
         let mut out = Vec::with_capacity((r0.len() + r1.len()) * 7);
         for (k, rs) in r0.iter().enumerate() {
             let place = if d.stops.get(k) == Some(&rs.serves) {
@@ -176,8 +178,8 @@ impl TrackApi {
                 0.0
             } else if !asym && r1.len() == d.stops.len() {
                 (d.stops.len() - 1 - k) as f64
-            } else if asym {
-                -1.0
+            } else if let Some(slots) = &asym_slots {
+                slots[k].map_or(-1.0, |i| i as f64)
             } else {
                 d.stops.iter().rposition(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
             };
