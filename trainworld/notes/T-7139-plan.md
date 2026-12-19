@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-19 12:01 (orchestrator, answering t7139's question 1):** Option 1: drop t7139_seoul_click_states now that its before/after numbers are in notes/T-7139.md (a task's one-off probes go before landing). Keep the check-mode exactness tests. Then run the gates and report. Question: "gates.mjs --change refactor refuses new ignored test t7139_seoul_click_states in wasm/load_timing_tests.rs because no row in docs/track-rules.md names it, and t7112 is editing docs/track-rules.md. Options: (1) drop t7139_seoul_click_states from load_timing_tests.rs now that before/after results are recorded in notes/T-7139.md so gates.mjs passes green, (2) keep t7139_seoul_click_states and leave docs/track-rules.md for landing to add to E34 or override, or (3) add it to E34 in docs/track-rules.md now despite t7112. I would pick (1) or (2); which do you want?"
 
+**Call made mid-build, 12-19 12:18 (orchestrator, to t7139):** Opus review PASS: artifacts/trainworld/claude-reviews/t7139-code.md. Before landing, two items: (1) fix between to one direction, as the review says; (2) your notes still mention the Seoul test t7139_seoul_click_states, which was dropped on purpose: correct the notes so they don't name it. Then run your full tests (agent_cargo.py test) and gates.mjs, and report. No benchmark from you: the orchestrator runs the edit_bench afterwards.
+
 d7139b, 12-19, against master 034b0ae41. Design and measurements: notes/T-7139-shortcuts.md. Paths are under
 `trainworld/sim/src/track/` unless they say otherwise. Nothing here was run.
 
