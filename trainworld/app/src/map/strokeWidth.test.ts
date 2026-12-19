@@ -13,7 +13,7 @@ import { HSR_WHITE_SHARE, LINE_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIRE_OFF, WIRE_S
 import { kAtY } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M } from "./trackStrokes";
-import { BAND_SHARE, COUNT_RANGE, LINE_VIEW_WIDTH, bandGapPx, bandPitch, bandWidth, pairExtra, widthRamp } from "./bandConstants";
+import { BAND_SHARE, COUNT_RANGE, LINE_VIEW_WIDTH, bandGapPx, bandPitch, bandWidth, lineShiftPx, pairExtra, widthRamp } from "./bandConstants";
 import demandSrc from "./demandLayers.ts?raw";
 import rendererPartsSrc from "./rendererParts.ts?raw";
 import rendererDrawSrc from "./rendererDraw.ts?raw";
@@ -27,32 +27,52 @@ const W_MIN = Number(/export const W_MIN = ([\d.]+)/.exec(demandSrc)?.[1]);
 const TRAFFIC_WIDTH = Number(/export const TRAFFIC_WIDTH = ([\d.]+) \/ LINE_VIEW_WIDTH;/.exec(demandSrc)?.[1]) / LINE_VIEW_WIDTH;
 assert(W_MIN > 0 && TRAFFIC_WIDTH > 0, "demandLayers.ts no longer has W_MIN and TRAFFIC_WIDTH in the form read here");
 
-// from `bool bpLine` to `float cw = w;`, GLSL declarations read as JS; a stroke the shader moves off screen gives null
-const from = STROKE_VS.indexOf("  bool bpLine"), cwAt = STROKE_VS.indexOf("  float cw = w;"), to = STROKE_VS.indexOf("\n", cwAt);
-assert(from > 0 && cwAt > STROKE_VS.indexOf("  if (ghost) {") && to > from, "STROKE_VS no longer has the bpLine..cw slice");
+// Compile `strokeEnd` and the `bpLine..e1` + marks slices directly from STROKE_VS as JS; culled strokes return null.
+const endFnMatch = /StrokeEnd strokeEnd\(([^)]+)\)\s*\{([\s\S]*?)\n\}/.exec(STROKE_VS);
+assert(endFnMatch, "STROKE_VS missing strokeEnd function");
+const endParams = endFnMatch[1].split(",").map((s) => s.trim().split(/\s+/).pop()!).join(", ");
+const endBody = endFnMatch[2].replace(/^\s*(const float|bool|float|int|vec2|vec3|vec4)\s+/gm, "let ");
+const from = STROKE_VS.indexOf("  bool bpLine"), e1At = STROKE_VS.indexOf("  StrokeEnd e1 ="), to = STROKE_VS.indexOf("\n", e1At);
+assert(from > 0 && e1At > from && to > e1At, "STROKE_VS no longer has the bpLine..e1 slice");
 const body = STROKE_VS.slice(from, to)
-  .replace(/^\s*(const float|bool|float|int|vec3|vec4)\s+/gm, "let ")
+  .replace(/^\s*(const float|bool|float|int|vec2|vec3|vec4|StrokeCtx|StrokeEnd)\s+/gm, "let ")
   .replace(/\{ gl_Position = [^;]*; return; \}/g, "return null;");
 const markFrom = STROKE_VS.indexOf("  vec3 rail ="), markTo = STROKE_VS.indexOf("\n  // T-1125:");
 assert(markFrom > to && markTo > markFrom, "STROKE_VS missing stripe/wire block");
-const marks = STROKE_VS.slice(markFrom, markTo)
-  .replace(/^\s*(const float|bool|float|int|vec3|vec4)\s+/gm, "let ")
-  .replace(/v_stripe = vec4\([^,]+,\s*hs\);/g, "v_stripe_hs = hs;")
+const StrokeCtx = (
+  hsr: boolean, bpLine: boolean, bpTrack: boolean, bpShape: boolean, bareOpen: boolean, trafficLine: boolean, builtLine: boolean,
+  road: boolean, ghost: boolean, shared: boolean, tBand: boolean, casing: boolean, full: boolean, hsrFill: boolean, trafficBand: boolean,
+  lm: number, lfm: number, G: number, t: number, tk: number, lt: number, core: number, wl: number,
+  bandOn: number, wmul: number, muteW: number, extra: number, cas: number, look: number, lane_off: number, loneW: number, growth: number, bandCap: number,
+) => ({
+  hsr, bpLine, bpTrack, bpShape, bareOpen, trafficLine, builtLine, road, ghost, shared, tBand, casing, full, hsrFill, trafficBand,
+  lm, lfm, G, t, tk, lt, core, wl, bandOn, wmul, muteW, extra, cas, look, lane_off, loneW, growth, bandCap,
+});
+const StrokeEnd = (w: number, cw: number, lineWidth: number, pairW: number, pairEdge: number, innerGap: number, midCw: number, faint: number, shift: number) =>
+  ({ w, cw, lineWidth, pairW, pairEdge, innerGap, midCw, faint, shift });
+const marksClean = STROKE_VS.slice(markFrom, markTo)
+  .replace(/^\s*(const float|bool|float|int|vec2|vec3|vec4|StrokeEnd)\s+/gm, "let ")
+  .replace(/v_stripe = vec4\([^,]+,\s*mix\(hs0, hs1, u\)\);/g, "v_stripe_hs = mix(hs0, hs1, u);")
   .replace(/v_stripe\.xy = [^;]+;/g, "")
   .replace(/v_stripe\.x = [^;]+;/g, "")
   .replace(/v_stripe\.z = /g, "v_stripe_z = ")
   .replace(/v_stripe\.w = /g, "v_stripe_w = ");
-type Drawn = { core: number; w: number; cw: number; lineWidth: number; lane_off: number; pairW: number; pairEdge: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; flags: number; midT: number; bandA: number } | null;
+type Drawn = { core: number; w: number; cw: number; lineWidth: number; lane_off: number; pairW: number; pairEdge: number; innerGap: number; builtLine: boolean; wire: number; offset: number; stripe: number; dash: number; flags: number; midT: number; bandA: number; shift: number; e0: ReturnType<typeof StrokeEnd>; e1: ReturnType<typeof StrokeEnd> } | null;
 const drawnOf = new Function("env", `with (env) {
+function strokeEnd(${endParams}) {
+${endBody}
+}
 let v_dash = 0, v_aa = 0, v_stroke_flags = 0, v_wire_hw = 0, v_wire = 0, v_wire_dash = 0, v_stripe_hs = 0, v_stripe_z = 0, v_stripe_w = 0;
 ${body}
-${marks}
-return { core, w, cw, lineWidth, lane_off, pairW, pairEdge, innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, flags: v_stroke_flags, midT: v_stripe_w, bandA: v_stripe_z };
+let u = typeof u_override === "number" ? u_override : along;
+let e = along < 0.5 ? e0 : e1;
+${marksClean}
+return { core, w: e.w, cw: e.cw, lineWidth: e.lineWidth, lane_off, pairW: e.pairW, pairEdge: e.pairEdge, innerGap: e.innerGap, builtLine, wire: v_wire_hw, offset: v_wire, stripe: v_stripe_hs, dash: v_dash, flags: v_stroke_flags, midT: v_stripe_w, bandA: v_stripe_z, shift: e.shift, e0, e1 };
 }`) as (env: object) => Drawn;
 const coreOf = (e: object) => drawnOf(e)?.core ?? NaN;
 // where a stroke is drawn across, px left of its polyline, by the shader's one line that moves it (bands aside)
-const LANE_SHIFT = "  if (lm > 1) off -= axis * (lm == 2 ? 1.0 : -1.0) * lv * lane_off;";
-assert(STROKE_VS.includes(LANE_SHIFT), "STROKE_VS no longer moves a lane by `lv * lane_off` alone");
+const LANE_SHIFT = "  if (c.lm > 1) shift -= (c.lm == 2 ? 1.0 : -1.0) * lv * c.lane_off;";
+assert(STROKE_VS.includes(LANE_SHIFT), "STROKE_VS no longer moves a lane by `lv * c.lane_off` alone");
 const acrossOf = (d: NonNullable<Drawn>, mode: number, lane: number) => (mode > 1 ? -(mode === 2 ? 1 : -1) * lane * d.lane_off : 0);
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -66,6 +86,7 @@ const shaderGrowth = new Function("G", "partAt", "clamp", growthBody) as (G: num
 const shaderSpread = new Function("g", "growth", "W", "ribbon", "max", spreadBody) as (g: number, growth: number, W: number, ribbon: number, max: typeof Math.max) => number;
 const glsl = {
   abs: Math.abs, pairExtra, mix, clamp, max: Math.max, min: Math.min, float: Number, bandWidth, gl_VertexID: 0,
+  StrokeCtx, StrokeEnd, lineShiftPx,
   lineWidthEased: (baseW: number, lt: number, muteW: number, extra: number, t: number, cap: number) => shaderWidthEased(baseW, lt, muteW, extra, t, cap, mix, Math.min),
   lineGrowth: (G: number, partAt: number) => shaderGrowth(G, partAt, clamp),
   lineSpreadPx: (g: number, growth: number, W: number, ribbon: number) => shaderSpread(g, growth, W, ribbon, Math.max),
@@ -127,7 +148,8 @@ type Kind = { name: string; tram?: boolean; hsr?: boolean };
 type Look = { kind: number; width: number; overlay?: boolean; blueprint?: boolean; ghost?: boolean; casing?: number; bp: Bp; tram?: boolean; hsr?: number; rail?: (z: number) => number; oneHsr?: number; layer?: (w: number) => number };
 const kinds: Kind[] = [{ name: "rail" }, { name: "tram", tram: true }, { name: "high speed", hsr: true }];
 const pairBody = /float pairExtra\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
-assert(pairBody && STROKE_VS.includes("u_width.x * slot + toMid + pairEdge * 0.5"), "missing pair edge adjustment");
+const LINE_SHIFT_CALL = "shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap);";
+assert(pairBody && STROKE_VS.includes(LINE_SHIFT_CALL), "missing pair edge / lineShiftPx adjustment");
 const shaderPair = new Function("lonePx", "linePx", "gapPx", "n", "max", "abs", pairBody);
 for (let i = 100; i <= 150; i++) for (const k of kinds) {
   const zoom = i / 10, width = lineRampPx(zoom, 1, 1), pitch = bandPitch(width), gap = bandGapPx(pitch);
@@ -195,7 +217,8 @@ for (const kind of kinds) for (const mute of [1, MUTE![0]]) for (const cap of [0
     const what = [kind.name, zoom, mute, cap, lane].join(" ");
     const pair = stroke(lane);
     const spread = lineSpreadPx(gap, lineGrowth(G, width), width);
-    const stripe = kind.hsr ? HSR_WHITE_SHARE * Math.max(1, width + spread) : 0;
+    const plainSpread = lineSpreadPx(Math.min(lane, 1) * G, lineGrowth(G, width), width);
+    const stripe = kind.hsr ? HSR_WHITE_SHARE * Math.max(1, width + plainSpread) : 0;
     const isMid = (pair.flags & 256) !== 0;
     assert(isMid === (!!kind.hsr && cap === 0), what + ": MIDDLE flag");
     const clear = isMid ? 0 : Math.max(0, pair.innerGap * 2);
@@ -254,7 +277,8 @@ for (const blueprint of [false, true]) {
           assert(col.stripe === 0 && col.offset === 0, `HSR stroke painted stripe or off-centre wire at z=${zoom} m=${m}`);
           const partedDoubleRail = m > 1 && lane > 0;
           const paleSingleBand = m === 1 && lane === 0;
-          const wireCw = m === 1 && tv.traffic ? Math.max(col.lineWidth + col.pairW, 1) : col.cw;
+          const plainCol = lane > 1 ? drawnOf({ ...base, u_lane_mode: m, a_lane: { x: LANE_ONE / 255, y: LANE_ONE / 255 } })! : col;
+          const wireCw = m === 1 && tv.traffic ? Math.max(plainCol.lineWidth + plainCol.pairW, 1) : plainCol.cw;
           const expectedWire = partedDoubleRail || paleSingleBand ? 0 : (HSR_WHITE_SHARE / 2) * wireCw * (lane > 0 ? 1 : 1 - t);
           assert(near(col.wire, expectedWire), `white hw ${col.wire} != ${expectedWire} at z=${zoom} m=${m}`);
           if (lane === 0 && m !== 1) {
@@ -347,10 +371,12 @@ for (const lane of [1, 2.5]) for (const mute of [1, MUTE![0]]) for (const ribbon
       assert(u === null, `${what}: mode 1 under-pass must skip when t == 0`);
     }
     const fs0 = midFs(0, d.wire, d.innerGap, d.midT, clamp, Math.max);
-    const expectedMh = Math.max(d.cw / 6, d.innerGap);
+    const plainD = lane > 1 ? drawnOf({ ...baseMid, a_lane: { x: LANE_ONE / 255, y: LANE_ONE / 255 } })! : d;
+    const expectedMh = Math.max(plainD.cw / 6, d.innerGap);
+    assert(near(d.wire, plainD.cw / 6), `${what}: v_wire_hw ${d.wire} != plain double ${plainD.cw / 6}`);
     assert(near(fs0.mh, expectedMh), `${what}: mh ${fs0.mh} != ${expectedMh}`);
-    assert(near(fs0.ch, expectedMh / 3), `${what}: ch ${fs0.ch} != ${expectedMh / 3}`);
-    if (t === 0 && d.innerGap <= d.cw / 6) {
+    assert(near(fs0.ch, plainD.cw / 18), `${what}: ch ${fs0.ch} != plain double ${plainD.cw / 18}`);
+    if (t === 0 && d.innerGap <= plainD.cw / 6) {
       const wire0 = covFn(0, d.wire, { w: 0 }, clamp, Math.max);
       assert(near(fs0.mid, wire0) && fs0.cenWeight === 0, `${what}: t=0 differs from T-7003 white third`);
     }
@@ -867,12 +893,82 @@ const checkSource = (name: string, src: string, extraLine?: (line: string, inSet
     usedKeys.add(m[1]);
   }
 };
-const mainAt = STROKE_VS.indexOf("void main()");
-assert(mainAt > 0, "STROKE_VS missing void main()");
-checkSource("rendererShaders.ts#STROKE_VS", STROKE_VS.slice(mainAt));
+const endFnAt = STROKE_VS.indexOf("StrokeEnd strokeEnd(");
+assert(endFnAt > 0, "STROKE_VS missing StrokeEnd strokeEnd(");
+checkSource("rendererShaders.ts#STROKE_VS", STROKE_VS.slice(endFnAt));
 checkSource("rendererParts.ts", rendererPartsSrc, (code, inSetup) => inSetup && /\btraffic\b/.test(code) && !/const traffic\b/.test(code));
 checkSource("rendererDraw.ts", rendererDrawSrc);
 for (const k of validKeys) {
   assert(usedKeys.has(k), `VIEW_DIFFERENCES key "${k}" is unused — remove it or tag its branch`);
 }
 console.log(`strokeWidth: source tag check ok (${usedKeys.size}/${validKeys.size} VIEW_DIFFERENCES keys used)`);
+
+// T-7027 invariant: tapered segments extrapolate per-end values over their round-cap overhangs so every segment
+// hits its own exact width, gap, wire offset, wire half-width and shift at ua = 0 and ua = len, neighbours agree
+// at every shared joint with zero step, and tiny/steep segments never produce negative quad width.
+const extrapFrom = STROKE_VS.indexOf("  float ext ="), extrapTo = STROKE_VS.indexOf("\n", STROKE_VS.indexOf("  float we ="));
+assert(extrapFrom > 0 && extrapTo > extrapFrom, "STROKE_VS missing round-cap extrapolation block");
+const extrapBody = STROKE_VS.slice(extrapFrom, extrapTo).replace(/^\s*float\s+/gm, "let ");
+const extrapFn = new Function("along", "len", "q0", "q1", "abs", "max", "mix", `${extrapBody}\nreturn { ext, ua, u, we };`) as (
+  along: number, len: number, q0: number, q1: number, abs: typeof Math.abs, max: typeof Math.max, mx: typeof mix,
+) => { ext: number; ua: number; u: number; we: number };
+let taperCases = 0;
+for (const kind of kinds) for (const zoom of [14, 15, 16, 17, 18]) {
+  const lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes, ramp = lineRampPx(zoom, 1, 1);
+  const seg = (l0: number, l1: number, b0 = 0, b1 = 0) => {
+    const base = {
+      ...env({ kind: 1, traffic: 0, z, flags: 0, lane: l1, mode: 0, t, lt: share * G, G, width: ramp, tram: kind.tram, hsr: kind.hsr ? 1 : undefined }),
+      a_lane: { x: l0 * LANE_ONE / 255, y: l1 * LANE_ONE / 255 },
+      u_band: b0 > 0 || b1 > 0 ? 1 : 0,
+      bandEnd: (a: number) => ({ x: 0, y: 0, z: a === 0 ? b0 : b1, w: 0 }),
+      a_start: 0, a_end: 1,
+    };
+    const d0 = drawnOf({ ...base, gl_VertexID: 0, u_override: 0 })!;
+    const d1 = drawnOf({ ...base, gl_VertexID: 1, u_override: 1 })!;
+    return { base, d0, d1 };
+  };
+  // Two adjacent island-approach segments sharing joint lane = 1.6 (and a ribbon taper 0 -> 0.1 -> 0.2).
+  const pairs: [number, number, number, number, number, number][] = [
+    [1.0, 1.6, 2.3, 0, 0, 0],
+    [1.0, 1.0, 1.0, 0, 0.1, 0.2],
+  ];
+  for (const [lA, lB, lC, bA, bB, bC] of pairs) {
+    const s1 = seg(lA, lB, bA, bB), s2 = seg(lB, lC, bB, bC);
+    const len = 2 * G; // 8 m segment at this zoom
+    const evalAt = (s: ReturnType<typeof seg>, targetUa: number) => {
+      const v0 = extrapFn(0, len, s.d0.w, s.d1.w, Math.abs, Math.max, mix);
+      const v1 = extrapFn(1, len, s.d0.w, s.d1.w, Math.abs, Math.max, mix);
+      assert(v0.we > 0 && v1.we > 0, `negative quad width at z=${zoom}`);
+      const lam = (targetUa - v0.ua) / (v1.ua - v0.ua);
+      const uAt = mix(v0.u, v1.u, lam);
+      const atV0 = drawnOf({ ...s.base, gl_VertexID: 0, u_override: v0.u })!;
+      const atV1 = drawnOf({ ...s.base, gl_VertexID: 1, u_override: v1.u })!;
+      return {
+        w: mix(v0.we, v1.we, lam),
+        aa: 0.5 * mix(mix(s.d0.cw, s.d1.cw, v0.u), mix(s.d0.cw, s.d1.cw, v1.u), lam),
+        innerGap: mix(mix(s.d0.innerGap, s.d1.innerGap, v0.u), mix(s.d0.innerGap, s.d1.innerGap, v1.u), lam),
+        wire: mix(atV0.wire, atV1.wire, lam),
+        offset: mix(atV0.offset, atV1.offset, lam),
+        shift: mix(mix(s.d0.shift, s.d1.shift, v0.u), mix(s.d0.shift, s.d1.shift, v1.u), lam),
+        uAt,
+      };
+    };
+    if (len >= Math.max(1, Math.abs(s1.d1.w - s1.d0.w)) && len >= Math.max(1, Math.abs(s2.d1.w - s2.d0.w))) {
+      const s1Start = evalAt(s1, 0), s1End = evalAt(s1, len), s2Start = evalAt(s2, 0);
+      assert(near(s1Start.w, s1.d0.w) && near(s1Start.aa, 0.5 * s1.d0.cw) && near(s1Start.innerGap, s1.d0.innerGap) && near(s1Start.wire, s1.d0.wire) && near(s1Start.offset, s1.d0.offset),
+        `T-7027 ${kind.name} z=${zoom}: start ua=0 not exact`);
+      assert(near(s1End.w, s2Start.w) && near(s1End.aa, s2Start.aa) && near(s1End.innerGap, s2Start.innerGap) && near(s1End.wire, s2Start.wire) && near(s1End.offset, s2Start.offset) && near(s1End.shift, s2Start.shift),
+        `T-7027 ${kind.name} z=${zoom}: joint step between adjacent segments`);
+      taperCases++;
+    }
+  }
+}
+assert(taperCases > 0 && STROKE_VS.includes("\nout float v_aa;") && STROKE_VS.includes("\nout vec4 v_inner;"),
+  "T-7027 taperCases must run and v_aa/v_inner must be interpolated");
+// Tiny and steep segments never go negative (no bowtie).
+for (const len of [0, 0.01, 0.5, 2, 10]) for (const [q0, q1] of [[1, 20], [20, 1], [5, 15], [12, 12]]) {
+  const v0 = extrapFn(0, len, q0, q1, Math.abs, Math.max, mix);
+  const v1 = extrapFn(1, len, q0, q1, Math.abs, Math.max, mix);
+  assert(v0.we > 0 && v1.we > 0, `T-7027 bowtie on len=${len} q=${q0}->${q1}: we=${v0.we}, ${v1.we}`);
+}
+console.log(`strokeWidth: ${taperCases} T-7027 tapered-segment exactness & joint-continuity cases; ok`);

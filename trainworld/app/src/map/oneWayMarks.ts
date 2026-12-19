@@ -8,7 +8,7 @@
 
 import type { LineStrokes, Strokes } from "./networkTypes";
 import { type Pts, anchor, kAtY, WORLD_ANCHOR } from "./geo";
-import { BAND_GLSL, BAND_WIDTH_GLSL, bandAt, curveRefs, RIBBON_PULL_GLSL } from "./bandConstants";
+import { BAND_GLSL, BAND_WIDTH_GLSL, bandAt, curveRefs, LINE_SHIFT_GLSL, RIBBON_PULL_GLSL } from "./bandConstants";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import { LEVEL_MAX } from "../game/types";
 import { setTrackPaint, TRACK_PAINT_GLSL, TRACK_PAINT_UNIFORMS, type TrackPaint } from "./rendererShaders";
@@ -418,6 +418,7 @@ flat out vec3 v_rgb;
 flat out float v_alpha;
 flat out float v_both;
 ${RIBBON_PULL_GLSL}
+${LINE_SHIFT_GLSL}
 ${BAND_GLSL}
 ${BAND_WIDTH_GLSL}
 ${TRACK_PAINT_GLSL}
@@ -464,7 +465,7 @@ void main() {
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
   vec2 p = corner * vec2((both ? 1.4 * h : h) + t + 1.0, h + t + 1.0);
   vec2 band = a_band.xy + curveShift(a_curve0) + curveShift(a_curve1);
-  vec2 off = (lone || !(u_band > 0.0) ? vec2(0.0) : nrm * u_band * (u_line * band.x + ribbonPull(band.y * u_band_m, u_line))) + dir * p.x + nrm * p.y;
+  vec2 off = (lone ? vec2(0.0) : nrm * lineShiftPx(u_band, u_line * band.x, band.y * u_band_m, u_line, 0.0, 1.0)) + dir * p.x + nrm * p.y;
   c0.xy += off / half_vp * c0.w;
   gl_Position = c0;
   v_p = p;

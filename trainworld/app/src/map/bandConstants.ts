@@ -452,6 +452,13 @@ export const ribbonPull = (mPx: number, linePx: number) => (linePx > 0 ? mPx : 0
 export const RIBBON_PULL_GLSL = `float ribbonPull(float mPx, float linePx) {
   return linePx > 0.0 ? mPx : 0.0;
 }`;
+/** Across shift of a line stroke end in px (left of its polyline): shared by STROKE_VS, oneWayMarks chevrons and
+ * drawnJoins.ts (T-7029). Calls `ribbonPull` inside. */
+export const lineShiftPx = (bandOn: number, slotPx: number, midPx: number, lineW: number, pairEdgePx = 0, capScale = 1) =>
+  bandOn > 0 ? bandOn * (slotPx + ribbonPull(midPx, lineW) + 0.5 * pairEdgePx) * capScale : 0;
+export const LINE_SHIFT_GLSL = `float lineShiftPx(float bandOn, float slotPx, float midPx, float lineW, float pairEdgePx, float capScale) {
+  return bandOn > 0.0 ? bandOn * (slotPx + ribbonPull(midPx, lineW) + 0.5 * pairEdgePx) * capScale : 0.0;
+}`;
 /** Samples and strokes measure the ribbon's middle from the same base point. */
 export const bandShiftAt = (slot: number, toMid: number, lineW: number, bandOn: number) =>
   slot * lineW + ribbonPull(toMid * bandOn, lineW);

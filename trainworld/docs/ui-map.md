@@ -255,9 +255,10 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   (`HSR_WHITE_SHARE` in `strokeWidth.ts`) with no floor (Line and Traffic, ribbons, station boxes,
   muted, selected and crowded); where another line's stroke is drawn on top, it covers that line's
   colour and white together [T-6967]. In Line and Traffic views outside station boxes, a built double-track
-  high-speed stroke keeps a filled middle at least a third of its width (`max(cw / 6, innerGap)`
-  half width), turning from white to pale (60% toward the casing) with a thin centre line a third
-  of the middle wide as the tracks part from 4 m at 7 px to 10 px on screen; once the tracks start
+  high-speed stroke keeps a filled middle at least a third of a plain double's width (`max(plainCw / 6, innerGap)`
+  half width), turning from white far out to pale (60% toward the casing) close in with a thin centre line a third
+  of the plain double's middle wide (`plainCw / 18` half width, constant along widened island approaches [T-7028])
+  as the tracks part from 4 m at 7 px to 10 px on screen; once the tracks start
   to part, the pale middle draws in the under-pass so bare track (including crossovers) and lines
   over it show through, as with a regular double's gap, and inside station boxes the see-through
   gap takes over as before [T-7004]. A stroke on one track (single track, or one track of a crossover or
