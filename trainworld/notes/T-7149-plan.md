@@ -11,8 +11,8 @@ Planner p7149, 12-19, against master 44ce0832b. Paths under `trainworld/` unless
 - **Found on master, with no owning task:** the clock worker's sweep, run in Node on the 8 landing held saves, gives 222
   "I5 drawn gap" places on 5 of them. Four are her Tallinn saves (helsinki-day-5, -77, -99, -121) and one is
   new-york-boblovespi-day-489. All are pair ends at banded z15.3-15.9: 106 at 2.00 px against a 1.995 px threshold, and the rest
-  at 2.85-3.50 px, mostly joins within one piece (for example piece 83 on Line 1, day-77). Under this task's own rule they
-  need a task. File one before L2, and start agents on those saves with `--banner-task` set to it.
+  at 2.85-3.50 px, mostly joins within one piece (for example piece 83 on Line 1, day-77). They are now T-7183; start agents
+  on those saves with `--banner-task T-7183`. L2 is T-7182 (after T-7149 and T-7183).
 - Track rules: 0 rows added, 0 removed. Goals: none made less true (GOALS.md names no checks). Nothing a player sees.
 - docs/orchestrator.md has no section "Checks must earn their load". I used CLAUDE.md "A new rule pays its way" and the brief's
   wording (weigh delay, complexity and failure risk; no big new gates).
@@ -41,10 +41,13 @@ Planner p7149, 12-19, against master 44ce0832b. Paths under `trainworld/` unless
     the game as the failed phase does, and exits 1. The first line must be the banner line, because gemini_agent's
     `_play_error` keeps only that. The wording: `red banner on opening that no open task names: <text>. File a task for it
     (or name the open one) and start again with --banner-task T-####`. Covered banners print as `banner covered by T-x: <text>`.
-  - `serve` / `open`: `state.bannerTask` replaces `knownInvariants`. Each answer fails on `uncoveredBanners(await
-    g.checkInvariants(), task)`. Reload answers are no longer exempt.
+  - `serve` / `open`: `state.bannerTask` replaces `knownInvariants`. `open` writes the banners it read at opening into
+    `state.openingBanners`, because `start` runs in another process and reads only the state file. `start` judges those with
+    `uncoveredBanners`. Each answer fails on `uncoveredBanners(await g.checkInvariants(), task)`. Reload answers are no longer
+    exempt.
   - `client` reload: a reload that names a save carries its own `--banner-task`, or none. A reload with no save keeps the
-    game's task (same save, after a Vite restart).
+    game's task (same save, after a Vite restart). `client` checks a given id with `openTask` before it posts to `serve`, the
+    same as `start` does.
   - The header comment: the usage lines get `[--banner-task T-####]`, and the three lines on banners are rewritten to the rule
     above.
 - **checks/lib/reads.mjs**: a new `uncoveredBanners(texts, task)` next to `formatInvariant`, which owns the tag wording. A text
@@ -53,10 +56,16 @@ Planner p7149, 12-19, against master 44ce0832b. Paths under `trainworld/` unless
   Its pattern copies `HEAD` in tools/tasks.py. Name that copy in the report (CLAUDE.md "One copy per rule").
 - **tools/gemini_agent.py**
   - `parse_agent_cli` gets `--banner-task`.
-  - `run_args` forwards it.
-  - `prepare_run` passes it to `open_game`, which adds it to the `play.mjs start` command.
-  - `GAME_TEXT` gains "Its opening banners are covered by T-x." when the flag is set.
-  - codex_agent.py and claude_agent.py share all of these, so neither needs an edit.
+  - `run_args` and `prepare_run` read it as `getattr(a, "banner_task", None)`, as `pool` already is. Callers that build their own
+    Namespace without it are test_cores.py:236-238, test_gemini_agent.py:322-325 and builder.py:541-543.
+  - `run_args` forwards it. `prepare_run` passes it to `open_game`, which adds it to the `play.mjs start` command.
+  - `open_game` appends "Its opening banners are covered by T-x." to the game text, the way it appends the "still loading"
+    line. `GAME_TEXT` itself is unchanged, because the `_dry_run` lines in claude_agent.py:367 and codex_agent.py:232 format it
+    with only `what` and `port`.
+  - `run` saves `"banner_task": getattr(a, "banner_task", None)` into state.json beside `game_arg`. `resume_run` passes
+    `banner_task=r.get("banner_task")`, so a resumed run reopens its game covered.
+- **tools/claude_agent.py** and **tools/codex_agent.py**: `run` saves `banner_task` beside `game_arg` (claude_agent.py:408,
+  codex_agent.py:274). One line each.
 
 ## Readers, from a search
 | Thing | Owner | Readers |
@@ -66,7 +75,9 @@ Planner p7149, 12-19, against master 44ce0832b. Paths under `trainworld/` unless
 | `checkInvariants` | lib/play.mjs:210 | play.mjs:293, :368; lib/play.mjs:243 |
 | `failOnInvariant: false` | lib/play.mjs:128 | play.mjs:290 only (standing checks and edit_bench.mjs:1185 already fail at close) |
 | `play.mjs start` calls | play.mjs | gemini_agent.py:360 (`open_game`); test_gemini_agent.py:284; builder.py:59-60 (text only) |
-| `--game` / `a.game` | gemini_agent.py:1128 | gemini_agent.py:468, :777, :1030-1031, :1164-1170; claude_agent.py:367; codex_agent.py:232 |
+| `--game` / `a.game` | gemini_agent.py:1128 | gemini_agent.py:468, :777, :1030-1031, :1164-1170; claude_agent.py:367, :408; codex_agent.py:232, :274 |
+| `game_arg` in state.json (resume) | each runner's `run` | gemini_agent.py:777, :1064 (`resume_run`); claude_agent.py:408; codex_agent.py:274 |
+| Hand-built Namespaces for `run_args` / `prepare_run` | gemini_agent.py:1018, :443 | test_cores.py:236-238; test_gemini_agent.py:322-325; builder.py:541-543 |
 | `GAME_TEXT`, `GAME_FAILED` | gemini_agent.py:278, :280 | gemini_agent.py:370, :474; claude_agent.py:367; codex_agent.py:232 |
 | TASKS.md head pattern | tools/tasks.py:81 `HEAD` | the new `openTask` (a copy) |
 
@@ -94,7 +105,9 @@ None. The game's state file keeps the one id it was started with.
 - `checks/lib/reads.mjs#uncoveredBanners`
 - `checks/twpaths.mjs#openTask`
 - `checks/play-invariants.test.mjs#*`
-- `tools/gemini_agent.py#parse_agent_cli#run_args#prepare_run#open_game#GAME_TEXT`
+- `tools/gemini_agent.py#parse_agent_cli#run_args#prepare_run#open_game#run#resume_run`
+- `tools/claude_agent.py#run`
+- `tools/codex_agent.py#run`
 - `tools/test_gemini_agent.py#*`
 
 ## Done command and tests
@@ -104,18 +117,19 @@ None. The game's state file keeps the one id it was started with.
   - `openTask`, with `TW_TEST_ROOT` pointing at a test TASKS.md, is true for a P1 head line and false for a P4 one and for an
     id that isn't there.
 - `venv/Scripts/python.exe trainworld/tools/test_gemini_agent.py`: the `open_game` test shows `--banner-task T-1` in the start
-  command when it is given and absent when it isn't, and `run_args` forwards it.
+  command when it is given and absent when it isn't, and `run_args` forwards it. The existing Namespace callers still pass
+  without the attribute.
 - One game run, with `play.mjs` against 8800's build (its default port; one save, no sweep). The fixture is the held save
   `artifacts/trainworld/held-saves/saves/trainsworld-helsinki-day-121.save` (her Tallinn; 86 drawn-gap places in the probe).
   - `start` with no flag: exit 1, with the banner line first.
-  - `start --banner-task T-7149` (open while it is built): ready, and `do '1'` answers ok.
+  - `start --banner-task T-7183` (the open task for these places): ready, and `do '1'` answers ok.
   - `reload` of `trainsworld-helsinki-day-77.save` with no flag: ok:false, naming the banner. Then `stop`.
   - If the worker's shell ends started processes with each call, run only the first step and say so. The tests are the proof.
 - Stop rule: if day-121 opens in the game with no banner, stop and report. That means the Node sweep in the probe disagrees with
   the worker's own.
 - `node trainworld/checks/gates.mjs --change tooling`. Budget: tooling, one game run, no benchmarks.
 
-## L2, a separate task: the sweep on held saves
+## L2, filed as T-7182: the sweep on held saves
 - **Measured** with the probe (`artifacts/trainworld/scratch/plan-T-7149/sweep-probe.mjs`, output `out-landing2.txt`), on 1 core.
   It runs the clock worker's code in Node, the way checks/t4153-net.mjs does: `stateSteps`, then `check_invariants_lines`,
   `i5Breaks` and `drawnJoinBreaks` on every line.
@@ -134,7 +148,7 @@ None. The game's state file keeps the one id it was started with.
   - It sends places that are new since its last run to the orchestrator's inbox, with the commit range. That adds 0 s to a
     landing.
   - The probe also showed that the runner must exit explicitly. A worker timer calls `has_riders` on a freed model.
-  - {after: the task for the 222 places}. About 200 lines, 45-60 min, Astra.
+  - {after: T-7149, T-7183}. About 200 lines, 45-60 min, Astra.
 
 ## Estimate and builder
 - Similar Astra tooling landings: T-7083 (+115 -37, 7.2 min), T-7081 (+223 -89, 9.5 min), T-7085 (+168 -69, 20.2 min)
