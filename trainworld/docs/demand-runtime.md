@@ -644,7 +644,7 @@ free-flow round, and its rounds show as estimates (never final: the card, the he
 cache wait for the whole solve, whose figures replace them): over the whole view while nothing final
 is shown, and over a final result in that zone's own view alone, no line's figures (T-2793: its riders
 per line are that one zone's, so a long line would read near zero). A cached result shown beats it. During
-a game load the focus pool (below) does this instead, to the zone's last round. After
+a game load and afterward the focus pool (below) can do this through the last round. After
 an edit the zone in view's cluster sends its free-flow round as soon as it has it, which gives new
 lines their first figures (T-324) without waiting for its last round, over a rough solve's or an older preview's (T-4614); only when a line is new or has other stops
 than the shown figures' solve gave it (T-2624, `noPreview`, `?perfOff=preview` off: else its parts are work for
@@ -659,7 +659,7 @@ in view's** (T-2459, `focused`) when a solve with the barrier is sent while
 the focus pool (below) has the zone in view in hand, solving or shown: the zone in view's figures come
 from the focus pool to its last round meanwhile, so a selected zone in another cluster (an island, a
 country beside a big one) shows from its own cluster's rounds instead of waiting for all the rest. The
-loading card and the held clock then go when the focus pool's last round of the zone in view is shown
+loading card and the held clock in this case wait for the focus pool's last round of the zone in view
 (or the solve's `HOLD_ROUND` = 2, if sooner), as they go at the zone in view's cluster's `HOLD_ROUND` (two crowding rounds, T-2879) otherwise (T-421), while round 3 refines to the final in the background.
 While a load's other figures are
 shown (the focus pool's, the game before's), each round of a cluster solved ahead that has it
@@ -677,8 +677,8 @@ changing bumps `demandAskTurn`, and the graph and the top bar's hover ask again.
 (Tokyo in view, Seoul selected, 2 workers) Seoul's figures and graph come with its cluster's round 0,
 about 30 s after the load, where they came with the load's final at about 70 s. A zone selected while
 a solve runs reorders the opens at once, but the solve itself only from the next one.
-**The focus pool** (T-2045, `workers/demandFocus.ts`, notes/T-2045.md, `?perfOff=focus` off). A game
-load with built stations starts a second pool, kept for that load alone (not on a phone, a tablet or a
+**The focus pool** (T-6594, `workers/demandFocus.ts`, `?perfOff=focus` disables it). The zone in
+view has a pool of its own during and after a game load (except on a phone, tablet or
 device of 4 GB or less, `smallDevice`, where its workers would be a few hundred MB more in a tab of about
 2 GB, T-2122):
 one solving worker (`FOCUS_WORKERS`, `?focusWorkers=n` for more, never more than the main pool's;
@@ -693,30 +693,21 @@ time, however big the save (holding the main pool's workers meanwhile settled th
 sooner and put the load's final much later, notes/T-2045.md). Each round shows as the zone's figures and its lines' (`onlyLines`):
 alone while nothing else is shown, else put in the shown result as a cluster solved ahead is, and
 the load's own estimates keep them wherever the focus solve is as far on or done (`withFocus`). Its
-last round counts as final for the status tag (`focusZones`), not for the card or
-the held clock, which wait for the zone in view's own final (its cluster's, or the whole solve's),
-except where the city view's zone's cluster went ahead of it (T-2459, above). A zone newly in view during the load supersedes the
-solve in hand; the pool holds at most three zones (`FOCUS_MAX_ZONES`), the oldest closed first.
-**The city view's zone** (T-4501, `focusTarget`): once the pool has shown the zone in
-view a round, a zone selected in the city view that the load's solve covers and has shown no round of takes the pool,
-through every round, so its figures come in about its own time instead of at its cluster's round 0 in the main pool;
-the zone in view keeps that first round until the main pool's rounds replace it. Not while the main pool solves the
-selected zone's cluster ahead (T-2459, above), nor with a cached result shown.
-Questions about a zone shown from it go to its workers (`ask`, `target`, `cellModes`; the cells too
-while the main pool has not opened the zone). It ends (its workers terminated, questions waiting on them
-answered empty) when the whole solve's final lands, the network changes or a worker of it fails; the
-main pool makes no rough solve while it runs. **With a cached result shown** (T-2533) it shows nothing (the cache's figures are final) and only answers: its solve stops at round 0 (no further `go`, so
-the main pool has the cores), and the zone in view's questions go to that round (`focusAsked`; a question asked
-before the focus solve is sent waits for it). It ends once the main pool's solve of the same network is sent and
-the focus round 0 has answered what was asked of it (1.5 s after its last answer), or at once if that solve has a
-round of the zone (`retireFocus`): the pool beside the main pool's solve held 1.0-1.3 GB more on Anita's North
-America save. A question after that waits for the main pool's round, as before. **It ends sooner**
-(T-2495, `retireFocus`) once the main pool's own estimates are the view and,
-for every zone it solves or shows, it has shown a round of a zone those estimates cover and is no
-further on than they are, or has shown the zone's last round: on the real save at the main pool's
-round 0, about half the load's time. The zones it settled keep its figures until the final
-(`withFocus`, `focusZones`), and their questions go to the main pool's next round; a zone newly in
-view after that waits for the main pool, as without a focus pool. The figures it shows leave
+last round ends that city's bar and wait (`focusZones`). Outside the hold, the load in hand
+counts only the viewed set, so other zones and markets open in the background. The card and clock
+still follow the game load rules above.
+**The city view's zone** (`focusTarget`). The pool solves the reached zone in view first, then a
+selected city that still needs figures. Moving the view can supersede the current solve.
+A side job in progress or about to start takes precedence. An idle side pool gives way.
+Questions about a zone shown from the focus pool go to its workers (`ask`, `target`, `cellModes`).
+It holds at most three zones (`FOCUS_MAX_ZONES`), oldest closed first. Figures survive eviction,
+and revisiting the zone reopens it for questions.
+**With a cached result shown**, only zones covered by the cache keep its figures. For those zones
+the pool answers questions from round 0 (`focusAsked`) until the main pool has a round of the
+zone. Other zones still get every focus round, including when the cache arrives mid-solve.
+When neither view needs the pool, it finishes its current solve and outstanding questions before
+closing (`retireFocus`). The main final replaces focus figures. A network change or worker
+failure also ends the pool. The figures it shows leave
 out the regional market's longer trips and the riders other zones put on shared lines, so the whole
 solve's final moves them a little (notes/T-2045.md); that solve itself is untouched and its figures
 are the same to the bit.

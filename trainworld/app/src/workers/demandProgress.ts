@@ -4,7 +4,7 @@
 // `solveMs`; after it, the passes (`passesLeft`).
 
 import { activeCity, type CityId } from "../game/cities";
-import { cityDemandViews, demandUpdating } from "../game/demand";
+import { demandUpdating, focusZones } from "../game/demand";
 import { choosing, convertingNow, noteLoad, gameLoadArmed, gameWait, loadProgress, solveLeft, startup, zoneLoads, zoneSteps, type ZoneStep } from "../game/loading";
 import { barPlace, lastWait, leftOf, loadPace, passesLeft, rememberPace, rememberWait, STAGE_TEXT, type Stage, tickWait, type Wait } from "../game/loadBar";
 import { ROUNDS, READY_ROUND, HOLD_ROUND, OPEN_MS_PER_MB, PACE_SOLVE_MS, lateRateOf, unitsLeft, OPEN_CITY_MS, OPEN_MARKET_MS, SOLVE_MS, SOLVE_FIT_WORKERS, solveModelMs, GUESS_BYTES, marketItem, isMarket, marketZone, stopCount } from "./demandLoadModel";
@@ -82,7 +82,7 @@ export class DemandProgress {
    * `zoneLoads`) and time left (`zoneSteps`): the load in hand's for its zones, the running whole solve's for the zones
    * left after the card (T-421), else its own wait; and the running whole solve's time left (`solveLeft`). */
   zoneProgress() {
-    const shown = cityDemandViews.peek(), now = performance.now();
+    const now = performance.now();
     const next = new Map<CityId, number>();
     const steps = new Map<CityId, ZoneStep>();
     const load = loadProgress.peek();
@@ -115,7 +115,7 @@ export class DemandProgress {
     const unsent = sn && net ? solveMs(stopCount(net), sn.size, n, ROUNDS) * pace.solve : 0;
     const edit = !whole && !!s && !s.rough && !this.h.failed && s.published < ROUNDS ? unitsLeft(s, this.h.computeN, now) ?? leftOf(unsent, now - s.sentAt) : null;
     for (const id of [...this.h.packs.fetching, ...this.h.packs.fetchingBare, ...this.h.packs.fetchingUndecided]) {
-      if (isMarket(id) || shown.has(id) || next.has(id) || this.h.pub.unsettled?.has(id) || this.h.failed) continue;
+      if (isMarket(id) || !this.h.pub.unsettledZone(id) || next.has(id) || this.h.pub.unsettled?.has(id) || this.h.failed) continue;
       // (a zone of the load in hand has the card's bar)
       if (this.job?.cities.includes(id)) {
         next.set(id, this.job.best);
@@ -142,7 +142,17 @@ export class DemandProgress {
     const sw = this.solveWait;
     if (sw && left && this.h.pub.unsettled?.size) {
       for (const id of this.h.pub.unsettled) {
-        if (next.has(id)) continue;
+        if (next.has(id) || this.h.asides.focusFinal(id, net)) continue;
+        next.set(id, sw.best);
+        steps.set(id, { step: STAGE_TEXT.demand, leftMs: left.leftMs, at: now });
+      }
+    }
+    for (const [id, final] of focusZones.peek()) {
+      if (final || id === this.h.asides.frefine || next.has(id) || this.h.failed) continue;
+      if (this.job?.cities.includes(id)) {
+        next.set(id, this.job.best);
+        steps.set(id, { step: load?.step ?? STAGE_TEXT.demand, leftMs: load?.leftMs ?? null, at: now });
+      } else if (sw && left) {
         next.set(id, sw.best);
         steps.set(id, { step: STAGE_TEXT.demand, leftMs: left.leftMs, at: now });
       }
@@ -163,7 +173,8 @@ export class DemandProgress {
   /** The loading progress: each stage with its share of the bar, T-1195 (game/loadBar.ts, game/loading.ts). */
   private jobProgress() {
     if (this.h.failed) return;
-    const known = this.h.packs.needed(this.h.latest());
+    const svc = this.h.latest();
+    const known = this.h.hold ? this.h.packs.needed(svc) : this.h.packs.viewedSet();
     // T-889, T-1194: a game load whose network has not arrived has a load in hand (its first stage),
     // whatever the camera passes over on its way to the save's view
     const preNet = gameLoadArmed() && !choosing.peek();
@@ -176,15 +187,15 @@ export class DemandProgress {
     const need = known ?? this.h.packs.viewedSet();
     const viewed = activeCity.peek();
     // T-325: a city the solves must cover is loaded when open in every worker; another, when open bare
-    const sn = this.h.packs.solveNeed(this.h.latest());
+    const sn = this.h.packs.solveNeed(svc);
     const loaded = this.loadedBy(sn);
-    const marketsMissing = this.h.packs.marketWanted.map(marketItem).filter((item) => !this.h.packs.opened.has(item));
-    // T-328: a zone the shown cached result covers has its figures; it loads unseen (T-347: not
-    // while a game load's card is up, which counts everything to the fresh final)
-    const cached = this.h.cache.cacheShown() && !this.h.hold ? this.h.cache.cachedCities : null;
+    const markets = new Set(this.h.hold ? this.h.packs.marketWanted.map(marketItem) : []);
+    const marketsMissing = [...markets].filter((item) => !this.h.packs.opened.has(item));
+    // Only the held game waits for the main workers to open zones whose figures are already final.
+    const waiting = (id: CityId) => !!this.h.hold || !(this.h.asides.focusFinal(id, svc) || (this.h.cache.cacheShown() && this.h.cache.cachedCities.has(id)));
     // T-347: a game load's solve is done at its final round; any other load's, at its estimate
     const doneRound = this.h.hold ? HOLD_ROUND : READY_ROUND;
-    const missing = [...need].filter((id) => !loaded(id) && !cached?.has(id)).sort((a, b) => (a === viewed ? -1 : b === viewed ? 1 : 0));
+    const missing = [...need].filter((id) => !loaded(id) && waiting(id)).sort((a, b) => (a === viewed ? -1 : b === viewed ? 1 : 0));
     const atStartup = startup.peek() === "loading";
     const s = this.h.cur;
     if (!this.job) {
@@ -200,8 +211,7 @@ export class DemandProgress {
     // T-4362: a load holds what is wanted now. A zone the view has left (or a station no longer reaches) drops out of it, and
     // closes on its own timer as any other, instead of staying open until the load ends; with the reach unknown, nothing drops
     if (known) {
-      const markets = new Set(this.h.packs.marketWanted.map(marketItem));
-      const wanted = (item: string) => (isMarket(item) ? markets.has(item) : known.has(item as CityId));
+      const wanted = (item: string) => isMarket(item) ? markets.has(item) : known.has(item as CityId) && waiting(item as CityId);
       if (!job.items.every(wanted)) { job.items = job.items.filter(wanted); job.cities = job.cities.filter(wanted); }
     }
     for (const id of missing) if (!job.items.includes(id)) { job.items.push(id); job.cities.push(id); }
@@ -244,7 +254,6 @@ export class DemandProgress {
     }
     if (!this.progressTick) this.progressTick = setInterval(() => this.progress(), 100) as unknown as number;
     const now = performance.now();
-    const svc = this.h.latest();
     // (T-351: a solve covering no zone, the market alone, is short)
     const stops = svc ? stopCount(svc) : null;
     const n = Math.max(1, this.h.computeN), pace = loadPace();

@@ -1139,10 +1139,10 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   edit meanwhile is an edit like any other, its solve replacing that one. The status tag says
   "Trips in 81 cities being recomputed…" until the zone in view's cluster has its final (ui-panels.md
   "Status and busy tags"); other purposes' or days' bubbles wait for the workers. A question about the zone in
-  view (a station's riders, a bubble's far end) goes to the focus pool, which the cache does not end (T-2533): it
-  solves that zone alone to its round 0, shown nowhere, and answers from it (`focusAsked`) until the workers' solve
-  of the network is sent and what was asked of it is answered (`retireFocus`, [demand-runtime.md](demand-runtime.md)
-  "The zone in view first"); from then a click is answered from the newest round the workers reach ("The pool", T-327),
+  view (a station's riders, a bubble's far end) can go to the focus pool. For a zone covered by
+  the cache it answers from round 0 until the main pool has a round of the zone. For a missing
+  zone it also supplies the figures through its last round ([demand-runtime.md](demand-runtime.md)
+  "The focus pool"),
   and the fresh final replaces the cache in one step (bit for bit the same, a stand-in's aside). A test page, `?new=1` and a tab without the slot never
   write it. The write runs in a worker of its own (`workers/cacheWrite.worker.ts`, T-789), the
   market's corridor book (shared by the days) copied once and transferred to it, with the corridor rows the page

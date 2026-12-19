@@ -349,7 +349,7 @@ export class DemandQueries {
   private target(zone: CityId = activeCity.peek(), anyShown = false): Target | null {
     const dv = demandView.peek();
     // T-2045: a zone shown from the focus pool is asked about there, as a solve stepping through rounds
-    const f = this.h.asides.fpool?.alive ? this.h.asides.fshown.get(zone) : undefined;
+    const f = this.h.asides.shownFocus(zone);
     if (f) {
       const view = dv?.version ?? f.s.version;
       return f.round >= ROUNDS ? { version: f.s.version, round: ROUNDS, view, wait: false, solve: f.s } : { version: f.s.version, round: f.round + 1, view, wait: true, solve: f.s, shown: f.round };
@@ -387,7 +387,7 @@ export class DemandQueries {
   /** The answer asked for at `t` still goes with what is shown. */
   private still(t: Target): boolean {
     const v = demandView.peek()?.version;
-    if (this.h.asides.fversions.has(t.version)) return (this.h.asides.fshown.get(activeCity.peek())?.s ?? this.h.asides.focusAsked(activeCity.peek()))?.version === t.version;
+    if (this.h.asides.fversions.has(t.version)) return (this.h.asides.focusSource(activeCity.peek())?.s ?? this.h.asides.focusAsked(activeCity.peek()))?.version === t.version;
     return t.wait ? this.h.cur?.version === t.version && (v === undefined || v === t.view || v === t.version) : v === t.view;
   }
 
@@ -843,7 +843,7 @@ export class DemandQueries {
     // cached per solve and crowding round (T-084: the dot map asks again for the refined result)
     const day = shownDay.peek();
     // T-2045: a zone shown from the focus pool is asked about there, at the round shown
-    const f = this.h.asides.fpool?.alive ? this.h.asides.fshown.get(other ?? activeCity.peek()) : undefined;
+    const f = this.h.asides.focusSource(other ?? activeCity.peek());
     const round = f ? f.round : demandView.peek()?.round ?? 0;
     // T-392: a zone shown from a cluster solved ahead of its solve's final is asked about there
     const src = f ? f.s.version : this.h.pub.cityVersion.get(other ?? activeCity.peek());

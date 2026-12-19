@@ -270,7 +270,6 @@ export class DemandClientSolve {
     this.h.cur = { ...(chainFrom !== undefined ? { chainFrom } : {}), ...(restartFrom !== undefined ? { restartFrom } : {}), version, svc, layout, results: PERIODS.map(() => null), byRound: Array.from({ length: ROUNDS + 1 }, () => PERIODS.map(() => null)), published: -1, arrivedAt, sentAt: performance.now(), periodMs: [], setupMs: [], memBytes: [], cities, markets, coarse: this.h.levels.coarseOf(cities), sent: { cities: [...cities], markets: [...markets] }, showEstimates, newZones, barrier, ...(refresh ? { refresh: { shown: false } } : {}) };
     this.h.log.push(this.h.cur);
     if (this.h.log.length > 50) this.h.log.shift();
-    if (this.h.cache.cacheShown()) this.h.asides.retireFocus(); // (T-2533)
     // (T-2188: the refresh shows nothing unless an edit waits for it, `showRefresh`)
     if (!refresh) {
       demandUpdating.value = true;
@@ -355,7 +354,7 @@ export class DemandClientSolve {
       this.h.queries.pendingQueries.delete(msg.id);
       w.done(w.replies);
       // (T-2533: a moment for the questions that follow from this one, a far end's spread after its sums)
-      if (w.focus && this.h.cache.cacheShown()) { clearTimeout(this.h.asides.retireTimer); this.h.asides.retireTimer = window.setTimeout(() => this.h.asides.retireFocus(), 1500); }
+      if (w.focus) { clearTimeout(this.h.asides.retireTimer); this.h.asides.retireTimer = window.setTimeout(() => this.h.asides.retireFocus(), 1500); }
     }
     return true;
   }

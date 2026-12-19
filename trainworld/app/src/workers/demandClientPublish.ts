@@ -163,7 +163,7 @@ export class DemandClientPublish {
    * cluster's final (T-392), or the view's. The bubbles are asked again when it changes, also while the
    * view keeps its version (a game load's or an edit's figures put into the result shown before). */
   legsKey(zone: CityId = activeCity.peek()): string {
-    const f = this.h.asides.fpool?.alive ? this.h.asides.fshown.get(zone) : undefined;
+    const f = this.h.asides.focusSource(zone);
     if (f) return `f${f.s.version}${f.round >= ROUNDS ? "F" : ""}`;
     const src = this.cityVersion.get(zone);
     return src !== undefined ? `c${src}` : `v${demandView.peek()?.version}`;
@@ -511,7 +511,8 @@ export class DemandClientPublish {
   /** T-2453: `zone` shows no settled figures: a game load's (every figure then is the load's
    * estimates, the focus pool's, or those of a zone left unsettled when the hold ended), or none at all */
   unsettledZone(zone: CityId): boolean {
-    return (!!this.h.hold || !!this.unsettled?.has(zone) || !cityDemandViews.peek().has(zone)) && !focusZones.peek().get(zone);
+    const focus = focusZones.peek().get(zone);
+    return focus === undefined ? !!this.h.hold || !!this.unsettled?.has(zone) || !cityDemandViews.peek().has(zone) : !focus;
   }
 
   /** T-2453: a round of a cluster solved ahead (T-402) while other figures are shown (the zone in
@@ -708,6 +709,7 @@ export class DemandClientPublish {
       }
       this.h.bars.progress();
       this.h.checkHold();
+      if (final) this.h.asides.retireFocus();
     });
   }
 

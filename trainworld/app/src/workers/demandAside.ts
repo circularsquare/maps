@@ -1,10 +1,9 @@
 // The side job (T-4220: an edit solved aside while a whole solve runs) and the focus pool (T-2045, T-2605: the zone in view
-// solved alone during a game load, or refined aside), with the figures each puts on screen (T-4650, split from
+// solved alone, or refined aside), with the figures each puts on screen (T-4650, split from
 // demandClient.ts).
 
 import { activeCity, CITIES, viewedZone, type CityId } from "../game/cities";
 import {
-  cityDemandViews,
   type DayDemand,
   type DemandView,
   demandView,
@@ -123,7 +122,8 @@ export class DemandAside {
   asideSoon() {
     clearTimeout(this.asideTimer);
     this.asideTimer = 0;
-    if (this.asideJob || !this.asideWanted()) return;
+    if (this.asideJob) return;
+    if (!this.asideWanted()) return this.focusSoon();
     const wait = this.h.pub.editAt + ASIDE_QUIET_MS - performance.now();
     if (wait > 0) this.asideTimer = window.setTimeout(() => this.asideSoon(), wait + 5);
     else this.asideGo();
@@ -145,7 +145,12 @@ export class DemandAside {
    * With no side job in hand after it, T-2605's refine may run (`refineAside`).
    */
   private asideGo() {
-    try { this.asideDecide(); } finally { if (!this.asideJob) this.refineAside(); }
+    try { this.asideDecide(); } finally { if (!this.asideJob) this.afterAside(); }
+  }
+
+  private afterAside() {
+    this.refineAside();
+    this.focusSoon();
   }
   private asideDecide() {
     const want = this.asideWanted();
@@ -181,7 +186,7 @@ export class DemandAside {
       this.asideJob = null;
       this.asideIdle();
       this.asideSoon();
-      this.refineAside();
+      this.afterAside();
     });
   }
 
@@ -629,9 +634,7 @@ export class DemandAside {
     return { plan, done, results, sums, lines, stations, openMs, ms: performance.now() - t0 };
   }
 
-  // --- T-2045: the zone in view solved alone, to its last round, while a game load solves ---------
-
-  /** the focus pool of the game loading (`demandFocus.ts`), null outside a load or with ?perfOff=focus */
+  /** One pool for the zone in view and the city view's zone, shared with refinement. */
   fpool: FocusPool | null = null;
   /** its solve in hand */
   fsolve: Solve | null = null;
@@ -647,8 +650,8 @@ export class DemandAside {
   flog: { version: number; zone: CityId; sentAt: number; openAt?: number; roundAt: number[] }[] = [];
   /** ?debug=1: each pack the focus pool downloaded, when asked and when in */
   fdlog: { id: CityId; at: number; got: number }[] = [];
-  /** ?debug=1: when each zone opened in the focus pool */
-  fopened: Map<CityId, number> | null = null;
+  /** A reopened pack no longer holds the solve shown before eviction. */
+  fopened = new Map<CityId, number>();
   /** T-2605: the zone the focus pool refines aside (outside a load), or null */
   frefine: CityId | null = null;
 
@@ -707,7 +710,7 @@ export class DemandAside {
     return !!this.fpool?.alive && this.asideOver(s);
   }
 
-  /** A game is loading: start the focus pool (its WASM starts while the save's network is worked out). */
+  /** A game load can warm the workers before its network arrives. */
   startFocus() {
     // (none on a small device: its workers would be a second copy of the zone in the tab's memory, T-2122)
     if (this.fpool || perfOff("focus") || smallDevice() || addressLimited() || this.h.failed) return;
@@ -715,13 +718,12 @@ export class DemandAside {
     const n = Math.max(1, Math.min(this.h.computeN, Number(new URLSearchParams(location.search).get("focusWorkers")) || FOCUS_WORKERS));
     this.fpool = new FocusPool(n, Array.from({ length: n }, (_, i) => periodsOfWorker(i, n)), {
       message: (i, msg) => this.focusMessage(i, msg),
-      opened: (id) => { (this.fopened ??= new Map()).set(id, performance.now()); this.focusSoon(); },
+      opened: (id) => { this.fopened.set(id, performance.now()); this.focusSoon(); },
       failed: (why) => { console.warn(`demand: the focus pool stopped (${why})`); this.h.memCtrl.lastTrouble = `focus pool stopped: ${why}`; this.endFocus(); }, // i18n-ignore
     }, this.h.viewMsg());
   }
 
-  /** The load's whole solve has landed (or a cached result, a new network, a failure): the zones
-   * shown from the focus pool keep their figures until the next publish replaces them. */
+  /** A main final, network change or failure invalidates the focus results. */
   endFocus() {
     if (!this.fpool && !this.fshown.size) return;
     this.stopFocusPool();
@@ -729,20 +731,40 @@ export class DemandAside {
     focusZones.value = new Map();
   }
 
-  /** T-2533: a cached result is shown: no zone's figures come from the focus pool, which answers the zone in view's
-   * questions until the same network's solve can (`focusAsked`, `retireFocus`) */
+  /** A kept result replaces only the zones it covers. */
   hideFocus() {
-    this.fshown.clear();
-    if (focusZones.peek().size) focusZones.value = new Map();
+    const zones = new Map(focusZones.peek());
+    for (const id of this.fshown.keys()) if (this.h.cache.cachedCities.has(id)) {
+      this.fshown.delete(id);
+      zones.delete(id);
+    }
+    if (zones.size !== focusZones.peek().size) focusZones.value = zones;
   }
 
-  /** T-2533: with a cached result shown, the zone in view waits for its focus solve: none sent yet, the pool alive and
-   * the workers' solve with no round of it; `fsent` is woken when a focus solve is sent or the pool ends */
+  focusFinal(id: CityId, svc: Service | null): boolean {
+    return !!focusZones.peek().get(id) && this.fshown.get(id)?.s.svc === svc;
+  }
+
+  /** Figures survive eviction, but only an open zone can answer questions. */
+  shownFocus(id: CityId) {
+    const f = this.fshown.get(id);
+    return f && this.fpool?.open.includes(id) && this.fopened.get(id)! <= f.s.sentAt ? f : undefined;
+  }
+
+  /** Bubbles can use the worker's round even when the city figures come from the cache. */
+  focusSource(id: CityId) {
+    const s = this.focusAsked(id);
+    return s && s.published >= 0 ? { s, round: s.published } : this.shownFocus(id);
+  }
+
+  private cached(id: CityId): boolean {
+    return this.h.cache.cacheShown() && this.h.cache.cachedCities.has(id);
+  }
+
+  /** A question can wait for the focus solve only when it is next to be sent. */
   focusComing(): boolean {
-    const id = activeCity.peek(), svc = this.h.latest(), s = this.h.cur;
-    if (!this.fpool?.alive || !this.h.cache.cacheShown() || this.focusAsked(id) || !svc || !this.h.packs.solveNeed(svc)?.has(id)) return false;
-    const a = s?.ahead?.cities.includes(id) ? s.clusterRes?.get(s.ahead.key)?.published ?? -1 : -1;
-    return !(s && s.svc === svc && Math.max(s.published, a) >= 0);
+    const id = activeCity.peek();
+    return !!this.fpool?.alive && this.cached(id) && !this.focusAsked(id) && this.focusTarget(this.h.latest()) === id;
   }
   fsent: (() => void)[] = [];
   wakeFocusAsks() {
@@ -752,7 +774,7 @@ export class DemandAside {
   /** T-2533: the focus solve asked about `zone` while a cached result of its network is shown */
   focusAsked(zone: CityId): Solve | null {
     const f = this.fsolve;
-    return f && this.fpool?.alive && f.cities[0] === zone && this.h.cache.cacheShown() && f.svc === this.h.log.find((s) => s.version === CACHE_VERSION)?.svc ? f : null;
+    return f && this.fpool?.alive && f.cities[0] === zone && this.cached(zone) && f.svc === this.h.log.find((s) => s.version === CACHE_VERSION)?.svc ? f : null;
   }
 
   /** The pool's workers go (their WASM memory with them); questions still waiting on them get no answer. */
@@ -766,38 +788,16 @@ export class DemandAside {
   }
 
   /**
-   * T-2495: the pool's workers end before the load's final once the main pool's own estimates are shown
-   * and the pool is no longer ahead of them for any zone it shows (its round no later than theirs) or
-   * has settled it (its last round shown): about 0.5 GB for the rest of the load. The zones it settled
-   * keep its figures until the final (`withFocus`, `focusZones`); their questions go to the main pool's
-   * next round meanwhile (`target`).
+   * A final still needs its worker for bubbles and clicks while the zone stays in view.
    */
   retireFocus() {
-    const p = this.fpool, s = this.h.cur, dv = demandView.peek();
-    if (!p?.alive || !s || s.rough || this.frefine) return;
-    // T-2533: with a cached result shown, once the same network's solve is sent (the pool and that solve together held
-    // 1.0-1.3 GB more on Anita's North America save) and the focus solve's round 0 has answered what was asked of it;
-    // at once if that solve already has a round of the zone in view
+    if (!this.fpool?.alive || this.frefine || this.focusTarget(this.h.latest())) return;
     const f = this.fsolve;
-    if (dv?.version === CACHE_VERSION) {
-      if (s.svc !== this.h.log.find((x) => x.version === CACHE_VERSION)?.svc) return;
-      const id = f?.cities[0] ?? activeCity.peek(), a = s.ahead?.cities.includes(id) ? s.clusterRes?.get(s.ahead.key)?.published ?? -1 : -1;
-      const asked = f && f.svc === s.svc && (f.published < 0 || [...this.h.queries.pendingQueries.values()].some((q) => q.focus));
-      if (asked && Math.max(s.published, a) < 0) return;
-      this.fretiredAt = performance.now();
-      return this.stopFocusPool();
-    }
-    if (!s.showEstimates || s.published < 0 || s.published >= ROUNDS || dv?.version !== s.version) return;
-    // (a zone the main pool's estimates do not cover, or a solve that has shown nothing yet, keeps it)
-    const done = (id: CityId, f: { s: Solve; round: number }) => f.s.svc !== s.svc || (f.round >= 0 && s.cities.includes(id) && (f.round >= ROUNDS || f.round <= s.published));
-    if (f && !done(f.cities[0], { s: f, round: f.published })) return;
-    for (const [id, v] of this.fshown) if (!done(id, v)) return;
-    this.fretiredAt = performance.now();
+    if (f && f.svc === this.h.latest() && (this.cached(f.cities[0]) ? f.published < 0 : this.h.pub.unsettledZone(f.cities[0]))) return;
+    if ([...this.h.queries.pendingQueries.values()].some((q) => q.focus)) return;
     this.stopFocusPool();
   }
   retireTimer = 0;
-  /** ?debug=1: when the pool ended ahead of the load's final (`retireFocus`) */
-  fretiredAt: number | null = null;
 
   /** T-2459: the focus pool has `id` of `svc` in hand: being solved, or shown */
   focusSolves(svc: Service, id: CityId): boolean {
@@ -805,41 +805,46 @@ export class DemandAside {
   }
 
   /**
-   * T-4501: the zone the focus pool solves now: the one refined aside (T-2605); else the zone in view until the pool has
-   * shown it a round, then the city view's zone while the load's solve covers it and shows it nothing. The main pool
-   * gives such a zone figures only at its cluster's round 0, on one worker a whole solve's first round; alone it takes
-   * its own time. Not where the main pool solves its cluster ahead (T-2459: the card then
-   * waits for the zone in view's last focus round), nor with a cached result shown (its figures are final).
+   * A zone needing figures takes priority over one whose worker is answering questions.
+   * The view goes first, then the selected city. A kept zone only needs a worker until
+   * the main solve has a round of it.
    */
-  private focusTarget(svc: Service | null, early: boolean): CityId | null {
+  private focusTarget(svc: Service | null, early = false): CityId | null {
     if (this.frefine) return this.frefine;
     const view = viewedZone.peek() && zonesLoadForView.peek() ? activeCity.peek() : null;
-    const sel = early || !svc || this.h.cache.cacheShown() ? null : this.h.packs.selectedZone();
-    if (!sel) return view;
-    const need = this.h.packs.solveNeed(svc);
-    if (view && need?.has(view) && !this.fshown.has(view)) return view;
-    const f = this.fsolve;
-    if (f?.svc === svc && f.cities[0] === sel) return sel;
+    const need = early ? this.h.packs.reachedSet(this.h.packs.ahead!.svc) : this.h.packs.solveNeed(svc);
     const s = this.h.cur;
-    const main = s && !s.rough && s.svc === svc && s.cities.includes(sel) ? s : null;
-    if (main && this.h.selectedAhead(main) && main.ahead?.cities.includes(sel)) return view;
-    const round = main ? (main.ahead?.cities.includes(sel) ? main.clusterRes?.get(main.ahead.key)?.published ?? -1 : main.published) : -1;
-    const shown = round >= 0 && cityDemandViews.peek().has(sel);
-    return need?.has(sel) && !this.fshown.has(sel) && !shown ? sel : view;
+    let held: CityId | null = null;
+    for (const id of [view, early ? null : this.h.packs.selectedZone()]) {
+      if (!id || !need?.has(id)) continue;
+      if (this.cached(id)) {
+        const ahead = s?.ahead?.cities.includes(id) ? s.clusterRes?.get(s.ahead.key)?.published ?? -1 : -1;
+        if (s && !s.rough && s.svc === svc && s.cities.includes(id) && Math.max(s.published, ahead) >= 0) continue;
+        if (!held || !this.cached(held)) {
+          const asked = this.focusAsked(id);
+          if (!asked || asked.published < 0) return id;
+        }
+        held ??= id;
+      } else if (this.focusFinal(id, svc)) {
+        if (!this.shownFocus(id)) return id;
+        held ??= id;
+      } else if (early || this.h.pub.unsettledZone(id)) return id;
+    }
+    return held;
   }
 
-  /** The zone in view, reached and with no settled figures, is solved in the focus pool; T-4501: then the city view's
-   * zone (`focusTarget`). */
   focusSoon() {
-    const p = this.fpool;
-    if (!p?.alive) return;
-    // T-2533: before the loading game's network, its pack opens there already if the save's stations reach the zone
     const a = this.h.packs.ahead, early = gameLoadArmed() && !!a && !a.arrived;
     const svc = early ? null : this.h.latest();
     const id = this.focusTarget(svc, early);
-    if (!id) return;
-    if (!(svc ? this.h.packs.solveNeed(svc) : early ? this.h.packs.reachedSet(a!.svc) : null)?.has(id)) return;
-    if (focusZones.peek().get(id) || (this.fsolve?.cities[0] === id && this.fsolve.svc === svc)) return;
+    if (!id) return this.retireFocus();
+    if (!this.fpool && !this.asideJob && !this.asideTimer) {
+      this.endAside();
+      this.startFocus();
+    }
+    const p = this.fpool;
+    if (!p?.alive || (p.holds(id) && this.fsolve?.cities[0] === id && this.fsolve.svc === svc)) return;
+    if (this.focusFinal(id, svc) && this.shownFocus(id)) return;
     if (!p.holds(id)) {
       if (this.ffetching.has(id)) return;
       this.ffetching.add(id);
@@ -863,7 +868,7 @@ export class DemandAside {
     this.fversions.add(version);
     this.h.log.push(s);
     if (this.h.log.length > 50) this.h.log.shift();
-    this.flog.push({ version, zone: id, sentAt: now, openAt: this.fopened?.get(id), roundAt: [] });
+    this.flog.push({ version, zone: id, sentAt: now, openAt: this.fopened.get(id), roundAt: [] });
     p.solve({ kind: "solve", version, net, rounds: ROUNDS, barrier: true, first: id, only: [id], keep: true, ids, ...(perfOff("estimate") ? { exact0: true } : {}) });
     this.wakeFocusAsks();
     this.h.pub.lengthsAhead(); // T-2476: the city view's graph of the zone, of round 0
@@ -905,7 +910,7 @@ export class DemandAside {
       s.published = r;
       // (T-2533: with a cached result shown its round 0 answers the zone's questions; the rounds after would only take
       // the cores from the main pool's solve)
-      if (r < ROUNDS && !this.h.cache.cacheShown()) this.fpool?.go(s.version, r + 1);
+      if (r < ROUNDS && !this.cached(s.cities[0])) this.fpool?.go(s.version, r + 1);
       this.publishFocus(s, r);
       if (r > 0) s.byRound[r - 1] = [];
     }
@@ -916,23 +921,27 @@ export class DemandAside {
   private publishFocus(s: Solve, round: number) {
     const id = s.cities[0], final = round >= ROUNDS, res = s.results as Result[];
     if (this.frefine === id) return this.publishRefine(s, round, res);
+    const pool = this.fpool;
     const lines = s.onlyLines ? Array.from(s.onlyLines, (l) => s.layout[l]).filter(Boolean) : s.layout;
     this.h.pub.inOrder(async () => {
+      if (!pool || this.fpool !== pool || s.svc !== this.h.latest()) return;
       const w = this.h.cur;
       // T-2533: with a cached result shown its rounds answer questions only (`focusAsked`)
-      if (this.h.cache.cacheShown()) {
+      if (this.cached(id)) {
         const l = this.flog.find((x) => x.version === s.version);
         if (l) l.roundAt[round] = performance.now();
-        return void this.retireFocus();
+        this.h.pub.askTurn();
+        return this.focusSoon();
       }
       // (the load's own solve further on than a round before the last, or landed)
-      if (!this.fpool || (!final && w && !w.rough && w.svc === s.svc && w.published > round) || (w && this.h.pub.cityVersion.get(id) === w.version)) return void this.retireFocus();
+      if ((!final && w && !w.rough && w.svc === s.svc && w.published > round) || (w && this.h.pub.cityVersion.get(id) === w.version)) return void this.retireFocus();
+      const stale = () => this.fpool !== pool || s.svc !== this.h.latest() || this.cached(id);
       const ests = await this.h.pub.daysOf(s, lines, round, false, res, true);
-      if (!this.fpool) return;
+      if (stale()) return;
       const shown = this.h.pub.days[0].view;
       const alone = !shown || (shown.version === s.version);
       const days = alone ? await this.h.pub.daysOf(s, s.layout, round, false, res) : this.withZone(this.h.pub.days, ests, [id], false, new Set(s.layout.map((l) => l.id)));
-      if (!this.fpool) return;
+      if (stale()) return;
       // (before the figures go out: the bubbles' effect asks at once where they come from, T-2508)
       this.fshown.set(id, { s, ests, round });
       this.h.pub.days = days;
@@ -944,7 +953,7 @@ export class DemandAside {
       this.h.bars.progress();
       this.h.checkHold();
       this.retireFocus();
-      this.focusSoon(); // T-4501: the city view's zone next, once the zone in view has a round
+      this.focusSoon();
     });
   }
 

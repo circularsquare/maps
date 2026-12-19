@@ -386,6 +386,7 @@ export class DemandClientPacks {
       if (fresh.length) void loadFootprints(fresh).then(() => {
         for (const id of fresh) this.fetchingFootprints.delete(id);
         this.ensure();
+        this.h.asides.focusSoon();
       });
       return null;
     }
@@ -448,7 +449,7 @@ export class DemandClientPacks {
   /** T-4501: zone `id` shows the figures of a solve that covers it: the focus pool's (T-2045), its cluster's final
    * (T-392) or the solve shown's */
   solvedShown(id: CityId): boolean {
-    if (this.h.asides.fpool?.alive && this.h.asides.fshown.has(id)) return true;
+    if (this.h.asides.fshown.has(id)) return true;
     if (this.unreadable.get(id) === this.h.pub.shownOf(id)) return false;
     if (this.h.pub.cityVersion.has(id)) return true;
     const v = demandView.peek()?.version;
@@ -820,7 +821,6 @@ export class DemandClientPacks {
     // T-776: the market's rows go with the first market pack, the same way as its bytes
     const rows = open.intercity && !this.rowsSent ? open.rows : undefined;
     if (rows) this.rowsSent = true;
-    // T-2045: the zone in view's pack to the focus pool as well, during a game load
     const fp = this.h.asides.fpool;
     if (open.pack && fp?.alive && open.pack.id === activeCity.peek() && !fp.holds(open.pack.id)) fp.post({ ...open.pack, bin: open.pack.bin.slice(0) });
     // T-3373 B: to the item's holders and the aux worker (every worker unless `?split=1`); skip holders that already acked it (re-deal adding a copy)

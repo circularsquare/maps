@@ -1,10 +1,9 @@
-// T-2045: the zone in view solved alone and to its last round while a game load's whole solve runs,
+// The zone in view solves alone while the main pool works on the rest of the network,
 // in a pool of its own (docs/demand-runtime.md "The focus pool", notes/T-2045.md): n solving workers
 // (the main pool's count, at most FOCUS_WORKERS) dealt the periods as a pool of n is. A question for the
 // main pool's aux goes to its first solving worker, answered between its populations (T-2495: an aux
 // worker of its own was about 0.1 GB more during a load). It holds only
-// the zones it solves, at most MAX_ZONES, and is ended when the load's whole solve lands, or once the
-// main pool's own estimates make it needless (demandClient `retireFocus`).
+// the zones it solves, at most FOCUS_MAX_ZONES, while their figures or answers are needed.
 
 import type { CityId } from "../game/cities";
 import type { FromDemand, ToDemand } from "./demandProtocol";

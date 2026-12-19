@@ -46,7 +46,6 @@ import {
   setEverydaySource,
   setZoneSource,
   demandSolving,
-  focusZones,
   editsSettling,
   demandHeld,
 } from "../game/demand";
@@ -434,8 +433,7 @@ export class DemandClient {
     // T-4359: a city with figures shown (its bare ones: a zone opens bare first) is loaded once its packs are open. The solve
     // that takes it in is then an edit's, which publishes nothing before its final, so waiting on it would keep "Loading
     // data" up, its bar full, for a whole re-solve; the status tag says that wait is calculating trips.
-    const shown = cityDemandViews.peek();
-    return !need || job.cities.some((id) => need.has(id) && !shown.has(id));
+    return !need || job.cities.some((id) => need.has(id) && this.pub.unsettledZone(id));
   }
 
   newJob(atStartup: boolean): LoadJob {
@@ -464,7 +462,7 @@ export class DemandClient {
     const a = s.ahead, c = a && s.clusterRes?.get(a.key);
     // T-2459: with the city view's zone's cluster ahead of the zone in view's, the zone in view's
     // focus figures settled
-    if (this.selectedAhead(s) && [...this.packs.viewedSet()].every((id) => focusZones.peek().get(id) && this.asides.fshown.get(id)?.s.svc === s.svc)) return true;
+    if (this.selectedAhead(s) && [...this.packs.viewedSet()].every((id) => this.asides.focusFinal(id, s.svc))) return true;
     return !!c && c.published >= HOLD_ROUND && [...this.packs.viewedSet()].every((id) => a.cities.includes(id));
   }
 
@@ -661,7 +659,7 @@ export class DemandClient {
     else this.pub.uncovered.push({ svc, minute: clock.minute.peek() });
     if (this.pub.uncovered.length > 50) this.pub.uncovered.splice(1, 1); // (the oldest's minute is what counts)
     demandBehindFrom.value = this.pub.uncovered[0]?.minute ?? null;
-    // T-2045: the focus pool is a game load's; an edit's network ends it (T-4220: the side pool stays for the edit)
+    // Edits invalidate focus figures. A game load can reuse its prewarmed pool.
     if (!gameLoad) this.asides.endFocus();
     else { this.asides.endAside(); this.asides.dropSide(); if (svc.stations.length) this.asides.startFocus(); }
     if (gameLoad) {
