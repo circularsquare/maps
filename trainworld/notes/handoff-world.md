@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session c49c722f-6e41-4934-88c1-fc9d0ef8eba6, name world data orch 0, account 1, since 2026-12-18 00:42
-Updated: 2026-12-18 17:50
+Updated: 2026-12-18 19:05
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
@@ -22,10 +22,11 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    Canada's 2016 flows from her download: stage 2 at 15 km on the Montreal-Ottawa-Quebec set). Ukraine DONE 12-18
    (between 1.73 -> 1.19, approved 796a5269b; docs T-7010). Cambodia solved and shipped 12-18
    (one job, t5571-kh-build; T-2107 closed): between 5.50 -> 4.94 against census about 0.8, flows mostly phn out to
-   Samraong Tong, S'ang, Bati. She accepted it ("prob fine to just keep going"); T-6989 closed; T-7040 done (commute length, not phn's zone), fix T-7041 asked of her 12-18
-   (scratch/t7040/findings.md). Thailand with Myanmar running (t4366-origins,
-   runner b55s4hus7 from 17:26): approve on the fit board when it ends. Turkey queued after it (t4562-ankara,
-   about 4 h, 6 cores; table row). Then prepare India, Pakistan (add mwh's rebuild), SA, BR, HT, CA.
+   Samraong Tong, S'ang, Bati. She accepted it ("prob fine to just keep going"); T-6989 closed; T-7040 done (commute length, not phn's zone).
+   T-7041 LANDED f959e7cca (her yes, half share, rural by WB rural share): borders.json vulnerable_at_home has TR,
+   MM; India to be listed at its solve. Thailand DONE (3.24). Turkey running (t4562-ankara, runner bon5e5g2b from
+   19:01, about 4 h; log artifacts/trainworld/t4562-run.log), then t6990-mm-solve (Myanmar's own unit). Check each
+   on the fit board at its end. Then prepare India, Pakistan (add mwh's rebuild), SA, BR, HT, CA.
 4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.
@@ -43,13 +44,15 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 - **Open with her:** flagship-park pull (parks with 5+ sitelinks draw tourist trips: offered to plan it, an ack);
   a-22 (ack T-6730); retry-limit change for review-fix relaunches (asked, unanswered).
 - **Queue:** the rest held until their country's no-cut task.
-- **Trees mine:** t6846, t6732 kept; t7041 (builder, T-7041 local-work share, launched 17:50). Not mine: t5900, t6366, t6305, t6431, t6438.
+- **Trees mine:** t6846, t6732 kept. t4562sim (sim copy for Turkey, remove after its job: setup_sim.py remove). Not mine: t5900, t6366, t6305, t6431, t6438.
 - **Uncommitted on purpose:** `pipeline/world_plan.json`, files runs write in `app/src/game/` (see item 1).
 - **Standbys:** A used 00:42 (became world data orch 0); B local_c337b49b; A's replacement local_271292cf (started 12-18 on her yes).
 
 ## From trainworld
 
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
+- 12-18 18:20 (orchestrator 17): every built dist (master and trees) logs a 404 for city pack "nig" at load (bench2,
+  artifacts/trainworld/scratch/bmaster/b2/runs). A pack listed but not shipped? Yours if it is in the freeze or registry.
 - 12-15 01:05 (orchestrator 0), T-5059's 5 calls (Greater Cairo's new cities, Al-Kharga, Lesosibirsk, Trairao; ask
   a-2026-12-15-3), her words: "zone pieces: i dont particularly care about these places. we should do them on next
   rebuild of these regions." Fold each call into that region's next rebuild.
