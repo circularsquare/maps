@@ -132,20 +132,25 @@ fn game(right_hand: bool, sx: f64, quad: bool) -> TrackApi {
         let n = &a.world().net;
         (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.node_ports[k as usize].n == 1).collect()
     };
+    let tool_station = |a: &mut TrackApi, n: u32, name: String, what: &str| -> u32 {
+        let (nx, ny, tpl, cnt) = {
+            let net = &a.world().net;
+            let tr = net.node_ports[n as usize].ends().first().map_or(2, |&c| net.edge_tracks[(c >> 1) as usize]);
+            (net.node_x[n as usize], net.node_y[n as usize], if tr >= 3 { 3 } else { 0 }, if tr >= 3 { tr } else { 2 })
+        };
+        ok!(a, a.add_station_as(1, n, nx, ny, 200, name, tpl, cnt, nx, ny), what);
+        a.last_stations()[0]
+    };
     for (k, &n) in bare.iter().enumerate() {
-        let (nx, ny) = (a.world().net.node_x[n as usize], a.world().net.node_y[n as usize]);
-        ok!(a, a.add_station(1, n, nx, ny, 200, format!("S{k}")), "end station");
+        tool_station(&mut a, n, format!("S{k}"), "end station");
     }
     let mids: &[(f64, f64)] = if quad { &[(4200.0, 0.0), (4000.0, 6000.0), (2000.0, -10000.0), (1200.0, -6000.0)] } else { &[(4200.0, 0.0), (4000.0, 6000.0), (2000.0, -10000.0)] };
     for (k, &(mx, my)) in mids.iter().enumerate() {
         let r = a.add_station(2, edge_at(&a, x(mx), my), x(mx), my, 200, format!("M{k}"));
         ok!(a, r, "mid station");
     }
-    let named: Vec<(u32, &str)> = [(lb, "Loop east")].into_iter().chain(express.map(|e| (e, "Express"))).collect();
-    for (n, name) in named {
-        let (nx, ny) = (a.world().net.node_x[n as usize], a.world().net.node_y[n as usize]);
-        ok!(a, a.add_station(1, n, nx, ny, 200, name.into()), "node station");
-    }
+    let lb = tool_station(&mut a, lb, "Loop east".into(), "node station");
+    let express = express.map(|n| tool_station(&mut a, n, "Express".into(), "node station"));
     let south = {
         let n = &a.world().net;
         // the loop's far side: the point of its round route furthest south

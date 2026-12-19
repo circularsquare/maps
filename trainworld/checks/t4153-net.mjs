@@ -368,11 +368,12 @@ function owedStopScenes() {
       const m = o.model();
       const e2 = m.edges.find((e) => (e.a === n2 && e.b === n3) || (e.a === n3 && e.b === n2));
       const [p2, p3] = [c.at(2), c.at(3)];
-      if (!e2 || api.add_station(1, n1, 0, 0, 120, 'MidA') !== 0 || api.add_station(1, n3, 0, 0, 120, 'MidC') !== 0
+      const st1 = placeNodeStation(api, o, n1, 120, 'MidA'), st3 = placeNodeStation(api, o, n3, 120, 'MidC');
+      if (!e2 || st1 === null || st3 === null
         || api.add_station(2, e2.id, (p2[0] + p3[0]) / 2, (p2[1] + p3[1]) / 2, 120, 'MidB') !== 0) continue;
-      const mid = o.model().stations.find((s) => s.id !== n1 && s.id !== n3 && Math.hypot(s.x - (p2[0] + p3[0]) / 2, s.y - (p2[1] + p3[1]) / 2) < 50);
+      const mid = o.model().stations.find((s) => s.id !== st1 && s.id !== st3 && Math.hypot(s.x - (p2[0] + p3[0]) / 2, s.y - (p2[1] + p3[1]) / 2) < 50);
       const id = api.new_line_id();
-      if (!mid || api.set_line_with_trains(id, Uint32Array.from([n1, mid.id, n3]), 4, 4, 4, 30, 60, 4, 0x2266cc, 'MidLine') !== 0
+      if (!mid || api.set_line_with_trains(id, Uint32Array.from([st1, mid.id, st3]), 4, 4, 4, 30, 60, 4, 0x2266cc, 'MidLine') !== 0
         || api.construct_line(id) !== 0) continue;
       app.forget();
       state();
@@ -382,7 +383,7 @@ function owedStopScenes() {
         errors.push(`T-6974 midPieceStop: line ${id} not running or no trips (ok=${line?.ok}, running=${line?.running}, t0=${t0})`);
         break;
       }
-      if (!runOwedStopClick(api, line, n1, t0, 'midPieceStop')) {
+      if (!runOwedStopClick(api, line, st1, t0, 'midPieceStop')) {
         errors.push(`T-6974 midPieceStop: toggle_stop refused on line ${id}`);
         break;
       }
@@ -396,10 +397,9 @@ function owedStopScenes() {
     for (let tries = 0; tries < 8 && !ran; tries++) {
       const c = lay(api, o, rnd, 4, 500, 2);
       if (!c) continue;
-      const [s0, s1, s2] = [c.ids[1], c.ids[2], c.ids[3]];
+      const [s0, s1, s2] = [c.ids[1], c.ids[2], c.ids[3]].map((n, i) => placeNodeStation(api, o, n, 120, ['PassA', 'PassB', 'PassC'][i]));
       const id = api.new_line_id();
-      if (api.add_station(1, s0, 0, 0, 120, 'PassA') !== 0 || api.add_station(1, s1, 0, 0, 120, 'PassB') !== 0
-        || api.add_station(1, s2, 0, 0, 120, 'PassC') !== 0
+      if (s0 === null || s1 === null || s2 === null
         || api.set_station_upgrade(Uint32Array.from([s1]), 8, true) !== 0
         || api.set_line_with_trains(id, Uint32Array.from([s0, s1, s2]), 4, 4, 4, 30, 60, 4, 0xcc4422, 'PassLine') !== 0
         || api.construct_line(id) !== 0) continue;
@@ -476,7 +476,7 @@ function ops(api, rnd) {
   return Object.assign(self, {
     routeFree: (m) => { const [x, y] = near(m), [x2, y2] = near(m); return api.add_route(new Float64Array([...free(x, y), ...free(x2, y2)]), new Float64Array(), rnd() < 0.3 ? 1 : 2, false); },
     routeFromNode: (m) => { const n = pick(m.nodes); return api.add_route(new Float64Array([1, n.id, 0, 0, 0, ...free(n.x + (rnd() - 0.5) * 3000, n.y + (rnd() - 0.5) * 3000)]), new Float64Array(), 2, false); },
-    stationAtNode: (m) => { const c = m.nodes.filter((n) => n.ports === 2 && !n.platform); return c.length ? api.add_station(1, pick(c).id, 0, 0, pick([120, 200, 300]), 'Alder') : -1; },
+    stationAtNode: (m) => { const c = m.nodes.filter((n) => n.ports === 2 && !n.platform); return c.length ? addNodeStation(api, pick(c), m.edges, pick([120, 200, 300]), 'Alder') : -1; },
     stationOnLine: (m) => { const l = pick(m.rail); if (!l) return -1; const p = api.line_path(l.id); if (!p.length) return -1; const e = m.edges.find((x) => x.id === p[Math.floor(rnd() * p.length)] >> 1); if (!e) return -1; const a = m.nodes.find((n) => n.id === e.a), b = m.nodes.find((n) => n.id === e.b); return api.add_station(2, e.id, (a.x + b.x) / 2, (a.y + b.y) / 2, 160, 'Birch'); },
     removeStation: (m) => api.remove_station(pick(m.stations).id),
     setStops: (m) => { const l = pick(m.rail); if (!l) return -1; const s = [...api.line_stops(l.id)]; if (s.length < 3) return -1; s.splice(1 + Math.floor(rnd() * (s.length - 2)), 1); return api.set_stops(l.id, Uint32Array.from(s)); },
@@ -541,7 +541,7 @@ function ops(api, rnd) {
         if (what === 'delete') return api.delete_edge(e.id);
         if (what === 'double') return api.set_edges_tracks(Uint32Array.from([e.id]), 2);
         if (what === 'oneway') return e.tracks === 1 ? api.set_edge_oneway(e.id, pick([0, 1, 2, 3])) : -1;
-        if (what === 'node') return far && far.ports === 2 && !far.platform ? api.add_station(1, far.id, 0, 0, pick([120, 200, 300]), 'Ash') : -1;
+        if (what === 'node') return far && far.ports === 2 && !far.platform ? addNodeStation(api, far, m.edges, pick([120, 200, 300]), 'Ash') : -1;
         return a && b ? api.add_station(2, e.id, (a.x + b.x) / 2, (a.y + b.y) / 2, 160, 'Oak') : -1;
       }
       return -1;
@@ -612,6 +612,15 @@ function ops(api, rnd) {
 }
 /** a planted fault's own edits: each makes its setup on the save and returns the steps (each then built and compared), or null */
 const F = (p) => [0, 0, p[0], p[1], 0], Nn = (id) => [1, id, 0, 0, 0];
+function addNodeStation(api, n, edges, len, name) {
+  const e = edges.find((x) => x.a === n.id || x.b === n.id);
+  const tr = e ? e.tracks : 2;
+  return api.add_station_as(1, n.id, n.x, n.y, len, name, tr >= 3 ? 3 : 0, tr >= 3 ? tr : 2, n.x, n.y);
+}
+function placeNodeStation(api, o, id, len, name) {
+  const m = o.model(), n = m.nodes.find((q) => q.id === id);
+  return n && addNodeStation(api, n, m.edges, len, name) === 0 ? api.last_stations()[0] : null;
+}
 /** a straight run of `n` pieces of track `len` units long from (x, y) heading `h`, nodes joined in turn: {ids, at, h} */
 function lay(api, o, rnd, n, len, tracks, from, heading) {
   const [x, y] = from ?? o.near(o.model()), h = heading ?? rnd() * 2 * Math.PI, at = (k) => [x + Math.cos(h) * len * k, y + Math.sin(h) * len * k];
@@ -634,7 +643,7 @@ const SCENES = {
       if (!n || api.add_route(new Float64Array([...Nn(n.id), ...F(at(k + 1))]), new Float64Array(), 1, false) !== 0) return null;
     }
     const mid = o.nodeAt(...at(3)), next = o.nodeAt(...at(1));
-    if (!mid || !next || api.add_station(1, mid.id, 0, 0, 80, 'Pine') !== 0) return null;
+    if (!mid || !next || placeNodeStation(api, o, mid.id, 80, 'Pine') === null) return null;
     return [() => api.add_route(new Float64Array([...Nn(next.id), ...F([next.x + Math.cos(h + 1.2) * 300, next.y + Math.sin(h + 1.2) * 300])]), new Float64Array(), 1, false), () => api.undo(), () => api.undo()];
   },
   // a station on single track that a line runs through without stopping, the line removed (the station's line through it
@@ -642,8 +651,9 @@ const SCENES = {
   'st-lined': (api, o, rnd) => {
     const c = lay(api, o, rnd, 4, 500, 1);
     if (!c) return null;
-    const [a, s, b] = [c.ids[1], c.ids[2], c.ids[3]], id = api.new_line_id();
-    for (const n of [a, s, b]) if (api.add_station(1, n, 0, 0, 120, 'Birch') !== 0) return null;
+    const sts = [c.ids[1], c.ids[2], c.ids[3]].map((n) => placeNodeStation(api, o, n, 120, 'Birch')), id = api.new_line_id();
+    if (sts.some((x) => x === null)) return null;
+    const [a, , b] = sts;
     if (api.set_line_with_trains(id, Uint32Array.from([a, b]), 2, 2, 2, 30, 60, 8, 0xff0000, 'Pass') !== 0) return null;
     return [() => api.remove_line(id), () => api.undo()];
   },
@@ -651,10 +661,16 @@ const SCENES = {
   facilities: (api, o, rnd) => {
     const c = lay(api, o, rnd, 4, 500, 1);
     if (!c) return null;
-    if (api.add_station(1, c.ids[2], 0, 0, 200, 'Birch') !== 0) return null;
-    for (const k of [4, 2]) if (api.set_station_upgrade(Uint32Array.from([c.ids[2]]), k, true) !== 0) return null;
-    const [sx, sy] = c.at(2), cross = (d) => () => api.add_route(new Float64Array([...F([sx + Math.cos(c.h) * d + Math.cos(c.h + 1.5708) * 200, sy + Math.sin(c.h) * d + Math.sin(c.h + 1.5708) * 200]), ...F([sx + Math.cos(c.h) * d - Math.cos(c.h + 1.5708) * 200, sy + Math.sin(c.h) * d - Math.sin(c.h + 1.5708) * 200])]), new Float64Array(), 1, false);
-    return [cross(0), cross(60), () => api.undo(), () => api.undo()];
+    const st = placeNodeStation(api, o, c.ids[2], 200, 'Birch');
+    if (st === null) return null;
+    for (const k of [4, 2]) if (api.set_station_upgrade(Uint32Array.from([st]), k, true) !== 0) return null;
+    const stNode = o.model().nodes.find((n) => n.id === st);
+    const [sx, sy] = stNode ? [stNode.x, stNode.y] : c.at(2);
+    const beside = (off) => () => {
+      const bx = sx + Math.cos(c.h + 1.5708) * off, by = sy + Math.sin(c.h + 1.5708) * off;
+      return api.add_route(new Float64Array([...F([bx - Math.cos(c.h) * 200, by - Math.sin(c.h) * 200]), ...F([bx + Math.cos(c.h) * 200, by + Math.sin(c.h) * 200])]), new Float64Array(), 1, false);
+    };
+    return [beside(45), beside(-45), () => api.undo(), () => api.undo()];
   },
   // a line on a track, a second line laid on a track beside it (new pieces with lines), then the first's track moved a little,
   // which the corridors' index must find the new pieces for, and that undone
@@ -662,14 +678,16 @@ const SCENES = {
     const [x, y] = o.near(o.model()), h = rnd() * 2 * Math.PI;
     const a = lay(api, o, rnd, 4, 500, 1, [x, y], h);
     if (!a) return null;
-    for (const k of [1, 3]) if (api.add_station(1, a.ids[k], 0, 0, 120, 'Birch') !== 0) return null;
-    if (api.set_line_with_trains(api.new_line_id(), Uint32Array.from([a.ids[1], a.ids[3]]), 2, 2, 2, 30, 60, 8, 0xff0000, 'L') !== 0) return null;
+    const aSt = [1, 3].map((k) => placeNodeStation(api, o, a.ids[k], 120, 'Birch'));
+    if (aSt.some((v) => v === null)) return null;
+    if (api.set_line_with_trains(api.new_line_id(), Uint32Array.from(aSt), 2, 2, 2, 30, 60, 8, 0xff0000, 'L') !== 0) return null;
     const p = o.model().nodes.find((n) => n.id === a.ids[2]);
     const beside = () => {
       const b = lay(api, o, rnd, 4, 500, 1, [x + Math.cos(h + 1.57) * 14, y + Math.sin(h + 1.57) * 14], h);
       if (!b) return -1;
-      for (const k of [1, 3]) if (api.add_station(1, b.ids[k], 0, 0, 120, 'Cedar') !== 0) return -1;
-      return api.set_line_with_trains(api.new_line_id(), Uint32Array.from([b.ids[1], b.ids[3]]), 2, 2, 2, 30, 60, 8, 0x0000ff, 'M');
+      const bSt = [1, 3].map((k) => placeNodeStation(api, o, b.ids[k], 120, 'Cedar'));
+      if (bSt.some((v) => v === null)) return -1;
+      return api.set_line_with_trains(api.new_line_id(), Uint32Array.from(bSt), 2, 2, 2, 30, 60, 8, 0x0000ff, 'M');
     };
     return [beside, () => api.move_node(p.id, p.x + Math.cos(h + 1.57) * 6, p.y + Math.sin(h + 1.57) * 6), () => api.undo()];
   },
@@ -692,8 +710,9 @@ const SCENES = {
 function plannedStation(api, o, rnd) {
   const c = lay(api, o, rnd, 4, 500, 1);
   if (!c) return -1;
-  for (const k of [1, 3]) if (api.add_station(1, c.ids[k], 0, 0, 120, 'Birch') !== 0) return -1;
-  if (api.set_line_with_trains(api.new_line_id(), Uint32Array.from([c.ids[1], c.ids[3]]), 2, 2, 2, 30, 60, 8, 0xff0000, 'Plan') !== 0) return -1;
+  const sts = [1, 3].map((k) => placeNodeStation(api, o, c.ids[k], 120, 'Birch'));
+  if (sts.some((x) => x === null)) return -1;
+  if (api.set_line_with_trains(api.new_line_id(), Uint32Array.from(sts), 2, 2, 2, 30, 60, 8, 0xff0000, 'Plan') !== 0) return -1;
   app.forget();
   state();
   const m = o.model(), [a, b] = [1, 2].map((k) => m.nodes.find((n) => n.id === c.ids[k]));
@@ -717,28 +736,30 @@ SCENES['tables-drop'] = (api, o) => Array.from({ length: 4 }, () => () => {
 SCENES.inner = (api, o, rnd) => {
   const c = lay(api, o, rnd, 4, 500, 2);
   if (!c) return null;
-  for (const n of c.ids) if (api.add_station(1, n, 0, 0, 120, 'Birch') !== 0) return null;
-  if (api.set_station_upgrade(Uint32Array.from(c.ids.slice(1, 4)), 8, true) !== 0) return null;
+  const sts = c.ids.map((n) => placeNodeStation(api, o, n, 120, 'Birch'));
+  if (sts.some((x) => x === null)) return null;
+  if (api.set_station_upgrade(Uint32Array.from(sts.slice(1, 4)), 8, true) !== 0) return null;
   const slow = api.new_line_id();
-  if (api.set_line_with_trains(slow, Uint32Array.from(c.ids), 2, 2, 2, 30, 60, 8, 0xff0000, 'Slow') !== 0) return null;
-  if (api.set_line_with_trains(api.new_line_id(), Uint32Array.from([c.ids[0], c.ids[2], c.ids[4]]), 2, 2, 2, 30, 60, 8, 0x0000ff, 'Fast') !== 0) return null;
+  if (api.set_line_with_trains(slow, Uint32Array.from(sts), 2, 2, 2, 30, 60, 8, 0xff0000, 'Slow') !== 0) return null;
+  if (api.set_line_with_trains(api.new_line_id(), Uint32Array.from([sts[0], sts[2], sts[4]]), 2, 2, 2, 30, 60, 8, 0x0000ff, 'Fast') !== 0) return null;
   // (built, as a passing station's places are only for built stations: the first line's track and stops are all of it)
   if (api.construct_line(slow) !== 0) return null;
-  return [() => api.set_stops(slow, Uint32Array.from([c.ids[0], c.ids[1], c.ids[3], c.ids[4]])), () => api.undo()];
+  return [() => api.set_stops(slow, Uint32Array.from([sts[0], sts[1], sts[3], sts[4]])), () => api.undo()];
 };
 // (stage 10) a line alone on double track through three stations, stopping at the end ones, then passing tracks at the
 // middle one (a passing station on its path, the line's row and edges as they were), and that undone
 SCENES['pass-moved'] = (api, o, rnd) => {
   const c = lay(api, o, rnd, 4, 500, 2);
   if (!c) return null;
-  for (const k of [1, 2, 3]) if (api.add_station(1, c.ids[k], 0, 0, 120, 'Birch') !== 0) return null;
+  const sts = [1, 2, 3].map((k) => placeNodeStation(api, o, c.ids[k], 120, 'Birch'));
+  if (sts.some((x) => x === null)) return null;
   // (passing tracks at its first stop too, so the line has passing places kept before the edit)
-  if (api.set_station_upgrade(Uint32Array.from([c.ids[1]]), 8, true) !== 0) return null;
+  if (api.set_station_upgrade(Uint32Array.from([sts[0]]), 8, true) !== 0) return null;
   const id = api.new_line_id();
-  if (api.set_line_with_trains(id, Uint32Array.from([c.ids[1], c.ids[3]]), 2, 2, 2, 30, 60, 8, 0xff0000, 'L') !== 0 || api.construct_line(id) !== 0) return null;
+  if (api.set_line_with_trains(id, Uint32Array.from([sts[0], sts[2]]), 2, 2, 2, 30, 60, 8, 0xff0000, 'L') !== 0 || api.construct_line(id) !== 0) return null;
   // (the station it runs through built too: a passing station's places are only for built ones)
-  if (api.construct(new Uint32Array(), Uint32Array.from([c.ids[2]])) !== 0) return null;
-  return [() => api.set_station_upgrade(Uint32Array.from([c.ids[2]]), 8, true), () => api.undo()];
+  if (api.construct(new Uint32Array(), Uint32Array.from([sts[1]])) !== 0) return null;
+  return [() => api.set_station_upgrade(Uint32Array.from([sts[1]]), 8, true), () => api.undo()];
 };
 // (stage 10) a line on double track through a passing station with plain nodes 60 and 120 units past it, inside the reach
 // of its way out, then a branch off the second (the way out stops there: a shorter lead, read off the line's own edges),
@@ -753,10 +774,11 @@ SCENES['pass-reads'] = (api, o, rnd) => {
   }
   const ids = pts.map((d) => o.nodeAt(...at(d))?.id);
   if (ids.some((i) => i === undefined)) return null;
-  for (const k of [0, 2, 5]) if (api.add_station(1, ids[k], 0, 0, 80, 'Birch') !== 0) return null;
-  if (api.set_station_upgrade(Uint32Array.from([ids[2]]), 8, true) !== 0) return null;
+  const sts = [0, 2, 5].map((k) => placeNodeStation(api, o, ids[k], 80, 'Birch'));
+  if (sts.some((x) => x === null)) return null;
+  if (api.set_station_upgrade(Uint32Array.from([sts[1]]), 8, true) !== 0) return null;
   const id = api.new_line_id();
-  if (api.set_line_with_trains(id, Uint32Array.from([ids[0], ids[2], ids[5]]), 2, 2, 2, 30, 60, 8, 0xff0000, 'L') !== 0 || api.construct_line(id) !== 0) return null;
+  if (api.set_line_with_trains(id, Uint32Array.from(sts), 2, 2, 2, 30, 60, 8, 0xff0000, 'L') !== 0 || api.construct_line(id) !== 0) return null;
   const [bx, by] = at(pts[4]);
   return [() => api.add_route(new Float64Array([...Nn(ids[4]), ...F([bx + Math.cos(h + 1.2) * 400, by + Math.sin(h + 1.2) * 400])]), new Float64Array(), 1, false), () => api.undo()];
 };

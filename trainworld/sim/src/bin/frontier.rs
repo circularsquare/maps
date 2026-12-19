@@ -168,10 +168,13 @@ fn build(city: &City, run: &Value, line_km: f64) -> Result<(TrackApi, u32, f64),
             nodes.push(a.route_end());
         }
         let platform = num(run, "platform") as u16;
+        let mut stations = Vec::with_capacity(nodes.len());
         for (k, &nd) in nodes.iter().enumerate() {
-            if a.add_station(1, nd, 0.0, 0.0, platform, format!("S{k}")) != 0 {
+            let nx = x(k);
+            if a.add_station_as(1, nd, nx, 0.0, platform, format!("S{k}"), 0, 2, nx, 0.0) != 0 {
                 return Err(format!("station {k}: {}", a.issue_kinds()));
             }
+            stations.push(a.last_stations()[0]);
         }
         if a.construct_all() != 0 {
             return Err(format!("construct: {}", a.issue_kinds()));
@@ -185,7 +188,7 @@ fn build(city: &City, run: &Value, line_km: f64) -> Result<(TrackApi, u32, f64),
         // a run may set its own dwell (a what-if, as a player can per line)
         let dwell = run["dwell_s"].as_f64().map_or(dwell, |v| v as f32);
         let cars = num(run, "cars") as u8;
-        if a.set_line_with_trains(line, &nodes, 0, 0, 0, dwell, turn, cars, 0x0a7d3b, "Line".into()) != 0 {
+        if a.set_line_with_trains(line, &stations, 0, 0, 0, dwell, turn, cars, 0x0a7d3b, "Line".into()) != 0 {
             return Err(format!("line: {}", a.issue_kinds()));
         }
         if run["fast"].as_bool().unwrap_or(false) && a.set_line_fast(line, true) != 0 {

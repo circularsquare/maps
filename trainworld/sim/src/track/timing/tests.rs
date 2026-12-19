@@ -756,9 +756,9 @@ fn t4858_different_destinations_two_locals_on_trunk_timed_cleanly() {
     let a_n = node_near(&api, 0.0, 0.0);
     let d2 = node_near(&api, 70_000.0, 0.0);
     let d1 = node_near(&api, 70_000.0, 5_000.0);
-    assert_eq!(api.add_station(1, a_n, 0.0, 0.0, 200, "A".into()), 0, "{}", api.issue_text());
-    assert_eq!(api.add_station(1, d1, 70_000.0, 5_000.0, 200, "D1".into()), 0, "{}", api.issue_text());
-    assert_eq!(api.add_station(1, d2, 70_000.0, 0.0, 200, "D2".into()), 0, "{}", api.issue_text());
+    let a_n = crate::track::wasm::test_util::tool_station(&mut api, a_n, 200, "A");
+    let d1 = crate::track::wasm::test_util::tool_station(&mut api, d1, 200, "D1");
+    let d2 = crate::track::wasm::test_util::tool_station(&mut api, d2, 200, "D2");
     let mut trunk = vec![a_n];
     for (i, x) in [11_000.0, 22_000.0, 33_000.0, 44_000.0].into_iter().enumerate() {
         let e = edge_at(&api, x, 0.0);

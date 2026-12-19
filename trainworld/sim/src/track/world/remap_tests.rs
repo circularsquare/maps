@@ -7,11 +7,13 @@ fn t5862_blueprint_end_station_takes_its_home() {
     let track_bp = a.blueprint_cost();
     let e = scenes::piece_near(&a, 1500.0, 0.0);
     let east = a.w.net.edge_b[e as usize];
-    let (x, y) = (a.w.net.node_x[east as usize], a.w.net.node_y[east as usize]);
-    assert_eq!(a.add_station(1, east, x, y, 120, "East".into()), 0, "{}", a.issue_text());
+    let st = crate::track::tests::old_station(120, "East", false, 0);
+    crate::track::tests::set_old_station(&mut a.w, east, st);
+    super::home_saved(&mut a.w.net);
+    a.w.reload();
 
     let home_before = a.w.net.home_end(east);
-    assert_eq!(home_before, Some((e, 1)), "blueprint end station takes its home piece right after placing");
+    assert_eq!(home_before, Some((e, 1)), "blueprint end station takes its home piece on load");
     let keys_before: Vec<u8> = a
         .w
         .net
@@ -82,6 +84,9 @@ fn t5862_blueprint_end_station_takes_its_home() {
     assert_eq!(b.add_route(&[1.0, joint as f64, jx, jy, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", b.issue_text());
     let bp_e = scenes::piece_near(&b, 3000.0, 0.0);
     assert!(b.w.net.edge_built[built_e as usize] && !b.w.net.edge_built[bp_e as usize]);
-    assert_eq!(b.add_station(1, joint, jx, jy, 120, "Joint".into()), 0, "{}", b.issue_text());
+    let st = crate::track::tests::old_station(120, "Joint", false, 0);
+    crate::track::tests::set_old_station(&mut b.w, joint, st);
+    super::home_saved(&mut b.w.net);
+    b.w.reload();
     assert_eq!(b.w.net.home_end(joint), Some((built_e, 1)), "built/blueprint joint homes onto the built side, not blueprint double");
 }

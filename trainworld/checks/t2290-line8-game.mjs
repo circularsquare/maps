@@ -60,8 +60,9 @@ export async function buildLine8() {
     const n = nodeNear(...at[li][i]);
     if (!n) throw new Error(`no node at ${s}`);
     // a shorter platform where a long one would cross another line's track
-    if (api.add_station(1, n.id, 0, 0, 200, s) !== 0 && api.add_station(1, n.id, 0, 0, 100, s) !== 0) must(api.add_station(1, n.id, 0, 0, 50, s), 'station ' + s);
-    return n.id;
+    const place = (len) => api.add_station_as(1, n.id, n.x, n.y, len, s, 0, 2, n.x, n.y);
+    if (place(200) !== 0 && place(100) !== 0) must(place(50), 'station ' + s);
+    return api.last_stations()[0];
   }));
   must(api.construct_all(), 'construct');
   const first = {};

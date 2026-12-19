@@ -91,14 +91,15 @@ fn tail_cycles(tail: f64) -> (Option<Cycle>, Proposal) {
         let es2 = a.w.net.edge_a[tail_e as usize];
         assert_eq!(a.add_route(&[[0.0, 0.0, 0.0, 0.0, 0.0], [1.0, es2 as f64, 3000.0, 0.0, 0.0]].concat(), &[], 2, false), 0);
         let d = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
-        let (w, es) = (a.w.net.edge_a[d as usize], a.w.net.edge_b[d as usize]);
-        assert_eq!(a.add_station(1, w, 0.0, 0.0, 120, "W".into()), 0);
-        assert_eq!(a.add_station(1, es, 3000.0, 0.0, 120, "E".into()), 0);
+        let w = a.w.net.edge_a[d as usize];
+        let w = crate::track::wasm::test_util::tool_station(&mut a, w, 120, "W");
+        assert_eq!(a.add_station_as(2, d, 2900.0, 0.0, 120, "E".into(), crate::track::wasm::test_util::scenes::TEMPLATE_SIDE, 2, 2900.0, 0.0), 0, "{}", a.issue_text());
+        let es = a.last_stations()[0];
         draw_xo(&mut a, 250.0, 2.0, 400.0, -2.0);
         return (cycle(&a, &[w, es]), propose(&a, &[w, es]).expect("a cycle"));
     }
-    assert_eq!(a.add_station(1, w, 0.0, 0.0, 120, "W".into()), 0);
-    assert_eq!(a.add_station(1, es, 3000.0, 0.0, 120, "E".into()), 0);
+    let w = crate::track::wasm::test_util::tool_station(&mut a, w, 120, "W");
+    let es = crate::track::wasm::test_util::tool_station(&mut a, es, 120, "E");
     draw_xo(&mut a, 250.0, 2.0, 400.0, -2.0);
     (cycle(&a, &[w, es]), propose(&a, &[w, es]).expect("a cycle"))
 }

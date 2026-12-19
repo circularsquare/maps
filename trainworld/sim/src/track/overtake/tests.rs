@@ -800,8 +800,8 @@ fn t4858_hand_drawn_separate_siding_overtakes_as_drawn() {
     );
     let na = node_near(&a.w.net, 0.0, 0.0);
     let ng = node_near(&a.w.net, 60_000.0, 0.0);
-    assert_eq!(a.add_station(1, na, 0.0, 0.0, 200, "A".into()), 0, "{}", a.issue_text());
-    assert_eq!(a.add_station(1, ng, 60_000.0, 0.0, 200, "G".into()), 0, "{}", a.issue_text());
+    let na = crate::track::wasm::test_util::tool_station(&mut a, na, 200, "A");
+    let ng = crate::track::wasm::test_util::tool_station(&mut a, ng, 200, "G");
     let mut local_stops = vec![na];
     for (i, x) in [10_000.0, 20_000.0, 40_000.0, 50_000.0].into_iter().enumerate() {
         let e = edge_at(&a, x, 0.0);

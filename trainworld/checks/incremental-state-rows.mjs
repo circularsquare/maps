@@ -224,7 +224,7 @@ function makeModel(seed) {
   const ops = {
     routeFree: (m) => { const [x, y] = nearby(m), [x2, y2] = nearby(m); return api.add_route(new Float64Array([...free(x, y), ...free(x2, y2)]), new Float64Array(), rnd() < 0.3 ? 1 : 2, false); },
     routeFromNode: (m) => { const n = pick(m.nodes); const [x, y] = [n.x + (rnd() - 0.5) * 3000, n.y + (rnd() - 0.5) * 3000]; return api.add_route(new Float64Array([1, n.id, 0, 0, 0, ...free(x, y)]), new Float64Array(), 2, false); },
-    stationAtNode: (m) => api.add_station(1, pick(m.nodes.filter((n) => n.ports === 2 && !n.platform).concat(m.nodes.slice(0, 1))).id, 0, 0, pick([120, 200, 300]), pick(names)),
+    stationAtNode: (m) => { const n = pick(m.nodes.filter((n) => n.ports === 2 && !n.platform).concat(m.nodes.slice(0, 1))); const e = m.edges.find((x) => x.a === n.id || x.b === n.id); const tr = e ? e.tracks : 2; return api.add_station_as(1, n.id, n.x, n.y, pick([120, 200, 300]), pick(names), tr >= 3 ? 3 : 0, tr >= 3 ? tr : 2, n.x, n.y); },
     stationOnEdge: (m) => { const e = pick(m.edges); const a = m.nodes.find((n) => n.id === e.a), b = m.nodes.find((n) => n.id === e.b); return api.add_station(2, e.id, (a.x + b.x) / 2, (a.y + b.y) / 2, 160, pick(names)); },
     removeStation: (m) => api.remove_station(pick(m.stations).id),
     rename: (m) => { const s = pick(m.stations); return api.set_station_props(s.id, s.platform, pick(names) + (rnd() < 0.5 ? ' Rd' : '')); },

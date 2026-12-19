@@ -305,7 +305,17 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
         }
         "stationNode" => {
             a.set_station_one(&[]);
-            a.add_station(1, u(0), 0.0, 0.0, v[1] as u16, String::new());
+            let n = u(0);
+            let (nx, ny, tpl, cnt) = {
+                let net = &a.world().net;
+                if net.node_ok(n) {
+                    let tr = net.node_ports[n as usize].ends().first().map_or(2, |&c| net.edge_tracks[(c >> 1) as usize]);
+                    (net.node_x[n as usize], net.node_y[n as usize], if tr >= 3 { 3 } else { 0 }, if tr >= 3 { tr } else { 2 })
+                } else {
+                    (0.0, 0.0, 0, 2)
+                }
+            };
+            a.add_station_as(1, n, nx, ny, v[1] as u16, String::new(), tpl, cnt, nx, ny);
         }
         "freeStation" | "previewFree" => {
             a.set_route_kind(0);

@@ -116,6 +116,11 @@ pub fn station(w: &mut TrackWorld, n: u32, platform: u16) {
     w.apply(Op::Station { node: n, data: Some(station_data(n, platform)) }).unwrap();
 }
 
+/// Station data for an old-save node station (`at` empty), before `home_saved` or `reload`.
+pub fn old_station(platform: u16, name: impl Into<String>, built: bool, one: u8) -> StationData {
+    StationData { platform, name: name.into(), named: false, built, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: Default::default(), id: None }
+}
+
 /// Station data `st` set at node `n` on the network itself, as an older save loads it before its stations go onto their
 /// home pieces.
 pub fn set_old_station(w: &mut TrackWorld, n: u32, st: StationData) {
