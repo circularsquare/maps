@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-18 20:38 (orchestrator, to t6516):** Orchestrator: the watch flagged three gap_tests runs without a pass. If this run still doesn't get the game to lay automatic crossovers around the gap, stop tuning the fixture: write in notes/T-6516.md the shape you need (which tracks, ways, stops) and why each try missed, then report. Don't start a fourth fixture variant.
 
+**Call made mid-build, 12-18 21:03 (orchestrator, to t6516):** Diagnosis done (Opus, d6516): read '## Diagnosis' in notes/T-6516.md. Rebuild both gap tests by its recipe: ways set two-way on both sides of the cut, the line built from empty with set_line_with_trains, stops pinned by track key with platform_stop (copying reach_tests.rs t6932_short_crossover_room_refusal_names_stations); drop line(..) and pin_slot. In seoul_joint_marks_crossover_gap compute the expected point before the line is laid (the laid crossover splits xm), which changes how the point is worked out, not the expected answer. Then finish the plan's Done list: agent_cargo.py test (full), wasm, npm run check, the one game run with screenshots and the NYC timing, i18n.mjs, the changelog item, gates.mjs --change feature, and report.
+
 **Calls before build (orchestrator 19, 12-18 20:15), from notes/T-6516-check.md (PASS WITH FIXES); these override the plan below:**
 1. Edit time: in `route_faults`, make `NodeJoins::new` and both `Parts::new` lazy: build them only when a line takes the
    broken/refused path or has an automatic crossover or reversal to walk. A running line with neither allocates nothing.
