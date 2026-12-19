@@ -3,6 +3,67 @@
   "line": "",
   "items": [
     {
+      "id": "c873",
+      "text": "A train moved in the schedule window can go as far as it waits at the ends, hours on a line with few trains, up from 30 min.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7151",
+      "by": "t7151",
+      "at": "2026-12-19T22:29:25Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": false
+    },
+    {
+      "id": "c872",
+      "text": "Setting one track of a double one way now sets it past a crossover too, not only up to it.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7176",
+      "by": "agent",
+      "at": "2026-12-19T21:57:32Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "T-7117's double cousin"
+    },
+    {
+      "id": "c871",
+      "text": "Trip purpose colors show in every language.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7124",
+      "by": "t7124",
+      "at": "2026-12-19T21:06:18Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": true
+    },
+    {
+      "id": "c870",
+      "text": "lines on wide doubles and island stations now draw on each track instead of one stroke between them",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7156",
+      "by": "t7156",
+      "at": "2026-12-19T20:55:22Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
+      "id": "c869",
+      "text": "the + in a station's platform picture adds a track only along the platform; shift-click adds it out to the next junctions as before",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7175",
+      "by": "orch14",
+      "at": "2026-12-19T20:54:56Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c868",
       "text": "Setting a single track one way now sets it all the way past a crossover, not only up to it.",
       "edited": null,
