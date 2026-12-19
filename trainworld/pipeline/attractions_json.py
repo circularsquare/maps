@@ -12,13 +12,14 @@ reserve that Wikidata also gives a class under "tourist attraction" (West Lake, 
 spite of its nature class. Kept at
 `MIN_VISITORS` or more. Where one attraction lies inside another
 (P276 location or P361 part of: the Louvre Museum in the Louvre Palace) or two sit within `SAME_M`
-of each other, only the larger is kept: they draw the same visitors.
-Output: {"rows": [[qid, name, lon, lat, visitors a year, source], ...]}, source 0 a visitor
-figure, 1 the estimate; rows with a figure first, each part by visitors, largest first. Names are the English label, else the
-multilingual one, else the label most languages share.
+of each other, only the larger is kept: they draw the same visitors. A place demolished, or closed and not a
+ruin, is left out (T-6986, `gone_ids`).
+Output: {"rows": [[qid, name, lon, lat, visitors a year, source, icon], ...]}, source 0 a visitor
+figure, 1 the estimate, 2 an OSM place; icon one of `ICONS`; rows with a figure first, each part by visitors,
+largest first. Names are the English label, else the multilingual one, else the label most languages share.
 
 Run from the maps root (`--fetch` asks QLever again; otherwise its last answers, kept in
-data/built/attractions/wikidata.json, are reused unless the query changed; page views and the World Bank's
+data/built/attractions/wikidata.json and gone.json, are reused unless the query changed; page views and the World Bank's
 tables are kept in data/built/attractions/views/, and only what is missing there is asked for):
     venv/Scripts/python.exe trainworld/pipeline/attractions_json.py [--fetch] [--report] [--out <path>]
 `--out` writes the rows there instead of app/src/game/attractions.json.
@@ -113,6 +114,12 @@ LEFT_OUT = {
     "Q3618777": "Antiquarium in Pompeii: its figure is the whole site's, a row of its own",
     "Q910180": "Mausoleum of the First Qin Emperor: one ticket with the Terracotta Army, which counts them",
     "Q11482253": "Statue of Peace, Seoul: a statue on a pavement, passers-by",
+    "Q151952": "Venus de Milo: in the Louvre, which counts its visitors (its location is a Louvre department, not listed)",
+    "Q2943": "Sistine Chapel: in the Vatican Museums, which count its visitors (it is part of the Apostolic Palace, not listed)",
+    # gone, and Wikidata has no end date for them (T-6986)
+    "Q586568": "Church of the Holy Apostles, Istanbul: pulled down in 1461, the Fatih Mosque stands there",
+    "Q2008622": "Oatlands Palace: demolished in the 1650s",
+    "Q812569": "Baynard's Castle: burnt in 1666; its remains are underground",
 }
 # A figure above this is a whole institution's (the Smithsonian's 30M) or a slip (281M for the
 # Royal Ontario Museum): the place is sized by the budget instead, which stops here too. The largest
@@ -132,6 +139,30 @@ LANGS = ", ".join(f'"{x}"' for x in "en mul fr de es it pt nl pl sv cs ru tr id 
 TOURIST = "Q570116"
 SCENIC = {"Q23397": "lake", "Q8502": "mountain", "Q23442": "island", "Q4022": "river", "Q40080": "beach",
           "Q473972": "protected area", "Q46169": "national park", "Q131681": "reservoir", "Q54050": "hill"}
+
+# The map's icon of a place (T-7064), the last column of its row: the first group here that one of its kinds,
+# direct classes or OSM tag (tourism=*, historic=*) falls in, "other" where none does.
+ICONS = {
+    "mosque": {"Q32815"},
+    "church": {"Q16970", "Q2977", "Q163687"},
+    "synagogue": {"Q34627"},
+    "temple": {"Q44539", "Q5393308", "Q845945", "Q842402"},
+    "casino": {"Q133215"},
+    "amusement": {"Q194195", "Q2416723", "Q740326", "Q43501", "Q2281788", "theme_park", "zoo", "aquarium"},
+    "theatre": {"Q153562"},
+    "tower": {"Q1440300", "Q202570", "Q12518", "Q11303"},
+    "castle": {"Q23413", "Q16560", "Q57821", "castle", "fort"},
+    "ruins": {"Q839954", "archaeological_site"},
+    "museum": {"Q33506", "Q148319", "museum"},
+    "monument": {"Q4989906", "Q179700"},
+    "nature": {"Q34038", "Q35509", "Q177380", "Q167346", *SCENIC},
+    "other": set(),
+}
+
+
+def icon(kinds):
+    return next((g for g, ks in ICONS.items() if kinds & ks), "other")
+
 
 PREFIX = """PREFIX wd: <http://www.wikidata.org/entity/>
 PREFIX wdt: <http://www.wikidata.org/prop/direct/>
@@ -224,6 +255,54 @@ def fetch(raw):
         raw["ancestored"] = at + LABEL_BATCH
         keep(raw)
     return raw
+
+
+# T-6986: places no longer there. Wikidata's dissolved date (P576) and state of use (P5817), kept apart from
+# CACHE so they can be asked for without asking the rest again.
+GONE_CACHE = ROOT / built_dirs.ATTRACTIONS / "gone.json"
+RUINS = "Q109607"
+# "demolished or destroyed"; "permanently closed" is not one: Alcatraz and the Berlin Wall have it
+GONE_STATES = {"Q56556915"}
+# Found by reading the largest left out as gone: a closed prison or camp that is now a museum or memorial, and
+# places that stand, with an end date and none of gone_ids' signs.
+STILL_STANDING = {
+    "Q1142661": "Alcatraz", "Q850268": "Tuol Sleng", "Q1359941": "Hoa Lo Prison", "Q152802": "Buchenwald",
+    "Q190497": "Ulucanlar Prison Museum", "Q968028": "Tomb of the Virgin Mary", "Q425622": "St. Nicholas Church, Hamburg",
+}
+
+
+def fetch_gone(fresh):
+    have = {} if fresh or not GONE_CACHE.exists() else json.loads(GONE_CACHE.read_text(encoding="utf-8"))
+    if have.get("pattern") != PATTERN:
+        have = {"pattern": PATTERN}
+    for name, query in [
+        ("dissolved", f"SELECT DISTINCT ?s ?t WHERE {{ {PATTERN} ?s wdt:P576 ?t }}"),
+        ("state", f'SELECT DISTINCT ?s ?u ?l WHERE {{ {PATTERN} ?s wdt:P5817 ?u OPTIONAL {{ ?u rdfs:label ?l FILTER(LANG(?l) = "en") }} }}'),
+        ("standing", f"SELECT DISTINCT ?s WHERE {{ {PATTERN} ?s wdt:P576 ?t . {{ ?s wdt:P31/wdt:P279* wd:{RUINS} }} UNION {{ ?s wdt:P1435 ?h }} }}"),
+    ]:
+        if name in have:
+            continue
+        print(f"{name}...", end=" ", flush=True)
+        have[name] = run(query)
+        print(len(have[name]), flush=True)
+        GONE_CACHE.write_text(json.dumps(have), encoding="utf-8")
+    return have
+
+
+def gone_ids(have, by):
+    """The places that are no longer there: demolished or destroyed (P5817), or dissolved (P576) with nothing to say
+    they still stand to visit. P576 is also a closed prison's, a castle's last lord's, a church's earlier building's
+    (Alcatraz, Osaka Castle, Hagia Sophia), so a dissolved place stays if it is a ruin or archaeological site (Pompeii,
+    the Old Summer Palace), has a heritage designation (P1435), or a visitor figure from after its date."""
+    standing = {qid(r["s"]) for r in have["standing"]} | STILL_STANDING.keys()
+    out = {qid(r["s"]) for r in have["state"] if qid(r["u"]) in GONE_STATES}
+    for r in have["dissolved"]:
+        s = qid(r["s"])
+        if s not in by or s in standing or RUIN in by[s]["kinds"]:
+            continue
+        if not any(year_of(f.get("t")) > year_of(r["t"]) for f in by[s]["figs"]):
+            out.add(s)
+    return out
 
 
 # The NOT classes whose subclasses are left out too: places people pass through. Every subclass of
@@ -441,23 +520,26 @@ def people_within(points):
 # pools by its page views (English and its country's own editions): the outings of the people
 # within POP_KM (OUTINGS each a year, shared among the places within POP_KM of the place and
 # UNLISTED views' worth of places not on the list, by views to LOCAL_POWER, one place's share topping
-# out near SHARE_HALF), and the world's
-# tourists (international arrivals plus DOMESTIC trips a resident a year, each seeing SEEN listed
-# places, shared among all places by views to TOURIST_POWER). One pool for the world's tourists:
-# shared by country, a country with many small places listed (Italy's 6,000) thins its own and
-# one with few (China's 350) swamps them. Global constants, set against the places with a
-# Wikidata figure; arrivals and people by country are the World Bank's.
+# out near SHARE_HALF), and its country's tourists (international arrivals plus DOMESTIC trips a
+# resident a year, each seeing SEEN listed places, shared among the country's places by views to
+# TOURIST_POWER beside UNLISTED_T views a resident of places not on the list, T-7070). A country's
+# tourists see its own places: one world pool sent Italy's, France's and Britain's far more visits
+# than their own tourists make (Rome 169M a year) and Saudi Arabia's pilgrims to the world's places.
+# A trip sees more listed places where more are listed for each trip (Italy's, Britain's): SEEN times the
+# country's listed weight per trip against the world's, to SEEN_POWER (0 would be a fixed SEEN a trip, 1 one
+# world pool again). Global constants, set against the places with a Wikidata figure (check(),
+# notes/T-7070.md); arrivals and people by country are the World Bank's.
 OUTINGS = 6.0
 DOMESTIC = 1.0
-# SEEN goes with the list's tourist weight (views^TOURIST_POWER summed): set so that a place a 10-sitelink floor
-# would list has the same tourists at the 5-sitelink floor (notes/T-6922.md)
-SEEN = 1.08
+SEEN = 2.0
+SEEN_POWER = 0.5
+UNLISTED_T = 1.0
 # Page views of a place with no article in English or its country's languages: this many a
 # Wikipedia edition that writes about it.
 VIEWS_PER_EDITION = 300
 # Views of the most famous (the Eiffel Tower's 2M a year) run far ahead of their visitors, so
-# tourists follow the square root; in town the best known draws more than its views' share.
-TOURIST_POWER = 0.5
+# tourists follow a low power; in town the best known draws more than its views' share.
+TOURIST_POWER = 0.4
 LOCAL_POWER = 1.3
 # Views a year of the places not on the list, for each person living near: a city with few places
 # listed (Luoyang, Shanghai) does not pour all its people's outings into them.
@@ -469,11 +551,11 @@ UNLISTED = 0.03
 # places, which read low on views (Wikipedia is blocked there), fall from x0.43 to x0.2 of their
 # figures: their few listed places had made up for it (notes/T-1905.md).
 SHARE_HALF = 0.05
-# Estimates times this where the country's own people hardly read Wikipedia, so views understate
+# Residents' outings times this where the country's own people hardly read Wikipedia, so views understate
 # visits (T-1935; Anita 2026-11-02: per-country attraction factors are fine): mainland China blocks
 # it (its 18 figures sat at a median x0.19 of the budget), South Korea reads Namuwiki (7 figures,
-# x0.30; Gyeongbokgung's 6.9M a year, 2025, held it to 2.5). Hong Kong and Macau, which Wikidata
-# puts in CN, read Wikipedia freely (HK's figures x0.4-0.7) and are left out by `NOT_MAINLAND`. An
+# x0.30; Gyeongbokgung's 6.9M a year, 2025, held it to 2.5). Not the tourists: a country's are its
+# arrivals and people however its places are read. An
 # observation tower is not scaled: its views come from abroad and its lifts hold its visitors (the
 # Oriental Pearl Tower about 3.4M a year, its 100 millionth in its 30th year).
 COUNTRY_SCALE = {"CN": 5.0, "KR": 2.5}
@@ -481,11 +563,23 @@ OBSERVATION_TOWER = "Q1440300"
 # Not scaled either (T-2666): a big wheel's cabins and an opera house's seats hold their visitors
 # (the Guangzhou Opera House came to 19.6M and the Star of Nanchang to 8.1M with the x5).
 NOT_SCALED = {OBSERVATION_TOWER, "Q202570", "Q153562"}
-# lon/lat boxes: Hong Kong, Macau
-NOT_MAINLAND = [(113.82, 22.13, 114.45, 22.57), (113.52, 22.10, 113.61, 22.22)]
+# Hong Kong and Macau, which Wikidata puts in CN, by lon/lat box: they read Wikipedia freely (HK's figures
+# x0.4-0.7) and have arrivals of their own.
+NOT_MAINLAND = {"HK": (113.82, 22.13, 114.45, 22.57), "MO": (113.52, 22.10, 113.61, 22.22)}
 ARRIVALS_YEAR = 2019
 # Not in the World Bank's tables (UNWTO 2019; the Ministry of the Interior's population).
 NOT_IN_WB = {"TW": (11_864_000, 23_603_000)}
+# City-states whose visitors stay across the border share their neighbour's tourists (Monaco's are the Riviera's).
+POOL_OF = {"SM": "IT", "MC": "FR"}
+
+# Visitors a year by a count Wikidata lacks, past MAX_FIGURE (T-7070). The two holy mosques: the General
+# Authority for the Care of the Grand Mosque and the Prophet's Mosque counts worshippers a month (Masjid al-Haram
+# 26-35M a month outside Ramadan, Jumada al-Awwal 1447 25,987,679, Muharram 27,531,599, Ramadan 1446 75,573,928;
+# the Prophet's Mosque Jumada al-Awwal 1447 23,296,185, Muharram 21,576,200, Rajab 25,074,929), about 1M and
+# 750,000 a day. Each prayer is counted and people stay between prayers: half is taken as visits (Anita 12-18).
+# The third value: whether the row is spared AREA_MAX (Anita 12-18: Mecca and Medina are; their pilgrims come
+# from far away).
+FIGURES = {"Q428858": (182_500_000, 2025, True), "Q486080": (137_000_000, 2025, True)}
 
 
 def views_of(todo):
@@ -497,12 +591,36 @@ def views_of(todo):
         it["pv"] = sum(pv.get(f"{w}:{t}", 0) for w, t in arts[it["id"]]) or VIEWS_PER_EDITION * max(it["sl"], 1)
 
 
-def budget(todo):
-    """Sets each place's "est", its visits a year from the two pools."""
+def countries():
+    """International arrivals and people by ISO2 country."""
     arrivals, people = world_bank("ST.INT.ARVL", ARRIVALS_YEAR), world_bank("SP.POP.TOTL", ARRIVALS_YEAR)
     for cc, (a, p) in NOT_IN_WB.items():
         arrivals.setdefault(cc, a)
         people.setdefault(cc, p)
+    return arrivals, people
+
+
+def pools(todo, people):
+    """Sets each place's "pool", the country whose tourists it shares: its own, NOT_MAINLAND's where it lies in
+    one, a neighbour's by POOL_OF; a place with no country in `people` (none in Wikidata, the Vatican, Western Sahara,
+    the Soviet Union) takes the nearest place's."""
+    import numpy as np
+
+    for it in todo:
+        cc = next((cc for cc, (w, s, e, n) in NOT_MAINLAND.items() if w <= it["lon"] <= e and s <= it["lat"] <= n), it["cc"])
+        it["pool"] = POOL_OF.get(cc, cc)
+    known = [it for it in todo if it["pool"] in people]
+    lon, lat = np.array([it["lon"] for it in known]), np.array([it["lat"] for it in known])
+    for it in todo:
+        if it["pool"] not in people:
+            d = ((lon - it["lon"]) * math.cos(math.radians(it["lat"]))) ** 2 + (lat - it["lat"]) ** 2
+            it["pool"] = known[int(np.argmin(d))]["pool"]
+
+
+def budget(todo):
+    """Sets each place's "est", its visits a year from the two pools."""
+    arrivals, people = countries()
+    pools(todo, people)
     # residents: the views of the places within POP_KM
     cell = POP_KM * 1000.0
     grid = aosm.Grid(cell)
@@ -512,14 +630,19 @@ def budget(todo):
         near = sum(o["pv"] ** LOCAL_POWER for o in grid.near(it["lon"], it["lat"], cell))
         share = it["pv"] ** LOCAL_POWER / (near + (UNLISTED * it["pop"]) ** LOCAL_POWER)
         it["local"] = OUTINGS * it["pop"] * share / (1 + share / SHARE_HALF)
-    # tourists: the world's, by views to TOURIST_POWER
-    pool = SEEN * sum((arrivals.get(cc) or 0) + DOMESTIC * (people.get(cc) or 0) for cc in {it["cc"] for it in todo} if cc in people)
-    weight = sum(it["pv"] ** TOURIST_POWER for it in todo)
+    # tourists: the country's, by views to TOURIST_POWER
+    weight = {}
     for it in todo:
-        it["tourist"] = pool * it["pv"] ** TOURIST_POWER / weight
-        mainland = not any(w <= it["lon"] <= e and s <= it["lat"] <= n for w, s, e, n in NOT_MAINLAND)
-        scale = COUNTRY_SCALE.get(it["cc"], 1.0) if mainland and not it["kinds"] & NOT_SCALED else 1.0
-        it["est"] = min(scale * (it["local"] + it["tourist"]), MAX_FIGURE)
+        it["scale"] = 1.0 if it["kinds"] & NOT_SCALED else COUNTRY_SCALE.get(it["pool"], 1.0)
+        it["tw"] = (it["scale"] * it["pv"]) ** TOURIST_POWER
+        weight[it["pool"]] = weight.get(it["pool"], 0.0) + it["tw"]
+    trips = {cc: (arrivals.get(cc) or 0) + DOMESTIC * (people.get(cc) or 0) for cc in weight}
+    per_trip = sum(weight.values()) / sum(trips.values())
+    for it in todo:
+        cc = it["pool"]
+        seen = SEEN * (weight[cc] / trips[cc] / per_trip) ** SEEN_POWER
+        it["tourist"] = seen * trips[cc] * it["tw"] / (weight[cc] + (UNLISTED_T * (people.get(cc) or 0)) ** TOURIST_POWER)
+        it["est"] = min(it["scale"] * it["local"] + it["tourist"], MAX_FIGURE)
 
 
 # OSM-only places (T-2667, pipeline/attractions_osm.py): the tourism and historic places near a pack that Wikidata
@@ -591,7 +714,7 @@ def osm_budget(places, todo):
     for i, p in enumerate(places):
         p["pop"], p["pv"] = pops[i], osm_views(p)
         share = w[i] / (near[i] + (UNLISTED * p["pop"]) ** LOCAL_POWER)
-        p["est"] = min(OUTINGS * p["pop"] * share / (1 + share / SHARE_HALF), OSM_MAX)
+        p["est"] = p["v"] = min(OUTINGS * p["pop"] * share / (1 + share / SHARE_HALF), OSM_MAX)
 
 
 def osm_rows(by, todo, final):
@@ -606,7 +729,7 @@ def osm_rows(by, todo, final):
     return rows, dropped, len(places)
 
 
-def build(raw):
+def build(raw, gone_raw):
     by = {}
     for r in raw["items"]:
         s = qid(r["s"])
@@ -631,13 +754,15 @@ def build(raw):
             by[s]["labels"].setdefault(r.get("l_lang", ""), r["l"])
     # The candidate rule, on figure() so that a deprecated figure (the query's `wdt` skips only some) is none.
     by = {s: it for s, it in by.items() if figure(it["figs"])[0] is not None or it["sl"] >= MIN_SITELINKS}
-    kept, dropped = [], {"not": [], "figure": 0, "small": 0, "unnamed": 0}
+    kept, dropped = [], {"not": [], "gone": [], "figure": 0, "small": 0, "unnamed": 0}
     todo = []
     nots, museums = not_classes(raw)
+    no_more = gone_ids(gone_raw, by)
     for it in by.values():
         v, year = figure(it["figs"])
         if v is not None and v > MAX_FIGURE:
             v, year = None, 0
+        v, year = FIGURES.get(it["id"], (v, year))[:2]
         museum = bool(it["classes"] & museums)
         it["not"] = bad = set().union(*(nots[c][0] | (set() if museum else nots[c][1]) for c in it["classes"] if c in nots))
         if v is not None:
@@ -657,6 +782,9 @@ def build(raw):
             bad -= SCENIC.keys()
         if bad or it["id"] in LEFT_OUT:
             dropped["not"].append(it)
+            continue
+        if it["id"] in no_more:
+            dropped["gone"].append(it)
             continue
         if v is None and (it["kinds"] <= NEEDS_FIGURE or it["classes"] & RESTRICTED.keys()):
             dropped["figure"] += 1
@@ -706,22 +834,51 @@ def build(raw):
     merged = [it for it in kept if it["id"] in gone]
     final = [it for it in kept if it["id"] not in gone]
     dropped["osm"] = osm_rows(by, todo, final) if "--no-osm" not in sys.argv else ([], {}, 0)
+    osm, osm_dropped, osm_seen = dropped["osm"]
+    area_limit(final + osm)
+    dropped["limited"] = [it for it in final + osm if it["v"] < MIN_VISITORS]
+    final = sorted((it for it in final if it["v"] >= MIN_VISITORS), key=lambda it: (*rank(it), it["id"]))
+    osm = sorted((p for p in osm if p["v"] >= MIN_VISITORS), key=lambda p: (-p["v"], p["id"]))
+    dropped["osm"] = (osm, osm_dropped, osm_seen)
     return final, dropped, merged
+
+
+# Attraction visits a year per resident within POP_KM at most (Anita 12-18: attractions never really over 10% of
+# the city trips panel): Rome's panel read 25% at 54 visits a resident (12-18), so 10% is about 21.
+AREA_MAX = 21.0
+
+
+def area_visits(places):
+    """Visits a year per resident within POP_KM of each place: all places' "v" within POP_KM over its "pop"."""
+    cell = POP_KM * 1000.0
+    grid = aosm.Grid(cell)
+    for p in places:
+        grid.add(p["lon"], p["lat"], p)
+    return [sum(o["v"] for o in grid.near(p["lon"], p["lat"], cell)) / max(p["pop"], 1.0) for p in places]
+
+
+def area_limit(places):
+    """Scales each place's "v" down by AREA_MAX over its area's visits per resident where that is over AREA_MAX, but
+    for a FIGURES row spared it; the visits before are kept in "v0" and the area's figure in "area"."""
+    for p, a in zip(places, area_visits(places)):
+        p["v0"], p["area"] = p["v"], a
+        if not FIGURES.get(p["id"], (0, 0, False))[2]:
+            p["v"] *= min(1.0, AREA_MAX / a)
 
 
 def main():
     out_path = pathlib.Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else OUT
     raw = {} if "--fetch" in sys.argv or not CACHE.exists() else json.loads(CACHE.read_text(encoding="utf-8"))
     raw = fetch(raw)
-    rows, dropped, merged = build(raw)
+    rows, dropped, merged = build(raw, fetch_gone("--fetch" in sys.argv))
     osm, osm_dropped, osm_seen = dropped["osm"]
-    out = {"rows": [[int(it["id"][1:]), it["name"], round(it["lon"], 5), round(it["lat"], 5), int(round(it["v"])), it["src"]] for it in rows]
-           + [[-(2 * it["id"] + (it["t"] == "w")), it["name"], round(it["lon"], 5), round(it["lat"], 5), int(round(it["est"])), 2] for it in osm]}
+    out = {"rows": [[int(it["id"][1:]), it["name"], round(it["lon"], 5), round(it["lat"], 5), int(round(it["v"])), it["src"], icon(it["kinds"] | it["classes"])] for it in rows]
+           + [[-(2 * it["id"] + (it["t"] == "w")), it["name"], round(it["lon"], 5), round(it["lat"], 5), int(round(it["v"])), 2, icon({it["kind"]})] for it in osm]}
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"{len(rows)} Wikidata attractions ({sum(1 for it in rows if it['src'] == 0)} by visitor figure) and {len(osm)} OSM ones, {out_path.stat().st_size / 1e6:.2f} MB")
     print(f"OSM: {osm_seen} places left after {osm_dropped}, {len(osm)} at {MIN_VISITORS:,} or more")
-    print(f"dropped: {len(dropped['not'])} of a class never counted, {dropped['figure']} towers with no figure, {dropped['small']} under {MIN_VISITORS:,}, {dropped['unnamed']} unnamed; {len(merged)} inside or beside a larger one")
+    print(f"dropped: {len(dropped['not'])} of a class never counted, {len(dropped['gone'])} no longer there, {dropped['figure']} towers with no figure, {dropped['small']} under {MIN_VISITORS:,}, {dropped['unnamed']} unnamed; {len(merged)} inside or beside a larger one; {len(dropped['limited'])} under {MIN_VISITORS:,} after the area limit")
     if "--report" in sys.argv:
         report(rows, dropped, merged)
 
@@ -759,10 +916,10 @@ def osm_report(rows, osm):
 
 def check(rows):
     """The budget against Wikidata's figures, where a place has one."""
-    figs = [it for it in rows if it["src"] == 0]
+    figs = [it for it in rows if it["src"] == 0 and it["id"] not in FIGURES]
     r = sorted(math.log(it["est"] / it["fig"]) for it in figs)
-    within = sum(abs(x) < math.log(3) for x in r) / len(r)
-    print(f"budget against {len(r)} figures: {100 * within:.0f}% within 3x, {100 * sum(abs(x) < math.log(2) for x in r) / len(r):.0f}% within 2x, median x{math.exp(r[len(r) // 2]):.2f}, quartiles x{math.exp(r[len(r) // 4]):.2f}-x{math.exp(r[3 * len(r) // 4]):.2f}")
+    w3, w2 = sum(abs(x) < math.log(3) for x in r), sum(abs(x) < math.log(2) for x in r)
+    print(f"budget against {len(r)} figures: {w3} ({100 * w3 / len(r):.0f}%) within 3x, {w2} ({100 * w2 / len(r):.0f}%) within 2x, median x{math.exp(r[len(r) // 2]):.2f}, quartiles x{math.exp(r[len(r) // 4]):.2f}-x{math.exp(r[3 * len(r) // 4]):.2f}")
     by = {}
     for it in figs:
         by.setdefault(it["cc"], []).append(math.log(it["est"] / it["fig"]))
@@ -784,14 +941,58 @@ def check(rows):
             print(f"  {n}: not in the file")
 
 
+def areas(places, order, n, min_pop=0):
+    """The first n places by `order`, none within POP_KM of an earlier one: (place, the largest place within POP_KM,
+    visits within POP_KM before and after the area limit)."""
+    cell = POP_KM * 1000.0
+    grid, picked = aosm.Grid(cell), []
+    for p in places:
+        grid.add(p["lon"], p["lat"], p)
+    for p in sorted(places, key=order):
+        if len(picked) == n:
+            break
+        if p["pop"] < min_pop or any(metres(p, q[0]) < cell for q in picked):
+            continue
+        near = list(grid.near(p["lon"], p["lat"], cell))
+        top = max(near, key=lambda o: o["v0"])
+        if all(q[1] is not top for q in picked):
+            picked.append((p, top, sum(o["v0"] for o in near), sum(o["v"] for o in near)))
+    return picked
+
+
+# Areas the report lists are towns and cities: below this many people within POP_KM a lone sight leads
+AREA_REPORT_POP = 100_000
+
+
+def area_report(places):
+    """Attraction visits per resident within POP_KM: the 20 areas with the most, and the 15 the limit takes most off."""
+    def line(p, top, a, b):
+        pop = max(p["pop"], 1.0)
+        return f"  {top['name']} ({top['cc'] or '--'}): {a / 1e6:.1f}M -> {b / 1e6:.1f}M a year, {pop / 1e6:.2f}M residents, {a / pop:.0f} -> {b / pop:.0f} a resident"
+
+    print(f"\nareas with the most attraction visits a resident within {POP_KM} km (at least {AREA_REPORT_POP:,} people; before -> after the {AREA_MAX:.0f} limit), named by their largest place:")
+    for picked in areas(places, lambda p: -p["area"], 20, AREA_REPORT_POP):
+        print(line(*picked))
+    cut = sum(p["v0"] - p["v"] for p in places)
+    print(f"the limit takes off {cut / 1e6:.0f}M of {sum(p['v0'] for p in places) / 1e6:.0f}M visits a year; where it takes most:")
+    for picked in areas(places, lambda p: p["v"] - p["v0"], 15):
+        print(line(*picked))
+    figs = sorted((p for p in places if p.get("src") == 0 and p["v"] < p["v0"]), key=lambda p: p["v"] - p["v0"])
+    print(f"figure rows it scales: {len(figs)}; most: " + ", ".join(f"{p['name']} {p['v0'] / 1e6:.1f}M -> {p['v'] / 1e6:.1f}M" for p in figs[:8]))
+
+
 def report(rows, dropped, merged):
     sys.stdout.reconfigure(encoding="utf-8")
-    check(rows)
+    # the budget against every count, the rows the area limit left under MIN_VISITORS too
+    check(rows + [it for it in dropped["limited"] if "fig" in it])
+    area_report(rows + dropped["osm"][0] + dropped["limited"])
     osm_report(rows, dropped["osm"][0])
     boxes = {"New York": (40.5, 40.95, -74.3, -73.7), "London": (51.3, 51.7, -0.5, 0.3), "Tokyo": (35.5, 35.85, 139.55, 139.95),
              "Shanghai": (30.9, 31.45, 121.2, 121.8), "Paris": (48.75, 48.95, 2.2, 2.5), "Kyoto": (34.9, 35.1, 135.65, 135.85), "Hangzhou": (30.1, 30.4, 120.0, 120.3),
              "Nara": (34.65, 34.72, 135.78, 135.87), "Leeds": (53.70, 53.90, -1.70, -1.40), "Bangkok": (13.6, 13.95, 100.35, 100.75), "Pittsburgh": (40.35, 40.55, -80.1, -79.85),
-             "Bruges": (51.17, 51.24, 3.17, 3.28), "Luoyang": (34.55, 34.75, 112.3, 112.6), "Rome": (41.8, 42.0, 12.35, 12.6)}
+             "Bruges": (51.17, 51.24, 3.17, 3.28), "Luoyang": (34.55, 34.75, 112.3, 112.6), "Rome": (41.8, 42.0, 12.35, 12.6),
+             "Istanbul": (40.95, 41.15, 28.85, 29.1), "Venice": (45.40, 45.47, 12.28, 12.38), "Macau": (22.10, 22.22, 113.52, 113.61),
+             "Mecca": (21.35, 21.48, 39.75, 39.9), "Medina": (24.4, 24.55, 39.55, 39.7)}
     print("\ncity boxes (attractions, visits a day on average, largest):")
     for city, (la0, la1, lo0, lo1) in boxes.items():
         inside = [it for it in rows if la0 <= it["lat"] <= la1 and lo0 <= it["lon"] <= lo1]

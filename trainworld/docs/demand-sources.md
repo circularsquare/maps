@@ -302,13 +302,28 @@ a budget by its Wikipedia page views (English plus its country's own editions, a
 monthly dump times 12; notes/T-1766.md): 6 outings a year for each person within 25 km (GHSL),
 shared among the places within 25 km by views^1.3 with 0.03 views a resident standing for places
 not listed, a place's share s counting as s / (1 + s / 0.05) so no place takes much over 5% of
-them (T-1905); and one world pool of tourists, the World Bank's international arrivals (2019) plus one
-domestic trip a resident a year, each seeing 1.08 listed places, shared among all places by
-views^0.5; times 5 in mainland China and 2.5 in South Korea, where Wikipedia is little read, but
-not for an observation tower, a Ferris wheel or an opera house (T-1935, T-2666); at most 25M. A presidential palace or headquarters counts only with a figure. Kept from
-100,000. One that lies in another (location or part of, within 500 m) or within 100 m of
+them (T-1905), times 5 in mainland China and 2.5 in South Korea, where Wikipedia is little read, but
+not for an observation tower, a Ferris wheel or an opera house (T-1935, T-2666); and its country's tourists
+(T-7070): the World Bank's international arrivals (2019) plus one domestic trip a resident a year, each seeing
+2 listed places times the square root of the country's listed weight a trip against the world's (more in
+Italy and Britain, which list many), shared among the country's places by views^0.4 (China's and Korea's
+views times the same 5 and 2.5) beside 1 view a resident for places not listed. Hong Kong and Macau have
+their own; San Marino's are Italy's and Monaco's France's; a place with no World Bank country (none in
+Wikidata, the Vatican, Western Sahara, the Soviet Union) takes the nearest place's. At most 25M. Masjid
+al-Haram and the Prophet's Mosque are set past that from the General Authority for the Care of the Grand
+Mosque and the Prophet's Mosque's monthly worshipper counts, halved since each prayer is counted: 500,000
+and 375,000 visits a day. A presidential palace or headquarters counts only with a figure. A place that is
+no longer there is left out (T-6986): Wikidata has it demolished or destroyed (state of use, P5817), or
+dissolved (P576) and it is no ruin or archaeological site, has no heritage designation and no visitor
+figure from after that date (P576 is also a closed prison's or a castle's last lord's: Alcatraz, Osaka
+Castle). Kept from 100,000. One that lies in another (location or part of, within 500 m) or within 100 m of
 a larger one is left to the larger, and a few the build names (passers-by, a resort beside its own
-parks) are left out. About 34,000 from Wikidata worldwide.
+parks, gone places with no end date) are left out. Last, no area draws more than 21 visits a year a
+resident within 25 km (Anita 12-18: attractions never really over 10% of the city trips panel, which read
+25% in Rome at 54): each place, the two mosques excepted, is scaled down by 21 over its area's visits a
+resident where those are over 21, and one left under 100,000 is dropped. Each row ends
+with the place's map icon group (`ICONS` in the build: mosque, church, synagogue, temple, casino,
+amusement, theatre, tower, castle, ruins, museum, monument, nature, other).
 Plus places OpenStreetMap has and Wikidata lacks (T-2667, `pipeline/attractions_osm.py`, rows with a negative id and source 2):
 each shipped pack's Geofabrik extract is read once for a named `tourism` attraction, museum, theme park, zoo or aquarium,
 or a named `historic` castle, fort or archaeological site (not a settlement, street, station, park, stadium, hotel, shop or office;

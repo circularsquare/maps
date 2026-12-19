@@ -1050,11 +1050,18 @@ notes/T-420.md has the tables.
   among the places within 25 km by views^1.3 with 0.03 views a resident for places not listed, a
   place's share s counting as s / (1 + s / 0.05), so the lone listed place of a town does not take
   most of its people's outings (T-1905), plus
-  one world pool of tourists (World Bank international arrivals plus one domestic trip a resident a
-  year, 1.08 listed places a trip) shared by views^0.5. Global constants, except where a country's
-  people hardly read Wikipedia: estimates in mainland China times 5 (blocked there) and South Korea
-  times 2.5 (Namuwiki), observation towers excepted (T-1935; Anita: per-country attraction factors
-  are fine). Kept
+  its country's tourists (World Bank international arrivals plus one domestic trip a resident a
+  year, each seeing 2 listed places times the square root of the country's listed weight a trip against
+  the world's) shared among that country's places by views^0.4, with 1 view a resident for places not
+  listed (T-7070: one world pool sent Rome 180M visits a year and Mecca's pilgrims elsewhere). Global
+  constants, except where a country's people hardly read Wikipedia: residents' outings and tourists'
+  views in mainland China times 5 (blocked there) and South Korea times 2.5 (Namuwiki), observation
+  towers excepted (T-1935; Anita: per-country attraction factors are fine). Masjid al-Haram and the
+  Prophet's Mosque come from the General Authority's monthly counts, halved (500,000 and 375,000 a day).
+  Places Wikidata has demolished, or closed with no ruin class, heritage designation or later figure,
+  are left out (T-6986). No area draws more than 21 visits a year a resident within 25 km (Anita 12-18:
+  attractions never really over 10% of the city trips panel, which read 25% in Rome at 54): a place is
+  scaled down by 21 over its area's figure, the two mosques excepted. Kept
   from 100,000; visits a day drawn half from homes and half from leisure jobs with the chance halving
   every 5 km. An attraction's staff draw no social outings: within 1 km of it, a cell's leisure jobs
   above 2,000, up to one per 1,000 visitors a year, leave social's weight (T-1932; a theme park's own
@@ -1065,14 +1072,16 @@ notes/T-420.md has the tables.
   (T-2666), and an attraction takes the nearest cell within 2 km. Where Wikidata lists none, about 16,800
   OSM places (named `tourism` and `historic` sights within 2 km of a pack cell, 4,000 views a year for each language
   named, residents' pool only; docs/demand-sources.md 4.1, T-2667) are added, so 13% of built people (from 31%) live
-  in a pack with no attraction. Of 34,017 Wikidata places, 1,314 carry a
-  figure (the US 280, Italy 196, France 157, China 23, Japan 25, Nigeria none); against them the
-  budget is within 3x for 74%, within 2x for 52%. Why it may not
+  in a pack with no attraction. Of 33,746 Wikidata places in the file, 1,267 carry a figure; of the 1,303
+  counts before the area limit (the US 277, Italy 196, France 155, China 23, Japan 25, Nigeria none) the
+  budget is within 3x for 76%, within 2x for 54%. Why it may not
   carry over: the country factors rest on few figures (China 18, Korea 7), and another country
   where Wikipedia is little read would need its own; views follow fame abroad as well as visits, so a
   famous place with no figure runs high (the Oriental Pearl Tower 5.5M against about 3.4M, Delhi's
   Red Fort 7.4M); the staff rule's 2,000 and 1,000 are judgement, set on Disneyland and the Met; domestic
-  tourism is one trip a person everywhere, rich or poor; a figure can be a whole institution's or a
+  tourism is one trip a person everywhere, rich or poor; a country's tourists see only its own places
+  (a Belgian day trip to Paris counts at Belgium's places); the area limit cuts a resort far from town
+  under its counts (Walt Disney World's parks to about half); a figure can be a whole institution's or a
   slip (the build estimates any above 25M); a country whose places have few editions (Nigeria,
   Brazil) gets few attractions. Hotels are not in the packs, so leisure jobs stand for where
   visitors stay. Check: a national tourism board's visitor table for a country's top places,
