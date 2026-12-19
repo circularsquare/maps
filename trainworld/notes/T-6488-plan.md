@@ -1,5 +1,7 @@
 # T-6488 plan: a waypoint is on one run, on the track clicked (goal Track 6)
 
+**Her OK 12-18 (a-2026-12-18-41):** "yup rules look fine": R25 and R53 as worded below. No direction arrow on waypoints ("dont think we need the waypoint arrows").
+
 Replanned 12-18 on her call, which replaces the return-copy plan (and its check, notes/T-6488-check.md): "of course a
 waypoint should use the exact rtack you clicked ... the waypoint is not supposed to affet the other direction. the
 waypoint goes at a specific spot in the exact order, and only affects one run. it shouuld work just like an exact stop,
