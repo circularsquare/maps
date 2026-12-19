@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-19 12:31 (orchestrator, to t7147):** Diagnosis (notes/T-7147-diagnosis.md in your tree): the shared-middle code is right; your three failures were test setup and the approved t7087 value, and polylines_tests now passes as the tree stands (the [3,3,3] two-way setup passed). No more expected-value changes. Next: fix the stale t7087 comment that still says it sends -off_at; then run the full agent_cargo.py test, the two ignored real-save checks and the rest of the L1 done list in the plan, gates.mjs, and report. The general rule holds: ask before changing any expected result, loosening or skipping a check, or changing a rule; fix everything else and carry on.
 
+**Call made mid-build, 12-19 13:00 (orchestrator, answering t7147's question 1):** Cores are held by another tree's long-running game checks; I've asked it to free them. Keep retrying play.mjs for the zoom sweep (Tashkent and Mestre, every 0.2 zoom from 14 to 18); it is required for a line-drawing change. If it still can't start in 15 minutes, report Fate: left with the sweep named as what's left. Question: "All Rust tests (17 passed + t6592_real_saves_two_track_strokes passed), typecheck, 3 TS tests, WASM build, and gates.mjs --change fix are green. Only the game zoom sweep on Tashkent and Mestre saves remains, but play.mjs reload/sim on :6134 has timed out waiting for 3 free cores 5 times in a row (~14 min). Should I keep retrying play.mjs reload, or are cores stuck / should I report with Fate: left for the zoom sweep?"
+
 Planner p7147, 12-19, against master ed585c2ae. Nothing here was run. Paths are under `trainworld/` unless they say otherwise.
 
 ## For Anita first
