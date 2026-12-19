@@ -969,6 +969,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-19: 'always just add the stop and then say if it breaks stuff. it should never refuse for no route to this platform. it can refuse for one way track wrong way'. The grey arrow is a dry run of a different edit; zoomed-out stops have no platform, so they light both directions and share numbers. notes/exact-stops-add-2026-12-19.md.
   - Goal: A stop click adds the stop in the direction it names, refused only for wrong-way one-way track; a stop with no platform yet never shares a number.
   - Other: notes/T-7152.md (her approved rule wording and calls)
+- T-7155 [P1] {L:track-rework} Removing an exact line's turn stop keeps its runs joined
+  - Context: Her Tashkent Line 2 (11:26 save) has no path though every stop pair has track: an x on the turn stop's row removed only the way-out copy, so the way back no longer starts where the way out ends; later adds stay unrouted. notes/exact-stops-add-2026-12-19.md 'Line 2, 11 stops'. Simplest model: store the turn stop once.
+  - Goal: After any stop removal on an exact line the way back starts where the way out ends; her Line 2 loads joined or shows broken with that reason.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
