@@ -1,5 +1,7 @@
 # T-7087 plan: a line's colour runs along the crossovers its trains use
 
+**Call made mid-build, 12-19 05:15 (orchestrator 4, to t7087):** Review findings: artifacts/trainworld/claude-reviews/t7087-code.md (FAIL: coloured crossovers bulge past the double's drawn tracks at z15.6-16.4, Line view, Middleton). Its PLAN CHANGE is accepted: the plan is no longer app only. A routed row with a host frame (a crossover) sends its offset from the host double's middle (`off_at_frame`, sim/src/track/wasm/polylines.rs) as `shared_mid` at its ends, so the existing shift pulls its ends onto the narrowed double's drawn tracks. One owner: the sim's shared_mid; no app-side correction. Add a Rust test beside `t7025_rows_send_shared_middle` that a crossover row sends the host double's middle. Build the tree's WASM (`agent_cargo.py wasm`), rerun the Middleton sweep z14-18 every 0.2 against master, and report Lady Lane's changed pair under stop rule 2 as the feature working.
+
 Opus planner, 12-19, read only, nothing run. Written against master b433d9c25 (T-7090 landed: planOf now has the crossover
 `flip` test and `rowEnds`). Her words 12-18: "yes of course a lines color should be drawn along the crossover. what do
 you mean it was chosen on purpose?" Landing 3 of notes/T-7082-plan.md, revised against today's code. Paths under
