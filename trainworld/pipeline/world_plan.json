@@ -13067,7 +13067,7 @@
    "order": 127,
    "id": "riy",
    "name": "Riyadh",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "SAU"
@@ -13116,7 +13116,7 @@
    "run": {
     "run_batch": "20261219-155131",
     "built": "2026-12-19T16:14:14",
-    "shipped": "2026-11-07T05:45:24",
+    "shipped": "2026-12-19T17:31:32",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 81.5,
@@ -13139,9 +13139,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "556cb9b9f13d8c68139bd3da199f2dfef31346c60835332781eeb00d86949d38",
-     "bin_sha256": "77de49212df4e6a02c9a7155014060b2ee3bce2885ae8938566d78a620b3e651"
-    }
+     "json_sha256": "73e198ffe646cf52a26241ce1d7b422e02e4fff5e73ef2f4b24d125ead9789dd",
+     "bin_sha256": "baa5f1e6a61e19da4fc6d336be11b61bd1569ccb66b592976c9c23cf8251135a"
+    },
+    "claim": "20261219-164619"
    }
   },
   {
@@ -16230,7 +16231,7 @@
    "order": 163,
    "id": "dam",
    "name": "Dammam",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "SAU"
@@ -16271,7 +16272,7 @@
    "run": {
     "run_batch": "20261219-155131",
     "built": "2026-12-19T16:32:58",
-    "shipped": "2026-11-07T05:45:25",
+    "shipped": "2026-12-19T17:31:33",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 321.3,
@@ -16297,9 +16298,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ca97a60ffe424d33e7ebaa8d677a0356fadac7de000eb2d64eaa15a22cc73b3f",
-     "bin_sha256": "fdeb8a6f75ad23a1e212b950cec58852fa2e9f6ad26aa698a3d8a6bf4395782c"
-    }
+     "json_sha256": "8e0c40a7aece3e8c89cc976ca530490f3ec1dc390bd4806633f525b1c718fc4f",
+     "bin_sha256": "c9db0c481a50e407615ecd5a34369c2faa47dc8c31b61f9424ee3f6df7bae31b"
+    },
+    "claim": "20261219-164619"
    },
    "gate_relax": {
     "pop_vs_fua": "T-2697: the metro is its whole governorate (Dammam with Khobar, Dhahran and Qatif; Medina's), against GHS-FUA's built-up part, as Brasilia (T-2437)"
@@ -33835,7 +33837,7 @@
    "order": 372,
    "id": "mei",
    "name": "Medina",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "SAU"
@@ -33898,8 +33900,7 @@
    "run": {
     "run_batch": "20261219-163550",
     "built": "2026-12-19T16:43:30",
-    "shipped": "2026-11-07T05:45:33",
-    "claim": "20261219-163550",
+    "shipped": "2026-12-19T17:31:35",
     "steps": {
      "build": 63.4,
      "stations": 2.0,
@@ -33924,9 +33925,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "01b56f3fc87632b64b814afbf6cb4c2c145766cf9cbcaf3d6b8da6b42d25c154",
-     "bin_sha256": "dffd7a2f4e1c82cf186e986fa063cdda29847adbbaa6ba68383cda000a4371bf"
-    }
+     "json_sha256": "ef232e505e91522a420d33a21dacc9a7f4d757927b6ff20d3c78cb2e0b69e4e4",
+     "bin_sha256": "8fac04206f18332444272323ac126bdda2ad073a3c7373adf9f402701f59b463"
+    },
+    "claim": "20261219-164619"
    },
    "gate_relax": {
     "pop_vs_fua": "T-2697: the metro is its whole governorate (Dammam with Khobar, Dhahran and Qatif; Medina's), against GHS-FUA's built-up part, as Brasilia (T-2437)"
@@ -341688,7 +341690,7 @@
    "id": "atf",
    "name": "Al Taif",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "SAU"
@@ -341735,7 +341737,7 @@
    "run": {
     "run_batch": "20261219-155131",
     "built": "2026-12-19T16:11:31",
-    "shipped": "2026-11-07T05:47:22",
+    "shipped": "2026-12-19T17:31:36",
     "steps": {
      "build": 54.7,
      "stations": 1.7,
@@ -341761,9 +341763,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ae8e7c77cf0471fb316cdcc9a79efd0ef787a5aad1500396ae255799468f4f76",
-     "bin_sha256": "3660b182bf90592d7b6e2b6c02feb2fdb70228a0b116dd088bf34996fdb4b7d9"
-    }
+     "json_sha256": "feb7796662f54be3a31fe8ecd062abcdcfc73983b4d999dc02239590978e16bf",
+     "bin_sha256": "b87827a08cb127af727267141ca06a4d73ad3644b2c4a5d0ab296555971eb86a"
+    },
+    "claim": "20261219-164619"
    },
    "gate_relax": {
     "water_points_in_water": "T-2697: the dry points lie in sabkha and seasonal wadis OSM maps as water (Abu Dhabi's Al Dhafra coast, the Hejaz and Najd wadis)"
