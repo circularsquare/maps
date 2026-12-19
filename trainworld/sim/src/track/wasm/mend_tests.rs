@@ -1364,3 +1364,33 @@ fn t6973_her_leeds_regent_st_on_both_tracks() {
     let xos = a.line_crossovers(line);
     assert!(xos.contains(&29) && xos.contains(&46), "line_crossovers must hold 29 and 46: {xos:?}");
 }
+
+#[test]
+#[ignore]
+fn t7155_her_tashkent_line2_loads_joined() {
+    let default_path = || {
+        let in_tree = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/d-stops/tashkent-1126.save");
+        if std::path::Path::new(in_tree).exists() {
+            in_tree.to_string()
+        } else {
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../artifacts/trainworld/scratch/d-stops/tashkent-1126.save").to_string()
+        }
+    };
+    let path = std::env::var("T7155_SAVE").unwrap_or_else(|_| default_path());
+    let a = load_real(&path).unwrap_or_else(|| panic!("missing {path}"));
+    let n = &a.w.net;
+    let l = (0..n.line_count() as u32)
+        .find(|&l| n.line_ok(l) && n.line_name[l as usize] == "Line 2")
+        .expect("Line 2 in tashkent-1126.save");
+    let runs = n.line_runs(l);
+    let stops = n.line_stops(l);
+    let broken = n.line_broken[l as usize];
+    let has_path = !n.line_path(l).is_empty();
+    let r0: Vec<u32> = runs[0].iter().map(|s| s.node).collect();
+    let r1: Vec<u32> = runs[1].iter().map(|s| s.node).collect();
+    eprintln!("Tashkent Line 2 (id={l}): stops={stops:?} runs0={r0:?} runs1={r1:?} has_path={has_path} broken={broken} check={:?}", n.check_line(l).err());
+    assert_eq!(r0, vec![5, 8], "Line 2 way out joined: Bukhara St -> Mirabad St");
+    assert_eq!(r1, vec![8, 10, 8, 6, 7, 8, 10, 8, 7, 6, 8, 5], "Line 2 way back keeps her 11 stored stops followed by Bukhara St");
+    assert_eq!(stops, &[5, 8], "Line 2 lists both stations");
+    assert!((!broken && has_path) || broken, "Line 2 is either ok and running or broken");
+}

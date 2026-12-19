@@ -71,6 +71,7 @@ no invented maps). Add each new one with what it shows. Under `artifacts/trainwo
 
 | Save | What it shows | Tasks |
 |---|---|---|
+| `scratch/d-stops/tashkent-1126.save` | Her 12-19 11:26 Tashkent: Line 2's runs came apart after a turn-stop removal (`mend_tests.rs` `t7155_her_tashkent_line2_loads_joined`) | T-7155 |
 | `scratch/cityload/na640.save` | North America, 12-14. On Auto the pool dropped from three workers to one just after loading and spent 131 seconds reopening packs and calculating trips again. | T-6595 |
 | `scratch/orchestrator/berlin/trainsworld-berlin-day-2.save` | Her 12-14, Berlin Central: node 1 stored guessed fan pairs (6-vs-4) after deleting two tracks and drawing a double from the loose pair, creating diagonal fake crossovers and forcing Line 2 over automatic crossover 50 (`mend_tests.rs` `t6551_her_berlin_save_node1`) | T-6551 |
 | `scratch/t6478/fetched/trainsworld-helsinki-day-121-branch.save` | Her 12-14, Tallinn near Nisu: a branch off a single past Nisu (`1062` at node `1218`), its two halves `1061` and `1057` 3 m apart | T-6478 |

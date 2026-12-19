@@ -5,7 +5,7 @@ use super::crossovers::{CycleInput, EditKind, PendingLineEdit, PlacerOutcome};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::net::{PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
-use crate::track::runs::{Pin, RunStop, Runs, autofill, departing, exact_closed, matches_plat, remove_at, serve_walk, stand_list};
+use crate::track::runs::{Pin, RunStop, Runs, autofill, departing, end_twin, exact_closed, matches_plat, remove_at, serve_walk, stand_list};
 
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
 pub(super) const NO_PLACE: f64 = 255.0;
@@ -522,29 +522,6 @@ fn split_via_hop(d: &mut LineData, run: usize, gap: u32, slot: u32, station: u32
         }
     }
     held > 0 && slot <= held
-}
-
-/// The twin of stop `runs[r][idx]` where it is a shared end: the other run's copy on an open line,
-/// the same lap's closing/first copy on a balloon, or the first (leave) copy for a ring lap's closing copy.
-fn end_twin(runs: &Runs, r: usize, idx: usize, balloon: bool) -> Option<(usize, usize)> {
-    let node = runs[r].get(idx)?.node;
-    if exact_closed(&runs[r]) {
-        let last = runs[r].len() - 1;
-        let j = if balloon && idx == 0 {
-            last
-        } else if idx == last {
-            0
-        } else {
-            return None;
-        };
-        return (runs[r][j].node == node).then_some((r, j));
-    }
-    let o = 1 - r;
-    if runs[o].is_empty() || exact_closed(&runs[0]) {
-        return None;
-    }
-    let j = if idx + 1 == runs[r].len() { 0 } else if idx == 0 { runs[o].len() - 1 } else { return None };
-    (runs[o][j].node == node).then_some((o, j))
 }
 
 pub(super) fn move_visit(runs: &mut Runs, (r, idx): (usize, usize), station: u32, side: u8, place: Option<u8>, balloon: bool) {

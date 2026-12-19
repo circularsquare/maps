@@ -639,3 +639,93 @@ fn t6030_share_ends_one_stop_collapses_same_plat() {
     share_ends(&mut r3, crate::track::net::LoopKind::None);
     assert_eq!(r3, [vec![a_pin], vec![a_other_side]], "[[A side 0], [A side 1]] stays untouched");
 }
+
+#[test]
+fn t7155_turn_stop_removal_keeps_runs_joined() {
+    let a = RunStop::pinned(1, 0, Some(0));
+    let t_out = RunStop::pinned(2, 0, Some(0));
+    let t_back = RunStop { side: crate::track::net::EXACT_ONLY, place: None, pin: Pin::Auto, ..t_out };
+    let n = RunStop::pinned(3, 1, Some(2));
+    let m = RunStop::pinned(4, 1, Some(0));
+    let a_back = RunStop::pinned(1, 1, Some(0));
+
+    // Asymmetric line: way out [A, T], way back [T, N, M, A], T stored on different sides.
+    // Removing T by either copy keeps runs joined at N and preserves N's pick.
+    for (run, idx) in [(0, 1), (1, 0)] {
+        let mut r = [vec![a, t_out], vec![t_back, n, m, a_back]];
+        assert!(remove_at(&mut r, run, idx));
+        assert_eq!(r[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![1, 3], "remove ({run}, {idx}) way out");
+        assert_eq!(r[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![3, 4, 1], "remove ({run}, {idx}) way back");
+        assert_eq!((r[0][1].side, r[0][1].place, r[0][1].pin, r[0][1].one), (1, Some(2), Pin::Pinned, false), "N arriving copy keeps pick");
+        assert_eq!((r[1][0].side, r[1][0].place, r[1][0].pin, r[1][0].one), (1, Some(2), Pin::Auto, false), "N departing copy mirrors pick");
+    }
+
+    // Symmetric A B C B A: removing C gives [A, B], [B, A].
+    let b0 = RunStop::pinned(2, 0, Some(0));
+    let b1 = RunStop::pinned(2, 1, Some(0));
+    let c0 = RunStop::pinned(3, 0, Some(0));
+    let c1 = RunStop { pin: Pin::Auto, ..c0 };
+    let mut sym = [vec![a, b0, c0], vec![c1, b1, a_back]];
+    assert!(remove_at(&mut sym, 0, 2));
+    assert_eq!(sym[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![1, 2]);
+    assert_eq!(sym[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![2, 1]);
+
+    // Her Tashkent Line 2 stored shape: way out [Bukhara], way back starting and ending at Mirabad.
+    let bukhara = RunStop::pinned(10, 0, Some(0));
+    let mirabad = RunStop::pinned(11, 1, Some(0));
+    let mid = RunStop::pinned(12, 1, Some(0));
+    let mut tash = [vec![bukhara], vec![mirabad, mid, mirabad]];
+    share_ends(&mut tash, crate::track::net::LoopKind::None);
+    assert_eq!(tash[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![10, 11]);
+    assert_eq!(tash[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![11, 12, 11, 10]);
+
+    // 1-stop "other side" state: removing either copy leaves the other side's copy.
+    let a0 = RunStop::pinned(1, 0, Some(0));
+    let a1 = RunStop::pinned(1, 1, Some(0));
+    for (run, expected) in [(0, a1), (1, a0)] {
+        let mut one = [vec![a0], vec![a1]];
+        assert!(remove_at(&mut one, run, 0));
+        assert_eq!(one, [vec![expected], vec![]], "removing ({run}, 0) from 1-stop other-side leaves the other");
+    }
+
+    // Pinned one-way stop promoted to shared end keeps side/place/pin and clears `one`.
+    let one_way_n = RunStop { one: true, ..n };
+    let mut promo = [vec![a], vec![one_way_n, a_back]];
+    share_ends(&mut promo, crate::track::net::LoopKind::None);
+    assert_eq!(promo[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![1, 3]);
+    assert_eq!((promo[0][1].side, promo[0][1].place, promo[0][1].pin, promo[0][1].one), (1, Some(2), Pin::Pinned, false));
+    assert_eq!((promo[1][0].side, promo[1][0].place, promo[1][0].pin, promo[1][0].one), (1, Some(2), Pin::Auto, false));
+}
+
+#[test]
+fn t7155_reload_syncs_and_routes_unjoined_line() {
+    let (mut t, st) = corridor(2, &[(600.0, "Bukhara"), (1800.0, "Mirabad"), (3000.0, "Turn")]);
+    let (bukhara, mirabad, turn) = (st[0], st[1], st[2]);
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[bukhara, mirabad, turn], 2, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", t.issue_text());
+
+    // Simulate a saved unjoined exact line: stops=[Bukhara], empty path, runs=[Bukhara] / [Mirabad, Turn, Mirabad].
+    let orig_runs = t.w.net.line_runs(l).clone();
+    let mut d = t.w.net.line_data(l).expect("line_data");
+    d.exact = true;
+    d.stops = vec![bukhara];
+    d.runs = [
+        vec![orig_runs[1][2]],
+        vec![RunStop::pinned(mirabad, crate::track::net::EXACT_ONLY, None), orig_runs[0][2], orig_runs[1][1]],
+    ];
+    d.path.clear();
+    d.back = None;
+    let saved = t.w.net.put_line_with_service(l, Some(d), false).expect("put_line_with_service");
+    let bytes = encode(&t.w.net);
+    t.w.net.put_line_with_service(l, saved, false).expect("restore");
+
+    let (net2, _) = decode_read(&bytes).expect("decode");
+    let w2 = crate::track::world::TrackWorld::loaded(net2, true);
+    let r0_stations: Vec<u32> = w2.net.line_runs(l)[0].iter().map(|s| s.serves).collect();
+    assert_eq!(w2.net.line_stops(l), r0_stations.as_slice(), "line_stops matches run 0's stations");
+    assert_eq!(r0_stations, vec![bukhara, mirabad], "run 0 joined with Mirabad");
+    let runs2 = w2.net.line_runs(l);
+    assert_eq!(runs2[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![mirabad, turn, mirabad, bukhara], "run 1 joined with Bukhara");
+    assert!(!w2.net.line_path(l).is_empty(), "reloaded line routes on existing track");
+    assert!(!w2.net.line_broken[l as usize], "reloaded line is not broken: {:?}", w2.net.check_line(l));
+}

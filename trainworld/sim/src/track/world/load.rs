@@ -257,6 +257,31 @@ impl TrackWorld {
         let (mut any, cx) = (false, crate::track::complexes::ComplexesOnce::new());
         for l in 0..self.net.line_count() as u32 {
             let i = l as usize;
+            if self.net.line_ok(l)
+                && !self.net.is_bus(l)
+                && !self.net.is_ferry(l)
+                && self.net.line_exact.get(i).copied().unwrap_or(false)
+                && self.net.line_path(l).is_empty()
+            {
+                if let Some(d) = self.net.line_data(l) {
+                    let mut synced = d.clone();
+                    synced.sync_stops(&self.net);
+                    if synced.stops != d.stops {
+                        if self.net.set_line(l, Some(d)).is_ok() {
+                            any = true;
+                        }
+                        if let Some(mut r) = self.net.line_data(l) {
+                            let routed = super::net::CycleInput::on_track(&self.net, l, &mut r)
+                                && {
+                                    let rr = r.run_rules(&self.net);
+                                    self.net.check_route_with(l, &r.stops, &r.path, self.net.runs_once(l, &r.stops, &r.path), r.back.as_ref(), r.rules(&rr, l), &r.runs).is_ok()
+                                }
+                                && self.net.set_line(l, Some(r)).is_ok();
+                            self.net.line_broken[i] = !routed && self.net.check_line(l).is_err();
+                        }
+                    }
+                }
+            }
             let runs = &self.net.line_runs[i];
             let open = self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l)
                 && !self.net.line_path(l).is_empty() && !self.net.runs_once(l, self.net.line_stops(l), self.net.line_path(l))
