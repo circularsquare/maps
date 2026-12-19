@@ -5,7 +5,7 @@
 // player hid). An edge with a new look: its network strokes not drawn (the per-edge texture) and redrawn from the same
 // segments with the look changed. Station boxes are drawn by the station shader from `standInStations`.
 
-import { BAND_STRIDE, copyBands } from "./bandConstants";
+import { BAND_STRIDE, BEND_FLOATS, copyBands } from "./bandConstants";
 import { levelsCode } from "./levelCode";
 import { movedTriples } from "./trackStrokes";
 import { LANE_ONE, F_BLUEPRINT, F_BUSWAY, F_FADED, F_HSR, F_OFF, F_PLACEMENT, F_SPLIT, F_TRAM, type NetworkBuffers, type Strokes } from "./networkTypes";
@@ -230,13 +230,13 @@ export function joinStrokes(parts: Strokes[]): Strokes {
   const offsets = new Map<Float32Array, number>();
   let size = 0;
   for (const { bends } of parts) if (bends?.length && !offsets.has(bends)) {
-    offsets.set(bends, size / 2);
+    offsets.set(bends, size / BEND_FLOATS);
     size += bends.length;
   }
   if (offsets.size === 1) out.bends = offsets.keys().next().value;
   else if (size) {
     out.bends = new Float32Array(size);
-    for (const [bends, start] of offsets) out.bends.set(bends, start * 2);
+    for (const [bends, start] of offsets) out.bends.set(bends, start * BEND_FLOATS);
   }
   let k = 0;
   for (const p of parts) {

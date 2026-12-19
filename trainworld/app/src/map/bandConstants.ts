@@ -149,6 +149,7 @@ vec2 acrossAt(float code, vec2 dir, vec2 nrm) {
   return abs(n) < ${MIN_NORMAL} ? nrm : abs(n) * nrm + sign(n) * dot(axis, localDir) * dir;
 }`;
 export const BEND_ROW = 2048;
+export const BEND_FLOATS = 4;
 // The reference pitch varies with latitude. Zero requests the stored tangent directly.
 export const FIXED_PITCH = 0;
 export const BAND_UNIT = BAND_RANGE / SCALE, BAND_M_UNIT = BAND_M_RANGE / SCALE;
@@ -166,12 +167,12 @@ export function copyBands(out: Int16Array, at: number, src: Int16Array, first: n
     if (out[o + 3]) setStart(out, o, startOf(out, o) + offset);
 }
 
-function visitBends(b: Int16Array, o: number, bends: Float32Array, visit: (at: number, delta: number) => void) {
+function visitBends(b: Int16Array, o: number, bends: Float32Array, visit: (at: number, delta: number, count: number) => void) {
   const counts = b[o + 3], a = Math.floor(counts / RADIX), n = a + counts % RADIX;
   const start = startOf(b, o), t = b[o + 2] / SCALE;
   for (let k = 0; k < n; k++) {
-    const i = (start + k) * 2;
-    visit(bends[i], bends[i + 1] * (k < a ? 1 - t : t));
+    const i = (start + k) * BEND_FLOATS, w = k < a ? 1 - t : t;
+    visit(bends[i], bends[i + 1] * w, bends[i + 2] * w);
   }
 }
 
@@ -183,17 +184,17 @@ export function bandAt(b: Int16Array, segment: number, t: number, bends?: Float3
   const n = (b[o + COUNTS] * (1 - t) + b[o + COUNTS + 1] * t) / COUNT_SCALE;
   const result = { n, slot: mix(0) * BAND_UNIT, widthLoss: loss(o) * (1 - t) + loss(o + END) * t, metres: mix(1) * BAND_M_UNIT };
   if (bends && pitch !== FIXED_PITCH) {
-    if (t < 1) visitBends(b, o, bends, (at, delta) => addHinge(result, pitch, at, delta * (1 - t)));
-    if (t > 0) visitBends(b, o + END, bends, (at, delta) => addHinge(result, pitch, at, delta * t));
+    if (t < 1) visitBends(b, o, bends, (at, delta, count) => addHinge(result, pitch, at, delta * (1 - t), count * (1 - t)));
+    if (t > 0) visitBends(b, o + END, bends, (at, delta, count) => addHinge(result, pitch, at, delta * t, count * t));
   }
   return result;
 }
 
-function addHinge(value: { slot: number; metres: number; n: number }, pitch: number, at: number, delta: number) {
-  // The other pool has twice the slope change in lines. Negative contacts are already in the fit count.
+function addHinge(value: { slot: number; metres: number; n: number }, pitch: number, at: number, delta: number, count: number) {
+  // Negative contacts are already in the fit count.
   const contact = Math.abs(at);
   const share = widthRamp(rampStart(contact) * CM, contact * CM, pitch) / LOSS;
-  value.n += 2 * Math.abs(delta) * (share - (at < 0 ? 1 : 0));
+  value.n += count * (share - (at < 0 ? 1 : 0));
   if (!bendRun(pitch, at)) return;
   value.slot += (at < 0 ? -delta : delta) * BAND_SHARE;
   value.metres -= at * delta;
@@ -229,11 +230,11 @@ export function bendWriter(table: number[], knots: BandKnots) {
   const starts: number[] = [], sizes: number[] = [];
   const append = (k: number) => {
     if (starts[k] !== undefined) return;
-    starts[k] = table.length / 2;
+    starts[k] = table.length / BEND_FLOATS;
     knotBends(profile, first + k * KNOT, (i, n, weight) => {
-      for (const end = i + n * 2; i < end; i += 2) table.push(profile[i], profile[i + 1] * weight);
+      for (const end = i + n * 3; i < end; i += 3) table.push(profile[i], profile[i + 1] * weight, profile[i + 2] * Math.abs(weight), 0);
     });
-    sizes[k] = table.length / 2 - starts[k];
+    sizes[k] = table.length / BEND_FLOATS - starts[k];
     if (sizes[k] >= RADIX) throw new Error("Too many bends at a line knot");
   };
   return (b: Int16Array, segment: number, side: number, place: number) => {
@@ -311,11 +312,12 @@ vec4 bandEnd(ivec4 base, ivec4 ref, float pitch) {
   float t = float(base.z) / ${SCALE}.0;
   for (int k = 0; k < n; k++) {
     int i = start + k;
-    vec2 bend = ${fetch};
-    float delta = bend.y * (k < a ? 1.0 - t : t);
+    vec3 bend = ${fetch};
+    float w = k < a ? 1.0 - t : t;
+    float delta = bend.y * w;
     float contact = abs(bend.x) * ${CM}.0;
     float share = widthRamp(contact * ${rampStart(1)}, contact, pitch) / ${LOSS.toFixed(4)};
-    band.w += 2.0 * abs(delta) * (share - (bend.x < 0.0 ? 1.0 : 0.0));
+    band.w += bend.z * w * (share - (bend.x < 0.0 ? 1.0 : 0.0));
     if (bend.x < 0.0 ? pitch < -bend.x : pitch > bend.x) {
       band.x += (bend.x < 0.0 ? -delta : delta) * ${BAND_SHARE};
       band.y -= bend.x * delta;
@@ -330,7 +332,7 @@ vec2 curveShift(vec4 part) {
 }`;
 
 export const BAND_GLSL = `uniform highp sampler2D u_stroke_bends;
-${bandGLSL(`texelFetch(u_stroke_bends, ivec2(i % ${BEND_ROW}, i / ${BEND_ROW}), 0).rg`)}`;
+${bandGLSL(`texelFetch(u_stroke_bends, ivec2(i % ${BEND_ROW}, i / ${BEND_ROW}), 0).rgb`)}`;
 
 export const trainBandGLSL = (width: number) => `
 uniform highp sampler2D u_curve;
@@ -338,9 +340,8 @@ uniform int u_curve_tail;
 vec4 curveTexel(int i) {
   return texelFetch(u_curve, ivec2(i % ${width}, i / ${width}), 0);
 }
-vec2 curveBend(int i) {
-  vec4 pair = curveTexel(u_curve_tail + i / 2);
-  return (i & 1) == 0 ? pair.xy : pair.zw;
+vec3 curveBend(int i) {
+  return curveTexel(u_curve_tail + i).xyz;
 }
 ${bandGLSL("curveBend(i)")}`;
 
@@ -361,7 +362,7 @@ function sameEnd(a: Int16Array, i: number, b: Int16Array, j: number, x?: Float32
   if (x === y && p === q) return true;
   if (!x || !y) return false;
   const n = Math.floor(counts / RADIX) + counts % RADIX;
-  for (let k = 0; k < n * 2; k++) if (x[p * 2 + k] !== y[q * 2 + k]) return false;
+  for (let k = 0; k < n * BEND_FLOATS; k++) if (x[p * BEND_FLOATS + k] !== y[q * BEND_FLOATS + k]) return false;
   return true;
 }
 
@@ -390,7 +391,7 @@ export function bandDiffers(b: Int16Array, a: number, next: number, bends?: Floa
 export const KNOT = 9;
 export const bendRun = (pitch: number, at: number) => Math.max(0, at < 0 ? -at - pitch : pitch - at);
 
-export type Bend = { at: number; delta: number };
+export type Bend = { at: number; delta: number; count: number };
 export type BendSource = { bends: Bend[]; weight: number };
 
 /** The profile owns each sample's bends once. A negative count counts references
@@ -402,7 +403,7 @@ export function profileWithBends(head: Float32Array, sources: BendSource[][]): B
     if (at === undefined) {
       at = head.length + tail.length;
       seen.set(bends, at);
-      for (const b of bends) tail.push(b.at, b.delta);
+      for (const b of bends) tail.push(b.at, b.delta, b.count);
     }
     return at;
   };
@@ -437,8 +438,8 @@ export function knotBends(b: BandProfile, x: number, visit: (start: number, coun
 export function knotBand(b: BandProfile, x: number, pitch?: number) {
   const value = { n: b[x + 8], slot: b[x + 1], metres: b[x + 4] };
   if (pitch !== undefined) knotBends(b, x, (start, count, weight) => {
-    for (let i = start; i < start + count * 2; i += 2) {
-      addHinge(value, pitch, b[i], b[i + 1] * weight);
+    for (let i = start; i < start + count * 3; i += 3) {
+      addHinge(value, pitch, b[i], b[i + 1] * weight, b[i + 2] * Math.abs(weight));
     }
   });
   const contact = b[x + 7];

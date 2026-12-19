@@ -6,7 +6,7 @@ import { pxPerUnitAt } from "./geo";
 import { chunkBoxes, chunkBoxesLater, mergeRanges, patchSignificance, patchSimplified, significance, simplified, simplifiedLater, visibleRanges, type ChunkBoxes } from "./strokeLod";
 import { StrokeGather, bindBands } from "./strokeGather";
 import { LANE_ONE, type Strokes } from "./networkTypes";
-import { BAND_STRIDE, BEND_ROW } from "./bandConstants";
+import { BAND_STRIDE, BEND_FLOATS, BEND_ROW } from "./bandConstants";
 import { shownSpeed, StrokeVao, plainWmul, fullAttr, STROKE_ATTRIBS, LOD_TOP_ZOOM, GATHER_MAX, GATHER_PAD_PX, cullLevel, StrokeLodState, StrokeBand, LOD_TOL_PX, CULL_ZOOM, CULL_MARGIN_PX, RANGE_GAP } from "./rendererParts";
 import type { NetworkRenderer } from "./renderer";
 import { sameBytes } from "../same";
@@ -119,11 +119,11 @@ export function strokeBends(rnd: NetworkRenderer, v: StrokeVao, bends?: Float32A
   if (!bends?.length) return;
   const old = v.bendTex;
   const before = old?.data.byteLength ?? 0;
-  const rowBytes = BEND_ROW * 8, first = Math.floor(before / rowBytes);
+  const rowBytes = BEND_ROW * BEND_FLOATS * 4, first = Math.floor(before / rowBytes);
   const rows = old?.data.buffer === bends.buffer
     ? before === bends.byteLength ? [] : [first, Math.ceil(bends.byteLength / rowBytes) - first]
     : undefined;
-  v.bendTex = keepTexture(rnd, old ?? null, bends, "rg32f", BEND_ROW, rows);
+  v.bendTex = keepTexture(rnd, old ?? null, bends, "rgba32f", BEND_ROW, rows);
   if (!old) v.res!.push({ del: () => rnd.gl.deleteTexture(v.bendTex!.tex) });
   else if (old !== v.bendTex) rnd.gl.deleteTexture(old.tex);
 }

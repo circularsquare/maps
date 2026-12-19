@@ -407,7 +407,7 @@ function context(read: RibbonRead, pts: PointsById, ends: ReadonlyMap<number, Ba
         const at = next < pitch ? -next : next;
         for (let j = l.a; j < r.b; j++) {
           const delta = s * (j < r.a ? r.b - r.a : l.a - l.b) / 2;
-          bends[j].push({ at, delta });
+          bends[j].push({ at, delta, count: 2 * Math.abs(delta) });
         }
       }
       join(l, r);
@@ -814,7 +814,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
 }
 
 /** a value seen the other way along its track */
-const turned = (x: Val): Val => ({ ...x, v: -x.v, m: -x.m, s: -x.s, bends: x.bends.map(({ at, delta }) => ({ at, delta: -delta })) });
+const turned = (x: Val): Val => ({ ...x, v: -x.v, m: -x.m, s: -x.s, bends: x.bends.map(({ at, delta, count }) => ({ at, delta: -delta, count })) });
 
 /** What a chain's knots are swept from: its links' starts (m along it), its pieces' values (shift, the ribbon's middle as
  * `Piece.ms`, Traffic width) and recipes, its steps' middles and lengths (one step between each two pieces), and the
@@ -923,7 +923,7 @@ function sweepKnots(s: SweepIn, o: SweepOut): void {
     }
   }
   const differs = (first: Val, v: Val) => v.n !== first.n || v.contact !== first.contact || Math.abs(v.m - first.m) > M_STEP ||
-    v.bends.length !== first.bends.length || v.bends.some((b, i) => b.at !== first.bends[i].at || b.delta !== first.bends[i].delta);
+    v.bends.length !== first.bends.length || v.bends.some((b, i) => b.at !== first.bends[i].at || b.delta !== first.bends[i].delta || b.count !== first.bends[i].count);
   for (let i = 0; i < pw.length; i++) {
     const w = pw[i];
     const first = w[0].value;

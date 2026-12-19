@@ -15,7 +15,7 @@
 // network (`netIn`, map/network.ts), and the last network is not read after that (`planStrokes`).
 
 import { LANE_ONE } from "./networkTypes";
-import { BAND_STRIDE, copyBands } from "./bandConstants";
+import { BAND_STRIDE, BEND_FLOATS, copyBands } from "./bandConstants";
 import { writeLocal } from "./geo";
 import type { Strokes, TrackStrokes, LineStrokes } from "./networkTypes";
 
@@ -76,14 +76,14 @@ function put(kind: StrokeKind, out: Record<string, TypedArray>, p: StrokePiece, 
   }
 }
 
-const bendCount = (pieces: readonly StrokePiece[]) => pieces.reduce((n, p) => n + (p.strokes.count ? p.strokes.bends?.length ?? 0 : 0), 0) / 2;
+const bendCount = (pieces: readonly StrokePiece[]) => pieces.reduce((n, p) => n + (p.strokes.count ? p.strokes.bends?.length ?? 0 : 0), 0) / BEND_FLOATS;
 
 function lay(kind: StrokeKind, pieces: readonly StrokePiece[], n: number, cap: number, start = 0, room = bendCount(pieces)) {
   const { s, whole } = allocate(kind, n, cap);
-  const bends = kind === "lines" ? new Float32Array(room * 2) : undefined;
+  const bends = kind === "lines" ? new Float32Array(room * BEND_FLOATS) : undefined;
   let at = 0, end = 0;
   for (const p of pieces) if (p.strokes.count) {
-    put(kind, whole, p, at, start + end / 2);
+    put(kind, whole, p, at, start + end / BEND_FLOATS);
     at += p.strokes.count;
     if (bends && p.strokes.bends) {
       bends.set(p.strokes.bends, end);
@@ -230,8 +230,8 @@ export function planStrokes(kind: StrokeKind, prev: Strokes | undefined, msg: St
   const writes: (() => void)[] = [];
   if (kind === "lines") {
     const old = prev.bends, tail = msg.bends;
-    if (!old || !tail || tail.length % 2 || old.byteOffset || old.byteLength + tail.byteLength > old.buffer.byteLength) return null;
-    if (range ? range.start * 2 !== old.length || range.generation !== prev.bendGeneration : tail.length || old.length) return null;
+    if (!old || !tail || tail.length % BEND_FLOATS || old.byteOffset || old.byteLength + tail.byteLength > old.buffer.byteLength) return null;
+    if (range ? range.start * BEND_FLOATS !== old.length || range.generation !== prev.bendGeneration : tail.length || old.length) return null;
     const bends = new Float32Array(old.buffer, 0, old.length + tail.length);
     out.bends = bends;
     out.bendGeneration = prev.bendGeneration;

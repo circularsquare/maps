@@ -1,6 +1,6 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
 import { bandGapPx, BAND_SHARE, bandWidth, copyBands, lineShiftPx, newBand, readRailOff, sampleOnStroke, slotShift, strokeRange, strokeWalk, writeBandEnd, writeRailOff } from "./bandConstants";
-import { BAND_END, COUNT_RANGE, acrossAt, bandDiffers, joinBand, writeAcross, BAND_STRIDE, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
+import { BAND_END, COUNT_RANGE, acrossAt, bandDiffers, joinBand, writeAcross, BAND_STRIDE, BEND_FLOATS, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
 import { runBreak, significance, simplified } from "./strokeLod";
 import { kAtY } from "./geo";
 import { STROKE_VS, TRAIN_VS } from "./rendererShaders";
@@ -47,7 +47,7 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const body = /vec4 bandEnd\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
 assert(body?.includes("texelFetch"), "missing stroke bend lookup");
 const shaderEnd = new Function("env", "with (env) {\n" + body!
-  .replace(/\b(int|float|vec2|vec4) (?=\w+ =)/g, "let ")
+  .replace(/\b(int|float|vec2|vec3|vec4) (?=\w+ =)/g, "let ")
   .replace(/base\.w \/ (\d+)/, "Math.trunc(base.w / $1)") + "\n}") as (env: object) => { x: number; y: number; z: number; w: number };
 function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: number) {
   const block = (i: number) => ({ x: b[i], y: b[i + 1], z: b[i + 2], w: b[i + 3] });
@@ -56,7 +56,7 @@ function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: num
     base: block(start), ref: block(start + 4), pitch, widthRamp, u_stroke_bends: bends, float: Number,
     abs: Math.abs, vec4: (x: number, y: number, z: number, w: number) => ({ x, y, z, w }),
     ivec2: (x: number, y: number) => x + Math.trunc(y) * BEND_ROW,
-    texelFetch: (table: Float32Array, i: number) => ({ rg: { x: table[i * 2], y: table[i * 2 + 1] } }),
+    texelFetch: (table: Float32Array, i: number) => ({ rgb: { x: table[i * BEND_FLOATS], y: table[i * BEND_FLOATS + 1], z: table[i * BEND_FLOATS + 2] } }),
   });
 }
 {
@@ -66,12 +66,12 @@ function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: num
   for (const [i, n] of [1, 2, 2, 4].entries()) head[3 + i * KNOT + 8] = n;
   const profile = profileWithBends(head, [
     [],
-    [{ weight: 1, bends: [{ at: 12, delta: 1 }] }],
-    [{ weight: 1, bends: [{ at: -8, delta: 2 }, { at: 14, delta: -1 }, { at: 18, delta: 0.5 }] }],
-    Array.from({ length: 4 }, () => ({ weight: 0.25, bends: Array.from({ length: 31 }, (_, i) => ({ at: i + 11, delta: 1 })) })),
+    [{ weight: 1, bends: [{ at: 12, delta: 1, count: 2 }] }],
+    [{ weight: 1, bends: [{ at: -8, delta: 2, count: 4 }, { at: 14, delta: -1, count: 2 }, { at: 18, delta: 0.5, count: 1 }] }],
+    Array.from({ length: 4 }, () => ({ weight: 0.25, bends: Array.from({ length: 31 }, (_, i) => ({ at: i + 11, delta: 1, count: 2 })) })),
   ]);
   // The first contact has a nonzero high word and a negative low word. Its neighbour starts on the next row.
-  const table = new Array<number>(2 * 0x1ffff).fill(0);
+  const table = new Array<number>(BEND_FLOATS * 0x1ffff).fill(0);
   const write = bendWriter(table, { profile, first: 3, count: 4, base: 0 });
   const bands = newBand(3);
   for (const [seg, lo, hi] of [[0, 0, 1], [1, 1.25, 2], [2, 2.5, 3]]) {
@@ -79,7 +79,7 @@ function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: num
     writeBandEnd(bands, seg, 1, -0.4, 0.2, 3, write, hi);
   }
   const bends = Float32Array.from(table);
-  assert(bends.length === 2 * (0x1ffff + 1 + 3 + 124), "each knot's bends stored once");
+  assert(bends.length === BEND_FLOATS * (0x1ffff + 1 + 3 + 124), "each knot's bends stored once");
   for (const [seg, lo, hi] of [[0, 0, 1], [1, 1.25, 2], [2, 2.5, 3]]) {
     const b = bands.subarray(seg * BAND_STRIDE);
     for (const pitch of [0, 5, 10, 12, 16, 50]) {
@@ -103,6 +103,27 @@ function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: num
         }
       }
     }
+  }
+
+  // A bend with count 0 shifts slot and metres without changing pool count n on CPU or shader,
+  // and a negative source weight (reversed stroke) flips delta without flipping count.
+  {
+    const h0 = new Float32Array(3 + 2 * KNOT);
+    h0.set([1, 0, 2]);
+    h0[3 + 8] = 2;
+    h0[3 + KNOT + 8] = 1;
+    const p0 = profileWithBends(h0, [
+      [{ weight: 1, bends: [{ at: 12, delta: 1.5, count: 0 }] }],
+      [{ weight: -1, bends: [{ at: 12, delta: 1, count: 2 }] }],
+    ]);
+    const t0: number[] = [], b0 = newBand(2);
+    const w0 = bendWriter(t0, { profile: p0, first: 3, count: 2, base: 0 });
+    for (const seg of [0, 1]) for (const side of [0, 1] as const) writeBandEnd(b0, seg, side, 0, 0, 0, w0, seg);
+    const bends0 = Float32Array.from(t0);
+    const kb = knotBand(p0, 3, 20), cpu = bandAt(b0, 0, 0, bends0, 20), gl = shaderBand(b0, 0, bends0, 20);
+    assert(near(kb.n, 2) && near(cpu.n, 2) && near(gl.w, 0) && near(cpu.metres, -18) && near(gl.y, -18), "zero-count bend shifts without changing n");
+    const kbR = knotBand(p0, 3 + KNOT, 20), cpuR = bandAt(b0, 1, 0, bends0, 20), glR = shaderBand(b0.subarray(BAND_STRIDE), 0, bends0, 20);
+    assert(near(kbR.n, 3) && near(cpuR.n, 3) && near(glR.w, 2) && near(cpuR.metres, 12) && near(glR.y, 12), "negative source weight flips delta but keeps count sign");
   }
 
   const band = newBand(2);

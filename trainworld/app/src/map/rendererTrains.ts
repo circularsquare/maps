@@ -1,7 +1,7 @@
 // Train GPU slot tables, staging, trip buffer sync, and transform-feedback probe (T-5108, moved out of renderer.ts).
 
 import { readBoardHour, trainStands } from "../game/boarding";
-import { curveRefs } from "./bandConstants";
+import { BEND_FLOATS, curveRefs } from "./bandConstants";
 import { compile, uniforms } from "./gl";
 import { backBaseOf, strokeSpans } from "./networkEval";
 import type { NetPatch, NetworkBuffers } from "./networkTypes";
@@ -143,7 +143,7 @@ export function planPhases(rnd: NetworkRenderer, meta: Float32Array): SlotLayout
   return planSlots(rnd.keepGl ? rnd.phaseSlots : null, phaseRows(meta), TEX_W, Infinity, PHASE_ROOM);
 }
 
-/** Two texels per sample in the same slots, then the posted bend pairs. Keeping both in
+/** Two texels per sample in the same slots, then the posted bends. Keeping both in
  * one texture leaves TRAIN_VS within WebGL2's sixteen vertex samplers. */
 function curveTable(n: NetworkBuffers, S: SlotLayout, old?: ReadonlyMap<number, Float32Array>, changed?: ReadonlySet<number>): [TexKind, SlotLayout, SlotSrc] {
   const at = new Map<number, number>(), count = new Map<number, number>(), rows = new Map<number, Float32Array>();
@@ -170,14 +170,14 @@ function curveTable(n: NetworkBuffers, S: SlotLayout, old?: ReadonlyMap<number, 
   const tail = S.cap * 2;
   if (bends?.length) {
     at.set(-1, tail);
-    count.set(-1, Math.ceil(bends.length / 4));
+    count.set(-1, bends.length / BEND_FLOATS);
     rows.set(-1, bends);
   }
   const end = tail + (count.get(-1) ?? 0);
-  const cap = tail + Math.ceil((bends?.buffer.byteLength ?? 0) / 16);
+  const cap = tail + Math.ceil((bends?.buffer.byteLength ?? 0) / (BEND_FLOATS * 4));
   const src: SlotSrc = { srcs: [samples, bends], per: [], rowMap: rows };
   const range = n.patch?.bendRanges?.lines;
-  if (range && range.generation === n.lines.bendGeneration) src.append = { key: -1, start: range.start * 2 };
+  if (range && range.generation === n.lines.bendGeneration) src.append = { key: -1, start: range.start * BEND_FLOATS };
   return ["rgba32f", { ...S, at, count, end, cap, packed: false }, src];
 }
 
