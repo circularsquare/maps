@@ -122,14 +122,13 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   at 0.5x [T-2744] (`costTint` in
   `map/trackTagRows.ts`); its hover names the level [T-1159] (with ", high-speed track" after it)
   and gives the same upkeep line as the level buttons [T-2006].
-  The second row: **Regular**, **High speed**, **Tram** or **Busway** track [T-255, T-817, T-2926, T-3378: Busway hides the snaps but beside, the count buttons and the ramp switch, and gives the snaps and count back when another type is picked], the
-  selection bar's words, then three icon buttons, **Single track** (one line), **Double track** (two lines)
+  The second row: coloured mode icons (`ModeIcons` over `trackTypeIcons()`) for **Regular**, **High speed**, **Tram** or **Busway** track [T-255, T-817, T-2926, T-3378, T-7067: Busway hides the snaps but beside, the count buttons and the ramp switch, and gives the snaps and count back when another type is picked; on a phone the type button shows the picked type's icon in its colour and opens the icon group above the bar], then three icon buttons, **Single track** (one line), **Double track** (two lines)
   and More, named with its count: **4 tracks** until the Advanced row's **Tracks** picks another, 3 to 16; its icon is that
   number above up to four lines, and it is on for any count above 2 [T-2931, T-3093, T-3950, T-3968, T-5047]. Price and upkeep scale with track count
   (`tracksShare`). Single is 0.6x double and each additional track adds 0.4x, so four tracks cost 1.8x. Single goes with every type, High speed and Tram too [T-3352]
   (0.6x of the type's price); More can be high speed [T-3126]; picking single clears More. More of tram is off-street tram track, so
   picking it turns Snap to streets off, and turning that on picks Double again. A browser remembers the
-  count picked and More's count (`build.tracks`, `build.more`). The selection bar has Single and Double, and **Add a track** in place of More (T-4024).
+  count picked and More's count (`build.tracks`, `build.more`).
   Then the **snap switch** ("Snap to real world network") [T-727]:
   while it is on and the track tool is in hand, the real network is drawn at full strength
   ([ui-map.md](ui-map.md) "Real network"); what it does to drawing is [below](#snapping-to-the-real-network);
@@ -1014,27 +1013,20 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   820 px or less [T-6344]. It appears and goes in one step. It is the pick's inspector: "N selected" (its hover says blueprint or
   constructed and lists track and stations), the picked track's total length (its hover: "Length of the selected
   track", then the picked track's upkeep a day, once built for blueprint [T-3746]), and the
-  actions.
-  For blueprint: the seven level buttons tinted as in the track bar (the one all the picked
-  track is on solid), **Regular**, **High speed** and **Tram** while the pick holds blueprint double track
-  [T-1898, T-3108; `kindPicked`, `TrackApi::set_edges_kind`] (the kind all of it is solid, none when
-  mixed; High speed's hover gives its 1.5x price): every picked double piece to that kind in one
+  actions in two rows [T-7067].
+  Top row: count, length, the track picture (with a + above and below whenever one whole place is picked, single track included, adding a track on that side as blueprint — on built track too, paid on Construct — with its price in the hover [T-4024, T-4085, T-7067]), the seven level buttons tinted as in the track bar (the one all the picked
+  track is on solid), coloured mode icons (`ModeIcons`) for **Regular**, **High speed** and **Tram**
+  [T-1898, T-3108, T-7067; `kindPicked`, `TrackApi::set_edges_kind`] (the kind all of it is solid, none when
+  mixed; High speed's hover gives its name and 1.5x price): every picked piece to that kind in one
   undoable edit, free, by the rules of Rebuild below: stations all on tram track are cut to a tram stop or back
   and lines become tram or train lines by their stops, with the new kind's dwell and turnaround (T-3889: rail and
-  tram join, so any part of a stretch changes). Single track and pieces the track model refuses (a curve
+  tram join, so any part of a stretch changes). Pieces the track model refuses (a curve
   too tight for trains, track under a train line) stay as they are and are counted in the message as for
   elevation ("3 of 5 pieces set to high-speed track. 2 could not change."). A level or kind picked here
   (its key too) becomes the track tool's as well, as if picked in the track bar (High speed with its top design
   speed, Regular with the speed before it), so the next track placed is laid the same way [T-2474]; a level
-  no picked piece could take leaves the tool as it was. Then Disable and Enable as buttons with icon and word (one key, E, enables when any picked piece is off and
-  disables when all are on, T-2338; Enable's hover names it, and Disable's while all are on), each greyed when it would change nothing. For either kind, Single and Double (T-5009: on pieces of 3 or more tracks too, reducing in one edit with stations and lines kept as Remove track keeps them; greyed only on legacy paired doubles), then **Add a track** [T-4024; `addTrackPieces`, `addTrackPicked`, `useAddTrack`]: one
-  `TrackApi::add_track` for the whole pick, one undoable edit, each picked piece's segment whole, junction to
-  junction (track-and-service.md "Add a track"), blueprint on built track too (drawn as blueprint beside the
-  built tracks, paid on Construct) [T-4085]. Its hover:
-  "Add a track for {price} (blueprint)" or "on # segments", "Each segment goes to the next junction or track end",
-  and "Some cannot: {why}" (while hovered, the segments that cannot take one are outlined in red on the map [T-6969]);
-  greyed with the reason when none can. With the whole place picked the track picture has
-  a + above and below, adding the track on that side (hover: the price line). Then Copy ([below](#the-select-tool) "Copy"), Remove (key Delete or Backspace) and Clear. E acts on the pick with the Select tool only, so
+  no picked piece could take leaves the tool as it was. Then Add a point, the speedometer icon for **Speed limit**, and **Copy** ([below](#the-select-tool) "Copy", with `Icon.copyToSave`).
+  Bottom row: **Construct** with a wrench for a single blueprint piece (its price in the hover, "Construct for $77M", [T-7067]) or **Rebuild** with a wrench for built track, **Enable** (when any picked blueprint piece is off) or **Disable** (when none is off; one button matching the E key, T-2338, T-7067), and **Remove** (key Delete or Backspace). Clicking empty map or pressing Esc clears the selection. E acts on the pick with the Select tool only, so
   while plain selecting Disable's and Enable's hovers name no key [T-2397]; Delete and Esc act in both [T-3746]. The Build tab shows only "N disabled" while any blueprint is disabled, whatever the tool,
   and beside the blueprint total, in small muted type, what the disabled pieces would cost ("$1.54B
   disabled"; hover: the pieces and the exact sum, left out of the total, then "Double click to enable
@@ -1042,32 +1034,16 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   `blueprintCost` (everything unbuilt, disabled pieces, their junctions and crossings in it) less the
   quote's rows other than new cars.
   Disabling and enabling are one undoable edit each (Ctrl+Z). Esc clears the pick, then leaves the
-  tool; leaving keeps it for plain selecting, and picking the tool keeps plain selecting's [T-3746]. The bar is about
-  580 px wide with the elevation buttons and keeps
-  260 px clear each side of the map, wrapping onto more rows where the map is narrower [T-841]. On
+  tool; leaving keeps it for plain selecting, and picking the tool keeps plain selecting's [T-3746]. Every tool bar and the selection bar are capped at 640 px wide (keeping
+  260 px clear each side of the map, wrapping onto more rows where the map is narrower [T-841, T-7067]). On
   a phone ([ui-panels.md](ui-panels.md) "Narrow screens") it sits on the map's bottom edge instead,
   the map's whole width in one row, every button 36 px at least: the tool's icon before the count, one elevation
-  button showing the pick's level that opens the seven above the bar, the actions as icons with their hovers, and
-  the controls that are only words (one way, Speed limit, Construct) as words; the row scrolls sideways when it holds
+  button showing the pick's level that opens the seven above the bar, and the actions as icons with their hovers;
+  the row scrolls sideways when it holds
   more than fits [T-3746: the bar is the track's only controls].
   It sits under the tool notes that share the corner [T-1263].
-- **Track count** [T-3296, T-3321 (Anita 2026-11-12: "same as for placing new track, just the little 1 ilne or 2
-  lines"); `TrackCountButtons` in widgets.tsx, `tracksPicked`, `rebuildTracks`; `TrackApi::set_edges_tracks`,
-  `rebuild_pieces`]: the track bar's 1-line and 2-line icons (same buttons and hovers, "Single track" and "Double
-  track"), after the track type buttons, shown while the pick holds rail track. The one for
-  what the pick's rail track is now is on; neither when it holds both. For blueprint, picking the other makes every
-  piece that can change single or double at once, free, one undoable edit, with the notice ("5 pieces set to single
-  track."; "3 of 5 pieces set to double track. 2 could not change.", then why where the track model names it). For a built pick it is a choice like the level buttons (picking the pick's own count
-  again drops the choice) and Rebuild spends: the hover, question and notice say "double track" or "single track"
-  ("Rebuild 3.1 km to single track"). Widening single to double costs the full price of the double track and of the stations on it as
-  double-track stations; reducing to double or single is free, so the hover's second line is "Free" and the question "Rebuild 3.1 km of
-  built track to single track? It's free. Nothing is refunded for what is there now." Under "N of M pieces can't change"
-  the hover says what keeps track from changing. Either edit is final. Rules in
-  [track-and-service.md](track-and-service.md) "Rebuilding constructed track".
-- **Speed limit** [T-3525; `PickLimit` in `ui/Blueprint.tsx`, `usePieceLimit` in `ui/inspector/PieceLimit.tsx`]: the
-  limit for every picked piece, blueprint or built, free and at once (no Rebuild), after the one-way
-  buttons; one piece included, with the tool or plain selecting (T-3746: the track panel only shows it). A **Speed
-  limit** toggle, on while any picked piece has a limit, opens a stepper beside it (steps of 10 km/h, 40 up to the
+- **Speed limit** [T-3525, T-7067; `PickLimit` in `ui/Blueprint.tsx`, `usePieceLimit` in `ui/inspector/PieceLimit.tsx`]: the
+  limit for every picked piece, blueprint or built, free and at once (no Rebuild); one piece included, with the tool or plain selecting (T-3746: the track panel only shows it). A speedometer icon toggle (hover "Speed limit"), on while any picked piece has a limit, opens a stepper beside it (steps of 10 km/h, 40 up to the
   highest top speed in the pick) showing the speed all the picked track runs at (its limit, else its kind's top),
   "Mixed" when the pieces differ; from mixed a step down starts from the slowest piece and a step up from the slowest
   piece still under its own top (`nextLimit` in `game/pieceLimit.ts`), so a piece at its top never holds the rest

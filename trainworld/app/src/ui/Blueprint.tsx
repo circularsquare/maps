@@ -4,11 +4,11 @@ import { inkOn, levelColour } from "../game/palette";
 import type { Level } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
 import { edgeUpkeep, nodeUpkeepOf } from "../game/regionMoney";
-import { bpPicked, clearBpPicked, dropPicked, addTrackPicked, addTrackPieces, addTrackRed, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickedState, pickedTrack, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
-import { TrackPicture, useAddTrack } from "./TrackPicture";
-import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, rebuildTracks, tramOffered } from "../game/rebuild";
+import { bpPicked, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickedState, removePicked, switchPicked } from "../game/blueprintPick";
+import { TrackPicture } from "./TrackPicture";
+import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, tramOffered } from "../game/rebuild";
 import { busUpkeepDay, liveMoney, moneyState } from "../game/money";
-import { moreTracks, tool } from "../game/ui";
+import { tool } from "../game/ui";
 import type { BlueprintItem } from "../game/types";
 import { constructBlueprints } from "../game/lineActions";
 import { edit, say, world } from "../game/world";
@@ -19,7 +19,7 @@ import { locateNodes } from "./locate";
 import { copying } from "../game/clips";
 import { savesOpen } from "./SavesPanel";
 import { redo, undo } from "../game/fareUndo";
-import { Icon, LevelButtons, Stepper, TrackCountButtons } from "./widgets";
+import { Icon, LevelButtons, ModeIcons, Stepper, trackTypeIcons } from "./widgets";
 import { usePieceLimit } from "./inspector/PieceLimit";
 import { withShown } from "../game/pieceAhead";
 import { pickTool, POINT_KEY, SWITCH_PICK_KEY } from "./toolKeys";
@@ -222,7 +222,11 @@ function ConstructPiece() {
     const a = await edit({ op: "construct", edges: [e.id], stations: [] }, false, false, "click");
     if (a.ok) say(t("trackInspector.constructed", { price: money(a.charge * 1e6) }));
   };
-  return <button class="btn text" onClick={() => void construct()}>{q ? t("trackInspector.construct", { price: quoteMoney(q.total, q.estimate) }) : t("constructButton.plain")}</button>;
+  return (
+    <button class="btn text" data-tip={q ? t("trackInspector.construct", { price: quoteMoney(q.total, q.estimate) }) : undefined} onClick={() => void construct()}>
+      <Icon.wrench /><span class="bp-label">{t("constructButton.plain")}</span>
+    </button>
+  );
 }
 
 /** T-3525: the speed limit for every picked piece but a crossover, one edit and one undo; T-3746: while plain
@@ -235,34 +239,21 @@ function PickLimit() {
   const label = t("blueprint.speedLimit");
   return (
     <span class="bp-limit">
-      <button class={"btn text" + (on ? " on" : "")} aria-pressed={on} onClick={toggle}>{label}</button>
+      <button class={"btn icon" + (on ? " on" : "")} aria-label={label} aria-pressed={on} data-tip={label} onClick={toggle}><Icon.speedLimit /></button>
       {on && <Stepper wide label={label} value={value === null ? t("blueprint.limitMixed") : speed(value)} onStep={step} />}
     </span>
   );
 }
 
-/** T-353, T-815, T-829: while the pick holds anything, a bar at the map's top centre, the selection's
- * inspector and the one place its track is changed (T-3746: the track panel only informs): how many pieces
- * and how much track, then for blueprint the elevation buttons, regular or high-speed track (T-1898, for its
- * double track), Disable and Enable; Remove and Clear for either kind. Appears and goes in one step. */
-const NO_RED: number[] = [];
-
+/** T-353, T-815, T-829: while the pick holds anything, a two-row bar at the map's top centre, the selection's
+ * inspector and the one place its track is changed (T-3746: the track panel only informs). Appears and goes in one step. */
 export function BlueprintBar() {
   const s = pickedState.value;
   const n = s.edges + s.stations;
   const [levels, setLevels] = useState(false);
-  const [addHover, setAddHover] = useState(false);
   useEffect(() => { if (n === 0) setLevels(false); }, [n]);
-  const addPieces = useMemo(() => addTrackPieces(bpPicked.value), [bpPicked.value, world.value]);
-  const add = useAddTrack(addPieces, 0);
   // T-2283, T-3746: plain selecting's pick is the track clicked and Shift+clicked (game/blueprintPick.ts)
   const shownBar = (tool.value === "blueprint" || tool.value === "select") && n > 0;
-  const showAdd = shownBar && addPieces.length > 0 && !pickedTrack(bpPicked.value);
-  useEffect(() => { if (!showAdd || !add.ok) setAddHover(false); }, [showAdd, add.ok]);
-  useEffect(() => {
-    addTrackRed.value = showAdd && addHover && add.ok && add.skipped.length ? add.skipped : NO_RED;
-  }, [showAdd, addHover, add.ok, add.skipped]);
-  useEffect(() => () => { addTrackRed.value = NO_RED; }, []);
   if (!shownBar) return null;
   // T-3950: the count and length by the shared pick (4 tracks picked whole: one piece, its stretch's length)
   const shown = s.places + s.stations;
@@ -278,14 +269,15 @@ export function BlueprintBar() {
   const typeOn = (k: RebuildKind) => s.built && rebuildKind.value ? rebuildKind.value === k
     : k === "tram" ? trams > 0 && s.hsr + s.regular === 0 : trams === 0 && (k === "hsr" ? s.regular : s.hsr) === 0;
   const pickType = (k: RebuildKind) => { if (s.built) rebuildKind.value = k; else void kindPicked(k); };
-  // T-3321, T-5009, T-5220: track count buttons (1, 2 and More = moreTracks); picking what the pick already has keeps it.
-  // Greyed only on legacy paired doubles (`s.fours`). T-4024: Add a track beside them takes any count one more.
-  const ownTracks = s.fours ? null : s.tracks;
-  const chosenTracks = s.built ? rebuildTracks.value ?? ownTracks : ownTracks;
-  const pickTracks = (n: number) => {
-    if (s.built) rebuildTracks.value = n === ownTracks ? null : n;
-    else if (n !== ownTracks) void tracksPicked(n);
-  };
+  const typeOptions = trackTypeIcons()
+    .filter((o) => o.kind !== "busway" && (o.kind !== "tram" || tramOffered()))
+    .map((o) => ({
+      value: o.kind as RebuildKind,
+      label: o.label,
+      icon: o.icon,
+      colour: o.colour,
+      tip: o.kind === "hsr" ? `${o.label}\n${t("blueprint.hsrTip", { factor: HSR_TRACK_COST })}` : o.label,
+    }));
   // T-2397: E acts on the pick with the Select tool only (map/blueprintBox.ts); Delete and Esc in both (T-3746)
   const keys = tool.value === "blueprint";
   const switchKey = SWITCH_PICK_KEY.toUpperCase();
@@ -300,49 +292,38 @@ export function BlueprintBar() {
   return (
     <>
       <div ref={watchSelectionHeight} class={"blueprint-bar" + (keys ? " under-bar" : "")} role="group" aria-label={t("blueprint.selection")}>
-        <span class="count" data-tip={t("blueprint.selectedTip", { piece })}><span class="bp-ico"><Icon.marquee /></span><span class="bp-short">{tNumber(shown)}</span><span class="bp-label">{t("blueprint.selected", { count: tNumber(shown) })}</span></span>
-        {s.edges > 0 && <span class="num" data-tip={lengthTip}>{distance(s.placeM)}</span>}
-        <TrackPicture />
-        {canLevel && <div class="bp-levels"><LevelButtons value={chosenLevel} tip={levelTip} onPick={pickLevel} /></div>}
-        {canLevel && (
-          <button class={"btn bp-level" + (s.level === null ? "" : " lv on")} style={s.level === null ? undefined : { "--lc": levelColour(s.level), "--lk": inkOn(levelColour(s.level)) }}
-            data-tip={s.level === null ? t("blueprint.levelMixed") : levelName(s.level)} aria-label={t("blueprint.level")} aria-expanded={levels}
-            onClick={() => setLevels(!levels)}>{s.level === null ? <Icon.autoLevel /> : levelLabel(s.level)}</button>
-        )}
-      {s.hsr + s.regular + trams > 0 && (
-        <div class="group" role="group" aria-label={t("blueprint.trackType")}>
-          <button class={"btn" + (typeOn("regular") ? " on" : "")} onClick={() => pickType("regular")}>{t("blueprint.regular")}</button>
-          <button class={"btn" + (typeOn("hsr") ? " on" : "")} data-tip={t("blueprint.hsrTip", { factor: HSR_TRACK_COST })} onClick={() => pickType("hsr")}>{t("blueprint.highSpeed")}</button>
-          {tramOffered() && <button class={"btn" + (typeOn("tram") ? " on" : "")} onClick={() => pickType("tram")}>{t("toolBar.tram")}</button>}
+        <div class="bp-row">
+          <span class="count" data-tip={t("blueprint.selectedTip", { piece })}><span class="bp-ico"><Icon.marquee /></span><span class="bp-short">{tNumber(shown)}</span><span class="bp-label">{t("blueprint.selected", { count: tNumber(shown) })}</span></span>
+          {s.edges > 0 && <span class="num" data-tip={lengthTip}>{distance(s.placeM)}</span>}
+          <TrackPicture />
+          {canLevel && <div class="bp-levels"><LevelButtons value={chosenLevel} tip={levelTip} onPick={pickLevel} /></div>}
+          {canLevel && (
+            <button class={"btn bp-level" + (s.level === null ? "" : " lv on")} style={s.level === null ? undefined : { "--lc": levelColour(s.level), "--lk": inkOn(levelColour(s.level)) }}
+              data-tip={s.level === null ? t("blueprint.levelMixed") : levelName(s.level)} aria-label={t("blueprint.level")} aria-expanded={levels}
+              onClick={() => setLevels(!levels)}>{s.level === null ? <Icon.autoLevel /> : levelLabel(s.level)}</button>
+          )}
+          {s.hsr + s.regular + trams > 0 && (
+            <ModeIcons options={typeOptions} isOn={typeOn} onPick={pickType} label={t("toolBar.trackType")} cls="bp-type" />
+          )}
+          {bpPicked.value.edges.length > 0 && (
+            <button class="btn icon" data-tip={t("dock.tabTip", { name: t("trackInspector.addPointTip"), key: POINT_KEY.toUpperCase() })} aria-label={t("trackInspector.addPoint")} onClick={() => pickTool("point")}>
+              <Icon.addPoint />
+            </button>
+          )}
+          <PickLimit />
+          <button class="btn text" data-tip={t("blueprint.copyTip")} onClick={() => { copying.value = bpPicked.peek(); savesOpen.value = true; }}><Icon.copyToSave /><span class="bp-label">{t("blueprint.copy")}</span></button>
         </div>
-      )}
-      {s.ones + s.twos > 0 && !pickedTrack(bpPicked.value) && <TrackCountButtons value={chosenTracks} onPick={pickTracks} onMore={() => pickTracks(moreTracks.value)} moreCount={moreTracks.value} fewerOff={s.fours > 0} />}
-      {showAdd && (
-        <button class="btn text" data-tip={add.tip ?? undefined} disabled={!add.ok}
-          onPointerEnter={() => setAddHover(true)} onPointerLeave={() => setAddHover(false)}
-          onClick={() => void addTrackPicked(addPieces, 0, add.counts)}>
-          <Icon.addTrack /><span class="bp-label">{t("blueprint.addTrack")}</span>
-        </button>
-      )}
-      {s.built && (
-        <button class="btn text" data-tip={rebuildTip(q)} disabled={!canRebuild(q)} onClick={() => rebuildPicked()}><Icon.wrench /><span class="bp-label">{t("blueprint.rebuild")}</span></button>
-      )}
-      {bpPicked.value.edges.length > 0 && (
-        <button class="btn icon" data-tip={t("dock.tabTip", { name: t("trackInspector.addPointTip"), key: POINT_KEY.toUpperCase() })} aria-label={t("trackInspector.addPoint")} onClick={() => pickTool("point")}>
-          <Icon.addPoint />
-        </button>
-      )}
-      <ConstructPiece />
-      {!s.built && (
-        <div class="group">
-          <button class="btn text" data-tip={tipKeys(t("blueprint.disableTip", { keyed: keys && !s.off, key: switchKey }))} disabled={!s.on} onClick={() => void switchPicked(true)}><Icon.switchOff /><span class="bp-label">{t("blueprint.disable")}</span></button>
-          <button class="btn text" data-tip={tipKeys(t("blueprint.enableTip", { keyed: keys, key: switchKey }))} disabled={!s.off} onClick={() => void switchPicked(false)}><Icon.switchOn /><span class="bp-label">{t("blueprint.enable")}</span></button>
+        <div class="bp-row bp-actions">
+          {s.built ? (
+            <button class="btn text" data-tip={rebuildTip(q)} disabled={!canRebuild(q)} onClick={() => rebuildPicked()}><Icon.wrench /><span class="bp-label">{t("blueprint.rebuild")}</span></button>
+          ) : <ConstructPiece />}
+          {!s.built && (s.off > 0 ? (
+            <button class="btn text" data-tip={tipKeys(t("blueprint.enableTip", { keyed: keys, key: switchKey }))} onClick={() => void switchPicked(false)}><Icon.switchOn /><span class="bp-label">{t("blueprint.enable")}</span></button>
+          ) : (
+            <button class="btn text" data-tip={tipKeys(t("blueprint.disableTip", { keyed: keys, key: switchKey }))} onClick={() => void switchPicked(true)}><Icon.switchOff /><span class="bp-label">{t("blueprint.disable")}</span></button>
+          ))}
+          <button class="btn text" data-tip={tipKeys(t("blueprint.removeTip", { keyed: true }))} data-tip-muted={t("common.shiftSkip")} onClick={(e) => void removePicked(e.shiftKey)}><Icon.bin /><span class="bp-label">{t("blueprint.remove")}</span></button>
         </div>
-      )}
-      <PickLimit />
-      <button class="btn text" data-tip={t("blueprint.copyTip")} onClick={() => { copying.value = bpPicked.peek(); savesOpen.value = true; }}><Icon.copy /><span class="bp-label">{t("blueprint.copy")}</span></button>
-      <button class="btn text" data-tip={tipKeys(t("blueprint.removeTip", { keyed: true }))} data-tip-muted={t("common.shiftSkip")} onClick={(e) => void removePicked(e.shiftKey)}><Icon.bin /><span class="bp-label">{t("blueprint.remove")}</span></button>
-      <button class="btn text" data-tip={tipKeys(t("blueprint.clearTip"))} onClick={() => (keys ? clearBpPicked() : dropPicked())}><Icon.cross /><span class="bp-label">{t("blueprint.clear")}</span></button>
       </div>
       {canLevel && levels && (
         <div class="blueprint-levels touch-levels">

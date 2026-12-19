@@ -103,7 +103,8 @@ export const Icon = {
   // two parallel tracks with an express pair added beside them
   arrowUp: () => <svg viewBox="0 0 16 16"><path d="M8 14V2.5M3.5 7 8 2.5 12.5 7" /></svg>,
   arrowDown: () => <svg viewBox="0 0 16 16"><path d="M8 2v11.5M3.5 9 8 13.5 12.5 9" /></svg>,
-  addTrack: () => <svg viewBox="0 0 16 16"><path d="M1.5 3h13M1.5 6h13M8 9v6M5 12h6" /></svg>,
+  // speedometer: 240-degree dial open at the bottom, three ticks, needle upper-right and solid hub
+  speedLimit: () => <svg viewBox="0 0 16 16"><path d="M2.8 12a6 6 0 1110.4 0M2 9h1.6M8 3v1.6M14 9h-1.6M8 9l3.3-3.3" /><circle class="solid" cx="8" cy="9" r="1.2" /></svg>,
   // T-2951: track with a square point on it, and a plus
   addPoint: () => <svg viewBox="0 0 16 16"><path d="M1.5 13.5l4.5-3M10 10.5l4.5 3M12 1.5v5M9.5 4h5" /><rect x="6" y="8.5" width="4" height="4" /></svg>,
   // T-5143: a waypoint dot on a track with a plus
@@ -131,6 +132,8 @@ export const Icon = {
   save: () => <svg viewBox="0 0 16 16"><path d="M2.5 2.5h9l2 2v9h-11zM5 2.5v3.5h5v-3.5M4.5 13.5v-4.5h7v4.5" /></svg>,
   // copying a line's schedule and pasting it on another (T-1293)
   copy: () => <svg viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1" /><path d="M10.5 3.5v-1h-8v8h1" /></svg>,
+  // copying picked track into another save: smaller save disk bottom-right with an arrow entering from top-left
+  copyToSave: () => <svg viewBox="0 0 16 16"><path d="M8 5.5h4.7l1.8 1.8v7.2h-9V8M8.5 5.5v2.8h3.5V5.5M7.5 14.5v-3.5h5v3.5M1.5 1.5L7 7M4 7h3V4" /></svg>,
   // T-2603: the timetable chart, three train runs crossing between two stations
   marey: () => <svg viewBox="0 0 16 16"><path d="M1.5 2.5h13M1.5 13.5h13M2 13.5l4-11M7.5 2.5l4 11M10 13.5l4-11" /></svg>,
   // T-3346: the schedule panel, a station timetable's hour column and rows

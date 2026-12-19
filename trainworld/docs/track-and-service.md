@@ -2526,7 +2526,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   settings, with nothing back for the old (`TrackWorld::apply_priced` sets the charge), plus the trains the lines
   then need. The Select tool's bar does it ([ui-building.md](ui-building.md) "The Select tool").
   **Single track as double** (T-3296, Anita 2026-11-12; `Want.tracks`, `wider_ok` in `rebuild.rs`, `rebuild_pieces`'s
-  `tracks` 2): the same pick makes every single-track piece of regular rail double in place (same centre line, ids,
+  `tracks` 2; no UI control sends a track count since T-7067, and the track model keeps it for tests and `edit_bench`): the same pick makes every single-track piece of regular rail double in place (same centre line, ids,
   stations and lines). The old track keeps its direction and joins. Each added track takes its slot's default
   direction. A piece set to run one way can also widen unless it is a one-way leg (`one_way_leg`: joined at an end to one track of
   wider track, a flyover's leg or a lane beside double track; `Issue::AddTrack` "OneWay"). That leg, high-speed track

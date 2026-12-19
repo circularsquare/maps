@@ -223,8 +223,9 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        side: { type: 'string', enum: ['top', 'bottom'], description: 'Optional TrackPicture side (+) instead of default Add a track button.' },
+        side: { type: 'string', enum: ['top', 'bottom'], description: 'TrackPicture side (+) to add the new track on.' },
       },
+      required: ['side'],
       additionalProperties: false,
     },
     run: (s, a) => s.addTrack(a),
@@ -241,20 +242,6 @@ export const TOOLS = [
       additionalProperties: false,
     },
     run: (s, a) => s.setDirection(a),
-  },
-  {
-    name: 'make_tracks',
-    description: 'Convert selected track to single (1) or double (2) track in the selection bar.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        tracks: { type: 'integer', enum: [1, 2] },
-        rebuild: { type: 'boolean', description: 'Click Rebuild automatically on built track (default true).' },
-      },
-      required: ['tracks'],
-      additionalProperties: false,
-    },
-    run: (s, a) => s.makeTracks(a),
   },
   {
     name: 'split_track',

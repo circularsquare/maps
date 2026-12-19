@@ -3,7 +3,7 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { levelLabel } from "../game/format";
-import { inkOn, levelColour } from "../game/palette";
+import { inkOn, levelColour, MODE_ICON_COLOURS } from "../game/palette";
 import { MODES } from "../game/modes";
 import { IDLE_TIP, isIdleLine } from "../game/lineRunning";
 import { Icon } from "../map/icons";
@@ -11,7 +11,7 @@ import { bulletDraw, bulletEpoch, bulletText, bulletTextSoon, type BulletDraw } 
 import { shapeOf } from "../game/lineShapeState";
 import { LINE_SHAPES, type LineShape, type PickShape } from "../game/lineShape";
 import { fifths, LEVEL_CAP, LEVEL_MAX, type Level, type LineInput } from "../game/types";
-import { display, pickLevels, selection, uiScale, type ListSort } from "../game/ui";
+import { display, pickLevels, selection, uiScale, type ListSort, type TrackType } from "../game/ui";
 import { knock } from "../game/world";
 import { transitName, transitParts, type TransitMode, type TransitShares } from "../game/transitModes";
 import type { Signal } from "@preact/signals";
@@ -431,20 +431,56 @@ function TracksMore({ n }: { n: number }) {
   );
 }
 
-/** The track count's icon buttons, `value` the count on (null: none): 1 line, 2 lines, and More, which is on for any count
- * above 2 and shows `moreCount` (the Advanced row's stepper picks 3 to 16, T-3968; T-5047), the track tool's bar's (T-2931) and
- * the Select tool's bar's (T-3321). `onMore` is More's click and its presence shows it (the Select bar has none: Add a track
- * stands for it, T-4024). `fewerOff` disables 1 and 2 (legacy paired doubles held as 4 tracks). */
-export function TrackCountButtons({ value, onPick, onMore, moreCount = 4, single = true, fewerOff }: { value: number | null; onPick: (n: 1 | 2) => void; onMore?: () => void; moreCount?: number; single?: boolean; fewerOff?: boolean }) {
+export interface ModeIconOption<T> {
+  value: T;
+  label: string;
+  icon: () => JSX.Element;
+  colour?: string;
+  tip?: string;
+}
+
+/** Coloured mode-icon button group shared by the station bar, track bar (desktop and phone) and selection bar. */
+export function ModeIcons<T>({ options, isOn, onPick, label, cls = "" }: {
+  options: readonly ModeIconOption<T>[];
+  isOn: (v: T) => boolean;
+  onPick: (v: T) => void;
+  label: string;
+  cls?: string;
+}) {
+  return (
+    <div class={"group" + (cls ? " " + cls : "")} role="group" aria-label={label}>
+      {options.map((o) => {
+        const on = isOn(o.value);
+        return (
+          <button class={"btn icon" + (on ? " on" : "")} aria-label={o.label} aria-pressed={on} data-tip={o.tip ?? o.label}
+            style={o.colour ? { color: o.colour } : undefined} onClick={() => onPick(o.value)}>
+            <o.icon />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One table of track types with their mode icons and colours, shared by the track bar and selection bar. */
+export const trackTypeIcons = () => [
+  { value: 2 as TrackType, kind: "regular" as const, label: t("toolBar.regular"), icon: Icon.train, colour: MODE_ICON_COLOURS.rail },
+  { value: "hsr" as TrackType, kind: "hsr" as const, label: t("toolBar.highSpeed"), icon: Icon.highSpeed, colour: MODE_ICON_COLOURS.hsr },
+  { value: "tram" as TrackType, kind: "tram" as const, label: t("toolBar.tram"), icon: Icon.tram, colour: MODE_ICON_COLOURS.tram },
+  { value: "busway" as TrackType, kind: "busway" as const, label: t("toolBar.busway"), icon: Icon.brt, colour: MODE_ICON_COLOURS.brt },
+];
+
+/** The track count's icon buttons for the track tool's bar: 1 line, 2 lines, and More (3 to 16, picked by the Advanced row's stepper). */
+export function TrackCountButtons({ value, onPick, onMore, moreCount = 4, single = true }: { value: number | null; onPick: (n: 1 | 2) => void; onMore?: () => void; moreCount?: number; single?: boolean }) {
   const more = t("toolBar.moreTracks", { count: moreCount });
   return (
     <div class="group tb-count" role="group" aria-label={t("toolBar.trackCount")}>
       {single && <button class={"btn icon" + (value === 1 ? " on" : "")} aria-label={t("toolBar.singleTrack")} aria-pressed={value === 1} data-tip={t("toolBar.singleTrack")} // i18n-ignore: class names
-        disabled={fewerOff} onClick={() => onPick(1)}><Icon.tracks1 /></button>}
+        onClick={() => onPick(1)}><Icon.tracks1 /></button>}
       <button class={"btn icon" + (value === 2 ? " on" : "")} aria-label={t("toolBar.doubleTrack")} aria-pressed={value === 2} data-tip={t("toolBar.doubleTrack")}
-        disabled={fewerOff} onClick={() => onPick(2)}><Icon.tracks2 /></button>
+        onClick={() => onPick(2)}><Icon.tracks2 /></button>
       {onMore && <button class={"btn icon" + (value === moreCount ? " on" : "")} aria-label={more} aria-pressed={value === moreCount} data-tip={more}
-        disabled={fewerOff} onClick={onMore}><TracksMore n={moreCount} /></button>}
+        onClick={onMore}><TracksMore n={moreCount} /></button>}
     </div>
   );
 }

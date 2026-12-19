@@ -7,7 +7,7 @@
 import { computed, effect, signal, untracked } from "@preact/signals";
 import { queryClock } from "../workers/clockClient";
 import { distance, levelLabel, money } from "./format";
-import { bpPicked, pickedState, tracksToLabel } from "./blueprintPick";
+import { bpPicked, pickedState } from "./blueprintPick";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import type { Level } from "./types";
 import { edit, say, world } from "./world";
@@ -23,8 +23,6 @@ export type RebuildKind = "regular" | "hsr" | "tram";
 /** The level and track type chosen for the built pick; null keeps what the pieces have. */
 export const rebuildLevel = signal<Level | null>(null);
 export const rebuildKind = signal<RebuildKind | null>(null);
-/** The track count chosen for the built pick (1..=16, T-5220); null keeps. */
-export const rebuildTracks = signal<number | null>(null);
 
 export interface RebuildQuote {
   /** what it would cost, US$M: the full price of what changes, built new */
@@ -57,10 +55,10 @@ const version = computed(() => world.value?.version);
 /** What to rebuild (built pieces and stations) and what to: the selection bar's pick and choices. A null choice
  * keeps what the pieces have. */
 export interface RebuildTarget { edges: number[]; stations: number[] }
-export interface RebuildChoice { level: Level | null; kind: RebuildKind | null; tracks: number | null }
+export interface RebuildChoice { level: Level | null; kind: RebuildKind | null }
 
 const opOf = (p: RebuildTarget, c: RebuildChoice) =>
-  ({ edges: p.edges, stations: p.stations, level: c.level, kind: c.kind ? KIND[c.kind] : 0 as const, tracks: c.tracks ?? 0 });
+  ({ edges: p.edges, stations: p.stations, level: c.level, kind: c.kind ? KIND[c.kind] : 0 as const, tracks: 0 });
 
 /** T-5439: the quote's issues that say why a picked piece keeps what it has (`plan_edges` in sim/src/track/wasm/rebuild.rs) */
 const REFUSALS = ["NoSingle:", "AddTrack:", "BuswayTrack", "FlatCrossing"]; // i18n-ignore
@@ -103,7 +101,7 @@ function looksOf(d: ArrayLike<number>): Map<number, EdgeLook> {
   return out;
 }
 
-const barChoice = (): RebuildChoice => ({ level: rebuildLevel.peek(), kind: rebuildKind.peek(), tracks: rebuildTracks.peek() });
+const barChoice = (): RebuildChoice => ({ level: rebuildLevel.peek(), kind: rebuildKind.peek() });
 
 /** Whether the selection bar offers Tram: shown as a mode, or the pick holds tram track. */
 export const tramOffered = () => pickedState.value.tram > 0 || modeShown("tram");
@@ -118,22 +116,22 @@ effect(() => {
 effect(() => {
   const p = bpPicked.value;
   const now = new Set([...p.edges, ...p.stations.map((s) => -1 - s)]);
-  if (![...now].some((id) => lastPick.has(id))) rebuildLevel.value = rebuildKind.value = rebuildTracks.value = null;
+  if (![...now].some((id) => lastPick.has(id))) rebuildLevel.value = rebuildKind.value = null;
   lastPick = now;
 });
 
 let seq = 0;
 effect(() => {
-  const p = bpPicked.value, level = rebuildLevel.value, kind = rebuildKind.value, tracks = rebuildTracks.value;
+  const p = bpPicked.value, level = rebuildLevel.value, kind = rebuildKind.value;
   version.value;
   const mine = ++seq;
-  if (!p.built || (level === null && kind === null && tracks === null)) {
-    if (!p.built) { rebuildLevel.value = rebuildKind.value = rebuildTracks.value = null; }
+  if (!p.built || (level === null && kind === null)) {
+    if (!p.built) { rebuildLevel.value = rebuildKind.value = null; }
     rebuildQuote.value = null;
     return;
   }
   const live = () => mine === seq;
-  void fetchRebuildQuote(p, { level, kind, tracks }, live).then((q) => {
+  void fetchRebuildQuote(p, { level, kind }, live).then((q) => {
     if (live() && q) rebuildQuote.value = q;
   });
 });
@@ -146,11 +144,10 @@ effect(() => {
 });
 
 /** What the pick would become, in words: "level +1 and high-speed track". */
-export function rebuildTo(level: Level | null, kind: RebuildKind | null, tracks: number | null = null): string {
+export function rebuildTo(level: Level | null, kind: RebuildKind | null): string {
   return tList([
     level === null ? "" : t("blueprintPick.levelTo", { level: levelLabel(level) }),
     kind === null ? "" : t(kind === "hsr" ? "blueprintPick.toHsr" : kind === "tram" ? "blueprintPick.toTram" : "blueprintPick.toRegular"),
-    tracks === null ? "" : tracksToLabel(tracks),
   ].filter(Boolean));
 }
 
@@ -172,7 +169,7 @@ export function rebuildTipFor(q: RebuildQuote | null, c: RebuildChoice, n: numbe
   if (!q) return t("rebuild.pickTip");
   if (!q.changed.length && !q.stations) return q.refused.length ? [t("rebuild.cantChange", { all: true, one: n === 1, n: q.refused.length, total: n }), q.why].filter(Boolean).join("\n") : t("rebuild.pickTip");
   return [
-    t("rebuild.tip", { length: distance(quoteLength(q)), to: rebuildTo(c.level, c.kind, c.tracks) }),
+    t("rebuild.tip", { length: distance(quoteLength(q)), to: rebuildTo(c.level, c.kind) }),
     // T-3321: double track made single, and nothing else, costs nothing
     q.price > 0 ? money(q.price * 1e6) : t("rebuild.free"),
     ...(q.refused.length ? [t("rebuild.cantChange", { all: false, one: false, n: q.refused.length, total: n }), q.why] : []),
@@ -193,20 +190,20 @@ export const canRebuild = (q: RebuildQuote | null) => !!q && (q.changed.length >
 export function rebuildPicked() {
   const p = bpPicked.peek();
   if (!p.built) return;
-  rebuildPieces(p, barChoice(), rebuildQuote.peek(), () => { rebuildLevel.value = rebuildKind.value = rebuildTracks.value = null; });
+  rebuildPieces(p, barChoice(), rebuildQuote.peek(), () => { rebuildLevel.value = rebuildKind.value = null; });
 }
 
 /** Ask, then rebuild `p` to `c` as quoted by `q`; `done` runs once the rebuild has gone through. */
 export function rebuildPieces(p: RebuildTarget, c: RebuildChoice, q: RebuildQuote | null, done?: () => void) {
   if (!q || !canRebuild(q)) return;
-  const { level, kind, tracks } = c;
+  const { level, kind } = c;
   if (!q.changed.length && !q.stations) {
     void edit({ op: "rebuild", ...opOf(p, c) }).then((a) => {
       if (!a.ok && !a.issues.length) say(t("rebuild.none"), true);
     });
     return;
   }
-  const n = p.edges.length + p.stations.length, to = rebuildTo(level, kind, tracks);
+  const n = p.edges.length + p.stations.length, to = rebuildTo(level, kind);
   const what = tList([
     q.changed.length ? t("blueprintPick.trackOf", { length: distance(quoteLength(q)), built: true }) : "",
     q.stations ? t("blueprintPick.stationsPicked", { n: q.stations, built: true }) : "",

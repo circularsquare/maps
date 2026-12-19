@@ -175,14 +175,14 @@ try {
   await page.evaluate(async () => { window.__notice = (await import('/src/game/world.ts')).notice; });
   const said = async (was) => { await page.waitForFunction((was) => (window.__notice.value?.text ?? '') !== was, was, { timeout: 30000 }).catch(() => {}); await page.waitForTimeout(500); };
   let was = await notice();
-  await page.click('.blueprint-bar button:has-text("High speed")');
+  await page.click('.blueprint-bar button[aria-label="High speed"]');
   await said(was);
   const h1 = await hsrOf(), n1 = await notice();
   await bar('bar-high-speed.png');
   await page.screenshot({ path: `${OUT}high-speed.png` });
   report(h1.every((v) => v) && n1 === '2 pieces set to high-speed track.', 'High speed makes the picked double and single track high speed (single high speed since T-3352)', `${JSON.stringify(h1)}, "${n1}"`);
   was = await notice();
-  await page.click('.blueprint-bar button:has-text("Regular")');
+  await page.click('.blueprint-bar button[aria-label="Regular"]');
   await said(was);
   const h2 = await hsrOf(), n2 = await notice();
   report(h2.every((v) => !v) && n2 === '2 pieces set to regular track.', 'Regular puts it back', `${JSON.stringify(h2)}, "${n2}"`);

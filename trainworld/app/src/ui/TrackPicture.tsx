@@ -20,12 +20,11 @@ import { queryClock } from "../workers/clockClient";
 import { TrackArrows, type TrackArrowRow } from "./TrackArrows";
 
 const PLUS = 10;
-const EMPTY: number[] = [];
 
-/** T-4024, T-6969: Add a track's preview for the pick's pieces on `side` (1 left, -1 right of the first, 0 the roomier side):
- * whether it can, its hover (the price and the segments, or why not; null while asked for), the counts its notice
- * says, and the skipped segments' piece ids. */
-export function useAddTrack(pieces: number[], side: -1 | 0 | 1): { tip: string | null; ok: boolean; counts: { done: number; total: number; why: string } | null; skipped: number[] } {
+/** T-4024: Add a track's preview for the pick's pieces on `side` (1 left, -1 right of the first):
+ * whether it can, its hover (the price and the segments, or why not; null while asked for), and the counts its notice
+ * says. */
+export function useAddTrack(pieces: number[], side: -1 | 1): { tip: string | null; ok: boolean; counts: { done: number; total: number; why: string } | null } {
   const w = world.value;
   const key = pieces.join(",");
   const asker = useRef(null);
@@ -33,16 +32,15 @@ export function useAddTrack(pieces: number[], side: -1 | 0 | 1): { tip: string |
     const d = await queryClock({ what: "addTrack", edges: pieces, side, asker }, false, live);
     if (!d) return null;
     const n = d.length > 3 ? d[3] : 0;
-    const skipped = n > 0 ? Array.from(d.subarray(4, 4 + n)) : EMPTY;
     const why = d.length > 4 + n ? describeIssues(String.fromCharCode(...d.subarray(4 + n)).split("\n").filter(Boolean)) : "";
-    return { price: d[0], done: d[1], total: d[2], why, skipped };
+    return { price: d[0], done: d[1], total: d[2], why };
   } : null, [key, side, w?.version]);
-  if (!pieces.length || !answer) return { tip: null, ok: false, counts: null, skipped: EMPTY };
+  if (!pieces.length || !answer) return { tip: null, ok: false, counts: null };
   const ok = answer.price >= 0 && answer.done > 0;
   const tip = ok
-    ? [t("blueprint.addTrackFor", { segments: answer.done, price: money(answer.price * 1e6) }), ...(side === 0 ? [t("blueprint.addTrackSegments")] : []), ...(answer.why ? [t("blueprint.addTrackSome", { why: answer.why })] : [])].join("\n")
+    ? [t("blueprint.addTrackFor", { segments: answer.done, price: money(answer.price * 1e6) }), ...(answer.why ? [t("blueprint.addTrackSome", { why: answer.why })] : [])].join("\n")
     : [t("blueprint.addTrack"), answer.why || t("blueprintPick.addNone")].join("\n");
-  return { tip, ok, counts: { done: answer.done, total: answer.total, why: answer.why }, skipped: answer.skipped };
+  return { tip, ok, counts: { done: answer.done, total: answer.total, why: answer.why } };
 }
 
 export function directionRow(key: string, bound: Bound | "both", num: number | null, target: DirectionTarget): TrackArrowRow {
@@ -70,7 +68,7 @@ export function TrackPicture() {
   const row = (id: number) => w!.edges.find((e) => e.id === id)!;
   // the top of the picture is a piece's left looking a to b where it heads east or north (`placeTracks`)
   const leftUp = (e: TrackEdge) => { const b = boundOf(w!, e, 0); return b === "east" || b === "north"; };
-  const whole = tracks.length >= 2 && !picked && tracks.every((x) => row(x.edge).kind !== 4);
+  const whole = tracks.length >= 1 && !picked && tracks.every((x) => row(x.edge).kind !== 4);
   const top = whole ? row(tracks[0].edge) : null, bottom = whole ? row(tracks[tracks.length - 1].edge) : null;
   const up = useAddTrack(top ? [top.id] : [], top && leftUp(top) ? 1 : -1);
   const down = useAddTrack(bottom ? [bottom.id] : [], bottom && leftUp(bottom) ? -1 : 1);

@@ -526,18 +526,13 @@ export class McpPlaySession {
     return { ok: res.ok, bar: res.bar };
   }
 
-  async addTrack({ side = null } = {}) {
+  async addTrack({ side }) {
     const res = await this.g.act.addTrack({ side });
     return { ok: res.ok, bar: res.bar, feedback: res.feedback, knock: (res.bonks?.knocks ?? 0) > 0 };
   }
 
   async setDirection({ mode }) {
     const res = await this.g.act.setDirection(mode);
-    return { ok: res.ok, bar: res.bar, feedback: res.feedback, knock: (res.bonks?.knocks ?? 0) > 0 };
-  }
-
-  async makeTracks({ tracks, rebuild = true }) {
-    const res = await this.g.act.makeTracks(Number(tracks), { rebuild: rebuild !== false });
     return { ok: res.ok, bar: res.bar, feedback: res.feedback, knock: (res.bonks?.knocks ?? 0) > 0 };
   }
 

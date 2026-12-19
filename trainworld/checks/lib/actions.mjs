@@ -387,18 +387,16 @@ export function actions(d) {
       return { ok: true, bar: await see('blueprintBar'), picked: await state('picked') };
     },
 
-    /** T-5151: Add a track to the current selection via `.blueprint-bar` (`side`: null = Add a track button, 'top'|0 or 'bottom'|1 = TrackPicture +) */
-    async addTrack({ side = null, timeout = 8000 } = {}) {
+    /** T-5151: Add a track to the current selection via TrackPicture + (`side`: 'top'|0 or 'bottom'|1) */
+    async addTrack({ side, timeout = 8000 } = {}) {
+      if (side !== 'top' && side !== 0 && side !== 'bottom' && side !== 1) {
+        throw new Error(`addTrack wants side 'top'|0 or 'bottom'|1, got ${side}`);
+      }
       const b0 = await state('bonks');
       const e0 = (await state('counts')).edges;
-      if (side === 'top' || side === 0 || side === 'bottom' || side === 1) {
-        const idx = side === 'top' || side === 0 ? 0 : 1;
-        await until(d, () => see('blueprintBar'), (b) => b?.addSide?.[idx] && !b.addSide[idx].disabled, { timeout, what: `Add a track (${idx === 0 ? 'top' : 'bottom'}) to enable` });
-        await d.control({ css: '.blueprint-bar .track-picture button.tp-add', nth: idx });
-      } else {
-        await until(d, () => see('blueprintBar'), (b) => b?.addTrack && !b.addTrack.disabled, { timeout, what: 'Add a track button to enable' });
-        await d.control({ name: 'Add a track', within: '.blueprint-bar' });
-      }
+      const idx = side === 'top' || side === 0 ? 0 : 1;
+      await until(d, () => see('blueprintBar'), (b) => b?.addSide?.[idx] && !b.addSide[idx].disabled, { timeout, what: `Add a track (${idx === 0 ? 'top' : 'bottom'}) to enable` });
+      await d.control({ css: '.blueprint-bar .track-picture button.tp-add', nth: idx });
       await d.sleep(300);
       return {
         ok: true,
@@ -426,23 +424,6 @@ export function actions(d) {
         throw new Error(`setDirection wants oneWay | twoWay | toggle | flip | reverse | auto, got ${mode}`);
       }
       await d.sleep(200);
-      return { ok: true, bar: await see('blueprintBar'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
-    },
-
-    /** T-5151: Make picked track single (1) or double (2) in `.blueprint-bar`; clicks Rebuild on built track when `rebuild` is true */
-    async makeTracks(n, { rebuild = true, timeout = 8000 } = {}) {
-      if (n !== 1 && n !== 2) throw new Error(`makeTracks wants 1 or 2, got ${n}`);
-      const b0 = await state('bonks');
-      const bar = await see('blueprintBar');
-      if (!bar) throw new Error('makeTracks wants track picked (.blueprint-bar open)');
-      await d.control({ name: TRACK_COUNTS[n], within: '.blueprint-bar' });
-      await d.sleep(150);
-      const after = await see('blueprintBar');
-      if (rebuild && after?.rebuild) {
-        await until(d, () => see('blueprintBar'), (b) => b?.rebuild && !b.rebuild.disabled, { timeout, what: 'Rebuild button to enable' });
-        await d.control({ name: 'Rebuild', within: '.blueprint-bar' });
-        await d.sleep(300);
-      }
       return { ok: true, bar: await see('blueprintBar'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
     },
 

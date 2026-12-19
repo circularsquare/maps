@@ -64,7 +64,8 @@ export const SEE = {
     const bar = document.querySelector('.tool-bar');
     const pressed = {};
     for (const b of bar ? bar.querySelectorAll('button[aria-pressed]') : []) pressed[b.getAttribute('aria-label')] = b.getAttribute('aria-pressed') === 'true';
-    const seg = bar ? [...bar.querySelectorAll('.group:not(.levels):not(.tb-count):not(.tb-kind) > button.on')].map((b) => b.innerText.trim()) : [];
+    const typeBtn = bar?.matches('.track-bar') ? bar.querySelector('.tb-types > button[aria-pressed="true"]') : null;
+    const seg = typeBtn ? [typeBtn.getAttribute('aria-label') ?? ''] : bar ? [...bar.querySelectorAll('.group:not(.levels):not(.tb-count):not(.tb-kind):not(.tb-types) > button.on')].map((b) => b.innerText.trim()) : [];
     const advBtn = bar?.querySelector('button.tb-advanced');
     const steppers = {};
     for (const st of bar ? bar.querySelectorAll('.stepper') : []) {
@@ -116,17 +117,15 @@ export const SEE = {
       on: lim.querySelector('button[aria-pressed]')?.getAttribute('aria-pressed') === 'true',
       value: txt(lim.querySelector('.stepper .v')) || null,
     } : null;
-    const addTrack = buttons.find((b) => b.label === 'Add a track') ?? null;
     const rebuild = buttons.find((b) => b.label === 'Rebuild') ?? null;
     return {
       count: txt(bar.querySelector('.count')),
-      length: txt(bar.querySelector(':scope > .num')),
+      length: txt(bar.querySelector('.bp-row > .num')),
       pressed,
       buttons,
       tracks,
       addSide,
       limit,
-      addTrack: addTrack ? { disabled: addTrack.disabled, tip: addTrack.tip } : null,
       rebuild: rebuild ? { disabled: rebuild.disabled, tip: rebuild.tip } : null,
     };
   },
@@ -589,53 +588,6 @@ export const STATE = {
     if (!b) throw new Error('window.trainsworld.bridge is not available');
     if (typeof b[method] !== 'function') throw new Error(`Unknown bridge method: ${method}`);
     return arg === undefined ? b[method]() : b[method](arg);
-  },
-  /** T-4542, T-5507: Add a track's price on the selection bar for a pick of the save's `n` longest runs of double track
-   * (`addTrackPieces` filters them), timed: the `addTrack` question (`side: 0`) from its post to its answer, its own time
-   * in the worker (`work`: the answer's `ms`; the rest of its time is waiting behind the worker's other messages), and
-   * the pick to the answer (the bar's 300 ms rest included). Sets the pick; the Select tool must be in hand (`act.tool('select')`). */
-  doubleUpPricing: async ({ n = 20, waitMs = 120000 } = {}) => {
-    const tw = window.tw, w = tw.world.value, c = tw.client;
-    const ok = (e) => e.tracks === 2 && e.kind !== 4;
-    const family = (e) => (e.hsr ? 1 : e.kind === 4 ? 3 : e.kind ? 2 : 0);
-    const at = new Map();
-    for (const e of w.edges) for (const k of [e.a, e.b]) { if (!at.has(k)) at.set(k, []); at.get(k).push(e); }
-    const seen = new Set(), runs = [];
-    for (const e0 of w.edges) {
-      if (!ok(e0) || seen.has(e0.id)) continue;
-      const run = [e0];
-      seen.add(e0.id);
-      for (let i = 0; i < run.length; i++) for (const k of [run[i].a, run[i].b]) {
-        const here = at.get(k) ?? [];
-        const o = here.length === 2 ? here.find((x) => x !== run[i]) : undefined;
-        if (o && ok(o) && family(o) === family(run[i]) && !seen.has(o.id)) { seen.add(o.id); run.push(o); }
-      }
-      runs.push({ edges: run.map((e) => e.id), m: run.reduce((s, e) => s + (e.lengthM ?? 0), 0), built: run.every((e) => e.built) });
-    }
-    runs.sort((a, b) => b.m - a.m || a.edges[0] - b.edges[0]);
-    const pick = runs.slice(0, n);
-    const asked = new Map(), times = [], work = [];
-    const post = c.post, arrive = c.arrive;
-    c.post = function (msg, tr) { if (msg.kind === 'query' && msg.q?.what === 'addTrack' && msg.q?.side === 0) asked.set(msg.seq, performance.now()); return post.call(this, msg, tr); };
-    c.arrive = function (msg) { if (msg.kind === 'answer' && asked.has(msg.seq)) { times.push(performance.now() - asked.get(msg.seq)); work.push(msg.ms ?? NaN); } return arrive.call(this, msg); };
-    const p = { edges: pick.flatMap((r) => r.edges), stations: [], ...(pick.every((r) => r.built) ? { built: true } : {}) };
-    const t0 = performance.now();
-    tw.bpPicked.value = p;
-    const want = tw.addTrackPieces(p).length ? 1 : 0;
-    try {
-      while (times.length < want && performance.now() - t0 < waitMs) await new Promise((r) => setTimeout(r, 50));
-    } finally { c.post = post; c.arrive = arrive; }
-    const wallMs = performance.now() - t0;
-    await new Promise((r) => setTimeout(r, 100));
-    const btn = document.querySelector('.blueprint-bar path[d^="M1.5 3h13M1.5 6h13M8 9v6"]')?.closest('button');
-    const r0 = (x) => Math.round(x * 10) / 10;
-    return {
-      stations: w.save.stations.length, edges: w.edges.length, doubleRuns: runs.length,
-      runs: pick.map((r) => ({ km: r0(r.m / 1000), pieces: r.edges.length })), asked: want, answered: times.length,
-      sumMs: r0(times.reduce((s, x) => s + x, 0)), maxMs: r0(Math.max(0, ...times)), wallMs: r0(wallMs), each: times.map(r0),
-      workSumMs: r0(work.reduce((s, x) => s + x, 0)), workMaxMs: r0(Math.max(0, ...work)), work: work.map(r0),
-      button: btn ? { disabled: btn.disabled, tip: btn.dataset.tip ?? null } : null,
-    };
   },
   /** T-6959: the Rebuild quote of a big pick, timed: the `n` built pieces whose middles are nearest (`lng`, `lat`) and the
    * built stations on them are picked, level +1 is chosen on the selection bar as a player does, and the `rebuildQuote`

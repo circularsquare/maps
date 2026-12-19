@@ -165,7 +165,7 @@ try {
     pick.bpPicked.value = { edges, stations, built: true };
   }, [edges, stations]);
   await page.waitForTimeout(500);
-  await page.locator('.blueprint-bar .group button', { hasText: /^Tram$/ }).click();
+  await page.locator('.blueprint-bar button[aria-label="Tram"]').click();
   await page.waitForTimeout(1200);
   const tipTram = await page.locator('.blueprint-bar button', { hasText: 'Rebuild' }).getAttribute('data-tip');
   console.log('tram hover:', JSON.stringify(tipTram));

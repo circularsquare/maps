@@ -16,12 +16,12 @@ import { defaultWayFor } from "../game/trackShare";
 import { TrackArrows, type TrackArrowRow } from "./TrackArrows";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, buildWays, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, flyoverSpeed, inClickOrder, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, previewSlotWays, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice,stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackScope, type TrackType } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, buildWays, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, flyoverSpeed, inClickOrder, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, previewSlotWays, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackScope } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
 import { levelTip, multText, trackMult, unitPrice, upkeepAt } from "./trackPrice";
-import { Icon, LevelButtons, Segmented, Stepper, TrackCountButtons } from "./widgets";
+import { Icon, LevelButtons, ModeIcons, Stepper, TrackCountButtons, trackTypeIcons } from "./widgets";
 import { t, tNumber, tRich, type MessageKey } from "../i18n";
 import { tipKeys } from "./tip";
 import { mobileDevice } from "../workers/deviceMemory";
@@ -45,10 +45,6 @@ export function clickColour(mode: ClickMode): string {
   return CLICK_MODE_COLOURS[mode];
 }
 
-const trackTypes = (): [TrackType, string][] => (
-  [[2, t("toolBar.regular")], ["hsr", t("toolBar.highSpeed")], ["tram", t("toolBar.tram")], ["busway", t("toolBar.busway")]] as [TrackType, string][]
-).filter(([ty]) => trackTypeShown(ty));
-const typeLabel = (tt: TrackType) => (tt === "busway" ? t("toolBar.busway") : tt === "tram" ? t("toolBar.tram") : tt === "hsr" ? t("toolBar.highSpeed") : t("toolBar.regular"));
 const speedTip = () => t("toolBar.speedTip");
 
 /** T-3121: the next step up or down from the speed set, which may be a typed one between steps. */
@@ -185,6 +181,8 @@ function TrackBar() {
   const adv = buildAdvanced.value;
   const [open, setOpen] = useState<"level" | "type" | "speed" | null>(null);
   const toggle = (k: "level" | "type" | "speed") => setOpen(open === k ? null : k);
+  const typeOptions = trackTypeIcons().filter((o) => trackTypeShown(o.value));
+  const pickedType = typeOptions.find((o) => o.value === tt) ?? typeOptions[0];
   return (
     <>
       <div class="tool-bar track-bar" role="group" aria-label={t("toolBar.track")} style={{ "--mode": clickColour("track") }}>
@@ -204,8 +202,9 @@ function TrackBar() {
           </p>
         </div>
         <div class="tb-row">
-          <div class="tb-wide"><Segmented<TrackType> options={trackTypes()} value={tt} onChange={setTrackType} /></div>
-          <button class="btn tb-narrow tb-type" aria-label={t("toolBar.trackType")} aria-expanded={open === "type"} onClick={() => toggle("type")}>{typeLabel(tt)}</button>
+          <div class="tb-wide"><ModeIcons options={typeOptions} isOn={(v) => v === tt} onPick={setTrackType} label={t("toolBar.trackType")} cls="tb-types" /></div>
+          <button class="btn icon tb-narrow tb-type" aria-label={pickedType.label} data-tip={pickedType.label} aria-expanded={open === "type"}
+            style={{ color: pickedType.colour }} onClick={() => toggle("type")}><pickedType.icon /></button>
           {!busway && <TrackCountButtons value={n} onPick={pickTrackCount} onMore={() => pickTrackCount(moreTracks.value)} moreCount={moreTracks.value} />}
           <span class="build-toggles">
             {busway ? null : tram ? (
@@ -250,7 +249,7 @@ function TrackBar() {
       )}
       {open === "type" && (
         <div class="tool-bar-pop">
-          <Segmented<TrackType> options={trackTypes()} value={tt} onChange={(ty) => { setTrackType(ty); setOpen(null); }} />
+          <ModeIcons options={typeOptions} isOn={(v) => v === tt} onPick={(ty) => { setTrackType(ty); setOpen(null); }} label={t("toolBar.trackType")} cls="tb-types" />
         </div>
       )}
       {!busway && open === "speed" && (
@@ -276,12 +275,9 @@ function StationBar() {
   const visible = allStationKinds().filter(([k]) => stationKindShown(k));
   const hasKinds = visible.length > 1;
   const choices: [StationChoice, string, () => JSX.Element][] = hasKinds ? [["auto", t("toolBar.kindAuto"), Icon.auto], ...visible] : visible;
+  const kindOptions = choices.map(([k, label, icon]) => ({ value: k, label, icon, colour: KIND_COLOUR[k] }));
   const kinds = (pick: (k: StationChoice) => void, cls = "") => (
-    <div class={"group tb-kind" + cls} role="group" aria-label={t("toolBar.stationKind")}>
-      {choices.map(([k, label, I]) => (
-        <button class={"btn icon" + (kind === k ? " on" : "")} aria-label={label} aria-pressed={kind === k} data-tip={label} style={{ color: KIND_COLOUR[k] }} onClick={() => pick(k)}><I /></button>
-      ))}
-    </div>
+    <ModeIcons options={kindOptions} isOn={(k) => kind === k} onPick={pick} label={t("toolBar.stationKind")} cls={"tb-kind" + cls} />
   );
   const [, kindLabel, KindIcon] = choices.find(([k]) => k === kind) ?? choices[0];
   return (

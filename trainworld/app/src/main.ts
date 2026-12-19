@@ -89,7 +89,7 @@ import { busPlaceOf } from "./game/busLinks";
 import { EdgeEditor } from "./map/edgeEdit";
 import { BlueprintBox } from "./map/blueprintBox";
 import { FareZoneTool } from "./map/fareZoneTool";
-import { addTrackPieces, bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind, pickedState, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
+import { bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind, pickedState, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
 import { clickTracks, narrowsAt, trackUnder } from "./map/trackPick";
 import { NodeDrag } from "./map/nodeDrag";
 import { EndMarkers } from "./map/endMarkers";
@@ -1144,7 +1144,7 @@ if (DEBUG) {
   (window as any).tw = {
     // T-6758: the harness needs the game's live bindings on builds that serve no source modules.
     tool, slotLines, pointAlong, trackAt, SLOP_PX, trackUnder,
-    edit, pendingVersion, bpPicked, addTrackPieces, clearBpPicked,
+    edit, pendingVersion, bpPicked, clearBpPicked,
     startup, legacyPromptPending, loadChanges, today, kindIn, lineCountry, lineSeconds,
     invariants: () => invariantBreaks.peek().map(({ examples, ...row }) => ({ ...row, worst: examples[0] })),
     failDemand: (why = "forced by ?debug=1") => loadCannotFinish(why), // T-2657: stop demand as if a worker died

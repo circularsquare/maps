@@ -39,9 +39,7 @@
 // after a stop click (--only undo or reorder), deleting a line, and a click run (T-4267: four stations pressed 0.3 s apart on a line's track, 0.2-0.8 of a stretch clear of stations; each
 // click's confirm is its press to the worker's word or refusal in the page, a press that tries several spots timed by
 // the try that decided it (its edits found by the press's naming ticket), the first click apart from the later ones,
-// which wait on the ones before), and Double up's price on the selection bar for a pick of the save's 20 longest runs of
-// double track (doubleprice, T-4542: its questions to the worker timed post to answer, summed and the slowest, and the
-// pick to the last answer). The ledger is the main tree's notes/edit-ledger.jsonl, from any tree.
+// which wait on the ones before). The ledger is the main tree's notes/edit-ledger.jsonl, from any tree.
 //
 // Steady numbers: it claims cores in the root ledger (cores.py) and pins the Chrome and its workers to them, holds
 // a lock so two benches never run together, and records how busy those cores were before it started (`loaded`).
@@ -669,26 +667,6 @@ async function play(g, runs, only, acc, note, records, list) {
     }
     await plain({ op: 'construct', edges: F.edges, stations: F.stations });
     await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'rebuild', edges: F.edges, stations: [], level: null, kind: 2, tracks: 0 }, 'rebuild') : doEdit({ op: 'rebuild', edges: F.edges, stations: [], level: null, kind: 2, tracks: 0 })), ['rebuild'], { shows: 'rebuild: shows', built: 'rebuild: built' }, 'rebuild ' + (k + 1));
-  }
-
-  // T-4542: Double up's price on the selection bar, for a pick of the save's 20 longest runs of double track
-  // a build without Double up on the selection bar (tw/track's Add a track, T-4024), or a pick it can't make, is noted
-  // and skipped so the actions before it still reach the ledger (T-4521)
-  if (want('doubleprice')) try {
-    await mark('double up price');
-    await g.act.key('Escape');
-    await g.act.tool('select');
-    const { STATE } = await import('../checks/lib/reads.mjs');
-    const r = await page.evaluate(STATE.doubleUpPricing, { n: 20 });
-    note('  double up price: ' + JSON.stringify(r));
-    add('double up price, 20 runs: every question', r.sumMs);
-    add('double up price, 20 runs: slowest question', r.maxMs);
-    add('double up price, 20 runs: pick to price', r.wallMs);
-    await page.evaluate(() => window.tw.clearBpPicked());
-    await g.act.key('Escape');
-  } catch (e) {
-    note('  double up price: skipped, ' + String(e.message).split('\n')[0]);
-    await g.act.key('Escape').catch(() => {});
   }
 
   // T-6959: the Rebuild quote of the 500 built pieces nearest Tokyo, level +1 on the selection bar. Only on request: it is

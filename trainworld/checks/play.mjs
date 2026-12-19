@@ -28,7 +28,7 @@
 //                        the drawn track, clear of stations, the camera panned to it when off screen),
 //                        spacing, station kind/template/tracks, select/delete modes), drawTrack, drawCrossover,
 //                        placeStation, construct, newLine, pickTrack, pickSlot, addTrack, setDirection,
-//                        makeTracks, splitTrack, moveNode, editStops, setExactStops, addWaypoint, removeWaypoint,
+//                        splitTrack, moveNode, editStops, setExactStops, addWaypoint, removeWaypoint,
 //                        addExactStop, platformEdge, stationUpgrade; see.panel(), see.blueprintBar(),
 //                        see.platformPicture(), see.upgrades(), see.exactStops(), see.tags(), see.feedback(),
 //                        see.notes(), state.counts(), state.edgesFrom(), state.lines(), state.snapTargets(),

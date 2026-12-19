@@ -301,21 +301,11 @@ export function trackPathTo(p: BpPicked, tracks: readonly OneTrack[], edge: numb
   return [last, ...found.way.map((r) => r.at)].filter((on) => !g.picked.has(on.e.id)).map((on) => ({ edge: on.e.id, slot: on.slot }));
 }
 
-/** T-4024: the picked pieces Add a track works on: track that is no crossover's diagonal and no busway (T-3378). The
- * sim takes each one's segment out to the junctions. */
-export function addTrackPieces(p: BpPicked): number[] {
-  const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
-  return p.edges.filter((id) => { const e = rows.get(id); return !!e && e.kind !== 4; });
-}
-
-/** T-6969: piece ids of skipped segments while hovering the selection bar's Add a track button. */
-export const addTrackRed = signal<number[]>([]);
-
-/** T-4024: Add a track on every segment of `pieces`, on `side` of the first (1 left, -1 right looking a to b, 0 the
- * side with more room), one undoable blueprint edit (T-4085: on constructed track too, built on Construct). `preview`
+/** T-4024: Add a track on every segment of `pieces`, on `side` of the first (1 left, -1 right looking a to b),
+ * one undoable blueprint edit (T-4085: on constructed track too, built on Construct). `preview`
  * is the preview's counts and reason, which the notice says. The pick keeps its pieces, which now hold the new track
  * too. */
-export async function addTrackPicked(pieces: number[], side: -1 | 0 | 1, preview: { done: number; total: number; why: string } | null) {
+export async function addTrackPicked(pieces: number[], side: -1 | 1, preview: { done: number; total: number; why: string } | null) {
   const a = await edit({ op: "addTrack", edges: pieces, side }, true);
   if (!a.ok) return say(describeIssues(a.issues) || t("blueprintPick.addNone"), true);
   if (preview && preview.done < preview.total) say(t("blueprintPick.addSome", { done: preview.done, total: preview.total, why: preview.why }).trim());
@@ -435,14 +425,14 @@ export function tracksOneWay(tracks: readonly OneTrack[]): { all: boolean; some:
 
 /** What the picked pieces are now: how many are switched off, their track's length, and the one
  * elevation all of it is on (null when mixed or ramped). */
-const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, on: 0, built: false, lengthM: 0, level: null as Level | null, tracks: null as number | null, hsr: 0, regular: 0, tram: 0, ones: 0, twos: 0, fours: 0, many: 0, places: 0, placeM: 0 };
+const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, built: false, level: null as Level | null, hsr: 0, regular: 0, tram: 0, places: 0, placeM: 0 };
 export const pickedState = computed(() => {
   const w = world.value, p = bpPicked.value;
   // (T-4150 stage 2: with nothing picked, nothing of the world is read)
   if (!w || (!p.edges.length && !p.stations.length)) return { ...NOTHING_PICKED, built: !!w && !!p.built };
   const edges = new Map(w.edges.map((e) => [e.id, e]));
   // T-3950: the doubles picked with a picked double of another slot of their bundle, held as 4 tracks
-  const paired = pairedIn(w, p.edges), fours = paired.size;
+  const paired = pairedIn(w, p.edges);
   // T-3950: what the bar counts, by the shared pick: a piece alone is one place with its length; the pieces held as 4
   // tracks count per bundle by the slot with the most picked length, so 4 tracks picked whole are one place
   let places = 0, placeM = 0;
@@ -461,24 +451,19 @@ export const pickedState = computed(() => {
     placeM += m;
   }
   const stations = stationsByNum(w);
-  let off = 0, on = 0, lengthM = 0, hsr = 0, regular = 0, tram = 0, ones = 0, twos = 0, many = 0;
+  let off = 0, hsr = 0, regular = 0, tram = 0;
   let level: Level | null | undefined;
-  let tracks: number | null | undefined;
   for (const id of p.edges) {
     const e = edges.get(id);
     if (!e) continue;
-    e.off ? off++ : on++;
-    lengthM += e.lengthM;
+    if (e.off) off++;
     const l = e.levelMin === e.levelMax ? e.levelMin : null;
     level = level === undefined || level === l ? l : null;
-    tracks = tracks === undefined || tracks === e.tracks ? e.tracks : null;
     if (canBeHsr(e)) e.hsr ? hsr++ : regular++;
     else if (e.kind && e.kind !== 4) tram++; // T-3378: a busway is never retyped
-    e.tracks === 1 ? ones++ : twos++;
-    if (e.tracks > 2) many++; // T-4024: pieces of three or more tracks
   }
-  for (const id of p.stations) (stations.get(id)?.off ? off++ : on++);
-  return { edges: p.edges.length, stations: p.stations.length, off, on, built: !!p.built, lengthM, level: level ?? null, tracks: tracks ?? null, hsr, regular, tram, ones, twos, fours, many, places, placeM };
+  for (const id of p.stations) if (stations.get(id)?.off) off++;
+  return { edges: p.edges.length, stations: p.stations.length, off, built: !!p.built, level: level ?? null, hsr, regular, tram, places, placeM };
 });
 
 /** T-1898: track that can be high-speed or regular (`TrackApi::set_edges_kind`, and T-3059's rebuild for built track): double, no crossover.
@@ -564,19 +549,6 @@ export async function kindPicked(kind: "regular" | "hsr" | "tram") {
 }
 
 const TO = { regular: "blueprintPick.toRegular", hsr: "blueprintPick.toHsr", tram: "blueprintPick.toTram" } as const;
-
-/** T-5220: how a target track count reads in blueprint/rebuild notices ("single track", "double track", "4 tracks"). */
-export const tracksToLabel = (tracks: number) =>
-  tracks === 1 ? t("blueprintPick.toSingle") : tracks === 2 ? t("blueprintPick.toDouble") : t("toolBar.moreTracks", { count: tracks });
-
-/** T-3296, T-3321, T-5220: the picked blueprint track changed to `tracks` (1..=16), one undoable edit and free
- * (`TrackApi::set_edges_tracks`). Pieces that cannot stay and are counted, with why where the track model says. */
-export async function tracksPicked(tracks: number) {
-  const p = bpPicked.peek();
-  if (p.built || !p.edges.length) return;
-  const a = await edit({ op: "edgesTracks", edges: p.edges, tracks }, true);
-  sayPicked(a, p.edges.length, tracksToLabel(tracks));
-}
 
 async function pickStations(edges: number[], slots?: number[]): Promise<{ gone: number[]; partial: number[] }> {
   if (!edges.length) return { gone: [], partial: [] };
