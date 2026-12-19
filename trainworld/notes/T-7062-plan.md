@@ -1,5 +1,10 @@
 # T-7062 plan: the old node station builder is deleted (track-simplify)
 
+**Calls made while L1-L4 were built (orchestrator 0, 12-19), for the deletion landing:**
+- At a 2-port node the piece a station lands on comes from edge-id order (stations.rs about :440) and the caller's pointer is ignored; let the pointer pick the piece, as the player's does (T-7096 review, artifacts/trainworld/claude-reviews/t7096-code.md).
+- StationJunction (T-7093) and StationFamily (T-7095) are now reached only from an old save's node station; decide whether each stays.
+- End-anchor stations count as stations through Network::station_at_end (T-7094, T-7095): no reader of "a station at this end" may check only node ports or platform_len.
+
 Written 12-19 against master f1f80f270 (T-6485 and T-6621 landed). Paths are under `trainworld/sim/src/track/` unless
 they start with `app/`, `checks/` or `bin/` (`trainworld/sim/src/bin/`). Nothing here was run.
 
