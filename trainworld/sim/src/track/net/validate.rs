@@ -554,6 +554,13 @@ impl Network {
         if !self.path_runs(path) {
             return Err(Issue::LinePath { line: l });
         }
+        if stops_closed(stops) {
+            let ok = path.iter().position(|&p| self.track_of(p).is_some())
+                .is_some_and(|i| self.stubs_use_single(path[i..].iter().chain(&path[..=i]).rev().copied()));
+            if !ok {
+                return Err(Issue::LinePath { line: l });
+            }
+        }
         if self.path_tram(path) && !tram {
             return Err(Issue::TramTrack { line: l });
         }

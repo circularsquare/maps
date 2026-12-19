@@ -804,3 +804,118 @@ fn t6889_offer_accepted_across_split_singles() {
     let back = net.back_path(l).unwrap();
     assert!(net.line_path(l).iter().chain(&back).any(|&p| path_edge(p) == between[0]));
 }
+
+fn split_singles_scene(ways: [u8; 2]) -> (TrackApi, u32, u32) {
+    use crate::track::wasm::stubturn_tests::station;
+    use crate::track::wasm::test_util::ends;
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    for (x, y) in [(40.0, 200.0), (1200.0, 3000.0)] {
+        assert_eq!(a.add_route(&ends(free(x, 0.0), free(y, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    }
+    let (left, right) = (node_near(&a, 200.0), node_near(&a, 1200.0));
+    scenes::legs(&mut a, left, right, 700.0, 12.0, ways);
+    let (w, es) = (station(&mut a, 120.0, "W"), station(&mut a, 2600.0, "E"));
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    (a, w, es)
+}
+
+fn draw_single_between(a: &mut TrackApi, from: (f64, f64), to: (f64, f64)) -> u32 {
+    use crate::track::wasm::test_util::ends;
+    let click = |(x, y)| {
+        let e = scenes::piece_near(a, x, y);
+        let n = &a.w.net;
+        let (px, py, _) = crate::track::geom::pos_at(n.edge_pieces(e), n.project(e, x, y).0);
+        [2.0, e as f64, px, py, 0.0]
+    };
+    let (near, far) = (click(from), click(to));
+    a.set_route_join(&[near[2], near[3], far[2], far[3]]);
+    assert_eq!(a.add_route(&ends(near, far), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    scenes::piece_between(a, node_near(a, near[2]), node_near(a, far[2]))
+}
+
+#[test]
+fn t7112_crossover_keeps_automatic_leg_ways() {
+    use crate::track::net::path_edge;
+    let (mut a, w, es) = split_singles_scene([0, 0]);
+    let leg_way_of = |a: &TrackApi, e: u32| -> (bool, u8) {
+        (super::super::test_util::mid_of(a, e).1 > 0.0, a.w.net.edge_way(e))
+    };
+    let before: Vec<(bool, u8)> = singles(&a).into_iter().map(|e| leg_way_of(&a, e)).collect();
+    assert!(before.iter().all(|&(_, way)| way == 1 || way == 2), "premise: automatic legs are one-way: {before:?}");
+
+    let xo = draw_single_between(&mut a, (340.0, -4.0), (550.0, 8.0));
+    for e in singles(&a) {
+        if e == xo {
+            continue;
+        }
+        let pair = leg_way_of(&a, e);
+        assert!(before.contains(&pair), "automatic leg piece {e} kept its way: {pair:?} not in {before:?}");
+    }
+
+    a.set_auto_crossovers(true);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, es), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert!(!a.line_broken(l) && net.check_line(l).is_ok(), "{:?}", net.check_line(l));
+    let back = net.back_path(l).unwrap();
+    assert!(net.line_path(l).iter().chain(&back).any(|&p| path_edge(p) == xo), "line turns over crossover {xo}");
+}
+
+#[test]
+fn t7112_two_way_legs_turn_at_the_end() {
+    use crate::track::net::path_edge;
+    use crate::track::wasm::stubturn_tests::wrong_way;
+    let (mut a, w, es) = split_singles_scene([3, 3]);
+    assert!(singles(&a).iter().all(|&e| a.w.net.edge_way(e) == 0), "premise: legs are two-way");
+
+    a.set_auto_crossovers(true);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, es), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert!(!a.line_broken(l) && net.check_line(l).is_ok(), "{:?}", net.check_line(l));
+    let back = net.back_path(l).unwrap();
+    let path: Vec<_> = net.line_path(l).iter().chain(&back).copied().collect();
+    let wrong: Vec<_> = path.iter().copied().filter(|&p| wrong_way(net, p)).collect();
+    assert!(!wrong.is_empty(), "line has a wrong-way leg into the one-way double");
+    assert!(wrong.iter().all(|&p| net.line_slots(path_edge(p), false).len() >= 2), "wrong-way legs live only on the double: {wrong:?}");
+}
+
+#[test]
+fn t7112_arrival_turn_over_a_two_way_single() {
+    use crate::track::net::path_edge;
+    use crate::track::wasm::stubturn_tests::wrong_way;
+    // Upper leg (into W's westbound arrival track) both ways; lower leg one-way eastbound, so only arrival flavour
+    // can turn at W.
+    let (mut a, w, es) = split_singles_scene([3, 1]);
+    a.auto_turnbacks = false;
+    let upper = scenes::piece_near(&a, 700.0, 12.0);
+    let lower = scenes::piece_near(&a, 700.0, -12.0);
+    assert_eq!(a.w.net.edge_way(upper), 0, "premise: upper leg is two-way");
+    assert_eq!(a.w.net.edge_way(lower), 1, "premise: lower leg is one-way eastbound");
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
+    assert_eq!(a.toggle_stop(l, es), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert!(!a.line_broken(l));
+    assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
+    let fwd = net.line_path(l);
+    let back = net.back_path(l).unwrap();
+    // Train arrives at W on the westbound platform track's own way (end of back_path), turns, then leaves W
+    // wrong-way over the double (start of fwd) straight onto the two-way upper leg.
+    let arrive_w = *back.last().unwrap();
+    let leave_w = fwd[0];
+    assert!(!wrong_way(net, arrive_w), "arrives at W on the platform track's own way; fwd={fwd:?} back={back:?} upper={upper} lower={lower}");
+    assert!(wrong_way(net, leave_w) && net.line_slots(path_edge(leave_w), false).len() >= 2, "leaves W wrong-way on the double");
+    assert_eq!(path_edge(fwd[1]), upper, "leaves W's double straight onto the two-way upper leg: {fwd:?}");
+    assert!(net.stubs_use_single(fwd.iter().copied().rev()), "stubs_use_single accepts the outbound arrival-flavour path");
+    assert!(net.stubs_use_single(back.iter().copied().rev()), "stubs_use_single accepts the return path");
+    assert!(net.stubs_use_single(back.iter().chain(fwd).copied().rev()), "stubs_use_single accepts the turn at W across back -> fwd");
+}

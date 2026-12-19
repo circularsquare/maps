@@ -411,14 +411,22 @@ pub(crate) fn pick_leg(a: &mut TrackApi, west: u32, east: u32, y: f64) {
     a.set_route_join(&[a.w.net.node_x[west as usize], offset, a.w.net.node_x[east as usize], offset]);
 }
 
-pub(crate) fn one_way_legs(a: &mut TrackApi, west: u32, east: u32, x: f64, gap: f64) {
-    // A later reversal cannot move a leg to the matching track of either double.
-    for (y, way) in [(gap, 1), (-gap, 2)] {
+pub(crate) fn legs(a: &mut TrackApi, west: u32, east: u32, x: f64, gap: f64, ways: [u8; 2]) {
+    for (y, way) in [(gap, ways[0]), (-gap, ways[1])] {
         pick_leg(a, west, east, y);
-        a.set_route_ways(&[way]);
+        if way == 0 {
+            a.set_route_ways(&[]);
+        } else {
+            a.set_route_ways(&[way]);
+        }
         assert_eq!(a.add_route(&ends(at_node(a, west), at_node(a, east)), &[x, y, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
     }
     a.set_route_ways(&[]);
+}
+
+pub(crate) fn one_way_legs(a: &mut TrackApi, west: u32, east: u32, x: f64, gap: f64) {
+    // A later reversal cannot move a leg to the matching track of either double.
+    legs(a, west, east, x, gap, [1, 2]);
 }
 
 pub(crate) fn teardrop(shape: TeardropShape) -> TeardropTail {

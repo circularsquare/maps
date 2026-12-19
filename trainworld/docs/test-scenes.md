@@ -56,6 +56,10 @@ A test's empty world comes from the same file's start helpers (`api_bare`, `api_
 
 ## Her saves
 
+Her-save tests live under `trainworld/checks/fixtures/` (tracked, left out of the open-source copy), load the save as stored without rewriting its tracks or ways, and are not `#[ignore]`d so every landing runs them.
+
+- `trainworld/checks/fixtures/t7112-berlin-day-55.save` (her 12-19 08:34, Berlin Friesenstraße -> Golßener Straße): split two-way singles with manual crossover 294 (`mend_tests.rs` `t7112_her_day55_turns_back_at_friesenstrasse`, `t7112_her_day55_turns_without_her_crossover`; T-7112).
+- `trainworld/checks/fixtures/t7112-berlin-day-56.save` (her 12-19, Berlin Friesenstraße -> Golßener Straße): crossover deleted, side tracks automatic one-way (`mend_tests.rs` `t7112_her_day56_gets_an_auto_crossover`, `t7112_her_day56_crossover_changes_no_way`; T-7112).
 - `C:\Users\anita\Downloads\trainsworld-new-york-boblovespi-day-511.save` (her 12-11 21:38, re-downloaded; copy in artifacts/trainworld/scratch/t6238/fetched/): bundled lines narrow at mid zoom where their tracks part past a gap, e.g. near Secaucus (T-6238). Line 4 and Newark Heights test five drawn joins at nodes 4914, 4924 and 4925 (T-6431, `t6431_boblovespi_joins_meet`, override the path with `T6431_SAVE`).
 - `C:\Users\anita\Downloads\trainsworld-leeds-day-26.save` (her 12-18 22:49, with diagnostics (37)): line 19, a train leaving the top platform drawn over the crossover from the bottom track, and the line not drawn on that crossover (T-7082).
 - `C:\Users\anita\Downloads\trainsworld-leeds-day-8.save` (her 12-18 ~11:55 playtest; copy in artifacts/trainworld/scratch/t7002/): line 14, a tram line broken after an island stop was added between its two stops (T-7002).

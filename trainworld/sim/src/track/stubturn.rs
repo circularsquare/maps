@@ -3,7 +3,8 @@
 //! changes and no train jumps sideways between tracks (`DECISIONS.md`: no hidden two-way flips, no teleports).
 //!
 //! **The rule.** A crossover single branches off a continuing track at each end or crosses a host bundle.
-//! W follows a track, including a one-way single, from the crossover's end X to the first station
+//! X is also where a two-way single meets one-way track; W starts at its first wrong-way leg and follows a track,
+//! including a one-way single, from X to the first station
 //! (R where the track has a platform) or track end (R a bare or tail end). Where the corridor stops at a
 //! junction or change of track count, each connected track can lead back to a platform within `THROAT_MAX_M` of X.
 //! The walk stops at a separate hand-linked single or another single that can start a stub turn on that track.
@@ -39,8 +40,8 @@ pub struct StubTurns {
     /// Each wrong-way stub leg's piece-chainage window `[a, b]` farther than `THROAT_MAX_M` from R, where the train is
     /// capped to `WRONG_WAY_V` (R73), sorted by entry. Shunt legs get none.
     slow: Vec<(PathEntry, [f64; 2])>,
-    /// Each stub turn's move between W and its crossover (out of W, or into it for the far flavour) and its W, sorted.
-    /// Keyed there, not at R: walks from two crossovers can share R's turn and differ in length.
+    /// Each stub turn's move onto or off W's first wrong-way leg (out of W, or into it for the far flavour) and its W,
+    /// sorted. Keyed there, not at R: walks from two seeds can share R's turn and differ in length.
     wrong: Vec<((PathEntry, PathEntry), StubW)>,
     /// Each far-flavour stub turn's wrong-way arrival at a node: `(node R, arrival side, track)`, sorted.
     arrivals: Vec<(u32, u8, TrackId)>,
@@ -121,9 +122,19 @@ impl Network {
         let single = slots.next()?;
         let mut st = StubTurns::default();
         let xo = self.stub_crossover(s, single);
+        let two_way = self.slot_way(s, single) == (WAY_AB | WAY_BA);
         for w in 0..2 {
-            for (c, slot) in self.stub_links(s, w, single, xo) {
-                self.stub_at(s, w, single, c, slot, &mut st);
+            let links = self.stub_links(s, w, single, xo);
+            if !links.is_empty() {
+                for (c, slot) in links {
+                    self.stub_at(s, w, single, c, slot, &mut st);
+                }
+            } else if !xo && two_way && self.platform_len(self.end_node(s, w)) == 0 {
+                for (c, slot) in self.linked_ends(s << 1 | w, single) {
+                    if matches!(self.slot_way(c >> 1, slot), WAY_AB | WAY_BA) {
+                        self.stub_walks_at(s, w, single, c, slot, &mut st);
+                    }
+                }
             }
         }
         (st != StubTurns::default()).then_some(st)
@@ -194,22 +205,25 @@ impl Network {
         count >= 2 || (count == 1 && self.edge_way(e) != 0)
     }
 
-    /// The stub turns through single `s`'s end `w` (X), onto track end `c`'s track `slot` linked to it there.
-    fn stub_at(&self, s: u32, w: u32, single: usize, c: u32, slot: usize, st: &mut StubTurns) {
+    fn stub_entry(&self, s: u32, w: u32, single: usize, c: u32, slot: usize) -> Option<(PathEntry, PathEntry, PathEntry, usize)> {
         let e = c >> 1;
         let count = self.line_slots(e, false).len();
         if !self.stub_track(e, count) {
-            return;
+            return None;
         }
         let rec_key = self.edge_recs[e as usize].recs()[slot].key;
         let p0 = self.leaving_port(self.end_node(s, w), c, rec_key);
-        if self.key_track(p0).is_none() {
-            return;
-        }
-        let runs = |p: PathEntry| self.track_of(p).is_some();
+        self.key_track(p0)?;
         let key = self.edge_recs[s as usize].recs()[single].key;
         let part = self.enter_part(s, w);
         let (out, inn) = (with_part(entry(s, key, w), part), with_part(entry(s, key, 1 - w), part));
+        Some((p0, inn, out, count))
+    }
+
+    /// The stub turns through single `s`'s end `w` (X), onto track end `c`'s track `slot` linked to it there.
+    fn stub_at(&self, s: u32, w: u32, single: usize, c: u32, slot: usize, st: &mut StubTurns) {
+        let Some((p0, inn, out, count)) = self.stub_entry(s, w, single, c, slot) else { return };
+        let runs = |p: PathEntry| self.track_of(p).is_some();
         // T-5348: first-leg wrong-way move for a shunt past this switch, even when `stub_walk` stops at a branch or
         // another crossover. Facing (`shunt_in`) and trailing (`shunt_out`) stay apart so a shunt's way back never
         // exits onto a facing wrong-way leg (e.g. at a Y junction).
@@ -244,8 +258,18 @@ impl Network {
         }
     }
 
+    fn stub_walks_at(&self, s: u32, w: u32, single: usize, c: u32, slot: usize, st: &mut StubTurns) {
+        let Some((p0, inn, out, _)) = self.stub_entry(s, w, single, c, slot) else { return };
+        for walk in self.stub_walk(p0) {
+            self.stub_for_walk(&walk, inn, out, st);
+        }
+    }
+
     fn stub_for_walk(&self, walk: &[PathEntry], inn: PathEntry, out: PathEntry, st: &mut StubTurns) {
         let runs = |p: PathEntry| self.track_of(p).is_some();
+        let Some(first) = walk.iter().position(|&p| !runs(p) || !runs(flip(p))) else { return };
+        let (inn, out) = if first > 0 { (walk[first - 1], flip(walk[first - 1])) } else { (inn, out) };
+        let walk = &walk[first..];
         let Some(tracks) = walk.iter().map(|&p| self.key_track(p)).collect::<Option<Vec<_>>>() else { return };
         let last = *walk.last().expect("a walk holds its first leg");
         let last_t = *tracks.last().expect("a walk holds its first leg");
@@ -396,13 +420,18 @@ impl Network {
             let runs = self.track_of(p).is_some();
             let single = runs && slots.len() == 1 && slots.any(|s| self.edge_recs[e as usize].recs()[s].key == path_key(p));
             if let Some((q, next_single)) = next {
-                if single {
-                    if matches!(walk, Walk::NeedsSingle) && self.stub_w(p, q).is_none() && !self.stub_shunt_in_ok(p, q) {
+                if self.stub_w(p, q).is_some() {
+                    if !runs && matches!(walk, Walk::NeedsSingle) {
+                        return false;
+                    }
+                    walk = if runs { Walk::Normal } else { Walk::HasSingle };
+                } else if single {
+                    if matches!(walk, Walk::NeedsSingle) && !self.stub_shunt_in_ok(p, q) {
                         return false;
                     }
                     walk = Walk::Normal;
                 } else if next_single {
-                    walk = if self.stub_w(p, q).is_some() || self.stub_shunt_out_ok(p, q) { Walk::HasSingle } else { Walk::Normal };
+                    walk = if self.stub_shunt_out_ok(p, q) { Walk::HasSingle } else { Walk::Normal };
                 } else if !matches!(walk, Walk::Normal) && self.turns_back(p, q) {
                     if matches!(walk, Walk::NeedsSingle) {
                         return false;
@@ -479,7 +508,7 @@ impl Network {
         })
     }
 
-    /// The W of the stub turn whose move between W and its crossover runs from `p` into `q`.
+    /// The W of the stub turn whose move onto or off W's first wrong-way leg runs from `p` into `q`.
     pub fn stub_w(&self, p: PathEntry, q: PathEntry) -> Option<StubW> {
         let w = &self.stubs.wrong;
         w.binary_search_by_key(&(p, q), |x| x.0).ok().map(|i| w[i].1)

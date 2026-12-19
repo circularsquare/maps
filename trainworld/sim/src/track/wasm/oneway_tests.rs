@@ -242,3 +242,86 @@ fn t6135_fallback_is_one_way_along_the_run() {
     let along: Vec<u8> = trace.iter().zip(&ways).map(|(t, &w)| if t.2 { w } else { WAY_AB + WAY_BA - w }).collect();
     assert!(along.iter().all(|&w| w == along[0] && (w == WAY_AB || w == WAY_BA)), "ways along the run: {along:?}");
 }
+
+#[test]
+fn t7112_passing_loop_keeps_its_ways() {
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near, scenes};
+    let mut a = api();
+    for (x0, x1) in [(0.0, 500.0), (2500.0, 3000.0)] {
+        assert_eq!(a.add_route(&ends(free(x0, 0.0), free(x1, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    }
+    let (w, e) = (node_near(&a, 500.0, 0.0), node_near(&a, 2500.0, 0.0));
+    // Single line joined to the eastbound (south) track of both doubles, with a 1-piece passing loop in the middle.
+    a.set_route_join(&[500.0, -2.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, w), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    a.set_route_join(&[f64::NAN, f64::NAN, 2500.0, -2.0]);
+    assert_eq!(a.add_route(&ends(free(2000.0, 0.0), at_node(&a, e)), &[], 1, false), 0, "{}", a.issue_text());
+    let (n0, n1) = (node_near(&a, 1000.0, 0.0), node_near(&a, 2000.0, 0.0));
+    assert_eq!(a.add_route(&ends(at_node(&a, n0), at_node(&a, n1)), &[1500.0, 20.0, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends(at_node(&a, n0), at_node(&a, n1)), &[1500.0, -20.0, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
+    let top = scenes::piece_near(&a, 1500.0, 20.0);
+    let bot = scenes::piece_near(&a, 1500.0, -20.0);
+    assert_ne!(top, bot);
+    let net = &a.w.net;
+    assert!(!net.crossover_across(top), "passing loop leg {top} is not crossover_across");
+    assert!(!net.crossover_across(bot), "passing loop leg {bot} is not crossover_across");
+    assert_eq!(net.edge_way(top), 1, "top loop leg stays one-way eastbound");
+    assert_eq!(net.edge_way(bot), 1, "bottom loop leg stays one-way eastbound");
+}
+
+#[test]
+fn t7112_bypass_keeps_its_ways() {
+    use crate::track::wasm::stations::TEMPLATE_SINGLE;
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near, scenes};
+    let mut a = api();
+    for (x0, x1) in [(0.0, 500.0), (2500.0, 3000.0)] {
+        assert_eq!(a.add_route(&ends(free(x0, 0.0), free(x1, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    }
+    let (w, e) = (node_near(&a, 500.0, 0.0), node_near(&a, 2500.0, 0.0));
+    a.set_route_join(&[500.0, -2.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, w), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    a.set_route_join(&[f64::NAN, f64::NAN, 2500.0, -2.0]);
+    assert_eq!(a.add_route(&ends(free(2000.0, 0.0), at_node(&a, e)), &[], 1, false), 0, "{}", a.issue_text());
+    let (n0, n1) = (node_near(&a, 1000.0, 0.0), node_near(&a, 2000.0, 0.0));
+    // Platform leg runs straight through a station node; bypass arcs beside it.
+    assert_eq!(a.add_route(&ends(at_node(&a, n0), free(1500.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let mid = node_near(&a, 1500.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, mid), at_node(&a, n1)), &[], 1, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_station_as(1, mid, 1500.0, 0.0, 120, "Side".into(), TEMPLATE_SINGLE, 0, 1500.0, -10.0), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends(at_node(&a, n0), at_node(&a, n1)), &[1500.0, 40.0, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
+    let bypass = scenes::piece_near(&a, 1500.0, 40.0);
+    let plat_w = scenes::piece_near(&a, 1250.0, 0.0);
+    let plat_e = scenes::piece_near(&a, 1750.0, 0.0);
+    let net = &a.w.net;
+    assert!(!net.crossover_across(bypass), "bypass {bypass} beside side platform is not crossover_across");
+    assert_eq!(net.edge_way(bypass), 1, "bypass stays one-way eastbound");
+    assert_eq!(net.edge_way(plat_w), 1, "platform west leg stays one-way eastbound");
+    assert_eq!(net.edge_way(plat_e), 1, "platform east leg stays one-way eastbound");
+}
+
+#[test]
+fn t7112_ways_after_an_edit_match_a_reload() {
+    use crate::track::wasm::stubturn_tests::all_ways;
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near};
+    let mut a = api();
+    for (x0, x1) in [(0.0, 500.0), (2500.0, 3000.0)] {
+        assert_eq!(a.add_route(&ends(free(x0, 0.0), free(x1, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    }
+    let (w, e) = (node_near(&a, 500.0, 0.0), node_near(&a, 2500.0, 0.0));
+    a.set_route_join(&[500.0, -2.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, w), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    a.set_route_join(&[f64::NAN, f64::NAN, 2500.0, -2.0]);
+    assert_eq!(a.add_route(&ends(free(2000.0, 0.0), at_node(&a, e)), &[], 1, false), 0, "{}", a.issue_text());
+    let (n0, n1) = (node_near(&a, 1000.0, 0.0), node_near(&a, 2000.0, 0.0));
+    // Upper leg: one piece; lower leg: two pieces meeting at `mid`.
+    assert_eq!(a.add_route(&ends(at_node(&a, n0), at_node(&a, n1)), &[1500.0, 20.0, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends(at_node(&a, n0), free(1500.0, -20.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let mid = node_near(&a, 1500.0, -20.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, mid), at_node(&a, n1)), &[], 1, false), 0, "{}", a.issue_text());
+    // Adding a siding at `mid` turns the upper leg from a passing-loop leg into a `crossover_across` piece.
+    assert_eq!(a.add_route(&ends(at_node(&a, mid), free(1800.0, -120.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let raw = a.save();
+    let mut b = api();
+    assert!(b.load(&raw));
+    assert_eq!(all_ways(&a), all_ways(&b), "derived ways after edit match a fresh reload");
+}

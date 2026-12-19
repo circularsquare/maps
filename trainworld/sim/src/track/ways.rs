@@ -148,12 +148,15 @@ impl Network {
             e
         }
         for i in 0..self.node_count() as u32 {
-            let p = &self.node_ports[i as usize];
-            if !self.node_ok(i) || self.port_count(i) != 2 {
-                continue;
-            }
-            let (a, b) = (p.end[0] >> 1, p.end[1] >> 1);
-            if a != b && single(a) && single(b) {
+            let pair = if self.node_ok(i) && self.port_count(i) == 2 {
+                let p = &self.node_ports[i as usize];
+                Some((p.end[0], p.end[1]))
+            } else {
+                self.crossover_through(i)
+            };
+            let Some((ea, eb)) = pair else { continue };
+            let (a, b) = (ea >> 1, eb >> 1);
+            if a != b && single(a) && single(b) && !self.crossover_across(a) && !self.crossover_across(b) {
                 let (ra, rb) = (root(&mut parent, a), root(&mut parent, b));
                 parent[ra as usize] = rb;
             }
@@ -264,7 +267,7 @@ impl Network {
     /// T-3957: the track in slot `slot` of piece `e` (TWT7's order, from the left looking a to b) traced along its
     /// continues out to the nearest branch points both ways: through nodes where just two pieces with as many tracks
     /// meet (a station between them too), never into a crossover. As (piece, slot, walked a to b), from one end to
-    /// the other, `e` walked a to b; on single track it is `run_through`'s run. Empty for a dead piece or a crossover.
+    /// the other, `e` walked a to b; on single track it is `run_through`'s run cut at crossovers. Empty for a dead piece or a crossover.
     pub fn track_trace(&self, e: u32, slot: u8) -> Vec<(u32, u8, bool)> {
         let ok = |p: u32| self.edge_ok(p) && self.edge_tracks[p as usize] == self.edge_tracks[e as usize];
         // (a slot past its tracks: a pick the app held from before an edit took a track away)
@@ -346,20 +349,107 @@ impl Network {
         }
     }
 
-    /// The run of single track through `e`: pieces (`in_run`) through nodes where just two of them
-    /// meet, as (piece, walked a to b) from one end to the other;
-    /// whether it closes on itself.
+    /// Whether single piece `s` is a crossover linking two separate tracks, not one leg of a passing loop or bypass.
+    pub(crate) fn crossover_across(&self, s: u32) -> bool {
+        if !self.in_run(s) || !self.stub_crossover(s, 0) {
+            return false;
+        }
+        let (n0, n1) = (self.end_node(s, 0), self.end_node(s, 1));
+        if n0 == n1 {
+            return false;
+        }
+        let p = &self.ports_at(n0);
+        let Some(i) = p.find(s, 0) else { return false };
+        for k in 0..p.n as usize {
+            if k == i || p.side[k] != p.side[i] {
+                continue;
+            }
+            let c = p.end[k];
+            let mut cur = c >> 1;
+            if !self.in_run(cur) {
+                continue;
+            }
+            let mut at_b = c & 1 == 0;
+            loop {
+                let n = self.end_node(cur, at_b as u32);
+                if n == n1 {
+                    return false;
+                }
+                if self.port_count(n) != 2 {
+                    break;
+                }
+                let np = &self.node_ports[n as usize];
+                let here = cur << 1 | at_b as u32;
+                let Some(&o) = np.ends().iter().find(|&&x| x != here) else { break };
+                if !self.in_run(o >> 1) {
+                    break;
+                }
+                cur = o >> 1;
+                at_b = o & 1 == 0;
+            }
+        }
+        true
+    }
+
+    /// At a 3-end node with exactly one `crossover_across` single and the other two ends on opposite sides, those two ends.
+    fn crossover_through(&self, n: u32) -> Option<(u32, u32)> {
+        if !self.node_ok(n) || self.port_count(n) != 3 {
+            return None;
+        }
+        let p = &self.node_ports[n as usize];
+        let mut xo = None;
+        for k in 0..3 {
+            if self.crossover_across(p.end[k] >> 1) {
+                if xo.is_some() {
+                    return None;
+                }
+                xo = Some(k);
+            }
+        }
+        let xo = xo?;
+        let (a, b) = match xo {
+            0 => (1, 2),
+            1 => (0, 2),
+            _ => (0, 1),
+        };
+        (p.side[a] != p.side[b]).then_some((p.end[a], p.end[b]))
+    }
+
+    /// At a 3-end node where one end is a `crossover_across` single other than `here` and the other two lie across from
+    /// each other, the end `here` carries on to.
+    fn past_crossover(&self, n: u32, here: u32) -> Option<u32> {
+        let (a, b) = self.crossover_through(n)?;
+        if a == here {
+            Some(b)
+        } else if b == here {
+            Some(a)
+        } else {
+            None
+        }
+    }
+
+    /// The run of single track through `e`: pieces (`in_run`) through 2-end nodes or past a single crossover
+    /// (`past_crossover`), as (piece, walked a to b) from one end to the other; whether it closes on itself.
+    /// A `crossover_across` piece is a run of one.
     fn run_through(&self, e: u32) -> (Vec<(u32, bool)>, bool) {
+        if self.crossover_across(e) {
+            return (vec![(e, true)], false);
+        }
         let (mut ahead, mut behind) = (vec![(e, true)], vec![]);
         let mut closed = false;
         for back in [false, true] {
             let (mut cur, mut at_b) = (e, !back);
             loop {
-                let n = self.end_node(cur, at_b as u32) as usize;
-                let p = &self.node_ports[n];
+                let n = self.end_node(cur, at_b as u32);
+                let p = &self.node_ports[n as usize];
                 let here = cur << 1 | at_b as u32;
-                let Some(&o) = p.ends().iter().find(|&&c| c != here).filter(|_| self.port_count(n as u32) == 2) else { break };
-                if !self.in_run(o >> 1) {
+                let next = if self.port_count(n) == 2 {
+                    p.ends().iter().copied().find(|&c| c != here)
+                } else {
+                    self.past_crossover(n, here)
+                };
+                let Some(o) = next else { break };
+                if !self.in_run(o >> 1) || self.crossover_across(o >> 1) {
                     break;
                 }
                 if o >> 1 == e {
@@ -383,8 +473,9 @@ impl Network {
     /// Each run of single track with a piece in `edges` or an end at `nodes` takes its way again:
     /// one way where every join at its ends sends trains that way (at least one) and nothing says
     /// both; both ways where it meets other track that runs both ways (a taper, a junction with no
-    /// join, a crossover), ends at a station, or its joins disagree (T-3386: a station inside the run, or
-    /// at a join, leaves its way). A bare end says nothing, unless a station is on the run (T-3647: a
+    /// join), ends at a station, or its joins disagree (T-3386: a station inside the run, or
+    /// at a join, leaves its way; a crossover is a run of one and does not end the run it joins).
+    /// A bare end says nothing, unless a station is on the run (T-3647: a
     /// terminus branch). Returns the pieces whose way changed.
     pub(super) fn derive_ways(&mut self, edges: &[u32], nodes: &[u32]) -> Vec<u32> {
         self.derive_ways_ignoring(edges, nodes, &std::collections::HashSet::new())
@@ -410,27 +501,55 @@ impl Network {
         seeds.dedup();
         let mut seen = std::collections::HashSet::new();
         let mut changed = vec![];
-        for e in seeds {
-            if seen.contains(&e) {
-                continue;
-            }
-            let runs = self.run_group(e);
-            let ways = self.group_ways(&runs, ignore).unwrap_or_else(|| runs.iter().map(|(run, closed)| self.run_way(run, *closed, ignore)).collect());
-            for ((run, _), way) in runs.iter().zip(ways) {
-                for &(p, f) in run {
-                    seen.insert(p);
-                    let infer = match (way, f) {
-                        (1, true) | (-1, false) => 1,
-                        (1, false) | (-1, true) => 2,
-                        _ => 0,
-                    };
-                    let was = self.edge_way(p);
-                    self.edge_infer[p as usize] = infer;
-                    if self.edge_way(p) != was {
-                        changed.push(p);
+        let mut extra = vec![];
+        let mut derive = |this: &mut Self, list: Vec<u32>, mut extra: Option<&mut Vec<u32>>| {
+            for e in list {
+                if seen.contains(&e) {
+                    continue;
+                }
+                let runs = this.run_group(e);
+                let ways = this.group_ways(&runs, ignore).unwrap_or_else(|| runs.iter().map(|(run, closed)| this.run_way(run, *closed, ignore)).collect());
+                for ((run, _), way) in runs.iter().zip(ways) {
+                    for &(p, f) in run {
+                        seen.insert(p);
+                        let infer = match (way, f) {
+                            (1, true) | (-1, false) => 1,
+                            (1, false) | (-1, true) => 2,
+                            _ => 0,
+                        };
+                        let was = this.edge_way(p);
+                        this.edge_infer[p as usize] = infer;
+                        if this.edge_way(p) != was {
+                            changed.push(p);
+                        }
+                        if let Some(ex) = extra.as_deref_mut() {
+                            for end in 0..2 {
+                                let n = this.end_node(p, end);
+                                if this.node_ok(n) && this.port_count(n) >= 3 {
+                                    for &c in this.node_ports[n as usize].ends() {
+                                        let xo = c >> 1;
+                                        if this.in_run(xo) && this.stub_crossover(xo, 0) {
+                                            ex.push(xo);
+                                            for xend in 0..2 {
+                                                let xn = this.end_node(xo, xend);
+                                                if this.node_ok(xn) {
+                                                    ex.extend(this.node_ports[xn as usize].ends().iter().map(|&o| o >> 1).filter(|&o| this.in_run(o)));
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
+        };
+        derive(self, seeds, Some(&mut extra));
+        if !extra.is_empty() {
+            extra.sort_unstable();
+            extra.dedup();
+            derive(self, extra, None);
         }
         changed.sort_unstable();
         changed
@@ -512,7 +631,7 @@ impl Network {
     /// leg of a split pair splitting again (a bypass beside a side platform).
     fn single_junction(&self, n: u32) -> bool {
         let p = &self.ports_at(n);
-        self.node_ok(n) && p.n >= 3 && p.ends().iter().all(|&c| self.in_run(c >> 1))
+        self.node_ok(n) && p.n >= 3 && self.crossover_through(n).is_none() && p.ends().iter().all(|&c| self.in_run(c >> 1))
     }
 
     /// The runs through `e`'s run and every run meeting it at a `single_junction`, transitively,
