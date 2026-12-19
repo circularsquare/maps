@@ -25,7 +25,9 @@ Read the file in `docs/orchestrator/` named here at its moment, each session:
 The one place for knobs that flip; never copy them into DECISIONS.md or handoff.md.
 
 - **Agent count:** `TARGET_AGENTS`, `MAX_AGENTS` and `UPNEXT_MIN` in `tools/tasks.py`. Below the target the board watch's idle
-  line asks for another agent. Work outside track runs freely in parallel up to the max.
+  line asks for another agent. Work outside track runs freely in parallel up to the max: keep the board full whenever
+  planned work is ready, and keep plans ahead of free slots (her 12-19: "lets try to keep a good number of tasks going in
+  parallel. especially sine we're no longer juts working on track tasks").
 - **Which model does what:**
   - Code, trivial edits included: all of `sim/`, track included, goes to Neon (`gemini_agent.py`) (her 12-17: "lets swap over some
     more tasks to neon"); app, UI and tooling, and a task that changes both `sim/` and app code, go to Astra (`codex_agent.py`, same
