@@ -51,7 +51,7 @@ import { pinSelf } from './cores.mjs';
 import { MARK } from './lib/progress.mjs';
 import { LANDING, parseApproval, preparePins, saveLoadReason } from './held-saves.mjs';
 import { startCloseChecks, joinCloseChecks } from './lib/close-checks.mjs';
-import { changedFiles } from './line-limit.mjs';
+import { changedFiles, ignoredByMaster, withMasterExcludes } from './line-limit.mjs';
 import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
 import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
@@ -822,14 +822,19 @@ function inProgress(dir, action = 'land') {
 // squashes the branch to its net diff against the merge base, which is the work without what the merge brought in.
 const mergesOnBranch = (dir) => Number(git(dir, 'rev-list', '--merges', '--count', `${git(dir, 'merge-base', 'master', 'HEAD')}..HEAD`));
 
+const ignoredError = (bad) => `refused: would commit ${bad.length} master-ignored file(s) (e.g. ${bad.slice(0, 5).join(', ')}): untrack them before landing`;
+
 // What a landing would take, or why it would refuse; changes nothing (the dry runs call it as is, landTree after restoreGameJson).
-function preflight(dir, skip = []) {
+export function preflight(dir, skip = []) {
   const p = inProgress(dir);
   if (p) return { error: p };
   const drop = new Set([...copiedUnedited(dir), ...skip]);
   const { tw, other } = changes(dir);
   if (other.length) return { error: `changes outside trainworld/, land them by hand:\n  ${other.join('\n  ')}` };
   const own = tw.filter((f) => !drop.has(f));
+  const added = gitRaw(dir, 'diff', '--name-only', '-z', '--diff-filter=A', git(dir, 'merge-base', 'master', 'HEAD')).split('\0').filter((f) => f && f.startsWith('trainworld/') && !drop.has(f));
+  const ignored = ignoredByMaster(dir, added);
+  if (ignored.length) return { error: ignoredError(ignored) };
   const gameEdits = own.filter((f) => worldGameFiles().has(f));
   if (gameEdits.length) {
     return {
@@ -897,9 +902,9 @@ function refreshWasm(dir, onto = 'master', simOwed = false) {
 }
 
 // Commits dirty work under trainworld/ as WIP and flattens any merge commits on the branch so git rebase keeps all work.
-function commitWipAndFlattenMerges(dir) {
-  // The links are untracked junctions; `add trainworld` must not see them as content.
-  gitLoud(dir, 'add', '--all', '--', 'trainworld');
+export function commitWipAndFlattenMerges(dir, into = 'master') {
+  // The links are untracked junctions; `add trainworld` must not see them as content, nor build output ignored on master.
+  withMasterExcludes(dir, (ex) => gitLoud(dir, ...ex, 'add', '--all', '--', 'trainworld'), into);
   let committed = false;
   if (git(dir, 'diff', '--cached', '--name-only')) {
     gitLoud(dir, 'commit', '-q', '-m', 'agent-tree: work in progress');
@@ -943,11 +948,11 @@ function rebaseTree(dir, { dry = false } = {}) {
   if (dry) {
     const unedited = copiedUnedited(dir);
     const drop = new Set(unedited);
-    const dirtyTw = [...new Set([
+    const dirtyTw = withMasterExcludes(dir, (ex) => [...new Set([
       ...git(dir, 'diff', '--name-only', 'HEAD', '--', 'trainworld').split('\n'),
       ...git(dir, 'diff', '--cached', '--name-only', '--', 'trainworld').split('\n'),
-      ...git(dir, 'ls-files', '--others', '--exclude-standard', '--', 'trainworld').split('\n'),
-    ].filter((f) => f && !drop.has(f)))];
+      ...git(dir, ...ex, 'ls-files', '--others', '--exclude-standard', '--', 'trainworld').split('\n'),
+    ].filter((f) => f && !drop.has(f)))]);
     const parts = [];
     if (unedited.length) parts.push(`restore ${unedited.length} unedited game json copy/copies`);
     if (dirtyTw.length) parts.push(`commit ${dirtyTw.length} dirty trainworld file(s) as "agent-tree: work in progress"`);
@@ -1104,6 +1109,9 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
     gitLoud(dir, 'reset', '-q', '--soft', base);
     if (wiki.changed.length) gitLoud(dir, 'add', '--all', '--', 'trainworld/wiki/read');
     if (!git(dir, 'diff', '--cached', '--name-only')) fail('nothing to commit after rebuilding wiki/read/ (the tree only had stale wiki/read/ changes)');
+    const stagedAdded = gitRaw(dir, 'diff', '--cached', '--name-only', '-z', '--diff-filter=A').split('\0').filter(Boolean);
+    const ignored = ignoredByMaster(dir, stagedAdded, base);
+    if (ignored.length) { gitLoud(dir, 'reset', '-q', base); fail(ignoredError(ignored)); }
     // one trailer paragraph, so GitHub credits a contributor (--coauthor) beside the agent
     const trailers = [...coauthors.map((c) => `Co-Authored-By: ${c}`), 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'];
     gitLoud(dir, 'commit', '-q', '-m', message, '-m', trailers.join('\n'));

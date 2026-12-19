@@ -3,8 +3,9 @@
 // gates.mjs runs it, for a landing's quick checks (finish/land; --skip-checks skips it) and for a worker before its report.
 // Run: node trainworld/checks/line-limit.mjs [<ref>]   this tree's changes against its merge base with <ref> (default master)
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,11 +34,59 @@ export function lineLimitMessage(bad) {
     + `or ${LIMIT} lines (--skip-checks lands anyway, for a check already failing on master).`;
 }
 
+// Scope a .gitignore at `prefix` ('' for repo root, 'trainworld', ...) to repo-root core.excludesFile rules.
+function scopeIgnoreLines(text, prefix) {
+  if (!prefix) return text;
+  const out = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/(?<!\\)[ \t]+$/, '');
+    if (!line || line.startsWith('#')) continue;
+    const neg = line.startsWith('!');
+    const pat = neg ? line.slice(1) : line;
+    if (!pat) continue;
+    const body = pat.endsWith('/') ? pat.slice(0, -1) : pat;
+    out.push(`${neg ? '!' : ''}/${prefix}/${body.includes('/') ? pat.replace(/^\//, '') : `**/${pat}`}`);
+  }
+  return out.join('\n');
+}
+
+// Run `fn(excludeArgs)` with `-c core.excludesFile=<tmp>` built from `into`'s .gitignore files (root + trainworld/**),
+// so an older worktree's stale .gitignore never exposes build output (e.g. sim/target-demand/) as untracked work.
+export function withMasterExcludes(dir, fn, into = 'master') {
+  const git = (...a) => spawnSync('git', ['-C', dir, ...a], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true });
+  const list = git('ls-tree', '-r', '--name-only', into, '--', '.gitignore', 'trainworld');
+  const files = list.status === 0 ? list.stdout.split('\n')
+    .filter((p) => p === '.gitignore' || p.endsWith('/.gitignore'))
+    .sort((a, b) => (a.match(/\//g)?.length ?? 0) - (b.match(/\//g)?.length ?? 0)) : [];
+  if (!files.length) return fn([]);
+  const chunks = [];
+  for (const rel of files) {
+    const r = git('show', `${into}:${rel}`);
+    if (r.status === 0 && r.stdout) chunks.push(scopeIgnoreLines(r.stdout, rel === '.gitignore' ? '' : rel.slice(0, -'/.gitignore'.length)));
+  }
+  const tmp = path.join(os.tmpdir(), `tw-excludes-${process.pid}-${Math.random().toString(36).slice(2)}.txt`);
+  fs.writeFileSync(tmp, chunks.join('\n') + '\n');
+  try { return fn(['-c', `core.excludesFile=${tmp.replace(/\\/g, '/')}`]); }
+  finally { fs.rmSync(tmp, { force: true }); }
+}
+
+// Among `paths`, the ones ignored by `into`'s .gitignore rules (--no-index so already-staged/tracked paths count).
+export function ignoredByMaster(dir, paths, into = 'master') {
+  if (!paths.length) return [];
+  return withMasterExcludes(dir, (ex) => {
+    const r = spawnSync('git', ['-C', dir, ...ex, 'check-ignore', '--no-index', '--stdin', '-z'],
+      { input: paths.join('\0') + '\0', encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true });
+    if (r.status === 1) return [];
+    if (r.status !== 0) throw new Error(`git check-ignore failed (exit ${r.status}): ${(r.stderr || '').trim()}`);
+    return r.stdout.split('\0').filter(Boolean);
+  }, into);
+}
+
 // What the tree changes against its merge base with `into`: committed, uncommitted and untracked.
 export function changedFiles(dir, into = 'master') {
   const git = (...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true }).split('\n').filter(Boolean);
   const base = git('merge-base', into, 'HEAD')[0];
-  return [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])];
+  return withMasterExcludes(dir, (ex) => [...new Set([...git('diff', '--name-only', base), ...git(...ex, 'ls-files', '--others', '--exclude-standard')])], into);
 }
 
 // Counts in the tree as it stands (working copy) against the merge base with `into`. A renamed or moved file (git mv) is
