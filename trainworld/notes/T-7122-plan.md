@@ -39,8 +39,17 @@ the code I could read.
 
 ## Simplest model and invariant (landing 1)
 - **Invariant:** Construct waits for the ground under the blueprint for as long as that ground keeps landing, and is
-  refused only once nothing has landed for `GROUND_WAIT_MS` (20 s, the same figure, now counted from the last
-  landing, not from the press). A tile that never answers is still refused at 20 s, as T-3196 wants.
+  refused only once the blueprint's own missing ground has not changed for `GROUND_WAIT_MS` (20 s, the same figure,
+  now counted from the last change, not from the press). A tile that never answers is still refused at 20 s, as
+  T-3196 wants, whatever else (the view, the loaded track) is loading meanwhile.
+- **The model is a count read from the blueprint, not a counter kept:** each round reads how much of the
+  blueprint's own ground is still missing, from the same sets `blueprintGroundMissing` already reads. No module
+  state, no bumps at install sites, and ground landing elsewhere can't reset the clock. (Revised 12-19 after the
+  Opus review of the first build, artifacts/trainworld/claude-reviews/t7122-review.md section 1: a global install
+  counter also moved for view masks and blocks, `viewMasks` outside the queue, and `retryGround`, so one stalled
+  blueprint tile plus a pan held Construct until that tile's own 45 s / 10 min fetch limit. The review holds against
+  the code: `clock.worker.ts` handles `view` outside the queue and calls `viewMasks`, which runs `ensureMasks` and
+  `ensureBlocks`.)
 - **This is already the written rule:** docs/track-and-service.md says Construct "is refused ... while one cannot be
   fetched" and "while one of them could not be had"; only the code caps the whole wait. So no rule changes.
 - **Why nothing simpler works:**
@@ -55,31 +64,44 @@ the code I could read.
 
 ## Changes (landing 1)
 - **workers/clockGround.ts**
-  - `groundForBlueprint`: work out `blueprintGroundNeed` once; start `fetchBlueprintGround(need)` with its rejection
-    swallowed (today a rejected mask fetch would reject the `within` race and throw out of the edit). Then wait in
-    rounds: done when the fetch has settled or `blueprintGroundMissing(need)` is null; refused when the landed count
-    (below) has not moved for `GROUND_WAIT_MS`. Return `blueprintGroundMissing(need)` as today. Each round races the
-    fetch settling against a short re-check (about 1 s), so the usual case, ground already in, returns at once
-    instead of sleeping a round. Nothing per round but reading a counter.
-  - A module counter `groundLanded`, bumped where a piece goes into the model: `ensureMasks` (`masksIn.add`),
-    `ensureBlocks` (`blocksIn.add`), the world water and terrain index installs, and road tiles: inside the add
-    function `clockGround.ts` already hands `roadFeed`'s constructor (it wraps `a.add_road_tile`, and `RoadFeed.load`
-    calls it right after `inModel.add`), so roadFeed.ts is not edited. Monotonic, so `trimBlocks` dropping a block is
-    not read as a stall.
-  - `GROUND_WAIT_MS` doc: "Construct is refused once nothing under the blueprint has landed for this long".
+  - `blueprintGroundMissing` and one count beside it, one owner: a private `blueprintGroundLeft(need)` giving the
+    number still missing: `roadFeed.missing(need.roads)`, the zones of `need` not in `masksIn`, the blocks of
+    `terrain_blocks_under(true)` not in `blocksIn`, plus 1 for each of `worldWaterIn` and `terrainIndexIn` not set.
+    `blueprintGroundMissing` keeps its kinds and order (the issue name); 0 left means it returns null.
+  - `groundForBlueprint`: work out `blueprintGroundNeed` once; return null at once if nothing is left. Start
+    `fetchBlueprintGround(need)` and **do not swallow its rejection**: every fetch failure is already caught inside
+    `ensureMasks`, `terrainIndexIntoModel`, `ensureBlocks`, `worldWaterIntoModel` and `RoadFeed.load`, so a rejection
+    here is a track model crash during an install, and it must still throw out of the edit so `recover` undoes it,
+    as it does on master. Attach a `.catch` only on a side branch used for the "settled" flag, so a rejection after
+    the loop has already ended is not left unhandled, while the awaited promise still rejects. Then wait in rounds:
+    each races the fetch against a short re-check (about 1 s); after each, read `blueprintGroundLeft(need)`; done at
+    0 or when the fetch settled; when the count differs from the last round's (down, or up when the terrain index
+    lands and names more blocks), reset the 20 s idle clock; refused when it hasn't changed for `GROUND_WAIT_MS`.
+    Return `blueprintGroundMissing(need)` as today.
+  - The worker's first build's `groundLanded` counter and its five bumps go (see Deletes).
+  - `GROUND_WAIT_MS` doc: "Construct is refused once the ground still missing under the blueprint has not changed
+    for this long".
 - **checks/t3196-download-stall.mjs:** keep the held-tile case (refused `RoadsMissing` within `GROUND_WAIT_MS` plus
   its margin, quote and new line answered after it, trains on time). Add a slow-tile case:
   - Its own, longer blueprint: today's is about 4 km, 3-4 zoom-14 tiles, one round of `PARALLEL` = 6, so no delay
     can both stay under `GROUND_WAIT_MS` per tile and make the set exceed `GROUND_WAIT_MS + MARGIN_MS`. Draw one over
     at least 18 uncached tiles (3+ rounds), at level 0 so road crossings are charged, with each tile answered after a
     fixed delay under 20 s (10 s x 3 rounds = 30 s, over the 28 s).
-  - Construct must succeed. Then undo it (the tiles stay in the model, so the quote is final at once) and assert its
-    charge equals `blueprintTotalNow(v)` at that version; before Construct the quote is an estimate and
-    `blueprintTotalNow` is undefined, and after it the blueprint is gone.
+  - Construct must succeed. Construct is final (no undo), so, as the first build did: remove the track it built
+    (`removeEdge` on each new edge) and redraw the same route while the tiles stay in the model; its quote is then
+    final at once, and Construct's charge must equal `blueprintTotalNow(v)` at that version. Before Construct the
+    quote is an estimate and `blueprintTotalNow` is undefined. Two tightenings from the review: check each
+    `removeEdge` answer is ok, and check the redrawn blueprint has the same length as the first (the same route).
   - `figuresPeaks.clock` stays under `CLOCK_QUIET_MS`.
+  - **The held-tile case pans the view during Construct's wait** (a `view` message over new ground, so view masks and
+    blocks land meanwhile) and still expects `RoadsMissing` within `GROUND_WAIT_MS + MARGIN_MS`: this is the stalled
+    tile plus other ground landing that the first build got wrong.
+  - The `>= 18` tile count also counts the map's own zoom-14 tiles (the route catches the whole browser context), so
+    count only tile requests that come from the worker, or drop that line: the wait past 28 s and the success carry
+    the case.
   - Update the check's top comment.
 - **docs/track-and-service.md** (the two Construct sentences, terrain and roads): add "however long they take while
-  they keep landing; refused once none has landed for 20 s". **docs/ui-building.md** "Only Construct waits for the
+  they keep landing; refused once what is still missing under the blueprint hasn't changed for 20 s". **docs/ui-building.md** "Only Construct waits for the
   ground": unchanged.
 
 ## Readers, from a search (each with its one owner)
@@ -91,13 +113,17 @@ the code I could read.
 | `fetchBlueprintGround` | clockGround.ts:522, :538, :553 (`watchBlueprintGround`) | clockGround.ts |
 | `within` (stays) | clockGround.ts:513, :538, :693 (`inTimeForLoad`) | clockGround.ts |
 | `RoadsMissing` / `TerrainMissing` | game/issues.ts:106-107; checks/t3196-download-stall.mjs:67; checks/t2613-terrain-net.mjs:121; checks/t2901-terrain-world.mjs:7, :166 | clockGround.ts |
-| install points | clockGround.ts:151 (`masksIn.add`), :258 (`blocksIn.add`), :275 (`blocksIn.delete`, trim); roadFeed.ts:128 (`inModel.add`) | clockGround.ts, roadFeed.ts |
+| sets the count reads | `masksIn`, `blocksIn`, `groundState.worldWaterIn` / `terrainIndexIn`, `roadFeed.missing` (roadFeed.ts:85-87), `terrain_blocks_under(true)` (clockGround.ts:526, :531) | clockGround.ts, roadFeed.ts |
 
-t2613 and t2901 hold a terrain block that never lands: still refused, now 20 s after the last landing. Unchanged.
+t2613 and t2901 hold a terrain block that never lands: still refused, now 20 s after the count last changed.
+Unchanged.
 
 ## Deletes
 - The fixed whole-wait cap in `groundForBlueprint` (`within(fetchBlueprintGround(need), now + GROUND_WAIT_MS)`).
-  Nothing else: `within` stays for the load.
+  `within` stays for the load and the rounds.
+- From the first build in .tw-trees/t7122: `groundLanded`, its doc line and its five bumps (`ensureMasks`,
+  `terrainIndexIntoModel`, `ensureBlocks`, `worldWaterIntoModel`, the roadFeed add callback), and the
+  `.catch(() => {})` on `fetchBlueprintGround`.
 
 ## What the player will see
 Construct on a very large blueprint, or Construct line on a line of hundreds of km, goes through once the map data
@@ -116,15 +142,20 @@ loading" (area track, `--fix`).
 
 ## Edit time
 No whole-world scan in a loop over stops, pairs or lines, no skipped cache, no new whole-save work per edit or
-preview. The blueprint's need is worked out once per Construct, as today; each round reads one counter. Only
-Construct, Construct line and Rebuild wait, and only while their ground is missing.
+preview. The blueprint's need is worked out once per Construct, as today. Each round (about 1 s, only while
+Construct waits) reads the count: a filter over the need's road keys, zones and the blueprint's blocks
+(`terrain_blocks_under(true)`, the call `blueprintGroundMissing` already makes once). Only Construct, Construct line
+and Rebuild wait, and only while their ground is missing.
 
 ## Derived state
-None to keep in sync: `groundLanded` is a count of installs, only compared with itself during one wait.
+None: the count is read from the sets that already own the ground each round, and nothing is kept between rounds
+but the last count and when it changed.
 
 ## Production files
-- `trainworld/app/src/workers/clockGround.ts#groundForBlueprint#GROUND_WAIT_MS#ensureMasks#ensureBlocks#worldWaterIntoModel#terrainIndexIntoModel#roadFeed`
-- Read only: `trainworld/app/src/workers/roadFeed.ts` (its add callback already runs per tile).
+- `trainworld/app/src/workers/clockGround.ts#groundForBlueprint#blueprintGroundMissing#blueprintGroundLeft#GROUND_WAIT_MS`
+  (and, against the first build, the five bumps it added in `ensureMasks`, `terrainIndexIntoModel`, `ensureBlocks`,
+  `worldWaterIntoModel` and the `roadFeed` add callback go back to master's)
+- Read only: `trainworld/app/src/workers/roadFeed.ts` (`missing`).
 - `trainworld/checks/t3196-download-stall.mjs`
 - `trainworld/docs/track-and-service.md`
 
