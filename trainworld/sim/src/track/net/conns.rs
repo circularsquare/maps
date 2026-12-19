@@ -212,6 +212,12 @@ impl PairWindow {
     }
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct MeetPairs {
+    pub pairs: Vec<(u32, (u32, u32))>,
+    pub clear_loose: Vec<(u32, usize, usize)>,
+}
+
 impl Network {
     /// Node `n`'s pairs of track end ids, the lower first, sorted.
     pub fn conns_at(&self, n: u32) -> &[(u32, u32)] {
@@ -604,6 +610,125 @@ impl Network {
         let key = self.edge_recs[end.edge as usize].recs()[end.slot].key;
         let s = self.port_s(n, end.edge << 1 | end.w as u32);
         self.port_sign(n, end.at.port as usize) * self.track_off_at(end.edge, key, s)
+    }
+
+    /// R9 / I6: missing pairs at `nodes` where two opposite-side, unpaired, non-linked ends with ids on different
+    /// 2+ track pieces meet within `LEAD_M` (nearest first, one to one, clearing `Join::Loose` to `Auto`), excluding
+    /// any pair `off_track_in` would refuse once those ends are `Auto`.
+    pub fn meet_pairs(&self, nodes: &[u32]) -> MeetPairs {
+        self.meet_pairs_skip(nodes, |_, _| false)
+    }
+
+    /// Like `meet_pairs`, skipping loose ends for which `skip_loose(edge << 1 | end, key)` is true.
+    pub fn meet_pairs_skip(&self, nodes: &[u32], skip_loose: impl Fn(u32, u8) -> bool) -> MeetPairs {
+        let mut uniq: Vec<u32> = nodes.iter().copied().filter(|&n| self.node_ok(n) && self.port_count(n) >= 2).collect();
+        uniq.sort_unstable();
+        uniq.dedup();
+        let mut out = MeetPairs::default();
+        for n in uniq {
+            let p = &self.ports_at(n);
+            let ends = self.node_ends(n);
+            let pos_m: Vec<f64> = ends.iter().map(|x| self.end_pos_m(n, x)).collect();
+            let stored = self.conns_at(n);
+            let paired = |id: u32| stored.iter().any(|&(u, v)| u == id || v == id);
+            let ok = |x: &NodeEnd| {
+                if x.at.id == 0 || x.at.linked || self.edge_tracks[x.edge as usize] < 2 || paired(x.at.id) {
+                    return false;
+                }
+                if x.at.loose {
+                    let key = self.edge_recs[x.edge as usize].recs()[x.slot].key;
+                    if skip_loose(x.edge << 1 | x.w as u32, key) {
+                        return false;
+                    }
+                }
+                true
+            };
+            let mut cands = vec![];
+            for i in 0..ends.len() {
+                if !ok(&ends[i]) {
+                    continue;
+                }
+                for j in i + 1..ends.len() {
+                    if !ok(&ends[j]) {
+                        continue;
+                    }
+                    let (a, b) = (&ends[i], &ends[j]);
+                    if a.edge == b.edge || p.side[a.at.port as usize] == p.side[b.at.port as usize] {
+                        continue;
+                    }
+                    let d = (pos_m[i] - pos_m[j]).abs();
+                    if d <= crate::track::ends::LEAD_M {
+                        cands.push((d, i, j));
+                    }
+                }
+            }
+            if cands.is_empty() {
+                continue;
+            }
+            cands.sort_unstable_by(|&(da, ia, ja), &(db, ib, jb)| {
+                da.total_cmp(&db)
+                    .then_with(|| pair(ends[ia].at.id, ends[ja].at.id).cmp(&pair(ends[ib].at.id, ends[jb].at.id)))
+            });
+            let mut at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
+            let base_bad = self.off_track_in(p, &at, stored);
+            let mut kept = stored.to_vec();
+            let mut used = vec![false; ends.len()];
+            for (_, i, j) in cands {
+                if used[i] || used[j] {
+                    continue;
+                }
+                let pr = pair(ends[i].at.id, ends[j].at.id);
+                let mut trial_conns = kept.clone();
+                let idx = trial_conns.binary_search(&pr).unwrap_or_else(|k| k);
+                trial_conns.insert(idx, pr);
+                let mut trial_at = at.clone();
+                // `off_track_in` ignores `Join::Loose` ends, so test with the loose ends cleared to `Auto`.
+                trial_at[i].loose = false;
+                trial_at[j].loose = false;
+                let trial_bad = self.off_track_in(p, &trial_at, &trial_conns);
+                if trial_bad.iter().all(|b| base_bad.binary_search(b).is_ok()) {
+                    used[i] = true;
+                    used[j] = true;
+                    kept = trial_conns;
+                    at = trial_at;
+                    out.pairs.push((n, pr));
+                    for idx in [i, j] {
+                        if ends[idx].at.loose {
+                            out.clear_loose.push((ends[idx].edge, ends[idx].w, ends[idx].slot));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// One-time load heal for saves below `MET_PAIRS_LEVEL`: pair all meeting ends found by `meet_pairs` and derive.
+    pub fn pair_met_ends(&mut self) -> Vec<u32> {
+        let nodes: Vec<u32> = (0..self.node_count() as u32)
+            .filter(|&n| self.node_ok(n) && self.port_count(n) >= 2)
+            .collect();
+        let met = self.meet_pairs(&nodes);
+        if met.pairs.is_empty() {
+            return vec![];
+        }
+        for (e, w, slot) in met.clear_loose {
+            self.edge_recs[e as usize].recs_mut()[slot].join[w] = Join::Auto;
+            self.touch.edges.push(e);
+        }
+        let mut by_node: std::collections::BTreeMap<u32, Vec<(u32, u32)>> = std::collections::BTreeMap::new();
+        for (n, pr) in met.pairs {
+            by_node.entry(n).or_insert_with(|| self.conns_at(n).to_vec()).push(pr);
+        }
+        let healed: Vec<u32> = by_node.keys().copied().collect();
+        for (n, conns) in by_node {
+            self.set_conns(n, conns);
+        }
+        let touched = self.take_touch();
+        if !touched.is_empty() {
+            self.derive(&touched);
+        }
+        healed
     }
 
     /// Signed laid lateral offset (m, before station spreads) of `end` in node `n`'s frame: passing tracks eased onto

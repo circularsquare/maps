@@ -534,6 +534,11 @@ impl EditProbe {
                     if net.node_ends(n).iter().any(|x| x.at.id == 0) {
                         note(Break { inv: "I6", line: NONE, node: n, detail: "unstored track end id at joint".into() });
                     }
+                    let missing = net.meet_pairs_skip(&[n], |_, _| true);
+                    if !missing.pairs.is_empty() {
+                        let pairs: Vec<(u32, u32)> = missing.pairs.into_iter().map(|(_, p)| p).collect();
+                        note(Break { inv: "I6", line: NONE, node: n, detail: format!("rails meet unjoined {pairs:?}") });
+                    }
                 }
             }
         }

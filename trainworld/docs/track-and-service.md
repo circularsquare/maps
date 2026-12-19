@@ -1194,6 +1194,9 @@ of tracks. Joins stay in order across the node whatever ways the tracks run. Eve
 and pairs when track is laid. Edits and `mend_one` use `lay_joins` to store each new pair with its ramp.
 Each new pair between multi-track pieces is stored with the ramp it needs to meet within `LEAD_M` (0.5 m).
 If a rail cannot reach a second partner, only the pair it meets is kept.
+At the end of `lay_joins`, any remaining unpaired, non-linked ends of multi-track pieces that meet across a touched
+node within `LEAD_M` are paired nearest first, one to one, clearing `Join::Loose` to `Auto` (`Network::meet_pairs`),
+skipping loose ends laid by the same edit and pairs `off_track_in` would refuse.
 On load or paste below `STORED_JOINS_LEVEL`, `settle_old_joins` stores Auto joins and keeps only saved pairs
 when matching leftover ends whose rails do not meet. Deleting or adding a track changes no other track's joins
 and never shifts or merges placed tracks. A new track laid
@@ -1205,7 +1208,8 @@ keeps its width. Legacy passing stations use Auto until the batch is complete. L
 crossover hosts included. A save below `MEETING_JOINS_LEVEL` then has each join between two pieces of 2+ tracks
 whose rails end over `LEAD_M` apart eased once onto the rail it joins, the end with more room moving
 (`meet_old_joins`): placed rails move without an edit, a known gap against Track 1 that Anita took for old saves
-(a-2026-12-16-14).
+(a-2026-12-16-14). Below `MET_PAIRS_LEVEL`, load then adds any missing pairs found by `meet_pairs` once without moving
+rails or rerouting lines (`Network::pair_met_ends`).
 Between multi-track pieces of different widths, a fresh cut on both sides pairs
 aligned rails one to one. A new narrower piece takes only the matching tracks of a placed wider piece. A new wider
 piece can fan into a narrower piece. Storing a join creates no turning place. A stub turn through a single uses a

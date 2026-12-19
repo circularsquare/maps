@@ -1394,3 +1394,52 @@ fn t7155_her_tashkent_line2_loads_joined() {
     assert_eq!(stops, &[5, 8], "Line 2 lists both stations");
     assert!((!broken && has_path) || broken, "Line 2 is either ok and running or broken");
 }
+
+#[test]
+fn t7118_her_warsaw_joints_heal_on_load() {
+    use crate::track::tracks::Join;
+    let path = format!("{}/../checks/fixtures/t7118-warsaw-day-357.save", env!("CARGO_MANIFEST_DIR"));
+    let (level, raw) = save_net(&path).unwrap_or_else(|| panic!("no fixture at {path}"));
+    let mut healed = TrackApi::new(21.0, 52.23, true);
+    healed.set_load_level(level);
+    assert!(healed.load(&raw), "failed to load {path}");
+    let all_nodes: Vec<u32> = (0..healed.w.net.node_count() as u32)
+        .filter(|&n| healed.w.net.node_ok(n) && healed.w.net.port_count(n) >= 2)
+        .collect();
+    assert!(healed.w.net.meet_pairs(&all_nodes).pairs.is_empty(), "healed load has no unjoined meets");
+    assert!(healed.unjoined_meets().is_empty());
+    let cuts = [
+        (266u32, 234u32, 237u32, 0usize),
+        (266, 234, 237, 3),
+        (503, 480, 481, 3),
+        (585, 568, 858, 0),
+        (626, 612, 619, 0),
+        (679, 676, 678, 0),
+        (681, 679, 835, 0),
+    ];
+    for &(node, ea, eb, slot) in &cuts {
+        let end = if healed.w.net.edge_a[ea as usize] == node { 0 } else { 1 };
+        let on = healed.w.net.track_on(ea, end, slot);
+        assert!(matches!(on, Some((e, _, _)) if e == eb), "n{node} e{ea} slot {slot} carries on onto e{eb}: got {on:?}");
+        let (other_e, other_w, other_slot) = on.unwrap();
+        assert_ne!(healed.w.net.edge_recs[ea as usize].recs()[slot].join[end], Join::Loose, "n{node} e{ea} slot {slot} not loose");
+        assert_ne!(healed.w.net.edge_recs[other_e as usize].recs()[other_slot].join[other_w], Join::Loose, "n{node} e{other_e} slot {other_slot} not loose");
+    }
+
+    let mut skipped = TrackApi::new(21.0, 52.23, true);
+    skipped.set_load_level(crate::track::save::MET_PAIRS_LEVEL);
+    assert!(skipped.load(&raw), "failed to load {path} at MET_PAIRS_LEVEL");
+    let missing = skipped.w.net.meet_pairs(&all_nodes);
+    assert!(missing.pairs.len() >= cuts.len(), "unhealed load finds all 7 cuts: {:?}", missing.pairs);
+    for &(node, ea, _, slot) in &cuts {
+        let end = if skipped.w.net.edge_a[ea as usize] == node { 0 } else { 1 };
+        assert!(missing.pairs.iter().any(|&(n, _)| n == node), "unhealed load finds n{node}: {:?}", missing.pairs);
+        assert!(skipped.w.net.track_on(ea, end, slot).is_none(), "n{node} e{ea} slot {slot} stays cut when heal is skipped");
+    }
+    for l in 0..healed.w.net.line_count() as u32 {
+        if healed.w.net.line_ok(l) {
+            assert_eq!(healed.w.net.line_path(l), skipped.w.net.line_path(l), "line {l} path unchanged");
+            assert_eq!(healed.w.net.back_path(l), skipped.w.net.back_path(l), "line {l} back path unchanged");
+        }
+    }
+}

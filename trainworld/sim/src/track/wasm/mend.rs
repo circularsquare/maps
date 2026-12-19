@@ -244,7 +244,7 @@ impl TrackApi {
                 nodes.extend(laid.edges.iter().filter(|&&e| self.w.net.edge_ok(e)).flat_map(|&e| [self.w.net.edge_a[e as usize], self.w.net.edge_b[e as usize]]));
             }
             let mut inv = Op::Batch(vec![]);
-            if self.w.lay_joins(&nodes, &laid_ends, false, false, &mut inv, &mut Default::default(), &mut Default::default()).is_err() {
+            if self.w.lay_joins(&nodes, &laid_ends, None, false, false, &mut inv, &mut Default::default(), &mut Default::default()).is_err() {
                 self.w.unsketch(inv);
                 keep = false;
             }

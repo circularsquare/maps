@@ -49,11 +49,11 @@ impl TrackWorld {
 
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn lay_joins(
-        &mut self, nodes: &[u32], laid: &LaidEnds, watch: bool, note: bool,
+        &mut self, nodes: &[u32], laid: &LaidEnds, skip_loose: Option<&LaidEnds>, watch: bool, note: bool,
         inv: &mut Op, t: &mut super::net::Touch, der: &mut super::net::Derived,
     ) -> Result<(), Vec<Issue>> {
         // The ramp targets depend on the pairs stored by the first batch.
-        let mut apply = |world: &mut Self, ops: Vec<Op>, t: &mut super::net::Touch| -> Result<(), Vec<Issue>> {
+        let apply = |world: &mut Self, ops: Vec<Op>, inv: &mut Op, t: &mut super::net::Touch, der: &mut super::net::Derived| -> Result<(), Vec<Issue>> {
             if !ops.is_empty() {
                 let (undo, touched, derived) = world.apply_and_derive_with(Op::Batch(ops), watch, note)?;
                 merge_derived(t, der, touched, derived);
@@ -62,7 +62,7 @@ impl TrackWorld {
             Ok(())
         };
         let joins = self.store_joins_ops(nodes, &laid.added);
-        apply(self, joins, t)?;
+        apply(self, joins, inv, t, der)?;
         let mut ease = std::borrow::Cow::Borrowed(laid);
         for (_, rails, real) in self.net.unmet_joins(&t.joined, MEET_M) {
             // A split or a new end id touches placed track too. The producer knows which side was laid.
@@ -74,14 +74,54 @@ impl TrackWorld {
             ease.to_mut().tracks.extend((0..2).filter(|&i| real[i] && changed.is_none_or(|j| j == i)).map(|i| rails[i]));
         }
         let ends = self.end_ops(&ease);
-        apply(self, ends, t)?;
+        apply(self, ends, inv, t, der)?;
         // One end cannot follow two partners a track apart.
         let mut kept = std::collections::BTreeMap::new();
         for ([node, a, b], _, _) in self.net.unmet_joins(&t.joined, LEAD_M) {
             let pairs = kept.entry(node).or_insert_with(|| self.net.conns_at(node).to_vec());
             pairs.retain(|&p| p != (a, b));
         }
-        apply(self, kept.into_iter().map(|(node, conns)| Op::Conns { node, conns }).collect(), t)
+        apply(self, kept.into_iter().map(|(node, conns)| Op::Conns { node, conns }).collect(), inv, t, der)?;
+        if self.net.conns_old {
+            return Ok(());
+        }
+        let check_nodes: Vec<u32> = nodes
+            .iter()
+            .copied()
+            .chain(t.joined.iter().map(|j| j[0]))
+            .chain(
+                t.edges
+                    .iter()
+                    .chain(&der.edges)
+                    .chain(&t.spread_edges)
+                    .copied()
+                    .filter(|&e| self.net.edge_ok(e))
+                    .flat_map(|e| [self.net.edge_a[e as usize], self.net.edge_b[e as usize]]),
+            )
+            .collect();
+        let met = self.net.meet_pairs_skip(&check_nodes, |e_end, key| {
+            laid.ends.contains(&e_end)
+                || laid.tracks.contains(&(e_end, key))
+                || skip_loose.is_some_and(|s| s.ends.contains(&e_end) || s.tracks.contains(&(e_end, key)))
+        });
+        let mut ops: Vec<Op> = vec![];
+        if !met.clear_loose.is_empty() {
+            let mut edges: std::collections::BTreeMap<u32, crate::track::tracks::Tracks> = std::collections::BTreeMap::new();
+            for (e, w, slot) in met.clear_loose {
+                edges.entry(e).or_insert_with(|| self.net.edge_recs[e as usize].clone()).recs_mut()[slot].join[w] =
+                    crate::track::tracks::Join::Auto;
+            }
+            ops.extend(edges.into_iter().filter_map(|(id, tracks)| {
+                let d = self.net.edge_data(id)?;
+                Some(Op::Edge { id, data: Some(EdgeData { tracks, ..d }) })
+            }));
+        }
+        let mut add = std::collections::BTreeMap::new();
+        for (node, pr) in met.pairs {
+            add.entry(node).or_insert_with(|| self.net.conns_at(node).to_vec()).push(pr);
+        }
+        ops.extend(add.into_iter().map(|(node, conns)| Op::Conns { node, conns }));
+        apply(self, ops, inv, t, der)
     }
 
     pub(super) fn apply_rerouted_inner(&mut self, op: Op, rerouted: bool, trial: bool, manual_xo: bool, allow_mend: bool, pre_info: Option<impact::OpInfo>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
@@ -134,14 +174,14 @@ impl TrackWorld {
         let (laid, outer) = rerouted.then(|| marked(&op)).map_or((None, [vec![], vec![]]), |(l, o)| (Some(l), o));
         let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, watch, !trial)?;
         let mut issues = vec![];
-        if let Some(laid) = laid {
+        if let Some(laid) = laid.as_ref() {
             // Legacy station cuts use Auto until the batch settles. A new loop needs its ends sooner to turn.
             let mut nodes = vec![];
             if !self.net.conns_old || !laid.ends.is_empty() {
                 nodes.extend_from_slice(&der.nodes);
                 nodes.extend(der.edges.iter().filter(|&&e| self.net.edge_ok(e)).flat_map(|&e| [self.net.edge_a[e as usize], self.net.edge_b[e as usize]]));
             }
-            if let Err(err) = self.lay_joins(&nodes, &laid, watch, !trial, &mut inv, &mut t, &mut der) {
+            if let Err(err) = self.lay_joins(&nodes, laid, None, watch, !trial, &mut inv, &mut t, &mut der) {
                 issues.extend(err);
             }
         }
@@ -178,7 +218,7 @@ impl TrackWorld {
         // edited (or track count changed on a piece already carrying a spread). Undo, redo, and rollbacks (`!rerouted`)
         // restore exact stored spreads via recorded `Op::Spread` ops without recalculating.
         if let Some(plan) = spread_plan {
-            issues.extend(self.apply_spread_updates(plan, &followed_stations, true, !trial, &mut inv, &mut t, &mut der));
+            issues.extend(self.apply_spread_updates(plan, &followed_stations, laid.as_ref(), true, !trial, &mut inv, &mut t, &mut der));
         }
         // T-4033: a line's entries on a piece whose tracks were laid again (single doubled, a double made single, the
         // running side flipped) take the track that now runs their way, in the same edit

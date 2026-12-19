@@ -260,6 +260,9 @@ impl TrackApi {
                 if level < save::MEETING_JOINS_LEVEL {
                     self.w.net.meet_old_joins();
                 }
+                if level < save::MET_PAIRS_LEVEL {
+                    self.w.net.pair_met_ends();
+                }
                 self.w.rebuild_service();
                 crate::progress::step("trains and stops");
                 // T-2669: the last game's lines' prices are not this one's; the app sends them again

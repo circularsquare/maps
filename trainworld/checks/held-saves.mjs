@@ -15,7 +15,7 @@ import { maps } from './twpaths.mjs';
 
 const script = fileURLToPath(import.meta.url);
 const loadPath = /^trainworld\/sim\/src\/track\/(?:save\/|(?:save|legacy|wasm\/(?:saves|mend)|world\/load)\.rs$)/;
-const loadName = /\b(?:settle_old_joins|meet_old_joins|drop_cross_pairs|off_track_pairs|pin_station_runs|faces_onto_pieces|init_legacy_spreads|mark_legacy_stations|home_saved|tidy_network|lay_old_loops|lay_old_passing|keep_backs|save::(?:\w*LEVEL|OLD_\w+)|conns_old|cycle_lenient|load_level|lay_turn|lay_line|lay_input|lay_past_split|spot_past_split|try_turns|mend_one|set_line_with_service|put_line_with_service|write_line_with_service|RestoreLine|sync_stops)\b/;
+const loadName = /\b(?:settle_old_joins|meet_old_joins|meet_pairs|pair_met_ends|drop_cross_pairs|off_track_pairs|pin_station_runs|faces_onto_pieces|init_legacy_spreads|mark_legacy_stations|home_saved|tidy_network|lay_old_loops|lay_old_passing|keep_backs|save::(?:\w*LEVEL|OLD_\w+)|conns_old|cycle_lenient|load_level|lay_turn|lay_line|lay_input|lay_past_split|spot_past_split|try_turns|mend_one|set_line_with_service|put_line_with_service|write_line_with_service|RestoreLine|sync_stops)\b/;
 
 export function saveLoadReason(dir, base, head) {
   const scope = ['--', 'trainworld/sim/', ':!*tests.rs', ':!**/tests/**'];
@@ -134,12 +134,24 @@ function diagonalLeads(api, edges, { EDGE_INFO_STRIDE, EDGE_COL }) {
   return { count, nodes: [...nodes].sort((a, b) => a - b) };
 }
 
-export function compare(old, lines, railMetres, leads = { count: 0, nodes: [] }) {
+function unjoinedMeets(api) {
+  const raw = api.unjoined_meets?.() ?? [];
+  const nodes = new Set();
+  for (let i = 0; i + 2 < raw.length; i += 3) nodes.add(raw[i]);
+  return { count: Math.floor(raw.length / 3), nodes: [...nodes].sort((a, b) => a - b) };
+}
+
+export function compare(old, lines, railMetres, leads = { count: 0, nodes: [] }, meets = { count: 0, nodes: [] }) {
   const loss = railLossReason(old, railMetres);
   const failures = loss ? [{ railMetres, reasons: [loss] }] : [];
   if (leads?.count) {
     failures.push({
       reasons: [leads.count + ' diagonal ' + (leads.count === 1 ? 'link' : 'links') + ' at nodes ' + leads.nodes.join(', ')],
+    });
+  }
+  if (meets?.count) {
+    failures.push({
+      reasons: [meets.count + ' unjoined ' + (meets.count === 1 ? 'meet' : 'meets') + ' at nodes ' + meets.nodes.join(', ')],
     });
   }
   for (const [id, before] of Object.entries(old.lines)) {
@@ -178,7 +190,8 @@ async function extract({ wasm, track, level, convert, layout, old, railOnly }) {
     if (railOnly) return { railMetres };
     const strides = TrackApi.polyline_strides(), lines = routes(api, layout, strides);
     const leads = diagonalLeads(api, edges, layout);
-    return old ? compare(old, lines, railMetres, leads) : { seconds, scale: scaleOf(api, edges, layout, strides), lines, railMetres };
+    const meets = unjoinedMeets(api);
+    return old ? compare(old, lines, railMetres, leads, meets) : { seconds, scale: scaleOf(api, edges, layout, strides), lines, railMetres };
   } catch (error) {
     return { error: String(error) };
   } finally { api.free(); }

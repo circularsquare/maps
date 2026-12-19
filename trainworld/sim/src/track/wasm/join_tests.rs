@@ -30,10 +30,22 @@ fn t6726_an_unmarked_join_gets_its_ramp() {
     let thin = id_of(&a, narrow, if free == 0 { 0 } else { 1 }, n);
     let mut conns = a.w.net.conns_at(n).to_vec();
     conns.retain(|&(x, y)| x != thin && y != thin);
-    assert_eq!(a.run(Op::Conns { node: n, conns: conns.clone() }), 0, "{}", a.issues());
     let pair = (thin.min(w), thin.max(w));
     conns.push(pair);
     assert_eq!(a.run(Op::Conns { node: n, conns }), 0, "{}", a.issues());
     assert!(a.w.net.conns_at(n).contains(&pair));
     assert_meet(&a, n);
+}
+
+#[test]
+fn t7118_an_edit_joins_rails_that_meet() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let before = a.w.net.conns_at(n).to_vec();
+    assert_eq!(before.len(), 2);
+    let cut = before[..1].to_vec();
+    assert_eq!(a.run(Op::Conns { node: n, conns: cut }), 0, "{}", a.issues());
+    assert_eq!(a.w.net.conns_at(n), &before[..]);
 }

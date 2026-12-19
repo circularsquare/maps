@@ -285,16 +285,19 @@ fn seoul_joint_marks_crossover_gap() {
     let scenes::Chain { mut a, nodes, stations: [st_w, st_e], xm, my } = scenes::chain_with_tracks(api(), [2; 4], None);
     let [w, x, m, y, e] = nodes;
     let (wx, ye) = (piece(&a, w, x), piece(&a, y, e));
-    // Unjoin slot 1 at M on both pieces (Seoul shape: two loose ends at the same joint).
+    // Unjoin slot 1 at M on both pieces (linked with no pair so R9 leaves the cut open for the crossover-gap check).
     a.unchecked(|a| {
+        let mut cut_ids = vec![];
         for piece in [xm, my] {
             let end_w = if a.w.net.edge_a[piece as usize] == m { 0 } else { 1 };
             let d = a.w.net.edge_data(piece).unwrap();
             let mut tracks = d.tracks.clone();
-            tracks.recs_mut()[1].join[end_w] = Join::Loose;
-            tracks.recs_mut()[1].end[end_w] = 0;
+            cut_ids.push(tracks.recs()[1].end[end_w]);
+            tracks.recs_mut()[1].join[end_w] = Join::Link;
             a.w.apply(crate::track::wasm::test_util::from_old_save(piece, EdgeData { tracks, ..d })).unwrap();
         }
+        let kept = a.w.net.conns_at(m).iter().copied().filter(|&(u, v)| !cut_ids.contains(&u) && !cut_ids.contains(&v)).collect();
+        a.w.apply(Op::Conns { node: m, conns: kept }).unwrap();
     });
     // Both tracks two-way on both sides of the cut at M so automatic crossovers can route around slot 1.
     assert_eq!(a.set_tracks_way(&[xm, xm, my], &[0, 1, 1], &[3, 3, 3]), 0, "{}", a.issues());

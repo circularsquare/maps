@@ -216,6 +216,7 @@ impl TrackWorld {
         &mut self,
         mut plan: SpreadPlan,
         followed_stations: &[u32],
+        edit_laid: Option<&crate::track::ends::LaidEnds>,
         validate: bool,
         note: bool,
         inv: &mut Op,
@@ -447,7 +448,7 @@ impl TrackWorld {
             }
         }
         let laid = self.net.stale_ends(meetings);
-        if let Err(err) = self.lay_joins(&[], &laid, true, note, inv, t, der) {
+        if let Err(err) = self.lay_joins(&[], &laid, edit_laid, true, note, inv, t, der) {
             spread_issues.extend(err);
         }
         // Held platform-side changes on constructed stations (`face_plan` / `FACE_BLUEPRINT`): validate both edited

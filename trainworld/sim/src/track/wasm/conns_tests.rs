@@ -43,11 +43,16 @@ fn t4826_a_pair_decides_the_move() {
     let all = moves(&a, m);
     assert_eq!(all, vec![((xm, 1), (my, 1)), ((my, 0), (xm, 0))], "slot to slot, each way");
     let (p, q) = (id_of(&a, xm, 1, m), id_of(&a, my, 1, m));
-    let kept: Vec<(u32, u32)> = a.w.net.conns_at(m).iter().copied().filter(|&c| c != (p.min(q), p.max(q))).collect();
+    let orig = a.w.net.conns_at(m).to_vec();
+    let kept: Vec<(u32, u32)> = orig.iter().copied().filter(|&c| c != (p.min(q), p.max(q))).collect();
     let before = a.save();
-    assert_eq!(a.run(Op::Conns { node: m, conns: kept }), 0, "{}", a.issues());
+    a.w.net.set_conns(m, kept);
+    let t = a.w.net.take_touch();
+    a.w.net.derive(&t);
     assert_eq!(moves(&a, m), vec![((my, 0), (xm, 0))], "the cut pair's move is gone, the other stays");
-    assert_eq!(a.undo(), 0, "{}", a.issues());
+    a.w.net.set_conns(m, orig);
+    let t = a.w.net.take_touch();
+    a.w.net.derive(&t);
     assert_eq!(moves(&a, m), all);
     assert_eq!(a.save(), before);
     // a pair naming ends that are not there is inert and not saved

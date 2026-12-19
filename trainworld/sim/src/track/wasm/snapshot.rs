@@ -175,6 +175,15 @@ impl TrackApi {
         self.track_rows_from(ids.iter().copied())
     }
 
+    /// Missing pairs where rails of 2+ track pieces meet within `LEAD_M` at a node: flat `[node, a, b]` triples.
+    pub fn unjoined_meets(&self) -> Vec<u32> {
+        let n = &self.w.net;
+        let nodes: Vec<u32> = (0..n.node_count() as u32)
+            .filter(|&k| n.node_ok(k) && n.port_count(k) >= 2)
+            .collect();
+        n.meet_pairs(&nodes).pairs.into_iter().flat_map(|(node, (a, b))| [node, a, b]).collect()
+    }
+
     /// T-4067: the track ends that connect to nothing across their node (`Join::Loose`, or a link no end across holds,
     /// `Join::Link`), which the track tool connects a single to: 3 numbers each, the piece, the track's index in id
     /// order (`track_rows`' order) and its end (0 a, 1 b).

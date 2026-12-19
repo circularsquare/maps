@@ -548,7 +548,7 @@ impl TrackWorld {
     pub(crate) fn sketch_ended(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
         let (laid, _) = super::reroute::marked(&op);
         let (mut inv, mut t, mut der) = self.apply_and_derive_trial(op)?;
-        let _ = self.lay_joins(&[], &laid, false, false, &mut inv, &mut t, &mut der);
+        let _ = self.lay_joins(&[], &laid, None, false, false, &mut inv, &mut t, &mut der);
         Ok(inv)
     }
     /// T-5226: checked `sketch` that also computes, validates, and stores station spreads so sequential
@@ -558,7 +558,7 @@ impl TrackWorld {
         let again = op.clone();
         let plan = super::ops::plan_spread_edits(&self.net, &op);
         let (mut inv, mut t, mut der) = self.apply_and_derive_trial(op)?;
-        let spread_issues = self.apply_spread_updates(plan.clone(), &[], true, false, &mut inv, &mut t, &mut der);
+        let spread_issues = self.apply_spread_updates(plan.clone(), &[], None, true, false, &mut inv, &mut t, &mut der);
         if !spread_issues.is_empty() {
             self.unsketch(inv);
             return Err(spread_issues);
@@ -574,7 +574,7 @@ impl TrackWorld {
             return Err(added);
         }
         let (mut inv, mut t, mut der) = self.apply_and_derive_trial(again)?;
-        let _ = self.apply_spread_updates(plan, &[], true, false, &mut inv, &mut t, &mut der);
+        let _ = self.apply_spread_updates(plan, &[], None, true, false, &mut inv, &mut t, &mut der);
         Ok(inv)
     }
     #[cfg(feature = "track-api")]
