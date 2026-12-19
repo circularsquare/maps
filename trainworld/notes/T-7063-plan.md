@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-19 00:37 (orchestrator, to t7063):** Change from Anita (00:40): ONE Show toggle for both attractions and airports, not two. One checkbox under Settings' Show heading, label 'Attractions and airports', one stored display flag (on by default) read by both attractionMarks.ts and airportMarks.ts. List the string old -> new in your report. Also her OK on your top-15 rule: 'ye that rule is fine'.
 
+**Call made mid-build, 12-19 00:49 (orchestrator, to t7063):** Orchestrator 0: your change is in code review now; don't edit code until the findings come back. The UI budget row needs 1 screenshot pair you skipped: on your own Vite, one city at a zoom where more than 15 attractions would fall in view (London z12 or z13), toggle on, then the same view with Settings > Show > Attractions and airports off. Save them as artifacts/trainworld/review/t7063-on.png and t7063-off.png, judge them yourself (count of icons, airports gone when off, the Show row's spacing) and report.
+
 Planner p7063, 12-19, against master 5c56712f4 with T-7070's attractions.json (7 columns). Two landings, T-7063 first.
 Both are for beta 0.5.0.4 (her 12-19 00:30: "without them people will see lots of clutter on the screen").
 
