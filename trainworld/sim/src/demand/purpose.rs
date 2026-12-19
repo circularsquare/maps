@@ -250,7 +250,7 @@ pub const ATTRACTIONS_ROW: Purpose = Purpose {
 /// The regional market's longer trips (`intercity.rs`): one share for both ways.
 pub const LONGER_ROW: Purpose = Purpose {
     key: "longer",
-    out: [0.20, 0.35, 0.25, 0.15, 0.05],
+    out: [0.30, 0.35, 0.20, 0.10, 0.05],
     fan_share: 0.0,
     day_rate: [1.69, 1.48],
     away: 1.0,

@@ -289,7 +289,7 @@ longer trips': its fitted 24 minutes at the ends are what the street speeds stan
 over its 6 km zone's sites, each at its 2 km zone's homes and jobs per km² of land (a 600 m site counting 0.36 km²),
 weighed as the access lists weigh the sites: people at the home end, jobs at the work end, people plus twice the jobs
 at an outing's activity end (`Streets`). Inter-city trips' period
-shares are 20/35/25/15/5%; their weekend factor 1.58.
+shares are 30/35/20/10/5%; their weekend factor 1.58.
 
 Not modelled yet: coach, a car carried by ferry between landmasses (car ferries count as no road,
 T-2216), flights within a place (Naha - Ishigaki is Okinawa's own: boat only), induced travel, traffic
