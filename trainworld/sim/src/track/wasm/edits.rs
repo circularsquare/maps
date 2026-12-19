@@ -451,20 +451,7 @@ impl TrackApi {
             return self.add_point_move_plan(id, x, y);
         }
         let s = self.w.net.project(id, x, y).0;
-        self.add_point_at(id, s)
-    }
-
-    pub fn add_point_middle(&mut self, id: u32) -> u32 {
-        if !self.w.net.edge_ok(id) {
-            return self.refuse(Issue::NoSuchEdge { edge: id });
-        }
-        let (x, y, _) = crate::track::geom::pos_at(self.w.net.edge_pieces(id), self.w.net.edge_len[id as usize] / 2.0);
-        self.add_point(id, x, y)
-    }
-
-    fn add_point_at(&mut self, id: u32, s: f64) -> u32 {
-        let net = &self.w.net;
-        if let Err(i) = net.split_plan(id, s) {
+        if let Err(i) = self.w.net.split_plan(id, s) {
             return self.refuse(i);
         }
         let node = self.w.net.alloc_node();

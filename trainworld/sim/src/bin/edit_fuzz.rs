@@ -245,11 +245,14 @@ fn gen(a: &TrackApi, vw: &View, r: &mut Rng) -> Option<Op> {
             let (dx, dy) = ((r.f() - 0.5) * 200.0, (r.f() - 0.5) * 200.0);
             Op::new(if r.below(2) == 0 { "previewMove" } else { "moveNode" }, vec![f(n.0), n.1 + dx, n.2 + dy])
         }
-        84 => Op::new("addPoint", vec![f(ed?.0)]),
+        84 | 88..=89 => {
+            let e = ed?;
+            let (x, y) = on_edge(a, e.0, 0.1 + 0.8 * r.f())?;
+            Op::new("addPoint", vec![f(e.0), x, y])
+        }
         85 => Op::new("stationTracks", vec![f(st?.0), r.below(2) as f64]),
         86 => Op::new("reverseStation", vec![f(st?.0)]),
         87 => Op::new("stationWay", vec![f(st?.0), r.f() * std::f64::consts::TAU]),
-        88..=89 => Op::new("addPoint", vec![f(ed?.0)]),
         91 => Op::new("lineOneWay", vec![f(ln?), r.below(2) as f64]),
         92 => Op::new("fast", vec![f(ln?), r.below(2) as f64]),
         93 => Op::new("trains", vec![f(ln?), r.below(6) as f64, r.below(6) as f64, r.below(4) as f64]),
@@ -425,7 +428,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
             a.preview_move_node(u(0), v[1], v[2]);
         }
         "addPoint" => {
-            a.add_point_middle(u(0));
+            a.add_point(u(0), v[1], v[2]);
         }
         "stationTracks" => {
             a.station_tracks_cost(u(0));
