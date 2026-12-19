@@ -1625,7 +1625,6 @@
 "mbo": ["Nelspruit", "Mbombela (Nelspruit)", "Khutsong", "Matsulu", "Kanyamazane", "eMjindini", "Kamhlushwa"],
 "kib": ["Mthatha", "Umtata"],
 "bff": ["KuGompo City", "East London", "Makhanda", "Grahamstown", "Port Alfred"],
-"riy": ["الرياض", "Ar Riyadh", "Riad", "Riyad", "Ad Dir`iyah", "الدرعية", "Al-Dir`iyya", "Al-Dir‘iyya", "Dara'iyah", "Dara’īyah", "Dariya", "Deraya", "Dhahara", "Dhariyah", "Rumah", "رماح", "Ar Rimah", "Ar Rumah", "Rimah", "Ruma"],
 "dua": ["دبي", "Sharjah", "الشارقة", "Ajman", "عجمان", "Khor Fakkan", "خورفكان", "Khawr Fakkan", "Khor al Fākhān", "Khor al Fākkān", "Khorfakhan", "Umm Al Quwain", "أم القيوين", "Al Dhaid", "الذيد"],
 "jed": ["جدة", "Djidda", "Yida", "Gedda", "Jiddah", "Jedda", "Jidda", "Juddah", "Al Jumum", "الجموم", "Al Jumun", "Jumum"],
 "mec": ["مكة", "بكة", "أُمّ ٱلْقُرَى", "البلد الأمين", "Macoraba", "مكة المكرمة"],
@@ -1686,10 +1685,7 @@
 "vle": ["Puerto Asís", "Mocoa", "Orito", "Puerto Guzmán", "Puerto Leguízamo", "Villagarzón"],
 "sos": ["Pretoria", "Centurion", "Verwoerdburg"],
 "inh": ["Manzini", "Mbabane"],
-"dam": ["Al Ahsa", "الأحساء", "Al Hasa", "الدمام", "Damman", "Al-Hofuf", "الهفوف", "Hofuf", "Hufuf", "Al Jubayl", "الجبيل", "`Aynayn", "‘Aynayn", "Ainain", "Ainan", "Jubail", "Jubail al Bahri", "Jubayl", "Jubayl `Aynayw", "Jubayl ‘Aynayw", "Jubayl al Bahri", "Hafar Al-Batin", "حفر الباطن", "Al Khobar", "الخبر", "Khobar"],
-"mei": ["المدينة المنورة", "Al Madina", "Al Madinah al Munawwarah", "Al Medina", "El Medina", "Lathrippa", "Yathrib", "Al Madīnah", "Badr Hunayn", "بدر", "بدر حنین"],
 "abd": ["أبو ظبي", "أبوظبي", "Al Ain", "العين"],
-"atf": ["At Ta'if", "الطائف", "Al-Ta'if", "Al-Ṭā’if", "Taif", "Tayif", "Al Hawiyah", "الحوية", "Al Midhya'", "Al Midhyā’", "Rabigh", "رابغ", "Al Khurmah", "الخرمة", "Ranyah", "رنية"],
 "hai": ["Ha'il", "حائل", "Hael", "Hajel", "Hayil"],
 "waw": ["وادي الدواسر", "Al Muzahimiyah", "المزاحمية", "Al Quway`iyah", "القويعية", "Qa`iya", "Qa‘iya", "Quai`iya", "Quai‘iya", "Quwai'iyah", "Quwai`iya", "Quwai‘īya", "Quwai’īyah"],
 "wit": ["Seeb", "السيب", "Bawshar", "بوشر", "Matrah", "مطرح", "Al Amerat", "العامرات", "Qurayyat", "قريات", "قريات الكبيرة", "Muscat", "مسقط"],
@@ -4082,5 +4078,9 @@
 "txl": ["Wah Cantonment", "واہ کینٹ", "ٹیکسلا", "Takshashila"],
 "isl": ["Rawalpindi", "راولپنڈی", "اسلام آباد", "اسلام آباد وفاقی دارالحکومت علاقہ"],
 "sdy": ["Shahkot", "شاہ کوٹ", "Sangla Hill", "سانگلہ ہل"],
-"mcf": ["مری", "Kahuta", "کہوٹہ"]
+"mcf": ["مری", "Kahuta", "کہوٹہ"],
+"riy": ["الرياض", "Ar Riyadh", "Riad", "Riyad", "Ad Dir`iyah", "الدرعية", "Al-Dir`iyya", "Al-Dir‘iyya", "Dara'iyah", "Dara’īyah", "Dariya", "Deraya", "Dhahara", "Dhariyah", "Rumah", "رماح", "Ar Rimah", "Ar Rumah", "Rimah", "Ruma"],
+"dam": ["Al Ahsa", "الأحساء", "Al Hasa", "الدمام", "Damman", "Al-Hofuf", "الهفوف", "Hofuf", "Hufuf", "Al Jubayl", "الجبيل", "`Aynayn", "‘Aynayn", "Ainain", "Ainan", "Jubail", "Jubail al Bahri", "Jubayl", "Jubayl `Aynayw", "Jubayl ‘Aynayw", "Jubayl al Bahri", "Hafar Al-Batin", "حفر الباطن", "Al Khobar", "الخبر", "Khobar"],
+"atf": ["At Ta'if", "الطائف", "Al-Ta'if", "Al-Ṭā’if", "Taif", "Tayif", "Al Hawiyah", "الحوية", "Al Midhya'", "Al Midhyā’", "Al Khurmah", "الخرمة", "Ranyah", "رنية"],
+"mei": ["المدينة المنورة", "Al Madina", "Al Madinah al Munawwarah", "Al Medina", "El Medina", "Lathrippa", "Yathrib", "Al Madīnah", "Rabigh", "رابغ", "Badr Hunayn", "بدر", "بدر حنین"]
 }

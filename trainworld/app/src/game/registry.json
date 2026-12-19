@@ -45742,6 +45742,22 @@
       {
         "name": "MURREE",
         "regionName": "MURREE region"
+      },
+      {
+        "name": "Riyadh",
+        "regionName": "Riyadh region"
+      },
+      {
+        "name": "Dammam",
+        "regionName": "Dammam region"
+      },
+      {
+        "name": "Al Taif",
+        "regionName": "Al Taif region"
+      },
+      {
+        "name": "Medina",
+        "regionName": "Medina region"
       }
     ],
     "rule": {
@@ -98280,31 +98296,6 @@
       "localTrips": 2667397.0
     },
     {
-      "id": "riy",
-      "name": "Riyadh",
-      "origin": {
-        "lon": 46.6849,
-        "lat": 24.6909
-      },
-      "center": [
-        46.71601,
-        24.63892
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.059,
-        24.201,
-        47.8,
-        26.7
-      ],
-      "place": 6797,
-      "country": "SA",
-      "realm": "saudi-arabia",
-      "localTrips": 25006447.0
-    },
-    {
       "id": "dua",
       "name": "Dubai",
       "origin": {
@@ -98352,7 +98343,7 @@
       "place": 6799,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 15339865.0
+      "localTrips": 15368461.0
     },
     {
       "id": "mec",
@@ -98377,7 +98368,7 @@
       "place": 6801,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 6726294.0
+      "localTrips": 6763231.0
     },
     {
       "id": "mam",
@@ -98999,7 +98990,7 @@
       "place": 6849,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 3726646.0
+      "localTrips": 3718731.0
     },
     {
       "id": "khh",
@@ -99025,7 +99016,7 @@
       "place": 6851,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 2936387.0
+      "localTrips": 2911196.0
     },
     {
       "id": "tbu",
@@ -99051,7 +99042,7 @@
       "place": 6852,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 2842115.0
+      "localTrips": 2832534.0
     },
     {
       "id": "abr",
@@ -99077,7 +99068,7 @@
       "place": 6853,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 2212726.0
+      "localTrips": 2182335.0
     },
     {
       "id": "aab",
@@ -99103,7 +99094,7 @@
       "place": 6854,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 2203519.0
+      "localTrips": 2193842.0
     },
     {
       "id": "aqu",
@@ -99129,7 +99120,7 @@
       "place": 6855,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 1944033.0
+      "localTrips": 1933399.0
     },
     {
       "id": "nar",
@@ -99155,7 +99146,7 @@
       "place": 6856,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 1632811.0
+      "localTrips": 1628777.0
     },
     {
       "id": "abx",
@@ -99181,7 +99172,7 @@
       "place": 6857,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 1547532.0
+      "localTrips": 1522040.0
     },
     {
       "id": "mtj",
@@ -99542,7 +99533,7 @@
       "place": 6890,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 1831609.0
+      "localTrips": 1826677.0
     },
     {
       "id": "sby",
@@ -99568,7 +99559,7 @@
       "place": 6892,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 1282953.0
+      "localTrips": 1252411.0
     },
     {
       "id": "aka",
@@ -99594,7 +99585,7 @@
       "place": 6893,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 1315684.0
+      "localTrips": 1331252.0
     },
     {
       "id": "baz",
@@ -99620,7 +99611,7 @@
       "place": 6894,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 944393.0
+      "localTrips": 930845.0
     },
     {
       "id": "aah",
@@ -99646,7 +99637,7 @@
       "place": 6895,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 1118917.0
+      "localTrips": 1112131.0
     },
     {
       "id": "ynb",
@@ -99672,7 +99663,7 @@
       "place": 6897,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 1039150.0
+      "localTrips": 1037822.0
     },
     {
       "id": "chf",
@@ -100090,56 +100081,6 @@
       "localTrips": 2768931.0
     },
     {
-      "id": "dam",
-      "name": "Dammam",
-      "origin": {
-        "lon": 50.1015,
-        "lat": 26.4406
-      },
-      "center": [
-        50.1015,
-        26.4406
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.625,
-        16.931,
-        55.687,
-        29.178
-      ],
-      "place": 6950,
-      "country": "SA",
-      "realm": "saudi-arabia",
-      "localTrips": 16336293.0
-    },
-    {
-      "id": "mei",
-      "name": "Medina",
-      "origin": {
-        "lon": 39.6455,
-        "lat": 24.4813
-      },
-      "center": [
-        39.6455,
-        24.4813
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        38.356,
-        22.501,
-        42.179,
-        26.823
-      ],
-      "place": 6952,
-      "country": "SA",
-      "realm": "saudi-arabia",
-      "localTrips": 5785022.0
-    },
-    {
       "id": "abd",
       "name": "Abu Dhabi",
       "kind": "zone",
@@ -100166,32 +100107,6 @@
       "localTrips": 9485033.0
     },
     {
-      "id": "atf",
-      "name": "Al Taif",
-      "kind": "zone",
-      "origin": {
-        "lon": 40.4219,
-        "lat": 21.2601
-      },
-      "center": [
-        40.4219,
-        21.2601
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        38.646,
-        20.234,
-        43.85,
-        23.714
-      ],
-      "place": 6954,
-      "country": "SA",
-      "realm": "saudi-arabia",
-      "localTrips": 3392969.0
-    },
-    {
       "id": "hai",
       "name": "Hail",
       "kind": "zone",
@@ -100215,7 +100130,7 @@
       "place": 6955,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 1533678.0
+      "localTrips": 1528509.0
     },
     {
       "id": "waw",
@@ -100241,7 +100156,7 @@
       "place": 6956,
       "country": "SA",
       "realm": "saudi-arabia",
-      "localTrips": 943671.0
+      "localTrips": 939131.0
     },
     {
       "id": "wit",
@@ -173692,6 +173607,107 @@
       "country": "PK",
       "localTrips": 1938185.0,
       "realm": "pakistan"
+    },
+    {
+      "id": "riy",
+      "name": "Riyadh",
+      "origin": {
+        "lon": 46.6849,
+        "lat": 24.6909
+      },
+      "center": [
+        46.6849,
+        24.6909
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        46.059,
+        24.201,
+        47.8,
+        26.7
+      ],
+      "place": 11431,
+      "country": "SA",
+      "localTrips": 24993763.0,
+      "realm": "saudi-arabia"
+    },
+    {
+      "id": "dam",
+      "name": "Dammam",
+      "origin": {
+        "lon": 50.1015,
+        "lat": 26.4406
+      },
+      "center": [
+        50.1015,
+        26.4406
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.625,
+        18.599,
+        55.687,
+        29.178
+      ],
+      "place": 11432,
+      "country": "SA",
+      "localTrips": 16017421.0,
+      "realm": "saudi-arabia"
+    },
+    {
+      "id": "atf",
+      "name": "Al Taif",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.4219,
+        "lat": 21.2601
+      },
+      "center": [
+        40.4219,
+        21.2601
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        40.166,
+        20.234,
+        43.85,
+        23.714
+      ],
+      "place": 11433,
+      "country": "SA",
+      "localTrips": 3054752.0,
+      "realm": "saudi-arabia"
+    },
+    {
+      "id": "mei",
+      "name": "Medina",
+      "origin": {
+        "lon": 39.6455,
+        "lat": 24.4813
+      },
+      "center": [
+        39.6455,
+        24.4813
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.356,
+        21.852,
+        42.179,
+        26.823
+      ],
+      "place": 11434,
+      "country": "SA",
+      "localTrips": 6189949.0,
+      "realm": "saudi-arabia"
     }
   ]
 }
