@@ -450,7 +450,11 @@ shows an earlier edit's figures [T-1276]; each button's hover names the train
   (one-way), or "Trains can't turn back near {station}" (can't turn back), with the target icon
   ("Show on the map") to frame the place and restore a dismissed mark when Track issues is on; with no
   row it reads the line's issue (`NoLapBack` with the `LoopDirection` row, `NoWayBack` as "Trains can't
-  turn back at the end of this line", else "No route between these stops").
+  turn back at the end of this line", else "No route between these stops"). The line panel alerts only
+  on what is certainly wrong (the line can't run, or full track holds trains back). A hint the game
+  may be misreading, such as a gap an automatic crossover gets around, is a mark on the map, never an
+  alert in the panel (her 12-18: "its not necessarily a broken line, we might be misinterpreting
+  something so we shouldnt show very prominent unsilenceable alerts").
 
 #### Today on a running line
 
