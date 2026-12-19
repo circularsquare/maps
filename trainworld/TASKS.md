@@ -297,7 +297,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From its trace (notes/T-7011.md): the progress tick is cheap (worst 8.2 ms). Asia pan-z10-clock's long timer frames are zonePlace.ts bumpLoaded x6 (69-100 ms: incomeFor, netFigures, demandClient), coarseOutlines zonesOfLines (103 ms) and GroupPill flushPills on mousedown (163 ms). Plan those, biggest first.
   - Goal: No timer or mousedown frame over 50 ms on her Asia save while master shows one.
   - Other: notes/T-7011.md (the trace)
-- T-7103 [P2] {L:edit-speed} {goal:P1} Prove a stop order unroutable without a capped search
+- T-7103 [P2] {L:edit-speed} {goal:P1} Prove a stop order unroutable without a capped search (taking, 2026-12-19, agent t7103)
   - Context: 6 of 9 capped searches on Seoul clicks without a hover are unroutable slots searched before any best exists (notes/T-7103.md). Bounding or reordering them changes picks (notes/T-7103-plan-L2.md: L14 Geumjeong gets a 28 min longer trip), so picks stay master's. Plan: notes/T-7103-design.md (a cost-free reachability pass skips slots both searches find unroutable). About 85 min, Neon.
   - Goal: A Seoul stop click without a hover first runs at most one capped search
   - Other: notes/T-6972.md
@@ -957,6 +957,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7131 [P3] {L:timetables} A pair of timed lines averages on weekends only
   - Context: From the 0.5.0.4 release findings (T-4510): when one of two timed lines is released alone, or a pair is timed later, the pair's averaged offset shows on weekends only. Saves are fine. Reach: few.
   - Goal: A pair of timed lines averages the same on weekdays and weekends however it was timed.
+- T-7137 [P1] {L:timetables} Fewer minutes between trains never means fewer trains
+  - Context: Her 12-19, North America save day 861, Adapazari Line 5 (a lasso tram line sharing track only with itself): 11 min midday gives 6 trams, 8 min rush gives 4. 'i think we should never have train count go down when headway goes down.' So the periods use different round-trip times. Diagnosis first.
+  - Goal: On every line, a shorter headway never gives fewer trains; Line 5's periods use one round-trip time
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.
@@ -1158,6 +1161,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7106 [P2] {L:checks} Five-minute service holds most arrivals at the Y terminus
   - Context: checks/t2980-terminus.mjs, its scene now laid the player's way (T-7105): on five-minute service 16 of 23 arrivals are held, mean 40 s, against at most 6 and 20 s; three-train service holds 0 of 22. End stations now stand 3 m short of their track ends (END_PAD). Four older T-3231 expectations also still fail. Needs a diagnosis first.
   - Goal: Know whether placement or train regulation causes the holds, and the check passes without weaker expectations
+- T-7138 [P1] {L:checks} Red banners show only real faults
+  - Context: Her 12-19: 'are these genuinely all real issues? ... ive never erally playtested without getting these. do you guys see these while testing?' Today: I5 drawn gap, 2-5 px, Lines 4 and 5 at Adapazari. Sort each banner kind into real fault or check noise; agents' game runs must fail on any banner.
+  - Goal: Her playtests show no banner unless something is really broken, and agents' game checks see every banner she would
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
