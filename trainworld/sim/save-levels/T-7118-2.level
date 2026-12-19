@@ -1,0 +1,1 @@
+Unpaired rails of 2+ track pieces meeting a rail within LEAD_M join it even if it already has a pair (no new bytes).

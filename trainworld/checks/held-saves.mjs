@@ -135,7 +135,10 @@ function diagonalLeads(api, edges, { EDGE_INFO_STRIDE, EDGE_COL }) {
 }
 
 function unjoinedMeets(api) {
-  const raw = api.unjoined_meets?.() ?? [];
+  if (typeof api.unjoined_meets !== 'function') {
+    throw new Error('WASM lacks unjoined_meets export; rebuild WASM');
+  }
+  const raw = api.unjoined_meets();
   const nodes = new Set();
   for (let i = 0; i + 2 < raw.length; i += 3) nodes.add(raw[i]);
   return { count: Math.floor(raw.length / 3), nodes: [...nodes].sort((a, b) => a - b) };
@@ -190,8 +193,7 @@ async function extract({ wasm, track, level, convert, layout, old, railOnly }) {
     if (railOnly) return { railMetres };
     const strides = TrackApi.polyline_strides(), lines = routes(api, layout, strides);
     const leads = diagonalLeads(api, edges, layout);
-    const meets = unjoinedMeets(api);
-    return old ? compare(old, lines, railMetres, leads, meets) : { seconds, scale: scaleOf(api, edges, layout, strides), lines, railMetres };
+    return old ? compare(old, lines, railMetres, leads, unjoinedMeets(api)) : { seconds, scale: scaleOf(api, edges, layout, strides), lines, railMetres };
   } catch (error) {
     return { error: String(error) };
   } finally { api.free(); }

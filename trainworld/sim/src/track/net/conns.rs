@@ -212,6 +212,8 @@ impl PairWindow {
     }
 }
 
+/// Missing pairs found by `Network::meet_pairs` / `meet_pairs_skip` (R9 / I6), plus `Join::Loose` ends to clear to
+/// `Auto` when those pairs are stored.
 #[derive(Clone, Debug, Default)]
 pub struct MeetPairs {
     pub pairs: Vec<(u32, (u32, u32))>,
@@ -612,9 +614,10 @@ impl Network {
         self.port_sign(n, end.at.port as usize) * self.track_off_at(end.edge, key, s)
     }
 
-    /// R9 / I6: missing pairs at `nodes` where two opposite-side, unpaired, non-linked ends with ids on different
-    /// 2+ track pieces meet within `LEAD_M` (nearest first, one to one, clearing `Join::Loose` to `Auto`), excluding
-    /// any pair `off_track_in` would refuse once those ends are `Auto`.
+    /// R9 / I6: missing pairs at `nodes` where an unpaired, non-linked end with an id on a 2+ track piece meets an
+    /// opposite-side, non-linked end with an id on another 2+ track piece within `LEAD_M` (nearest first, whether or
+    /// not the rail across already has a pair, clearing `Join::Loose` to `Auto`), excluding any pair `off_track_in`
+    /// would refuse once those ends are `Auto`.
     pub fn meet_pairs(&self, nodes: &[u32]) -> MeetPairs {
         self.meet_pairs_skip(nodes, |_, _| false)
     }
@@ -630,9 +633,10 @@ impl Network {
             let ends = self.node_ends(n);
             let pos_m: Vec<f64> = ends.iter().map(|x| self.end_pos_m(n, x)).collect();
             let stored = self.conns_at(n);
-            let paired = |id: u32| stored.iter().any(|&(u, v)| u == id || v == id);
+            let mut used: Vec<bool> =
+                ends.iter().map(|x| stored.iter().any(|&(u, v)| u == x.at.id || v == x.at.id)).collect();
             let ok = |x: &NodeEnd| {
-                if x.at.id == 0 || x.at.linked || self.edge_tracks[x.edge as usize] < 2 || paired(x.at.id) {
+                if x.at.id == 0 || x.at.linked || self.edge_tracks[x.edge as usize] < 2 {
                     return false;
                 }
                 if x.at.loose {
@@ -649,7 +653,7 @@ impl Network {
                     continue;
                 }
                 for j in i + 1..ends.len() {
-                    if !ok(&ends[j]) {
+                    if (used[i] && used[j]) || !ok(&ends[j]) {
                         continue;
                     }
                     let (a, b) = (&ends[i], &ends[j]);
@@ -672,9 +676,8 @@ impl Network {
             let mut at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
             let base_bad = self.off_track_in(p, &at, stored);
             let mut kept = stored.to_vec();
-            let mut used = vec![false; ends.len()];
             for (_, i, j) in cands {
-                if used[i] || used[j] {
+                if used[i] && used[j] {
                     continue;
                 }
                 let pr = pair(ends[i].at.id, ends[j].at.id);
@@ -687,16 +690,16 @@ impl Network {
                 trial_at[j].loose = false;
                 let trial_bad = self.off_track_in(p, &trial_at, &trial_conns);
                 if trial_bad.iter().all(|b| base_bad.binary_search(b).is_ok()) {
+                    for idx in [i, j] {
+                        if at[idx].loose {
+                            out.clear_loose.push((ends[idx].edge, ends[idx].w, ends[idx].slot));
+                        }
+                    }
                     used[i] = true;
                     used[j] = true;
                     kept = trial_conns;
                     at = trial_at;
                     out.pairs.push((n, pr));
-                    for idx in [i, j] {
-                        if ends[idx].at.loose {
-                            out.clear_loose.push((ends[idx].edge, ends[idx].w, ends[idx].slot));
-                        }
-                    }
                 }
             }
         }
@@ -704,13 +707,13 @@ impl Network {
     }
 
     /// One-time load heal for saves below `MET_PAIRS_LEVEL`: pair all meeting ends found by `meet_pairs` and derive.
-    pub fn pair_met_ends(&mut self) -> Vec<u32> {
+    pub fn pair_met_ends(&mut self) {
         let nodes: Vec<u32> = (0..self.node_count() as u32)
             .filter(|&n| self.node_ok(n) && self.port_count(n) >= 2)
             .collect();
         let met = self.meet_pairs(&nodes);
         if met.pairs.is_empty() {
-            return vec![];
+            return;
         }
         for (e, w, slot) in met.clear_loose {
             self.edge_recs[e as usize].recs_mut()[slot].join[w] = Join::Auto;
@@ -720,7 +723,6 @@ impl Network {
         for (n, pr) in met.pairs {
             by_node.entry(n).or_insert_with(|| self.conns_at(n).to_vec()).push(pr);
         }
-        let healed: Vec<u32> = by_node.keys().copied().collect();
         for (n, conns) in by_node {
             self.set_conns(n, conns);
         }
@@ -728,7 +730,6 @@ impl Network {
         if !touched.is_empty() {
             self.derive(&touched);
         }
-        healed
     }
 
     /// Signed laid lateral offset (m, before station spreads) of `end` in node `n`'s frame: passing tracks eased onto

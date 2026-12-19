@@ -467,9 +467,10 @@ const _: () = assert!(LEVEL >= LINKED_ENDS_LEVEL);
 /// load (`Network::meet_old_joins`, no new bytes).
 pub const MEETING_JOINS_LEVEL: u32 = 100;
 const _: () = assert!(LEVEL >= MEETING_JOINS_LEVEL);
-/// First level where rails of 2+ track pieces that meet within `LEAD_M` at a node are paired; saves below it pair
-/// missing meets once on load (`Network::pair_met_ends`, no new bytes).
-pub const MET_PAIRS_LEVEL: u32 = 101;
+/// First level where every unpaired rail of a 2+ track piece meeting another within `LEAD_M` at a node is paired,
+/// including onto an already-paired rail; saves below it pair missing meets once on load (`Network::pair_met_ends`, no
+/// new bytes).
+pub const MET_PAIRS_LEVEL: u32 = 102;
 const _: () = assert!(LEVEL >= MET_PAIRS_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;

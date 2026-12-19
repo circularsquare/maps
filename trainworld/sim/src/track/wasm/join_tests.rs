@@ -49,3 +49,25 @@ fn t7118_an_edit_joins_rails_that_meet() {
     assert_eq!(a.run(Op::Conns { node: n, conns: cut }), 0, "{}", a.issues());
     assert_eq!(a.w.net.conns_at(n), &before[..]);
 }
+
+#[test]
+fn t7118_a_merge_that_meets_is_joined() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let double = piece(&a, node_near(&a, 0.0, 0.0), n);
+    let quad = piece_to(&a, n, 4000.0, 0.0);
+    let before = a.w.net.conns_at(n).to_vec();
+    assert_eq!(before.len(), 4, "quad off double end starts with 4 pairs: {before:?}");
+    let outer = id_of(&a, quad, 0, n);
+    let cut: Vec<(u32, u32)> = before.iter().copied().filter(|&(u, v)| u != outer && v != outer).collect();
+    assert_eq!(cut.len(), 3, "removing outer quad track's pair leaves 3: {cut:?}");
+    assert_eq!(a.run(Op::Conns { node: n, conns: cut }), 0, "{}", a.issues());
+    assert_eq!(a.w.net.conns_at(n), &before[..]);
+    let m = moves(&a, n);
+    assert!(
+        m.iter().any(|&(u, v)| (u == (quad, 0) && v.0 == double) || (v == (quad, 0) && u.0 == double)),
+        "outer quad track has a move onto double: got {m:?}"
+    );
+}
