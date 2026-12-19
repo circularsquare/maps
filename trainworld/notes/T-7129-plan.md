@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-19 10:38 (orchestrator, answering t7129's question 1):** Leave it; I delete it at landing. The two files are not identical now: make sure ledger-changes.test.mjs has everything the old ledger-changes.mjs checks, and say so in your report. Regenerate INDEX.md as if the old file were gone (or note the one stray row I should expect). Question: "Opus review finding 4 asks me to delete the leftover untracked trainworld/checks/ledger-changes.mjs (superseded by ledger-changes.test.mjs) before regenerating checks/INDEX.md with checks_index.py. I have no delete-file tool and Remove-Item/rm is not in the command allowlist. Should I leave it for you to delete, or can you delete it in t7129 or allow Remove-Item trainworld/checks/ledger-changes.mjs?"
 
+**Call made mid-build, 12-19 15:26 (orchestrator, to t7136):** Review passed: trainworld/notes/T-7136-review.md (on master); fix any nit in it that is a real fault. Then finish your budget row: one game run (play.mjs) that loads a save older than 120 days and shows the Money tab's totals unchanged before and after a day's fold, node trainworld/checks/gates.mjs --change feature, and report with Fate. Ask the orchestrator for the perf_bench run in your report; don't run it.
+
 Planner p7129, 12-19, read-only, against master 14c3b2314. Built on notes/T-7129-diagnosis.md (probes in
 `artifacts/trainworld/scratch/d7129/`). Nothing here was run except the diagnosis's figures it quotes.
 
