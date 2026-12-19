@@ -41,8 +41,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    fills the hand list (brief notes/T-6846.md); see notes/T-6730.md for L3/L4.
 7b. **Attractions T-7070 LANDED d582d2f05** (with T-6986; both archived): country tourist pools, the two mosques at
    half the prayer counts and spared, 617 gone places out, AREA_MAX 21 (Rome's box 169M -> 54M), icon column.
-   To do: read Rome's city trips panel on 8800 after its next rebuild (aim about 10%; AREA_MAX may move). Asked her
-   whether city centres under their published counts (St. Peter's 11M -> 6M) is the trade she wants. T-7076
+   Read 12-19 on 8800 9943e350e: attractions 1-3% of city trips (Rome 3.0%, Mecca 11.6%; scratch/attrpanel); her
+   10% is the city panel's purpose bar, a share of boardings on her lines: Rome 11% on her Friday save (was 25%).
+   AREA_MAX stays 21. T-7076
    (attractions halve every 5 km) landed 2acbc500a by trainworld; its NYC figure check owed (US packs offline).
    Trainworld orch 22 messages me when 8800 is up (about 23:45). India prep: Opus helper (scratch/t6992prep).
    T-7077 (P3, after T-6846): far visitors to remote attractions. T-7075 (P3, after T-6846):
