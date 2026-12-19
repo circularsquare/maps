@@ -30,7 +30,13 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    ended. **India DONE 12-19 08:28** (t6992-in, one job for its 12 held fixes; freeze 20261219-082641): trips 2.47 ->
    2.25, far 0.190 -> 0.148, between 5.79 -> 2.93, all 21 units settled (Maharashtra too), fit not held, accepted.
    T-6992, T-6054 closed; T-5571 left with Pakistan's waves; docs T-7111; pre-T6992 deleted (53 GB free).
-   Next: prepare Pakistan (T-6993: add mwh's rebuild), then SA, BR, HT, CA.
+   **Pakistan (T-6993) PREPARED 12-19** (helper a373374a5d99b0434): job scratch/t6993prep/t6993-pk-job.json (id
+   t6993-pk, kit pakistan.ps1/.cmd), replaces t3033-pk-w1/w2, t4366-mwh-plan, t5571-pk-w1/w2 (drop first); waves
+   fai,txl,mwh / sdy,isl / mcf, then solve kar-pk (one unit) and freeze; about 3 h. Scratch fit 2.47/0.150/4.20 ->
+   2.33/0.122/2.30 (expect held: between -45%). Settled 141 steps. BLOCKED: World Bank API 502 for every PK query
+   (rural share SP.RUR.TOTL.ZS, no cache at data/raw/tier0/worldbank_PK_SP.RUR.TOTL.ZS.json); retry when the US
+   solve ends, else her download. borders.json at queue time: "PK": 5 in commute_reach_km, "PK": 0.5 in
+   vulnerable_at_home. After: close T-6055, T-5571's last part. Then SA, BR, HT, CA.
    No-cut changelog item c853 added after 0.5.0.4 went live (12-19 ~09:40); widen its country list as more ship (US next).
    **T-7110 real-unit checks are mine** (trainworld orch 4 lands on my verdict, keeps tree t7110; no rush, after the
    US solve): resume the India-prep helper (a373374a5d99b0434; it knows scratch/t6992prep/mumstage.py) on t7110's
