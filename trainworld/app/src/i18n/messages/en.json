@@ -3463,7 +3463,7 @@
   "updates.v0504Change43": "trains carrying on around a loop no longer wait to turn back, and riders stay on the train",
   "updates.v0504Change44": "fixed line length, speed, running costs and profit estimates on loops and return routes",
   "updates.v0504Change45": "riders weigh more accurate fares across fare zones",
-  "updates.v0504Change46": "only the biggest attractions on screen show u, and attractions can be hidden",
+  "updates.v0504Change46": "only the biggest attractions on screen show up, and attractions can be hidden",
   "updates.v0504Change47": "high-speed lines keep a white center stripe across zooms, matching in Line and Traffic views",
   "updates.v0504Change48": "map bug fixes",
   "updates.v0504Change49": "fixed zooming while following a train snapping the camera back",

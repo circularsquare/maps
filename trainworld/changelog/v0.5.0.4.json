@@ -763,7 +763,7 @@
     {
       "id": "c834",
       "text": "Only the 15 biggest attractions show in each screen-sized area; smaller ones appear as you zoom in.",
-      "edited": "only the biggest attractions on screen show u, and attractions can be hidden",
+      "edited": "only the biggest attractions on screen show up, and attractions can be hidden",
       "hidden": false,
       "task": "T-7063",
       "by": "trainworld orchestrator 0",
