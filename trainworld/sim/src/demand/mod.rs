@@ -36,6 +36,9 @@ pub use crate::clock;
 pub mod cross;
 /// T-260: kinds of day (weekday, weekend), worked out from the weekday's solve.
 pub mod days;
+/// Furness + Anderson balancing with per-pack pull cap (`bin/joint_gravity.rs`); native only.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod joint_balance;
 pub mod kernel;
 /// T-036: four f32 lanes (wasm simd128, SSE2) for the commute pair loop.
 pub mod lanes;

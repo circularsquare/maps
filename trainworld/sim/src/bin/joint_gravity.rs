@@ -52,10 +52,10 @@
 //! and `--dump` writes the factors and kept trips for comparing two solves.
 
 use serde_json::{json, Value};
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use trainworld_sim::demand::{border_slice, clock::now_ms, cross, kernel, pack};
+use trainworld_sim::demand::{border_slice, clock::now_ms, cross, joint_balance, kernel, pack};
 use trainworld_sim::shared::frame::Frame;
 
 /// T-1000 (docs/zones.md 4): the share of every zone's workers who commute to jobs between
@@ -615,7 +615,7 @@ fn solve(args: Vec<String>) {
     for grp in &groups {
         let zs: Vec<usize> = grp.iter().flat_map(|&pi| packs[pi].off..packs[pi].off + packs[pi].z.n).collect();
         let name = grp.iter().map(|&p| packs[p].id.as_str()).collect::<Vec<_>>().join("+");
-        let b = balance(&ob, &db, &col, &base_row, &base_col, &zs, &zp, np, cap, &|v, rows| sums(v, rows, &zs), tol, max_iters, mix, &mut |k, e, g| {
+        let b = joint_balance::balance(&ob, &db, &col, &base_row, &base_col, &zs, &zp, np, cap, &|v, rows| sums(v, rows, &zs), tol, max_iters, mix, &mut |k, e, g| {
             if k % 10 == 0 {
                 let p = &packs[zp[g] as usize];
                 eprintln!("  {name}: step {k}, max column change {e:.2e} (in {} zone {}), {:.0} s", p.id, g - p.off, (now_ms() - t0) / 1000.0);
@@ -1051,21 +1051,6 @@ impl Grid {
     }
 }
 
-struct Balanced {
-    row: Vec<f64>,
-    col: Vec<f64>,
-    steps: usize,
-    /// max over columns of the step's change |col' / col - 1|: their error against their fill of
-    /// d inside the pull band; the rows are exact
-    err: f64,
-    /// per pack (`part`), the band `col / d` was held in
-    band: Vec<(f64, f64)>,
-    /// per pack, the column sums over d of the columns inside the band (1 when none is held)
-    fill: Vec<f64>,
-    /// per zone: its column held at the band
-    edge: Vec<bool>,
-}
-
 /// `f` over blocks of `block` items out of `len`, on `threads` threads taking blocks as they free up; each
 /// thread makes one `init` state for all its blocks. The results come back in block order.
 fn par_blocks<S, R: Send>(len: usize, block: usize, threads: usize, init: &(dyn Fn() -> S + Sync), f: &(dyn Fn(&mut S, Range<usize>) -> R + Sync)) -> Vec<R> {
@@ -1190,166 +1175,6 @@ fn keep_pairs(flows: HashMap<(u32, u32), f64>, min: f64) -> Vec<((u32, u32), f64
     flows.into_iter().filter(|(_, t)| *t >= min).map(|(k, t)| (k, t * home_all[&k.0] / home_kept[&k.0])).collect()
 }
 
-/// The balance over the zones `zs`: row = o / (W col), col = d / (W^T row), where `sums(v, true)` is
-/// W v and `sums(v, false)` is W^T v. A Furness step maps log col to log col and the solution is its
-/// fixed point. Plain Furness crawls along the few slow modes between weakly joined packs and
-/// regions (500 steps to 2e-4 on the Northeast); Anderson mixing of the last `mix` steps removes
-/// them (T-297). `mix` 0 is plain Furness. Zones outside `zs` keep `base_row` and `base_col` (a fixed
-/// pack's factors, T-786; zero otherwise).
-///
-/// T-1000: a column's pull 1 / (W^T row) is held within `cap` of its pack's (`part`, `np` packs)
-/// d-weighted geometric mean pull, as `kernel::gravity` holds it. Each pack's columns then move by
-/// one factor so that they still meet its d's total (exactly 1 when none is held): its columns
-/// inside the band share what the held ones leave or take over, and its net exchange with every
-/// other pack stays nil, as without the cap.
-#[allow(clippy::too_many_arguments)]
-fn balance(o: &[f64], d: &[f64], c0: &[f64], base_row: &[f64], base_col: &[f64], zs: &[usize], part: &[u16], np: usize, cap: f64, sums: &dyn Fn(&[f64], bool) -> Vec<f64>, tol: f64, max_steps: usize, mix: usize, log: &mut dyn FnMut(usize, f64, usize)) -> Balanced {
-    let lcap = cap.ln();
-    let act: Vec<usize> = zs.iter().copied().filter(|&g| d[g] > 0.0).collect();
-    let mut x: Vec<f64> = act.iter().map(|&g| if c0[g] > 0.0 { c0[g] } else { d[g] }.ln()).collect();
-    // a column no home reaches gets 0, as in plain Furness
-    let mut dead = vec![false; act.len()];
-    let mut hist: VecDeque<(Vec<f64>, Vec<f64>)> = VecDeque::new();
-    let mut prev: Option<(Vec<f64>, Vec<f64>, f64)> = None;
-    let mut best: Option<Balanced> = None;
-    let mut c = base_col.to_vec();
-    for k in 0..max_steps {
-        for (i, &g) in act.iter().enumerate() {
-            c[g] = if dead[i] { 0.0 } else { x[i].exp() };
-        }
-        let s = sums(&c, true);
-        let mut row = base_row.to_vec();
-        for &g in zs {
-            if o[g] > 0.0 && s[g] > 0.0 {
-                row[g] = o[g] / s[g];
-            }
-        }
-        let s = sums(&row, false);
-        // each pack's mean log pull
-        let mut lp = vec![0f64; np];
-        let mut wp = vec![0f64; np];
-        for &g in &act {
-            if s[g] > 0.0 {
-                lp[part[g] as usize] -= d[g] * s[g].ln();
-                wp[part[g] as usize] += d[g];
-            }
-        }
-        for (l, w) in lp.iter_mut().zip(&wp) {
-            if *w > 0.0 {
-                *l /= w;
-            }
-        }
-        let mut gx = vec![0f64; act.len()];
-        let mut f = vec![0f64; act.len()];
-        let mut edge = vec![false; d.len()];
-        // per pack, d's total as the columns would meet it this step
-        let mut met = vec![0f64; np];
-        for (i, &g) in act.iter().enumerate() {
-            if s[g] > 0.0 {
-                let (lb, m) = (-s[g].ln(), lp[part[g] as usize]);
-                if lb < m - lcap || lb > m + lcap {
-                    let e = lb.clamp(m - lcap, m + lcap);
-                    gx[i] = d[g].ln() + e;
-                    met[part[g] as usize] += d[g] * (e - lb).exp();
-                    edge[g] = true;
-                } else {
-                    gx[i] = (d[g] / s[g]).ln();
-                    met[part[g] as usize] += d[g];
-                }
-            } else {
-                dead[i] = true;
-                gx[i] = x[i];
-            }
-        }
-        let shift: Vec<f64> = met.iter().zip(&wp).map(|(&m, &w)| if w > 0.0 { (m / w).ln() } else { 0.0 }).collect();
-        let (mut err, mut worst) = (0f64, 0usize);
-        for (i, &dd) in dead.iter().enumerate() {
-            if !dd {
-                gx[i] -= shift[part[act[i]] as usize];
-                f[i] = gx[i] - x[i];
-                let e = (-f[i]).exp_m1().abs();
-                if e > err {
-                    (err, worst) = (e, act[i]);
-                }
-            }
-        }
-        log(k, err, worst);
-        if best.as_ref().is_none_or(|b| err < b.err) {
-            let band = lp.iter().zip(&shift).map(|(&m, &sh)| ((m - lcap - sh).exp(), (m + lcap - sh).exp())).collect();
-            best = Some(Balanced { row, col: c.clone(), steps: k + 1, err, band, fill: shift.iter().map(|sh| (-sh).exp()).collect(), edge });
-        }
-        if err < tol {
-            break;
-        }
-        let fnorm = f.iter().map(|v| v * v).sum::<f64>().sqrt();
-        if let Some((fp, gp, fnp)) = prev.take() {
-            if fnorm > 2.0 * fnp {
-                hist.clear();
-            } else if mix > 0 {
-                hist.push_back((f.iter().zip(&fp).map(|(a, b)| a - b).collect(), gx.iter().zip(&gp).map(|(a, b)| a - b).collect()));
-                if hist.len() > mix {
-                    hist.pop_front();
-                }
-            }
-        }
-        let gamma = if hist.is_empty() { None } else { least_squares(&hist, &f) };
-        if gamma.is_none() {
-            hist.clear();
-        }
-        x = match &gamma {
-            Some(gm) => {
-                let mut xn = gx.clone();
-                for (j, (_, dg)) in hist.iter().enumerate() {
-                    for (v, dv) in xn.iter_mut().zip(dg) {
-                        *v -= gm[j] * dv;
-                    }
-                }
-                xn
-            }
-            None => gx.clone(),
-        };
-        prev = Some((f, gx, fnorm));
-    }
-    let mut b = best.unwrap();
-    b.steps = b.steps.max(1);
-    b
-}
-
-/// gamma minimising |f - sum_j gamma_j df_j| (normal equations, lightly regularised); None when singular
-fn least_squares(hist: &VecDeque<(Vec<f64>, Vec<f64>)>, f: &[f64]) -> Option<Vec<f64>> {
-    let m = hist.len();
-    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
-    let mut a = vec![vec![0f64; m + 1]; m];
-    for i in 0..m {
-        for j in 0..m {
-            a[i][j] = dot(&hist[i].0, &hist[j].0);
-        }
-        a[i][m] = dot(&hist[i].0, f);
-    }
-    let tr: f64 = (0..m).map(|i| a[i][i]).sum::<f64>() / m as f64;
-    for (i, r) in a.iter_mut().enumerate() {
-        r[i] += 1e-12 * tr;
-    }
-    for p in 0..m {
-        let piv = (p..m).max_by(|&i, &j| a[i][p].abs().total_cmp(&a[j][p].abs()))?;
-        a.swap(p, piv);
-        if a[p][p].abs() <= 1e-300 {
-            return None;
-        }
-        for i in p + 1..m {
-            let r = a[i][p] / a[p][p];
-            for j in p..=m {
-                a[i][j] -= r * a[p][j];
-            }
-        }
-    }
-    let mut x = vec![0f64; m];
-    for i in (0..m).rev() {
-        x[i] = (a[i][m] - (i + 1..m).map(|j| a[i][j] * x[j]).sum::<f64>()) / a[i][i];
-    }
-    x.iter().all(|v| v.is_finite()).then_some(x)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1431,99 +1256,6 @@ mod tests {
             assert_eq!((pg.decay_pow, pg.decay_km, pg.flat_km, pg.border_factor), want, "{id}");
         }
         fs::remove_dir_all(root).unwrap();
-    }
-
-    /// Two blocks of 40 zones joined weakly, as packs are: Anderson reaches what plain Furness reaches
-    /// after thousands of steps, in a small fraction of them.
-    #[test]
-    fn anderson_matches_long_furness() {
-        let n = 80;
-        let mut w = vec![0f64; n * n];
-        let mut seed = 7u64;
-        let mut rnd = || {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            (seed >> 11) as f64 / (1u64 << 53) as f64
-        };
-        let pos: Vec<f64> = (0..n).map(|i| i as f64 + rnd()).collect();
-        for i in 0..n {
-            for j in 0..n {
-                let k = if (i < 40) == (j < 40) { 1.0 } else { 0.002 };
-                w[i * n + j] = k * (-(pos[i] - pos[j]).abs() / 6.0).exp() * (1.0 + 0.5 * rnd());
-            }
-        }
-        let mut o: Vec<f64> = (0..n).map(|_| 1.0 + 9.0 * rnd()).collect();
-        let d: Vec<f64> = (0..n).map(|i| if i % 13 == 5 { 0.0 } else { 1.0 + 9.0 * rnd() }).collect();
-        // each block's homes equal its jobs, as each pack's do
-        for b in [0..40, 40..80] {
-            let (so, sd): (f64, f64) = (o[b.clone()].iter().sum(), d[b.clone()].iter().sum());
-            o[b.clone()].iter_mut().for_each(|v| *v *= sd / so);
-        }
-        let sums = |v: &[f64], rows: bool| -> Vec<f64> {
-            (0..n).map(|g| (0..n).map(|h| v[h] * if rows { w[g * n + h] } else { w[h * n + g] }).sum()).collect()
-        };
-        let zs: Vec<usize> = (0..n).collect();
-        let z = vec![0f64; n];
-        let part = vec![0u16; n];
-        let slow = balance(&o, &d, &d, &z, &z, &zs, &part, 1, f64::INFINITY, &sums, 1e-10, 50000, 0, &mut |_, _, _| {});
-        let fast = balance(&o, &d, &d, &z, &z, &zs, &part, 1, f64::INFINITY, &sums, 1e-10, 50000, 8, &mut |_, _, _| {});
-        eprintln!("furness {} steps, anderson {}", slow.steps, fast.steps);
-        assert!(slow.err < 1e-10 && fast.err < 1e-10, "{} {}", slow.err, fast.err);
-        assert!(fast.steps * 10 < slow.steps, "anderson {} steps, furness {}", fast.steps, slow.steps);
-        // flows agree (the factors themselves are fixed only up to row x a, col / a); the weak link
-        // fixes the blocks' relative scale only to about err / (the link's share), hence 1e-6
-        for i in 0..n {
-            for j in 0..n {
-                let (a, b) = (slow.row[i] * slow.col[j], fast.row[i] * fast.col[j]);
-                assert!((a - b).abs() <= 1e-6 * a.max(b).max(1e-300), "{i} {j} {a} {b}");
-            }
-        }
-        for j in 0..n {
-            assert_eq!(fast.col[j] == 0.0, d[j] == 0.0);
-        }
-        // T-786: block A solved with block B held at the joint solution gives the joint flows back
-        let a: Vec<usize> = (0..40).collect();
-        let (mut br, mut bc) = (vec![0f64; n], vec![0f64; n]);
-        br[40..n].copy_from_slice(&fast.row[40..n]);
-        bc[40..n].copy_from_slice(&fast.col[40..n]);
-        let part = balance(&o, &d, &d, &br, &bc, &a, &part, 1, f64::INFINITY, &sums, 1e-10, 50000, 8, &mut |_, _, _| {});
-        for i in 0..40 {
-            for j in 0..n {
-                let (x, y) = (fast.row[i] * fast.col[j], part.row[i] * part.col[j]);
-                assert!((x - y).abs() <= 1e-6 * x.max(y).max(1e-300), "fixed: {i} {j} {x} {y}");
-            }
-        }
-    }
-
-    /// T-1000: a far cluster with five times the jobs of its homes. Its columns are held at the
-    /// band, short of their jobs; the others share what they leave at one fill; rows exact.
-    #[test]
-    fn pull_cap_holds_far_surplus() {
-        let pos: Vec<f64> = (0..40).map(|i| i as f64).chain((0..10).map(|i| 200.0 + i as f64)).collect();
-        let n = pos.len();
-        let w: Vec<f64> = (0..n * n).map(|k| (-(pos[k / n] - pos[k % n]).abs() / 6.0).exp()).collect();
-        let mut o: Vec<f64> = (0..n).map(|i| if i < 40 { 10.0 } else { 1.0 }).collect();
-        let d: Vec<f64> = (0..n).map(|i| if i < 40 { 10.0 } else { 5.0 }).collect();
-        let (so, sd): (f64, f64) = (o.iter().sum(), d.iter().sum());
-        o.iter_mut().for_each(|v| *v *= sd / so);
-        let sums = |v: &[f64], rows: bool| -> Vec<f64> { (0..n).map(|g| (0..n).map(|h| v[h] * if rows { w[g * n + h] } else { w[h * n + g] }).sum()).collect() };
-        let zs: Vec<usize> = (0..n).collect();
-        let z = vec![0f64; n];
-        let part = vec![0u16; n];
-        let b = balance(&o, &d, &d, &z, &z, &zs, &part, 1, 20.0, &sums, 1e-11, 5000, 8, &mut |_, _, _| {});
-        assert!(b.err < 1e-10, "err {} after {} steps", b.err, b.steps);
-        let (sr, sc) = (sums(&b.col, true), sums(&b.row, false));
-        for g in 0..n {
-            assert!((b.row[g] * sr[g] / o[g] - 1.0).abs() < 1e-9, "row {g}");
-            let r = b.col[g] * sc[g] / d[g];
-            if b.edge[g] {
-                assert!(g >= 40 && r < 0.5 && (b.col[g] / d[g] / b.band[0].1 - 1.0).abs() < 1e-8, "held {g}: fill {r}");
-            } else {
-                assert!((r / b.fill[0] - 1.0).abs() < 1e-8, "inside {g}: {r} against {}", b.fill[0]);
-            }
-        }
-        assert!(b.edge[40..].iter().all(|&e| e) && b.fill[0] > 1.0);
-        let total: f64 = (0..n).map(|g| b.col[g] * sc[g]).sum();
-        assert!((total / sd - 1.0).abs() < 1e-9);
     }
 
     #[test]
@@ -1745,7 +1477,7 @@ mod tests {
         let zs = vec![0, 1, 2, 3];
         let z0 = vec![0.0; 4];
         let part = vec![0u16, 0, 1, 1];
-        let base = balance(&o, &jobs, &jobs, &z0, &z0, &zs, &part, 2, f64::INFINITY, &sums, 1e-10, 500, 8, &mut |_, _, _| {});
+        let base = joint_balance::balance(&o, &jobs, &jobs, &z0, &z0, &zs, &part, 2, f64::INFINITY, &sums, 1e-10, 500, 8, &mut |_, _, _| {});
 
         let empty_net = border_slice::parse_net_commuting(&json!({"rows": []}));
         let inp = border_slice::SliceInput {
@@ -1759,7 +1491,7 @@ mod tests {
         for g in 0..4 {
             ob0[g] -= s0.slice_out[g];
         }
-        let b0 = balance(&ob0, &jobs, &jobs, &z0, &z0, &zs, &part, 2, f64::INFINITY, &sums, 1e-10, 500, 8, &mut |_, _, _| {});
+        let b0 = joint_balance::balance(&ob0, &jobs, &jobs, &z0, &z0, &zs, &part, 2, f64::INFINITY, &sums, 1e-10, 500, 8, &mut |_, _, _| {});
         for g in 0..4 {
             assert_eq!(b0.row[g].to_bits(), base.row[g].to_bits());
             assert_eq!(b0.col[g].to_bits(), base.col[g].to_bits());
@@ -1787,7 +1519,7 @@ mod tests {
                 db1[g] = jobs[g] * (so / sj);
             }
         }
-        let b1 = balance(&ob1, &db1, &db1, &z0, &z0, &zs, &part, 2, f64::INFINITY, &sums, 1e-10, 500, 8, &mut |_, _, _| {});
+        let b1 = joint_balance::balance(&ob1, &db1, &db1, &z0, &z0, &zs, &part, 2, f64::INFINITY, &sums, 1e-10, 500, 8, &mut |_, _, _| {});
         assert!(b1.err < 1e-9);
         // Feeder balanced jobs shrank by exact 10,000; hub balanced jobs stayed at 50,000 + 10,000 slice on top.
         assert!((db1[0] + db1[1] - 40_000.0).abs() < 1e-6);
