@@ -1,5 +1,7 @@
 # T-7118 plan: rails that meet at a node are joined (landing 1 of 2)
 
+**Call made mid-build, 12-19 14:03 (orchestrator, to t7118):** Design round done: read the 'Design round 12-19' section at the top of notes/T-7118-plan.md (it overrides the older sections). The Warsaw ends are Add a track's old loose ends (before T-6491), not player intent: pair lined-up ends that have no pair there, loose ones included (set Auto), nearest first, one to one; at edit time leave alone loose ends laid by that same edit. Its Neon check (notes/T-7118-check2.md) passed with three gaps: verify each against the code and handle it as the check says, or say in your report why not. Her 12-19: 'yes lets please attach any loose ends that match up exactly. we can fold in R90 sure.' So also fold R90 in docs/track-rules.md: old 'Adding a track takes its neighbour's drawn shape and spacing; its ends join free ends they line up with, taking their way.' new 'Adding a track takes its neighbour's drawn shape and spacing, and its ends take the way of the tracks they join.' R9's approved wording goes in as planned. Stop rule: if any Add a track test's outcome changes, stop and report. Then full agent_cargo.py test, agent_cargo.py wasm, held-saves.mjs, gates.mjs, and report.
+
 Builds on notes/T-7118-diagnosis.md and notes/warsaw-2026-12-19.md. Read-only planner, 12-19. Neon check:
 notes/T-7118-check.md (pass with three fixes, all folded in below).
 
