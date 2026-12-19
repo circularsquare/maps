@@ -1107,6 +1107,13 @@ pub(super) fn tail_rows(v: &[f64], prefix: usize) -> &[f64] {
     &v[prefix + 1 + n..]
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HopWay {
+    None,
+    Reaches,
+    Against(crate::track::compile::TrackId),
+}
+
 impl TrackApi {
     pub(super) fn preview_rail_line(&self, line: u32) -> Option<LineData> {
         self.w.net.line_data(line).filter(|d| d.bus.is_none() && d.ferry.is_none())
@@ -1267,8 +1274,10 @@ impl TrackApi {
         let open = !closed(order);
         for (k, w) in order.windows(2).enumerate() {
             let end_xo = open && k == 0 && self.turnbacks_enabled();
-            if !self.hop_reaches(w[0], w[1], tram, true, end_xo) {
-                return Some(self.hop_reaches(w[0], w[1], tram, false, end_xo));
+            match self.hop_way(w[0], w[1], tram, end_xo) {
+                HopWay::Reaches => {}
+                HopWay::Against(_) => return Some(true),
+                HopWay::None => return Some(false),
             }
         }
         None
@@ -1298,9 +1307,9 @@ impl TrackApi {
     }
 
     /// Tracks reachable from `t` across node `u`: stored `moves`, plus `turns` when `turns` is set
-    /// (at a `turn_end` in `hop_reaches`, plus same-track reversal on `one_way_single` when
-    /// `rev_one_way` is set so ignoring track ways recovers the turn `compile.rs` stripped), plus
-    /// opposite-side `one_way_single` links at an unusable node when `unusable` is set.
+    /// (at a `turn_end` in `hop_way`, plus same-track reversal on `one_way_single` with `with_ways = false`
+    /// so ignoring track ways recovers the turn `compile.rs` stripped), plus opposite-side `one_way_single`
+    /// links at an unusable node (`with_ways = false`). `visit` receives `(next_track, end_w, with_ways)`.
     fn track_steps(
         &self,
         t: crate::track::compile::TrackId,
@@ -1309,9 +1318,7 @@ impl TrackApi {
         tram: bool,
         turns: bool,
         end_xo: bool,
-        rev_one_way: bool,
-        unusable: bool,
-        mut visit: impl FnMut(crate::track::compile::TrackId, u32),
+        mut visit: impl FnMut(crate::track::compile::TrackId, u32, bool),
     ) {
         let net = &self.w.net;
         let track_ok = |tk: crate::track::compile::TrackId| -> bool {
@@ -1325,22 +1332,22 @@ impl TrackApi {
             let (x, y) = (&nt.ends[a as usize], &nt.ends[b as usize]);
             let next = if mine(x) { Some(y) } else if mine(y) { Some(x) } else { None };
             if let Some(next) = next.filter(|x| track_ok(x.track)) {
-                visit(next.track, code(next) & 1);
+                visit(next.track, code(next) & 1, true);
             }
         }
         if turns {
             if end_xo {
                 for ntk in net.piece_tracks(net.track(t).piece) {
                     if ntk != t && track_ok(ntk) {
-                        visit(ntk, incoming);
+                        visit(ntk, incoming, true);
                     }
                 }
             }
-            if rev_one_way && net.one_way_single(net.track(t).piece) && track_ok(t) {
-                visit(t, incoming);
+            if net.one_way_single(net.track(t).piece) && track_ok(t) {
+                visit(t, incoming, false);
             }
         }
-        if unusable && net.node_unusable(u) != 0 {
+        if net.node_unusable(u) != 0 {
             for x in nt.ends.iter().filter(|x| mine(x)) {
                 for y in &nt.ends {
                     if net.compiled_port_side(u, y.port) != net.compiled_port_side(u, x.port)
@@ -1349,7 +1356,7 @@ impl TrackApi {
                             || net.ends_paired(u, x, y))
                         && track_ok(y.track)
                     {
-                        visit(y.track, code(y) & 1);
+                        visit(y.track, code(y) & 1, false);
                     }
                 }
             }
@@ -1358,58 +1365,99 @@ impl TrackApi {
 
     /// Directed reach from station `a` to station `b` over stored moves (R9) and stored turns at
     /// `turn_end` nodes (plus multi-track turnback at a `turn_end` when `end_xo` is set, matching
-    /// `net/cycle.rs`'s fresh run-end turnback crossover), respecting each track's `way` (R12) when `ways` is true.
-    pub(crate) fn hop_reaches(&self, a: u32, b: u32, tram: bool, ways: bool, end_xo: bool) -> bool {
+    /// `net/cycle.rs`'s fresh run-end turnback crossover). A step allowed with track ways (R12) costs
+    /// 0; a step only allowed ignoring ways (against a track's way, `one_way_single` reversal, or an
+    /// unusable node's link) costs 1. Returns `Reaches` on a cost-0 path, `Against(tk)` with the
+    /// first cost-1 track on a cheapest path, or `None` when not joined.
+    pub(crate) fn hop_way(&self, a: u32, b: u32, tram: bool, end_xo: bool) -> HopWay {
         use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
-        use std::collections::VecDeque;
+        use std::collections::{HashMap, VecDeque};
         let net = &self.w.net;
         let targets = self.one_way_station_tracks(b, tram);
         if targets.is_empty() {
-            return false;
+            return HopWay::None;
         }
         if a == b {
-            return true;
+            return HopWay::Reaches;
         }
         let a_anchored = net.anchor_of(a).is_some();
         let b_anchored = net.anchor_of(b).is_some();
-        let mut seen = vec![0u8; net.track_id_count()];
-        let mut queue: VecDeque<(TrackId, u8, u32)> = VecDeque::new();
-        let mut from_cut = std::collections::HashSet::new();
+        let mut best = vec![[u32::MAX; 2]; net.track_id_count()];
+        let mut cut_best: HashMap<(TrackId, u8, u32), u32> = HashMap::new();
+        let mut queue: VecDeque<(TrackId, u8, u32, u32, Option<TrackId>)> = VecDeque::new();
         for t in self.one_way_station_tracks(a, tram) {
             let tr = net.track(t);
             let e = tr.piece as usize;
-            let allow = if ways { tr.way } else { WAY_AB | WAY_BA };
             for dir in [WAY_AB, WAY_BA] {
                 let leaves_a = a_anchored || if dir == WAY_AB { net.edge_a[e] == a } else { net.edge_b[e] == a };
-                if leaves_a && allow & dir != 0 && seen[t.0 as usize] & dir == 0 {
-                    seen[t.0 as usize] |= dir;
-                    queue.push_back((t, dir, a));
+                let cost = u32::from(tr.way & dir == 0);
+                let di = usize::from(dir == WAY_BA);
+                if leaves_a && cost < best[t.0 as usize][di] {
+                    best[t.0 as usize][di] = cost;
+                    let item = (t, dir, a, cost, (cost > 0).then_some(t));
+                    if cost == 0 {
+                        queue.push_front(item);
+                    } else {
+                        queue.push_back(item);
+                    }
                 }
             }
         }
-        while let Some((t, dir, from)) = queue.pop_front() {
+        while let Some((t, dir, from, cost, first_bad)) = queue.pop_front() {
             let e = net.track(t).piece;
+            let di = usize::from(dir == WAY_BA);
+            let best_here = if from == a || net.host_at(from, e).is_none() {
+                best[t.0 as usize][di]
+            } else {
+                cut_best.get(&(t, dir, from)).copied().unwrap_or(u32::MAX).min(best[t.0 as usize][di])
+            };
+            if cost > best_here {
+                continue;
+            }
             let incoming = u32::from(dir == WAY_AB);
             let end = net.end_node(e, incoming);
             if (b_anchored || end == b) && targets.contains(&t) {
-                return true;
+                return match first_bad {
+                    None => HopWay::Reaches,
+                    Some(tk) => HopWay::Against(tk),
+                };
             }
             for u in net.nodes_ahead(from, e << 1 | (1 - incoming)) {
-                self.track_steps(t, incoming, u, tram, net.turn_end(u), end_xo, !ways, !ways, |ntk, w| {
+                self.track_steps(t, incoming, u, tram, net.turn_end(u), end_xo, |ntk, w, with_ways| {
                     let ntr = net.track(ntk);
                     let ndir = if w == 0 { WAY_AB } else { WAY_BA };
-                    if (!ways || ntr.way & ndir != 0) && seen[ntk.0 as usize] & ndir == 0 {
+                    let step_cost = u32::from(!with_ways || ntr.way & ndir == 0);
+                    let ncost = cost + step_cost;
+                    let ndi = usize::from(ndir == WAY_BA);
+                    if ncost < best[ntk.0 as usize][ndi] {
                         // A start in the middle reaches only the cuts ahead of it.
                         let whole = net.host_at(u, ntr.piece).is_none();
-                        if whole { seen[ntk.0 as usize] |= ndir; }
-                        if whole || from_cut.insert((ntk, ndir, u)) {
-                            queue.push_back((ntk, ndir, u));
+                        let better = if whole {
+                            best[ntk.0 as usize][ndi] = ncost;
+                            true
+                        } else {
+                            let slot = cut_best.entry((ntk, ndir, u)).or_insert(u32::MAX);
+                            if ncost < *slot {
+                                *slot = ncost;
+                                true
+                            } else {
+                                false
+                            }
+                        };
+                        if better {
+                            let next_bad = first_bad.or_else(|| (step_cost > 0).then_some(ntk));
+                            let item = (ntk, ndir, u, ncost, next_bad);
+                            if step_cost == 0 {
+                                queue.push_front(item);
+                            } else {
+                                queue.push_back(item);
+                            }
                         }
                     }
                 });
             }
         }
-        false
+        HopWay::None
     }
 
     /// T-3889: `station` would join a train line with `stops` (neither has a tram stop) only over

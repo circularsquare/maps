@@ -2,7 +2,8 @@ import { effect } from "@preact/signals";
 import { distance } from "../game/format";
 import { linking } from "../game/links";
 import { BAD_RED } from "../game/palette";
-import { dismissFault, visibleFault } from "../game/routeFaults";
+import { dismissFault, REASON, visibleFault } from "../game/routeFaults";
+import { world } from "../game/world";
 import { shadeColours } from "../game/shades";
 import { stopEditing, stopRowAdd, tool, viaTap } from "../game/ui";
 import { t } from "../i18n";
@@ -53,6 +54,11 @@ export class RouteMarks {
     if (!f) return null;
     const tk = this.tk;
     if (stopEditing.peek() && (viaTap.peek() || stopRowAdd.peek() || tk.stops?.pick(x, y) || tk.stops?.viaAt(x, y) || xoAt(tk, x, y))) return null;
+    if (f.reason === REASON.oneWay) return [t("stopMarkers.wrongWay")];
+    if (f.reason === REASON.noTurn) {
+      const vehicle = world.peek()?.lineStats[String(f.line)]?.tram ? "tram" : "train";
+      return [t("routeFault.noTurn", { vehicle })];
+    }
     return [f.metres > 50 ? t("routeFault.missing", { distance: distance(f.metres) }) : t("routeFault.disconnected")];
   }
 

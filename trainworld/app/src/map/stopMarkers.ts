@@ -1333,6 +1333,7 @@ export class StopMarkers {
     if (refused === "oneWay") {
       const name = this.names.get(id) ?? t("stopMarkers.thatStation");
       this.refuseMark(id, [t("stopMarkers.oneWayBlocked", { name }), t("stopMarkers.oneWayHint")], px, py);
+      if (this.line?.stops.length) refusedAt(this.line.num, Number(id));
       return;
     }
     if (refused === "room") {

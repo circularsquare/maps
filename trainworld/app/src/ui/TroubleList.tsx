@@ -16,10 +16,9 @@ import { readToday, type LineToday } from "../game/today";
 import type { LineInput, Selection, WorldView } from "../game/types";
 import { PERIOD_CODE } from "../game/periods";
 import { display, selection, tool, troubleOpen } from "../game/ui";
-import { faultText, routeFaults, showFault, type RouteFault } from "../game/routeFaults";
+import { brokenIssueText, faultText, REASON, routeFaults, showFault, type RouteFault } from "../game/routeFaults";
 import { pickTool } from "./toolKeys";
 import { sortLines } from "../game/placeLineOrder";
-import { brokenReason, type BrokenReason } from "../game/oneWay";
 import { world } from "../game/world";
 import { nearestJunction, tramSpot } from "../map/capacityMarkers";
 import { toLngLat } from "../map/geo";
@@ -29,15 +28,7 @@ import { useClockQuery } from "./useClockQuery";
 import { vehicleOf } from "./inspector/schedule";
 import { crowdingShown } from "./inspector/CrowdingPanel";
 import { Chip, Icon } from "./widgets";
-import { t, tNumber, type MessageKey } from "../i18n";
-
-const BROKEN_TIP: Record<BrokenReason, MessageKey> = {
-  trackGone: "troubleList.broken",
-  otherWay: "troubleList.brokenOtherWay",
-  noRoute: "troubleList.brokenNoRoute",
-  noTurn: "troubleList.brokenNoTurn",
-  noLap: "troubleList.brokenNoLap",
-};
+import { t, tNumber } from "../i18n";
 
 const STORE = "anitabuilder-trouble-open";
 
@@ -83,9 +74,9 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null
     if (!st) continue;
     if (st.status === "broken") {
       const fault = faults?.get(l.num);
-      const why = fault ? null : brokenReason(w, st.path, st.issue);
-      const text = fault ? faultText(w, fault) : t(BROKEN_TIP[why!]);
-      const tip = why === "noTurn" || why === "noLap" ? text : text + "\n" + t("troubleList.fixBroken");
+      const text = fault ? faultText(w, fault) : brokenIssueText(st.issue, st.tram);
+      const showTry = fault ? fault.reason === REASON.gap : st.issue !== "NoWayBack" && st.issue !== "NoLapBack";
+      const tip = showTry ? text + "\n" + t("troubleList.fixBroken") : text;
       const go = fault ? () => {
         if (!selecting()) pickTool("select");
         pick({ kind: "line", line: l.id });

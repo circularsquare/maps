@@ -338,7 +338,7 @@ fn t6400_load_routed_line_gets_the_edit_crossovers() {
     assert_settled("relayed", &mut b);
 }
 
-fn open_balloon() -> TrackApi {
+pub(crate) fn open_balloon() -> TrackApi {
     let (w, [s, m, _, k]) = crate::track::tests::balloon_fixture();
     let mut a = api();
     a.w = w;

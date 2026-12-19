@@ -81,9 +81,10 @@ const PAGE = async ({ what, arg }) => {
   if (what === 'facts') return facts(arg);
   if (what === 'lines') return w.save.lines.map((l) => ({ id: Number(l.id), name: l.name, colour: l.colour, status: w.lineStats[l.id]?.status ?? null }));
   if (what === 'reason') {
-    const st = w.lineStats[lineOf(arg).id];
+    const l = lineOf(arg), st = w.lineStats[l.id];
     if (st?.status !== 'broken') return null;
-    return (await import('/src/game/oneWay.ts')).brokenReason(w, st.path);
+    const d = await (await import('/src/workers/clockClient.ts')).queryClock({ what: 'routeFaults', lines: [l.num], stations: [0xffffffff] });
+    return d?.length && d[1] === 1 ? 'gap' : 'noRoute';
   }
   if (what === 'plats') {
     const d = await (await import('/src/workers/clockClient.ts')).queryClock({ what: 'linePlatforms', line: Number(arg) });

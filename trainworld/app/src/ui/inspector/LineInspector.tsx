@@ -8,7 +8,7 @@ import { limitWhat, nearestStation } from "../../game/places";
 import { lineSeconds } from "../../game/clock";
 import { count, distance, duration, forecast, length, money, runCostLineFactor, speed, trainCostLine, trainKind } from "../../game/format";
 import { lineRunFactor } from "../../game/regionMoney";
-import { t as tr, tList, tNumber, tSeries, type MessageKey } from "../../i18n";
+import { t as tr, tList, tNumber, tSeries } from "../../i18n";
 import { tipKeys } from "../tip";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { peakLoadText, today, useToday } from "../../game/today";
@@ -24,16 +24,7 @@ import { carsCost, liveMoney, moneyState } from "../../game/money";
 import { fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains } from "../../game/capacityKinds";
 import { addPassedStops, queueLineStopEdit, toggleEditStops } from "../../game/lineActions";
 import { repeatedEdge } from "../../game/repeatTrack";
-import { brokenReason, type BrokenReason } from "../../game/oneWay";
-import { faultText, routeFaults, showFault } from "../../game/routeFaults";
-
-const BROKEN_TEXT: Record<BrokenReason, MessageKey> = {
-  trackGone: "lineInspector.broken",
-  otherWay: "lineInspector.brokenOtherWay",
-  noRoute: "lineInspector.brokenNoRoute",
-  noTurn: "lineInspector.brokenNoTurn",
-  noLap: "lineInspector.brokenNoLap",
-};
+import { brokenIssueText, faultText, routeFaults, showFault } from "../../game/routeFaults";
 import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
 import { shown as pendingShown } from "../../game/pending";
 import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, setLineCars, stepLineCars, pendingCars, world, linesById, linesByNum, rowCount, fleetOf, lineIndicesAt } from "../../game/world";
@@ -875,8 +866,7 @@ function RailLineInspector({ id }: { id: string }) {
     </>
   );
 
-  const fault = st.status === "broken" && routeFaults.value.get(l.num);
-  const broken = st.status === "broken" && !fault ? brokenReason(w, st.path, st.issue) : null;
+  const fault = st.status === "broken" ? routeFaults.value.get(l.num) : undefined;
 
   return (
     <>
@@ -884,13 +874,13 @@ function RailLineInspector({ id }: { id: string }) {
       <LineSub flush construct={st.status === "planned" && nStops >= 2 ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
         <span class="line-summary">{tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
       </LineSub>
-      {(fault || broken) && (
+      {st.status === "broken" && (
         <>
           <ul class="alerts"><Alert>{fault ? <>
             <button class="btn icon mini fault-locate" data-tip={tr("lineTitle.show")} aria-label={tr("lineTitle.show")} onClick={() => showFault(fault)}><Icon.locate /></button>
             {faultText(w, fault)}
-          </> : broken && tr(BROKEN_TEXT[broken])}</Alert></ul>
-          {broken === "noLap" && <ul class="rows"><LoopDirection num={l.num} oneWay={false} /></ul>}
+          </> : brokenIssueText(st.issue, st.tram)}</Alert></ul>
+          {st.issue === "NoLapBack" && <ul class="rows"><LoopDirection num={l.num} oneWay={false} /></ul>}
         </>
       )}
 

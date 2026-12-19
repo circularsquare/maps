@@ -1,16 +1,25 @@
-//! Where a line's route fails from missing track (`route_faults`, T-6515, notes/T-6515-plan.md).
+//! Where a line's route fails (`route_faults`, T-6515, T-6517): missing track (1), one-way track (2), or can't turn back (3).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use super::lines::HopWay;
 use super::*;
 use crate::track::compile::TrackId;
 use crate::track::complexes::ComplexesOnce;
-use crate::track::runs::{autofill_in, departing, Runs};
+use crate::track::runs::{autofill_in, departing, exact_closed, Runs};
 
 const REASON_GAP: f64 = 1.0;
+const REASON_ONE_WAY: f64 = 2.0;
+const REASON_NO_TURN: f64 = 3.0;
 const TIE_M: f64 = 1.0;
 /// Lateral margin (m) subtracted from a piece's centre-line distance floor so offset rails are never skipped.
 const LATERAL_PAD_M: f64 = 50.0;
+
+enum PairGap {
+    Joined,
+    Gap(f64, [f64; 2], [f64; 2]),
+    Unnamed,
+}
 
 fn slot_track(net: &Network, e: u32, slot: usize) -> Option<TrackId> {
     let key = net.edge_recs.get(e as usize)?.recs().get(slot)?.key;
@@ -340,35 +349,38 @@ impl TrackApi {
         r: usize,
         i: usize,
         tram: bool,
-    ) -> Option<(f64, [f64; 2], [f64; 2])> {
+    ) -> PairGap {
         let net = &self.w.net;
         let rs_a = &runs[r][i];
         let rs_b = &runs[r][i + 1];
         let tracks_a = self.stop_tracks(runs, r, i, tram);
         let tracks_b = self.stop_tracks(runs, r, i + 1, tram);
         if tracks_a.is_empty() || tracks_b.is_empty() {
-            return None;
+            return PairGap::Unnamed;
         }
         let parts = if tram { &mut *tram_parts } else { &mut *rail_parts };
         let parts_a = parts.side_parts(net, joins, &tracks_a);
         let parts_b = parts.side_parts(net, joins, &tracks_b);
-        if parts_a.is_empty() || parts_b.is_empty() || parts_a.iter().any(|p| parts_b.contains(p)) {
-            return None;
+        if parts_a.is_empty() || parts_b.is_empty() {
+            return PairGap::Unnamed;
         }
-        // Train line whose sides meet once tram track is allowed: not a gap (T-6517 reports tram track).
+        if parts_a.iter().any(|p| parts_b.contains(p)) {
+            return PairGap::Joined;
+        }
+        // Train line whose sides meet once tram track is allowed: not a gap.
         if !tram {
             let ta = self.stop_tracks(runs, r, i, true);
             let tb = self.stop_tracks(runs, r, i + 1, true);
             let tpa = tram_parts.side_parts(net, joins, &ta);
             let tpb = tram_parts.side_parts(net, joins, &tb);
             if tpa.iter().any(|p| tpb.contains(p)) {
-                return None;
+                return PairGap::Unnamed;
             }
         }
         let parts = if tram { &mut *tram_parts } else { &mut *rail_parts };
         // Two sides holding different tracks of one piece: a missing crossover, not a gap.
         if parts.share_piece(&parts_a, &parts_b) {
-            return None;
+            return PairGap::Unnamed;
         }
 
         parts.ensure_ends(net, joins, &parts_a, true);
@@ -383,7 +395,7 @@ impl TrackApi {
             collect_side_ends(parts, &parts_b, true, false, &mut raw);
         }
         if raw.is_empty() {
-            return None;
+            return PairGap::Unnamed;
         }
 
         parts.ensure_side_pieces(net, &parts_a);
@@ -436,12 +448,53 @@ impl TrackApi {
             }
         }
 
-        let b = near_best
+        let Some(b) = near_best
             .into_iter()
-            .min_by(|a, b| a.extra.total_cmp(&b.extra).then_with(|| a.node.cmp(&b.node)))?;
+            .min_by(|a, b| a.extra.total_cmp(&b.extra).then_with(|| a.node.cmp(&b.node)))
+        else {
+            return PairGap::Unnamed;
+        };
         let k_gap = net.k_at(0.5 * (b.pt_a[1] + b.pt_b[1]));
         let metres = (b.pt_a[0] - b.pt_b[0]).hypot(b.pt_a[1] - b.pt_b[1]) / k_gap;
-        Some((metres, b.pt_a, b.pt_b))
+        PairGap::Gap(metres, b.pt_a, b.pt_b)
+    }
+
+    fn turn_place(&self, line: u32, runs: &Runs) -> Option<(u32, [f64; 2])> {
+        let net = &self.w.net;
+        if !net.line_broken.get(line as usize).copied().unwrap_or(false) {
+            return None;
+        }
+        let path = net.line_path(line);
+        if path.is_empty() {
+            return None;
+        }
+        let back = net.back_path(line).unwrap_or_default();
+        if net.dead_step([path, &back]).is_some()
+            || path.iter().chain(back.iter()).any(|&p| net.entry_track(p).is_none())
+        {
+            return None;
+        }
+        let (r, k) = net.line_gap(runs, path, &back)?;
+        if exact_closed(&runs[0]) && r == 1 {
+            return None;
+        }
+        let entry = if r == 0 { path[k] } else { back[k] };
+        let node = net.path_nodes(entry).1;
+        if !net.node_ok(node) {
+            return None;
+        }
+        let pt = [net.node_x[node as usize], net.node_y[node as usize]];
+        let stop = runs
+            .iter()
+            .flatten()
+            .filter(|rs| net.node_ok(rs.node))
+            .min_by(|a, b| {
+                let da = (net.node_x[a.node as usize] - pt[0]).hypot(net.node_y[a.node as usize] - pt[1]);
+                let db = (net.node_x[b.node as usize] - pt[0]).hypot(net.node_y[b.node as usize] - pt[1]);
+                da.total_cmp(&db).then_with(|| a.serves.cmp(&b.serves))
+            })?
+            .serves;
+        Some((stop, pt))
     }
 
     fn line_runs_for(&self, line: u32, station: u32, cx: &ComplexesOnce) -> Option<(Runs, bool)> {
@@ -464,14 +517,14 @@ impl TrackApi {
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// T-6515: where each queried line's route fails, as flat rows of 9:
+    /// T-6515, T-6517: where each queried line's route fails, as flat rows of 9:
     /// `[line, reason, from, to, metres, lon a, lat a, lon b, lat b]`.
     /// - `stations[k]` is the refused station node id for `lines[k]`, or `u32::MAX` for the line as it stands.
-    /// - `reason`: `1` = missing track (gap).
-    /// - `from`, `to`: station node ids (`RunStop::serves`) in travel order (swapped on the return run).
-    /// - `metres`: straight-line ground metres between point a and point b (`k_at` at the gap).
-    /// - `lon a, lat a` is on `from`'s side; `lon b, lat b` is on `to`'s side.
-    /// - At most one row per line; no row means no gap was found, or `line` is a bus, ferry, or dead line.
+    /// - `reason`: `1` = missing track (gap), `2` = one-way track running the wrong way, `3` = can't turn back.
+    /// - `from`, `to`: station node ids (`RunStop::serves`) in travel order (swapped on the return run; equal for reason 3).
+    /// - `metres`: straight-line ground metres between point a and point b (`k_at` at the gap); `0` for reasons 2 and 3.
+    /// - `lon a, lat a` is on `from`'s side; `lon b, lat b` is on `to`'s side (equal for reasons 2 and 3).
+    /// - At most one row per line; no row means no named fault was found, or `line` is a bus, ferry, or dead line.
     ///   Match rows by `line`, not by index in the input slice.
     pub fn route_faults(&self, lines: &[u32], stations: &[u32]) -> Vec<f64> {
         let net = &self.w.net;
@@ -485,24 +538,67 @@ impl TrackApi {
             let Some((runs, tram)) = self.line_runs_for(line, station, &cx) else {
                 continue;
             };
+            let open = !exact_closed(&runs[0]);
+            let mut found = false;
             'line: for r in 0..runs.len() {
                 for i in 0..runs[r].len().saturating_sub(1) {
-                    if let Some((metres, pt_a, pt_b)) = self.pair_gap(&mut joins, &mut rail_parts, &mut tram_parts, &runs, r, i, tram) {
-                        let (lon_a, lat_a) = f.to_lonlat(pt_a[0], pt_a[1]);
-                        let (lon_b, lat_b) = f.to_lonlat(pt_b[0], pt_b[1]);
-                        out.extend([
-                            line as f64,
-                            REASON_GAP,
-                            runs[r][i].serves as f64,
-                            runs[r][i + 1].serves as f64,
-                            metres,
-                            lon_a,
-                            lat_a,
-                            lon_b,
-                            lat_b,
-                        ]);
-                        break 'line;
+                    match self.pair_gap(&mut joins, &mut rail_parts, &mut tram_parts, &runs, r, i, tram) {
+                        PairGap::Gap(metres, pt_a, pt_b) => {
+                            let (lon_a, lat_a) = f.to_lonlat(pt_a[0], pt_a[1]);
+                            let (lon_b, lat_b) = f.to_lonlat(pt_b[0], pt_b[1]);
+                            out.extend([
+                                line as f64,
+                                REASON_GAP,
+                                runs[r][i].serves as f64,
+                                runs[r][i + 1].serves as f64,
+                                metres,
+                                lon_a,
+                                lat_a,
+                                lon_b,
+                                lat_b,
+                            ]);
+                            found = true;
+                            break 'line;
+                        }
+                        PairGap::Joined => {
+                            let end_xo = open && i == 0 && self.turnbacks_enabled();
+                            if let HopWay::Against(tk) = self.hop_way(runs[r][i].node, runs[r][i + 1].node, tram, end_xo) {
+                                let tr = net.track(tk);
+                                let pt = net.rail(tr.piece, tr.key).point(0.5 * net.edge_len[tr.piece as usize]);
+                                let (lon, lat) = f.to_lonlat(pt[0], pt[1]);
+                                out.extend([
+                                    line as f64,
+                                    REASON_ONE_WAY,
+                                    runs[r][i].serves as f64,
+                                    runs[r][i + 1].serves as f64,
+                                    0.0,
+                                    lon,
+                                    lat,
+                                    lon,
+                                    lat,
+                                ]);
+                                found = true;
+                                break 'line;
+                            }
+                        }
+                        PairGap::Unnamed => {}
                     }
+                }
+            }
+            if !found && station == u32::MAX {
+                if let Some((stop, pt)) = self.turn_place(line, &runs) {
+                    let (lon, lat) = f.to_lonlat(pt[0], pt[1]);
+                    out.extend([
+                        line as f64,
+                        REASON_NO_TURN,
+                        stop as f64,
+                        stop as f64,
+                        0.0,
+                        lon,
+                        lat,
+                        lon,
+                        lat,
+                    ]);
                 }
             }
         }

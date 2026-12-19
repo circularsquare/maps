@@ -176,7 +176,7 @@ impl Network {
     }
 
     /// I1: the first step of `paths` naming a dead piece, as (run, step).
-    fn dead_step(&self, paths: [&[PathEntry]; 2]) -> Option<(usize, usize)> {
+    pub(crate) fn dead_step(&self, paths: [&[PathEntry]; 2]) -> Option<(usize, usize)> {
         paths.iter().enumerate().find_map(|(r, path)| path.iter().position(|&p| !self.edge_ok(path_edge(p))).map(|k| (r, k)))
     }
 

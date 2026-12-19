@@ -5,31 +5,9 @@
 import { queryClock } from "../workers/clockClient";
 import { t } from "../i18n";
 import { distance } from "./format";
-import { edgesById } from "./stops";
-import type { WorldView } from "./types";
 import type { EditOp } from "../workers/protocol";
 import { ask } from "./ui";
 import { edit, linesByNum, say, stationsByNum, stopLabel, world } from "./world";
-
-export type BrokenReason = "trackGone" | "otherWay" | "noRoute" | "noTurn" | "noLap";
-
-/** Why a broken line cannot run: sim `check_line` reported no turnback (`noTurn`) or no return lap on a both-ways
- * loop (`noLap`), an edge in its non-empty path was deleted (`trackGone`), an edge in its path runs one way against
- * it (`otherWay`), or its stops have no valid route while its track is intact (`noRoute`, e.g. empty path after an
- * exact-stop removal). */
-export function brokenReason(w: WorldView, path: readonly number[], issue?: string): BrokenReason {
-  if (issue === "NoWayBack") return "noTurn";
-  if (issue === "NoLapBack") return "noLap";
-  if (!path.length) return "noRoute";
-  const edges = edgesById(w);
-  let against = false;
-  for (const p of path) {
-    const e = edges.get(p >> 1);
-    if (!e) return "trackGone";
-    if (e.oneWay && e.oneWay !== (p & 1) + 1) against = true;
-  }
-  return against ? "otherWay" : "noRoute";
-}
 
 /** Run edges one way (`dir` 1 a to b, 2 b to a), both ways pinned (3), or the way their run takes (0): one
  * confirmation listing the lines it re-routes, one undo. */

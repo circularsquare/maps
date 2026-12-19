@@ -1381,6 +1381,12 @@ running line's trains stop at then wins over one they do; then the nearest.
   another line is chosen or Select has no line. Another stop click clears the refused addition.
   Clicking a ring in Select or Edit stops dismisses that place across lines for this game until
   its ends move or the player locates it again. Stations take priority. Track drawing ignores rings.
+- **One-way and turn-back marks** (T-6517, `map/routeMarks.ts`, `TrackApi::route_faults`). A joined pair
+  that only reaches against a track's way (reason 2) puts one red ring at the middle of the first
+  such track on the way with the fewest of them (hover: "One-way track runs the wrong way"), including
+  on a refused stop click. When every pair reaches on a broken line with all stored path entries live
+  and `line_gap` finds a broken step (other than a loop's return lap, reason 3), one red ring sits at
+  that entry's end node (hover: "Trains can't turn back here").
 - **Loops** (T-798): the first stop's marker says "Right click to close the loop" (tier 5, under "Click
   to remove the stop") while the line has two or more stops and track leads round from the last stop back to it
   without the train going back the way it came or back over the line's own track (a ring, a circle; T-3021); the

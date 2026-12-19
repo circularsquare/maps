@@ -394,8 +394,8 @@ the button is gone.
   "Try: " that names what to do about it (a few words per kind of capacity limit, `fix` in
   `game/capacityKinds.ts`; more trains for crowding; stations for a line with none; rebuilding the track
   for a broken line) [T-2933].
-- **A click** on a broken line with a gap selects it and restores and frames its mark. The hover
-  names both stations as in the line alert (T-6515). Other clicks move the camera as search does:
+- **A click** on a broken line with a marked place selects it and restores and frames its mark. The hover
+  matches the line alert (T-6515, T-6517), adding the "Try:" line only for a gap or no-route text. Other clicks move the camera as search does:
   a line to its stops, a place to zoom 14 or closer.
   With the select tool it also selects the line, the reversal's first line, a capacity tag's
   junction or station (a tag on plain track selects nothing).

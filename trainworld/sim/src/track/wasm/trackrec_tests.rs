@@ -4,6 +4,7 @@
 use crate::track::wasm::test_util::lay_piece;
 use super::*;
 use crate::track::compile::span_slot;
+use crate::track::wasm::lines::HopWay;
 use crate::track::wasm::test_util::{api_rich as api, at_node, ends, free, node_near};
 
 /// The piece ending at node `n` and running toward it from the west.
@@ -47,11 +48,12 @@ fn t4031_a_loose_track_end_connects_nothing_across_its_node_and_keeps_through_sa
     let (mut a, [na, nb, nc], e) = abc();
     let before = moves(&a.w.net, nb);
     assert_eq!(before, 2, "a plain node between two doubles: each track carries on");
-    assert!(a.hop_reaches(na, nc, false, true, false) && a.hop_reaches(nc, na, false, true, false));
+    assert_eq!(a.hop_way(na, nc, false, false), HopWay::Reaches);
+    assert_eq!(a.hop_way(nc, na, false, false), HopWay::Reaches);
     let d = loosen(&mut a, e);
     assert_eq!(moves(&a.w.net, nb), 1, "the loose track's move through B is gone, the other track's stays");
-    assert!(!a.hop_reaches(na, nc, false, true, false), "no way east: the eastbound track stops at B");
-    assert!(a.hop_reaches(nc, na, false, true, false), "the westbound track still runs through");
+    assert_ne!(a.hop_way(na, nc, false, false), HopWay::Reaches, "no way east: the eastbound track stops at B");
+    assert_eq!(a.hop_way(nc, na, false, false), HopWay::Reaches, "the westbound track still runs through");
     assert!(a.w.net.piece_tracks(e).any(|t| a.w.net.track(t).loose == [false, true]));
     // a save holds it (TWT7 body level 4) and a load compiles it the same
     let b = loaded(&a.save());

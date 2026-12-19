@@ -445,8 +445,12 @@ shows an earlier edit's figures [T-1276]; each button's hover names the train
   held per level beneath it ("Medium demand: 1 train held out of service"), one alert for each
   full place. Alerts are a plain list, each with a red (bad) or yellow (warning) circled
   exclamation point (`Alert` in `ui/widgets.tsx`, `--bad`, `--yellow`), no box [T-748]; a broken
-  line's "Track this line ran on is gone" is one too. With a gap (T-6515, ui-building.md, Stops),
-  the alert reads "No route near {station}", naming the stop closer to its end of the gap. The target icon ("Show on the map") frames the gap and restores a dismissed mark when Track issues is on.
+  line's alert is one too. With a marked fault (`route_faults`, T-6515, T-6517, ui-building.md, Stops),
+  the alert reads "No route near {station}" (gap), "One-way track runs the wrong way near {station}"
+  (one-way), or "Trains can't turn back near {station}" (can't turn back), with the target icon
+  ("Show on the map") to frame the place and restore a dismissed mark when Track issues is on; with no
+  row it reads the line's issue (`NoLapBack` with the `LoopDirection` row, `NoWayBack` as "Trains can't
+  turn back at the end of this line", else "No route between these stops").
 
 #### Today on a running line
 
