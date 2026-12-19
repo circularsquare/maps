@@ -152047,7 +152047,6 @@
     "run_batch": "20261219-044359",
     "built": "2026-12-19T04:53:30",
     "shipped": "2026-11-03T16:17:57",
-    "claim": "20261219-044359",
     "steps": {
      "build": 30.4,
      "stations": 2.3,
@@ -164404,7 +164403,6 @@
     "run_batch": "20261219-044359",
     "built": "2026-12-19T04:53:51",
     "shipped": "2026-11-03T16:18:54",
-    "claim": "20261219-044359",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.3,
@@ -173587,7 +173585,7 @@
    "id": "miy",
    "name": "Miryalaguda",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -173682,29 +173680,40 @@
      "Jaji Reddi Gudem   (Arvapally)",
      "Ananthagiri",
      "Adavidevulapalli"
-    ]
+    ],
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "telangana",
    "run": {
-    "run_batch": "20261103-081104",
+    "run_batch": "20261219-045552",
+    "built": "2026-12-19T05:04:18",
+    "shipped": "2026-11-03T16:19:39",
+    "claim": "20261219-045552",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 19.7,
-     "stations": 1.2,
-     "places": 1.8,
-     "routes": 48.7,
-     "merge": 1.0,
-     "nocar": 1.4,
-     "everyday": 0.9
+     "build": 19.5,
+     "stations": 1.9,
+     "places": 1.6,
+     "routes": 43.0,
+     "merge": 1.2,
+     "everyday": 1.8
     },
-    "built": "2026-11-03T08:13:00",
+    "built_sha": {
+     "json_sha256": "b429d64910fb96034fe6fb85793670311ea05ba085a6498eac92365682ae4626",
+     "bin_sha256": "62738643c52b3da487d202ace818014b985523f82970ae170505df1ccf4a59fd"
+    },
+    "built_on": "e45935c4a2570c27",
+    "gated": "2026-12-19T05:05:45",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6544.6689453125",
+      "top_school_cell_pupils 6544.64013671875",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-03T08:42:20",
-    "shipped": "2026-11-03T16:19:39"
+    "gate_sha": {
+     "json_sha256": "b429d64910fb96034fe6fb85793670311ea05ba085a6498eac92365682ae4626",
+     "bin_sha256": "62738643c52b3da487d202ace818014b985523f82970ae170505df1ccf4a59fd"
+    }
    }
   },
   {
