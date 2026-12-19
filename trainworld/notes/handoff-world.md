@@ -30,17 +30,12 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    ended. **India DONE 12-19 08:28** (t6992-in, one job for its 12 held fixes; freeze 20261219-082641): trips 2.47 ->
    2.25, far 0.190 -> 0.148, between 5.79 -> 2.93, all 21 units settled (Maharashtra too), fit not held, accepted.
    T-6992, T-6054 closed; T-5571 left with Pakistan's waves; docs T-7111; pre-T6992 deleted (53 GB free).
-   **Pakistan (T-6993) PREPARED 12-19** (helper a373374a5d99b0434): job scratch/t6993prep/t6993-pk-job.json (id
-   t6993-pk, kit pakistan.ps1/.cmd), replaces t3033-pk-w1/w2, t4366-mwh-plan, t5571-pk-w1/w2 (drop first); waves
-   fai,txl,mwh / sdy,isl / mcf, then solve kar-pk (one unit) and freeze; about 3 h. Scratch fit 2.47/0.150/4.20 ->
-   2.33/0.122/2.30 (expect held: between -45%). Settled 141 steps. QUEUED 11:15: the World Bank API still 502s
-   for PK, so the cache was written from its bulk CSV (India's values match the API's exactly; PK rural 60.5%, 2025);
-   PK 5 and PK 0.5 in borders.json (18f12ff43); five held jobs dropped; runner bvwmjk4s0 (log
-   scratch/orchestrator/rq-run-pk.log). STOPPED 11:19 at wave 1's gate: the browser check's "Gate test" addLine
-   returns LinePath on every row and on shipped mcu (app or check at fault; a landing between 05:16 and 11:05,
-   likely T-7062/T-6972/T-7101/T-7102). Fixed by T-7154 (a check fault, not the app); rerun `-From
-   build` (job cmd set) passed wave 1's gate 13:07, told trainworld orch 12. Running waves 2-3 and the solve. After: close T-6055, T-5571's last part. Then SA, BR, HT, CA.
-   No-cut changelog item c853 added after 0.5.0.4 went live (12-19 ~09:40); widen its country list as more ship (US next).
+   **Pakistan DONE 12-19 15:10** (t6993-pk; freeze 20261219-150940, approved 15:11 freeze 20261219-151126): trips
+   2.47 -> 2.33, far 0.150 -> 0.122, between 4.20 -> 2.28, as its scratch. Its World Bank rural share was cached from
+   the bulk CSV (the API 502s for PK). T-6993, T-6055, T-5571 closed; docs T-7178; pre-T6993 deleted. The world gate
+   broke 11:19 on a check fault (T-7154, fixed 13:00). Next: prepare SA (T-6994), then BR, HT, CA; Indonesia
+   (207 zones, still with the cut, reach 5) has no task in the held-fixes table yet.
+   No-cut changelog item c853 lists every country shipped so far (Pakistan added); widen as more ship.
    **T-7110 verdict sent 12-19 ~13:30: land** (scratch/t7110check results.json): never slower to 0.5%, Japan 110 ->
    72 steps, Maharashtra 57 -> 50 on today's inputs (the 90 was older inputs), per-pack commuters within 9e-5; pairs
    up to 3.4% (Japan). Tree t7110 is trainworld orch 12's to land (its demand suite still unrun).

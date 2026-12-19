@@ -3,6 +3,31 @@
   "line": "",
   "items": [
     {
+      "id": "c868",
+      "text": "Setting a single track one way now sets it all the way past a crossover, not only up to it.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7117",
+      "by": "t7117",
+      "at": "2026-12-19T20:16:08Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c867",
+      "text": "fixed lines finding no route, and loops not closing, on track that looks joined",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7118",
+      "by": "orch14",
+      "at": "2026-12-19T20:04:34Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "T-7118 landing 1, Katia's Warsaw save and about 12 reports"
+    },
+    {
       "id": "c866",
       "text": "The line color palette has + and x squares to add colors and remove any color, saved in your browser.",
       "edited": null,
@@ -169,12 +194,12 @@
       "task": "T-5548",
       "by": "world data orch 0",
       "at": "2026-12-19T14:31:58Z",
-      "rev": 2,
+      "rev": 3,
       "area": "demand",
       "fix": false,
       "note": "missed in 0.5.0.4 (her 12-19: leave out, add later); most of these countries shipped no-cut in 0.5.0.4, India after; widen when the rest of the US (T-6814) and more countries ship",
-      "reworded": "commutes are no longer cut off at zone and state lines in China, India, Europe, the US, Korea, Mexico, the Philippines, Turkey, Ukraine, Thailand, Myanmar, Cambodia and Bolivia, so more people commute between neighbouring cities there",
-      "changed": "2026-12-19T16:05:24Z"
+      "reworded": "commutes are no longer cut off at zone and state lines in China, India, Europe, the US, Pakistan, Korea, Mexico, the Philippines, Turkey, Ukraine, Thailand, Myanmar, Cambodia and Bolivia, so more people commute between neighbouring cities there",
+      "changed": "2026-12-19T20:21:11Z"
     },
     {
       "id": "c852",

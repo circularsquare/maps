@@ -21411,7 +21411,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.467856942250497,
+          "model": 2.3248556802378233,
           "kind": null,
           "cities": [
             {
@@ -21426,22 +21426,22 @@
         },
         "far": {
           "real": null,
-          "model": 0.1500706249646406,
+          "model": 0.12174665575425829,
           "kind": null,
           "source": null,
           "year": null
         },
         "between": {
           "real": null,
-          "model": 4.1968999728065315,
+          "model": 2.2760532042879684,
           "source": null,
           "year": null,
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": null,
-      "held": true,
+      "held": false,
       "drift": [],
       "ranges": {
         "trips": [
@@ -21459,7 +21459,15 @@
       },
       "off": [
         "far"
-      ]
+      ],
+      "approved": {
+        "at": "2026-12-19T20:11:11.885046+00:00",
+        "models": {
+          "trips": 2.3248556802378233,
+          "far": 0.12174665575425829,
+          "between": 2.2760532042879684
+        }
+      }
     },
     {
       "country": "SA",
