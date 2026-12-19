@@ -36,8 +36,11 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    broke 11:19 on a check fault (T-7154, fixed 13:00). **Saudi Arabia QUEUED 12-19 ~15:45** (t6994-sa,
    scratch/t6994prep; SA 10 in borders.json aca7630cf; three held jobs dropped; waves atf,riy,dam / mei, then solve
    riy-sa, about 2.5 h; scratch 2.82/0.187/1.41 -> 2.86/0.178/1.33, expect unheld; no farm share: vulnerable 1.7%;
-   runner b9b78j82g, log scratch/orchestrator/rq-run-sa.log). Helper preparing HT (T-6997) and BR (T-6996) next,
-   then CA; Indonesia
+   runner b9b78j82g, log scratch/orchestrator/rq-run-sa.log). **Haiti QUEUED** after SA (t6997-ht,
+   scratch/t6997prep; HT 5 and HT 0.5 in borders.json 5bf5d28ff; t3754 jobs dropped; ase relaxed, built, then solve
+   cpe-ht, about 1 h; scratch 2.45/0.159/3.84 -> 2.22/0.126/1.88, expect held; T-3754's after-steps listed in the
+   job note, mine to run). Brazil (T-6996): planned (5 waves by region, one solve, kit drafted in scratch/t6996prep),
+   scratch fit running in the helper; trips already 1.39 under range. Then CA; Indonesia
    (207 zones, still with the cut, reach 5) has no task in the held-fixes table yet.
    No-cut changelog item c853 lists every country shipped so far (Pakistan added); widen as more ship.
    **T-7110 verdict sent 12-19 ~13:30: land** (scratch/t7110check results.json): never slower to 0.5%, Japan 110 ->
