@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-19 15:57 (orchestrator, to t7176):** Review passed: trainworld/notes/T-7176-review.md (on master); fix any nit in it that is a real fault. Then run your full tests (agent_cargo.py test), agent_cargo.py check and gates.mjs --change fix, and report. Ask before changing any other test's expected result, loosening a check or changing a rule.
 
+**Call made mid-build, 12-19 16:18 (orchestrator, to t7176):** Landing stopped: the full Rust suite (agent_cargo.py test --full) on your tree, rebased onto master, has 3 failures: track::her_cases_tests::her_t5348_turn_past_crossover (her_cases_tests.rs:205), track::wasm::tests::diamond_tests::t5121_s4_non_adjacent_crossover_conflicts_only_crossed_slot (diamond_tests.rs:174), track::wasm::tests::gap_tests::one_way_marks_against_track (gap_tests.rs:102). Your earlier run was filtered, not the full suite. Your tree is rebased and its work uncommitted again. For each, read which is right, the test or your change, against the plan's invariant (one step for every track count, never into the crossover, never past a fork); fix your code where it is wrong. her_t5348 is one of her own cases: do not change its expected result. Ask (question.py) before changing any test's expected result, with the test, what it expected and got, and your read. Then run agent_cargo.py test --full and report.
+
 Planner p7176, 12-19, read-only, against master 552d3d711 (T-7117 landed as 5e6fed496; ways.rs, wasm/oneway.rs and
 wasm/oneway_tests.rs unchanged since). Paths are under `trainworld/sim/src/track/` unless they start otherwise. One
 landing.
