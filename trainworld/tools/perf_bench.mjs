@@ -202,7 +202,6 @@ function build(src, label) {
     if (copied.length) { commit += '+main-json'; console.log('with the main tree\'s uncommitted ' + copied.join(', ')); }
   }
   const tt = join(HOME, 'target-track'), td = join(HOME, 'target-demand');
-  if (!existsSync(tt) && existsSync(join(MAPS, '.tw-snap-target'))) cpSync(join(MAPS, '.tw-snap-target'), tt, { recursive: true });
   const name = 'perfbench-build-' + label;
   if (!claim(4, name, 'perf_bench build ' + label)) throw new Error('no 4 free cores within 30 minutes: not built');
   const env = { ...process.env, TW_CORES: '4', CARGO_BUILD_JOBS: '2', BINARYEN_CORES: '2', RAYON_NUM_THREADS: '4', TW_LINK_PACKS: '1', PATH: join(process.env.USERPROFILE ?? process.env.HOME ?? '', '.cargo', 'bin') + delimiter + process.env.PATH };
@@ -213,7 +212,8 @@ function build(src, label) {
     wasm = withWasmLock(label, () => {
       const now = new Date(), files = simFiles(tree);
       for (const f of files) utimesSync(f, now, now);
-      sh('python', [join(tree, 'trainworld', 'tools', 'snap_wasm.py'), tt, td], { cwd: app, env });
+      sh('python', [join(tree, 'trainworld', 'tools', 'snap_wasm.py'), tt, td],
+        { cwd: app, env: { ...env, TW_WASM_SEED: join(MAPS, '.tw-snap-target') } });
       const h = createHash('sha256');
       for (const f of files) h.update(f.slice(tree.length)).update(readFileSync(f));
       const w = (m) => sha(readFileSync(join(app, 'src', 'wasm', m, 'sim_bg.wasm')));

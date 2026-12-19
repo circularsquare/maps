@@ -1235,6 +1235,19 @@ function releaseLanding() {
 function endLanding(needsWasm = false) {
   if (needsWasm) oweWasm();
   releaseLanding();
+  if (!needsWasm || process.env.TW_TEST_ROOT || process.env.TW_NO_BOARD) return;
+  const script = path.join(maps, 'trainworld', 'tools', 'snap_wasm.py');
+  if (!fs.existsSync(script)) return;
+  const env = { ...process.env };
+  delete env.TW_CORES;
+  delete env.TW_CLAIM_PID;
+  const failed = (error) => warn(`WASM prebuild failed: ${error}`);
+  try {
+    const child = spawn(pythonExe(), [script, 'prebuild'], { cwd: maps, env, stdio: 'ignore', windowsHide: true });
+    child.on('error', failed);
+    child.on('exit', (code) => { if (code !== 0) failed(`exit ${code}`); });
+    child.unref();
+  } catch (error) { failed(error); }
 }
 // Runs one or more trees' landing phase under the strict lock-order invariant (T-5375):
 //   1. Never wait on wasm-rebuild while holding landing.lock.

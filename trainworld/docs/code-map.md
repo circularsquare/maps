@@ -532,7 +532,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `recurring.py`: the table of recurring checks (rule-file prune, code health review, settings matrix), filed as tasks when due by `ops/orch_watchdog.py`
 - `close_check.py`: the done / not done check of a task's goal, report, notes and diff (Neon, Opus when Neon fails) that `agent-tree.mjs finish` runs before archiving
 - `changelog.py`, `checks_index.py`, `agent_tokens.py`, `code_health.py`, `verdict.py`: changelog, checks index, tokens, health metrics, verdicts
-- `agent_cargo.py`, `snap_wasm.py`, `win_pin.py`: per-tree Cargo/WASM runner, the full (shipped) WASM builder that marks `app/src/wasm/full.json` (landings build light), Windows spawn-time core/IO pinning (sessions, detached runs, and tools)
+- `agent_cargo.py`, `snap_wasm.py`, `win_pin.py`: per-tree Cargo/WASM runner, full WASM builder and prebuild runner sharing shipped builds in `.tw-snap-target/wasm-store` and marking `app/src/wasm/full.json`, Windows spawn-time core/IO pinning (sessions, detached runs, and tools)
 - `gemini_agent.py`, `worker_messages.py`, `question.py`, `gemini_audit.py`, `claude_agent.py`, `claude_audit.py`, `codex_agent.py`, `codex_audit.py`, `claude_play.py`, `agy_session.py`: unattended Gemini/Claude/Astra agents, messages and questions between workers and the orchestrator, cross-model audits, and MCP playtest runner
 - `rebuildq.py`, `inbox.py`, `filelock.py`, `scratch_sweep.py`, `test_quiet.py`: rebuild queue, orchestrator pipe inbox, locks, scratch sweep, quiet tests
 - `stalled.py`: queue jobs Anita asked for that failed or waited over a day, in her words (the world-data orchestrator runs it)

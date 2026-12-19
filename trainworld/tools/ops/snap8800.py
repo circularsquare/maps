@@ -34,7 +34,7 @@ import win_pin  # noqa: E402
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 CLAIM_NAME = "snap8800"
-CLAIM_WANT = 4
+CLAIM_WANT = 8
 CLAIM_MIN = 2
 
 

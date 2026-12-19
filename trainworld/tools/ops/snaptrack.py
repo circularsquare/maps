@@ -89,7 +89,8 @@ def main(argv):
                         BINARYEN_CORES=str(max(1, granted // 2)), RAYON_NUM_THREADS=str(granted))
         win_pin.pin_claimed(granted)
         try:
-            run([sys.executable, MAPS / "trainworld" / "tools" / "snap_wasm.py", MAPS / ".tw-snap-track-target", MAPS / ".tw-snap-track-target-demand", APP], MAPS, wasm_env)
+            run([sys.executable, MAPS / "trainworld" / "tools" / "snap_wasm.py", "--if-light",
+                 MAPS / ".tw-snap-track-target", MAPS / ".tw-snap-track-target-demand", APP], MAPS, wasm_env)
         finally:
             win_pin.release_claimed()
             subprocess.run([sys.executable, str(MAPS / "cores.py"), "release", "snaptrack"], cwd=str(MAPS), creationflags=NO_WINDOW, **child_io())

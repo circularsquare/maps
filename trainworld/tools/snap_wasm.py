@@ -1,10 +1,12 @@
 """The full (shipped profile) build of the two WASM modules, at the same time: 8800, perf_bench, edit_bench and publish.
 
     python trainworld/tools/snap_wasm.py [--if-light] <track target dir> <demand target dir> [<app dir>]
+    python trainworld/tools/snap_wasm.py prebuild
 
 T-5762: landings build the main tree's WASM light (`npm run wasm:agent`). A full build here writes app/src/wasm/full.json,
 the hashes of the sim inputs and both modules. The folder counts as full only while they match.
---if-light builds only when they don't.
+--if-light accepts a matching local build or a copy from the shared full build store.
+prebuild fills that store from master on spare cores, without touching the main checkout's bindings.
 
 The build is of the sim/ beside <app dir> (trainworld/app of the tree to build); with no <app dir> that is the current folder, so run
 it from trainworld/app. Given one, it works from any folder.
@@ -12,9 +14,10 @@ it from trainworld/app. Given one, it works from any folder.
 Same wasm-pack commands as app/package.json (wasm:track, wasm:demand), then the market's corridor file (T-4199) as wasm:demand makes it. Each module's compile is one rustc process on
 one core (one codegen unit, LTO), and the two share a Cargo target dir only by taking turns, so each gets its own.
 A demand target dir that does not exist yet starts as a copy of the track one (its dependencies are built already).
-CARGO_BUILD_JOBS stays 2 each. Output is printed per module when both are done; exit 1 if either failed.
+The modules share the granted cores. Exit 1 if either failed.
 """
 
+from contextlib import ExitStack, contextmanager
 import hashlib
 import json
 import os
@@ -25,10 +28,15 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 
 _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
+sys.path.append(str(Path(_TOOLS_DIR).parent / "pipeline"))
+from progress import Progress  # noqa: E402
+import shared_lock  # noqa: E402
+import twpaths  # noqa: E402
 import win_pin  # noqa: E402
 
 TREE = os.path.dirname(os.path.dirname(_TOOLS_DIR))
@@ -44,20 +52,27 @@ DEMAND = ["wasm-pack", "build", "../sim", "--target", "web", "--profile", "wasm"
 
 
 MARK = os.path.join("src", "wasm", "full.json")
+INPUTS = ("sim/build.rs", "sim/Cargo.toml", "sim/Cargo.lock", "sim/.cargo/config.toml",
+          "sim/src", "sim/save-levels", "app/src/game/maxVehicles.json",
+          "app/src/game/countryIncome.json", "pipeline/longhaul.json")
 
 
 def source_hash(sim):
-    files = [sim / name for name in ("build.rs", "Cargo.toml", "Cargo.lock", ".cargo/config.toml")]
-    for folder in ("src", "save-levels"):
-        files.extend(sorted(p for p in (sim / folder).rglob("*") if p.is_file()))
-    # These inputs are compiled into the modules by include! and include_str!.
-    files.extend(sim.parent / name for name in (
-        "app/src/game/maxVehicles.json", "app/src/game/countryIncome.json", "pipeline/longhaul.json"))
     h = hashlib.sha256()
-    for path in files:
-        h.update(path.relative_to(sim.parent).as_posix().encode())
-        h.update(hashlib.sha256(path.read_bytes()).digest())
+    for name in INPUTS:
+        root = sim.parent / name
+        files = sorted(p for p in root.rglob("*") if p.is_file()) if root.is_dir() else [root]
+        for path in files:
+            h.update(path.relative_to(sim.parent).as_posix().encode() + b"\0")
+            h.update(hashlib.sha256(path.read_bytes().replace(b"\r", b"")).digest())
     return h.hexdigest()
+
+
+def build_key(sim):
+    versions = [subprocess.check_output(cmd, cwd=sim, env=_mod_env("", 1), text=True,
+                                        shell=(os.name == "nt"), creationflags=CREATE_NO_WINDOW).strip()
+                for cmd in (["rustc", "-vV"], ["wasm-pack", "-V"])]
+    return hashlib.sha256(json.dumps([source_hash(sim), versions, TRACK, DEMAND]).encode()).hexdigest()
 
 
 def module_hashes(app_dir):
@@ -71,6 +86,71 @@ def built_full(app_dir, source):
         return mark == dict(source=source, **module_hashes(app_dir))
     except (OSError, ValueError):
         return False
+
+
+def store():
+    return twpaths.maps() / ".tw-snap-target" / "wasm-store"
+
+
+@contextmanager
+def build_lock(key, wait=True):
+    root = store()
+    lock = root / (key + ".lock")
+    # Serialize stale-owner takeover with pruning. A runner can live across many landings.
+    with Progress(f"waiting for WASM {key}") as progress:
+        while True:
+            with shared_lock.held("index", root=root):
+                if not shared_lock.lock_file_live(lock, limit_s=float("inf")):
+                    lock.write_text(json.dumps({"pid": os.getpid()}), encoding="utf-8")
+                    break
+            if not wait:
+                yield False
+                return
+            if not progress.label:
+                progress.note("another build owns this key")
+            time.sleep(1)
+    try:
+        yield True
+    finally:
+        with shared_lock.held("index", root=root):
+            lock.unlink(missing_ok=True)
+
+
+def copy_build(src, dest):
+    for module in ("track", "demand"):
+        folder = Path(MARK).parent / module
+        if (dest / folder).exists():
+            shutil.rmtree(dest / folder)
+        shutil.copytree(src / folder, dest / folder)
+    shutil.copyfile(src / MARK, dest / MARK)
+
+
+def take(app, key):
+    entry = store() / key
+    if not built_full(entry, key):
+        return False
+    copy_build(entry, app)
+    return built_full(app, key)
+
+
+def put(app, key):
+    root = store()
+    entry = root / key
+    if built_full(entry, key):
+        return
+    part = entry.with_suffix(".part")
+    for path in (part, entry):
+        if path.exists():
+            shutil.rmtree(path)
+    copy_build(app, part)
+    if not built_full(part, key):
+        sys.exit("WASM changed while copying to the store")
+    with shared_lock.held("index", root=root):
+        shared_lock.publish_dir(part, entry)
+        entries = [p for p in root.iterdir() if re.fullmatch("[0-9a-f]{64}", p.name) and p.is_dir()]
+        for old in sorted(entries, key=lambda p: p.stat().st_mtime_ns, reverse=True)[8:]:
+            if not shared_lock.lock_file_live(old.with_suffix(".lock"), limit_s=float("inf")):
+                shutil.rmtree(old, ignore_errors=True)
 
 
 def check_track_exports(sim, app_dir):
@@ -102,21 +182,23 @@ def split_jobs(granted):
     return False, (g + 1) // 2, g // 2
 
 
-def claim_cores(want=CLAIM_WANT, low=CLAIM_MIN):
+def claim_cores(want=CLAIM_WANT, low=CLAIM_MIN, spare=False):
     """Claim cores via cores.py unless TW_CORES is already set by a caller (snap8800, snaptrack, perf_bench)."""
-    if os.environ.get("TW_CORES"):
+    if not spare and os.environ.get("TW_CORES"):
         try:
             return max(1, int(os.environ["TW_CORES"])), None
         except ValueError:
             pass
-    name = f"snap-wasm-{os.getpid()}"
+    name = "snap-wasm-prebuild" if spare else f"snap-wasm-{os.getpid()}"
     r = subprocess.run(
         [sys.executable, CORES_PY, "claim", str(want), name, "--pid", str(os.getpid()),
-         "--min", str(low), "snap WASM build"],
+         "--min", str(low), *(["--timeout", "0"] if spare else []), "snap WASM build"],
         stdout=subprocess.PIPE,
         text=True,
         creationflags=CREATE_NO_WINDOW,
     )
+    if spare and r.returncode == 2:
+        return 0, None
     if r.returncode:
         sys.exit("no cores from the ledger (see above); not building WASM")
     last = (r.stdout.strip().splitlines() or ["2"])[-1]
@@ -144,85 +226,123 @@ def _mod_env(tgt, jobs):
     return dict(os.environ, CARGO_TARGET_DIR=tgt, CARGO_BUILD_JOBS=s, BINARYEN_CORES=s, RAYON_NUM_THREADS=s, PATH=path)
 
 
-def main():
-    win_pin.pin_self()
-    # wasm-pack prints emoji; a stdout redirected to a log on Windows is cp1252 and would raise on them.
-    sys.stdout.reconfigure(errors="replace")
-    if_light = "--if-light" in sys.argv
-    argv = [a for a in sys.argv[1:] if a != "--if-light"]
-    if len(argv) not in (2, 3):
-        sys.exit(__doc__)
-    track_dir, demand_dir = os.path.abspath(argv[0]), os.path.abspath(argv[1])
-    app_dir = os.path.abspath(argv[2] if len(argv) == 3 else os.getcwd())
-    if not os.path.isfile(os.path.join(app_dir, "..", "sim", "Cargo.toml")):
-        sys.exit(f"no sim/Cargo.toml beside {app_dir}: give the tree's trainworld/app folder as the third argument, or run from it")
-    sim = Path(app_dir).parent / "sim"
-    source = source_hash(sim)
-    if if_light and built_full(app_dir, source):
-        check_track_exports(sim, app_dir)
-        print(f"{app_dir}'s WASM is a full build already")
+def seed_target(src, dest):
+    if dest.exists() or not src or not os.path.isdir(src):
         return
-    os.chdir(app_dir)  # the commands below and ../tools/corridor_file.mjs are relative to it
-    if not os.path.isdir(demand_dir) and os.path.isdir(track_dir):
-        t = time.time()
-        try:
-            shutil.copytree(track_dir, demand_dir)
-            print(f"demand target dir seeded from the track one in {time.time() - t:.0f} s")
-        except (shutil.Error, OSError) as e:
-            # a half copy would be trusted next time: start the demand dir empty instead (a cold, slower build)
-            shutil.rmtree(demand_dir, ignore_errors=True)
-            print(f"could not seed the demand target dir ({str(e)[:200]}); building it cold")
-    granted, claim_name = claim_cores()
-    if claim_name:
-        win_pin.pin_claimed(granted)
+    try:
+        shutil.copytree(src, dest, ignore=shutil.ignore_patterns("prebuild", "wasm-store"))
+    except FileExistsError:
+        return
+    except OSError as e:
+        # A partial copy would be trusted next time.
+        shutil.rmtree(dest, ignore_errors=True)
+        print(f"could not seed {dest} ({str(e)[:200]}); building it cold")
+
+
+def compile_modules(app, track_dir, demand_dir, granted):
+    seed_target(os.environ.get("TW_WASM_SEED"), track_dir)
+    seed_target(track_dir, demand_dir)
     sequential, track_jobs, demand_jobs = split_jobs(granted)
     specs = (("track", TRACK, track_dir, track_jobs), ("demand", DEMAND, demand_dir, demand_jobs))
-    t0 = time.time()
-    ok = True
+    # Cargo trusts mtimes in a shared target even across trees.
+    for root in ("build.rs", "src/lib.rs"):
+        os.utime(app.parent / "sim" / root)
+    with Progress("full WASM", len(specs)) as progress, ExitStack() as stack:
+        runs = []
+        for name, cmd, tgt, jobs in specs:
+            log = stack.enter_context(tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace"))
+            child = stack.enter_context(subprocess.Popen(
+                cmd, cwd=app, env=_mod_env(str(tgt), jobs), stdout=log, stderr=subprocess.STDOUT,
+                shell=(os.name == "nt"), creationflags=CREATE_NO_WINDOW))
+            runs.append((name, child, log))
+            if sequential:
+                child.wait()
+        for name, child, log in runs:
+            rc = child.wait()
+            log.seek(0)
+            progress.step(f"{name} exit {rc}")
+            print(log.read(), flush=True)
+        if any(child.returncode for _, child, _ in runs):
+            sys.exit(1)
+
+
+def build(app, track_dir, demand_dir, key, spare=False):
+    granted, claim_name = claim_cores(spare=spare)
+    if not granted:
+        return False
     try:
-        # Cargo trusts mtimes in a shared target even across trees. Invalidate both
-        # the build script and the library (one crate root for both feature sets).
-        for root in (sim / "build.rs", sim / "src/lib.rs"):
-            os.utime(root)
-        if sequential:
-            for name, cmd, tgt, j in specs:
-                log = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
-                p = subprocess.Popen(cmd, env=_mod_env(tgt, j), stdout=log, stderr=subprocess.STDOUT,
-                                     shell=(os.name == "nt"), creationflags=CREATE_NO_WINDOW)
-                rc = p.wait()
-                log.seek(0)
-                print(f"===== wasm {name}: exit {rc} =====")
-                print(log.read())
-                log.close()
-                ok = ok and rc == 0
-        else:
-            runs = []
-            for name, cmd, tgt, j in specs:
-                log = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
-                p = subprocess.Popen(cmd, env=_mod_env(tgt, j), stdout=log, stderr=subprocess.STDOUT,
-                                     shell=(os.name == "nt"), creationflags=CREATE_NO_WINDOW)
-                runs.append((name, p, log))
-            for name, p, log in runs:
-                rc = p.wait()
-                log.seek(0)
-                print(f"===== wasm {name}: exit {rc} =====")
-                print(log.read())
-                log.close()
-                ok = ok and rc == 0
-        print(f"wasm built in {time.time() - t0:.0f} s ({'ok' if ok else 'FAILED'})", flush=True)
-        if ok:
-            check_track_exports(sim, app_dir)
-            if source_hash(sim) != source:
-                sys.exit(f"{sim} inputs changed during the WASM build")
-            with open(MARK, "w", encoding="utf-8") as f:
-                json.dump(dict(source=source, **module_hashes(app_dir)), f)
-            # T-4199: the market's corridor file, as wasm:demand makes it (a failure only warns)
-            subprocess.run(["node", "../tools/corridor_file.mjs"], creationflags=CREATE_NO_WINDOW)
+        if claim_name:
+            win_pin.pin_claimed(granted)
+        compile_modules(app, track_dir, demand_dir, granted)
+        verify(app, key)
+        shared_lock.write_atomic(app / MARK, json.dumps(dict(source=key, **module_hashes(app))))
+        put(app, key)
+        return True
     finally:
         if claim_name:
             win_pin.release_claimed()
             release_cores(claim_name)
-    sys.exit(0 if ok else 1)
+
+
+def verify(app, key):
+    sim = app.parent / "sim"
+    check_track_exports(sim, app)
+    if build_key(sim) != key:
+        sys.exit(f"{sim} inputs changed during the WASM build")
+
+
+def prebuild():
+    work = store().parent / "prebuild"
+    src = work / "src"
+    with build_lock("runner", wait=False) as owner:
+        if not owner:
+            return
+        previous = None
+        while True:
+            commit = subprocess.check_output(["git", "rev-parse", "master"], cwd=twpaths.maps(),
+                                             text=True, creationflags=CREATE_NO_WINDOW).strip()
+            if commit == previous:
+                return
+            previous = commit
+            if src.exists():
+                shutil.rmtree(src)
+            src.mkdir(parents=True)
+            with tempfile.TemporaryFile() as archive:
+                subprocess.run(["git", "archive", "--format=zip", f"{commit}:trainworld", *INPUTS],
+                               cwd=twpaths.maps(), stdout=archive, check=True, creationflags=CREATE_NO_WINDOW)
+                with zipfile.ZipFile(archive) as files:
+                    files.extractall(src)
+            key = build_key(src / "sim")
+            with build_lock(key):
+                if built_full(store() / key, key):
+                    continue
+                if not build(src / "app", work / "track", work / "demand", key, spare=True):
+                    return
+
+
+def main():
+    win_pin.pin_self()
+    # wasm-pack prints emoji; a stdout redirected to a log on Windows is cp1252 and would raise on them.
+    sys.stdout.reconfigure(errors="replace")
+    if sys.argv[1:] == ["prebuild"]:
+        return prebuild()
+    if_light = "--if-light" in sys.argv
+    argv = [a for a in sys.argv[1:] if a != "--if-light"]
+    if len(argv) not in (2, 3):
+        sys.exit(__doc__)
+    app = Path(argv[2] if len(argv) == 3 else os.getcwd()).resolve()
+    sim = app.parent / "sim"
+    if not (sim / "Cargo.toml").is_file():
+        sys.exit(f"no sim/Cargo.toml beside {app}: give the tree's trainworld/app folder as the third argument, or run from it")
+    key = build_key(sim)
+    with build_lock(key):
+        local = if_light and built_full(app, key)
+        if local or (if_light and take(app, key)):
+            verify(app, key)
+            print(f"{app}'s WASM is a full build already" if local else f"full WASM from the store for {key}", flush=True)
+        else:
+            build(app, Path(argv[0]).resolve(), Path(argv[1]).resolve(), key)
+    subprocess.run(["node", "../tools/corridor_file.mjs"], cwd=app, creationflags=CREATE_NO_WINDOW)
 
 
 if __name__ == "__main__":

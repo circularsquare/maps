@@ -1,10 +1,10 @@
 @echo off
 rem Rebuild 8800's snapshot at the master commit given as %1 (an explicit hash, never HEAD).
 rem Builds into dist-new beside the served dist and swaps at the end (T-2483).
-rem Run: cmd /c "trainworld\checks\snapbuild.cmd <hash> > <log> 2>&1"   (about 2.5 minutes when sim/ changed)
+rem Run: cmd /c "trainworld\checks\snapbuild.cmd <hash> > <log> 2>&1"
+rem About 3 minutes when the full WASM for this sim/ is stored, about 15 when it is built here.
 set MAPS=%~dp0..\..
 git -C %MAPS%\.tw-snap checkout --detach %1 || exit /b 1
-if not defined CARGO_BUILD_JOBS set CARGO_BUILD_JOBS=2
 rem packs in dist as hard links to data/packs (or to the freeze's, snapbuild-frozen.cmd), not 6 GB of copies
 set TW_LINK_PACKS=1
 set PATH=%USERPROFILE%\.cargo\bin;%PATH%
@@ -14,7 +14,7 @@ if exist dist-old rmdir /s /q dist-old
 rem the last build's detached delete (see below) is normally done; if it still runs this finds the rest and waits
 for /d %%d in (dist-trash-*) do rmdir /s /q "%%d"
 rem the two WASM modules at the same time, each with its own Cargo target dir; then what `npm run build` does after wasm
-python "%MAPS%\trainworld\tools\snap_wasm.py" "%MAPS%\.tw-snap-target" "%MAPS%\.tw-snap-target-demand" || exit /b 1
+python "%MAPS%\trainworld\tools\snap_wasm.py" --if-light "%MAPS%\.tw-snap-target" "%MAPS%\.tw-snap-target-demand" || exit /b 1
 call npx tsc --noEmit || exit /b 1
 call npx vite build --outDir dist-new || exit /b 1
 if not exist dist-new\index.html exit /b 1

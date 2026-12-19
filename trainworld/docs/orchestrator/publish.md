@@ -4,6 +4,8 @@ Read before a WASM or 8800 rebuild, a smoke, release prep, a publish or a server
 
 ## 8800 and WASM
 
+- A sim landing starts a full WASM prebuild on spare cores alongside the light build. The 8800 log says when it reuses a matching full build from the store or the snapshot itself.
+
 - **When to rebuild 8800** (her 12-14: "i dont mind if you guys break 8800 in general. lets just do this in general"): right after each round
   of landings a player could notice, once, no smoke, no prompt. Never held behind our own checks or looks in the game: those run alongside
   her playing. Tell her it is ready and what to try; a fault found afterwards goes to her straight away. If the batch raises the save level,
