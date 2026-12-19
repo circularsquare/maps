@@ -2,6 +2,8 @@
 
 **Call made mid-build, her 12-19:** "oh the Show all can just not take up space if it's hidden. and yeah it can move to the end." So: no empty row above the level buttons; "Show all" sits at the end of the mode buttons row, and takes no space while nothing is hidden. Also decided: the two station sliders line up with Size, Opacity and Detail. Her 12-19: "yes w e can move the language row into localization": the Language row moves into Localization.
 
+**Call made mid-build, 12-19 11:01 (orchestrator, to t7144):** Orchestrator: t7114 also adds keys to app/src/i18n/messages/en.json and context.json and lands first. Keep your edits there to added and removed keys only (no reordering or reformatting), and say in your report which keys you added, renamed and dropped, so the rebase after t7114 lands is a plain merge. No need to stop.
+
 Her words: notes/T-7144.md (12-19). Written against master 034b0ae41. Paths are under `trainworld/app/src/` unless they
 start with `trainworld/`. Nothing here was run. Kind: UI, text, CSS. Builder: Astra.
 
