@@ -13067,7 +13067,7 @@
    "order": 127,
    "id": "riy",
    "name": "Riyadh",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SAU"
@@ -13110,28 +13110,39 @@
      "units": [
       "3984122B77323630629341"
      ]
-    }
+    },
+    "rebuilt_for": "T-6994"
    },
    "run": {
-    "run_batch": "20261107-000321",
+    "run_batch": "20261219-155131",
+    "built": "2026-12-19T16:14:14",
+    "shipped": "2026-11-07T05:45:24",
+    "claim": "20261219-155131",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 271.3,
-     "stations": 1.0,
-     "places": 1.8,
-     "routes": 261.6,
-     "merge": 2.4,
-     "nocar": 5.3,
-     "everyday": 3.2
+     "build": 81.5,
+     "stations": 2.5,
+     "places": 3.0,
+     "routes": 197.4,
+     "merge": 2.1,
+     "everyday": 1.9
     },
-    "built": "2026-11-07T00:21:50",
+    "built_sha": {
+     "json_sha256": "556cb9b9f13d8c68139bd3da199f2dfef31346c60835332781eeb00d86949d38",
+     "bin_sha256": "77de49212df4e6a02c9a7155014060b2ee3bce2885ae8938566d78a620b3e651"
+    },
+    "built_on": "cd7b99d3766aa782",
+    "gated": "2026-12-19T16:35:20",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.323907884633419",
-      "top_school_cell_pupils 6170.40185546875"
+      "pop_vs_fua 1.323902558682361",
+      "top_school_cell_pupils 6164.90283203125"
      ]
     },
-    "gated": "2026-11-07T01:39:09",
-    "shipped": "2026-11-07T05:45:24"
+    "gate_sha": {
+     "json_sha256": "556cb9b9f13d8c68139bd3da199f2dfef31346c60835332781eeb00d86949d38",
+     "bin_sha256": "77de49212df4e6a02c9a7155014060b2ee3bce2885ae8938566d78a620b3e651"
+    }
    }
   },
   {
@@ -16220,7 +16231,7 @@
    "order": 163,
    "id": "dam",
    "name": "Dammam",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SAU"
@@ -16255,33 +16266,42 @@
     ],
     "fua": [
      3691
-    ]
+    ],
+    "rebuilt_for": "T-6994"
    },
    "run": {
-    "run_batch": "20261107-000321",
+    "run_batch": "20261219-155131",
+    "built": "2026-12-19T16:32:58",
+    "shipped": "2026-11-07T05:45:25",
+    "claim": "20261219-155131",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 342.1,
-     "stations": 1.1,
-     "places": 5.6,
-     "routes": 1800.6,
-     "merge": 15.0,
-     "nocar": 2.9,
-     "everyday": 1.4
+     "build": 321.3,
+     "stations": 3.2,
+     "places": 7.7,
+     "routes": 1070.4,
+     "merge": 7.2,
+     "everyday": 1.7
     },
-    "built": "2026-11-07T00:48:52",
+    "built_sha": {
+     "json_sha256": "ca97a60ffe424d33e7ebaa8d677a0356fadac7de000eb2d64eaa15a22cc73b3f",
+     "bin_sha256": "fdeb8a6f75ad23a1e212b950cec58852fa2e9f6ad26aa698a3d8a6bf4395782c"
+    },
+    "built_on": "c000395c72c9b758",
+    "gated": "2026-12-19T16:35:20",
     "gate": {
      "warn": [
-      "pop_vs_fua 2.4255231085505446",
-      "area_km2 604384.3801009733",
-      "top_school_cell_pupils 6160.162109375",
-      "road_snap_median_m 405.2",
-      "osm_land_share 0.9146",
+      "pop_vs_fua 2.3746824186409152",
+      "area_km2 526260.8738531213",
+      "top_school_cell_pupils 6162.2734375",
+      "road_snap_median_m 411.1",
       "fleet_range 3"
      ]
     },
-    "parked": "2026-11-07T01:18:26",
-    "gated": "2026-11-07T01:57:52",
-    "shipped": "2026-11-07T05:45:25"
+    "gate_sha": {
+     "json_sha256": "ca97a60ffe424d33e7ebaa8d677a0356fadac7de000eb2d64eaa15a22cc73b3f",
+     "bin_sha256": "fdeb8a6f75ad23a1e212b950cec58852fa2e9f6ad26aa698a3d8a6bf4395782c"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "T-2697: the metro is its whole governorate (Dammam with Khobar, Dhahran and Qatif; Medina's), against GHS-FUA's built-up part, as Brasilia (T-2437)"
@@ -341661,7 +341681,7 @@
    "id": "atf",
    "name": "Al Taif",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "SAU"
@@ -341702,33 +341722,42 @@
     "hand_edit": {
      "task": "T-3033",
      "why": "Taif zone: Rabigh, Khulays and Al Kamil lie apart from the rest; they go to Medina, which they border most (T-3033, stage 3 of T-3012)"
-    }
+    },
+    "rebuilt_for": "T-6994"
    },
    "run": {
-    "run_batch": "20261107-000321",
+    "run_batch": "20261219-155131",
+    "built": "2026-12-19T16:11:31",
+    "shipped": "2026-11-07T05:47:22",
+    "claim": "20261219-155131",
     "steps": {
-     "build": 60.4,
-     "stations": 2.3,
-     "places": 3.8,
-     "routes": 163.6,
-     "merge": 5.3,
-     "nocar": 3.3,
-     "everyday": 2.1
+     "build": 54.7,
+     "stations": 1.7,
+     "places": 2.7,
+     "routes": 62.9,
+     "merge": 2.9,
+     "everyday": 2.0
     },
-    "built": "2026-11-07T01:00:51",
+    "built_sha": {
+     "json_sha256": "ae8e7c77cf0471fb316cdcc9a79efd0ef787a5aad1500396ae255799468f4f76",
+     "bin_sha256": "3660b182bf90592d7b6e2b6c02feb2fdb70228a0b116dd088bf34996fdb4b7d9"
+    },
+    "built_on": "ce48bd9993284785",
+    "gated": "2026-12-19T16:35:20",
     "gate": {
      "warn": [
-      "water_points_in_water 0.7272727272727273",
-      "area_km2 91917.9893042171",
-      "top_school_cell_pupils 6000.0",
-      "drive_factor_median 2.0200555277086965",
-      "road_snap_median_m 521.6",
+      "water_points_in_water 0.6666666666666666",
+      "area_km2 78188.15057286451",
+      "top_school_cell_pupils 5773.6943359375",
+      "drive_factor_median 2.0518667734879767",
+      "road_snap_median_m 568.8",
       "fleet_range 2"
      ]
     },
-    "parked": "2026-11-07T01:18:39",
-    "gated": "2026-11-07T01:57:55",
-    "shipped": "2026-11-07T05:47:22"
+    "gate_sha": {
+     "json_sha256": "ae8e7c77cf0471fb316cdcc9a79efd0ef787a5aad1500396ae255799468f4f76",
+     "bin_sha256": "3660b182bf90592d7b6e2b6c02feb2fdb70228a0b116dd088bf34996fdb4b7d9"
+    }
    },
    "gate_relax": {
     "water_points_in_water": "T-2697: the dry points lie in sabkha and seasonal wadis OSM maps as water (Abu Dhabi's Al Dhafra coast, the Hejaz and Najd wadis)"
