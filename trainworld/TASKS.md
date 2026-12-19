@@ -963,6 +963,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7137 [P1] {L:timetables} Fewer minutes between trains never means fewer trains
   - Context: Her 12-19, North America save day 861, Adapazari Line 5 (a lasso tram line sharing track only with itself): 11 min midday gives 6 trams, 8 min rush gives 4. 'i think we should never have train count go down when headway goes down.' So the periods use different round-trip times. Diagnosis first.
   - Goal: On every line, a shorter headway never gives fewer trains; Line 5's periods use one round-trip time
+- T-7140 [P3] {L:timetables} {after:T-7137} A lasso line runs the trams its headway needs
+  - Context: From T-7137's diagnosis on her Adapazari Line 5: a lasso (a tail and a loop run both ways) counts as a two-way loop, so its trams come in pairs: 6 at 11 min where 5 would do, 4 at 18 min where 3 would. Both directions turn back at the tail's end. The player pays for the extra tram.
+  - Goal: A lasso line's tram count is the headway's own need, not rounded up to a pair
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.
