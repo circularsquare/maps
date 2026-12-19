@@ -13,7 +13,7 @@ import { F_HOLE } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
-import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
+import { BAY_RUNS_ON, TRAIN_ROW_GLSL } from "./terminalBays";
 import { TAIL_N, TAIL_ROW, tailGlsl } from "./lineTails";
 import { BOX_HW_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, TRAIN_TIME_EPS_S } from "./profiles";
@@ -1404,9 +1404,12 @@ uniform highp sampler2D u_bend_at; // R32F per sample: its bend points' first ti
 uniform highp sampler2D u_bends;   // RGBA32F: x, y and side offsets from linear interpolation
 uniform highp sampler2D u_lane_tex; // width ramp, slot, metres to ribbon middle, metres left to rail
 uniform int u_back_base;           // T-3250: lines in the table (0 none); row base + line is that line's return run on its own way back, where it has one
+uniform highp sampler2D u_tail;    // T-5459, T-7086: RG32F, per line table row TAIL_ROW texels then per-line headers and partner ways (lineTails.ts)
+uniform int u_tail_rows;           // the line-table rows it is laid out for, 0 none
 in vec2 a_trip;              // profile, departure - epoch (s)
 in float a_end;              // drawn until - epoch (s): standing at the terminal for its next departure (T-206)
 in float a_lag;              // drawn this many seconds behind its timetable (T-1965, trainGuard.ts)
+in vec4 a_bay;               // where it stands at its ends (T-2980, terminalBays.ts \`assignBays\`)
 
 ivec2 tc(int i, int w) { return ivec2(i % w, i / w); }
 
@@ -1442,9 +1445,10 @@ vec3 lineAt(vec4 L, float d) {
 }
 
 /** The train's distance along run 0 of its line now; false if it is not on the track. */
-bool trainDist(out vec4 L, out float d, out int line) {
+bool trainDist(out vec4 L, out float d, out int line, out float runLen) {
   int prof = int(a_trip.x + 0.5);
   vec4 M = texelFetch(u_meta, tc(prof, ${TEX_W}), 0);
+  runLen = M.w;
   float tau = u_time - a_trip.y - a_lag;
   const float eps = float(${TRAIN_TIME_EPS_S});
   if (M.y < 0.5 || tau < -eps || (tau > M.z + eps && u_time > a_end + eps)) return false;
@@ -1474,7 +1478,35 @@ bool trainDist(out vec4 L, out float d, out int line) {
   }
   if (L.y < 1.5) return false;
   return true;
-}`;
+}
+${tailGlsl(TEX_W)}
+/** The point \`d\` m along run 0 of line table row \`row\`, carried on past either end along the track beyond it (T-5459,
+ * lineTails.ts), else straight on (into a terminal's siding); networkEval.ts \`lineAtX\`. */
+vec3 lineAtX(vec4 L, int row, float d) {
+  float k = min(20.0, L.z);
+  if ((d > L.z || d < 0.0) && k > 1e-3) {
+    bool past = d > L.z;
+    vec3 a = lineAt(L, past ? L.z : 0.0);
+    float e = past ? d - L.z : -d;
+    int o = row * ${TAIL_ROW} + (past ? ${TAIL_N + 1} : 0);
+    if (row < u_tail_rows && texelFetch(u_tail, tc(o, ${TEX_W}), 0).x > 0.5) return vec3(a.xy + tailAt(o, e), a.z);
+    return vec3(a.xy + (a.xy - lineAt(L, past ? L.z - k : k).xy) * e / k, a.z);
+  }
+  return lineAt(L, d);
+}
+void otherRow(int line, int gr, vec4 bay, out vec4 O, out int rowL, out int rowO, out bool cs, out bool ce) {
+  cs = gr == 0 && bay.x < ${(BAY_RUNS_ON + 0.5).toFixed(1)};
+  ce = gr == 0 && bay.z < ${(BAY_RUNS_ON + 0.5).toFixed(1)};
+  O = vec4(0.0);
+  rowL = g_own ? u_back_base + line : line;
+  rowO = g_own ? line : u_back_base + line;
+  if (cs || ce) {
+    if (g_own) O = texelFetch(u_lines, tc(line, ${LINES_W}), 0);
+    else if (u_back_base > 0 && line < u_back_base) O = texelFetch(u_lines, tc(u_back_base + line, ${LINES_W}), 0);
+    if (O.y <= 1.5) { cs = false; ce = false; }
+  }
+}
+${TRAIN_ROW_GLSL(TEX_W)}`;
 
 export const TRAIN_VS = `#version 300 es
 precision highp float;
@@ -1502,13 +1534,10 @@ uniform float u_bands;             // px a band's shift of one line width is dra
 uniform float u_bands_m;           // and of a metre to its ribbon's middle (T-2132)
 uniform int u_level_hide;          // T-3420: the levels not drawn (the strokes' u_level_hide), and per sample its height in levels
 uniform highp sampler2D u_slevel;
-uniform highp sampler2D u_tail;    // T-5459: RG32F, per line table row TAIL_ROW texels: the track past either end (lineTails.ts)
-uniform int u_tail_rows;           // the rows it holds, 0 none
 out float v_alpha;
 in vec2 a_load;               // this trip's first load in u_loads or -1, seconds to its last stop
 in vec4 a_stand;              // its stand at the terminal (T-1785): from, until - epoch (s), the next
                               // trip's first load in u_loads or -1, else its riders leaving or -1
-in vec4 a_bay;                // where it stands at its ends (T-2980, terminalBays.ts \`assignBays\`)
 ${SEL_GLSL}
 ${POS_GLSL}
 ${LEVEL_SHOWN_GLSL}
@@ -1541,67 +1570,20 @@ vec4 laneAt(vec4 L, float d) {
   int si = int(L.x + i0);
   return mix(laneSample(si), laneSample(si + (L.y > 1.5 ? 1 : 0)), f);
 }
-// T-2980, set in main: its run and that run's length, m
+// T-2980, set in main: its drawn run (0 along L, 1 reversed on mirrored L)
 int g_run = 0;
-float g_len = 0.0;
 
-float shiftAt(vec4 lb, float side, float across, float pxm) {
-  return (g_run == 0 ? side : -side) * across * pxm + lineShiftPx(u_bands > 0.0 ? 1.0 : 0.0, lb.y * u_bands, lb.z * u_bands_m, u_bands, 0.0, 1.0, 0.0, 1.0, u_bands, 0.0);
-}
-
-/** A place distance of a_bay (terminalBays.ts bayP): below 0 is a through end's, \`-p - 1\` m. */
-float bayP(float v) { return v < 0.0 ? -v - 1.0 : v; }
-/** The nearest its middle may be to a run's end (terminalBays.ts endClear, T-3053). */
-float endClear(float v, float trainM) { return v < 0.0 ? max(0.0, trainM * 0.5 + v + 1.0) : trainM * 0.5; }
-
-${tailGlsl(TEX_W)}
-/** The point \`d\` m along run 0 of line table row \`row\`, carried on past either end along the track beyond it (T-5459,
- * lineTails.ts), else straight on (into a terminal's siding); networkEval.ts \`lineAtX\`. */
-vec3 lineAtX(vec4 L, int row, float d) {
-  float k = min(20.0, L.z);
-  if ((d > L.z || d < 0.0) && k > 1e-3) {
-    bool past = d > L.z;
-    vec3 a = lineAt(L, past ? L.z : 0.0);
-    float e = past ? d - L.z : -d;
-    int o = row * ${TAIL_ROW} + (past ? ${TAIL_N + 1} : 0);
-    if (row < u_tail_rows && texelFetch(u_tail, tc(o, ${TEX_W}), 0).x > 0.5) return vec3(a.xy + tailAt(o, e), a.z);
-    return vec3(a.xy + (a.xy - lineAt(L, past ? L.z - k : k).xy) * e / k, a.z);
-  }
-  return lineAt(L, d);
-}
-/** T-4816: where trains carry on forward at a run's end into the other run's row \`O\` (row \`ro\`), switch past the end to \`O\`. */
-void rowAt(vec4 L, int rl, vec4 O, int ro, bool cs, bool ce, float d, out vec4 R, out int rr, out float rd) {
-  if (d > L.z && ce) { R = O; rr = ro; rd = d - L.z; }
-  else if (d < 0.0 && cs) { R = O; rr = ro; rd = O.z + d; }
-  else { R = L; rr = rl; rd = d; }
-}
-
-/** T-2980: how far across to its own track the point \`x\` m along run 0 of a train \`trainM\` long is
- * drawn (1 its own, -1 the other, between on a crossover or a siding's lead): crossing the scissors
- * into a dead end's other platform or out of it, leaving a through platform over the crossover
- * behind it, or into a terminal's siding and out to the other platform. */
-float acrossAt(float x, float trainM) {
-  float q = g_run == 0 ? g_len - x : x, r = g_run == 0 ? x : g_len - x;
-  float sc = a_bay.x < 0.0 ? -1.0 : mod(a_bay.x, 4.0), ec = a_bay.z < 0.0 ? -1.0 : mod(a_bay.z, 4.0);
-  if (r < q) {
-    if (sc < 0.5 || sc > 1.5) return 1.0;
-    float p = max(bayP(a_bay.y), trainM + 5.0);
-    return mix(-1.0, 1.0, smoothstep(p, p + ${TURNBACK_M.toFixed(1)}, r));
-  }
-  if (ec > 0.5 && ec < 1.5) {
-    float p = max(bayP(a_bay.w), trainM + 5.0);
-    return mix(-1.0, 1.0, smoothstep(p, p + ${TURNBACK_M.toFixed(1)}, q));
-  }
-  return 1.0;
+float shiftAt(vec4 lb, float side, float pxm) {
+  return (g_run == 0 ? side : -side) * pxm + lineShiftPx(u_bands > 0.0 ? 1.0 : 0.0, lb.y * u_bands, lb.z * u_bands_m, u_bands, 0.0, 1.0, 0.0, 1.0, u_bands, 0.0);
 }
 
 void main() {
   vec4 L;
-  float d;
+  float d, runLen;
   int line;
   // the selected train is drawn last, over the others, with its halo under it (T-242)
   bool chosen = u_sel_trip.x >= 0.0 && abs(a_trip.x - u_sel_trip.x) < 0.5 && abs(a_trip.y - u_sel_trip.y) < 0.01;
-  if ((u_pass == 0) == chosen || !trainDist(L, d, line)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if ((u_pass == 0) == chosen || !trainDist(L, d, line, runLen)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // T-3420: a hidden line's trains
   if (texelFetch(u_line_colours, ivec2(line % ${LINES_W}, line / ${LINES_W}), 0).a < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float rawCars = texelFetch(u_cars, tc(line, ${LINES_W}), 0).x;
@@ -1622,27 +1604,18 @@ void main() {
   float totalM = min(cars * carM, L.z);
   float pitchM = totalM / cars;
   int prof = int(a_trip.x + 0.5);
-  vec4 M = texelFetch(u_meta, tc(prof, ${TEX_W}), 0);
-  g_run = g_own ? 0 : (prof / ${PROFILES_PER_RUN}) % 2;
-  g_len = M.w;
+  int run = (prof / ${PROFILES_PER_RUN}) % 2;
+  g_run = g_own ? 0 : run;
   // T-3053: at a through end it stands with its middle at the stop, so up to half its length past the line's end
   float cLo = endClear(g_run == 0 ? a_bay.y : a_bay.w, totalM);
   float centre = clamp(d, cLo, max(cLo, L.z - endClear(g_run == 0 ? a_bay.w : a_bay.y, totalM)));
   d = centre;
   float offsetM = u_detail ? (float(car) + 0.5) * pitchM - totalM * 0.5 : 0.0;
   float carD = u_detail ? centre + offsetM : d;
-  // T-4816: at an end where trains carry on forward into the other run, continue past L onto O instead of straight off
-  bool contStart = g_run == 0 && a_bay.x < ${(BAY_RUNS_ON + 0.5).toFixed(1)};
-  bool contEnd = g_run == 0 && a_bay.z < ${(BAY_RUNS_ON + 0.5).toFixed(1)};
-  vec4 O = vec4(0.0);
-  int rowL = g_own ? u_back_base + line : line, rowO = g_own ? line : u_back_base + line;
-  if (contStart || contEnd) {
-    if (g_own) O = texelFetch(u_lines, tc(line, ${LINES_W}), 0);
-    else if (u_back_base > 0 && line < u_back_base) O = texelFetch(u_lines, tc(u_back_base + line, ${LINES_W}), 0);
-    if (O.y <= 1.5) { contStart = false; contEnd = false; }
-  }
+  vec4 O; int rowL, rowO; bool contStart, contEnd;
+  otherRow(line, g_run, a_bay, O, rowL, rowO, contStart, contEnd);
   vec4 Rc; float dc; int rc;
-  rowAt(L, rowL, O, rowO, contStart, contEnd, carD, Rc, rc, dc);
+  vec3 p = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD, Rc, rc, dc);
   // T-3420: a car on a hidden level is not drawn, one on a ramp toward it fades out
   float lvShown = 1.0;
   if (u_level_hide != 0) {
@@ -1650,7 +1623,6 @@ void main() {
     lvShown = levelShown(texelFetch(u_slevel, tc(sl, ${TEX_W}), 0).x);
     if (lvShown <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
-  vec3 p = lineAtX(Rc, rc, dc);
   // local units per metre of ground where the train is (T-307: mercator's scale, 1 / cos(lat))
   float kM = cosh(u_psi0 - p.y * ${PSI_PER_UNIT.toExponential(9)});
   // Both representations share the same width: splitting into cars must not shrink the train.
@@ -1667,9 +1639,8 @@ void main() {
   // the minimum drawn one: the timetable keeps the real body off a reversal in its row, a longer chord can fold over it.
   float h = max(0.5 * (u_detail ? pitchM : totalM), 1.0);
   vec4 Rb, Rf; float db, df; int rb, rf;
-  rowAt(L, rowL, O, rowO, contStart, contEnd, carD - h, Rb, rb, db);
-  rowAt(L, rowL, O, rowO, contStart, contEnd, carD + h, Rf, rf, df);
-  vec3 back = lineAtX(Rb, rb, db), front = lineAtX(Rf, rf, df);
+  vec3 back = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD - h, Rb, rb, db);
+  vec3 front = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD + h, Rf, rf, df);
   vec4 c = project(p.xy);
   vec4 cb = project(back.xy);
   vec4 cf = project(front.xy);
@@ -1683,8 +1654,8 @@ void main() {
   // turns with it rather than sliding crabwise
   vec4 lbb = laneAt(Rb, db), lbf = laneAt(Rf, df);
   float pxm = kM * u_px_per_unit;
-  float shB = shiftAt(lbb, back.z, acrossAt(carD - h, totalM), pxm), shF = shiftAt(lbf, front.z, acrossAt(carD + h, totalM), pxm);
-  float shift = shiftAt(lb, p.z, acrossAt(carD, totalM), pxm);
+  float shB = shiftAt(lbb, back.z, pxm), shF = shiftAt(lbf, front.z, pxm);
+  float shift = shiftAt(lb, p.z, pxm);
   if (shB != shift || shF != shift) {
     bs += nrm * shB;
     fs += nrm * shF;
@@ -1733,7 +1704,6 @@ void main() {
   v_color = lc * 0.48;
   v_alpha = (selectedLine(line) ? 1.0 : u_dim) * lvShown;
   // How full it is (T-084): the stretch it runs, from the sample ahead of it on its way.
-  int run = (int(a_trip.x + 0.5) / ${PROFILES_PER_RUN}) % 2;
   float i = floor(clamp(d, 0.0, L.z) / L.w) + (g_run == 0 ? 1.0 : 0.0);
   int si = int(L.x + clamp(i, 0.0, L.y - 1.0));
   vec2 f = texelFetch(u_fill, tc(si, ${TEX_W}), 0).xy;
@@ -1868,9 +1838,15 @@ ${POS_GLSL}
 out vec3 v_pos;
 void main() {
   vec4 L;
-  float d;
+  float d, runLen;
   int line;
-  v_pos = trainDist(L, d, line) ? lineAt(L, d) : vec3(1e9);
+  if (trainDist(L, d, line, runLen)) {
+    int run = (int(a_trip.x + 0.5) / ${PROFILES_PER_RUN}) % 2;
+    int gr = g_own ? 0 : run;
+    vec4 O, R; int rowL, rowO, rr; float rd; bool cs, ce;
+    otherRow(line, gr, a_bay, O, rowL, rowO, cs, ce);
+    v_pos = trainRowAt(L, rowL, O, rowO, cs, ce, line, run, gr, runLen, a_bay, d, R, rr, rd);
+  } else v_pos = vec3(1e9);
   gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
 }`;
 

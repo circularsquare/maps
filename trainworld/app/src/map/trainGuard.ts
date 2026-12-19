@@ -34,11 +34,11 @@
 import { arriveS, profileS, trainFrame, trainFrameInto } from "./networkEval";
 import { CameraKey, type LocalCamera } from "./gl";
 import { TRAM_MARK, carsOf, type NetworkBuffers } from "./networkTypes";
-import { BAY_STRIDE, TURNBACK_M, bayP } from "./terminalBays";
+import { throatAt } from "./lineTails";
+import { BAY_STRIDE, bayP } from "./terminalBays";
 
-/** T-2980: the place a trip leaving a dead end starts from, as arriving trains number them (its own
- * code counts from its own run, whose other track is theirs), -1 none. */
-const leftFrom = (v: number) => (v < 4 ? -1 : v - (v % 4) + 1 - (v % 4));
+/** T-2980, T-7086: the place a trip leaving an end starts from (same frame as arrival codes), -1 none. */
+const leftFrom = (v: number) => (v < 4 ? -1 : v);
 import { perfOff } from "../perfFlags";
 import type { EditTouched } from "../workers/protocol";
 import { META_PER_LINE, profileLine, profileRun, TRAIN_TIME_EPS_S, tripDrawn, tripsByLine } from "./profiles";
@@ -1187,7 +1187,9 @@ export class TrainGuard {
     for (const c of order) {
       const i = cand[c], p = f.trips[i * 2], o = i * BAY_STRIDE, place = B[o + 2];
       if (this.drop.has(i) || place < 4 || !taken.has(place) || stand[c]) continue;
-      const L = meta[p * 4 + 3], plat = Math.max(bayP(B[o + 3]), 2 * half[c] + 5), short = L - plat - TURNBACK_M - GUARD_GAP_M - half[c];
+      const L = meta[p * 4 + 3], plat = Math.max(bayP(B[o + 3]), 2 * half[c] + 5);
+      const clear = Math.max(plat, throatAt(n.lineTail, n.lineTable.length / 4, profileLine(p), profileRun(p)));
+      const short = L - clear - GUARD_GAP_M - half[c];
       // (where its timetable has it stand for the place further on, its front short of the platform, it
       // waits there: held short of that, it would carry the timetable's whole wait as lag)
       const st = this.standNear(n, p, short, L - plat - half[c]), hold = Number.isNaN(st) ? short : st;

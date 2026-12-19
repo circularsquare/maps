@@ -9,7 +9,7 @@ import { carsOf, DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type
 import { META_PER_LINE, PHASE_EPS_S, profileLine, profileRun, tripDrawn } from "./profiles";
 import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";
 import { planStrokes } from "./strokePost";
-import { BAY_RUNS_ON, acrossAt, endClear } from "./terminalBays";
+import { BAY_RUNS_ON, endClear, trainRowAt } from "./terminalBays";
 import { putShownNet } from "./trackStrokes";
 
 export { SPEED_LEVEL };
@@ -318,21 +318,13 @@ export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: numbe
   const { geo, gr, d } = trainFrame(n, profile, s);
   const rowLen = n.lineTable[geo * 4 + 2];
   const trainM = Math.min(count * (cars < 0 ? -cars * 20 : cars < 1 ? cars * 20 : 20), rowLen);
-  const across = (x: number) => (bay ? acrossAt(bay, bayAt, gr, len, x, trainM) : 1);
   const [pa, pb] = bay ? [bay[bayAt + 1], bay[bayAt + 3]] : [-1, -1];
   // the nearest its middle may come to either end of run 0 (T-3053), as the train shader clamps it
   const lo = endClear(gr === 0 ? pa : pb, trainM), hi = rowLen - endClear(gr === 0 ? pb : pa, trainM);
   const other = bay && !gr && (bay[bayAt] === BAY_RUNS_ON || bay[bayAt + 2] === BAY_RUNS_ON)
     ? (geo === line ? backSlotOf(n.lineTable, n.meta, line) : line) : -1;
-  const point = (x: number) => {
-    let row = geo, offset = x;
-    if (other >= 0 && bay) {
-      if (x < 0 && bay[bayAt] === BAY_RUNS_ON) { row = other; offset += n.lineTable[row * 4 + 2]; }
-      if (x > rowLen && bay[bayAt + 2] === BAY_RUNS_ON) { row = other; offset -= rowLen; }
-    }
-    return pointAt(n, row, offset, gr, across(x), bandM, band, bandOn, pitch);
-  };
-  return { ...point(d), s, run, line, geo, gr, bandM, band, bandOn, pitch, ex: 0, lo, hi, across, point, trainM, count };
+  const point = (x: number) => pointAt(n, line, run, geo, gr, len, other, bay, bayAt, x, bandM, band, bandOn, pitch);
+  return { ...point(d), s, run, line, geo, gr, bandM, band, bandOn, pitch, ex: 0, lo, hi, point, trainM, count };
 }
 
 /** T-3250: the line table's slot of a line's return run where it takes its own way back (the clock
@@ -363,21 +355,25 @@ export function trainFrameInto<T extends { geo: number; gr: number; d: number }>
   return out;
 }
 
-function pointAt(n: NetworkBuffers, line: number, d: number, run: number, across: number, bandM: number, band: Float32Array | undefined, bandOn: number, pitch: number) {
-  const row = lineAtX(n, line, d), [x, y, side] = row;
-  const [bx, by] = lineAtX(n, line, d - 5), [fx, fy] = lineAtX(n, line, d + 5);
+function pointAt(n: NetworkBuffers, line: number, run: number, rowL: number, gr: number, runLen: number, other: number, bay: ArrayLike<number> | undefined, bayAt: number, d: number, bandM: number, band: Float32Array | undefined, bandOn: number, pitch: number) {
+  const evalRow = (r: number, x: number) => lineAtX(n, r, x);
+  const evalEnd = (r: number, x: number) => lineAt(n, r, x);
+  const at = trainRowAt(n.lineTable, n.lineTail, line, run, rowL, gr, runLen, other, bay, bayAt, d, evalRow, evalEnd);
+  const row = at.pos, [x, y, side] = row;
+  // Tangent along `at.row` (never mixing a way point with a centreline point across a way's join).
+  const [bx, by] = evalRow(at.row, at.d - 5), [fx, fy] = evalRow(at.row, at.d + 5);
   const dx = fx - bx, dy = fy - by;
   let ox = 0, oy = 0;
   const len = Math.hypot(dx, dy);
   if (len > 1e-9) {
     // left of run 0's direction (local y points south, so left of (dx, dy) is (dy, -dx)), as the train shader's `shiftAt`
-    const [lw, m] = bandM && band ? bandAt(n, band, line, d, pitch) : [0, 0];
-    const shift = (run === 0 ? side : -side) * across + lineShiftPx(bandOn > 0 ? 1 : 0, lw * bandM, m * bandOn, bandM, 0, 1, 0, 1, bandM, 0);
+    const [lw, m] = bandM && band ? bandAt(n, band, at.row, at.d, pitch) : [0, 0];
+    const shift = (gr === 0 ? side : -side) + lineShiftPx(bandOn > 0 ? 1 : 0, lw * bandM, m * bandOn, bandM, 0, 1, 0, 1, bandM, 0);
     const k = shift * kAtY(y, n.anchor ?? anchor()) / len;
     ox += dy * k;
     oy -= dx * k;
   }
-  return { x: x + ox, y: y + oy, dx, dy, row };
+  return { x: x + ox, y: y + oy, dx, dy, row, way: at.way };
 }
 
 /** A per-sample value of a line at offset `d` along run 0, between its samples. */
@@ -411,5 +407,5 @@ export function trainCarAt(n: NetworkBuffers, at: NonNullable<ReturnType<typeof 
   const carD = centre + (car + 0.5) * total / cars - total / 2;
   const half = Math.max(total / cars / 2, 1);
   const p = at.point(carD), b = at.point(carD - half), f = at.point(carD + half);
-  return { ...p, carD, half, back: [b.x, b.y] as [number, number], front: [f.x, f.y] as [number, number] };
+  return { ...p, carD, half, back: [b.x, b.y] as [number, number], front: [f.x, f.y] as [number, number], backWay: b.way, frontWay: f.way };
 }

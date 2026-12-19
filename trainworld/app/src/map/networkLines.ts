@@ -25,7 +25,7 @@ import {
   type LoopKept,
 } from "./networkEdges";
 import { sameBytes, sameNumbers } from "../same";
-import { backSlotOf, speedAt } from "./networkEval";
+import { backBaseOf, backSlotOf, speedAt } from "./networkEval";
 import {
   BOAT_CAR,
   BUS_CAR,
@@ -44,7 +44,7 @@ import {
   type LineStrokes,
   type TrackStrokes,
 } from "./networkTypes";
-import { rowTails, TAIL_ROW, type TailLook } from "./lineTails";
+import { rowTails, rowWays, TAIL_ROW, WAY_HDR, type TailLook } from "./lineTails";
 import { ROW_SLOT, profileOf } from "./profiles";
 import { backPathOf, foldedRowWindows, runPathOf } from "./runRows";
 import { fault } from "./selfTest";
@@ -1049,7 +1049,12 @@ export function buildLines(
   const lineColours = new Uint8Array(Math.max(1, maxLine + 1) * 4);
   const lineCars = new Float32Array(r.lineTable.length / 4).fill(8);
   for (const l of allLines) lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR[busSizeOf(l.bus)] : l.tram ? Math.max(1, l.cars) + TRAM_MARK : Math.max(1, l.cars);
-  const lineTail = new Float32Array(r.lineTable.length / 4 * TAIL_ROW * 2);
+  const tailRows = r.lineTable.length / 4;
+  const wayLines = backBaseOf(r.lineTable, r.meta) || tailRows;
+  let wayPts = 0;
+  if (tailRows > 0) for (const l of allLines) if (!l.bus && l.id < wayLines && l.runRows?.alt.length) for (const w of l.runRows.alt) wayPts += w.pts.length / 2;
+  const lineTail = new Float32Array((tailRows * TAIL_ROW + (tailRows > 0 ? wayLines * WAY_HDR + wayPts : 0)) * 2);
+  let wayCursor = tailRows * TAIL_ROW + wayLines * WAY_HDR;
   const lineParts: LineEntry[] = [];
   let lineCount = 0;
   const linesSeen = new Map<number, LineEntry>();
@@ -1484,6 +1489,9 @@ export function buildLines(
     if (slot >= 0 && c.backPath.length) {
       runSamples(slot, l.id * 2 + 1, c.backPath, c.backStroke, true, c.backWins);
       if (!l.bus) rowTails(lineTail, slot, c.backPath, c.backWins, tailLook);
+    }
+    if (!l.bus && tailRows > 0 && l.id < wayLines) {
+      wayCursor = rowWays(lineTail, tailRows, l.id, slot, r.lineTable, r.samples, l.runRows?.throat, l.runRows?.alt, s.wayWorld?.get(l.id), wayCursor);
     }
     netLaps["lines.samples"] = (netLaps["lines.samples"] ?? 0) + performance.now() - ts0;
   }

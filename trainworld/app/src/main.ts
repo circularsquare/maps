@@ -28,6 +28,7 @@ import { packToLngLat, lngLatToPack } from "./game/coords";
 import { ask, buildLevel, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, tramTrack, viaTap, VIDEO } from "./game/ui";
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
+import { BAY_STRIDE } from "./map/terminalBays";
 import { hot, onHot } from "./map/hovered";
 import { cancelLink, linkHolds, linkPicked, linkTarget, linking } from "./game/links";
 import { ACTION_KEYS, DEMAND_KEY, levelBumpOfKeyCode, levelOfKeyCode, pickTool, TAB_KEYS, TOOL_KEYS, MAP_KEYS } from "./ui/toolKeys";
@@ -1103,10 +1104,11 @@ if (DEBUG) {
       const e = Math.floor(t / 3600) * 3600;
       const src = (renderer as any).tripsBy.get(e);
       if (!src) continue;
-      r.setTrips(e, src.version, src.data, undefined, src.ends);
+      r.setTrips(e, src.version, src.data, undefined, src.ends, undefined, src.bays);
       const gpu = r.probe(t, true);
       for (let i = 0; i < r.tripCount; i++) {
-        const at = tripAt(n, src.data[i * 2], src.data[i * 2 + 1] + e, t, src.ends ? src.ends[i] + e : -Infinity);
+        const at = tripAt(n, src.data[i * 2], src.data[i * 2 + 1] + e, t, src.ends ? src.ends[i] + e : -Infinity,
+          0, undefined, 0, 0, src.bays, i * BAY_STRIDE);
         if (!at) continue;
         const [x, y, side] = at.row;
         const xyM = Math.hypot(gpu[i * 3] - x, gpu[i * 3 + 1] - y) / kAtY(y, n.anchor);

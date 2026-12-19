@@ -824,14 +824,13 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   on a tie); a place is free 60 s after its train leaves. The pick is worked out in the clock
   worker from the timetable, with the hour before the window, so every window draws the same
   (`assignBays`, four numbers per trip sent with the trips; `?perfOff=bays` turns it off). Drawn: a
-  train for a dead end's other platform crosses the scissors on the way in, over the 50 m past the
-  platform (or past its own length, if longer), and a train leaving from the arrival side's
-  platform crosses on the way out; a train ending at a through platform without a terminal leaves
-  over the diagonal behind it instead of jumping across. A line ending on single track has one place
+  train assigned to the other platform follows the sim's partner way in and out (`runRows.alt`, packed into
+  `lineTail` and read by `trainRowAt` in `map/terminalBays.ts`), taking only the real track and crossovers.
+  Where no crossover fits (v0.4 turning), a train steps across to the departing track as it leaves. A line ending on single track has one place
   (null at a dead end, kind 0 through), since the sim never spreads on one track. A train standing at an end with two places holds no one on its track; one due at a place still
   taken (its train standing there, or leaving and not yet off the platform, or another due there
   ahead of it and already past its own hold point; but not one standing for the single track until it
-  is in) stands short of the crossover, 30 m before it, until it is free, or where its timetable
+  is in) stands short of the throat (`max(platform, throat)` from `runRows.throat`), 30 m before it, until it is free, or where its timetable
   stands it for the place, if that is further on with its front short of the platform (T-3231). One
   already past that point stays its length and 30 m behind the one ahead, and one behind a train
   waiting there stays that far behind it. One place only (a through platform without a

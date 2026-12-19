@@ -11,7 +11,6 @@ import { clipToCss, interp, localCamera, mercToCss, setCamera, viewCentreMerc, t
 import { StrokeCache } from "./strokeCache";
 import { STENCIL_BIT } from "./buildingFloors";
 import { backBaseOf } from "./networkEval";
-import { TAIL_ROW } from "./lineTails";
 import type { NetworkBuffers } from "./networkTypes";
 import { bandGapPx, BAND_SHARE } from "./bandConstants";
 import { profileLine } from "./profiles";
@@ -1075,10 +1074,6 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.activeTexture(gl.TEXTURE13);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.slevel);
     gl.uniform1i(rnd.trainU.u_slevel, 13);
-    gl.activeTexture(gl.TEXTURE11);
-    gl.bindTexture(gl.TEXTURE_2D, rnd.tex.tail);
-    gl.uniform1i(rnd.trainU.u_tail, 11);
-    gl.uniform1i(rnd.trainU.u_tail_rows, Math.floor((rnd.net?.lineTail?.length ?? 0) / (2 * TAIL_ROW)));
     // every train but the selected; then the selected one's halo, round the whole consist as one
     // pill; then the selected train over it (T-242)
     gl.uniform2f(rnd.trainU.u_sel_trip, sel ? sel.profile : -1, sel ? sel.dep - rnd.tripEpoch : 0);
@@ -1366,6 +1361,8 @@ export function bindTrainTextures(rnd: NetworkRenderer, u: Record<string, WebGLU
   bind(5, rnd.tex.bendAt, u.u_bend_at);
   bind(14, rnd.tex.bends, u.u_bends);
   bind(1, rnd.tex.lines, u.u_lines);
+  bind(11, rnd.tex.tail, u.u_tail);
+  gl.uniform1i(u.u_tail_rows, rnd.net?.lineTail?.length ? rnd.net.lineTable.length / 4 : 0);
   gl.uniform1i(u.u_back_base, rnd.net ? backBaseOf(rnd.net.lineTable, rnd.net.meta) : 0);
   gl.activeTexture(gl.TEXTURE0 + units.colours);
   gl.bindTexture(gl.TEXTURE_2D, rnd.tex.colours);

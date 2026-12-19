@@ -160,7 +160,7 @@ try {
     const pos = r.probe(t);
     let worst = 0, n2 = 0;
     for (let i = 0; i < r.tripCount; i++) {
-      const at = tw.tripAt(n, r.trips[i * 2], r.trips[i * 2 + 1] + r.tripsEpoch + r.tripLag(i), t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity);
+      const at = tw.tripAt(n, r.trips[i * 2], r.trips[i * 2 + 1] + r.tripsEpoch + r.tripLag(i), t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, 0, undefined, 0, 0, r.tripBays ?? undefined, i * 4);
       if (!at) continue;
       n2++;
       worst = Math.max(worst, Math.hypot(pos[i * 2] - at.row[0], pos[i * 2 + 1] - at.row[1]));
@@ -189,7 +189,7 @@ try {
       const tw = window.tw, r = tw.renderer, n = r.net, t = tw.clock.now();
       const out = { t, worst: null, guardT: r.guard.lastTime, trains: [] };
       for (let i = 0; i < r.tripCount; i++) {
-        const at = tw.tripAt(n, r.trips[i * 2], r.trips[i * 2 + 1] + r.tripsEpoch + r.tripLag(i), t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity);
+        const at = tw.tripAt(n, r.trips[i * 2], r.trips[i * 2 + 1] + r.tripsEpoch + r.tripLag(i), t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, 0, undefined, 0, 0, r.tripBays ?? undefined, i * 4);
         if (at) out.trains.push({ i, line: at.line, run: at.run, s: Math.round(at.s), lag: Math.round(r.tripLag(i)), ll: tw.toLngLat(at.x, at.y).map((v) => +v.toFixed(5)) });
       }
       return out;

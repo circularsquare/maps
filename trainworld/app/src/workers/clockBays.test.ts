@@ -9,7 +9,7 @@ for (const count of [1, 2]) {
     return [profile, 0, 100, 100, profile, 100, 200, Infinity];
   }).flat());
   for (const base of [0, 3]) {
-    const end = (group: number): TerminalEnd => ({ group, kind: 3, p: 120, thru: false, cross: false, loop: true });
+    const end = (group: number): TerminalEnd => ({ group, kind: 3, p: 120, thru: false, throat: 0, loop: true });
     const pair: [TerminalEnd, TerminalEnd | null] = [end(base), count === 2 ? end(base + 1) : null];
     const bays = baysKept(model, 0, trips, null, new Map([[0, pair]]), versions, () => {
       if (base) throw new Error("Renumbering groups should reuse cached bays");
@@ -22,4 +22,12 @@ for (const count of [1, 2]) {
       }
     }
   }
+  // Changing throat invalidates the cached signature and forces assignBays to rerun.
+  let recomputed = false;
+  const endT = (group: number, throat: number): TerminalEnd => ({ group, kind: 3, p: 120, thru: false, throat, loop: true });
+  baysKept(model, 0, trips, null, new Map([[0, [endT(3, 80), count === 2 ? endT(4, 0) : null]]]), versions, () => {
+    recomputed = true;
+    return () => undefined;
+  });
+  if (!recomputed) throw new Error("Changing throat should invalidate cached bays");
 }

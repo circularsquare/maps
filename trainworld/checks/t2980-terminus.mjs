@@ -95,9 +95,9 @@ try {
             const prof = r.trips[i * 2], lag = r.tripLag(i), dep = r.trips[i * 2 + 1] + r.tripsEpoch + lag;
             const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, 0, undefined, 0, 0, r.tripBays ?? undefined, i * 4);
             if (!at || !LINES.includes(at.line)) continue;
-            const L = n.meta[prof * 4 + 3], d = at.run === 0 ? at.s : L - at.s;
-            // id, run, m to its run's end, standing (past its run), across at its middle, m into a siding, lag
-            out.push([`${prof}|${(r.trips[i * 2 + 1] + r.tripsEpoch).toFixed(1)}`, at.run, +(L - at.s).toFixed(1), t - dep > arrive(n, prof) ? 1 : 0, +at.across(d + at.ex).toFixed(2), +Math.abs(at.ex).toFixed(1), +lag.toFixed(1)]);
+            const L = n.meta[prof * 4 + 3], d = at.gr === 0 ? at.s : L - at.s;
+            // id, run, m to its run's end, standing (past its run), -1 on partner way / 1 own row, m into a siding, lag
+            out.push([`${prof}|${(r.trips[i * 2 + 1] + r.tripsEpoch).toFixed(1)}`, at.run, +(L - at.s).toFixed(1), t - dep > arrive(n, prof) ? 1 : 0, at.point(d + at.ex).way ? -1 : 1, +Math.abs(at.ex).toFixed(1), +lag.toFixed(1)]);
           }
           frames.push([t, out]);
         } catch (e) { error = String(e.stack ?? e); return done(); }

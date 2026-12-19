@@ -295,7 +295,7 @@ function runOwedStopClick(api, target, stopId, standT, tag) {
         const [s0, s1] = seg0 >= 0 && seg0 < L.count ? app.strokeRange(L, seg0) : [0, 0];
         const p = at.point(de);
         // remove the rail half-gap (`side`) from `p` so we measure against the pair stroke's centreline
-        const side = (at.gr === 0 ? p.row[2] : -p.row[2]) * at.across(de);
+        const side = at.gr === 0 ? p.row[2] : -p.row[2];
         const plen = Math.hypot(p.dx, p.dy) || 1;
         const sk = side * app.kAtY(p.row[1], anc) / plen;
         const cx = p.x - p.dy * sk, cy = p.y + p.dx * sk;

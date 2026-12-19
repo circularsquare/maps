@@ -12,6 +12,7 @@ import type { Selection } from "../game/types";
 import { toLngLat } from "./geo";
 import { live } from "./live";
 import { tripAt } from "./networkEval";
+import { BAY_STRIDE } from "./terminalBays";
 
 export const following = signal(false);
 
@@ -32,7 +33,8 @@ function whereIs(s: Train): [number, number] | null {
   const i = r.tripIndex(s.profile, s.dep - r.tripsEpoch);
   if (i < 0) return null;
   // drawn where the guard holds it (T-1965), as the panel and the picking place it
-  const at = tripAt(n, s.profile, s.dep + r.tripLag(i), clock.now(), r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity);
+  const at = tripAt(n, s.profile, s.dep + r.tripLag(i), clock.now(), r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity,
+    0, undefined, 0, 0, r.tripBays ?? undefined, i * BAY_STRIDE);
   return at ? toLngLat(at.x, at.y) : null;
 }
 

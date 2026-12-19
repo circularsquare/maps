@@ -40,8 +40,11 @@ export async function onTrack(g, minutes = 10, previous) {
     const { LINE_FADED, LINE_TERMINAL, LINE_ALT } = await import('/src/workers/railPolylines.ts');
     const paths = new Map();
     for (const [id, line] of drawnLines().rails) {
-      const runs = [[], []];
-      for (const q of line.rows) if (!(q.flags & (LINE_FADED | LINE_TERMINAL | LINE_ALT))) runs[q.run].push(worldToLocal(q.pts));
+      const runs = [[], [], []];
+      for (const q of line.rows) {
+        if (q.flags & (LINE_FADED | LINE_TERMINAL)) continue;
+        runs[q.flags & LINE_ALT ? 2 : q.run].push(worldToLocal(q.pts));
+      }
       paths.set(id, runs);
     }
     const channel = new BroadcastChannel('on-track');
@@ -88,7 +91,7 @@ export async function onTrack(g, minutes = 10, previous) {
     }
 
     const group = () => ({ n: 0, max: 0 });
-    const result = previous ?? { rail: group(), past: group(), slide: group(), bus: group(), until: tw.clock.now() };
+    const result = previous ?? { rail: group(), alt: group(), past: group(), bus: group(), until: tw.clock.now() };
     const t0 = result.until;
     result.until += minutes * 60;
     for (let t = t0; t < result.until; t += 5) {
@@ -98,17 +101,22 @@ export async function onTrack(g, minutes = 10, previous) {
         const at = tw.tripAt(n, src.data[i * 2], src.data[i * 2 + 1] + e, t, src.ends ? src.ends[i] + e : -Infinity,
           0, undefined, 0, 0, src.bays, 4 * i);
         if (!at || n.lineCars[at.line] < 0) continue;
-        const road = roads.get(at.line), rows = road ?? paths.get(at.line)?.[at.run];
+        const road = roads.get(at.line), lineRuns = paths.get(at.line), rows = road ?? lineRuns?.[at.run];
         if (!rows?.length) throw Error('No path for line ' + at.line + ' run ' + at.run);
+        const altRows = !road && lineRuns ? [...lineRuns[0], ...lineRuns[1], ...lineRuns[2]] : rows;
         const len = n.lineTable[at.geo * 4 + 2];
         for (let car = 0; car < at.count; car++) {
-          const { x, y, back, front, carD, half } = trainCarAt(n, at, car);
-          for (const [px, py, d] of [[x, y, carD], [...back, carD - half], [...front, carD + half]]) {
-            const g = d < 0 || d > len ? result.past : road ? result.bus : at.across(d) !== 1 ? result.slide : result.rail;
-            const v = off(rows, px, py);
+          const { x, y, back, front, carD, half, way, backWay, frontWay } = trainCarAt(n, at, car);
+          for (const [px, py, d, onWay] of [[x, y, carD, way], [...back, carD - half, backWay], [...front, carD + half, frontWay]]) {
+            const g = d < 0 || d > len ? result.past : road ? result.bus : result.rail;
+            const v = off(onWay ? altRows : rows, px, py);
             if (!Number.isFinite(v)) throw Error('Non-finite distance on line ' + at.line);
             g.n++;
             if (v > g.max) Object.assign(g, { max: v, line: at.line, run: at.run, car, d, t });
+            if (onWay && g === result.rail) {
+              result.alt.n++;
+              if (v > result.alt.max) Object.assign(result.alt, { max: v, line: at.line, run: at.run, car, d, t });
+            }
           }
         }
       }

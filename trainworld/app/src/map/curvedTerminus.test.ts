@@ -3,11 +3,12 @@
 // track past it still runs straight on. The train shader's `tailAt` is run from its own source against networkEval's.
 // Run with: npx vite-node src/map/curvedTerminus.test.ts
 import { anchor, anchorShift, kAtY, WORLD_ANCHOR } from "./geo";
-import { rowTails, TAIL_N, TAIL_ROW, tailAt, tailBase, tailGlsl, type TailLook } from "./lineTails";
-import { lineAtX } from "./networkEval";
+import { rowTails, rowWays, TAIL_N, TAIL_ROW, tailAt, tailBase, tailGlsl, throatAt, WAY_HDR, type TailLook } from "./lineTails";
+import { lineAt, lineAtX } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
 import draw from "./rendererDraw.ts?raw";
 import { TEX_W, TRAIN_VS } from "./rendererShaders";
+import { BAY_OTHER, BAY_OWN, trainRowAt } from "./terminalBays";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -120,10 +121,59 @@ for (const end of [0, 1]) {
     checked++;
   }
 }
-// the train shader reads it for every car and both ends of its chord, on the row each is on
+// the train shader reads it via trainRowAt for every car and both ends of its chord, on the row each is on
 assert(TRAIN_VS.includes(glsl), "TRAIN_VS holds tailGlsl");
-for (const call of ["lineAtX(Rc, rc, dc)", "lineAtX(Rb, rb, db)", "lineAtX(Rf, rf, df)", `row * ${TAIL_ROW} + (past ? ${TAIL_N + 1} : 0)`])
+for (const call of ["trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD, Rc, rc, dc)", "trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD - h, Rb, rb, db)", "trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD + h, Rf, rf, df)", `row * ${TAIL_ROW} + (past ? ${TAIL_N + 1} : 0)`])
   assert(TRAIN_VS.includes(call), `TRAIN_VS has ${call}`);
+
+// T-7086: partner-platform ways and throats packed into lineTail after the rows' tails
+const wayPtsOut = new Float64Array([10, 4, 20, 4, 30, 4]);
+const wayPtsIn = new Float64Array([70, 4, 85, 4, 100, 4]);
+const waySamplesWorld = new Float64Array([0, 0, 50, 0, 100, 0, 200, 0, 300, 0]);
+const wayTable = new Float32Array([0, 3, 100, 50, 3, 2, 100, 100]);
+const wayTail = new Float32Array((2 * TAIL_ROW + 2 * WAY_HDR + 6) * 2);
+let cur = 2 * TAIL_ROW + 2 * WAY_HDR;
+cur = rowWays(
+  wayTail, 2, 0, -1, wayTable, waySamplesWorld,
+  [45, 30],
+  [
+    { run: 0, end: 0, s0: 0, s1: 20, pts: [] },
+    { run: 0, end: 1, s0: 70, s1: 100, pts: [] },
+  ],
+  [wayPtsOut, wayPtsIn],
+  cur,
+);
+assert(throatAt(wayTail, 2, 0, 0) === 45 && throatAt(wayTail, 2, 0, 1) === 30, "throatAt reads line 0's throats");
+assert(throatAt(wayTail, 2, 1, 0) === 0, "throatAt returns 0 for line with no throat");
+// Simulate an anchor shift on samples: offsets in wayTail still reconstruct the shifted world points.
+const shiftX = -1234.5, shiftY = 567.25;
+const waySamplesLocal = Float32Array.from(waySamplesWorld, (v, i) => v + (i % 2 ? shiftY : shiftX));
+const wn = { samples: waySamplesLocal, lineTable: wayTable, lineTail: wayTail } as unknown as NetworkBuffers;
+const evalRow = (r: number, x: number) => lineAtX(wn, r, x);
+const evalEnd = (r: number, x: number) => lineAt(wn, r, x);
+const bayBothOther = [BAY_OTHER + 4, 0, BAY_OTHER + 4, 0];
+const bayOwn = [BAY_OWN + 4, 0, BAY_OWN + 4, 0];
+// Inside start window (s = 10 -> midpoint of wayPtsOut = (20, 4))
+const wOut = trainRowAt(wayTable, wayTail, 0, 0, 0, 0, 100, -1, bayBothOther, 0, 10, evalRow, evalEnd);
+assert(wOut.way && Math.abs(wOut.pos[0] - (20 + shiftX)) < 1e-3 && Math.abs(wOut.pos[1] - (4 + shiftY)) < 1e-3 && wOut.pos[2] === 0, "trainRowAt gives way point inside start window");
+// Inside end window (s = 85 -> midpoint of wayPtsIn = (85, 4))
+const wIn = trainRowAt(wayTable, wayTail, 0, 0, 0, 0, 100, -1, bayBothOther, 0, 85, evalRow, evalEnd);
+assert(wIn.way && Math.abs(wIn.pos[0] - (85 + shiftX)) < 1e-3 && Math.abs(wIn.pos[1] - (4 + shiftY)) < 1e-3 && wIn.pos[2] === 0, "trainRowAt gives way point inside end window");
+// Outside both windows (s = 50 -> own row at (50, 0))
+const wMid = trainRowAt(wayTable, wayTail, 0, 0, 0, 0, 100, -1, bayBothOther, 0, 50, evalRow, evalEnd);
+assert(!wMid.way && Math.abs(wMid.pos[0] - (50 + shiftX)) < 1e-3 && Math.abs(wMid.pos[1] - shiftY) < 1e-3, "trainRowAt gives own row outside way windows");
+// Own platform bay -> own row even inside way window
+const wOwn = trainRowAt(wayTable, wayTail, 0, 0, 0, 0, 100, -1, bayOwn, 0, 85, evalRow, evalEnd);
+assert(!wOwn.way && Math.abs(wOwn.pos[1] - shiftY) < 1e-3, "trainRowAt gives own row for BAY_OWN");
+// Line 1 has no way slots -> own row even with BAY_OTHER
+const wNone = trainRowAt(wayTable, wayTail, 1, 0, 1, 0, 100, -1, bayBothOther, 0, 85, evalRow, evalEnd);
+assert(!wNone.way && Math.abs(wNone.pos[0] - (285 + shiftX)) < 1e-3 && Math.abs(wNone.pos[1] - shiftY) < 1e-3, "trainRowAt gives own row where no way was sent");
+// Past stop ends at a through Terminal: straight on from the way's end segment
+const wPastEnd = trainRowAt(wayTable, wayTail, 0, 0, 0, 0, 100, -1, bayBothOther, 0, 115, evalRow, evalEnd);
+assert(wPastEnd.way && Math.abs(wPastEnd.pos[0] - (115 + shiftX)) < 1e-3 && Math.abs(wPastEnd.pos[1] - (4 + shiftY)) < 1e-3, "trainRowAt runs straight on past way end stop");
+const wPastStart = trainRowAt(wayTable, wayTail, 0, 0, 0, 0, 100, -1, bayBothOther, 0, -10, evalRow, evalEnd);
+assert(wPastStart.way && Math.abs(wPastStart.pos[0] - (0 + shiftX)) < 1e-3 && Math.abs(wPastStart.pos[1] - (4 + shiftY)) < 1e-3, "trainRowAt runs straight on past way start stop");
+checked += 9;
 
 // a continuation split over short pieces (a joint at 0.3 rad out of 0.8, node 7) curves like the unsplit one
 pts.set(14, arc(A1, A1 + 0.3, 75));
@@ -145,9 +195,8 @@ assert(splitTail[o1 * 2] === 1, "split continuation has a tail");
 // a loop of onward pieces ends rather than hanging
 rowTails(new Float32Array(lineTail.length), 0, [10 << 1], [CUT, 1], { ...look, onward: (node, from) => (node === 2 ? 10 : from === 10 ? 10 : -1) });
 
-// u_tail's texture unit stays a vertex-sampler one (WebGL2 guarantees 16: units 0-15)
-const unit = draw.match(/uniform1i\(rnd\.trainU\.u_tail, (\d+)\)/);
+// u_tail's texture unit stays a vertex-sampler one (WebGL2 guarantees 16: units 0-15), bound in bindTrainTextures
+const unit = draw.match(/bind\((\d+),\s*rnd\.tex\.tail,\s*u\.u_tail\)/);
 assert(unit && +unit[1] < 16, "u_tail's texture unit is below 16");
-assert(draw.includes(`activeTexture(gl.TEXTURE${unit[1]})`), "u_tail's unit is the one bound");
 
 console.log(`curvedTerminus: ${checked} checks passed`);

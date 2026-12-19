@@ -174,7 +174,20 @@ impl TrackApi {
         if let Some(r1) = self.drawn_geom(id, 1) {
             let r1 = &r1.runs[1];
             let p1 = r1.piece_path(net);
-            if p0.len() == p1.len() && p0.iter().rev().zip(&p1).all(|(&a, &b)| net.reverse_entry(a) == b && (!net.drawn_by_track(path_edge(a)) || path_key(a) == path_key(b))) {
+            if p0.len() == p1.len()
+                && p0.iter().rev().zip(&p1).all(|(&a, &b)| {
+                    net.reverse_entry(a) == b && {
+                        // A paired piece negates `sampleSide` when mirrored (putting run 1 on the partner track), so
+                        // `MIRROR` holds only when the two runs take opposite tracks there; unpaired pieces have side 0.
+                        let paired = net
+                            .piece_tracks(path_edge(a))
+                            .find(|&t| net.track(t).key == path_key(a))
+                            .and_then(|t| net.paired_partner(t))
+                            .is_some();
+                        if paired { path_key(a) != path_key(b) } else { path_key(a) == path_key(b) }
+                    }
+                })
+            {
                 flags += MIRROR;
             } else {
                 back = rows(net, &p1, &windows(net, r1), &stretches(r1));

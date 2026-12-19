@@ -172,4 +172,28 @@ fn t4814_by_track_return_sends_back_rows() {
         assert_ne!(fwd[1], ret[1], "return runs on partner track on piece {q}: {}", s2.show());
         assert_eq!((fwd[6], ret[6]), (-1.0, -1.0));
     }
+    // T-7086: when both runs share the same track of a paired double piece (e.g. a double stub fed by single track),
+    // `line_run_rows` must not collapse run 1 into `MIRROR` (which would negate `sampleSide` onto the other track).
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near};
+    let mut b = api();
+    assert_eq!(b.add_route(&ends(free(2800.0, 0.0), free(1500.0, 0.0)), &[], 1, false), 0, "{}", b.issues());
+    let joint = node_near(&b, 1500.0, 0.0);
+    assert_eq!(b.add_route(&ends(at_node(&b, joint), free(0.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+    let e_single = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 1).unwrap();
+    let e_double = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 2).unwrap();
+    b.set_station_one(&[2680.0, -10.0]);
+    assert_eq!(b.add_station(2, e_single, 2680.0, 0.0, 60, "End".into()), 0, "{}", b.issues());
+    b.set_station_one(&[600.0, -10.0]);
+    assert_eq!(b.add_station(2, e_double, 600.0, 0.0, 120, "Double".into()), 0, "{}", b.issues());
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let an = anchors(&b);
+    let l = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(l, &an, 6, 4, 2, 30.0, 180.0, 0, 0, "R".into()), 0, "{}", b.issues());
+    let s = sent(&b, l);
+    assert!(!s.has(MIRROR) && !s.back.is_empty(), "same track on paired double must send back rows: {}", s.show());
+    assert!(
+        s.own.iter().any(|fwd| fwd[6] >= 0.0 && s.back.iter().any(|ret| ret[0] == fwd[0] && ret[1] == fwd[1])),
+        "both runs share the same track on a paired double piece: {}",
+        s.show()
+    );
 }

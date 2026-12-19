@@ -402,7 +402,7 @@ export function probe(rnd: NetworkRenderer, time: number): Float32Array {
   const gl = rnd.gl;
   if (!rnd.probeProg) {
     rnd.probeProg = compile(gl, PROBE_VS, PROBE_FS, ["v_pos"]);
-    rnd.probeU = uniforms(gl, rnd.probeProg, ["u_time", "u_phases", "u_meta", "u_samples", "u_lane_tex", "u_bend_at", "u_bends", "u_lines", "u_back_base"]);
+    rnd.probeU = uniforms(gl, rnd.probeProg, ["u_time", "u_phases", "u_meta", "u_samples", "u_lane_tex", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_tail", "u_tail_rows"]);
   }
   releaseStaged(rnd, time);
   const uTime = rnd.sync(time);
@@ -414,6 +414,7 @@ export function probe(rnd: NetworkRenderer, time: number): Float32Array {
     attrib(rnd, rnd.probeProg, "a_trip", rnd.tripBuf!, 2, gl.FLOAT, 0);
     attrib(rnd, rnd.probeProg, "a_end", rnd.endBuf!, 1, gl.FLOAT, 0);
     attrib(rnd, rnd.probeProg, "a_lag", rnd.lagBuf!, 1, gl.FLOAT, 0);
+    attrib(rnd, rnd.probeProg, "a_bay", rnd.bayBuf!, 4, gl.FLOAT, 0);
     gl.bindVertexArray(null);
   }
   const out = buffer(rnd, new Float32Array(Math.max(1, n) * 3), []);

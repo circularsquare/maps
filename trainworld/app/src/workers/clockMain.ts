@@ -6,7 +6,7 @@ import { PERIODS } from "../game/periods";
 import { BUSY_MS } from "../game/busy";
 import { runLag } from "../game/moneyTiming";
 import { bandLaps, bandWork } from "../map/lineBands";
-import { runRowsOf } from "../map/runRows";
+import { runRowsOf, type RunRows } from "../map/runRows";
 import { netLaps, netWork, networkFromState, networkSteps, newNetCache } from "../map/network";
 import { runsTrains, type NetworkBuffers } from "../map/networkTypes";
 import { terminalEnds } from "../map/terminalBays";
@@ -965,7 +965,8 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   const tb0 = performance.now();
   const buildingLL = s.buildings?.map((b) => b.corners.flatMap((_, i) => (i % 2 ? [] : cs.frame.toLonLat(b.corners[i], b.corners[i + 1]))));
   cs.timing.bldLL = performance.now() - tb0;
-  const ns = { ...s, render: r, complexOf, buildingLL };
+  const wayWorld = lineWayWorld(s.lines);
+  const ns = { ...s, render: r, complexOf, buildingLL, wayWorld };
   let tablesMs = 0;
   const steps = networkSteps(ns, netCache, true, pieces ? undefined : {
     wants: () => posted.read === undefined && performance.now() - started >= BUSY_MS,
@@ -1010,6 +1011,30 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   diagramIn = { lines: s.lines, edges: s.edges, pts: n.edgePts };
   if (trips) sendTrips(split, undefined, !later);
   if (postCfg.diagramOn) postDiagram();
+}
+
+const wayWorldCache = new WeakMap<RunRows, Float64Array[]>();
+function lineWayWorld(lines: readonly ClockLine[]): Map<number, Float64Array[]> | undefined {
+  let out: Map<number, Float64Array[]> | undefined;
+  for (const l of lines) {
+    const rr = l.runRows;
+    if (l.bus || !rr?.alt.length) continue;
+    let pts = wayWorldCache.get(rr);
+    if (!pts) {
+      pts = rr.alt.map((w) => {
+        const a = new Float64Array(w.pts.length);
+        for (let i = 0; i < w.pts.length; i += 2) {
+          const [x, y] = worldXY(w.pts[i], w.pts[i + 1]);
+          a[i] = x;
+          a[i + 1] = y;
+        }
+        return a;
+      });
+      wayWorldCache.set(rr, pts);
+    }
+    (out ??= new Map()).set(l.id, pts);
+  }
+  return out;
 }
 
 export let diagramIn: DiagramIn | null = null;
