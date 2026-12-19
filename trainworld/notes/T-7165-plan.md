@@ -1,151 +1,173 @@
 # T-7165 plan: a platform you chose for an exact stop never moves
 
-Planner, 12-19, revised after her answer, read-only against master dfc0b9c83. Her words: "i dont want it to move the
-stop you already clicked when you click another platform at the same station. i just never want it to happen. to move
-something you should have to click once to add the new stop and click once to remove the old stop. only automatic
-stops can be moved, but if u manually clicked a platform, never move. why can't we have a line stop at the same station
-twice in a row? i think we should allow that. it's a helpful intermediate stage." Paths are under
-`trainworld/sim/src/track/` unless they start with `app/`. Nothing was run.
+Planner, 12-19, plan 3, read-only against master 44ce0832b (T-7152 and T-7155 landed; T-7162 building in tree t7162).
+Folds in notes/T-7165-check.md, both rounds (the second's four fixes: pair candidates, ring leave copy, `end_pin`
+tie-break, tests per row). Her words: "i dont want it to move the stop you already clicked when you click another
+platform at the same station ... only automatic stops can be moved ... why can't we have a line stop at the same station
+twice in a row? i think we should allow that ... dont need to add dragging a stops number." R67's wording: her "r67:
+yes" (a-2026-12-19-42). Paths are under `trainworld/sim/src/track/` unless they start with `app/`. Nothing was run.
 
-Order: T-7152 (notes/T-7152-plan2.md), then T-7162, then this, then T-7163. After T-7162 a stop click that finds no
-route commits with the line shown broken. Landed before it, a new stop on a second platform that has no route between
-the two platforms would be refused for no route, which is not what she asked for.
+**Differs from her words (9c), small:** two stops in a row on the *same* platform stay refused (her 12-02 rule in
+DECISIONS), and so does a station click with no platform named next to that station (its platform could come out the
+same). The added stop goes next to the chosen one, before or after, whichever round trip is quicker.
 
-## Why "twice in a row" was refused, from the code
-- No reason holds on exact lines. Her DECISIONS 2026-12-02 line already says "same station on different platforms is
-  fine". No note or commit gives a reason: the refusal in `add_exact_stop_after` came in with T-5263 (3115ee75e,
-  notes/T-5263.md) without one.
-- The refusal comes from station-list checks written for normal lines, where a station is one stop: `net/validate.rs`
-  `check_run` (`StopTwice` on a station list), `wasm/lines.rs#distinct_stops` (docs/track-and-service.md "never twice in a
-  row", reached only from normal-line stop edits via `edited_stops`). Exact lines don't feed those checks a doubled
-  station: `LineData::sync_stops` dedups the station view, and `runs.rs#own_rows` already groups "adjacent platform
-  visits" at one station into one row (its comment says so) for the way back, service rows and demand.
-- Exact-only places that refuse or collapse it, all by node: `add_exact_stop_after` (`StopTwice` when the station is
-  beside itself), `plan_click`'s `no_adj` filter, and `drop_stops_where`'s `dedup_by_key(node)` after a removal.
-- Numbering: `exactRows` numbers each stop, and its fold only joins a loop's last and first rows. No crash path found.
-- One real limit: a train can only get from one platform to another of the same station by leaving and coming back
-  (a reversal or a loop). Where the track gives none, the line has no route, and after T-7162 it commits shown broken.
-  That fits her "intermediate stage".
+Order: after T-7162 (a stop click with no route commits, line shown broken), before T-7163. Landed before T-7162, a
+second platform with no track between the two would be refused for no route.
 
-## Simplest model and invariant
-- **Invariant 1:** *on an exact line, nothing but the player's act on that stop changes a Pinned stop's node, side or
-  place.* That act is taking it out, A, a one-way shift-click, turning exact stops off, or removing its platform or
-  station. Pinned is the stored flag: set by a platform click, or by the first route of a stop the player added (R48,
-  unchanged).
-- **Invariant 2:** *on an exact line, two stops in a row are refused only when they are on the same platform.* One test
-  (`RunStop::same_plat`, with a stop that names no platform counting as the same as any platform of its station), used
-  by every exact-line adjacency check. Normal lines keep one stop per station: no change there.
-- With both, her two clicks work. A click on another platform of a chosen stop's visit adds a new stop right after it;
-  a click on the old lit circle takes it out (the Off step, unchanged).
-- **Why nothing simpler:** dropping only the move would let the click fall into the add search, whose `no_adj` filter
-  keeps it away from its own station. The new stop would land somewhere far, or be refused. Adding it right after the
-  chosen stop is the place her two-click flow needs.
-- Track rules: rows added 0, removed 0, rewritten 1 (R67). R48's "every stop edit keeps the pick of each stop it keeps"
-  already covers the new-end fix. No row says "twice in a row".
+## Simplest model and invariants
+- **Invariant 1:** *on an exact line, only the player's act on a stop changes a Pinned stop's node, side or place*
+  (taking it out, A, a one-way shift-click, exact stops off, removing its platform or station). Pinned is the stored
+  flag (`RunStop::pin`, read through `end_pin` for a shared end's departing copy); R48 is unchanged.
+- **Invariant 2:** *on an exact line, two stops in a row are refused only when they could be one platform*: one test,
+  `RunStop::one_platform_with` (same node, and side and place equal or blank on either). Every exact-line adjacency
+  check uses it; normal lines keep the node test (one stop per station).
+- A click on another platform of a Pinned visit goes into the add search that exists today (step 4 of `plan_click`),
+  held to the slots next to that visit and its shared-end twin. Its own slot list (`slot_indices`), the closed-loop
+  filter and T-7162's nearest fallback then cover rings, balloons and ends with no special cases (the check's two
+  position fixes come out of this). One slot rule is added: never in front of a departing copy of the same station,
+  since `share_ends` reads two stops of one station there as one end and keeps the old one.
+- **Why nothing simpler:** dropping only the move lets the click into the add search, whose node test keeps it away from
+  its own station: the stop lands far off or is refused. The removal merge (`drop_stops_where`, by node) would also
+  still delete a chosen stop when the stop between two visits of one station is taken out.
+- **Track rules:** rows added 0, removed 0, one rewritten (R67, her wording). R67's Code column gains `click_visit`; R67's
+  and R48's Check columns gain the new tests, within `MAX_TESTS = 5` (checks/track-rules.mjs): R67 has 2, so it takes
+  at most 3 (this plan adds 2: `t7165_chosen_exact_stop_stays_and_click_adds_beside`, `t7165_opposite_side_of_chosen_end_adds`);
+  R48 has 4, so it takes 1 (`t7165_removal_keeps_two_platforms_of_one_station`). No row says "twice in a row". Track 8
+  unchanged.
 
-| Row | Old | New | Words |
-|---|---|---|---|
-| R67 | Clicking another platform of the station or its R44 partner moves that run's stop there; it adds a stop on another unstopped pass, or another node on an exact line. | Clicking another platform of the station or its R44 partner moves that run's stop there, or adds one on another unstopped pass; exact lines move only automatic stops, else add. | 30 |
+| Row | New wording | Words |
+|---|---|---|
+| R67 | Clicking another platform of the station or its R44 partner moves that run's stop there, or adds one on another unstopped pass; exact lines move only automatic stops, else add. | 30 (approved) |
+| DECISIONS, new line | 2026-12-19 (Anita, T-7165): On an exact line a chosen platform never moves; a click on another platform of its station adds a stop beside it. Two stops in a row at one station are fine on different platforms. | not a row |
+
+## Goals
+No refusal, rollback or "edit undone" is added; one refusal goes (`StopTwice` for two platforms on exact lines). Track 6
+("Anything you pick (a platform ...) stays as you picked it through later edits") gets truer. No goal gets less true.
 
 ## Changes
 - **runs.rs**
-  - `RunStop`: one method for invariant 2's test (beside `same_plat`).
-  - `drop_stops_where`: on an exact line, merge two stops left in a row only when that test holds. It gains the line's
-    exact flag; its callers pass it.
-  - `share_new_end`: a Pinned stop becoming the shared end keeps its side, place and pin. Its other-run copy takes
-    them with `Pin::Auto`, as `share_ends` writes a departing copy. Only an Auto stop gets `fresh`.
+  - `RunStop::one_platform_with` beside `same_plat` (invariant 2's test).
+  - `drop_stops_where` and `drop_station` take the line's exact flag: exact lines merge two stops left in a row only
+    when `one_platform_with` holds, normal lines by node as today. Callers pass `d.exact`; runs_tests.rs passes false.
 - **wasm/platforms.rs**
-  - `move_target`: on an exact line, (a) and (b) return a target only when its stop is not Pinned (`end_pin` for a
-    shared end's copies). `reach_row`'s Move bit follows, so the hover says the click adds.
-  - `plan_click`: on an exact line, where the visit test that `move_target` uses finds a Pinned stop, the click inserts
-    the clicked platform right after it in that run. For (b), the opposite side of a shared end, the insert goes right
-    after the end's departing copy in the other run. The visit test is one helper both call.
-  - `plan_click` `no_adj` and `add_exact_stop_after`'s `StopTwice`: invariant 2's test instead of the node. A station
-    click with no platform beside the same station stays refused.
-- **docs:** track-rules.md R67. track-and-service.md, the "never twice in a row" sentence: "... never twice in a row,
-  except an exact line's stops on two different platforms". ui-building.md "Exact stops": "a click on another platform
-  of a stop you chose adds a stop there right after it; click the old one to take it out".
-- `StopTwice` stays as is (`net/validate.rs`, `ferry.rs`) for station lists and ports, and its words stay as they are.
+  - `move_target` splits: `click_visit` is today's body (the visit a click on that platform meets, after the
+    `passes_unstopped` test); `move_target` returns it only when `!d.exact` or its `end_pin` is not Pinned. `reach_row`'s
+    Move bit and lines.rs `add_stop` keep calling `move_target`, so the hover says the click adds.
+  - `click_visit`'s (a) tie-break between run 0's and run 1's visit reads `end_pin`, not `is_pinned`: a shared end's
+    departing copy stores `Pin::Auto` (`share_ends`, runs.rs:1164) even when its end is Pinned, and must not win over a
+    stop that really is Auto in the other run.
+  - `plan_click`: one `click_visit` call. Movable: move as today. Pinned on an exact line: the visit and its `end_twin`
+    become the "beside" set, and the click carries on into the add code. Step 4's `no_adj` becomes one slot test: on
+    exact lines `one_platform_with` against both neighbours, plus the departing-copy rule; on normal lines the node test,
+    unchanged (the check: step 4 also runs for normal lines' one-way stops). On a ring, slot 1's left neighbour is the
+    leave copy (`leave_copy`, often blank after `reclose_exact_loop`), which would read as any platform: there the test
+    compares against the closing copy (the run's last stop), where trains really stand. With a beside set, only slots
+    `i` and `i + 1` of each visit in its run are kept, and the broken-line shared-end pair candidates (the
+    `d.path.is_empty() && !was_closed` block after `run_inserts`) are skipped, as `end_exts` already are (`!on_line`), so
+    the new stop can't land at the line's ends. The one-stop pairing (`[A, B]`, `[B, A]`) tests `one_platform_with` in place of
+    `node != station`, so a one-stop line gets both runs like any second stop.
+  - `add_exact_stop_after`: its exact `StopTwice` test uses `one_platform_with` against both neighbours. A station
+    click (no side) next to the same station stays refused, as `one_platform_with` reads a blank as any platform.
+- **app/src/map/stopMarkers.ts `guessPlat`:** today it turns the side's lit platform off at once (it assumes a move).
+  It does so only where the clicked platform's reach row has the Move bit, read through the existing `platMoves`
+  (stopMarkers.ts:523), so a click beside a chosen stop doesn't flash it off before the answer comes.
+- **Shared with notes/T-7152-plan.md landing B (T-7162):** `plan_click` (its step 4 tail is T-7162's `nearest_runs`),
+  `add_exact_stop_after` and `platform_stop` (both end in T-7162's `finish_stop_click`, which still refuses `StopTwice`;
+  this plan only stops raising it for two platforms), `wrong_way`, and stopMarkers.ts (T-7162 edits `platReachOf`,
+  `place`, `activate`; not `guessPlat`). **Landing C (T-7163):** `platform_stop`'s answer; this plan doesn't edit it.
+- **Docs:** track-rules.md R67 (row, Code, Check) and R48 (Check). DECISIONS.md line above. track-and-service.md, line
+  stops paragraph: "... never twice in a row, except an exact line's stops on two different platforms". ui-building.md
+  "Platform stops" paragraph ("Clicking another platform ... (R67)"): "With Exact stops it moves only an automatic
+  (dashed) stop; next to a stop you chose it adds a stop, and you click the old one to take it out."
 
-## Readers, from a search
-- `move_target`: platforms.rs:210 (owner); callers lines.rs:405 (`add_stop`, normal lines only, `!d.exact`),
-  platforms.rs:1022 (`reach_row` Move bit, read by app stopMarkers.ts reach rows), platforms.rs:1402 (`plan_click`).
-- `no_adj`: platforms.rs:1483-1485, used at :1490, :1508, :1515, :1538, :1547.
-- `StopTwice`: net.rs:945; platforms.rs:475 (exact `add_exact_stop_after`), :486 (normal branch, unchanged);
-  net/validate.rs:546; ferry.rs:205; copy.rs:96; world/history.rs:502; app game/issues.ts:52.
-- `drop_stops_where`: runs.rs:414 (owner), `drop_station` runs.rs:409; callers lines.rs:213 (`end_line_at`),
-  lines.rs:1619, onetrack.rs:250, :288. (`wasm/copy.rs`'s `drop_station` is its own function.)
-- `share_new_end`: runs.rs:451, called at runs.rs:443.
-- Station-level dedups that stay: `sync_stops` runs.rs:1137, `own_rows` runs.rs:1199-1205, `distinct_stops`
-  lines.rs:1488.
-- `Pin::Pinned` writers: runs.rs:83, :813, :834; lines.rs:147, :1572; platforms.rs:571, :579; stopchip.rs:52, :66;
-  save/blocks/late.rs:445; save/migrate_runs.rs:200.
+## Readers, from a search (master 44ce0832b)
+| Thing | Owner | Readers |
+|---|---|---|
+| `move_target` | wasm/platforms.rs:207 | lines.rs:408 (`add_stop`, normal lines only, `!d.exact`); platforms.rs:1025 (`reach_row` Move bit, read by stopMarkers.ts `platReach`); platforms.rs:1405 (`plan_click`) |
+| `no_adj` | platforms.rs:1486 | platforms.rs:1493, :1511, :1518, :1541, :1550 |
+| `StopTwice` | net.rs:945 | platforms.rs:472 (exact, changes), :488 (normal, stays); net/validate.rs:546 (deduped `stops`); ferry.rs:205; copy.rs:96; world/history.rs:502; app game/issues.ts:52; t7162 `finish_stop_click` |
+| `drop_stops_where` / `drop_station` | runs.rs:479 / :474 | lines.rs:216 (`end_line_at`), lines.rs:1621 (`removal_runs_in`), onetrack.rs:250, :288, runs_tests.rs:194 (wasm/copy.rs:67 is its own `drop_station`) |
+| shared end by node | runs.rs:1113 `share_ends` | the departing-copy slot rule; `departing` runs.rs:268, `end_twin` :419, `end_pin` :278 read only |
+| `slot_indices` | wasm/route_search.rs:277 | platforms.rs:1491 (read only) |
+| `guessPlat` | app/src/map/stopMarkers.ts:651 | stopMarkers.ts:1360 (`activate`); reads `platMoves` :523 |
+| broken-line pair candidates | platforms.rs:1510-1525 (`plan_click`) | skipped with a beside set |
+| `leave_copy` | runs.rs:17 | platforms.rs:151, :217, :257 and the ring case of step 4's slot test |
 
 ## Checked and found safe (no change)
-- `settle_auto` never rewrites a Pinned stop's set fields. Reorders skip exact lines (`order_table.rs#quickest_runs`,
-  `runs.rs#resplit`). Track edits route around pins (`world/impact.rs`) or leave the line broken. `TrackRemap::platform`
-  keeps a platform's identity (R99). Load keeps pins (`late.rs` flags; `ones_from_old_pins` leaves exact pins alone).
-- `new_dup_refused` (the same platform twice anywhere) keeps her 12-02 rule.
-- A platform or station edit drops the stops on that platform (onetrack.rs `adjust_lines_for_platform_change`, R35,
-  R88): that is the player removing it.
-- The removal of a stop beside the turn stop is T-7155's.
+- `settle_auto` (runs.rs:816) fills only blank fields of a Pinned stop. Reorders skip exact lines (`quickest_runs`,
+  `resplit`). Track edits break the line rather than move a pin (R33, t6017's last part). `TrackRemap::platform` keeps a
+  platform (R99). Load keeps pins. T-7152's blank fill (`fill_exact_blanks`) touches side-blank stops only.
+- Off (`lights`): after T-7152 an exact stop always has a platform, so a click on another platform lights nothing off.
+- Two stops of one station in a row: `sync_stops` dedups the station list, `own_rows` groups the visits for service and
+  demand, `serve_walk` needs a later path entry for the second (`from = i + 1`). `line_plats` keeps the first platform
+  per side, as for non-adjacent visits today. `exactRows` numbers each; its fold joins only a loop's ends.
+- `new_dup_refused` (same platform twice anywhere) keeps her 12-02 rule. Platform or station removal dropping stops is
+  the player's act (R35, R88).
 
 ## Deletes
-- `no_adj`'s node test and `add_exact_stop_after`'s node test give way to the one platform test.
+`no_adj`'s node test on exact lines and `add_exact_stop_after`'s node test (one platform test instead); `guessPlat`'s
+blanket "the other goes off".
 
 ## What the player will see
-On an exact line, a platform you clicked, or that the line's first run fixed, never moves. Clicking another platform
-at the same station adds a new stop there, right after the one you chose, with its own number. Click the old one to
-take it out. A line may stop at one station twice in a row on two different platforms. If the track gives trains no
-way between them, the line shows broken until it does. A dashed (automatic) stop still moves to the platform you click.
-Taking out a line's end no longer clears the platform of the stop that becomes the new end. Normal lines don't change:
-each station is one stop there.
+On an exact line, a platform you clicked, or one the line's first route fixed, never moves. Clicking another platform
+at that station adds a new numbered stop next to it; click the old one to take it out. A line can stop at one station
+twice in a row on two platforms; where the track gives trains no way between them, the line shows broken until it
+does. A dashed (automatic) stop, A included, still moves to the platform you click. Taking out a stop that sat between
+two platforms of one station no longer drops one of them. Normal lines don't change.
 
 ## Not asked for
-- None. She declined dragging a stop's number.
+- Normal lines: a platform you clicked on a normal line still moves when you click another platform of its station
+  (the top rule calls it "set" there too). Same never-move rule for normal lines?
+- Idea: where two stops in a row at one station have no way between them, the broken line's reason could name it
+  ("No way from platform 1 to platform 3 at Chorsu"), with T-7153's panel.
 
 ## Edit time and derived state
-- Edit time ok: a pin test per candidate in `move_target`, one insert where it fires (no add search there), and a
-  per-pair test in place of a node compare. No scans.
-- Derived state: none. The pin is stored once and only player acts write it.
+- Edit time ok: a pin read per `click_visit`, at most four candidates on the beside path (fewer routes than today's full
+  slot search), a three-field compare in place of a node compare. No scans, no cache skipped, no whole-save work.
+- Derived state: none new. The pin is stored once; `line_plats` stays derived as today.
 
 ## Production files
-- `sim/src/track/runs.rs#RunStop#drop_stops_where#drop_station#share_new_end`
-- `sim/src/track/wasm/platforms.rs#move_target#plan_click#reach_row#add_exact_stop_after`
-- `sim/src/track/wasm/lines.rs#end_line_at` and the lines.rs:1619 caller; `sim/src/track/wasm/onetrack.rs` (two
-  `drop_station` calls)
+- `sim/src/track/runs.rs#RunStop#drop_stops_where#drop_station`
+- `sim/src/track/wasm/platforms.rs#click_visit#move_target#plan_click#add_exact_stop_after`
+- `sim/src/track/wasm/lines.rs#end_line_at#removal_runs_in`, `sim/src/track/wasm/onetrack.rs#adjust_lines_for_platform_change`
+- `app/src/map/stopMarkers.ts#guessPlat`
 - tests: `sim/src/track/wasm/plats_tests.rs#*`, `sim/src/track/wasm/stop_edit_tests.rs#*`,
-  `sim/src/track/wasm/exact_tests.rs#t6017_exact_station_click_pins_and_breaks`
-- `docs/track-rules.md` (R67), `docs/track-and-service.md` (the line-stops paragraph), `docs/ui-building.md` ("Exact stops")
+  `sim/src/track/wasm/exact_tests.rs#t6017_exact_station_click_pins_and_breaks`, `sim/src/track/runs_tests.rs#t5416_autofill_promotes_end_and_drop_station_dedups`
+- `docs/track-rules.md`, `DECISIONS.md`, `docs/track-and-service.md`, `docs/ui-building.md`
 
 ## Done command, tests, fixture
-- **First, the one open risk:** a two-stop hop between two platforms of one station must route where the track gives a
-  way (or commit unrouted after T-7162), with no panic in `serve_walk` or `stand_at`. Fixture: `quad_stations`
-  (plats_tests.rs, four platforms serving one way, as `t4773_a_click_on_another_platform_moves_the_line_s_end_to_it`).
-  If it panics, stop and report the shape.
-- Tests:
-  - plats_tests.rs: an exact line with a Pinned stop at a quad station. A click on another platform there keeps the
-    Pinned stop as it was and adds a stop on the clicked platform right after it. The same click with an Auto stop moves
-    it and pins it.
-  - On a running exact line, a click on the opposite side of a Pinned shared end keeps the end and adds the new stop
-    after its departing copy.
-  - stop_edit_tests.rs: taking out an end station whose neighbour stop is Pinned leaves that stop's side and place.
-    Taking out a stop between two stops of one station on two platforms keeps both; on one platform they merge.
-  - `add_exact_stop_after` next to the same station on another platform commits; on the same platform, or with no
-    platform named, it is refused `StopTwice`.
-  - `t6017_exact_station_click_pins_and_breaks` moves the exact line's A and C with a platform click (`pick_alt`), the
-    move this task stops. Its setup builds the exact line on the other platforms by platform clicks from the start, and
-    its claim (an exact stop stays when a cheaper platform appears) stays. Any other test that moves a Pinned exact stop
-    by a click, or asserts `StopTwice` for two platforms, is listed old -> new in the report (the worker greps
-    `platform_stop` and `StopTwice` in exact_tests.rs, plats_tests.rs, stand_in_tests.rs, turn_tests.rs,
-    stop_edit_tests.rs). An expected result that changes waits for her rule yes.
-- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`, `agent_cargo.py wasm`,
-  `npm run check --prefix trainworld/app`, `node trainworld/checks/gates.mjs --change fix`.
-- Budget: App logic row, 1 game run: on her 10:55 Tashkent save (artifacts/trainworld/scratch/d-stops/), click another
-  platform of a solid Line 2 stop. The old stop stays and a new numbered stop appears after it.
+- **First, the one risk:** an exact line with two stops in a row on two platforms of one station must commit (routed
+  where the track allows, else unrouted via T-7162) with no panic in `serve_walk`, `stand_at` or `settle_auto`.
+  Fixture: `quad_stations` (plats_tests.rs), made exact with `set_line_exact`. A panic: stop and report the shape.
+  No route where a reversal exists: report it as a follow-up, don't fix it here.
+- Tests (each shows):
+  - plats_tests.rs `t7165_chosen_exact_stop_stays_and_click_adds_beside`: a Pinned end at the quad station; a click on
+    another platform of its side keeps it as it was and adds the clicked platform next to it in that run; its reach
+    row's Move bit was 0. The same click on an Auto stop moves it and pins it.
+  - plats_tests.rs `t7165_opposite_side_of_chosen_end_adds`: on a running exact line, the opposite side of a Pinned
+    shared end keeps the end and adds the stop next to it or its departing copy, never in front of the departing copy.
+  - plats_tests.rs: a ring's closing stop clicked on another platform stays; the ring stays closed, and the slot after
+    the leave copy is offered (it isn't blocked by the blank leave copy).
+  - plats_tests.rs: on a broken (unrouted) exact line, a click beside an interior Pinned stop puts the new stop next to
+    it, never at an end.
+  - plats_tests.rs: run 0 holds a shared end's departing copy (Pinned end) and run 1 an Auto visit on the clicked side:
+    the Auto one moves, the end stays.
+  - stop_edit_tests.rs `t7165_removal_keeps_two_platforms_of_one_station`: taking out the stop between two stops of one
+    station on two platforms keeps both; on one platform they merge.
+  - `add_exact_stop_after` next to the same station on another platform commits; same platform, or no side, is
+    refused `StopTwice`.
+  - `t6017_exact_station_click_pins_and_breaks` moves the exact line's A and C with `pick_alt`. On the exact line,
+    `pick_alt` becomes two clicks (add `alt`, then click `cur` off), keeping B's premise. Other tests that move a Pinned
+    exact stop by a click, or expect `StopTwice` for two platforms, the worker greps (`platform_stop`, `StopTwice` in
+    exact_tests, plats_tests, stand_in_tests, turn_tests, stop_edit_tests) and lists old -> new; a change that follows
+    R67's approved wording needs no new ask, anything else stops and reports.
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`, `agent_cargo.py wasm`, `npm run check --prefix
+  trainworld/app`, `node trainworld/checks/gates.mjs --change fix`.
+- Budget: App logic row, 1 game run on her 11:26 Tashkent save (artifacts/trainworld/scratch/d-stops/tashkent-1126.save):
+  click another platform of a solid Line 2 stop; the old stop stays lit and a new numbered stop appears next to it.
 
 ## Estimate and builder
-About 65-80 min, Gemini Neon: two functions in platforms.rs, three in runs.rs with their callers, the routing check
-first, and tests. One landing (under the ~90-minute cap). It touches no function T-7152 does.
+About 70-90 min, Gemini Neon. Similar: T-7155 (+90/-70, runs.rs and platforms.rs) and T-7152 (+137/-12) each took about
+130 min launch to landing, landing included. One landing, under the cap; its first step can stop it early.
 
 VERDICT: simplest
