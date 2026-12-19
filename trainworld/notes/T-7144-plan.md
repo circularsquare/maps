@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-19 11:01 (orchestrator, to t7144):** Orchestrator: t7114 also adds keys to app/src/i18n/messages/en.json and context.json and lands first. Keep your edits there to added and removed keys only (no reordering or reformatting), and say in your report which keys you added, renamed and dropped, so the rebase after t7114 lands is a plain merge. No need to stop.
 
+**Call made mid-build, 12-19 11:14 (orchestrator, to t7144):** Thanks. For the visual review before landing: take screenshots of the settings panel on your Vite (scrolled to show Localization, the Demand bubbles section with the two station sliders, Show with Faces, Game with legacy time speed, and the track level buttons with one level hidden so Show all appears, plus one hover tag), save them to artifacts/trainworld/review/t7144-*.png, judge the gaps above and below what moved, and report the paths. No other changes unless a screenshot shows a fault.
+
 Her words: notes/T-7144.md (12-19). Written against master 034b0ae41. Paths are under `trainworld/app/src/` unless they
 start with `trainworld/`. Nothing here was run. Kind: UI, text, CSS. Builder: Astra.
 
