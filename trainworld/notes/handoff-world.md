@@ -31,8 +31,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    2.25, far 0.190 -> 0.148, between 5.79 -> 2.93, all 21 units settled (Maharashtra too), fit not held, accepted.
    T-6992, T-6054 closed; T-5571 left with Pakistan's waves; docs T-7111; pre-T6992 deleted (53 GB free).
    Next: prepare Pakistan (T-6993: add mwh's rebuild), then SA, BR, HT, CA.
-   **No-cut changelog item owed** (her 12-19: none for 0.5.0.4, "add it later"): after 0.5.0.4 publishes, add the raw
-   item for the next release (countries so far: CN, Europe, KR, MX, PH, TR, UA, TH, MM, KH, BO, the Levant, NYC; IN after).
+   No-cut changelog item c853 added after 0.5.0.4 went live (12-19 ~09:40); widen its country list as more ship (US next).
    **T-7110 real-unit checks are mine** (trainworld orch 4 lands on my verdict, keeps tree t7110; no rush, after the
    US solve): resume the India-prep helper (a373374a5d99b0434; it knows scratch/t6992prep/mumstage.py) on t7110's
    build against the done-when at the top of notes/T-7110-plan.md. Its agent ended "left" (r-2ddd1e80): demand suite unrun.
