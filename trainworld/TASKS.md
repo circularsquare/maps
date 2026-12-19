@@ -304,9 +304,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7122 [P2] {L:edit-speed} Long lines and long deletes don't freeze the game
   - Context: 3 reports, 12-18 and 12-19: a line over 600 km crashes the game, deleting a long track hangs until reload, and a very large blueprint can't be built. Box-select crash is already fixed (T-6880). Reach: few to some.
   - Goal: A 600 km line, a long track delete and a large blueprint finish without freezing.
-- T-7139 [P2] {L:edit-speed} {goal:P1} A stop click searches only near the new stop
-  - Context: Seoul stop clicks and hovers take 3-7 s: each of up to 16 places in the stop order gets a route search over the whole line, 2-2.7 million states in all (notes/T-7103.md). Goal P1: the wait grows with what the edit touches. Design round: can a new stop keep the line's route and search only between its neighbours?
-  - Goal: A stop click on Seoul searches in proportion to the stretch it changes, with every pick and route the same as today
+- T-7139 [P2] {L:edit-speed} {goal:P1} Stop clicks skip line-end tries that can't win
+  - Context: An easy Seoul stop click (a station the line already runs through) takes 0.5-2.5 s. 76-85% of that is trying the stop as a new end at each end of the line, unbounded and with a turnback plan, while every other gap gets a floor check first. Design: notes/T-7139-shortcuts.md; plan: notes/T-7139-plan.md.
+  - Goal: Easy stop adds on Seoul are faster, with every pick and route the same as today.
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -378,7 +378,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7143 [P2] {L:small-fixes} The update notes drop the Highlights heading
   - Context: Her 12-19: 'why does the changelog say the word highlights? we have never done that before.' Her 11-17 word (T-3591) was highlights on top with no heading; the 12-02 sectioned changelog (f8db4f910) added a heading back in Changelog.tsx UpdateBody. Remove it and its message key in every language. About 15 minutes.
   - Goal: An update's highlights sit at the top of its notes with no heading, as in 0.4.
-- T-7144 [P2] {L:small-fixes} Settings sections regrouped, one line per station slider
+- T-7144 [P2] {L:small-fixes} Settings sections regrouped, one line per station slider (taking, 2026-12-19, agent t7144)
   - Context: Her 12-19 list (notes/T-7144.md): New station names into Units, renamed Localization; US units becomes a Metric / US units pair like Light / Dark; Station size and Station circle size sliders one line each under Demand bubbles; Faces into Show; legacy time speed into Game; no Show label above the track level buttons, their tags say Hide or Show.
   - Goal: The settings panel is laid out as her 12-19 list says, with every new label listed for her text review.
   - Other: notes/T-7144.md
@@ -947,9 +947,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7112 [P1] {L:track-rework} Lines turn back on a crossover between split singles (taking, 2026-12-19, agent t7112)
   - Context: Repeat (notes/repeats.md 'Turnback between two singles past a split'): on 0.5.0.4 at Berlin's Friesenstrasse a line ignores her manually placed crossover between the two singles, and with it deleted says 'No room for a turnback crossover'. T-6889 claimed this fixed on 12-17. Diagnosis first, on her save, of why T-6889's test missed her case.
   - Goal: On her Berlin save the line turns back on her crossover, and lays one itself when it's deleted
-- T-7114 [P3] {L:track-rework} A station too sharply curved where track splits is refused (taking, 2026-12-19, agent t7114)
-  - Context: Her 12-19 on Platz der Luftbruecke (scratch/orchestrator/berlin-1219/sharp-station-split.png): 'should probably not allow this sharp of a thing in the future, we can just refuse the station. i think a little bit of extra sharp slope is fine but this is really sharp.' A new refusal (Track goals 4, 9); her words are the yes. Needs a plan naming the limit.
-  - Goal: A station whose platforms would bend this sharply where a double splits is refused with a message; mildly sharp ones still build
 - T-7117 [P3] {L:track-rework} {after:T-7112} Setting a single track one-way carries on past a crossover
   - Context: After T-7112 the automatic direction runs through a crossover end, but a direction the player sets still stops there, so one rail can end up with two directions. Her 12-19: 'i just want things to work without me thinking about it so much.' Same step as T-7112's run_through. About 40 min, Neon.
   - Goal: Setting a direction on a single sets the whole rail the player sees, through crossover ends, never past a fork or station
@@ -991,6 +988,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7140 [P3] {L:timetables} {after:T-7137} A lasso line runs the trams its headway needs
   - Context: From T-7137's diagnosis on her Adapazari Line 5: a lasso (a tail and a loop run both ways) counts as a two-way loop, so its trams come in pairs: 6 at 11 min where 5 would do, 4 at 18 min where 3 would. Both directions turn back at the tail's end. The player pays for the extra tram.
   - Goal: A lasso line's tram count is the headway's own need, not rounded up to a pair
+- T-7151 [P3] {L:timetables} Space trains evenly shifts each train on its own
+  - Context: Her 12-19: 'have a different shift per individual train. so that like the spacing between consecutive trains of the same line is actually no longer the same each time. is that possible? if its complex we dont have to start it now'. Today a count line moves a train only 2 min, so lines 8 and 19 drift (notes/space-evenly-2026-12-19.md).
+  - Goal: A design she can judge: each ticked train gets its own shift so it falls between the other line's trains, with what it costs and what the player sees.
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.
@@ -1256,9 +1256,9 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first
   - Context: tools/release/riders_check.py works. First run 12-14 (Berlin, her Tallinn save; places with no data change): 9 min, totals within 0.02%, lines within 0.2% but one small ferry (4%, 22 riders). Left: the Europe run on eu-rest's freeze, its report to her, the publish skill's line.
   - Goal: Before Europe's re-solve ships, she sees how riders on real networks there change
-- T-6814 [P2] {L:borders} The US rebuilt with no cut, California first
-  - Context: Gate fix landed (hand configs take the plan row's name). Left: rerun t6814-us-build's gate and register (rows stay built), then job 2's US solve (notes/T-6814-plan.md section 4), the NYC real-save riders check to Anita before any publish, and the after-checks.
-  - Goal: The US commutes cross its own zone lines freely, its fit looked at on the fit board before it ships
+- T-6814 [P2] {L:borders} The US no-cut solve's clean-up
+  - Context: US solved with no cut at 25 km on 12-19 (freeze 20261219-110022): between 4.21 to 3.64, far 0.234 to 0.219, trips flat; headers, airports and water checked. Left: hospital_beds.py pool, the plan's deletes (old US curve and TIGER water code), docs, notes.
+  - Goal: No US-only commute curve or TIGER water code is left, and the docs and data register say the US runs with no cut at 25 km.
   - Other: notes/T-6293-us.md; template notes/T-6793-plan.md
 - T-6993 [P2] {L:borders} Pakistan no-cut fit prepared, its held fixes riding along
   - Context: Held fixes: unit moves (t3033-pk-*), Mirwah's centre (t4366-mwh-plan, after T-6646), txl/isl unit move (t5571-pk-*). Reach: no source looked at yet; not on the fit board. Status: notes/no-cut-plan.md, Countries with held fixes (her 12-18).
