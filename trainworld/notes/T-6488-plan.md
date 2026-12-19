@@ -1,5 +1,42 @@
 # T-6488 plan: a waypoint is on one run, on the track clicked (goal Track 6)
 
+## Design round 12-18 (after the code review, artifacts/trainworld/claude-reviews/t6488-code-written.md)
+The built code in tree t6488 stays except for the three points below. These override the sections further down
+wherever they disagree. R25 and R53 keep the wording she approved: nothing below changes what they say.
+- **Side switch: a waypoint follows its run (review's change 1, accepted).** `flip_right_hand` no longer calls
+  `vias_to_passing_run`. In its existing rekey loop, each waypoint on one-way track takes the key `Network::rekeyed`
+  gives an entry on its track run the way that track ran before the switch (the opposite of its way now). It keeps
+  its run, hop and order. Two-way and unpaired tracks keep their key, as path entries do.
+  - Why: it is the mapping path entries already get (T-4033), so it is one rule. It needs no return run, which breaks
+    the circle in findings 1 and 2: there, the return the waypoints blocked was used to pick their run. It covers lines
+    that run once. Keeping the track would take two rules (switch the run, rekey the loops anyway).
+  - How it fits her rule: the switch mirrors the whole world, so the line and its waypoint move together. Like an
+    exact stop, the waypoint stays on its one run. Player-visible change from this plan's "What the player will see":
+    after switching sides, a waypoint stays with its direction, on the track that direction now uses. Ack to her.
+- **Load: a one-way loop's old waypoint takes the partner its run passes (review's change 2, accepted for loops only).**
+  `vias_to_passing_run` keeps its first rule for two-run lines: the waypoint moves to the other run and keeps the
+  clicked track. On a line that runs once there is no other run. There, a waypoint that run 0's stored path misses on
+  its key, but passes on its key's partner in the same hop, takes the partner's key.
+  - Why: the loop has one run and that run can't pass the clicked track against its way. The other choices are a line
+    that breaks at its next edit, or a dropped waypoint. Taking the partner keeps the line running as the old save ran
+    it (her 12-14: old saves test only conversion). On two-run lines the other run keeps the exact track, so they don't
+    get the partner fallback.
+- **`t6488_both_ways_pair_runs_on_the_clicked_track`: the test's expected result was wrong (review's point 3).** On
+  master a both-ways track is its own partner, so master never passed it on the other track. Under R53 the code is
+  right. New setup and expectation: take the clicked key from run 1's stored path on `main`, then free-click it.
+  Expect `run` 1 and both runs' paths as before the click. On master the copy also sent run 0 through it, so the test
+  still tells master from this change.
+- **Tests added:**
+  - `t6488_a_side_switch_keeps_each_waypoint_on_its_run`: `double_line` with one waypoint on each run's own track, then
+    `flip_right_hand`. Expect each waypoint still on its run, on the key its run's path now uses, and the line running.
+  - The old-save test gains a one-way loop case if `test_util::scenes` has a double-track loop to copy. If there is
+    none, skip it and say so. The side-switch test already covers the partner mapping.
+- **Unchanged:** every other expectation listed in "Tests". The `cycle_vias` assert in R53's test, the setup changes
+  from `detour_slot`, the R25 and R53 rows, and the rest of the diff.
+- **Production files change:** `world/load.rs#reload_with#flip_right_hand` (rekey waypoints in the loop, drop the
+  call after it); `vias.rs#vias_to_passing_run` (the runs-once fallback, and its doc no longer names the side switch);
+  `wasm/vias_tests.rs`. Docs: in track-and-service.md "Waypoints", the side switch sentence becomes "follows its run".
+
 **Her OK 12-18 (a-2026-12-18-41):** "yup rules look fine": R25 and R53 as worded below. No direction arrow on waypoints ("dont think we need the waypoint arrows").
 
 **Calls before build (orchestrator 19, 12-18 20:35), from notes/T-6488-check.md (PASS WITH FIXES); these override the plan below:**
