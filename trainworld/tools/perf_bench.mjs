@@ -505,7 +505,15 @@ async function runOnce(save, base, srv, label) {
     const tabPid = procs.w.last?.pid, th0 = threadCpu(tabPid);
     srv.st.bytes = 0; srv.st.packs = 0; srv.st.requests = 0;
     const machine0 = cpuSnap();
-    const t0 = await page.evaluate(({ data, PROBE }) => { const b = Uint8Array.from(data).buffer; const t = performance.now(); (0, eval)('(' + PROBE + ')')({ t0: t, edit: null }); window.tw.client.post({ kind: 'import', bytes: b }, [b]); return t; }, { data: Array.from(bytes), PROBE: PROBE.toString() });
+    const t0 = await page.evaluate(({ data, PROBE }) => {
+      const b = Uint8Array.from(data).buffer;
+      // A direct import skips the player's open action, leaving demand focused on the boot view.
+      window.tw.client.fitNextGame();
+      const t = performance.now();
+      (0, eval)('(' + PROBE + ')')({ t0: t, edit: null });
+      window.tw.client.post({ kind: 'import', bytes: b }, [b]);
+      return t;
+    }, { data: Array.from(bytes), PROBE: PROBE.toString() });
     if (FOCUS) {
       await page.waitForFunction(() => (window.tw.world.value?.save?.lines?.length ?? 0) > 0, undefined, { timeout: 600000, polling: 200 });
       await page.evaluate(([c, z]) => { window.tw.map.jumpTo({ center: c, zoom: z }); }, [FOCUS.slice(0, 2), FOCUS[2]]);
