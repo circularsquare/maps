@@ -295,6 +295,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Measure it: the timing on her Asia, St Petersburg and Leeds saves, master before beside after; done when no trip-figures frame is over about 50 ms.
   - Goal: Panning far at region zoom has no frame over about 50 ms.
   - Other: notes/pan-timings-2026-12-18.md
+  - Plan: notes/T-6972-plan-L2.md
   - Plan: notes/T-6963-plan2.md
 - T-6972 [P2] {L:edit-speed} {goal:P1} Stop clicks repeat a 200,000-state search that never closes
   - Context: A Seoul stop click without a hover first still runs 2-5 capped searches (L14 Daebang 5, Yongsan 3) and hovers 3-4; accepted clicks still redo their hover's crossover lay, and quickest_runs runs 1.0-1.7 s before the memo (notes/T-6972.md, close check artifacts/trainworld/review/close-check-T-6972-2026-12-18.md).
