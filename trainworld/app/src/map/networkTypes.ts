@@ -305,8 +305,8 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   bends?: Float32Array;
   /** Actual 20 m cars per train, indexed by line id; absent in old synthetic fixtures. */
   lineCars?: Float32Array;
-  /** T-5459: per row of `lineTable`, `TAIL_ROW` x, y pairs: the track it carries on along past either end (lineTails.ts);
-   * absent: straight on */
+  /** T-7086, T-6477: per-line `WAY_HDR` header (throats, partner ways, past-stop walks) then way/walk offsets from
+   * each row's end sample (lineTails.ts); absent: none */
   lineTail?: Float32Array;
   /** per sample of `samples`: a line stroke segment of the same stretch of path, numbered within its own line's strokes
    * (with its slot's `sampleStrokeBase` added, its index in `lines`: `strokeSpans`), -1 if none (T-084: its stretch gives

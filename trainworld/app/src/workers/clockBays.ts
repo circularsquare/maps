@@ -36,6 +36,10 @@ function endLook(m: Mix, e: TerminalEnd | null) {
   m.int(e.kind);
   m.num(e.p);
   m.num(e.throat);
+  m.num(e.walkIn?.[0] ?? 0);
+  m.num(e.walkIn?.[1] ?? 0);
+  m.num(e.walkOut?.[0] ?? 0);
+  m.num(e.walkOut?.[1] ?? 0);
   m.int((e.thru ? 1 : 0) | (e.runsOn ? 8 : 0) | (e.loop ? 16 : 0));
 }
 

@@ -195,6 +195,65 @@ impl EntryAt<'_> {
     }
 }
 
+/// Platform track beyond `entry`'s end at `stop` (half the platform long), outward from `stop`.
+/// `window` is `entry`'s `[a, b]` span on its piece (so an anchor stop starts at `max(mid, b)` or `min(mid, a)`).
+pub(super) fn end_walk(net: &Network, entry: PathEntry, window: (f64, f64), stop: u32) -> (Vec<PathEntry>, Vec<[f64; 2]>) {
+    let platform = net.platform_len(stop);
+    if platform == 0 {
+        return (vec![], vec![]);
+    }
+    let half = platform as f64 / 2.0;
+    let (end_e, end_key, end_dir) = (path_edge(entry), path_key(entry), path_dir(entry));
+    // Anchor terminus: walk outward from the anchor's mid on the end piece; node-station terminus: step
+    // across the station node via `track_partner` (since `platform_walk_from` stops at station nodes).
+    let (start_e, start_s, start_key, side, is_anchor) = if let Some((ae, mid)) = net.anchor_of(stop) {
+        (ae, mid, end_key, if end_dir == 0 { 1usize } else { 0usize }, true)
+    } else {
+        let end_w = if end_dir == 0 { 1 } else { 0 };
+        let Some(slot) = net.edge_recs[end_e as usize].slot_of(end_key).map(|s| s as usize) else { return (vec![], vec![]) };
+        let Some((peer_e, peer_w, peer_slot)) = net.track_partner(end_e, end_w, slot) else { return (vec![], vec![]) };
+        let Some(peer_key) = net.edge_recs[peer_e as usize].recs().get(peer_slot).map(|r| r.key) else { return (vec![], vec![]) };
+        let s0 = if peer_w == 0 { 0.0 } else { net.edge_len[peer_e as usize] };
+        (peer_e, s0, peer_key, if peer_w == 0 { 1usize } else { 0usize }, false)
+    };
+    let Some(sides) = net.platform_walk_from(start_e, start_s, &[start_key], half) else { return (vec![], vec![]) };
+    let mut segs: Vec<(u32, u8, f64, f64, u32)> = vec![];
+    let slen = net.edge_len[start_e as usize];
+    let (end_a, end_b) = window;
+    if side == 1 {
+        let from_s = if is_anchor { start_s.max(end_b) } else { start_s };
+        let to_s = (start_s + half).min(slen);
+        if to_s - from_s > SAME_S {
+            let part = net.cuts_of(start_e).partition_point(|c| c.1 < (from_s + to_s) * 0.5) as u32;
+            segs.push((start_e, start_key, from_s, to_s, part));
+        }
+    } else {
+        let from_s = if is_anchor { start_s.min(end_a) } else { start_s };
+        let to_s = (start_s - half).max(0.0);
+        if from_s - to_s > SAME_S {
+            let part = net.cuts_of(start_e).partition_point(|c| c.1 < (from_s + to_s) * 0.5) as u32;
+            segs.push((start_e, start_key, from_s, to_s, part));
+        }
+    }
+    for h in &sides[side].hops {
+        if let Some((a, b)) = h.span(net.edge_len[h.piece as usize], half) {
+            if b - a > SAME_S {
+                let (from_s, to_s) = hop_endpoints(h.end, a, b, true);
+                let hdir = if from_s <= to_s { 0 } else { 1 };
+                segs.push((h.piece, h.keys[0], from_s, to_s, net.enter_part(h.piece, hdir)));
+            }
+        }
+    }
+    let (mut entries, mut windows) = (Vec::with_capacity(segs.len()), Vec::with_capacity(segs.len()));
+    for (e, key, from_s, to_s, part) in segs {
+        let Some(t) = net.piece_tracks(e).find(|&t| net.track(t).key == key) else { continue };
+        let dir = if from_s <= to_s { 0 } else { 1 };
+        entries.push(with_part(net.track_entry(t, dir), part));
+        windows.push([from_s.min(to_s), from_s.max(to_s)]);
+    }
+    (entries, windows)
+}
+
 /// Lead-moved `EntryAt`s for an arbitrary path list (`entries` + per-entry piece `windows`), with optional
 /// neighbouring tracks `ends = [before_first, after_last]` so join ends snap to the same leads as the run.
 pub(super) fn path_entries<'a>(
@@ -204,7 +263,10 @@ pub(super) fn path_entries<'a>(
     ends: [Option<TrackId>; 2],
     leads: &[Lead],
 ) -> Vec<EntryAt<'a>> {
-    let tracks: Vec<Option<TrackId>> = entries.iter().map(|&p| net.entry_track(p)).collect();
+    let tracks: Vec<Option<TrackId>> = entries
+        .iter()
+        .map(|&p| net.entry_track(p).or_else(|| net.piece_tracks(path_edge(p)).find(|&t| net.track(t).key == path_key(p))))
+        .collect();
     entries
         .iter()
         .enumerate()
@@ -946,71 +1008,23 @@ pub(super) fn line_polylines_by<'a>(
                     continue;
                 }
                 let stop = net.path_nodes(last).1;
-                let platform = net.platform_len(stop);
-                if platform == 0 {
-                    continue;
-                }
-                let half = platform as f64 / 2.0;
-                let (end_e, end_key, end_dir) = (path_edge(last), path_key(last), path_dir(last));
-                // Anchor terminus: walk outward from the anchor's mid on the end piece; node-station terminus: step
-                // across the station node via `track_partner` (since `platform_walk_from` stops at station nodes).
-                let (start_e, start_s, start_key, side, is_anchor) = if let Some((ae, mid)) = net.anchor_of(stop) {
-                    (ae, mid, end_key, if end_dir == 0 { 1usize } else { 0usize }, true)
-                } else {
-                    let end_w = if end_dir == 0 { 1 } else { 0 };
-                    let Some(slot) = net.edge_recs[end_e as usize].slot_of(end_key).map(|s| s as usize) else { continue };
-                    let Some((peer_e, peer_w, peer_slot)) = net.track_partner(end_e, end_w, slot) else { continue };
-                    let Some(peer_key) = net.edge_recs[peer_e as usize].recs().get(peer_slot).map(|r| r.key) else { continue };
-                    let s0 = if peer_w == 0 { 0.0 } else { net.edge_len[peer_e as usize] };
-                    (peer_e, s0, peer_key, if peer_w == 0 { 1usize } else { 0usize }, false)
-                };
-                let Some(sides) = net.platform_walk_from(start_e, start_s, &[start_key], half) else { continue };
-                let mut segs: Vec<(u32, u8, f64, f64, u32)> = vec![];
-                let slen = net.edge_len[start_e as usize];
-                let (end_a, end_b) = end_window[r];
-                if side == 1 {
-                    let from_s = if is_anchor { start_s.max(end_b) } else { start_s };
-                    let to_s = (start_s + half).min(slen);
-                    if to_s - from_s > SAME_S {
-                        let part = net.cuts_of(start_e).partition_point(|c| c.1 < (from_s + to_s) * 0.5) as u32;
-                        segs.push((start_e, start_key, from_s, to_s, part));
-                    }
-                } else {
-                    let from_s = if is_anchor { start_s.min(end_a) } else { start_s };
-                    let to_s = (start_s - half).max(0.0);
-                    if from_s - to_s > SAME_S {
-                        let part = net.cuts_of(start_e).partition_point(|c| c.1 < (from_s + to_s) * 0.5) as u32;
-                        segs.push((start_e, start_key, from_s, to_s, part));
-                    }
-                }
-                for h in &sides[side].hops {
-                    if let Some((a, b)) = h.span(net.edge_len[h.piece as usize], half) {
-                        if b - a > SAME_S {
-                            let (from_s, to_s) = hop_endpoints(h.end, a, b, true);
-                            let hdir = if from_s <= to_s { 0 } else { 1 };
-                            segs.push((h.piece, h.keys[0], from_s, to_s, net.enter_part(h.piece, hdir)));
-                        }
-                    }
-                }
+                let (entries, windows) = end_walk(net, last, end_window[r], stop);
                 let mut branch: Option<u32> = None;
                 let mut entry_idx = 0u32;
                 let term_faded = if end_faded[r] { LINE_FADED } else { 0 };
-                for (e, key, from_s, to_s, part) in segs {
-                    let Some(t) = net.piece_tracks(e).find(|&t| net.track(t).key == key) else { continue };
+                for (p, window) in entries.into_iter().zip(windows) {
+                    let Some(t) = net.piece_tracks(path_edge(p)).find(|&t| net.track(t).key == path_key(p)) else { continue };
                     let b_id = *branch.get_or_insert_with(|| {
                         let b = next_branch;
                         next_branch += 1;
                         b
                     });
-                    let dir = if from_s <= to_s { 0 } else { 1 };
-                    let (a, b) = (from_s.min(to_s), from_s.max(to_s));
-                    let p = with_part(net.track_entry(t, dir), part);
                     let mut flags = LINE_TERMINAL | term_faded;
                     if !net.entry_built(p) {
                         flags |= LINE_BLUEPRINT;
                     }
                     let rail = net.track_rail(t);
-                    routed.push(LineRow { rail, frame: None, run: r as u32, entry: entry_idx, window: [a, b], dir, flags, app_entry: -1, stretch: end_stretch[r], nodes: net.path_nodes(p), branch: b_id as i32 });
+                    routed.push(LineRow { rail, frame: None, run: r as u32, entry: entry_idx, window, dir: path_dir(p), flags, app_entry: -1, stretch: end_stretch[r], nodes: net.path_nodes(p), branch: b_id as i32 });
                     entry_idx += 1;
                 }
             }

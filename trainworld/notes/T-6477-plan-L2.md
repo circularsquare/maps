@@ -42,7 +42,7 @@ it stands at. The app never extends track.**
 - One walk per run end per platform: `(run, end, place)`, place own or other. It is the platform's own rail from the
   stop out to half the platform, exactly the overhang `endClear` allows. It is sampled like the partner ways
   (`sample_path_points`, `ALT_STEP_M`), so the run's s maps 1:1 onto it: `[len, len + walk]` at end 1, `[-walk, 0]` at end 0.
-- Keyed by run, not row, so a mirrored run 1 (no back slot) gets its own rail past its stop, not run 0's.
+- Keyed by run, not row, so a mirrored run 1 (no back slot) gets its walks at both ends.
 - No walk where trains carry on into the other run (`runs_on`: the other row is real track and stays), nor past a dead
   end (the walk is empty and `endClear` keeps the train inside).
 
@@ -140,7 +140,7 @@ end of a line no longer stick out straight past the platform".
   `t5462_terminal_overlapping_x_scissors`'s scissors):
   - a through terminus on a curve: the own walk's points lie on the run's rail, and it is half the platform long;
   - the same with the stop mid-piece and with the platform across a joint;
-  - a mirrored line: run 1's walk is on run 1's track, not run 0's;
+  - a mirrored line (`single_loop`): run 1's walks are sent at both ends, on the stop's rail;
   - the scissors Terminal: an other walk at the alt stop, on the alt track, half the platform long;
   - a runs-on end and a dead end send no walk; step (b)'s Terminal rows are unchanged (`polylines_tests.rs` passes).
 - **App:** curvedTerminus.test.ts shows `trainRowAt` past each end on the right walk for each place, continuous across the

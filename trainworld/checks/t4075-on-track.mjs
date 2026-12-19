@@ -4,7 +4,7 @@
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { homedir } from 'node:os';
-import { ARTIFACTS } from './lib.mjs';
+import { ARTIFACTS, pickFreePort, startVite } from './lib.mjs';
 import { openGame } from './lib/play.mjs';
 
 export async function nearNetwork({ page, act }) {
@@ -38,12 +38,15 @@ export async function onTrack(g, minutes = 10, previous) {
     const { worldToLocal } = await import('/src/map/geo.ts');
     const { drawnLines } = await import('/src/workers/clockMain.ts');
     const { LINE_FADED, LINE_TERMINAL, LINE_ALT } = await import('/src/workers/railPolylines.ts');
+    const { rails } = drawnLines();
     const paths = new Map();
-    for (const [id, line] of drawnLines().rails) {
-      const runs = [[], [], []];
+    for (const [id, line] of rails) {
+      // 0: run 0, 1: run 1, 2: alt, 3: run 0 terminal, 4: run 1 terminal
+      const runs = [[], [], [], [], []];
       for (const q of line.rows) {
-        if (q.flags & (LINE_FADED | LINE_TERMINAL)) continue;
-        runs[q.flags & LINE_ALT ? 2 : q.run].push(worldToLocal(q.pts));
+        if (q.flags & LINE_FADED) continue;
+        if (q.flags & LINE_TERMINAL) runs[3 + q.run].push(worldToLocal(q.pts));
+        else runs[q.flags & LINE_ALT ? 2 : q.run].push(worldToLocal(q.pts));
       }
       paths.set(id, runs);
     }
@@ -104,12 +107,14 @@ export async function onTrack(g, minutes = 10, previous) {
         const road = roads.get(at.line), lineRuns = paths.get(at.line), rows = road ?? lineRuns?.[at.run];
         if (!rows?.length) throw Error('No path for line ' + at.line + ' run ' + at.run);
         const altRows = !road && lineRuns ? [...lineRuns[0], ...lineRuns[1], ...lineRuns[2]] : rows;
+        const pastRows = !road && lineRuns ? [...lineRuns[3], ...lineRuns[4], ...lineRuns[2], ...lineRuns[1 - at.run]] : rows;
         const len = n.lineTable[at.geo * 4 + 2];
         for (let car = 0; car < at.count; car++) {
           const { x, y, back, front, carD, half, way, backWay, frontWay } = trainCarAt(n, at, car);
           for (const [px, py, d, onWay] of [[x, y, carD, way], [...back, carD - half, backWay], [...front, carD + half, frontWay]]) {
-            const g = d < 0 || d > len ? result.past : road ? result.bus : result.rail;
-            const v = off(onWay ? altRows : rows, px, py);
+            const past = d < 0 || d > len;
+            const g = past ? result.past : road ? result.bus : result.rail;
+            const v = off(past ? pastRows : onWay ? altRows : rows, px, py);
             if (!Number.isFinite(v)) throw Error('Non-finite distance on line ' + at.line);
             g.n++;
             if (v > g.max) Object.assign(g, { max: v, line: at.line, run: at.run, car, d, t });
@@ -128,6 +133,7 @@ export async function onTrack(g, minutes = 10, previous) {
 
 export function verify(r, amsterdam) {
   if (!(r.rail.n > 50 && r.rail.max <= 0.5)) throw Error('Cars must be within 0.5 m of their own rail');
+  if (r.past.n > 0 && !(r.past.max <= 0.5)) throw Error('Past-end cars must be within 0.5 m of track rails');
   if ((amsterdam && r.bus.n <= 20) || r.bus.max >= 1) throw Error('Buses must follow their road within 1 m');
   const { n, maxSideM, shortMaxM, longCount, longMaxM, longResidualM } = r.gpu;
   if (longCount) console.log(`T-6538 worst long-trip error ${longMaxM} m across ${longCount} samples`);
@@ -136,20 +142,31 @@ export function verify(r, amsterdam) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const url = process.argv[2] ?? 'http://localhost:6113/';
-  const saves = process.env.SAVE ? [process.env.SAVE] : [
+  const args = process.argv.slice(2);
+  let givenUrl = null, saveArg = null, shotArg = null;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--save') saveArg = args[++i];
+    else if (args[i] === '--shot') shotArg = args[++i];
+    else if (!args[i].startsWith('-')) givenUrl = args[i];
+  }
+  const vite = givenUrl ? null : await startVite(await pickFreePort());
+  const url = givenUrl ?? vite.url;
+  const saves = saveArg || process.env.SAVE ? [saveArg || process.env.SAVE] : [
     join(ARTIFACTS, 'scratch/t6473/fetched/trainsworld-helsinki-day-121.save'),
     join(ARTIFACTS, 't3099-anita-amsterdam.save'), join(homedir(), 'Downloads', 'trainsworld-new-york-boblovespi-day-511.save'),
   ];
-  for (const save of saves) {
-    const g = await openGame({ url, save, saveVia: 'post', prefix: 'tw-t4075-' });
-    try {
-      await g.waitDemand();
-      let result;
-      for (let minute = 0; minute < 10; minute += 2) result = await onTrack(g, 2, result);
-      console.log(save, JSON.stringify(result));
-      verify(result, /amsterdam/i.test(save));
-      if (g.errors.length) throw Error(g.errors.join('\n'));
-    } finally { await g.close(); }
-  }
+  try {
+    for (const save of saves) {
+      const g = await openGame({ url, save, saveVia: 'post', prefix: 'tw-t4075-' });
+      try {
+        await g.waitDemand();
+        let result;
+        for (let minute = 0; minute < 10; minute += 2) result = await onTrack(g, 2, result);
+        if (shotArg) await g.page.screenshot({ path: shotArg });
+        console.log(save, JSON.stringify(result));
+        verify(result, /amsterdam/i.test(save));
+        if (g.errors.length) throw Error(g.errors.join('\n'));
+      } finally { await g.close(); }
+    }
+  } finally { vite?.child.kill(); }
 }

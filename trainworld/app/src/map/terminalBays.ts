@@ -7,9 +7,9 @@
 // window draws the same; the renderer moves the train across to it (`TRAIN_VS`), and the train guard
 // holds one whose place is still taken.
 import type { ClockEdge, ClockLine, ClockNode } from "../workers/protocol";
-import { TAIL_ROW, WAY_HDR, wayAt, wayHeader, waysGlsl } from "./lineTails";
+import { WAY_HDR, wayAt, wayHeader, waysGlsl } from "./lineTails";
 import { META_PER_LINE, PROFILES_PER_LINE, profileLine, profileRun } from "./profiles";
-import { ROW } from "./runRows";
+import { ROW, type RunRows } from "./runRows";
 
 /** T-3202, T-3212: a station on single track is drawn as two tracks along its platform, parting
  * from the single track over this far either side, m (`singleSplitEnds`). */
@@ -217,7 +217,7 @@ const CLEAR_OUT_M = 200, CLEAR_S = 60;
  * `HANDOVER_MAX_S`), so a train standing as the window opens has the place it was given before. */
 export const BAY_LOOKBACK_S = 3600;
 
-/** A line end's places, as decided by the sim (`runRows.spreads` / `runsOn`): `group` is shared by the lines arriving there along the same track. */
+/** A line end's places, as decided by the sim (`runRows.spreads` / `runsOn` / `walks`): `group` is shared by the lines arriving there along the same track. */
 export interface TerminalEnd {
   group: number;
   /** 0 one place at a through station (no pick), 1 two platforms, 3 a dead end's one platform (no
@@ -225,10 +225,14 @@ export interface TerminalEnd {
   kind: 0 | 1 | 3;
   /** m from the stop to the platform end (a dead end's platform, half a through station's) */
   p: number;
-  /** the track runs on past the stop, which stands mid-platform */
+  /** the track runs on past the stop (the sim sent a walk or `runsOn`) */
   thru: boolean;
   /** m from the stop back to the outermost divergence/join node (`runRows.throat`), 0 where not turning */
   throat: number;
+  /** m of sim-sent walk past this stop for `[own, other]` arriving on this run (`end = 1`) */
+  walkIn?: [number, number];
+  /** m of sim-sent walk past this stop for `[own, other]` departing on the next run (`end = 0`) */
+  walkOut?: [number, number];
   /** T-4816: trains carry on forward into the other run here (no bay; the train shader continues past the end along the other run's row) */
   runsOn?: boolean;
   loop?: boolean;
@@ -239,11 +243,15 @@ export function adjacentRun(run: number, loop = false) {
 }
 
 /** T-4291: the rows `terminalEnds` reads, by id (the clock worker's kept ones), in place of going over every edge and node:
- * an edge's and a node's row, and how many edge ends a node has */
+ * an edge's and a node's row */
 export interface EndLook {
   edgeOf: { get(id: number): ClockEdge | undefined };
   nodeOf: { get(id: number): ClockNode | undefined };
-  endCount: { get(node: number): number | undefined };
+}
+
+function walkLen(rr: RunRows | undefined, run: 0 | 1, end: 0 | 1, place: 0 | 1): number {
+  const w = rr?.walks.find((x) => x.run === run && x.end === end && (x.place ?? 0) === place);
+  return w ? Math.max(0, w.s1 - w.s0) : 0;
 }
 
 /**
@@ -251,17 +259,14 @@ export interface EndLook {
  * nothing is drawn differently (a bus, no platform, a circle).
  */
 export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockNode[], lines: readonly ClockLine[], look?: EndLook): Map<number, [TerminalEnd | null, TerminalEnd | null]> {
-  let endCount: { get(node: number): number | undefined }, edgeOf: { get(id: number): ClockEdge | undefined }, nodeOf: { get(id: number): ClockNode | undefined };
-  if (look) ({ endCount, edgeOf, nodeOf } = look);
+  let edgeOf: { get(id: number): ClockEdge | undefined }, nodeOf: { get(id: number): ClockNode | undefined };
+  if (look) ({ edgeOf, nodeOf } = look);
   else {
-    const ends = new Map<number, number>(), byId = new Map<number, ClockEdge>();
-    for (const e of edges) {
-      ends.set(e.a, (ends.get(e.a) ?? 0) + 1).set(e.b, (ends.get(e.b) ?? 0) + 1);
-      byId.set(e.id, e);
-    }
+    const byId = new Map<number, ClockEdge>();
+    for (const e of edges) byId.set(e.id, e);
     const nodeRows = new Map<number, ClockNode>();
     for (const n of nodes) nodeRows.set(n.id, n);
-    [endCount, edgeOf, nodeOf] = [ends, byId, nodeRows];
+    [edgeOf, nodeOf] = [byId, nodeRows];
   }
   const groups = new Map<string, number>();
   const out = new Map<number, [TerminalEnd | null, TerminalEnd | null]>();
@@ -277,17 +282,19 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
       const rows = run ? l.runRows?.back : l.runRows?.own;
       const edge = edgeOf.get(loop && rows?.length ? rows[rows.length - ROW] : l.path[run === 0 ? l.path.length - 1 : 0] >> 1);
       if (!node || !node.platform || !edge) return null;
-      const dead = endCount.get(node.id) === 1;
+      const nextRun = adjacentRun(run, loop) as 0 | 1;
+      const walkIn: [number, number] = [walkLen(l.runRows, run, 1, 0), walkLen(l.runRows, run, 1, 1)];
+      const walkOut: [number, number] = [walkLen(l.runRows, nextRun, 0, 0), walkLen(l.runRows, nextRun, 0, 1)];
+      const thru = walkIn[0] > 0 || walkIn[1] > 0 || walkOut[0] > 0 || walkOut[1] > 0;
       // The sim decides whether an end spreads (`runRows.spreads`); a single-track end never spreads.
-      if (edge.tracks < 2) return dead ? null : { group: -1, kind: 0, p: node.platform / 2, thru: true, throat: 0 };
+      if (edge.tracks < 2) return thru ? { group: -1, kind: 0, p: node.platform / 2, thru: true, throat: 0, walkIn, walkOut } : null;
       const key = `${node.id}|${edge.id}`;
       let group = groups.get(key);
       if (group === undefined) groups.set(key, (group = groups.size));
       const terminal = !!l.runRows?.spreads[run], throat = l.runRows?.throat[run] ?? 0;
       // (both platforms of a dead end only where the turn spreads, as the sim's `LineSvc::ends`)
-      if (dead) return { group, kind: terminal ? 1 : 3, p: node.platform, thru: false, throat };
-      if (terminal) return { group, kind: 1, p: node.platform / 2, thru: true, throat };
-      return { group, kind: 0, p: node.platform / 2, thru: true, throat };
+      if (!thru) return { group, kind: terminal ? 1 : 3, p: node.platform, thru: false, throat, walkIn, walkOut };
+      return { group, kind: terminal ? 1 : 0, p: node.platform / 2, thru: true, throat, walkIn, walkOut };
     };
     const ends: [TerminalEnd | null, TerminalEnd | null] = [at(0), loop && l.oneWay ? null : at(1)];
     if (loop) for (const end of ends) if (end) end.loop = true;
@@ -413,17 +420,20 @@ export function assignBays(cur: Float32Array, epoch: number, prev: Float32Array 
     const end = pair[run];
     if (!end) continue;
     const code = endCode.get(t);
-    const pEnc = end.thru ? -end.p - 1 : end.p;
+    const place: 0 | 1 = code === BAY_OTHER ? 1 : 0;
+    const wIn = end.walkIn ? end.walkIn[place] : (end.thru ? end.p : 0);
+    const pIn = end.runsOn ? -end.p - 1 : wIn > 0 ? -wIn - 1 : end.p;
     if (t.i >= 0) {
       if (end.runsOn) out[t.i * BAY_STRIDE + 2] = BAY_RUNS_ON;
       else if (code !== undefined) out[t.i * BAY_STRIDE + 2] = code + 4 * (end.group + 1);
-      out[t.i * BAY_STRIDE + 3] = pEnc;
+      out[t.i * BAY_STRIDE + 3] = pIn;
     }
     // One frame for place codes: arrival and the next trip's departure share `BAY_OWN` / `BAY_OTHER`.
     if (end.runsOn) continue;
     const nt = nextOf(t);
     if (!nt || nt.i < 0) continue;
-    out[nt.i * BAY_STRIDE + 1] = pEnc;
+    const wOut = end.walkOut ? end.walkOut[place] : (end.thru ? end.p : 0);
+    out[nt.i * BAY_STRIDE + 1] = wOut > 0 ? -wOut - 1 : end.p;
     if (code === undefined) continue;
     // (the group goes with it: the guard keeps the platform it leaves from taken until it is clear)
     out[nt.i * BAY_STRIDE] = code + 4 * (end.group + 1);
@@ -459,7 +469,6 @@ export function trainRowAt(
   bayAt: number,
   d: number,
   evalRow: (row: number, d: number) => [number, number, number],
-  evalEnd: (row: number, d: number) => [number, number, number],
 ): TrainRowPoint {
   const rowLen = lineTable[rowL * 4 + 2];
   if (other >= 0 && bay && gr === 0) {
@@ -472,34 +481,45 @@ export function trainRowAt(
       return { pos: evalRow(other, rd), row: other, d: rd, way: false };
     }
   }
-  const tailRows = lineTable.length / 4;
-  if (lineTail && tailRows > 0 && bay) {
-    const sc = bayCode(bay[bayAt]), ec = bayCode(bay[bayAt + 2]);
+  const h = wayHeader(line);
+  if (lineTail && (h + WAY_HDR) * 2 <= lineTail.length) {
+    const s = gr === 0 ? d : runLen - d;
+    const sc = bay ? bayCode(bay[bayAt]) : -1, ec = bay ? bayCode(bay[bayAt + 2]) : -1;
+    if (s < 0 || s > runLen) {
+      const end = s > runLen ? 1 : 0;
+      const kind = (end ? ec : sc) === BAY_OTHER ? 2 : 1;
+      const slot = h + 1 + (kind * 4 + run * 2 + end) * 2;
+      const s0 = lineTail[slot * 2], s1 = lineTail[slot * 2 + 1];
+      const first = Math.round(lineTail[(slot + 1) * 2]), count = Math.round(lineTail[(slot + 1) * 2 + 1]);
+      if (count >= 2) {
+        const refD = ((end === 1) === (gr === 0)) ? rowLen : 0;
+        const [rx, ry] = evalRow(rowL, refD);
+        const [ox, oy] = wayAt(lineTail, first, count, s0, s1, s);
+        return { pos: [rx + ox, ry + oy, 0], row: rowL, d, way: true };
+      }
+    }
     if (sc === BAY_OTHER || ec === BAY_OTHER) {
-      const h = wayHeader(tailRows, line) + 1 + run * 4;
-      if ((h + 4) * 2 <= lineTail.length) {
-        const s = gr === 0 ? d : runLen - d;
-        let h0 = false, s0_0 = 0, s1_0 = 0, f0 = 0, n0 = 0;
-        if (sc === BAY_OTHER) {
-          s0_0 = lineTail[h * 2]; s1_0 = lineTail[h * 2 + 1];
-          f0 = Math.round(lineTail[(h + 1) * 2]); n0 = Math.round(lineTail[(h + 1) * 2 + 1]);
-          h0 = n0 >= 2 && s <= s1_0;
-        }
-        let h1 = false, s0_1 = 0, s1_1 = 0, f1 = 0, n1 = 0;
-        if (ec === BAY_OTHER) {
-          s0_1 = lineTail[(h + 2) * 2]; s1_1 = lineTail[(h + 2) * 2 + 1];
-          f1 = Math.round(lineTail[(h + 3) * 2]); n1 = Math.round(lineTail[(h + 3) * 2 + 1]);
-          h1 = n1 >= 2 && s >= s0_1;
-        }
-        if (h0 || h1) {
-          const pick1 = h1 && (!h0 || s >= runLen - s);
-          const first = pick1 ? f1 : f0, count = pick1 ? n1 : n0;
-          const s0 = pick1 ? s0_1 : s0_0, s1 = pick1 ? s1_1 : s1_0;
-          const refD = (pick1 === (gr === 0)) ? rowLen : 0;
-          const [rx, ry] = evalEnd(rowL, refD);
-          const [ox, oy] = wayAt(lineTail, first, count, s0, s1, s);
-          return { pos: [rx + ox, ry + oy, 0], row: rowL, d, way: true };
-        }
+      const wh = h + 1 + run * 4;
+      let h0 = false, s0_0 = 0, s1_0 = 0, f0 = 0, n0 = 0;
+      if (sc === BAY_OTHER) {
+        s0_0 = lineTail[wh * 2]; s1_0 = lineTail[wh * 2 + 1];
+        f0 = Math.round(lineTail[(wh + 1) * 2]); n0 = Math.round(lineTail[(wh + 1) * 2 + 1]);
+        h0 = n0 >= 2 && s >= s0_0 && s <= s1_0;
+      }
+      let h1 = false, s0_1 = 0, s1_1 = 0, f1 = 0, n1 = 0;
+      if (ec === BAY_OTHER) {
+        s0_1 = lineTail[(wh + 2) * 2]; s1_1 = lineTail[(wh + 2) * 2 + 1];
+        f1 = Math.round(lineTail[(wh + 3) * 2]); n1 = Math.round(lineTail[(wh + 3) * 2 + 1]);
+        h1 = n1 >= 2 && s >= s0_1 && s <= s1_1;
+      }
+      if (h0 || h1) {
+        const pick1 = h1 && (!h0 || s >= runLen - s);
+        const first = pick1 ? f1 : f0, count = pick1 ? n1 : n0;
+        const s0 = pick1 ? s0_1 : s0_0, s1 = pick1 ? s1_1 : s1_0;
+        const refD = (pick1 === (gr === 0)) ? rowLen : 0;
+        const [rx, ry] = evalRow(rowL, refD);
+        const [ox, oy] = wayAt(lineTail, first, count, s0, s1, s);
+        return { pos: [rx + ox, ry + oy, 0], row: rowL, d, way: true };
       }
     }
   }
@@ -512,26 +532,40 @@ float bayP(float v) { return v < 0.0 ? -v - 1.0 : v; }
 float endClear(float v, float trainM) { return v < 0.0 ? max(0.0, trainM * 0.5 + v + 1.0) : trainM * 0.5; }
 ${waysGlsl(texW)}
 vec3 trainRowAt(vec4 L, int rowL, vec4 O, int rowO, bool cs, bool ce, int line, int run, int gr, float runLen, vec4 bay, float d, out vec4 R, out int rr, out float rd) {
-  if (d > L.z && ce) { R = O; rr = rowO; rd = d - L.z; return lineAtX(R, rr, rd); }
-  if (d < 0.0 && cs) { R = O; rr = rowO; rd = O.z + d; return lineAtX(R, rr, rd); }
+  if (d > L.z && ce) { R = O; rr = rowO; rd = d - L.z; return lineAt(R, rd); }
+  if (d < 0.0 && cs) { R = O; rr = rowO; rd = O.z + d; return lineAt(R, rd); }
   R = L; rr = rowL; rd = d;
-  if (u_tail_rows > 0) {
+  if (line < u_tail_rows) {
+    float s = gr == 0 ? d : runLen - d;
     float sc = bay.x < 0.0 ? -1.0 : mod(bay.x, 4.0);
     float ec = bay.z < 0.0 ? -1.0 : mod(bay.z, 4.0);
+    int h = line * ${WAY_HDR};
+    if (s < 0.0 || s > runLen) {
+      int end = s > runLen ? 1 : 0;
+      float code = end == 1 ? ec : sc;
+      int kind = (code > 0.5 && code < 1.5) ? 2 : 1;
+      int slot = h + 1 + (kind * 4 + run * 2 + end) * 2;
+      vec2 win = texelFetch(u_tail, tc(slot, ${texW}), 0).xy;
+      vec2 cnt = texelFetch(u_tail, tc(slot + 1, ${texW}), 0).xy;
+      if (cnt.y >= 1.5) {
+        float refD = ((end == 1) == (gr == 0)) ? L.z : 0.0;
+        vec2 off = wayAt(int(cnt.x + 0.5), int(cnt.y + 0.5), win.x, win.y, s);
+        return vec3(lineAt(L, refD).xy + off, 0.0);
+      }
+    }
     if ((sc > 0.5 && sc < 1.5) || (ec > 0.5 && ec < 1.5)) {
-      float s = gr == 0 ? d : runLen - d;
-      int h = u_tail_rows * ${TAIL_ROW} + line * ${WAY_HDR} + 1 + run * 4;
+      int wh = h + 1 + run * 4;
       vec2 w0 = vec2(0.0), c0 = vec2(0.0), w1 = vec2(0.0), c1 = vec2(0.0);
       bool h0 = false, h1 = false;
       if (sc > 0.5 && sc < 1.5) {
-        w0 = texelFetch(u_tail, tc(h, ${texW}), 0).xy;
-        c0 = texelFetch(u_tail, tc(h + 1, ${texW}), 0).xy;
-        h0 = c0.y >= 1.5 && s <= w0.y;
+        w0 = texelFetch(u_tail, tc(wh, ${texW}), 0).xy;
+        c0 = texelFetch(u_tail, tc(wh + 1, ${texW}), 0).xy;
+        h0 = c0.y >= 1.5 && s >= w0.x && s <= w0.y;
       }
       if (ec > 0.5 && ec < 1.5) {
-        w1 = texelFetch(u_tail, tc(h + 2, ${texW}), 0).xy;
-        c1 = texelFetch(u_tail, tc(h + 3, ${texW}), 0).xy;
-        h1 = c1.y >= 1.5 && s >= w1.x;
+        w1 = texelFetch(u_tail, tc(wh + 2, ${texW}), 0).xy;
+        c1 = texelFetch(u_tail, tc(wh + 3, ${texW}), 0).xy;
+        h1 = c1.y >= 1.5 && s >= w1.x && s <= w1.y;
       }
       if (h0 || h1) {
         bool pick1 = h1 && (!h0 || s >= runLen - s);
@@ -543,5 +577,5 @@ vec3 trainRowAt(vec4 L, int rowL, vec4 O, int rowO, bool cs, bool ce, int line, 
       }
     }
   }
-  return lineAtX(R, rr, rd);
+  return lineAt(R, rd);
 }`;

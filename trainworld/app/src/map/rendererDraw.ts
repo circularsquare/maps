@@ -1362,8 +1362,9 @@ export function bindTrainTextures(rnd: NetworkRenderer, u: Record<string, WebGLU
   bind(14, rnd.tex.bends, u.u_bends);
   bind(1, rnd.tex.lines, u.u_lines);
   bind(11, rnd.tex.tail, u.u_tail);
-  gl.uniform1i(u.u_tail_rows, rnd.net?.lineTail?.length ? rnd.net.lineTable.length / 4 : 0);
-  gl.uniform1i(u.u_back_base, rnd.net ? backBaseOf(rnd.net.lineTable, rnd.net.meta) : 0);
+  const backBase = rnd.net ? backBaseOf(rnd.net.lineTable, rnd.net.meta) : 0;
+  gl.uniform1i(u.u_tail_rows, rnd.net?.lineTail?.length ? (backBase || rnd.net.lineTable.length / 4) : 0);
+  gl.uniform1i(u.u_back_base, backBase);
   gl.activeTexture(gl.TEXTURE0 + units.colours);
   gl.bindTexture(gl.TEXTURE_2D, rnd.tex.colours);
 }

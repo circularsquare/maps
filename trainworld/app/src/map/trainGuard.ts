@@ -1188,7 +1188,7 @@ export class TrainGuard {
       const i = cand[c], p = f.trips[i * 2], o = i * BAY_STRIDE, place = B[o + 2];
       if (this.drop.has(i) || place < 4 || !taken.has(place) || stand[c]) continue;
       const L = meta[p * 4 + 3], plat = Math.max(bayP(B[o + 3]), 2 * half[c] + 5);
-      const clear = Math.max(plat, throatAt(n.lineTail, n.lineTable.length / 4, profileLine(p), profileRun(p)));
+      const clear = Math.max(plat, throatAt(n.lineTail, profileLine(p), profileRun(p)));
       const short = L - clear - GUARD_GAP_M - half[c];
       // (where its timetable has it stand for the place further on, its front short of the platform, it
       // waits there: held short of that, it would carry the timetable's whole wait as lag)

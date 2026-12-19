@@ -8,13 +8,15 @@
  */
 export const ROW = 7;
 
-/** Partner-platform way for a spreading Terminal end, in plane coordinates (as `run_samples`). */
-export interface AltWayPts {
+/** Partner-platform way or past-stop platform walk, in plane coordinates (as `run_samples`). */
+export interface WayPts {
   /** Which run the trip is on (0 or 1). */
   run: 0 | 1;
-  /** Which end of that run (0 start = way out, 1 end = way in). */
+  /** Which end of that run (0 start, 1 end). */
   end: 0 | 1;
-  /** Distance window along `run` (m) that this way replaces. */
+  /** Platform for a walk (0 own, 1 other); undefined for a partner way. */
+  place?: 0 | 1;
+  /** Distance window along `run` (m) that this way or walk covers. */
   s0: number;
   s1: number;
   /** Flat `[x0, y0, ...]` plane coordinates, uniformly spaced over `[s0, s1]`. */
@@ -34,10 +36,12 @@ export interface RunRows {
   /** throat length (m) from each run's last stop back to the outermost divergence/join node; 0 where not turning */
   throat: [number, number];
   /** partner-platform ways for spreading ends (`line_run_rows`) */
-  alt: AltWayPts[];
+  alt: WayPts[];
+  /** platform walks past each turning stop (`line_run_rows`) */
+  walks: WayPts[];
 }
 
-/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1, throat0, throat1, nWays, ...ways]`, flags 1 mirror, 2/4 runs on and 8/16 spreads at the end of run 0/1; undefined for none */
+/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1, throat0, throat1, nWays, ...ways, nWalks, ...walks]`, flags 1 mirror, 2/4 runs on and 8/16 spreads at the end of run 0/1; undefined for none */
 export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   if (!v.length) return undefined;
   let at = 1;
@@ -49,7 +53,7 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   const [own, back] = [block(), block()];
   const throat: [number, number] = at + 2 <= v.length ? [v[at], v[at + 1]] : [0, 0];
   at += 2;
-  const alt: AltWayPts[] = [];
+  const alt: WayPts[] = [];
   if (at < v.length) {
     const nWays = v[at++];
     for (let w = 0; w < nWays; w++) {
@@ -59,7 +63,17 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
       alt.push({ run, end, s0, s1, pts });
     }
   }
-  return { mirror: (v[0] & 1) !== 0, runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0], spreads: [(v[0] & 8) !== 0, (v[0] & 16) !== 0], own, back, throat, alt };
+  const walks: WayPts[] = [];
+  if (at < v.length) {
+    const nWalks = v[at++];
+    for (let w = 0; w < nWalks; w++) {
+      const run = v[at++] as 0 | 1, end = v[at++] as 0 | 1, place = v[at++] as 0 | 1, s0 = v[at++], s1 = v[at++], n = v[at++];
+      const pts = Array.from({ length: n * 2 }, (_, i) => v[at + i]);
+      at += n * 2;
+      walks.push({ run, end, place, s0, s1, pts });
+    }
+  }
+  return { mirror: (v[0] & 1) !== 0, runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0], spreads: [(v[0] & 8) !== 0, (v[0] & 16) !== 0], own, back, throat, alt, walks };
 }
 
 const NO_PATH: number[] = [];

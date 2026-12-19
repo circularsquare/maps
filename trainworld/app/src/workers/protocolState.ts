@@ -622,7 +622,7 @@ export interface ClockState {
   complexOf?: Uint32Array;
   /** the clock worker only: each of `buildings`' corners as lng, lat pairs, for drawing them (T-2219) */
   buildingLL?: number[][];
-  /** the clock worker only: per line id, its `runRows.alt` way points in world units (`worldXY`) */
+  /** the clock worker only: per line id, its `runRows.alt` then `runRows.walks` points in world units (`worldXY`) */
   wayWorld?: Map<number, Float64Array[]>;
   render: ClockRender;
   /** where two tracks cross at one height (T-629), 5 numbers each: x, y (world units), kind (0

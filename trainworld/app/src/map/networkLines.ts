@@ -44,7 +44,7 @@ import {
   type LineStrokes,
   type TrackStrokes,
 } from "./networkTypes";
-import { rowTails, rowWays, TAIL_ROW, WAY_HDR, type TailLook } from "./lineTails";
+import { rowWays, WAY_HDR } from "./lineTails";
 import { ROW_SLOT, profileOf } from "./profiles";
 import { backPathOf, foldedRowWindows, runPathOf } from "./runRows";
 import { fault } from "./selfTest";
@@ -1035,7 +1035,7 @@ export function buildLines(
   lap: (k: string) => void,
 ): LinesBuildResult {
   const r = s.render;
-  const { at: nodeEnds, edgeEnds } = side;
+  const { edgeEnds } = side;
   const { dirty, loopSame, edgePts, splitEdge, fresh, gone, rowsNew, edgesSeen, keptEdge, sameEdge } = eb;
   const drawn: ReadonlyMap<number, LanePoints<Float64Array>> = edgesSeen;
   const edgeLen = { get: (id: number) => edgeEnds.get(id)?.lengthM };
@@ -1052,9 +1052,12 @@ export function buildLines(
   const tailRows = r.lineTable.length / 4;
   const wayLines = backBaseOf(r.lineTable, r.meta) || tailRows;
   let wayPts = 0;
-  if (tailRows > 0) for (const l of allLines) if (!l.bus && l.id < wayLines && l.runRows?.alt.length) for (const w of l.runRows.alt) wayPts += w.pts.length / 2;
-  const lineTail = new Float32Array((tailRows * TAIL_ROW + (tailRows > 0 ? wayLines * WAY_HDR + wayPts : 0)) * 2);
-  let wayCursor = tailRows * TAIL_ROW + wayLines * WAY_HDR;
+  if (tailRows > 0) for (const l of allLines) if (!l.bus && l.id < wayLines && l.runRows) {
+    for (const w of l.runRows.alt) wayPts += w.pts.length / 2;
+    for (const w of l.runRows.walks) wayPts += w.pts.length / 2;
+  }
+  const lineTail = new Float32Array((tailRows > 0 ? wayLines * WAY_HDR + wayPts : 0) * 2);
+  let wayCursor = wayLines * WAY_HDR;
   const lineParts: LineEntry[] = [];
   let lineCount = 0;
   const linesSeen = new Map<number, LineEntry>();
@@ -1148,40 +1151,6 @@ export function buildLines(
   lap("lines.bandRows");
   const bands = lineBands(bandIn, s.edges, edgePts, { state: cache.bands, ends: edgeEnds, rails: edgesSeen, changed });
   lap("lines.bands");
-  // (T-5459: a line's tail carries on past its end along the piece most nearly straight on)
-  const edgeHeadingOut = (id: number, node: number): [number, number] | null => {
-    const pts = edgePts.get(id), ends = edgeEnds.get(id);
-    if (!pts || !ends || pts.length < 6) return null;
-    const n = pts.length / 3;
-    if (ends.a === node) {
-      for (let k = 0; k + 1 < n; k++) {
-        const dx = pts[(k + 1) * 3] - pts[k * 3], dy = pts[(k + 1) * 3 + 1] - pts[k * 3 + 1], len = Math.hypot(dx, dy);
-        if (len > 1e-9) return [dx / len, dy / len];
-      }
-    } else if (ends.b === node) {
-      for (let k = n - 1; k > 0; k--) {
-        const dx = pts[(k - 1) * 3] - pts[k * 3], dy = pts[(k - 1) * 3 + 1] - pts[k * 3 + 1], len = Math.hypot(dx, dy);
-        if (len > 1e-9) return [dx / len, dy / len];
-      }
-    }
-    return null;
-  };
-  const continuingEdge = (node: number, fromEdge: number): number => {
-    const ids = nodeEnds.get(node)?.ids;
-    if (!ids || ids.length < 2) return -1;
-    const ha = edgeHeadingOut(fromEdge, node);
-    if (!ha) return -1;
-    let best = -0.5, pick = -1;
-    for (const id of ids) {
-      if (id === fromEdge) continue;
-      const h = edgeHeadingOut(id, node);
-      if (!h) continue;
-      const dot = h[0] * ha[0] + h[1] * ha[1];
-      if (dot < best) [best, pick] = [dot, id];
-    }
-    return pick;
-  };
-  const tailLook: TailLook = { pts: (id) => edgePts.get(id), ends: (id) => edgeEnds.get(id), onward: continuingEdge };
   /** a stroke's flags on piece `e`: faded where no train runs it yet (blueprint where its track is not built), and the
    * piece's kinds */
   const strokeFlags = (l: LineRow, e: number, faded: boolean, blueprint: boolean) =>
@@ -1484,14 +1453,12 @@ export function buildLines(
     };
     const ts0 = performance.now();
     runSamples(l.id, l.id * 2, c.runPath, c.firstStroke, false, c.windows);
-    if (!l.bus && c.runPath.length) rowTails(lineTail, l.id, c.runPath, c.windows, tailLook);
     const slot = backSlotOf(r.lineTable, r.meta, l.id);
     if (slot >= 0 && c.backPath.length) {
       runSamples(slot, l.id * 2 + 1, c.backPath, c.backStroke, true, c.backWins);
-      if (!l.bus) rowTails(lineTail, slot, c.backPath, c.backWins, tailLook);
     }
     if (!l.bus && tailRows > 0 && l.id < wayLines) {
-      wayCursor = rowWays(lineTail, tailRows, l.id, slot, r.lineTable, r.samples, l.runRows?.throat, l.runRows?.alt, s.wayWorld?.get(l.id), wayCursor);
+      wayCursor = rowWays(lineTail, l.id, slot, r.lineTable, r.samples, l.runRows?.throat, l.runRows?.alt, l.runRows?.walks, s.wayWorld?.get(l.id), wayCursor);
     }
     netLaps["lines.samples"] = (netLaps["lines.samples"] ?? 0) + performance.now() - ts0;
   }

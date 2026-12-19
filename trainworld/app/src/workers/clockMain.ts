@@ -667,7 +667,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   const tq3a = performance.now();
   placeLineCountries();
   // T-4291: from the rows by id, not a pass over every edge and node
-  termEnds = terminalEnds(edges, nodes, lines, { edgeOf: { get: (id) => stateRows.edgeNow(id) }, nodeOf: { get: (id) => stateRows.nodeNow(id) }, endCount: { get: (n) => platformLines.endsAt(n) } });
+  termEnds = terminalEnds(edges, nodes, lines, { edgeOf: { get: (id) => stateRows.edgeNow(id) }, nodeOf: { get: (id) => stateRows.nodeNow(id) } });
   if (postCfg.patchMode === "check" && JSON.stringify([...termEnds]) !== JSON.stringify([...terminalEnds(edges, nodes, lines)])) console.error("T-4291 check: the line ends read by id differ from those of every row");
   cs.timing.sEnds = performance.now() - tq3a;
   const tq3b = performance.now();
@@ -1016,20 +1016,21 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
 const wayWorldCache = new WeakMap<RunRows, Float64Array[]>();
 function lineWayWorld(lines: readonly ClockLine[]): Map<number, Float64Array[]> | undefined {
   let out: Map<number, Float64Array[]> | undefined;
+  const toWorld = (pts: readonly number[]) => {
+    const a = new Float64Array(pts.length);
+    for (let i = 0; i < pts.length; i += 2) {
+      const [x, y] = worldXY(pts[i], pts[i + 1]);
+      a[i] = x;
+      a[i + 1] = y;
+    }
+    return a;
+  };
   for (const l of lines) {
     const rr = l.runRows;
-    if (l.bus || !rr?.alt.length) continue;
+    if (l.bus || (!rr?.alt.length && !rr?.walks.length)) continue;
     let pts = wayWorldCache.get(rr);
     if (!pts) {
-      pts = rr.alt.map((w) => {
-        const a = new Float64Array(w.pts.length);
-        for (let i = 0; i < w.pts.length; i += 2) {
-          const [x, y] = worldXY(w.pts[i], w.pts[i + 1]);
-          a[i] = x;
-          a[i + 1] = y;
-        }
-        return a;
-      });
+      pts = [...rr.alt.map((w) => toWorld(w.pts)), ...rr.walks.map((w) => toWorld(w.pts))];
       wayWorldCache.set(rr, pts);
     }
     (out ??= new Map()).set(l.id, pts);
