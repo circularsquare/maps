@@ -12,7 +12,8 @@ import { answerWaiting } from "./demandWorkerQuery";
 import { sideJob, snapPops } from "./demandWorkerAside";
 import { planJob, prepareJob, setupWork, type RunState } from "./demandWorkerPlan";
 import { layoutKeep } from "./demandLayoutSpan";
-import { addPass, asF32, boardsOf, boxes, capRatio, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, holdFinal, heldSum, inbox, keepCapRatio, keepSums, keepTrail, keepTrails, LOCAL, marketOn, marketSt, maskOf, newSum, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, shownIntact, state, termOf, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, windowShown, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
+import { capOr, crowdOr, isBadLoad, type RefusalInfo } from "./crowdRefusal";
+import { addPass, asF32, boardsOf, boxes, capRatio, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, holdFinal, heldSum, inbox, keepCapRatio, keepSums, keepTrail, keepTrails, LOCAL, marketOn, marketSt, maskOf, newSum, noteRecovered, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, shownIntact, state, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, windowShown, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
 
 function setUp(r: RunState, c: JobCluster) {
   const { job, sp, ctx, allP, marketQs, solvesQ, sideOf, tools: { setUpOrder, setUpPops } } = r;
@@ -143,6 +144,26 @@ async function step(r: RunState, c: JobCluster, round: number, q: number, skip?:
     return other && bothSides(side, ownLoads(), other);
   };
   const ownOf = (a: Population, total: Float32Array) => ownOfIn(c, a, total);
+  const sourceOf = (rd: number, a: Population, k: number): string => {
+    const suffix = side === "held" ? ", split" : side !== "all" ? ", shared" : "";
+    const { nodeGlobal: map, pads } = viewOf(c, a), nr = map.length;
+    if (nr === 0) return `unknown source${suffix}`;
+    const b = Math.floor(k / nr), loc = k % nr, g = map[loc];
+    const effB = b === 1 && pads.includes(loc) ? 0 : b;
+    const gIdx = effB * N + g;
+    if (isBadLoad(ownLoads()[gIdx])) return `own loads${suffix}`;
+    const cIdx = state.jobClusters.indexOf(c);
+    if (side === "held") {
+      for (const j of othersOf(c, q)) {
+        const peer = inbox.get(`${job.version}:${cIdx}:${q}:${rd}:${j}`);
+        if (peer && isBadLoad(peer[gIdx])) return "peer worker, split";
+      }
+    } else if (side !== "all") {
+      const peer = inbox.get(`${job.version}:${cIdx}:${q}:${rd}`);
+      if (peer && isBadLoad(peer[gIdx])) return "peer worker, shared";
+    }
+    return `unknown source${suffix}`;
+  };
   const total = round > 0 ? await loads(round - 1) : null;
   if (round > 0 && !total) return false;
   if (total) for (const a of c.pops) if (here(a)) keepTrail(a, q, round - 1);
@@ -152,7 +173,11 @@ async function step(r: RunState, c: JobCluster, round: number, q: number, skip?:
     if (!here(a) || (total === null && skip?.has(a))) continue;
     const t1 = performance.now();
     if (total === null) a.solve(q);
-    else if (!a.crowd_with_external(q, ownOf(a, total))) throw new Error("shared crowding layout disagrees");
+    else {
+      let info: RefusalInfo | undefined;
+      const rec = crowdOr(a, q, ownOf(a, total), "whole", (k) => sourceOf(round - 1, a, k), (d) => { info = d; });
+      if (rec) noteRecovered(rec, { ...info, version: job.version, period: q, round });
+    }
     addPass(a, q, round, performance.now() - t1);
     // a population's pass is up to a second of one call: let a waiting query or a newer
     // network in between
@@ -192,7 +217,17 @@ async function step(r: RunState, c: JobCluster, round: number, q: number, skip?:
       four.set(own);
       for (let k = 0; k < nr; k++) four[3 * nr + k] = Math.max(come[map[k]], own[nr + k]);
       for (const k of pads) four[3 * nr + k] = own[nr + k];
-      if (!a.cap_with_external(q, four)) throw new Error("shared capacity layout disagrees");
+      let info: RefusalInfo | undefined;
+      const rec = capOr(a, q, four, "whole", (k) => {
+        if (nr > 0 && k >= 3 * nr) {
+          const loc = k - 3 * nr, g = map[loc];
+          const suffix = side === "held" ? ", split" : side !== "all" ? ", shared" : "";
+          if (!pads.includes(loc) && isBadLoad(come[g])) return `coming riders${suffix}`;
+          return sourceOf(round, a, nr + loc);
+        }
+        return sourceOf(round, a, k);
+      }, (d) => { info = d; });
+      if (rec) noteRecovered(rec, { ...info, version: job.version, period: q, round });
     }
     if (side === "all") keepCapRatio(c.sig, q, final, asF32(ownLoads()));
   }
@@ -289,8 +324,8 @@ function marketBlocks(r: RunState, c: JobCluster, a: IntercityApi, q: number): F
 
 // T-3373 B stage 6/8: a holder whose populations in period q are all frozen sends its frozen loads and riders
 // coming for those periods to the holders solving period q locally
-function sendFrozen(r: RunState, c: JobCluster, hl: HeldLocal) {
-  const { job, sp, solvesQ, keptOf, tools: { comeRaw } } = r;
+function sendFrozen(r: RunState, c: JobCluster, hl: HeldLocal, ratioSig: string | undefined) {
+  const { job, sp, solvesQ, keptOf, tools: { comeRaw, frozenLoads } } = r;
   const N = state.jobNodes, keep = keptOf(c);
   for (const q of state.mine) {
     if (keep & (1 << q)) continue;
@@ -298,13 +333,10 @@ function sendFrozen(r: RunState, c: JobCluster, hl: HeldLocal) {
     const to = hl.localsQ(q).filter((w) => w !== sp!.me);
     if (!to.length) continue;
     const hereQ = (a: Reader) => solvesQ(a, q);
+    const frozen = frozenLoads(c, c.pops.filter(hereQ), q, ratioSig);
+    if (import.meta.env.DEV) console.assert(frozen.onTrail, "split local solve off the trail");
     for (let round = 0; round <= job.rounds; round++) {
-      const out = newSum(3 * N);
-      for (const a of c.pops) {
-        if (!hereQ(a)) continue;
-        const v = trail.get(a)![q]![round]!, map = viewOf(c, a).nodeGlobal, nr = map.length;
-        for (let b = 0; b < 3; b++) for (let k = 0; k < nr; k++) if (map[k] !== NONE) out[b * N + map[k]] += termOf(v[b * nr + k]);
-      }
+      const out = frozen.at(round);
       sendMessage({ kind: "loads", version: job.version, cluster: hl.idx, period: q, round, side: "held", loads: out, from: sp!.me, to, tag: hl.tag }, [out.buffer]);
     }
     const [f, rd] = comeRaw([c], q, hereQ), both = newSum(2 * N);
@@ -458,7 +490,7 @@ async function runEditLocal(r: RunState) {
       const hasEarly = job.rounds > EARLY_ROUND;
       // (T-3373 B: for any period where this worker's populations are all frozen, send frozen loads and its part)
       if (hl) {
-        sendFrozen(r, c, hl);
+        sendFrozen(r, c, hl, e.sig);
         for (const q of state.mine) if (hl.holdersQ(q).includes(sp!.me) && !hl.localsQ(q).includes(sp!.me)) { if (hasEarly) send(q, EARLY_ROUND); send(q); }
         if (!state.mine.some((q) => hl.localsQ(q).includes(sp!.me))) continue;
       }
@@ -564,7 +596,7 @@ async function runEarly(r: RunState) {
     const fresh = localOf.get(c);
     if (fresh) {
       const t0 = performance.now(), shared = c.part ? sharedMkt.get(c.part) : undefined, hl = heldLocal(r, c, "refine");
-      if (hl) sendFrozen(r, c, hl);
+      if (hl) sendFrozen(r, c, hl, c.sig);
       if ((!hl || state.mine.some((q) => hl.localsQ(q).includes(sp!.me))) && fresh.length && !(await localSolve(c, fresh, { ratioSig: c.sig, shared, books, hl }))) { r.stale = true; break; }
       if (c.part) windowShown.delete(c.part); // (T-4220: its result shown with no window)
       for (const p of c.pops) {

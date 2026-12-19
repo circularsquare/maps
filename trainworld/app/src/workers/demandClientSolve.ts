@@ -14,6 +14,7 @@ import {
   solveRestarted,
 } from "../game/demand";
 import { isMemoryFailure } from "../game/loadText";
+import { demandRecovered } from "../game/crashCount";
 import { gameLoadArmed, markAlive, markStep, memoryResolve } from "../game/loading";
 import { loadPace } from "../game/loadBar";
 import { PERIODS, periodsMatch } from "../game/periods";
@@ -381,6 +382,7 @@ export class DemandClientSolve {
   }
 
   receive(i: number, msg: FromDemand) {
+    if (msg.kind === "recovered") { demandRecovered.value = msg.line; return; }
     this.heard[i] = { at: performance.now(), kind: msg.kind };
     if (msg.kind === "failed") return isMemoryFailure(msg.error) ? this.h.memCtrl.workerDied(i, msg.error) : this.h.fail(`worker ${i}: ${msg.error}`); // i18n-ignore
     // i18n-ignore

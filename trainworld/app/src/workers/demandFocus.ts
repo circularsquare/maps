@@ -6,6 +6,7 @@
 // the zones it solves, at most FOCUS_MAX_ZONES, while their figures or answers are needed.
 
 import type { CityId } from "../game/cities";
+import { demandRecovered } from "../game/crashCount";
 import type { FromDemand, ToDemand } from "./demandProtocol";
 import { SUM_FLAGS } from "./exactSum";
 import { postAttractions } from "./demandAttractions";
@@ -129,6 +130,7 @@ export class FocusPool {
 
   private receive(i: number, msg: FromDemand) {
     if (this.ended) return;
+    if (msg.kind === "recovered") { demandRecovered.value = msg.line; return; }
     const mem = (msg as { memBytes?: number }).memBytes;
     if (mem) this.mem[i] = mem;
     if (msg.kind === "failed" || msg.kind === "dead") return this.fail(`focus worker ${i}: ${msg.error}`); // i18n-ignore

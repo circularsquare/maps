@@ -474,6 +474,11 @@ export function failed(err: unknown) {
   if (isPanic(err)) died(err);
   else sendMessage({ kind: "failed", error: String(err) });
 }
+export function noteRecovered(line: string, detail?: Record<string, unknown>) {
+  if (dead) return;
+  if (import.meta.env.DEV) console.warn("T7173", line, detail ?? {}); // i18n-ignore
+  sendMessage({ kind: "recovered", line });
+}
 
 /** T-2729: the mean time of a unit of an edit's solve in each stage, ms, as the last solve that had
  * one found it (0: none yet) */

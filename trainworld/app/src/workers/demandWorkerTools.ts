@@ -17,7 +17,8 @@ import { disturbed, NONE } from "./demandWorkerNet";
 import { addSummary } from "./demandWorkerPacks";
 import { marketFigures, purposeParts, zonePops } from "./demandWorkerMarket";
 import { layoutAt } from "./demandLayoutSpan";
-import { asF32, boardsOf, capRatio, cities, CITY_ORDER, everyday, fullTrail, held, heldQ, heldSum, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, onSide, ready, sendMessage, sharedTrail, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
+import { capOr, crowdOr, isBadLoad, solveCrowdedOr, type RefusalInfo } from "./crowdRefusal";
+import { asF32, boardsOf, capRatio, cities, CITY_ORDER, everyday, fullTrail, held, heldQ, heldSum, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, noteRecovered, onSide, ready, sendMessage, sharedTrail, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
 
 let dayTable: ReturnType<typeof day_factors> | null = null;
 
@@ -347,6 +348,37 @@ function addOwn(ctx: JobCtx, c: JobCluster<Reader>, a: Reader, q: number, out: P
 // populations' in place of the ones they replace. False if a newer network came.
 // (T-1733: `ratioSig` the cluster the frozen populations last solved; `shared` a shared period's
 // market loads, for a period the market part here does not hold)
+/**
+ * T-7173: single owner for a frozen population set's round loads. Reads every trail through
+ * `fullTrail`, falling back to ended loads with `capRatio` when any population lacks a full trail.
+ */
+function frozenLoads(ctx: JobCtx, c: JobCluster<Reader>, pops: readonly Reader[], q: number, ratioSig: string | undefined) {
+  const N = ctx.nodes;
+  const trails = pops.map((a) => fullTrail(c, a, q, ctx.rounds));
+  const onTrail = trails.every(Boolean);
+  let ended: PartSum | null = null;
+  if (!onTrail) {
+    const popSet = new Set(pops);
+    const pick = (a: Reader) => popSet.has(a);
+    const frozen = newSum(3 * N);
+    sumAll(ctx, [c], (a) => a.seg(q), frozen, 0, pick);
+    sumAll(ctx, [c], (a) => a.board(q), frozen, N, pick);
+    sumAll(ctx, [c], (a) => a.alight(q), frozen, 2 * N, pick);
+    const r = ratioSig === undefined ? undefined : capRatio.get(ratioSig)?.[q];
+    if (r) for (let i = 0; i < r.idx.length; i++) frozen[r.idx[i]] = state.exactSums ? stepOf(frozen[r.idx[i]] * r.v[i]) : frozen[r.idx[i]] * r.v[i];
+    ended = frozen;
+  }
+  const at = (round: number): PartSum => {
+    const out = ended ? ended.slice() : newSum(3 * N);
+    if (!ended) inOrder(pops.map((a, i) => [a, i] as const)).forEach(([a, i]) => {
+      const v = trails[i]![round]!, map = viewOf(c, a).nodeGlobal, nr = map.length;
+      for (let b = 0; b < 3; b++) for (let k = 0; k < nr; k++) if (map[k] !== NONE) out[b * N + map[k]] += termOf(v[b * nr + k]);
+    });
+    return out;
+  };
+  return { onTrail, at };
+}
+
 // (T-1735 `win`: the market's pairs with an end in a window solved too, `sub` set on the
 // network as the cluster's market and solved, in the periods `less` gives, in one pass at the
 // crowding of the touched cities' last round; the result's market less `less(q)`, the window's
@@ -401,6 +433,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
     freshQ: Population[],
     ownAt: (round: number) => PartSum,
     total: (round: number) => Promise<PartSum | null>,
+    sourceOf: (round: number, a: Reader, k: number) => string,
     fromRound: number,
     toRound: number,
   ): Promise<boolean | null> => {
@@ -414,7 +447,11 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
       if (t) for (const a of freshQ) keepTrail(a, q, round - 1);
       for (const a of orderQ) {
         if (t === null) a.solve(q);
-        else if (!a.crowd_with_external(q, ownOfIn(ctx, c, a, t))) throw new Error("local crowding layout disagrees");
+        else {
+          let info: RefusalInfo | undefined;
+          const rec = crowdOr(a, q, ownOfIn(ctx, c, a, t), "local", (k) => sourceOf(round - 1, a, k), (d) => { info = d; });
+          if (rec) noteRecovered(rec, { ...info, version: ctx.version, period: q, round });
+        }
         await yieldNow();
         if (state.pending) return false;
         // T-3512: `whole` came while this worker still solves locally (another worker went
@@ -438,25 +475,13 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
     // the others' loads as each round was priced on (`trail`), when every one holds them;
     // else as they ended, before the cap (`capRatio`)
     const others = c.pops.filter((a) => hereQ(a) && !isFresh(a) && !(sh && a === c.part));
-    const trails = others.map((a) => fullTrail(c, a, q, ctx.rounds));
-    const onTrail = trails.every(Boolean);
+    const frozen = frozenLoads(ctx, c, others, q, ratioSig);
+    const onTrail = frozen.onTrail;
     if (import.meta.env.DEV) console.info(`T3512 v${ctx.version} local period ${q}: ${onTrail ? "on the trail" : "no full trail, the ended loads"}`); // i18n-ignore
     // (T-3373 B: under the split the holders agreed only where every one is on the trail, `trailMask`)
     if (import.meta.env.DEV && hl) console.assert(onTrail, "split local solve off the trail");
-    let ended: PartSum | null = null;
-    if (!onTrail) {
-      const frozen = newSum(3 * N), notFresh = (a: Reader) => hereQ(a) && !isFresh(a);
-      sumAll(ctx, [c], (a) => a.seg(q), frozen, 0, notFresh); sumAll(ctx, [c], (a) => a.board(q), frozen, N, notFresh); sumAll(ctx, [c], (a) => a.alight(q), frozen, 2 * N, notFresh);
-      const r = capRatio.get(ratioSig)?.[q];
-      if (r) for (let i = 0; i < r.idx.length; i++) frozen[r.idx[i]] = state.exactSums ? stepOf(frozen[r.idx[i]] * r.v[i]) : frozen[r.idx[i]] * r.v[i];
-      ended = frozen;
-    }
     const frozenAt = (round: number): PartSum => {
-      const out = ended ? ended.slice() : newSum(3 * N);
-      if (!ended) inOrder(others.map((a, i) => [a, i] as const)).forEach(([a, i]) => {
-        const v = trails[i]![round]!, map = viewOf(c, a).nodeGlobal, nr = map.length;
-        for (let b = 0; b < 3; b++) for (let k = 0; k < nr; k++) if (map[k] !== NONE) out[b * N + map[k]] += termOf(v[b * nr + k]);
-      });
+      const out = frozen.at(round);
       const m = sh && (shTrail?.[round] ?? sh);
       if (m) for (let k = 0; k < out.length; k++) out[k] += m[k];
       return out;
@@ -475,7 +500,32 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
       for (const v of o) addInto(t as Float64Array, v as Float64Array);
       return t;
     };
-    return { q, hereQ, orderQ, freshQ, ownAt, total };
+    // Refusal-only diagnostic: locate which input carried a bad entry at local index `k` of `a`.
+    const sourceOf = (round: number, a: Reader, k: number): string => {
+      const suffix = hl ? ", split" : "";
+      const { nodeGlobal: map, pads } = viewOf(c, a), nr = map.length;
+      if (nr === 0) return `unknown source${suffix}`;
+      const b = Math.floor(k / nr), loc = k % nr, g = map[loc];
+      const effB = b === 1 && pads.includes(loc) ? 0 : b;
+      const gIdx = effB * N + g;
+      if (isBadLoad(frozen.at(round)[gIdx])) return `${onTrail ? "frozen trail" : "frozen ended loads"}${suffix}`;
+      const m = sh && (shTrail?.[round] ?? sh);
+      if (m && isBadLoad(m[gIdx])) return `${shTrail?.[round] ? "shared market trail" : "shared market"}${suffix}`;
+      if (hl) {
+        for (const j of hl.holdersQ(q)) {
+          if (j === hl.me) continue;
+          const peer = inbox.get(`${ctx.version}:${hl.idx}:${q}:${round}:${j}:${hl.tag}`);
+          if (peer && isBadLoad(peer[gIdx])) return "peer worker, split";
+        }
+      }
+      for (const f of freshQ) {
+        const fmap = viewOf(c, f).nodeGlobal;
+        const arr = effB === 0 ? f.seg(q) : effB === 1 ? f.board(q) : f.alight(q);
+        for (let i = 0; i < fmap.length; i++) if (fmap[i] === g && isBadLoad(arr[i])) return `own loads${suffix}`;
+      }
+      return `unknown source${suffix}`;
+    };
+    return { q, hereQ, orderQ, freshQ, ownAt, total, sourceOf };
   };
   if (stage === 0 && state.wholeGo >= ctx.version) {
     if (o.books) state.work?.dropLocal();
@@ -494,7 +544,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
         const exp = o.books.localExp(c, p.freshQ, p.q);
         state.work?.begin(stage, exp === null ? null : exp * earlyFrac, o.books.inView(c, stage), p.q, (p.freshQ.length || 1) * earlyFrac);
       }
-      const ok = await runRounds(p.q, p.orderQ, p.freshQ, p.ownAt, p.total, 0, splitRound);
+      const ok = await runRounds(p.q, p.orderQ, p.freshQ, p.ownAt, p.total, p.sourceOf, 0, splitRound);
       if (ok !== true) return ok;
       release_skims();
       if (o.books) state.work?.end();
@@ -502,7 +552,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
     }
   }
   for (const p of perQ) {
-    const { q, hereQ, orderQ, freshQ, ownAt, total } = p;
+    const { q, hereQ, orderQ, freshQ, ownAt, total, sourceOf } = p;
     if (stage === 0 && state.wholeGo >= ctx.version) {
       if (o.books) state.work?.dropLocal();
       return null;
@@ -511,7 +561,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
       const exp = o.books.localExp(c, freshQ, q), f = splitRound >= 0 ? 1 - earlyFrac : 1;
       state.work?.begin(stage, exp === null ? null : exp * f, o.books.inView(c, stage), q, (freshQ.length || 1) * f);
     }
-    const ok = await runRounds(q, orderQ, freshQ, ownAt, total, splitRound >= 0 ? splitRound + 1 : 0, ctx.rounds);
+    const ok = await runRounds(q, orderQ, freshQ, ownAt, total, sourceOf, splitRound >= 0 ? splitRound + 1 : 0, ctx.rounds);
     if (ok !== true) return ok;
     let final = ctx.rounds > 0 ? await total(ctx.rounds) : null;
     if (ctx.rounds > 0 && !final) return halt();
@@ -524,7 +574,17 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
         const base = final.slice();
         // (the window's old loads, from one pass at the last crowding, can pass a node's frozen ones)
         for (let k = 0; k < base.length; k++) { base[k] -= termOf(less![k]); if (base[k] < 0) base[k] = 0; }
-        if (!sub.solve_crowded(q, ownOfIn(ctx, c, sub, base))) throw new Error("window crowding layout disagrees");
+        {
+          const subView = viewOf(c, sub), subNr = subView.nodeGlobal.length;
+          let info: RefusalInfo | undefined;
+          const rec = solveCrowdedOr(sub, q, ownOfIn(ctx, c, sub, base), subNr, (k) => {
+            const b = subNr > 0 ? Math.floor(k / subNr) : 0, loc = subNr > 0 ? k % subNr : 0, g = subView.nodeGlobal[loc];
+            const effB = b === 1 && subView.pads.includes(loc) ? 0 : b;
+            if (isBadLoad(less![effB * N + g])) return hl ? "window less, split" : "window less";
+            return sourceOf(ctx.rounds, sub, k);
+          }, (d) => { info = d; });
+          if (rec) noteRecovered(rec, { ...info, version: ctx.version, period: q, round: 0 });
+        }
         await yieldNow();
         if (state.pending) return false;
         if (stage === 0 && state.wholeGo >= ctx.version) return halt();
@@ -535,7 +595,19 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
           release_skims();
           const cur = base.slice();
           addOwn(ctx, c, sub, q, cur);
-          if (!sub.crowd_with_external(q, ownOfIn(ctx, c, sub, cur))) throw new Error("window crowding layout disagrees");
+          {
+            const subView = viewOf(c, sub), subNr = subView.nodeGlobal.length;
+            let info: RefusalInfo | undefined;
+            const rec = crowdOr(sub, q, ownOfIn(ctx, c, sub, cur), "window", (k) => {
+              const blk = subNr > 0 ? Math.floor(k / subNr) : 0, loc = subNr > 0 ? k % subNr : 0, g = subView.nodeGlobal[loc];
+              const effB = blk === 1 && subView.pads.includes(loc) ? 0 : blk;
+              const ownArr = effB === 0 ? sub.seg(q) : effB === 1 ? sub.board(q) : sub.alight(q);
+              if (isBadLoad(ownArr[loc])) return hl ? "window own loads, split" : "window own loads";
+              if (isBadLoad(less![effB * N + g])) return hl ? "window less, split" : "window less";
+              return sourceOf(ctx.rounds, sub, k);
+            }, (d) => { info = d; });
+            if (rec) noteRecovered(rec, { ...info, version: ctx.version, period: q, round: r });
+          }
           await yieldNow();
           if (state.pending) return false;
           if (stage === 0 && state.wholeGo >= ctx.version) return halt();
@@ -579,7 +651,23 @@ async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Population[
         four.set(own);
         for (let k = 0; k < nr; k++) four[3 * nr + k] = Math.max(come[map[k]], own[nr + k]);
         for (const k of pads) four[3 * nr + k] = own[nr + k];
-        if (!a.cap_with_external(q, four)) throw new Error("local capacity layout disagrees");
+        let info: RefusalInfo | undefined;
+        const rec = capOr(a, q, four, "local", (k) => {
+          if (nr > 0 && k >= 3 * nr) {
+            const loc = k - 3 * nr, g = map[loc];
+            if (!pads.includes(loc) && isBadLoad(come[g])) return hl ? "coming riders, split" : "coming riders";
+            return sourceOf(ctx.rounds, a, nr + loc);
+          }
+          if (sub) {
+            const smap = viewOf(c, sub).nodeGlobal;
+            const blk = nr > 0 ? Math.floor(k / nr) : 0, loc = nr > 0 ? k % nr : 0, g = map[loc];
+            const effB = blk === 1 && pads.includes(loc) ? 0 : blk;
+            const sArr = effB === 0 ? sub.seg(q) : effB === 1 ? sub.board(q) : sub.alight(q);
+            for (let i = 0; i < smap.length; i++) if (smap[i] === g && isBadLoad(sArr[i])) return hl ? "window own loads, split" : "window own loads";
+          }
+          return sourceOf(ctx.rounds, a, k);
+        }, (d) => { info = d; });
+        if (rec) noteRecovered(rec, { ...info, version: ctx.version, period: q, round: ctx.rounds });
       }
     }
     release_skims();
@@ -607,6 +695,7 @@ export function jobTools(ctx: JobCtx) {
     figures: (q: number, round: number, ms: number, cs: JobCluster<Reader>[], part?: { at: [number, number]; noMarket: boolean; side?: Side }, extra?: PartSum, delta?: Float32Array[]) => figures(ctx, q, round, ms, cs, part, extra, delta),
     sharedOf,
     addOwn: (c: JobCluster<Reader>, a: Reader, q: number, out: PartSum) => addOwn(ctx, c, a, q, out),
+    frozenLoads: (c: JobCluster<Reader>, pops: readonly Reader[], q: number, ratioSig: string | undefined) => frozenLoads(ctx, c, pops, q, ratioSig),
     localSolve: (c: JobCluster<Reader>, fresh: Population[], o: LocalOpts) => localSolve(ctx, c, fresh, o),
   };
 }

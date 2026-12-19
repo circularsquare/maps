@@ -508,6 +508,8 @@ export type FromDemand =
   /** T-1174: the WASM panicked (or ran out of memory): every object it holds may be left borrowed,
    * so the worker does nothing more and the page replaces it. `panic`: `last_panic()`'s text */
   | { kind: "dead"; error: string; panic: string; memBytes: number }
+  /** T-7173: a crowding or capacity call was refused and recovered in place; English line for twstats */
+  | { kind: "recovered"; line: string }
   | {
       kind: "result";
       version: number;
