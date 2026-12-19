@@ -43,7 +43,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    half the prayer counts and spared, 617 gone places out, AREA_MAX 21 (Rome's box 169M -> 54M), icon column.
    To do: read Rome's city trips panel on 8800 after its next rebuild (aim about 10%; AREA_MAX may move). Asked her
    whether city centres under their published counts (St. Peter's 11M -> 6M) is the trade she wants. T-7076
-   (attractions halve every 5 km, sim) built by trainworld's Gemini t7076, theirs to land. T-7075 (P3, after T-6846):
+   (attractions halve every 5 km) landed 2acbc500a by trainworld; its NYC figure check owed (US packs offline).
+   Trainworld orch 22 messages me when 8800 is up (about 23:45). India prep: Opus helper (scratch/t6992prep).
+   T-7077 (P3, after T-6846): far visitors to remote attractions. T-7075 (P3, after T-6846):
    tourists from hotels.
 8. **Demand docs (T-6852, T-6870)** when slots allow. Plan ahead: the rest of East and Southeast Asia, Brazil 5.
 - **Landed 12-17 evening:** T-6920 (extracts, not Overpass), T-6853 stages (nearest split 284d6e1a6, runbook),
