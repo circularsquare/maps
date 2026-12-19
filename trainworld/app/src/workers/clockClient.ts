@@ -656,14 +656,22 @@ export class ClockClient {
     this.abandonLeave();
     if (error) {
       say(workerText(error), true);
-      if (!request.tolerant || !this.running) return request.failed?.(error);
+      if (!request.tolerant) return request.failed?.(error);
     } else if (request.save === "saved") askBeforeLeaving(false);
     request.go();
   }
   async leave(request: LeaveRequest) {
-    // A replacement shares the save already sent, but only its own destination may navigate.
-    clearTimeout(this.leaving?.timer);
-    const next: Leaving = { ...request, save: this.leaving?.save ?? "preparing" };
+    // A replacement shares the worker action already sent unless it asks for a different one (e.g. deleting the active slot).
+    const prev = this.leaving;
+    const reuse = prev && (!request.instead || !!prev.instead) ? prev : null;
+    if (prev && !reuse) {
+      const posted = prev.save !== "preparing";
+      this.abandonLeave();
+      if (posted) this.post({ kind: "stay" });
+    } else {
+      clearTimeout(prev?.timer);
+    }
+    const next: Leaving = { ...request, ...(reuse?.instead ? { instead: reuse.instead } : {}), save: reuse ? reuse.save : "preparing" };
     this.leaving = next;
     if (next.pending) {
       // The worker may not exist yet, or may already be saving for a different destination.
