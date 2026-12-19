@@ -864,6 +864,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6621 [P3] {L:track-simplify} Delete the old add-point functions
   - Context: Left from T-6533 (found at T-6515 landing): add_point_middle and add_point_at stay in edits.rs, and edit_fuzz.rs still calls add_point_middle. One supported way to add a point remains after T-6533. About 20 min.
   - Goal: add_point_middle and add_point_at are gone and every caller uses the one add-point path
+- T-7062 [P2] {L:track-simplify} {after:T-6485} The old node station builder is deleted
+  - Context: Her 12-18: 'we need to be actually removing these old things so that they never get built'. After T-6485 nothing a player does builds a node station, but about 100 sim tests and 3 tools (edit_fuzz, frontier, lanes_parity) still set up stations through the old builder (add_station on a node). Estimate after T-6485 lands from its list of callers.
+  - Goal: Tests and tools build stations the player's way, and the old node station builder is gone; node stations in old saves still load.
   - Other: artifacts/trainworld/scratch/orchestrator/round3-readiness.md
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
