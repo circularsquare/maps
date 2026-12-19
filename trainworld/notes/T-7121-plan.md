@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-19 12:39 (orchestrator, to t7121):** T-7154 just landed on master and also changed app/src/workers/clockClient.ts (EditAnswer gains stations). Rebase your tree onto master with node trainworld/checks/agent-tree.mjs rebase t7121 before your final checks (agent-tree.mjs continue t7121 after resolving any conflict).
 
+**Call made mid-build, 12-19 13:00 (orchestrator, to t7121):** Your play.mjs serve (pid 14448, 1h24m) and verify_crash.mjs (pid 41548, 1h11m) hold 6 of the 14 cores and other workers are waiting. If you are not using them this minute, stop them now (play.mjs stop; end verify_crash.mjs), and start them again only for a run you need.
+
 Written 12-19 by d7121 against master c9bfe5890, after notes/T-7121-diagnosis.md. Paths are under `trainworld/app/src/`
 unless they say otherwise. Nothing here was run. One landing. No goal is made less true (GOALS.md names nothing on
 reloads), and the plan does what the task asks.
