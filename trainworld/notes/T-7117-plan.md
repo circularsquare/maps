@@ -1,5 +1,7 @@
 # T-7117 plan: a way set on a single carries on past a crossover end
 
+**Call made mid-build, 12-19 15:00 (orchestrator, to t7117):** Review passed: trainworld/notes/T-7117-review.md (on master). Fix any nit it lists that is a real fault, then run your full tests (agent_cargo.py test), agent_cargo.py check and gates.mjs --change fix, and report. General rule: fix your own code and carry on; ask before changing any other test's expected result, loosening a check or changing a rule.
+
 Planner p7117, 12-19, read-only, against master 75807370b (T-7112 landed). Paths are under `trainworld/sim/src/track/`
 unless they start otherwise. One landing, separate from T-7128 (own plan): this one only moves where a way the player
 sets stops; T-7128 changes how the automatic way is read, and needs a design call first.
