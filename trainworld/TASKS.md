@@ -169,6 +169,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Left by T-6594: when the full calculation's first round gives a city a rough estimate before the player pans there (fillNewZones), that city counts as settled and the quick path skips it, so it waits on the whole save again. Fix by storing which figures are estimates, not by widening unsettledZone (T-6594's close check).
   - Goal: Panning to any city whose figures are only an estimate gets its own trips in seconds.
   - Other: notes/T-6594-plan.md
+- T-7099 [P2] {L:loading} The focus solve runs again when a saved game opens
+  - Context: 0.5.0.4 NYC bench: focusSolves 1 -> 0 between m-a81b4d295 and b-master-e27bec4, as the clock worker's WASM went 65 -> 97 MB and the aux worker's 65 -> 33. Likely T-6594 (af4084fdd), whose focus pool now starts only for a zone with no settled figures. Check a real slot open; fix if needed.
+  - Goal: Opening a saved game runs the focus solve for the zone in view as before, or the reason it no longer needs to is recorded.
+  - Other: artifacts/trainworld/scratch/orchestrator/rel0504-bench-cause.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -357,11 +361,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6907 [P3] {L:small-fixes} Refusal tags stay at their map spot
   - Context: Her 12-17: a refusal tag ('One-way track runs the wrong way') stays up a while at the same screen spot while the map moves under it, which is 'a bit weird'. Her ask: fixed in world space if that's easy, else gone faster, about a third as long. Astra, about 30 min.
   - Goal: A refusal tag stays on the map spot it is about while the map moves, or lasts a third as long.
-- T-6979 [P2] {L:small-fixes} Exact-stops way-back station shows 0 boardings (taking, 2026-12-19, agent t6979)
-  - Context: 0.5.0.4 release review (artifacts/trainworld/gemini/rel0504-appui*.md, notes/release-findings.md): on an exact-stops line whose way back stops at a station the outbound run skips, the station panel and Stations tab show 0 boardings and no line bullet, and the stop list count is blank. Display only. Files: app/src/game/today.ts, sim/src/track/boarding/day.rs, StationsTab.tsx, ExactStops.tsx.
-  - Goal: A station served only on the way back shows its boardings and line like any other.
-- T-7097 [P3] {L:small-fixes} Line panel, group and city views list way-back-only lines
-  - Context: After T-6979 the station panel lists a line stopping at a station only on its way back, but the line panel's transfer bullets, the group panel and the city panel's top lines still read outbound stops only, so it is missing there. Share the one lines-at-a-station index (stops.ts linesAtMap). About 40 min, Neon.
+- T-7097 [P3] {L:small-fixes} Line panel, group and city views list way-back-only lines (taking, 2026-12-19, agent t7097)
+  - Context: station search results (search.ts), bus-stop connection rows (BusConnections.tsx linesAtStation) and bus-place station lines (busLinks.ts) still read l.stops only; move them onto the runsOf station-lines index
   - Goal: Every view that lists the lines at a station includes lines that stop there only on the way back.
   - Other: notes/T-6979-plan.md
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
@@ -715,15 +716,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-7025 [P2] {L:map-look} Singles leaving a double start where it is drawn (taking, 2026-12-19, agent t7025)
-  - Context: Where a double splits into two singles (her Leeds pictures 12-18 and 12-19) or tracks leave a station, the singles stick out of the double's line at z15.5-16.5, because the double is drawn narrower than its tracks there. Task 2 of the top block of notes/T-7025-plan.md (her 12-19: shift, no width change), about 100 min, Neon.
-  - Goal: Lines leaving a double start exactly where the double's tracks are drawn and ease out over 30 m, through one shift every reader uses, with no width changes.
-  - Other: notes/T-7025-plan.md; notes/T-7025-check3.md
 - T-7086 [P2] {L:map-look} {goal:L4} Trains on the other platform follow the real track
   - Context: The train shader, picking and the train guard draw a train on the other platform with a made-up 50 m swerve (acrossAt, TURNBACK_M). T-7082 sends the real ways. Takes over T-7055's bay and row maths. Landing 2 of notes/T-7082-plan.md, about 90 min, Neon.
   - Goal: A train on the other platform is drawn, clicked and followed along the track it runs; acrossAt and TURNBACK_M are gone.
   - Other: notes/T-7082-plan.md
-- T-7087 [P2] {L:map-look} {goal:L3} A line's colour runs along the crossovers its trains use
+- T-7087 [P2] {L:map-look} {goal:L3} A line's colour runs along the crossovers its trains use (taking, 2026-12-19, agent t7087)
   - Context: Close in, a double's pair stroke opens its middle, so a crossover folded into it (T-7021) shows bare grey. Her 12-18: 'yes of course a lines color should be drawn along the crossover.' A crossover no train of the line uses stays grey. Landing 3 of notes/T-7082-plan.md, about 50 min, Neon.
   - Goal: Once a pair parts, a used crossover is drawn in its line's colour; zoomed out the double looks as now.
   - Other: notes/T-7082-plan.md
@@ -835,37 +832,24 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
+- T-7098 [P1] {L:releases} 0.5.0.4 text translated into every language
+  - Context: Release sweep for beta 0.5.0.4 on the release branch tw/rel0504 at the tested commit 3cf521f8d: translate every key node trainworld/checks/i18n.mjs --stale lists as missing or stale, in every language. No code. About 30 min, Neon.
+  - Goal: i18n.mjs --stale is clean on tw/rel0504.
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
 - T-5489 [P4] {L:track-simplify} Move off bundled centerlines to single-rail track primitives
   - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-6545 [P2] {L:track-simplify} Two-way end loops space trains evenly
-  - Context: Landing 4 of T-5456: even spacing between the two directions, and riders' waits count both. About 70 min.
-  - Goal: Trains around a two-way end loop come evenly spaced, and riders' waits match
-  - Other: Plan: notes/T-5456-L3b-plan.md
 - T-6615 [P3] {L:track-simplify} Four station refusals say why
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
   - Other: notes/refusals-2026-12-14.md
-- T-7062 [P2] {L:track-simplify} {after:T-7094 and T-7095 and T-7096} The old node station builder is deleted
+- T-7062 [P2] {L:track-simplify} {after:T-7096} The old node station builder is deleted
   - Context: Her 12-18: 'we need to be actually removing these old things so that they never get built'. After T-7093 to T-7096 move every test, tool and check to the player's station call, this deletes the builder itself and its docs. About 35-45 min, Neon.
   - Goal: Tests and tools build stations the player's way, and the old node station builder is gone; node stations in old saves still load.
   - Plan: notes/T-7062-plan.md
-- T-7093 [P2] {L:track-simplify} Test scenes place stations the player's way (taking, 2026-12-19, agent t7093)
-  - Context: Landing L1 of notes/T-7062-plan.md: the test helper and scenes place stations through the station tool, plus the first group of wasm tests. About 85-90 min, Neon.
-  - Goal: Test scenes and their first tests place stations the way a player does.
-  - Other: notes/T-7062-plan.md
-- T-7094 [P2] {L:track-simplify} {after:T-7093} Wasm tests a-k place stations the player's way
-  - Context: Landing L2 of notes/T-7062-plan.md: 36 station calls in 13 test files (a to k) move to the station tool. About 80-90 min, Neon.
-  - Goal: Wasm tests a to k place stations the way a player does.
-  - Other: notes/T-7062-plan.md
-- T-7095 [P2] {L:track-simplify} {after:T-7093} Wasm tests l-z place stations the player's way
-  - Context: Landing L3 of notes/T-7062-plan.md: 33 station calls in 23 test files (l to z) move to the station tool. About 85-90 min, Neon.
-  - Goal: Wasm tests l to z place stations the way a player does.
-  - Other: notes/T-7062-plan.md
-- T-7096 [P2] {L:track-simplify} {after:T-7093} Track tests, tools and checks place stations the player's way
+- T-7096 [P2] {L:track-simplify} Track tests, tools and checks place stations the player's way (taking, 2026-12-19, agent t7096)
   - Context: Landing L4 of notes/T-7062-plan.md: the track tests outside wasm, 3 tools and 4 standing checks move to the station tool. About 75 min, Neon.
   - Goal: Track tests, tools and checks place stations the way a player does.
   - Other: notes/T-7062-plan.md
@@ -1023,39 +1007,39 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
-- T-7050 [P2] {L:code-health} {after:T-7025} Line hover and click widths match the drawn lines
+- T-7050 [P2] {L:code-health} Line hover and click widths match the drawn lines
   - Context: pick.ts works out band shift and line half-width by hand, beside bandConstants.ts and strokeWidth.ts. It leaves out the rail and tram width factors, the pair extra and the station-box cap, so Line view hover is 24% narrower than drawn. About 35 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: Picking takes band shift and half-width from bandConstants.ts and strokeWidth.ts, so hover and clicks hit the drawn line.
   - Other: notes/code-health-sweep-2026-12-18.md finding 1
-- T-7051 [P2] {L:code-health} {after:T-7025} Click on a selected station's extra boxes hits the station
+- T-7051 [P2] {L:code-health} Click on a selected station's extra boxes hits the station
   - Context: selectedStationAt in rendererSelect.ts rewrites the check stationAt makes, and tests only main boxes and wedges. Extra platform boxes and waiting rooms are cut out of demand bubbles but clicking them hits the bubble. About 15 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: One selected-station hit helper serves stationAt and selectedStationAt, so clicks on extra boxes and waiting rooms select the station.
   - Other: notes/code-health-sweep-2026-12-18.md finding 2
-- T-7052 [P2] {L:code-health} {after:T-7025} Tram stop selection ring matches the dot
+- T-7052 [P2] {L:code-health} Tram stop selection ring matches the dot
   - Context: stationGeometry.ts and STATION_VS in rendererShaders.ts each work out dot size, platform centre and waiting room placement. stationShape leaves out TRAM_DOT, so a zoomed-out tram stop ring is 43% too wide. waysFrom repeats waysThrough. About 55 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: stationGeometry.ts owns TRAM_DOT, the centre lookup and annex placement, with a parity test, so selection rings fit the drawn stop.
   - Other: notes/code-health-sweep-2026-12-18.md finding 3
-- T-7053 [P2] {L:code-health} {after:T-7025} Ferry clicks reach the whole boat
+- T-7053 [P2] {L:code-health} Ferry clicks reach the whole boat
   - Context: Vehicle length from lineCars is worked out in five places: pick.ts, trainGuard.ts, trainCull.ts, networkEval.ts and TRAIN_VS. pick.ts and trainGuard.ts drop the sign on ferries, so a 90 m ferry counts as 20 m and clicks near its ends can miss. About 15 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: One vehicleLengthM in networkTypes.ts beside carsOf, so picking, culling and guard agree on every boat, bus and tram length.
   - Other: notes/code-health-sweep-2026-12-18.md finding 4
-- T-7055 [P3] {L:code-health} {after:T-7025} Train drawing and train clicking cannot drift apart
+- T-7055 [P3] {L:code-health} Train drawing and train clicking cannot drift apart
   - Context: networkEval.ts and terminalBays.ts repeat bay overhang, crossover, continuation and phase maths in TRAIN_VS without shared GLSL. PROBE_VS tests only trainDist and lineAt. arriveS exists twice. In sync today. About 60 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: The TS owners export the GLSL, arriveS has one copy, and parity tests cover bay overhangs and continuations.
   - Other: notes/code-health-sweep-2026-12-18.md finding 6
-- T-7057 [P3] {L:code-health} {after:T-7025} Train crowding bar cannot differ from forecast
+- T-7057 [P3] {L:code-health} Train crowding bar cannot differ from forecast
   - Context: TRAIN_VS repeats the crowding gauge from game/boarding.ts and recovers boat and bus capacity from lineCars with float thresholds. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: boarding.ts exports GAUGE_GLSL and each line passes its car-equivalent capacity, so live and forecast bars cannot disagree.
   - Other: notes/code-health-sweep-2026-12-18.md finding 8
-- T-7059 [P3] {L:code-health} {after:T-7025} Grade badges drawn and clicked by one rule
+- T-7059 [P3] {L:code-health} Grade badges drawn and clicked by one rule
   - Context: gradeMarks.ts writes the badge visibility rule in both VS and markAt, writes the level-hide shift inline, and decodes tram crossings with magic numbers instead of CROSS_TRAM in markData.ts. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: CROSS_TRAM and visibility.ts helpers are reused, with a test that markAt matches VS culling.
   - Other: notes/code-health-sweep-2026-12-18.md finding 10
-- T-7060 [P3] {L:code-health} {after:T-7025} Every view difference is listed in VIEW_DIFFERENCES
+- T-7060 [P3] {L:code-health} Every view difference is listed in VIEW_DIFFERENCES
   - Context: The strokeWidth.test.ts source check skips renderer.ts (pickBand, bandReach, fullTraffic). Paint overlay branches sit outside VIEW_DIFFERENCES, and rendererDraw.ts has separate linesApart and apart rules. In sync today. About 25 lines. Not covered by T-6456. Neon fold (spare Gemini usage, her 12-18).
   - Goal: The check covers renderer.ts, one apart rule is shared, and the remaining view branches are registered.
   - Other: notes/code-health-sweep-2026-12-18.md finding 11
-- T-7061 [P3] {L:code-health} {after:T-7025} Blueprint blue is set in one place
+- T-7061 [P3] {L:code-health} Blueprint blue is set in one place
   - Context: rendererParts.ts owns BP_MID_RGB and BP_RAIL_RGB. Station wedges in rendererDraw.ts, busLayer.ts and STATION_FS in rendererShaders.ts repeat the same colours as decimals. In sync today. About 15 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: Station wedges, STATION_FS and busLayer.ts take their blueprint colours from rendererParts.ts, so one edit recolours all.
   - Other: notes/code-health-sweep-2026-12-18.md finding 12
