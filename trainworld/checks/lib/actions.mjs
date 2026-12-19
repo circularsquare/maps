@@ -44,6 +44,20 @@ const TABS = { build: 'Build', lines: 'Lines', stations: 'Stations', money: 'Fin
 const levelName = (l) => `Level ${l > 0 ? '+' + l : l < 0 ? '−' + -l : '0'}`;
 
 /**
+ * Place a station through the edit API the station tool's way (a new anchor node, never reusing a
+ * joint node id) and return its new station number from the edit answer's `stations` (`last_stations()`):
+ * `{ ok: true, station }` or `{ ok: false, issues }`.
+ */
+export async function placeStationEdit(page, { at, platform = 200, name = '' }) {
+  return page.evaluate(async ({ at, platform, name }) => {
+    const r = await window.tw.client.edit({ op: 'addStation', at, platform, name });
+    if (!r?.ok) return { ok: false, issues: r?.issues ?? [] };
+    if (r.stations?.length !== 1) return { ok: false, issues: [`ExpectedOneStation:${r.stations?.length ?? 0}`] };
+    return { ok: true, station: r.stations[0] };
+  }, { at, platform, name });
+}
+
+/**
  * The calls on a game through driver `d`: `act` (player input), `see` (what the screen shows), `state` (named
  * game-state reads for asserts, never for outside agents), `toScreen`/`toLngLat` (exact, the map's projection).
  */

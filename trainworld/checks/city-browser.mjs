@@ -23,6 +23,7 @@ import { writeFile, readFile, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GAME_NAVIGATION, launchChrome } from './lib.mjs';
+import { placeStationEdit } from './lib/actions.mjs';
 import { progress } from './lib/progress.mjs';
 
 // name: as the top bar shows it; water: two points either side of a river or bay; line: [station, lon, lat]
@@ -346,7 +347,7 @@ async function checkZone(page, errors, id, C, out, result) {
   const lineName = multi ? `${C.lineName} ${id}` : C.lineName;
   const before = await page.evaluate(() => window.twDemand.view()?.version ?? 0);
   say(id, 'building its test line');
-  await page.evaluate(async ([stops, name, colour]) => {
+  const at = await page.evaluate(async (stops) => {
     const t = window.tw, run = async op => { const r = await t.client.edit(op); if (!r.ok) throw Error(JSON.stringify({ op, r })); return r; };
     // a 300 m tail beyond each end, so every platform sits on a through node
     const pts = stops.map(s => t.lngLatToPack(s[1], s[2]));
@@ -360,13 +361,21 @@ async function checkZone(page, errors, id, C, out, result) {
       if (i === 1) nodes.push(e.a);
       nodes.push(e.b);
     }
-    const at = nodes.slice(1, -1);
-    for (let i = 0; i < stops.length; i++) await run({ op: 'addStation', at: { kind: 'node', node: at[i] }, platform: 160, name: stops[i][0] });
-    const line = (await run({ op: 'addLine', stops: at, name, colour })).line;
+    return nodes.slice(1, -1);
+  }, C.line);
+  const stationIds = [];
+  for (let i = 0; i < C.line.length; i++) {
+    const r = await placeStationEdit(page, { at: { kind: 'node', node: at[i] }, platform: 160, name: C.line[i][0] });
+    if (!r.ok) throw Error(JSON.stringify({ op: 'addStation', at: at[i], r }));
+    stationIds.push(r.station);
+  }
+  await page.evaluate(async ([stops, name, colour]) => {
+    const t = window.tw, run = async op => { const r = await t.client.edit(op); if (!r.ok) throw Error(JSON.stringify({ op, r })); return r; };
+    const line = (await run({ op: 'addLine', stops, name, colour })).line;
     window.__cbLine = line;
     await run({ op: 'setTrainCount', line, trains: [10, 10, 5] });
     await run({ op: 'constructAll' });
-  }, [C.line, lineName, C.colour]);
+  }, [stationIds, lineName, C.colour]);
   say(id, 'waiting for the solve with its line');
   await page.waitForFunction(([v, name]) => {
     const dv = window.twDemand.view(), l = window.tw.world.value.save.lines.find(l => l.name === name);

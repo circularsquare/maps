@@ -1242,6 +1242,9 @@ impl TrackApi {
     }
 
     fn commit_stop_edit(&mut self, id: u32, d: LineData, stops: &[u32], kind: crossovers::EditKind) -> u32 {
+        if let Some(&node) = stops.iter().find(|&&s| !self.w.net.is_station(s)) {
+            return self.refuse(Issue::StopNotStation { line: id, node });
+        }
         match self.commit_line(id, d, vec![], kind, false) {
             Ok(code) => code,
             Err(super::platforms::PlatReach::NoRoom(from, to)) => self.refuse(Issue::NoRoomForCrossovers { line: id, from, to }),

@@ -3,6 +3,7 @@
 // Vite of its own, and the demand worker run in Node. Import it from a check next to it:
 //   import { playwright, launchChrome, collectErrors } from './lib.mjs';
 import { spawn } from 'node:child_process';
+import { placeStationEdit } from './lib/actions.mjs';
 import { progress } from './lib/progress.mjs';
 import { readdir, mkdtemp, mkdir, rm, stat } from 'node:fs/promises';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
@@ -194,29 +195,42 @@ export const demandFinal = async (page, { timeout = 300000, polling = 500, stric
  * Returns the addLine result: `.line` its number, `.ok` whether it was made and its track built
  * (a new game's cash covers about 60 km; `.issues` says `Money:<cost>:<cash>` when it falls short).
  */
-export const buildLine = (page, pts, { name = 'Check', colour = '#0a7d3b', trains = null, wait = {} } = {}) => page.evaluate(async ([PTS, name, colour, trains, wait]) => {
-  const tw = window.tw, c = tw.client;
-  const xy = PTS.map(([lng, lat]) => { const p = tw.lngLatToPack(lng, lat); return [p.x, p.y]; });
-  const near = (p) => { let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p[0], n.y - p[1]); if (d < bd) { bd = d; best = n.id; } } return best; };
-  const pause = (ms) => new Promise((d) => setTimeout(d, ms));
-  await c.edit({ op: 'route', from: { kind: 'free', x: xy[0][0], y: xy[0][1], level: -1 }, to: { kind: 'free', x: xy[1][0], y: xy[1][1], level: -1 }, pis: [], tracks: 2 });
-  for (let k = 2; k < xy.length; k++) {
-    await pause(wait.route ?? 300);
-    await c.edit({ op: 'route', from: { kind: 'node', node: near(xy[k - 1]) }, to: { kind: 'free', x: xy[k][0], y: xy[k][1], level: -1 }, pis: [], tracks: 2 });
+export const buildLine = async (page, pts, { name = 'Check', colour = '#0a7d3b', trains = null, wait = {} } = {}) => {
+  const nodes = await page.evaluate(async ([PTS, wait]) => {
+    const tw = window.tw, c = tw.client;
+    const xy = PTS.map(([lng, lat]) => { const p = tw.lngLatToPack(lng, lat); return [p.x, p.y]; });
+    const near = (p) => { let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p[0], n.y - p[1]); if (d < bd) { bd = d; best = n.id; } } return best; };
+    const pause = (ms) => new Promise((d) => setTimeout(d, ms));
+    await c.edit({ op: 'route', from: { kind: 'free', x: xy[0][0], y: xy[0][1], level: -1 }, to: { kind: 'free', x: xy[1][0], y: xy[1][1], level: -1 }, pis: [], tracks: 2 });
+    for (let k = 2; k < xy.length; k++) {
+      await pause(wait.route ?? 300);
+      await c.edit({ op: 'route', from: { kind: 'node', node: near(xy[k - 1]) }, to: { kind: 'free', x: xy[k][0], y: xy[k][1], level: -1 }, pis: [], tracks: 2 });
+    }
+    await pause(wait.settle ?? 500);
+    return xy.map(near);
+  }, [pts, wait]);
+  const stops = [];
+  for (const node of nodes) {
+    const st = await placeStationEdit(page, { at: { kind: 'node', node }, platform: 200, name: '' });
+    if (!st.ok) return { ok: false, issues: st.issues };
+    stops.push(st.station);
+    if (wait.station ?? 200) await page.waitForTimeout(wait.station ?? 200);
   }
-  await pause(wait.settle ?? 500);
-  for (const p of xy) { await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name: '' }); await pause(wait.station ?? 200); }
-  const built = await c.edit({ op: 'constructAll' });
-  await pause(wait.settle ?? 500);
-  const r = await c.edit({ op: 'addLine', stops: xy.map(near), name, colour });
-  // addLine may leave its crossovers (and turnbacks) as blueprint; on built track finalizeLineCrossovers builds them
-  // itself, so NothingToConstruct there is no refusal
-  const more = built?.ok === false || !r?.ok ? null : await c.edit({ op: 'constructAll' });
-  const left = more?.ok === false && !(more.issues.length === 1 && more.issues[0] === 'NothingToConstruct') ? more : built;
-  if (trains && r?.line !== undefined) await c.edit({ op: 'setTrainCount', line: r.line, trains });
-  // T-1561: a line past the cash stays planned, so nothing is built and demand has nothing to solve
-  return left?.ok === false && r ? { ...r, ok: false, issues: [...(r.issues ?? []), ...left.issues] } : r;
-}, [pts, name, colour, trains, wait]);
+  return page.evaluate(async ([stops, name, colour, trains, wait]) => {
+    const c = window.tw.client;
+    const pause = (ms) => new Promise((d) => setTimeout(d, ms));
+    const built = await c.edit({ op: 'constructAll' });
+    await pause(wait.settle ?? 500);
+    const r = await c.edit({ op: 'addLine', stops, name, colour });
+    // addLine may leave its crossovers (and turnbacks) as blueprint; on built track finalizeLineCrossovers builds them
+    // itself, so NothingToConstruct there is no refusal
+    const more = built?.ok === false || !r?.ok ? null : await c.edit({ op: 'constructAll' });
+    const left = more?.ok === false && !(more.issues.length === 1 && more.issues[0] === 'NothingToConstruct') ? more : built;
+    if (trains && r?.line !== undefined) await c.edit({ op: 'setTrainCount', line: r.line, trains });
+    // T-1561: a line past the cash stays planned, so nothing is built and demand has nothing to solve
+    return left?.ok === false && r ? { ...r, ok: false, issues: [...(r.issues ?? []), ...left.issues] } : r;
+  }, [stops, name, colour, trains, wait]);
+};
 
 /** a built line of three stations `km` apart, east to west across [lng, lat], three trains set; its number or null */
 export const acrossLine = async (page, [lng, lat], km = 2) => {

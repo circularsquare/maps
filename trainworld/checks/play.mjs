@@ -64,6 +64,7 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinSelf } from './cores.mjs';
+import { placeStationEdit } from './lib/actions.mjs';
 import { setReadyWait } from './lib/ready.mjs';
 
 const ME = fileURLToPath(import.meta.url);
@@ -387,7 +388,7 @@ async function serve(conf) {
       const out = [];
       for (const item of body.items) {
         if (Date.now() > deadline) throw new Error(`timed out after ${out.length} of ${body.items.length} edits`);
-        out.push(await g.page.evaluate(EDIT, item));
+        out.push(await runEdit(g.page, item));
       }
       // a plain wait.final() then wants a solve newer than the edits (none comes when every edit was refused)
       if (out.some((e) => e?.ok !== false)) editedAfter = after;
@@ -505,41 +506,71 @@ const PAGE_EXPR = async (src) => {
   return cut(v, 0);
 };
 
-/** one item of an edits file, run in the page; waits for the world to change after each edit */
-const EDIT = async (item) => {
+/** one raw op item of an edits file, run in the page; waits for the world to change after the edit */
+const EDIT_OP = async (item) => {
   const tw = window.tw, c = tw.client;
-  // `skip`: node ids left out (a line's own track is found among the nodes its routes added, not the network's)
-  const nearNode = ([lng, lat], skip = null) => { const p = tw.lngLatToPack(lng, lat); let best = null, bd = Infinity; for (const n of tw.world.value.nodes.values()) { if (skip?.has(n.id)) continue; const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } } return best; };
+  const nearNode = ([lng, lat]) => { const p = tw.lngLatToPack(lng, lat); let best = null, bd = Infinity; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } } return best; };
   const free = ([lng, lat], level = -1) => { const p = tw.lngLatToPack(lng, lat); return { kind: 'free', x: p.x, y: p.y, level }; };
   const res = (v) => Array.isArray(v) ? v.map(res) : v && typeof v === 'object' ? ('$node' in v ? nearNode(v.$node) : '$free' in v ? free(v.$free, v.level ?? -1) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, res(x)]))) : v;
-  const send = async (op) => {
-    const w0 = tw.world.value, t = performance.now();
-    const a = await c.edit(op);
-    while (tw.world.value === w0 && performance.now() - t < 3000) await new Promise((r) => setTimeout(r, 30));
-    const s = JSON.stringify(a ?? null);
-    return s.length < 400 ? a : { ok: a?.ok, issues: a?.issues?.slice?.(0, 5), line: a?.line, keys: Object.keys(a) };
-  };
-  const line = async (pts, name, trains) => {
+  const w0 = tw.world.value, t = performance.now();
+  const a = await c.edit(res(item));
+  while (tw.world.value === w0 && performance.now() - t < 3000) await new Promise((r) => setTimeout(r, 30));
+  const s = JSON.stringify(a ?? null);
+  return s.length < 400 ? a : { ok: a?.ok, issues: a?.issues?.slice?.(0, 5), line: a?.line, keys: Object.keys(a) };
+};
+
+/** one item of an edits file (`op`, `line`, or `across`) */
+async function runEdit(page, item) {
+  if (item.op) return page.evaluate(EDIT_OP, item);
+  const pts = item.line ?? (item.across ? (() => {
+    const [lng, lat] = item.across, km = item.km ?? 2, d = km / (111.32 * Math.cos((lat * Math.PI) / 180));
+    return [-1, 0, 1].map((k) => [lng + k * d, lat]);
+  })() : null);
+  if (!pts) throw new Error(`an edit wants "op", "line" or "across": ${JSON.stringify(item).slice(0, 100)}`);
+  const name = item.name, trains = item.line ? item.trains : item.trains ?? [6, 4, 3];
+  const { nodes, issues } = await page.evaluate(async (pts) => {
+    const tw = window.tw, c = tw.client;
+    // `skip`: node ids left out (a line's own track is found among the nodes its routes added, not the network's)
+    const nearNode = ([lng, lat], skip) => { const p = tw.lngLatToPack(lng, lat); let best = null, bd = Infinity; for (const n of tw.world.value.nodes.values()) { if (skip.has(n.id)) continue; const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } } return best; };
+    const free = ([lng, lat], level = -1) => { const p = tw.lngLatToPack(lng, lat); return { kind: 'free', x: p.x, y: p.y, level }; };
+    const send = async (op) => {
+      const w0 = tw.world.value, t = performance.now();
+      const a = await c.edit(op);
+      while (tw.world.value === w0 && performance.now() - t < 3000) await new Promise((r) => setTimeout(r, 30));
+      return a;
+    };
     const old = new Set([...tw.world.value.nodes.values()].map((n) => n.id)), mine = (p) => nearNode(p, old);
     // every step's refusal, named, so the first cause shows (a station on a crossing, then the line's path)
     const issues = [];
     const step = async (what, op) => { const a = await send(op); if (a?.ok === false) issues.push(`${what}: ${(a.issues ?? []).join(', ')}`); return a; };
     await step('track 1', { op: 'route', from: free(pts[0]), to: free(pts[1]), pis: [], tracks: 2 });
     for (let k = 2; k < pts.length; k++) await step(`track ${k}`, { op: 'route', from: { kind: 'node', node: mine(pts[k - 1]) }, to: free(pts[k]), pis: [], tracks: 2 });
-    for (const [k, p] of pts.entries()) await step(`station ${k + 1}`, { op: 'addStation', at: { kind: 'node', node: mine(p) }, platform: 200, name: '' });
-    await step('construct', { op: 'constructAll' });
-    const r = await step('line', { op: 'addLine', stops: pts.map(mine), name: name ?? 'Check', colour: '#0a7d3b' });
-    if (trains && r?.ok !== false && r?.line !== undefined) await step('trains', { op: 'setTrainCount', line: r.line, trains });
-    return { ok: !issues.length, line: r?.ok !== false ? r?.line ?? null : null, issues };
-  };
-  if (item.op) return send(res(item));
-  if (item.line) return line(item.line, item.name, item.trains);
-  if (item.across) {
-    const [lng, lat] = item.across, km = item.km ?? 2, d = km / (111.32 * Math.cos((lat * Math.PI) / 180));
-    return line([-1, 0, 1].map((k) => [lng + k * d, lat]), item.name, item.trains ?? [6, 4, 3]);
+    return { nodes: pts.map(mine), issues };
+  }, pts);
+  const stops = [];
+  for (const [k, node] of nodes.entries()) {
+    const st = await placeStationEdit(page, { at: { kind: 'node', node }, platform: 200, name: '' });
+    if (st.ok) stops.push(st.station);
+    else issues.push(`station ${k + 1}: ${(st.issues ?? []).join(', ')}`);
   }
-  throw new Error(`an edit wants "op", "line" or "across": ${JSON.stringify(item).slice(0, 100)}`);
-};
+  const fin = await page.evaluate(async ([stops, name, trains]) => {
+    const tw = window.tw, c = tw.client;
+    const send = async (op) => {
+      const w0 = tw.world.value, t = performance.now();
+      const a = await c.edit(op);
+      while (tw.world.value === w0 && performance.now() - t < 3000) await new Promise((r) => setTimeout(r, 30));
+      return a;
+    };
+    const issues = [];
+    const step = async (what, op) => { const a = await send(op); if (a?.ok === false) issues.push(`${what}: ${(a.issues ?? []).join(', ')}`); return a; };
+    await step('construct', { op: 'constructAll' });
+    const r = await step('line', { op: 'addLine', stops, name: name ?? 'Check', colour: '#0a7d3b' });
+    if (trains && r?.ok !== false && r?.line !== undefined) await step('trains', { op: 'setTrainCount', line: r.line, trains });
+    return { line: r?.ok !== false ? r?.line ?? null : null, issues };
+  }, [stops, name, trains]);
+  issues.push(...fin.issues);
+  return { ok: !issues.length, line: fin.line, issues };
+}
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd) pinSelf();

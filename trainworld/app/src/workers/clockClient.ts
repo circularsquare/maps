@@ -158,6 +158,8 @@ export interface EditAnswer {
   line?: number;
   /** a route's end node, for drawing on from it (T-418) */
   node?: number;
+  /** station node ids placed by addStation (`TrackApi.last_stations`) */
+  stations?: number[];
   /** pieces an edgesLevel left out (T-815) */
   skipped?: number;
   /** T-1447: a pasteClip's `TrackApi.last_paste` */
@@ -1340,7 +1342,7 @@ export class ClockClient {
         // the world before and after this edit (patched click world or full state) say where its money went
         const sh = this.shares.onEdited(msg, msg.upTo, this.worldBefore, world.value);
         if (sh) this.post({ kind: "chargeShares", seq: sh.seq, ...chargeShares(sh.before, sh.after, sh.line, sh.paid) });
-        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy });
+        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, stations: msg.stations, skipped: msg.skipped, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy });
         break;
       }
       case "preview": {

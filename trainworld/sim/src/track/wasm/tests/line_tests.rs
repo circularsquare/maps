@@ -122,6 +122,8 @@ fn render_segment_speeds_and_whole_line_fleet_charge() {
     let s0 = tool_station(&mut a, n0, 200, "West");
     let s1 = tool_station(&mut a, n1, 200, "East");
     let id = a.new_line_id();
+    assert_ne!(a.set_line_with_trains(id, &[n0, n1], 2, 2, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
+    assert!(matches!(a.issues.as_slice(), [Issue::StopNotStation { line, node }] if *line == id && *node == n0), "{:?}", a.issues);
     assert_eq!(a.set_line_with_trains(id, &[s0, s1], 2, 2, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
     assert_eq!(slots_to_rows(a.w.svc.lines[id as usize].trains), [2, 2, 1]);
     let before = a.save();

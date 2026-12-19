@@ -54,7 +54,7 @@ function hsrShare(a: TrackApi, line: number): number {
   return all > 0 ? fast / all : 0;
 }
 
-export type Applied = { r: number; noop?: boolean; dirty?: boolean; line?: number; node?: number; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string };
+export type Applied = { r: number; noop?: boolean; dirty?: boolean; line?: number; node?: number; stations?: number[]; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string };
 
 /** T-3321, T-5439: a picked blueprint change (level, type, track count) and why the pieces it left out stayed, for
  * the notice (`sayPicked` in game/blueprintPick.ts). */
@@ -237,16 +237,20 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_flying(op.node, op.flying) };
     case "stationUpgrade":
       return { r: a.set_station_upgrade(new Uint32Array(op.nodes), op.bit, op.on) };
-    case "addStation":
+    case "addStation": {
       a.set_station_one(op.at.one ? new Float64Array([op.at.one.x, op.at.one.y]) : new Float64Array(0));
       // T-3963: the station tool's template and pointer
-      if (op.at.pick && op.at.kind === "node") return { r: a.add_station_as(1, op.at.node, 0, 0, op.platform, op.name, op.at.pick.template, op.at.pick.count, op.at.pick.x, op.at.pick.y) };
-      if (op.at.pick && op.at.kind === "edge") return { r: a.add_station_as(STATION_KIND, op.at.edge, op.at.x, op.at.y, op.platform, op.name, op.at.pick.template, op.at.pick.count, op.at.pick.x, op.at.pick.y) };
-      return op.at.kind === "node"
-        ? { r: a.add_station(1, op.at.node, 0, 0, op.platform, op.name) }
-        : op.at.kind === "edge"
-          ? { r: a.add_station(STATION_KIND, op.at.edge, op.at.x, op.at.y, op.platform, op.name) }
-          : (a.set_route_kind(op.at.tram ? 3 : 0), a.set_route_hsr(!!op.at.hsr), { r: a.add_free_station(freeEnds(op.at), op.at.tracks, op.platform, op.name) });
+      const r = op.at.pick && op.at.kind === "node"
+        ? a.add_station_as(1, op.at.node, 0, 0, op.platform, op.name, op.at.pick.template, op.at.pick.count, op.at.pick.x, op.at.pick.y)
+        : op.at.pick && op.at.kind === "edge"
+          ? a.add_station_as(STATION_KIND, op.at.edge, op.at.x, op.at.y, op.platform, op.name, op.at.pick.template, op.at.pick.count, op.at.pick.x, op.at.pick.y)
+          : op.at.kind === "node"
+            ? a.add_station(1, op.at.node, 0, 0, op.platform, op.name)
+            : op.at.kind === "edge"
+              ? a.add_station(STATION_KIND, op.at.edge, op.at.x, op.at.y, op.platform, op.name)
+              : (a.set_route_kind(op.at.tram ? 3 : 0), a.set_route_hsr(!!op.at.hsr), a.add_free_station(freeEnds(op.at), op.at.tracks, op.platform, op.name));
+      return { r, stations: r === 0 ? [...a.last_stations()] : undefined };
+    }
     case "addPort":
       return { r: a.add_port(op.x, op.y, op.bx, op.by, op.name) };
     case "addBrtStation":

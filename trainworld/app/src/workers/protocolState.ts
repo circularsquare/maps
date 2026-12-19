@@ -782,6 +782,8 @@ export type FromClock =
       charge: number;
       line?: number;
       node?: number;
+      /** station node ids placed by addStation (`TrackApi.last_stations`) */
+      stations?: number[];
       paid?: PaidFor;
       skipped?: number;
       ms?: Record<string, number>;
