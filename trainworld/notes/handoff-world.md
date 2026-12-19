@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session c49c722f-6e41-4934-88c1-fc9d0ef8eba6, name world data orch 0, account 1, since 2026-12-18 00:42
-Updated: 2026-12-18 22:55
+Updated: 2026-12-19 08:45
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
@@ -27,25 +27,19 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    20261218-213453: trips 2.55 -> 2.44, far 0.156 -> 0.123, between 1.89 -> 0.77; T-6991, T-4562 closed; docs
    T-7073). Myanmar DONE 22:45 (approved, freeze 20261218-224530: trips 2.21 -> 2.00, far 0.160 -> 0.119, between
    3.00 -> 1.57; T-6990 closed; TH, MM, KH docs T-7074). Backups of approved runs deleted 21:39. Queue idle, runner
-   ended. **India (T-6992) prepared** by Opus helper (scratch/t6992prep: t6992-in-job.json, kit india.ps1/.cmd,
-   one job replacing the 12 held India jobs, which get dropped first; IN 5 and IN 0.5 lines given, not applied;
-   scratch fit 2.48/0.191/5.94 -> 2.25/0.149/3.15, expected, will end fit held until `fit_board.py yes IN`; about
-   8 h). Maharashtra's unit settles alone the live way only just (90 steps, 0.48%); solver fix T-7110 handed to
-   trainworld. **India QUEUED 12-19 ~02:14**: 12 held jobs dropped, t6992-in added, IN 5 and IN 0.5 in borders.json
-   (571acf0ab), runner bohc91wpi (log scratch/orchestrator/rq-run-in.log), queue cores 6; waiting on machine cores
-   (trainworld's Rust builds). At its end: fit board (expect held; `fit_board.py yes IN` if as scratch), close
-   T-6054, India parts of T-5571/T-5059, T-6992; if Maharashtra fails, wait for T-7110 then `-From solve`. Then
-   prepare Pakistan (add mwh's rebuild), SA, BR, HT, CA. India STARTED 02:46 (kit log artifacts/trainworld/t6992-run.log). 12-19 08:10: all 21 joint groups passed, Maharashtra included (t6992-join.log); registering, then freeze. t7110 agent ended "left" (r-2ddd1e80): demand suite and my real-unit checks run after India.
-   Disk under 30 GB (12-19 03:50): after India is approved, drop data/work/pre-T6992 (about 12.9 GB unique).
-   **T-7110 real-unit checks are mine** (trainworld orch 0 asked; it lands on my verdict, keeps tree t7110): when the
-   world cores free (after India), resume the India-prep helper (it knows scratch/t6992prep/mumstage.py) on t7110's
-   build against the done-when at the top of notes/T-7110-plan.md.
+   ended. **India DONE 12-19 08:28** (t6992-in, one job for its 12 held fixes; freeze 20261219-082641): trips 2.47 ->
+   2.25, far 0.190 -> 0.148, between 5.79 -> 2.93, all 21 units settled (Maharashtra too), fit not held, accepted.
+   T-6992, T-6054 closed; T-5571 left with Pakistan's waves; docs T-7111; pre-T6992 deleted (53 GB free).
+   Next: prepare Pakistan (T-6993: add mwh's rebuild), then SA, BR, HT, CA.
+   **T-7110 real-unit checks are mine** (trainworld orch 4 lands on my verdict, keeps tree t7110; no rush, after the
+   US solve): resume the India-prep helper (a373374a5d99b0434; it knows scratch/t6992prep/mumstage.py) on t7110's
+   build against the done-when at the top of notes/T-7110-plan.md. Its agent ended "left" (r-2ddd1e80): demand suite unrun.
 4. **US (T-6814).** 12-19: NYC riders check done by trainworld (review/riders-20261218-224530-nyc.md): rail 12.01M ->
    11.90M (-0.9%, freeze to freeze), PATH +10-32%, NJCL +21%, NEC +7.9% (state-line factor gone, as expected);
    trainworld orch 0 asks her in the morning whether NYC's rebuilt data ships in 0.5.0.4 ahead of the US solve. Nine metros built, gated, registered (fix 54684467a). Job 2 QUEUED 12-19 08:35 on her "did we do the US
    rebuild? if not, why not" (t6814-us-solve, job file scratch/orchestrator/t6814-us-solve-job.json; dry run gave the
-   plan's 10 units, northeast now named hfd-us-northeast); HELD `--until v0.5.0.4` at trainworld orch 4's ask (she playtests NYC on 8800; lift early if it says she's done), needs 43 GB free (26.9 at 08:35; pre-T6992
-   goes after India's approval, keep pre-T6814). Tell trainworld orch when done. NYC real-save check to her
+   plan's 10 units, northeast now named hfd-us-northeast); HELD `--until v0.5.0.4` at trainworld orch 4's ask (she playtests NYC on 8800; lift early if it says she's done), disk fine (53 GB; keep pre-T6814).
+   Runner ended 08:28 (nothing to start): start it again when lifting. Tell trainworld orch when done. NYC real-save check to her
    before any publish.
 5. **T-6950 landed** 8bfbe9cd3 (01:42; Neon review: land). Old kit scratch/t6853kit removed.
 6. **Overpass** down all day (23:50 still). Light check, now by hand at wakeups (orch 18's hourly one stopped): artifacts/trainworld/scratch/orchestrator/overpass_ping.py.
