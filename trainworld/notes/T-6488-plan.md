@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-18 20:55 (orchestrator, to t6488):** Design round done after the Opus review failed (artifacts/trainworld/claude-reviews/t6488-code-written.md): read the 'Design round 12-18' block at the top of notes/T-6488-plan.md; it overrides older sections. Make those changes (side switch rekeys waypoints in flip_right_hand's loop, vias_to_passing_run dropped there; one-way loops convert onto the partner run 0 passes; the both-ways test's new setup and expectation; the new side-switch test), and take the review's other findings that the block doesn't overrule. Then agent_cargo.py test --full, agent_cargo.py wasm, node trainworld/checks/held-saves.mjs, gates.mjs --change fix, and report. A failing test: fix your own code; ask before changing any other test's expected result or loosening a check.
 
+**Call made mid-build, 12-18 21:31 (orchestrator, to t6488):** T-6485 is landing now and touched two helpers in wasm/vias_tests.rs (single_bypass_line, stop_twice_line_binds_waypoint_to_exact_hop_occurrence). Before your final test run, rebase: node trainworld/checks/agent-tree.mjs rebase t6488 (resolve conflicts, then agent-tree.mjs continue t6488).
+
 ## Design round 12-18 (after the code review, artifacts/trainworld/claude-reviews/t6488-code-written.md)
 The built code in tree t6488 stays except for the three points below. These override the sections further down
 wherever they disagree. R25 and R53 keep the wording she approved: nothing below changes what they say.
