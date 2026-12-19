@@ -7956,7 +7956,7 @@
    "order": 87,
    "id": "ned",
    "name": "New Delhi",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -8044,7 +8044,7 @@
    "run": {
     "run_batch": "20261219-024914",
     "built": "2026-12-19T03:23:58",
-    "shipped": "2026-11-03T16:17:16",
+    "shipped": "2026-12-19T08:12:42",
     "steps": {
      "build": 63.6,
      "stations": 6.4,
@@ -8065,9 +8065,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ba7f3d25c61dc4f7aeea6a99e8ee1b8b982ea0fe26cf66300005b126f48b1418",
-     "bin_sha256": "764d34560f13fc0dd0eef7408713cf4ad421ce851c87c7cdde45cfed2328f2d1"
-    }
+     "json_sha256": "0ece9d49214ca1c4d4dcad794c2cf2b94a38c0776da65ecfc68c8593bdebd100",
+     "bin_sha256": "18b3afe70961f720a37802566d131134ac56b70ec5d554fbb5dc6962c410ba71"
+    },
+    "claim": "20261219-051708"
    },
    "gate_relax": {
     "top_cell_jobs": "Connaught Place, New Delhi's central business district (59,000 jobs in its densest cell), real"
@@ -9692,7 +9693,7 @@
    "order": 98,
    "id": "ben",
    "name": "Bengaluru",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -9744,7 +9745,7 @@
    "run": {
     "run_batch": "20261219-034134",
     "built": "2026-12-19T03:56:07",
-    "shipped": "2026-11-03T16:17:17",
+    "shipped": "2026-12-19T08:12:43",
     "steps": {
      "build": 66.1,
      "stations": 2.5,
@@ -9765,9 +9766,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "9d7ae3fa62db92d5dd3fab5e84af584090e7b9a6fa9bb9e38cc13ea9949a0694",
-     "bin_sha256": "7fdb8b412e5d86c6dbf4c6ae8900f1df30cafe1a22e0d9ecf19a5a349aa85484"
-    }
+     "json_sha256": "94921f7999ecc6742ac39eb2bc5752a1f2844442a4349702ecfb67fda5fa348c",
+     "bin_sha256": "7d5d1b6c184d115af78426b5969ebd8a41120f5016c0a553c75a4761f5079a17"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -12197,7 +12199,7 @@
    "order": 120,
    "id": "hyd",
    "name": "Hyderabad",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -12309,7 +12311,7 @@
    "run": {
     "run_batch": "20261219-043456",
     "built": "2026-12-19T04:41:49",
-    "shipped": "2026-11-03T16:17:18",
+    "shipped": "2026-12-19T08:12:44",
     "steps": {
      "build": 36.4,
      "stations": 2.4,
@@ -12330,9 +12332,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "a29679dfe0b1d26057d15fcc685f89bb71cde58cbb9e73098136ba9bfe16431e",
-     "bin_sha256": "ba1733ee8cdb2e374500da4bf8b56142e7a6f95a9ece40649a03a412f359121d"
-    }
+     "json_sha256": "25ce3e24e05c636bf9f611e4849289fb09e1a862d02998bfb147b86ce7aec515",
+     "bin_sha256": "b0cedbc32edc860a62706a289417916dcf10d51dbafdcc1a84ce115f35ae036a"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -17677,7 +17680,7 @@
    "order": 180,
    "id": "var",
    "name": "Varanasi",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -17730,7 +17733,7 @@
    "run": {
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:10:05",
-    "shipped": "2026-11-03T16:17:21",
+    "shipped": "2026-12-19T08:12:45",
     "steps": {
      "build": 21.0,
      "stations": 3.8,
@@ -17751,9 +17754,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "2d385006f2d659df5862329c6e6ab7b0f6feb52445a56b692a5e9fc766362167",
-     "bin_sha256": "178e1ef27984e83f6c6bc2aa756819c534f0613946460fa10de2722371979ebb"
-    }
+     "json_sha256": "d54ec9342df469489c72a2c3851560627fb6c16cc1581b7d40af9ff738b783bb",
+     "bin_sha256": "9659af50ac92def38f070ac61c8d4921eda892dcf5ed974399ec936bb6319079"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -26739,7 +26743,7 @@
    "order": 287,
    "id": "maj",
    "name": "Maharajganj",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -26821,7 +26825,7 @@
    "run": {
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:12:55",
-    "shipped": "2026-11-03T16:17:27",
+    "shipped": "2026-12-19T08:12:46",
     "steps": {
      "build": 15.4,
      "stations": 1.4,
@@ -26843,9 +26847,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "a87f8ac0f70d64770ace42da8c6445d0dcb630b921ee7d983c9c99b29d53dedd",
-     "bin_sha256": "c1c35404ce55993c8ecef75624c8218fdd42b31ab014d3a7c2fdc794a84a6366"
-    }
+     "json_sha256": "9930db04d439769a324918076ba6c72b1205cfab5dc94459283fa95952c3e350",
+     "bin_sha256": "b0a377445618897cf5e892116f3a4572fea16f2717b246d9da1a504a53029b7c"
+    },
+    "claim": "20261219-051708"
    },
    "gate_relax": {
     "pop_vs_fua": "T-2111: GHS-UCDB counts the continuous village settlement of the Ganges plain or Kerala's coast as one urban centre, whose FUA holds only its towns; the plan's whole sub-districts hold several times the FUA"
@@ -41714,7 +41719,7 @@
    "order": 469,
    "id": "jal",
    "name": "Jalandhar",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -41757,7 +41762,7 @@
    "run": {
     "run_batch": "20261219-024914",
     "built": "2026-12-19T03:15:33",
-    "shipped": "2026-11-03T16:17:41",
+    "shipped": "2026-12-19T08:12:46",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.6,
@@ -41779,9 +41784,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "9f41925e66fd810b936bf9b01bb46a4166265193c906e40635ac3a325856e585",
-     "bin_sha256": "23fb8842a260c0db9da2bc4c457bff9b50a68daecc66932fdc571430e81bd24c"
-    }
+     "json_sha256": "c018a8593b7cb9c644752f1201b4727a50e15e88fb374f8defdd61967ed5019c",
+     "bin_sha256": "0048c71426d5c1f3c4d73df1be71c230f0ebb5e7be14fdd8f7a3657f0bf2d77b"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -149373,7 +149379,7 @@
    "id": "hth",
    "name": "Hathin",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -149442,7 +149448,7 @@
    "run": {
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:10:42",
-    "shipped": "2026-11-03T16:17:45",
+    "shipped": "2026-12-19T08:12:47",
     "steps": {
      "build": 25.9,
      "stations": 2.8,
@@ -149463,9 +149469,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "38f6ec7d28bc0b2a647d89e4ce9326156617dd4b03fd133bcc32647c8855af32",
-     "bin_sha256": "e695ef31c98b658caf73a609b6d4dd943c9ea0bdd926b576b63af6bf0801e1c1"
-    }
+     "json_sha256": "9a193b7c482c7fd88681665dafd6dc4e0c103ba0c71ed7ddf59b0f5a75ab64b1",
+     "bin_sha256": "b563f25c838ca2064a62428ba12fb3c35bfdcf623a9473265201ced86bd58d55"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -151924,7 +151931,7 @@
    "id": "mhb",
    "name": "Mahbubnagar",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -152046,7 +152053,7 @@
    "run": {
     "run_batch": "20261219-044359",
     "built": "2026-12-19T04:53:30",
-    "shipped": "2026-11-03T16:17:57",
+    "shipped": "2026-12-19T08:12:48",
     "steps": {
      "build": 30.4,
      "stations": 2.3,
@@ -152067,9 +152074,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "fe1e85f1362ba0f3e249b093b537c61a208a909ecc50aa28dde8c740dcecdb9f",
-     "bin_sha256": "8b30d92f7e233aba9ba6411fd51f634c813872baeeee4f290910abbbb91d2e12"
-    }
+     "json_sha256": "7fff13e836497ccce603a02de69d8dbeaede9a0048de73321355efe0457c0e4d",
+     "bin_sha256": "edb6e9ef0e62b35fd5572b3d92c2dae46b2bc32eeaff125fe2864d47dca9c968"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -156283,7 +156291,7 @@
    "id": "sxx",
    "name": "Sohna",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -156351,7 +156359,7 @@
    "run": {
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:11:39",
-    "shipped": "2026-11-03T16:18:16",
+    "shipped": "2026-12-19T08:12:49",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 80.7,
@@ -156374,9 +156382,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "dd8d44a494b2de26cbb36de9a50e8f180e0765d12012ca741af7f1a6f2d4ddfd",
-     "bin_sha256": "76d23d3dcc12cb14a3cca3b529a6d1f3570341114cae02c41cb5ea662e94c7bb"
-    }
+     "json_sha256": "923a42f72a33bcff017a4189225543469c4fea8d29d2845a9ef548d83fab03da",
+     "bin_sha256": "4767e8fe0854431ce0933d4d86cad6b4741762b9f76928a4b5020acc3e273fef"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -159540,7 +159549,7 @@
    "id": "lkh",
    "name": "Lakhimpur",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -159590,7 +159599,7 @@
    "run": {
     "run_batch": "20261219-024914",
     "built": "2026-12-19T03:15:36",
-    "shipped": "2026-11-03T16:18:31",
+    "shipped": "2026-12-19T08:12:50",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.1,
@@ -159613,9 +159622,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "1063c0fd7f603a22c65d8247565d3376228b570edb04492705c9d4607d9dcb9e",
-     "bin_sha256": "fbc9353e4b9ec7ee262deb5bffd3cb0e87ddb65983c69c68120a1f49ae675f25"
-    }
+     "json_sha256": "0ff575b243d4a4af03e9b19407ad13709c4a5585a2c963365b249864ced37f61",
+     "bin_sha256": "d4e2115ccd2c4f8f45ebed0b6c41c37485a30780c0d5bf82b2778286d0ea7834"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -164290,7 +164300,7 @@
    "id": "nlg",
    "name": "Nalgonda",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -164402,7 +164412,7 @@
    "run": {
     "run_batch": "20261219-044359",
     "built": "2026-12-19T04:53:51",
-    "shipped": "2026-11-03T16:18:54",
+    "shipped": "2026-12-19T08:12:51",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.3,
@@ -164425,9 +164435,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "8175802c9fe93439bf8bfeebc1b5900307bfc12f269134ffdc5912094fdc2db6",
-     "bin_sha256": "e7ed773adc00b5ab332ef8a0ab8b350a37b6c055aaeef3f0c2fe332ab0e6c16f"
-    }
+     "json_sha256": "7efb78f35d2f71f688c7478e8a815257ef5ec4bd3e429ce6dda636f31712ad4c",
+     "bin_sha256": "a5be4e9888bf2c64e90849c47252bf7384af334b91be9fd02945625a12d7bfbd"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -168995,7 +169006,7 @@
    "id": "mhi",
    "name": "Mihinpurwa",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -169046,7 +169057,7 @@
    "run": {
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:09:51",
-    "shipped": "2026-11-03T16:19:16",
+    "shipped": "2026-12-19T08:12:51",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.6,
@@ -169069,9 +169080,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "40c6575ea571f84ad8351a5d750941438e37e6532a2c6c8ae031ea9c579287eb",
-     "bin_sha256": "72e1a0b8946a3dd8aac754c529bdcbd7c9c954e1f1d6e618ceb97970f8cf3d6b"
-    }
+     "json_sha256": "4866382629afed77932e0af0a81a41729d6ccf8851b63ba03453321e024bc71a",
+     "bin_sha256": "c7073a3e1127d361d8b74200442331e356154b70edaa0373ac78699b59c902b6"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -169300,7 +169312,7 @@
    "id": "ply",
    "name": "Palayankottal",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -169360,7 +169372,7 @@
    "run": {
     "run_batch": "20261219-024914",
     "built": "2026-12-19T03:30:21",
-    "shipped": "2026-11-03T16:19:17",
+    "shipped": "2026-12-19T08:12:52",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.7,
@@ -169383,9 +169395,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "95e98936eeda9a9317fe2ee8dc8c1fddbf239f5fd5fefa7c04ca605d3e6e4456",
-     "bin_sha256": "0a8f6ab416af8d00f8854b7f270389c954adb1db26d688751b651b8c35390ec2"
-    }
+     "json_sha256": "fba1bd67d7ce848b366a0bb1b29b274754681e4bf01a4c331501e0b83ee9f249",
+     "bin_sha256": "85b283cbee43def499835356bc522ef4dac2edd0af237c0e7d4c263192963c3a"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -173585,7 +173598,7 @@
    "id": "miy",
    "name": "Miryalaguda",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -173687,7 +173700,7 @@
    "run": {
     "run_batch": "20261219-045552",
     "built": "2026-12-19T05:04:18",
-    "shipped": "2026-11-03T16:19:39",
+    "shipped": "2026-12-19T08:12:53",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.5,
@@ -173710,9 +173723,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "b429d64910fb96034fe6fb85793670311ea05ba085a6498eac92365682ae4626",
-     "bin_sha256": "62738643c52b3da487d202ace818014b985523f82970ae170505df1ccf4a59fd"
-    }
+     "json_sha256": "f2271bdee59422bf09832e80d8f0342b693745819a19b225aab7b5368f995982",
+     "bin_sha256": "cdc59ae9d99d7b3656fb1f9c6122955fe29281a27d3ed4055f6daac01b74a0d9"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -177461,7 +177475,7 @@
    "id": "hop",
    "name": "Hoshiarpur-I",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -177519,7 +177533,7 @@
    "run": {
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:11:05",
-    "shipped": "2026-11-03T16:19:57",
+    "shipped": "2026-12-19T08:12:54",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.6,
@@ -177542,9 +177556,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "7f240e84428559bf9a4440d4977a68d24f6b7478976439a0cdd2446fa032c206",
-     "bin_sha256": "80598da50f61d156298b60bb8168496be2f3bb932b1bce4fd92db0e9dc3f786f"
-    }
+     "json_sha256": "46515c130b1aa3b6bbf4354b69eb572f6097be492cc723221d415c7bb04cbf1f",
+     "bin_sha256": "abac3aeb0b17c395fff4bedcbed17e1304643bf82f4875d177f0a2647863cbec"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -178212,7 +178227,7 @@
    "id": "kma",
    "name": "Kamareddy",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -178316,7 +178331,7 @@
    "run": {
     "run_batch": "20261219-024914",
     "built": "2026-12-19T03:30:26",
-    "shipped": "2026-11-03T16:20:01",
+    "shipped": "2026-12-19T08:12:55",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 29.3,
@@ -178340,9 +178355,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "11b15b35b5c9cd348c7b6b83d22fd6b6cbac116e66da47969626e1878d45d850",
-     "bin_sha256": "064f2b8310a533c7dce66f6a2079337e6643dea73452acc4ac9641be261c58a8"
-    }
+     "json_sha256": "2867e20f06bef0152853dcd17dd3fbc5a7398b048e6d168a8a8f67cd28da246f",
+     "bin_sha256": "46581be655d1c0187b9ff7ef43726efb6718aedf24658cfedc2be39bf830c64a"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -180964,7 +180980,7 @@
    "id": "slx",
    "name": "Salcete",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -181026,7 +181042,7 @@
    "run": {
     "run_batch": "20261219-024914",
     "built": "2026-12-19T03:35:58",
-    "shipped": "2026-11-03T16:20:14",
+    "shipped": "2026-12-19T08:12:56",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.0,
@@ -181048,9 +181064,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "4713f026db5c98ffcf930a7ea185ac9983da1ec933c24705ca79d642252c4e4c",
-     "bin_sha256": "fb74ee74c9b16176833bce7c4783ba0a87cf86941db3416bdd9de10dd87ca5c3"
-    }
+     "json_sha256": "e9db2a4a13df375dbc3e47bef5b112ae04c4f6a2cd729d467b02d843a27e6202",
+     "bin_sha256": "1926e0de685299ff5a0df1a3a927f4e3c83cde9971f25965b59af0843cb423aa"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -182532,7 +182549,7 @@
    "id": "dop",
    "name": "Dodballapur",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -182584,7 +182601,7 @@
    "run": {
     "run_batch": "20261219-024914",
     "built": "2026-12-19T03:30:52",
-    "shipped": "2026-11-03T16:20:22",
+    "shipped": "2026-12-19T08:12:57",
     "steps": {
      "build": 27.6,
      "stations": 2.8,
@@ -182603,9 +182620,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "436cf8776618b3d6f08c41fdf77bba3c3b27dd458cdca36f1f386c0d9fe3f8d4",
-     "bin_sha256": "e84553f0b8597fdc612528394e0e2e37b644cc84ac522cacdd2dee4441ecf235"
-    }
+     "json_sha256": "b1c8930f8736d67dcc7d7f2f586ed19d55baf4d37b0b22b6ab2aecf8ca4d8f6e",
+     "bin_sha256": "80368dbd60f41ebde1e737473588e4fe14df8c2916db81c1c18d1e366011b484"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -185340,7 +185358,7 @@
    "id": "krj",
    "name": "Khurja",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -185388,7 +185406,7 @@
    "run": {
     "run_batch": "20261219-041612",
     "built": "2026-12-19T04:26:49",
-    "shipped": "2026-11-03T16:20:36",
+    "shipped": "2026-12-19T08:12:57",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.1,
@@ -185411,9 +185429,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "2f0ee25124c5740fc6894ef1f51cfe1c43a0a24ad4cf161ba64065f360e70b1c",
-     "bin_sha256": "d05004da60a32d5cc89f50dfe63017c1655283bca7a15970561334eaebf9bb15"
-    }
+     "json_sha256": "c975929dd00e45ca98ea55c7578a34882a7903889e3136072863479c1f58c7ee",
+     "bin_sha256": "b15bcb77943b76f7deb795e954fdec292b11d76e4fdcf5485aff30f35bc23aee"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -187556,7 +187575,7 @@
    "id": "bdh",
    "name": "Bhadohi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -187606,7 +187625,7 @@
    "run": {
     "run_batch": "20261219-024914",
     "built": "2026-12-19T03:15:33",
-    "shipped": "2026-11-03T16:20:48",
+    "shipped": "2026-12-19T08:12:58",
     "steps": {
      "build": 23.7,
      "stations": 1.4,
@@ -187629,9 +187648,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "25b38da21af02ac5a4c98adc892416e96cf7a5a6724f98e720ad755eb0acc5fa",
-     "bin_sha256": "f0f56f0fc6e22c59e401ed19383d55087f4ae3ec99af26c724e4dea54d9a0782"
-    }
+     "json_sha256": "0487ea54fc12618c674f1d0df2d066e5d6de2e3714f68ff4f4976edf1ede5891",
+     "bin_sha256": "9abc4e4828fe2a4a5a7e8df8a90a2f3112297784ee3043ec715922120df2f8f3"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -189828,7 +189848,7 @@
    "id": "zah",
    "name": "Zahirabad",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -189906,7 +189926,7 @@
    "run": {
     "run_batch": "20261219-034134",
     "built": "2026-12-19T03:52:35",
-    "shipped": "2026-11-03T16:21:00",
+    "shipped": "2026-12-19T08:12:59",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.9,
@@ -189928,9 +189948,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "054c405b061f752c8177a85353b05a009128ee3a0b0765e3af62a631b0dae6cd",
-     "bin_sha256": "f52af9245eb71fb68f9460e69d43e763410d0c341d1d43650b5ee0a14ffdc00b"
-    }
+     "json_sha256": "63f0f809837e870b1e43a99ce64eb75b752d62e07f182cf47209196b9aada292",
+     "bin_sha256": "10d63c6e6762913f1a6f81955cc554cf2d7f2301d462a886697cf9ae11bb403c"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -192655,7 +192676,7 @@
    "id": "dek",
    "name": "Devarakonda",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -192745,8 +192766,7 @@
    "run": {
     "run_batch": "20261219-050605",
     "built": "2026-12-19T05:14:21",
-    "shipped": "2026-11-03T16:21:14",
-    "claim": "20261219-050605",
+    "shipped": "2026-12-19T08:13:00",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.5,
@@ -192768,9 +192788,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "4455d5142704b5cb9b3f693bb149eccaa82c68cdb98d40ed1c375f16daa0b2e1",
-     "bin_sha256": "3ee6e6ad215c441d93ca90247e1688e9c852339120c6b1958d8339995c8c0798"
-    }
+     "json_sha256": "d8bbabe56ec128a1212790823d7b4cc89039cfd54ce57e3c9776a83597bc7c89",
+     "bin_sha256": "df5b3b2398b6d532faae6f81a8683ad935c295ab40348eb004480f50e4054bc8"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -193351,7 +193372,7 @@
    "id": "toh",
    "name": "Thoothukkudi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -193403,7 +193424,7 @@
    "run": {
     "run_batch": "20261219-034134",
     "built": "2026-12-19T03:52:14",
-    "shipped": "2026-11-03T16:21:18",
+    "shipped": "2026-12-19T08:13:00",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.1,
@@ -193426,9 +193447,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "c9f916d17c7c53e67dc84a019a6fe4585f98a0975db28f35a434b8b26c038bb7",
-     "bin_sha256": "9267733b045d9db235b7c5853a179aa6605be2d01e3d6bbbe37ee5b42a0e623f"
-    }
+     "json_sha256": "08d9df306df27652ed468389c69a425f12a07c1d254a50824c8fc3f167c184bd",
+     "bin_sha256": "a1a16f25ad891ef3a8aaa23a986c9200ee166e8a61e8383bdb1ca088bc3366e6"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -199017,7 +199039,7 @@
    "id": "gam",
    "name": "Garh Mukteshwar",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -199065,7 +199087,7 @@
    "run": {
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:09:40",
-    "shipped": "2026-11-03T16:21:48",
+    "shipped": "2026-12-19T08:13:01",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.8,
@@ -199085,9 +199107,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "8713ab193a73b3e75d85f0e860aad62a79b704b6a5399f07a49b6b8edaea5b7b",
-     "bin_sha256": "2c173784ad88bfabdab54ea2c18ce36cc5c929add9d6beaa93a6aa4d144be830"
-    }
+     "json_sha256": "d5baade372cb95122591dc2b5d31fdddbfcbbc322e80aa7c6f9d17670d5642e9",
+     "bin_sha256": "213596b1cee1482da9b60e3060a68868a909eae27ede2a4128da92f184dd8daf"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -199687,7 +199710,7 @@
    "id": "tdu",
    "name": "Tandur",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -199755,7 +199778,7 @@
    "run": {
     "run_batch": "20261219-041612",
     "built": "2026-12-19T04:29:24",
-    "shipped": "2026-11-03T16:21:52",
+    "shipped": "2026-12-19T08:13:02",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.5,
@@ -199779,9 +199802,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "2add63dcb008dfe57e044989838df9613ad711dc971c758bc74587ed7fe69beb",
-     "bin_sha256": "9b318193acffc6b5ceac6d988c13c67bc2e9b0de6306fabc80e25b52ae1b02cf"
-    }
+     "json_sha256": "d2499814d64d903e5ab8baaa83a73a747a108e0c497e003b2cfccb2684d93848",
+     "bin_sha256": "a8bdb6aa0b032418610b5f429b6359c2f49c3d8f69c10c446fe85c88cd1b9142"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -202870,7 +202894,7 @@
    "id": "skd",
    "name": "Sikandrabad",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -202912,7 +202936,7 @@
    "run": {
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:10:37",
-    "shipped": "2026-11-03T16:22:09",
+    "shipped": "2026-12-19T08:13:03",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.3,
@@ -202935,9 +202959,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "5d9ca4017bedc0f9ed18f4d4c2ee633e2893311a1ce2cbc74365a04e880e5f1c",
-     "bin_sha256": "4f8ea21d75eefc176960f6b437ef95bd545ff026ecb828962d6dba0aad766b80"
-    }
+     "json_sha256": "856cae8cd1ebad3ef7aa170b5131fa5d237b48c871b4d477471ad008a217c41e",
+     "bin_sha256": "775dc276b28974bef0016fa4c21b6babbd634b6ce645760921c4651e9ad5753c"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -203085,7 +203110,7 @@
    "id": "smt",
    "name": "Gajwel",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -203147,7 +203172,7 @@
    "run": {
     "run_batch": "20261219-041612",
     "built": "2026-12-19T04:29:28",
-    "shipped": "2026-11-03T16:22:11",
+    "shipped": "2026-12-19T08:13:04",
     "steps": {
      "build": 19.2,
      "stations": 1.6,
@@ -203170,9 +203195,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "8379f5ec2a4475b080117d860532256d623585e2f31a9d04e3fcddc141d27bd8",
-     "bin_sha256": "2ab12ffa4d5faf1922b4256d82b10b1e7caa5e2ff4e72db01f87dd8a897c2b0d"
-    }
+     "json_sha256": "2dad43e408da79a713d0ccda74ff4f75f488bdceb53588bebad7ae4e2ae71e5e",
+     "bin_sha256": "d63ef4fdebcaeb1ace56ed6ee222901ddc4599a023953d4447a9528a1219434f"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -204006,7 +204032,7 @@
    "id": "bku",
    "name": "Baikunthpur, Basantpur",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -204050,7 +204076,7 @@
    "run": {
     "run_batch": "20261219-024914",
     "built": "2026-12-19T03:39:39",
-    "shipped": "2026-11-03T16:22:15",
+    "shipped": "2026-12-19T08:13:05",
     "steps": {
      "build": 12.2,
      "stations": 1.1,
@@ -204072,9 +204098,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "4d8114516c89116d1f32e144b9bbaf305c840d4324251b8dddb9953bb4440ab8",
-     "bin_sha256": "ac3f6977bc4f021cc6e0d642ab81c3732cb68e9144b9a905e6f40568e8800da3"
-    }
+     "json_sha256": "9ee203954d565044ce3e3bdd30a834cc310826eff2ab071918e5f4015a09961c",
+     "bin_sha256": "f7e60ffbed2107a046f29282eaf842b559b82562687b33ec9fb2ad0d00695724"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
@@ -204145,7 +204172,7 @@
    "id": "zir",
    "name": "Ziradei",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IND"
@@ -204187,7 +204214,7 @@
    "run": {
     "run_batch": "20261219-041612",
     "built": "2026-12-19T04:31:19",
-    "shipped": "2026-11-03T16:22:16",
+    "shipped": "2026-12-19T08:13:05",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.5,
@@ -204210,9 +204237,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "d44d5540a9aff556722bb2530e65ecafdd1a4306f2995f040b0ce5be8174bb17",
-     "bin_sha256": "c3e49e3c89088862e50df6f049fc0b5830e4a7809eb508cebb66d4781d42ac86"
-    }
+     "json_sha256": "7868049383e4d891dc6b0239650c656b1804312852f39f12ada5f2fb21818cd1",
+     "bin_sha256": "f054a8afafd3598994da03af6d565f5a5e7b7402eb12ff38365318f8a409903d"
+    },
+    "claim": "20261219-051708"
    }
   },
   {
