@@ -738,7 +738,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Close in, a double's pair stroke opens its middle, so a crossover folded into it (T-7021) shows bare grey. Her 12-18: 'yes of course a lines color should be drawn along the crossover.' A crossover no train of the line uses stays grey. Landing 3 of notes/T-7082-plan.md, about 50 min, Neon.
   - Goal: Once a pair parts, a used crossover is drawn in its line's colour; zoomed out the double looks as now.
   - Other: notes/T-7082-plan.md
-- T-7090 [P1] {L:map-look} Lines sharing a ribbon don't jump sides at a station split
+- T-7090 [P1] {L:map-look} Ribbon lines don't jump sides at a station split
   - Context: Her I5 banners 12-19 (44 places on a world save, Leeds day-26 Line 11). Real, from unreleased T-7021: a split drawn with its host pair has one drawn point, and lineSlots (ribbonSlots.ts) compares it against the other stroke's two rail ends, so the ends never join and the slot jumps 4-8 px. Fix: join stroke ends where they are drawn. notes/T-7090-diagnosis.md. About 30 min.
   - Goal: Lines in a ribbon cross a station split without a sideways jump, and her Leeds and world saves show no I5 there.
   - Other: notes/T-7090-diagnosis.md
