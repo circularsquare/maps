@@ -1,127 +1,181 @@
-# T-6488 plan: a waypoint stays on the track it was put on (goal Track 6)
+# T-6488 plan: a waypoint is on one run, on the track clicked (goal Track 6)
 
-**Her call 12-18 (to orchestrator 19), replacing this plan's return copy; a replan follows:** "of course a waypoint should use
-the exact rtack you clicked. thats the entire point of a waypoint ... the waypoint is not supposed to affet the other direction.
-the waypoint goes at a specific spot in the exact order, and only affects one run. it shouuld work just like an exact stop,
-which also only goes on one run." So: no copy onto the other run (`hop_vias`' return copy goes), no partner hits, and R53's
-test `a_waypoint_on_double_track_stores_a_joined_return` changes its expected result by her word.
+Replanned 12-18 on her call, which replaces the return-copy plan (and its check, notes/T-6488-check.md): "of course a
+waypoint should use the exact rtack you clicked ... the waypoint is not supposed to affet the other direction. the
+waypoint goes at a specific spot in the exact order, and only affects one run. it shouuld work just like an exact stop,
+which also only goes on one run." Written against master 5bf670f98. Nothing here was run. One landing, Neon, 60-75 min.
+No goal is made less true (below).
 
-No goal is made less true (checked below). One landing, Neon, 40-50 min. Separate from T-6485 (a different stored fact; no
-shared function).
-
-## What master does today (read 12-18; T-7007, T-6574, T-7021 and T-6517 don't touch vias)
-- A waypoint is stored once: `Via { piece, key, s, hop, hop_idx, run }`. The fact is right; the fault is in reading it back.
-- **Row 4 (the track):** `Network::via_hits` counts a path entry on the waypoint's track **or on its partner**, whatever way
-  the entry runs. So a run going the waypoint's own way can pass it on the other track of the pair. That is T-6689's 0/2 that
-  became 3/1. On ordinary double track this is harmless, because only one track of the pair runs each way. On track that runs
-  both ways (passing loops, doubles set both ways) a train can skip the clicked track.
-- **Why the partner was let in:** `via_slot` tries run 0 first on a paired track. A waypoint clicked on the track running
-  against run 0 was stored as run 0 and passed on the partner. Old saves hold such waypoints.
-- **The return copy:** `hop_vias` copies a run-0 waypoint on a paired track onto run 1's reversed hop with the same key.
-  The return passes it on the partner only because `via_hits` lets it.
-- **Row 8 (the hop):** `vias_now` re-reads each waypoint's hop from the stored path after every edit; `hop_vias` falls back
-  to the nearest hop only when the hop's own stops are gone. That fallback is the automatic choice the precedence rule allows,
-  since the player's hop no longer exists. With hits narrowed (below), a waypoint can't be read onto a hop where a train ran
-  the other track the same way. **No separate change.**
+## What master does today
+- A waypoint is stored once: `Via { piece, key, s, hop, hop_idx, run }` in `LineData::vias`. Three readers stretch it:
+  - `Network::via_hits` counts a path entry on the waypoint's track **or its partner**, so a run can pass it on the
+    other track of the pair (T-6689's requested 0/2 that became 3/1).
+  - `Network::hop_vias` copies a run-0 waypoint with a partner onto run 1's mirror hop (the return copy), so one click
+    bends both runs.
+  - `via_slot` (wasm/vias.rs) tries run 0 first on a paired track and prices the return only if run 0 finds nothing. A
+    click on the track run 1 uses was stored as run 0 and passed by run 0 on the partner. Old saves hold such waypoints.
+- **Exact stops already work the way she wants.** A `RunStop` lives in one run's list (`LineData::runs[r]`), the router
+  gets it as that run's `CycleInput::exact[r]` only (`append_layers`, net/cycle.rs), and it names its own platform.
+  Waypoints already reach the router per run too (`CycleInput::vias[r]` from `cycle_vias`); only the copy and the
+  partner hit make them leak.
 
 ## Simplest model and invariant
-**Invariant: a waypoint is passed on its own track by a run going its way, and on the other track of its pair by a run going
-the other way.**
-- `via_hits`: an entry on the waypoint's own track hits. An entry on its partner hits only where the own track doesn't run
-  that entry's direction.
-- `hop_vias`: a copy it makes onto a hop running the other way from the waypoint's own names the partner's key. Those copies
-  are the reversed-stops flip and the return copy found as the reversed pair or by the mirror fallback. A copy found as the
-  waypoint's own pair keeps its key.
-- With both: one-way pairs pass exactly as today (old saves keep running). On both-ways pairs, the waypoint's run uses the
-  clicked track and the return uses the other one (the joined return, `partner_entry`'s meaning).
-- **Why nothing simpler works:**
-  - Own key only (the survey's fix) breaks every old waypoint clicked on the track running against run 0. Its line would
-    break at its next re-route.
-  - Direction-aware hits alone, with no partner key on the copy, put both runs on the clicked track of a both-ways pair. A
-    passing loop could then no longer pass trains.
-  - Dropping the return copy lets the return take another corridor. That breaks the premise of R53's test
-    `a_waypoint_on_double_track_stores_a_joined_return`.
-- **Precedence:** player act (the clicked track) over the cheapest automatic choice (any track of the pair).
-- **Track rules: 0 rows added, 0 removed, 1 rewritten.** R25 becomes, 26 words: "A run passes each waypoint in order on its own
-  track; the run going the other way passes it on the other track of its pair." Code column gains `hop_vias`. It states the
-  return behaviour the game already has, so it adds no rule. R52 is unchanged (an unpaired one-way waypoint still changes run).
+**Invariant: a waypoint belongs to its `run` alone, and only that run's path passing its own track (`key`), in its hop,
+counts as passing it.** The direction follows from the track: on one-way track only the run going that way can pass it.
+- `via_hits`: own key only.
+- `hop_vias`: returns only the waypoints of the run asked for. The opposite-run branch (the return copy) goes.
+- `via_has_partner` becomes `via_two_way`: the waypoint's own compiled track runs both ways. "Has a partner" only
+  mattered for the partner hit. Its readers keep their meaning in the new terms: `hop_vias` flips a reversed hop within
+  the run only on two-way track, and `set_via_runs` applies R52 to every one-way waypoint, a double's included (today
+  only unpaired ones; a paired one leaned on the partner hit).
+- `via_slot`: prices both runs' hops for every free click (`try_return` and `try_return3` become `!one_way_loop`; the
+  `has_partner` gate goes). On one-way track only the run going the track's way can hit it, so that run is stored. On
+  two-way track both can, and the quickest round trip wins, run 0 on ties (R53 as it reads). A waypoint row
+  (`add_line_via_at`) keeps its row's run.
+- **Old saves: a one-time fix on load.** `Network::vias_to_passing_run` (new, vias.rs): a waypoint its own run's stored
+  path doesn't pass on its own track, while the other run's stored path does, moves to that run, at the hop that path
+  passes it in. Called from `TrackWorld::reload_with` when `load`, before `keep_backs`, written with `set_line` like
+  the load repairs beside it.
+  - Why on load and not a read rule: which run passes a track is only known from the stored paths, and reading it on
+    every edit would move a set stop on a broken line (her 12-09: nothing automatic moves a set stop).
+  - Why no save level: on a save made on this build it finds nothing, since `via_slot` stores a waypoint only on a run
+    whose routed path passes it on its own key, and a stored path keeps that key.
+  - The loaded save runs its lines as before: the waypoint moves onto the run whose stored path already passes it, so
+    no path changes. One whose two runs both passed only partners (T-6689's shape) stays, and its line's next route puts
+    the run on the clicked track.
+- **Running side switch.** `TrackWorld::flip_right_hand` turns every one-way track round, so a waypoint's track then
+  carries the other run. It calls `vias_to_passing_run` after its rekey reload: the waypoint keeps its track and joins
+  the run that now uses it. Without this, a side switch would break every line with a waypoint on double track.
+- `vias_now`'s `resolve` closure is lifted into `Network::via_in_run` (where a run's stored path passes a waypoint), so
+  `vias_now` and `vias_to_passing_run` share one reading.
+- **Why nothing simpler works:** own key alone (no `via_slot` change, no load fix) breaks every old waypoint clicked on
+  the return's track at its line's next edit, and a click on the return's track would still try run 0 first and be
+  refused. Keeping the copy with direction-aware hits keeps one click on two runs, which she ruled out.
+- **Precedence:** player act (the clicked track, the clicked row's run) over the quickest automatic choice.
+- **Track rules: 0 rows added, 0 removed, 2 rewritten (R25, R53).** R52 keeps its words; its "one-way waypoint" now
+  covers a double's tracks too, the only reading once a waypoint has no partner.
+  - R25 old (12 words): "A train passes each waypoint in order, on the waypoint's own track."
+  - R25 new (21 words): "A waypoint is on one run; that run passes it in order on the waypoint's own track, like an exact stop."
+    Code column adds `via_hits`, `hop_vias`; Check column adds the two t6488 click tests below (4 named).
+  - R53 old (28): "A free click picks the quickest round trip (run 0 wins double-track ties), but a waypoint added from a waypoint row goes right after it in that hop."
+  - R53 new (27): "A free click picks the quickest round trip (run 0 wins ties), but a waypoint added from a waypoint row goes right after it in that hop."
+    On one-way double track there is no tie left: only one run can pass a track.
 
-## Changes
-1. **vias.rs `via_hits`:** the partner clause gets the direction condition. The own track's compiled way must lack the
-   entry's direction (the bit `path_dir` names), the way `via_has_partner` reads ways. Its doc comment says the rule, not
-   `partner_back`'s history.
-2. **vias.rs:** one helper gives a waypoint's partner key where the partner runs the other way. `via_has_partner` becomes
-   that helper answering yes or no.
-3. **vias.rs `hop_vias`:** the copies onto a reversed hop take the helper's key (both branches that make copies).
-4. **docs/track-rules.md R25** as above.
+## Changes (paths under trainworld/sim/src/track/)
+1. **vias.rs** `via_hits` (own key; doc comment states the rule), `via_has_partner` renamed `via_two_way` (own
+   track's way holds both bits), `hop_vias` (opposite-run branch and its doc lines go; reversed flip on `via_two_way`),
+   `set_via_runs` (`!via_two_way` for R52; the runs-once move onto run 0 for two-way ones), `vias_now` (calls
+   `via_in_run`), new `via_in_run`, new `vias_to_passing_run`. Module doc: no "or its partner".
+2. **wasm/vias.rs** `via_slot`: the two return gates and `has_partner` go; its doc says both runs are priced.
+3. **world/load.rs** `reload_with` (call on load), `flip_right_hand` (call after the rekey reload).
+4. **capacity/tests.rs** `a_flat_crossing_is_held_per_track_on_a_wide_piece`: the comment "Even an exact hop can match a
+   waypoint's partner track" goes (no longer true; its asserts are what the fix makes true).
+5. **docs/track-rules.md** R25, R53 as above. **docs/track-and-service.md** "Waypoints": drop "or that track's
+   partner", the flip onto the return's mirror hop, and "trying run 0 first ... move both ways together"; say a
+   waypoint is passed by its own run on its own track, both runs are priced for a free click, and old saves and a side
+   switch move a waypoint onto the run whose path passes its track.
 
 ## Readers, from a search (owner first)
-- `via_hits` (vias.rs:104): net/cycle.rs:449 (`past_vias`, the router), perdir.rs:585 (explicit return-run waypoints),
-  runs.rs:140 (`serve_walk`), vias.rs:127 (`path_hits_vias_in_hop`, used by `via_slot`), vias.rs:305 (`vias_now`).
-  All call it with a stored or copied target; none needs editing.
-- `hop_vias` (vias.rs:163): net/cycle.rs:1302 (`cycle_vias`) only. Its output feeds routing targets and is never stored, so
-  a copy's partner key never reaches the save.
-- `via_has_partner` (vias.rs:79): vias.rs:193, :214 (`hop_vias`), :265 (`set_via_runs`), wasm/vias.rs:247 (`via_slot`).
-- `partner_entry` (compile.rs:514) is read, not changed: it is what the return copy now names.
+- `via_hits` (vias.rs:104, owner vias.rs): net/cycle.rs:449 (`past_vias`, the router's layers), perdir.rs:585
+  (`partner_back`'s explicit run-1 waypoints), runs.rs:140 (`serve_walk`), vias.rs:127 (`path_hits_vias_in_hop`, used
+  by `via_slot`), vias.rs:305 (`vias_now`). All pass a stored target; none needs editing.
+- `hop_vias` (vias.rs:163, owner vias.rs) through `cycle_vias` (net/cycle.rs:1302): net/cycle.rs:127
+  (`CycleInput::of`), net/cycle.rs:1074, runs.rs:835 (`settle_auto`), wasm/platforms.rs:616. All want one run's
+  targets; they get fewer, none needs editing. Never stored.
+- `via_has_partner` (vias.rs:79): vias.rs:193 and :214 (`hop_vias`), :265 (`set_via_runs`), wasm/vias.rs:247
+  (`via_slot`), wasm/vias_tests.rs:288 and :585 (renamed call; asserts stay true: a one-way bypass is not two-way, a
+  two-way single track is).
+- `Via::run` (owner `LineData::vias`, written by `via_slot`, `set_via_runs`, now `vias_to_passing_run`): perdir.rs:568,
+  :578; save/blocks/mid.rs:850, :896 (`LRW1`), :1309, :1320, :1376 (`LRW2`); wasm/lines.rs:949;
+  wasm/platforms.rs:509, :512 (`split_via_hop`); wasm/vias.rs:137, :145, :152 (`line_vias` for the app). They read a
+  run that is now always the run passing it; no edit. The app reads `line_vias` rows as before: no app change.
+- Unchanged: `partner_entry` / `partner_back` (the joined return is still the return's automatic choice when it holds
+  no waypoint), world/remap.rs:358 and wasm/copy.rs:358 (carry piece and key, not run).
 
 ## Deletes
-- The unconditional partner clause in `via_hits`.
+- The partner clause in `via_hits`; the opposite-run branch of `hop_vias`; `has_partner` and the gates on it in
+  `via_slot`; `via_has_partner` (renamed); the stale comment in the capacity test; the doc text listed in change 5.
 - No rows; no switches or probes added.
 
 ## What the player will see
-On ordinary double track nothing changes. On track that runs both ways (passing loops, or a double set both ways), a line with
-a waypoint now runs on the clicked track going the waypoint's way, and on the other track of the pair coming back. Before,
-either track counted, so a train could skip the clicked one. In old saves such a line moves onto the clicked track the next
-time it is routed, or shows broken if it can't get there ("or the line says it can't", the task's goal).
+A waypoint is one direction's, like an exact stop. Click the track the trains coming back use and the waypoint is the
+return's: the outward trains keep their own way. Before, that click also pulled the outward trains through, on the
+other track of the pair. On single track or a passing loop, only the waypoint's direction is sent over it; the other
+direction takes its quickest way, where before both were sent through. In the Exact Stops panel the waypoint sits in
+its own direction's list. In an old save, a waypoint clicked on the return's track shows in the return's list from the
+first load, and the line runs as before. After switching the running side, a waypoint stays on its track and belongs
+to the direction that now uses it. Reversing a line's stops on double track moves a waypoint to the direction that
+passes it the right way, as on one-way single track.
 
 ## Not asked for
-None. The return using the other track of the pair is what the game already does on ordinary double track (the joined return).
-Making it exact on both-ways track is part of the fix: without it the return would also be forced onto the clicked track.
+None in the build. Idea for her: a small arrow on a waypoint's dot showing which direction it belongs to, since one
+click no longer bends both. Out of the build unless she says yes.
 
 ## Goals
-- **Track 6:** true for waypoints once this lands.
-- **Track 3, Track 4, Track 9:** untouched (no new refusal; a waypoint click is refused only where no route passes it, as now).
-- **Performance 1:** untouched (constant work per path entry).
+- **Track 6:** truer: a waypoint keeps the track picked through edits, a side switch included.
+- **Track 3, 4, 9 and Lines 2:** untouched. No new refusal of track or stations. A waypoint row's click on track
+  running against its run is refused where no route passes it, as today for one-way single track.
 
 ## Edit time and derived state
-- **Edit time ok.** `via_hits` looks up the own track's way only for an entry on the partner: constant time. `hop_vias` does
-  one partner lookup per copy. No scan, no cache skipped.
-- **Derived state: none.** Copies are made fresh for each route, as now.
+- A free click or hover (`via_path` runs `via_slot` dry) on paired track now prices the return's hops too, as a click
+  on unpaired one-way track already does, bounded by the best found so far (`ub`). No scan in a loop, no cache skipped.
+- Load and side switch: one `via_in_run` per waypoint on lines with waypoints, the same reads `vias_now` does after
+  an edit. Nothing per edit.
+- **Derived state: none.** `run` is stored; `cycle_vias` is made fresh per route, now without copies.
 
-## Tests (wasm/vias_tests.rs; fixture `test_util::scenes::double_line()`, as `a_waypoint_on_double_track_stores_a_joined_return`)
-Write the first one before the fix and show it failing on master.
-- **`t6488_both_ways_pair_runs_on_the_clicked_track`:** `double_line` with both tracks set both ways through the direction
-  edit, as a player does. Put the waypoint (free click, `add_line_via`) on the track run 0 does not use. Expect run 0 on that
-  track and run 1 on the other track in the waypoint's piece. On master run 0 stays where it was.
-- **`t6488_click_on_the_track_against_run_0`:** `double_line` as built (one way each). Put the waypoint on the track running
-  against run 0. Expect the line to run, and both runs' paths to equal the line's paths before the click. That pins today's
-  behaviour and old saves.
-- **Unchanged and must pass:** `a_waypoint_on_double_track_stores_a_joined_return`,
-  `t6040_one_way_waypoint_moves_on_reverse_or_refuses`, `t6040_route_cycle_blocks_wrong_way_via_loop`,
-  `t6022_unreachable_waypoint_breaks_line`, T-6689's four-track fixture with its key asserts.
-- **Stop rules:** a test whose expected keys or paths change is a stop: report it with expected and got, and your read.
-  A held-saves line that changes is a stop: name the save, the line and the waypoint.
+## Tests (wasm/vias_tests.rs; fixture `test_util::scenes::double_line()`)
+Write the first before the fix and show it failing on master.
+- **`t6488_a_click_on_the_return_track_is_the_returns`:** free click (`add_line_via`) on the track of `main` run 1's
+  stored path uses (key from `back_path`, `slot_of`). Expect `run` 1 with run 1's hop, run 0's path as before the click,
+  run 1 passing `main` on that key. Then reverse the stops (`set_stops`): expect it on run 0, the line running and run 0
+  on that key. On master it is stored as run 0.
+- **`t6488_both_ways_pair_runs_on_the_clicked_track`:** both tracks of `main` set both ways (`set_tracks_way`, as the
+  T-4034 fixture does). Click the track run 0 doesn't use: expect run 0 on it in `main`. On master run 0 stays.
+- **`t6488_an_old_return_track_waypoint_loads_on_the_return`:** conversion only. Click as in the first test, then
+  rewrite the stored waypoint as an old build stored it (run 0, hop reversed, mirror `hop_idx`), save, load. Expect the
+  loaded waypoint equal to the run-1 one and both paths as saved.
+- **R53's `a_waypoint_on_double_track_stores_a_joined_return`:** its five asserts stay (it clicks run 0's own track, so
+  run 0 and the joined return still hold). By her word it gains one: run 1 holds no target for it (`cycle_vias` of the
+  return's stops is empty). That is the copy going.
+- **Expected to need a setup change:** on master's default ways (right-hand, two tracks: slot 0 runs b to a,
+  `compile::default_way`) slot 0 of `detour_line`'s pieces is the track run 1 uses, and these tests click it for run 0:
+  `waypoint_row_insertion` (run 0 pass), `waypoint_row_keeps_plain_stop_order`,
+  `a_waypoint_moves_the_route_and_the_save_keeps_it` (also E5's test). Each clicks the slot running its run's way
+  (`slot_ways`); the slot number the last one reads back follows. That is setup, not a changed result.
+- **May move, check:** `t6910_via_path_is_the_click`; trackdraw_tests.rs `t4034_the_app_is_told_each_entrys_track`
+  (L0 and L1 returns on their two-way track); trackplat_tests.rs `t4035_station_on_home_piece_on_three_tracks` and
+  `t4035_anchor_on_three_tracks` (`past` on the two-way track); her_cases_tests.rs `her_r5_a_taken_waypoint_is_placed`;
+  `t6022_one_way_by_track_loop_with_forward_via_stays_running` (two-way click, run 0 by tie). Where a test meant one
+  waypoint to pin both runs, it adds a return-run waypoint on the same track (`add_line_via_at`, run 1), as a player
+  now would.
+- **Stop rules:** any other test whose expected result changes, or one above that a setup change doesn't fix: stop
+  and report expected, got and your read. A held-saves line that changes: stop, name the save, line and waypoint.
 
 ## Done command and budget
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (moves routes)
-- `node trainworld/checks/held-saves.mjs` (load repairs route lines with waypoints; expect no change, since her saves' waypoints
-  are on one-way pairs)
+- `node trainworld/checks/held-saves.mjs` (touches the load path; expect no change)
 - `node trainworld/checks/gates.mjs --change fix`
-- Budget: "Trip figures, sim". No WASM build, no app change.
+- Budget: "Trip figures, sim". No WASM build, no app change. One changelog item (lines, `--fix`): a waypoint is one
+  direction's; trains going the other way take their own quickest way.
 
 ## Production files
 ```
-trainworld/sim/src/track/vias.rs#via_hits#via_has_partner#hop_vias
+trainworld/sim/src/track/vias.rs#via_hits#via_has_partner#via_two_way#hop_vias#set_via_runs#vias_now#via_in_run#vias_to_passing_run
 trainworld/sim/src/track/wasm/vias.rs#via_slot
+trainworld/sim/src/track/world/load.rs#reload_with#flip_right_hand
 trainworld/sim/src/track/wasm/vias_tests.rs
+trainworld/sim/src/track/capacity/tests.rs#a_flat_crossing_is_held_per_track_on_a_wide_piece
+trainworld/sim/src/track/wasm/trackdraw_tests.rs#four_tracks
+trainworld/sim/src/track/wasm/trackplat_tests.rs#set_line
+trainworld/sim/src/track/her_cases_tests.rs#her_r5_a_taken_waypoint_is_placed
 trainworld/docs/track-rules.md
+trainworld/docs/track-and-service.md
 ```
-- wasm/vias.rs only if `via_has_partner`'s name changes; otherwise it stays read-only.
-- **Clashes:** vias.rs is `impl Network` but not net.rs. No save.rs. T-6485 edits two helper calls in wasm/vias_tests.rs:
-  text rebase only, either order. Runs beside T-6485, T-6516, T-7005 and the drawing tree.
+- The last three test files only if they move. **Clashes:** world/load.rs and vias.rs are shared with nothing running
+  per the launch list; T-6485 edits two helper calls in wasm/vias_tests.rs (text rebase, either order). No save.rs.
 
 ## Estimate
-T-6486 (a stored-pick reader fix, +26/-25) took 22 min Astra; T-6040's waypoint work took longer (+164/-71). This is about 20
-production lines, two tests and a held-saves run: **40-50 min, Neon.**
+T-6486 (a stored-pick reader fix, +26/-25) took 22 min Astra; T-6040's waypoint run fix was +164/-71. This is about
+60 production lines in three files, three tests and a few setup fixes, plus a held-saves run: **60-75 min, Neon.**
 
 VERDICT: simplest
