@@ -27,6 +27,9 @@ pub(super) fn four_tracks() -> (TrackApi, [u32; 2], [u32; 3]) {
         let stops = if k == 1 { [e, w] } else { [w, e] };
         assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, colours[k], format!("L{k}")), 0, "{}", a.issues());
         assert_eq!(a.add_line_via(l, xm, k as u32, 0.5), 0, "{}", a.issues());
+        if k < 2 {
+            assert_eq!(a.add_line_via_at(l, xm, k as u32, 0.5, 1, 0, -1, -1, None), 0, "{}", a.issues());
+        }
         l
     });
     // The return indices come from services, which the last waypoint edit can leave pending.

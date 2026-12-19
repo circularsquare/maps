@@ -67,6 +67,9 @@ impl TrackWorld {
         }
         // T-3954: a save from before kept returns (or a line that kept none) checks and fills partner returns here
         fill_ops |= self.net.keep_backs();
+        if load {
+            fill_ops |= self.net.vias_to_passing_run();
+        }
         // T-3954: a two-way rail line (open or both-ways ring) still with no passing stored return
         // after `keep_backs`'s partner lookup takes the writer's cycle (`on_track`).
         let cx = crate::track::complexes::ComplexesOnce::new();
@@ -767,13 +770,15 @@ impl TrackWorld {
         self.net.rates_from_save = false;
         self.net.pace_from_save = false;
         self.reload();
-        // T-4033: a double's tracks swap ways with the side, so each entry takes the track that runs its way now
+        // T-4033: a double's tracks swap ways with the side, so each entry and waypoint takes the track that runs its way now
         let mut rekeyed = false;
         for l in 0..self.net.line_count() as u32 {
             let Some(mut d) = self.net.line_data(l).filter(|_| self.net.line_ok(l)) else { continue };
             let path: Vec<PathEntry> = d.path.iter().map(|&p| self.net.rekeyed(p).unwrap_or(p)).collect();
-            if path != d.path {
+            let vias: Vec<crate::track::vias::Via> = d.vias.iter().map(|v| crate::track::vias::Via { key: self.net.rekeyed_via(v), ..*v }).collect();
+            if path != d.path || vias != d.vias {
                 d.path = path;
+                d.vias = vias;
                 d.back = None;
                 rekeyed |= self.net.set_line(l, Some(d)).is_ok();
             }

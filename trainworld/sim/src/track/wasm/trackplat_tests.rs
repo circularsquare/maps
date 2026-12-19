@@ -32,7 +32,12 @@ fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
 
 fn set_line(a: &mut TrackApi, stops: &[u32], piece: u32, slot: u32) -> (u32, u32) {
     let id = line(a, stops);
-    (id, a.add_line_via(id, piece, slot, 0.5))
+    let r = a.add_line_via(id, piece, slot, 0.5);
+    if r == 0 && slot == 0 {
+        let back_hop = (stops.len() - 2) as u32;
+        return (id, a.add_line_via_at(id, piece, slot, 0.5, 1, back_hop, -1, -1, None));
+    }
+    (id, r)
 }
 
 /// The platform resources at node `n` line `line` uses (its lines are blueprint until built: `build`), and per run
@@ -42,7 +47,12 @@ fn platforms_at(a: &TrackApi, n: u32, line: u32) -> (usize, Vec<bool>) {
     let res = (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Platform && cap.res[r].node == n && cap.users_of(r).iter().any(|u| u.line == line)).count();
     let net = &a.w.net;
     let pts = a.w.svc.lines[line as usize].runs.iter().filter_map(|run| {
-        let k = run.nodes.iter().position(|&x| x == n)?;
+        let k = run
+            .stop_idx
+            .iter()
+            .enumerate()
+            .find_map(|(j, &idx)| (!run.passes(j) && run.nodes[idx as usize] == n).then_some(idx as usize))
+            .or_else(|| run.nodes.iter().position(|&x| x == n))?;
         let x = run.segs[k - 1];
         Some(net.stop_point(n, net.d_arrive_side(x).unwrap_or(0), net.d_track(x.edge())).is_some())
     }).collect();
@@ -75,8 +85,9 @@ fn t4035_station_on_home_piece_on_three_tracks() {
     assert_eq!(n, 0, "{}", a.issues());
     assert!(a.w.svc.lines[past as usize].ok);
     assert_eq!(platforms_at(&a, m, past), (0, vec![false, false]), "the two-way track has no platform at M");
-    let (_, n) = set_line(&mut a, &[ns[0], m, ns[4]], ps[0], 0);
-    assert_ne!(n, 0, "a stop at M from the two-way track: neither run can stop");
+    let (via_stop, n) = set_line(&mut a, &[ns[0], m, ns[4]], ps[0], 0);
+    assert_eq!(n, 0, "{}", a.issues());
+    assert_eq!(platforms_at(&a, m, via_stop).1, vec![true, true], "a stop at M is made on a platform track, never the two-way one");
     let (stop, n) = set_line(&mut a, &[ns[0], m, ns[4]], ps[0], 2);
     assert_eq!(n, 0, "{}", a.issues());
     let ls = &a.w.svc.lines[stop as usize];
@@ -121,8 +132,10 @@ fn t4035_anchor_on_three_tracks() {
     assert_eq!(n, 0, "{}", a.issues());
     assert!(a.w.svc.lines[past as usize].runs[0].nodes.contains(&s), "it runs through the cut");
     assert_eq!(platforms_at(&a, s, past), (0, vec![false, false]), "and past: the two-way track has no platform");
-    let (_, n) = set_line(&mut a, &[ns[0], s, ns[4]], ps[0], 0);
-    assert_ne!(n, 0, "a stop at the anchor from the two-way track is refused");
+    let (via_stop, n) = set_line(&mut a, &[ns[0], s, ns[4]], ps[0], 0);
+    assert_eq!(n, 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(platforms_at(&a, s, via_stop).1, vec![true, true], "a stop at M is made on a platform track, never the two-way one");
     let (stop, n) = set_line(&mut a, &[ns[0], s, ns[4]], ps[0], 2);
     assert_eq!(n, 0, "{}", a.issues());
     let ls = &a.w.svc.lines[stop as usize];

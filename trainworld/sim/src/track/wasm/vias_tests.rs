@@ -59,6 +59,11 @@ fn detour_leg(t: &TrackApi, n: u32, middle: u32) -> u32 {
     }).unwrap()
 }
 
+fn detour_slot(t: &TrackApi, e: u32, run: u32) -> u32 {
+    let want = if run == 0 { crate::track::compile::WAY_AB } else { crate::track::compile::WAY_BA };
+    t.w.net.slot_ways(e).iter().position(|&w| w & want != 0).expect("slot running run's way") as u32
+}
+
 #[test]
 fn waypoint_row_insertion() {
     for exact in [false, true] {
@@ -74,7 +79,8 @@ fn waypoint_row_insertion() {
                 (b, edge_at(x2), x2, edge_at(x1), a)
             };
             let add = |t: &mut TrackApi, edge, slot| {
-                assert_eq!(t.add_line_via_at(l, edge, 0, 0.5, run, 0, from as i32, to as i32, slot), 0, "{}", t.issues());
+                let tr = detour_slot(t, edge, run);
+                assert_eq!(t.add_line_via_at(l, edge, tr, 0.5, run, 0, from as i32, to as i32, slot), 0, "{}", t.issues());
             };
             // A flipped list can put the next displayed waypoint before the first in running order.
             add(&mut t, last, None);
@@ -85,7 +91,7 @@ fn waypoint_row_insertion() {
             assert_eq!(t.undo(), 0);
             // The free search could fit middle between first and last, but that is not the requested slot.
             let before = t.w.net.line_vias(l).to_vec();
-            if t.add_line_via_at(l, middle, 0, 0.5, run, 0, -1, -1, Some(0)) == 0 {
+            if t.add_line_via_at(l, middle, detour_slot(&t, middle, run), 0.5, run, 0, -1, -1, Some(0)) == 0 {
                 assert_eq!(t.w.net.line_vias(l).iter().map(|v| v.piece).collect::<Vec<_>>(), [middle, first, last]);
                 assert_eq!(t.undo(), 0);
             }
@@ -110,7 +116,7 @@ fn waypoint_row_keeps_plain_stop_order() {
     let first = detour_leg(&t, x1, middle);
     let old = [a, x1, b];
     assert_eq!(order_table::with_order(false, || t.set_stops(l, &old)), 0, "{}", t.issues());
-    assert_eq!(t.add_line_via_at(l, first, 0, 0.5, 0, 0, a as i32, x1 as i32, None), 0);
+    assert_eq!(t.add_line_via_at(l, first, detour_slot(&t, first, 0), 0.5, 0, 0, a as i32, x1 as i32, None), 0);
     // The order from t6283_waypoint_stays_on_a_reordered_line doubles back from X2 to X1.
     let requested = [a, x2, x1, b];
     let result = t.add_exact_stop_after(l, 0, 0, x2, 2, 255, Some(1));
@@ -135,13 +141,14 @@ fn a_waypoint_moves_the_route_and_the_save_keeps_it() {
     let (mut a, l, [sa, x1, x2, sb], far) = detour_line();
     assert!(!on(&a, l, far), "the direct way first");
     assert!(!a.save().windows(4).any(|w| w == b"LRW1"), "no waypoint: no block");
-    assert_eq!(a.add_line_via(l, far, 0, 0.5), 0, "{}", a.issues());
+    let tr = detour_slot(&a, far, 0);
+    assert_eq!(a.add_line_via(l, far, tr, 0.5), 0, "{}", a.issues());
     assert!(on(&a, l, far), "round by the waypoint");
     assert_eq!(a.w.net.line_stops(l), &[sa, sb], "its stops as they were");
     assert!(a.w.svc.lines[l as usize].ok, "and it runs");
     let vias = a.line_vias(l);
     assert_eq!(vias.len(), 6);
-    assert_eq!((vias[0], vias[1], vias[3], vias[4], vias[5]), (far as f64, 0.0, 0.0, 0.0, 0.0));
+    assert_eq!((vias[0], vias[1], vias[3], vias[4], vias[5]), (far as f64, tr as f64, 0.0, 0.0, 0.0));
     assert!((vias[2] - 0.5).abs() < 1e-3, "{vias:?}");
     assert_eq!(a.w.net.line_vias(l)[0].hop, (sa, sb));
     assert_eq!(a.removal_lines(&[far], &[]), vec![l as f64, 0.0, 0.0, 1.0], "removal asks about losing the waypoint");
@@ -281,7 +288,7 @@ fn one_way_bypass_routes_matching_direction_only_and_never_loops() {
 
     // 1. Make detour 1-way WEST (`B -> A`, dir = 2 on each edge `ja->x1`, `x1->x2`, `x2->jb`).
     assert_eq!(a.set_edges_oneway(&detour_edges, &[2, 2, 2]), 0, "{}", a.issues());
-    assert!(!a.w.net.via_has_partner(&crate::track::vias::Via { piece: far, key: 0, s: 0.0, hop: (sb, sa), hop_idx: 0, run: 1 }));
+    assert!(!a.w.net.via_two_way(&crate::track::vias::Via { piece: far, key: 0, s: 0.0, hop: (sb, sa), hop_idx: 0, run: 1 }));
 
     // Trying to pin the westbound 1-way bypass onto forward (`run = 0`) must refuse rather than loop.
     assert_ne!(a.add_line_via_at(l, far, 0, 0.5, 0, 0, -1, -1, None), 0, "wrong-way 1-way bypass refused on run 0");
@@ -371,6 +378,8 @@ fn a_waypoint_on_double_track_stores_a_joined_return() {
     assert_eq!(a.w.net.line_vias(l).len(), 1);
     assert_eq!(a.w.net.line_vias(l)[0].run, 0);
     assert!(!a.line_broken(l), "L not broken");
+    let (back_stops, _) = a.w.net.back_run(l).expect("return run");
+    assert!(a.w.net.cycle_vias(&back_stops, a.w.net.line_vias(l), 1).is_empty(), "run 1 holds no copy of run 0 waypoint");
 }
 
 /// T-6022 Guard C: an unreachable waypoint stays in `line_vias` and leaves the line broken instead of vanishing;
@@ -578,7 +587,7 @@ fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
     assert!(!t.line_one_way(l));
     assert_eq!(t.add_line_via(l, pass, 0, 0.5), 0, "{}", t.issues());
     assert_eq!(t.w.net.line_vias(l)[0].run, 0);
-    assert!(t.w.net.via_has_partner(&t.w.net.line_vias(l)[0]), "two-way single track is its own partner");
+    assert!(t.w.net.via_two_way(&t.w.net.line_vias(l)[0]), "two-way single track runs both ways");
 
     // Both-ways loop: making the north arc 1-way CW (`c -> a`) breaks it with NoLapBack.
     assert_eq!(t.set_edges_oneway(&[arc], &[1]), 0, "{}", t.issues());
@@ -681,4 +690,188 @@ fn t6040_route_cycle_blocks_wrong_way_via_loop() {
     assert_eq!(a.set_edges_oneway(&detour_edges, &[2, 2, 2]), 0, "{}", a.issues());
     assert!(a.line_broken(l), "wrong-way one-way waypoint breaks line instead of looping");
     assert_eq!(a.w.net.line_vias(l).len(), 1, "live waypoint stays in line_vias");
+}
+
+/// T-6488: a free click on the return track binds to run 1 without moving run 0; reversing stops moves it to run 0.
+#[test]
+fn t6488_a_click_on_the_return_track_is_the_returns() {
+    use crate::track::net::path_key;
+    let crate::track::wasm::test_util::scenes::DoubleLine { mut a, west, mid, east, line: l, main, .. } =
+        crate::track::wasm::test_util::scenes::double_line();
+    let fwd_before = a.w.net.line_path(l).to_vec();
+    let back_key = a
+        .w
+        .net
+        .back_path(l)
+        .expect("premise: back_path")
+        .iter()
+        .copied()
+        .find(|&p| path_edge(p) == main)
+        .map(path_key)
+        .expect("premise: run 1 uses main");
+    let slot = a.w.net.edge_recs[main as usize].slot_of(back_key).expect("premise: slot on main") as u32;
+    assert_eq!(a.add_line_via(l, main, slot, 0.25), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_vias(l).len(), 1);
+    let v = a.w.net.line_vias(l)[0];
+    assert_eq!(v.run, 1, "click on return track binds to run 1");
+    assert_eq!(v.hop, (mid, west), "hop is run 1's hop on main at 0.25");
+    assert_eq!(a.w.net.line_path(l), fwd_before.as_slice(), "run 0 path unchanged");
+    assert!(
+        a.w.net.back_path(l).unwrap().iter().any(|&p| path_edge(p) == main && path_key(p) == back_key),
+        "run 1 passes main on clicked key"
+    );
+
+    assert_eq!(a.set_stops(l, &[east, mid, west]), 0, "{}", a.issues());
+    assert!(!a.line_broken(l), "line runs after reverse");
+    assert_eq!(a.w.net.line_vias(l).len(), 1);
+    assert_eq!(a.w.net.line_vias(l)[0].run, 0, "reversed stops move waypoint to run 0");
+    assert!(
+        a.w.net.line_path(l).iter().any(|&p| path_edge(p) == main && path_key(p) == back_key),
+        "run 0 passes main on clicked key"
+    );
+}
+
+/// T-6488: on a pair of both-ways tracks, free-clicking the track run 1 uses binds to run 1 and leaves both runs' paths unchanged.
+#[test]
+fn t6488_both_ways_pair_runs_on_the_clicked_track() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::net::path_key;
+    let crate::track::wasm::test_util::scenes::DoubleLine { mut a, line: l, main, .. } =
+        crate::track::wasm::test_util::scenes::double_line();
+    let both = WAY_AB | WAY_BA;
+    assert_eq!(a.set_tracks_way(&[main, main], &[0, 1], &[both, both]), 0, "{}", a.issues());
+    let fwd_before = a.w.net.line_path(l).to_vec();
+    let back_before = a.w.net.back_path(l).expect("premise: back_path").to_vec();
+    let back_key = back_before
+        .iter()
+        .copied()
+        .find(|&p| path_edge(p) == main)
+        .map(path_key)
+        .expect("premise: run 1 uses main");
+    let slot = a.w.net.edge_recs[main as usize].slot_of(back_key).expect("premise: slot on main") as u32;
+    assert_eq!(a.add_line_via(l, main, slot, 0.25), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_vias(l).len(), 1);
+    assert_eq!(a.w.net.line_vias(l)[0].run, 1, "free click on run 1's track binds to run 1");
+    assert_eq!(a.w.net.line_path(l), fwd_before.as_slice(), "run 0 path unchanged");
+    assert_eq!(a.w.net.back_path(l).unwrap(), back_before.as_slice(), "run 1 path unchanged");
+}
+
+/// T-6488: an old save storing a return-track waypoint as run 0 loads onto run 1 with both paths unchanged, and a
+/// one-way loop's old partner-track waypoint loads onto the partner key run 0 passes.
+#[test]
+fn t6488_an_old_return_track_waypoint_loads_on_the_return() {
+    use crate::track::net::path_key;
+    let crate::track::wasm::test_util::scenes::DoubleLine { mut a, line: l, main, .. } =
+        crate::track::wasm::test_util::scenes::double_line();
+    let back_key = a
+        .w
+        .net
+        .back_path(l)
+        .expect("premise: back_path")
+        .iter()
+        .copied()
+        .find(|&p| path_edge(p) == main)
+        .map(path_key)
+        .expect("premise: run 1 uses main");
+    let slot = a.w.net.edge_recs[main as usize].slot_of(back_key).expect("premise: slot on main") as u32;
+    assert_eq!(a.add_line_via(l, main, slot, 0.25), 0, "{}", a.issues());
+    a.settle_owed();
+    let expected_via = a.w.net.line_vias(l)[0];
+    let fwd_saved = a.w.net.line_path(l).to_vec();
+    let back_saved = a.w.net.back_path(l).unwrap().to_vec();
+
+    // Rewrite as an old build stored it: run 0, hop reversed, mirror hop_idx.
+    let n_hops = a.w.net.line_stops(l).len() - 1;
+    let mut old_via = expected_via;
+    old_via.run = 0;
+    old_via.hop = (expected_via.hop.1, expected_via.hop.0);
+    old_via.hop_idx = (n_hops - 1 - expected_via.hop_idx as usize) as u32;
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.vias = vec![old_via];
+    a.w.net.set_line(l, Some(d)).unwrap();
+
+    let bytes = a.save();
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    assert!(b.load(&bytes));
+    assert_eq!(b.w.net.line_vias(l), &[expected_via], "loaded waypoint moved onto run 1");
+    assert_eq!(b.w.net.line_path(l), fwd_saved.as_slice(), "forward path unchanged");
+    assert_eq!(b.w.net.back_path(l).unwrap(), back_saved.as_slice(), "return path unchanged");
+
+    // One-way loop on double track: old waypoint stored on the partner key moves to the key run 0 passes.
+    let crate::track::wasm::test_util::scenes::DoubleRing { mut a, st_a, st_b, st_c, st_d } =
+        crate::track::wasm::test_util::scenes::double_ring();
+    let rl = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(rl, &[st_a, st_b, st_c, st_d, st_a], 6, 4, 2, 30.0, 180.0, 0, 0, "R".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(rl, true), 0, "{}", a.issues());
+    let (pe, used_key, other_key) = a
+        .w
+        .net
+        .line_path(rl)
+        .iter()
+        .copied()
+        .find_map(|p| {
+            let e = path_edge(p);
+            let k = path_key(p);
+            let pk = a
+                .w
+                .net
+                .piece_tracks(e)
+                .find(|&t| a.w.net.track(t).key == k)
+                .and_then(|t| a.w.net.track(t).partner)
+                .map(|q| a.w.net.track(q).key)
+                .filter(|&pk| pk != k)?;
+            Some((e, k, pk))
+        })
+        .expect("premise: one-way loop uses a paired track");
+    let slot = a.w.net.edge_recs[pe as usize].slot_of(used_key).expect("premise: slot on ring") as u32;
+    assert_eq!(a.add_line_via(rl, pe, slot, 0.5), 0, "{}", a.issues());
+    a.settle_owed();
+    let expected_loop_via = a.w.net.line_vias(rl)[0];
+    let loop_path = a.w.net.line_path(rl).to_vec();
+    let mut ld = a.w.net.line_data(rl).unwrap();
+    ld.vias = vec![crate::track::vias::Via { key: other_key, ..expected_loop_via }];
+    a.w.net.set_line(rl, Some(ld)).unwrap();
+    let loop_bytes = a.save();
+    let mut lb = TrackApi::new(-73.985, 40.758, true);
+    assert!(lb.load(&loop_bytes));
+    assert!(!lb.line_broken(rl), "one-way loop runs after load");
+    assert_eq!(lb.w.net.line_vias(rl), &[expected_loop_via], "one-way loop waypoint took partner key run 0 passes");
+    assert_eq!(lb.w.net.line_path(rl), loop_path.as_slice(), "one-way loop path unchanged");
+}
+
+/// T-6488: a running-side switch keeps each waypoint on its own run, rekeyed to the track that run now uses.
+#[test]
+fn t6488_a_side_switch_keeps_each_waypoint_on_its_run() {
+    use crate::track::net::path_key;
+    let crate::track::wasm::test_util::scenes::DoubleLine { mut a, line: l, main, .. } =
+        crate::track::wasm::test_util::scenes::double_line();
+    let key_on = |path: &[crate::track::net::PathEntry]| {
+        path.iter().copied().find(|&p| path_edge(p) == main).map(path_key).expect("path uses main")
+    };
+    let fwd_before = key_on(a.w.net.line_path(l));
+    let back_before = key_on(&a.w.net.back_path(l).expect("premise: back_path"));
+    assert_ne!(fwd_before, back_before);
+    let fwd_slot = a.w.net.edge_recs[main as usize].slot_of(fwd_before).unwrap() as u32;
+    let back_slot = a.w.net.edge_recs[main as usize].slot_of(back_before).unwrap() as u32;
+    assert_eq!(a.add_line_via(l, main, fwd_slot, 0.25), 0, "{}", a.issues());
+    assert_eq!(a.add_line_via(l, main, back_slot, 0.75), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_vias(l).len(), 2);
+
+    a.flip_right_hand();
+    assert!(
+        !a.line_broken(l),
+        "line stays running after side switch: {:?} vias={:?}",
+        a.w.net.check_line(l),
+        a.w.net.line_vias(l)
+    );
+    let fwd_after = key_on(a.w.net.line_path(l));
+    let back_after = key_on(&a.w.net.back_path(l).expect("back_path after side switch"));
+    assert_ne!(fwd_after, fwd_before);
+    assert_ne!(back_after, back_before);
+    let vias = a.w.net.line_vias(l);
+    assert_eq!(vias.len(), 2);
+    let v0 = vias.iter().find(|v| v.run == 0).expect("run 0 waypoint kept on run 0");
+    let v1 = vias.iter().find(|v| v.run == 1).expect("run 1 waypoint kept on run 1");
+    assert_eq!(v0.key, fwd_after, "run 0 waypoint rekeyed to run 0's new track");
+    assert_eq!(v1.key, back_after, "run 1 waypoint rekeyed to run 1's new track");
 }

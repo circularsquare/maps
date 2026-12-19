@@ -1012,7 +1012,6 @@ fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
             assert_eq!(api.add_line_via_at(l, wide, slot.into(), 0.5, run, 0, -1, -1, None), 0, "{}", api.issue_text());
         }
         api.settle_owed();
-        // Even an exact hop can match a waypoint's partner track.
         let key = |path: &[PathEntry]| path.iter().copied().find(|&p| path_edge(p) == wide).map(path_key);
         let net = &api.w.net;
         assert_eq!([key(net.line_path(l)), key(&net.back_path(l).unwrap())], [Some(east), Some(west)]);

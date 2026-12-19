@@ -225,11 +225,10 @@ enum ViaSlot {
 }
 
 /// `d`'s waypoints with `v` put in, and which pass priced it: Pass 1 routes every hop candidate on existing track
-/// (`route_via_cand`), ranking by `Cycle::cost_s` (forward wins ties; `keeps_back` first) and verifying `v` is hit in
-/// its exact hop. Where Pass 1 finds nothing, Pass 3 prices every hop with `propose_cycle` (`without_plats`),
-/// checking the input's resolved `vias` (a lane-change proposal repeats a piece/part so `path_hits_vias_in_hop` would
-/// misread it) and ranking by `cost_s`. For a paired track with no explicit `after`, tries run 0 first so symmetric
-/// corridors move both directions together. None where no cycle passes it.
+/// (`route_via_cand`), pricing both runs and ranking by `Cycle::cost_s` (forward wins ties; `keeps_back` first) and
+/// verifying `v` is hit in its exact hop. Where Pass 1 finds nothing, Pass 3 prices every hop on both runs with
+/// `propose_cycle` (`without_plats`), checking the input's resolved `vias` (a lane-change proposal repeats a piece/part
+/// so `path_hits_vias_in_hop` would misread it) and ranking by `cost_s`. None where no cycle passes it.
 fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32, Option<(u32, u32)>)>, prefer: Option<(u8, u32)>, insert: Option<u32>) -> Option<ViaSlot> {
     let positions = |n: usize| (0..=n).filter(move |&j| insert.is_none_or(|slot| n > 0 && slot as usize == j));
     let target = net.via_target(v.hop_via());
@@ -244,7 +243,6 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
     } else {
         cur_back.as_ref().map_or_else(|| d.stops.iter().rev().copied().collect(), |b| b.0.clone())
     };
-    let has_partner = net.via_has_partner(&v);
     let rr = d.run_rules(net);
     let fwd_cands = run_hop_cands(0, &d.stops, fwd_visits.as_deref().unwrap_or(&d.stops), after, prefer);
     let mut ret_cands: Option<Vec<(u8, u32, (u32, u32))>> = None;
@@ -300,12 +298,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
             }
         };
         try_on_track(&fwd_cands, &mut best);
-        let try_return = !one_way_loop
-            && (after.is_some_and(|a| a.0 == 1)
-                || !has_partner
-                || prefer.is_some_and(|p| p.0 == 1)
-                || best.as_ref().map_or(true, |b| had_back && !b.0));
-        if try_return {
+        if !one_way_loop {
             let rc = ret_cands.get_or_insert_with(&build_ret);
             try_on_track(rc, &mut best);
         }
@@ -376,12 +369,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
         }
     };
     try_propose(&fwd_cands, &mut best3);
-    let try_return3 = !one_way_loop
-        && (after.is_some_and(|a| a.0 == 1)
-            || !has_partner
-            || prefer.is_some_and(|p| p.0 == 1)
-            || best3.as_ref().map_or(true, |b| had_back && !b.0));
-    if try_return3 {
+    if !one_way_loop {
         let rc = ret_cands.get_or_insert_with(&build_ret);
         try_propose(rc, &mut best3);
     }
