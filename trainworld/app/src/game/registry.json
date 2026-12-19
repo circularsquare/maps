@@ -45706,6 +45706,42 @@
       {
         "name": "Devarakonda",
         "regionName": "Devarakonda region"
+      },
+      {
+        "name": "Faisalabad",
+        "regionName": "Faisalabad region"
+      },
+      {
+        "name": "TAXILA",
+        "regionName": "TAXILA region"
+      },
+      {
+        "name": "MIRWAH",
+        "regionName": "MIRWAH region"
+      },
+      {
+        "name": "Faisalabad",
+        "regionName": "Faisalabad region"
+      },
+      {
+        "name": "TAXILA",
+        "regionName": "TAXILA region"
+      },
+      {
+        "name": "MIRWAH",
+        "regionName": "MIRWAH region"
+      },
+      {
+        "name": "Islamabad",
+        "regionName": "Islamabad region"
+      },
+      {
+        "name": "SAFDARABAD",
+        "regionName": "SAFDARABAD region"
+      },
+      {
+        "name": "MURREE",
+        "regionName": "MURREE region"
       }
     ],
     "rule": {
@@ -112805,7 +112841,7 @@
       ],
       "place": 8026,
       "country": "PK",
-      "localTrips": 52818745.0,
+      "localTrips": 52402352.0,
       "realm": "pakistan"
     },
     {
@@ -112830,57 +112866,7 @@
       ],
       "place": 8027,
       "country": "PK",
-      "localTrips": 18140542.0,
-      "realm": "pakistan"
-    },
-    {
-      "id": "fai",
-      "name": "Faisalabad",
-      "origin": {
-        "lon": 73.1169,
-        "lat": 31.3932
-      },
-      "center": [
-        73.1169,
-        31.3932
-      ],
-      "zoom": 11.2,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        72.753,
-        31.133,
-        73.683,
-        31.712
-      ],
-      "place": 8028,
-      "country": "PK",
-      "localTrips": 15854667.0,
-      "realm": "pakistan"
-    },
-    {
-      "id": "isl",
-      "name": "Islamabad",
-      "origin": {
-        "lon": 73.0394,
-        "lat": 33.6283
-      },
-      "center": [
-        73.0394,
-        33.6283
-      ],
-      "zoom": 11.2,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        72.609,
-        33.139,
-        73.397,
-        33.822
-      ],
-      "place": 8029,
-      "country": "PK",
-      "localTrips": 13687790.0,
+      "localTrips": 17127034.0,
       "realm": "pakistan"
     },
     {
@@ -112905,7 +112891,7 @@
       ],
       "place": 8030,
       "country": "PK",
-      "localTrips": 10233135.0,
+      "localTrips": 9885276.0,
       "realm": "pakistan"
     },
     {
@@ -112930,7 +112916,7 @@
       ],
       "place": 8031,
       "country": "PK",
-      "localTrips": 9904358.0,
+      "localTrips": 9734469.0,
       "realm": "pakistan"
     },
     {
@@ -112955,7 +112941,7 @@
       ],
       "place": 8032,
       "country": "PK",
-      "localTrips": 8559067.0,
+      "localTrips": 8234437.0,
       "realm": "pakistan"
     },
     {
@@ -112980,7 +112966,7 @@
       ],
       "place": 8046,
       "country": "PK",
-      "localTrips": 43097681.0,
+      "localTrips": 42393341.0,
       "realm": "pakistan"
     },
     {
@@ -113006,7 +112992,7 @@
       ],
       "place": 8047,
       "country": "PK",
-      "localTrips": 4694862.0,
+      "localTrips": 4344376.0,
       "realm": "pakistan"
     },
     {
@@ -113032,7 +113018,7 @@
       ],
       "place": 8048,
       "country": "PK",
-      "localTrips": 4234522.0,
+      "localTrips": 4036183.0,
       "realm": "pakistan"
     },
     {
@@ -113058,7 +113044,7 @@
       ],
       "place": 8049,
       "country": "PK",
-      "localTrips": 3473816.0,
+      "localTrips": 3194975.0,
       "realm": "pakistan"
     },
     {
@@ -113084,7 +113070,7 @@
       ],
       "place": 8050,
       "country": "PK",
-      "localTrips": 4070672.0,
+      "localTrips": 3796836.0,
       "realm": "pakistan"
     },
     {
@@ -113110,7 +113096,7 @@
       ],
       "place": 8051,
       "country": "PK",
-      "localTrips": 4156738.0,
+      "localTrips": 3867828.0,
       "realm": "pakistan"
     },
     {
@@ -113136,7 +113122,7 @@
       ],
       "place": 8052,
       "country": "PK",
-      "localTrips": 3677300.0,
+      "localTrips": 3379337.0,
       "realm": "pakistan"
     },
     {
@@ -113162,7 +113148,7 @@
       ],
       "place": 8053,
       "country": "PK",
-      "localTrips": 3228885.0,
+      "localTrips": 3043032.0,
       "realm": "pakistan"
     },
     {
@@ -113188,7 +113174,7 @@
       ],
       "place": 8054,
       "country": "PK",
-      "localTrips": 3462300.0,
+      "localTrips": 3165430.0,
       "realm": "pakistan"
     },
     {
@@ -113214,7 +113200,7 @@
       ],
       "place": 8055,
       "country": "PK",
-      "localTrips": 3446447.0,
+      "localTrips": 3250973.0,
       "realm": "pakistan"
     },
     {
@@ -113240,7 +113226,7 @@
       ],
       "place": 8056,
       "country": "PK",
-      "localTrips": 3284087.0,
+      "localTrips": 2997978.0,
       "realm": "pakistan"
     },
     {
@@ -113266,7 +113252,7 @@
       ],
       "place": 8057,
       "country": "PK",
-      "localTrips": 3145402.0,
+      "localTrips": 2909120.0,
       "realm": "pakistan"
     },
     {
@@ -113292,7 +113278,7 @@
       ],
       "place": 8058,
       "country": "PK",
-      "localTrips": 3099336.0,
+      "localTrips": 2829859.0,
       "realm": "pakistan"
     },
     {
@@ -113318,7 +113304,7 @@
       ],
       "place": 8059,
       "country": "PK",
-      "localTrips": 3155224.0,
+      "localTrips": 2987012.0,
       "realm": "pakistan"
     },
     {
@@ -113344,7 +113330,7 @@
       ],
       "place": 8060,
       "country": "PK",
-      "localTrips": 2848968.0,
+      "localTrips": 2625330.0,
       "realm": "pakistan"
     },
     {
@@ -113370,7 +113356,7 @@
       ],
       "place": 8061,
       "country": "PK",
-      "localTrips": 2629989.0,
+      "localTrips": 2373573.0,
       "realm": "pakistan"
     },
     {
@@ -113396,7 +113382,7 @@
       ],
       "place": 8062,
       "country": "PK",
-      "localTrips": 2403583.0,
+      "localTrips": 2223649.0,
       "realm": "pakistan"
     },
     {
@@ -113422,7 +113408,7 @@
       ],
       "place": 8064,
       "country": "PK",
-      "localTrips": 2992400.0,
+      "localTrips": 2759430.0,
       "realm": "pakistan"
     },
     {
@@ -113448,7 +113434,7 @@
       ],
       "place": 8066,
       "country": "PK",
-      "localTrips": 2660351.0,
+      "localTrips": 2520330.0,
       "realm": "pakistan"
     },
     {
@@ -113474,7 +113460,7 @@
       ],
       "place": 8067,
       "country": "PK",
-      "localTrips": 3044055.0,
+      "localTrips": 2789517.0,
       "realm": "pakistan"
     },
     {
@@ -113500,7 +113486,7 @@
       ],
       "place": 8069,
       "country": "PK",
-      "localTrips": 2687107.0,
+      "localTrips": 2483942.0,
       "realm": "pakistan"
     },
     {
@@ -113526,7 +113512,7 @@
       ],
       "place": 8070,
       "country": "PK",
-      "localTrips": 2655071.0,
+      "localTrips": 2436167.0,
       "realm": "pakistan"
     },
     {
@@ -113552,7 +113538,7 @@
       ],
       "place": 8071,
       "country": "PK",
-      "localTrips": 2705652.0,
+      "localTrips": 2481592.0,
       "realm": "pakistan"
     },
     {
@@ -113578,33 +113564,7 @@
       ],
       "place": 8086,
       "country": "PK",
-      "localTrips": 3930622.0,
-      "realm": "pakistan"
-    },
-    {
-      "id": "txl",
-      "name": "TAXILA",
-      "kind": "zone",
-      "origin": {
-        "lon": 72.7325,
-        "lat": 33.767
-      },
-      "center": [
-        72.7325,
-        33.767
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        72.365,
-        33.301,
-        72.94,
-        33.97
-      ],
-      "place": 8087,
-      "country": "PK",
-      "localTrips": 2822726.0,
+      "localTrips": 3645280.0,
       "realm": "pakistan"
     },
     {
@@ -113630,7 +113590,7 @@
       ],
       "place": 8088,
       "country": "PK",
-      "localTrips": 2500296.0,
+      "localTrips": 2284534.0,
       "realm": "pakistan"
     },
     {
@@ -113656,7 +113616,7 @@
       ],
       "place": 8089,
       "country": "PK",
-      "localTrips": 2442814.0,
+      "localTrips": 2290494.0,
       "realm": "pakistan"
     },
     {
@@ -113682,7 +113642,7 @@
       ],
       "place": 8090,
       "country": "PK",
-      "localTrips": 2738134.0,
+      "localTrips": 2518426.0,
       "realm": "pakistan"
     },
     {
@@ -113708,7 +113668,7 @@
       ],
       "place": 8091,
       "country": "PK",
-      "localTrips": 2647761.0,
+      "localTrips": 2453322.0,
       "realm": "pakistan"
     },
     {
@@ -113734,7 +113694,7 @@
       ],
       "place": 8092,
       "country": "PK",
-      "localTrips": 2732882.0,
+      "localTrips": 2532961.0,
       "realm": "pakistan"
     },
     {
@@ -113760,7 +113720,7 @@
       ],
       "place": 8093,
       "country": "PK",
-      "localTrips": 2684155.0,
+      "localTrips": 2423547.0,
       "realm": "pakistan"
     },
     {
@@ -113786,7 +113746,7 @@
       ],
       "place": 8094,
       "country": "PK",
-      "localTrips": 2487951.0,
+      "localTrips": 2261835.0,
       "realm": "pakistan"
     },
     {
@@ -113812,7 +113772,7 @@
       ],
       "place": 8095,
       "country": "PK",
-      "localTrips": 2898589.0,
+      "localTrips": 2775089.0,
       "realm": "pakistan"
     },
     {
@@ -113838,7 +113798,7 @@
       ],
       "place": 8096,
       "country": "PK",
-      "localTrips": 2571688.0,
+      "localTrips": 2384842.0,
       "realm": "pakistan"
     },
     {
@@ -113864,7 +113824,7 @@
       ],
       "place": 8097,
       "country": "PK",
-      "localTrips": 2407056.0,
+      "localTrips": 2184835.0,
       "realm": "pakistan"
     },
     {
@@ -113890,7 +113850,7 @@
       ],
       "place": 8098,
       "country": "PK",
-      "localTrips": 2590997.0,
+      "localTrips": 2381683.0,
       "realm": "pakistan"
     },
     {
@@ -113916,7 +113876,7 @@
       ],
       "place": 8099,
       "country": "PK",
-      "localTrips": 2401111.0,
+      "localTrips": 2204571.0,
       "realm": "pakistan"
     },
     {
@@ -113942,7 +113902,7 @@
       ],
       "place": 8100,
       "country": "PK",
-      "localTrips": 2330914.0,
+      "localTrips": 2112744.0,
       "realm": "pakistan"
     },
     {
@@ -113968,7 +113928,7 @@
       ],
       "place": 8101,
       "country": "PK",
-      "localTrips": 1993211.0,
+      "localTrips": 1877107.0,
       "realm": "pakistan"
     },
     {
@@ -113994,7 +113954,7 @@
       ],
       "place": 8102,
       "country": "PK",
-      "localTrips": 2174744.0,
+      "localTrips": 2045475.0,
       "realm": "pakistan"
     },
     {
@@ -114020,7 +113980,7 @@
       ],
       "place": 8104,
       "country": "PK",
-      "localTrips": 1783876.0,
+      "localTrips": 1616968.0,
       "realm": "pakistan"
     },
     {
@@ -114046,7 +114006,7 @@
       ],
       "place": 8105,
       "country": "PK",
-      "localTrips": 2286818.0,
+      "localTrips": 2127693.0,
       "realm": "pakistan"
     },
     {
@@ -114072,7 +114032,7 @@
       ],
       "place": 8106,
       "country": "PK",
-      "localTrips": 2288172.0,
+      "localTrips": 2088889.0,
       "realm": "pakistan"
     },
     {
@@ -114098,7 +114058,7 @@
       ],
       "place": 8107,
       "country": "PK",
-      "localTrips": 2252659.0,
+      "localTrips": 2108980.0,
       "realm": "pakistan"
     },
     {
@@ -114124,7 +114084,7 @@
       ],
       "place": 8108,
       "country": "PK",
-      "localTrips": 2383667.0,
+      "localTrips": 2189796.0,
       "realm": "pakistan"
     },
     {
@@ -114150,7 +114110,7 @@
       ],
       "place": 8109,
       "country": "PK",
-      "localTrips": 2183210.0,
+      "localTrips": 2016987.0,
       "realm": "pakistan"
     },
     {
@@ -114176,7 +114136,7 @@
       ],
       "place": 8110,
       "country": "PK",
-      "localTrips": 2332907.0,
+      "localTrips": 2144307.0,
       "realm": "pakistan"
     },
     {
@@ -114202,7 +114162,7 @@
       ],
       "place": 8111,
       "country": "PK",
-      "localTrips": 2108187.0,
+      "localTrips": 1916677.0,
       "realm": "pakistan"
     },
     {
@@ -114228,7 +114188,7 @@
       ],
       "place": 8112,
       "country": "PK",
-      "localTrips": 2478288.0,
+      "localTrips": 2193588.0,
       "realm": "pakistan"
     },
     {
@@ -114254,7 +114214,7 @@
       ],
       "place": 8113,
       "country": "PK",
-      "localTrips": 2010971.0,
+      "localTrips": 1858285.0,
       "realm": "pakistan"
     },
     {
@@ -114280,7 +114240,7 @@
       ],
       "place": 8114,
       "country": "PK",
-      "localTrips": 2309735.0,
+      "localTrips": 2215739.0,
       "realm": "pakistan"
     },
     {
@@ -114306,7 +114266,7 @@
       ],
       "place": 8115,
       "country": "PK",
-      "localTrips": 2096884.0,
+      "localTrips": 1899163.0,
       "realm": "pakistan"
     },
     {
@@ -114332,7 +114292,7 @@
       ],
       "place": 8116,
       "country": "PK",
-      "localTrips": 2146288.0,
+      "localTrips": 1978090.0,
       "realm": "pakistan"
     },
     {
@@ -114358,7 +114318,7 @@
       ],
       "place": 8117,
       "country": "PK",
-      "localTrips": 3279315.0,
+      "localTrips": 2977297.0,
       "realm": "pakistan"
     },
     {
@@ -114384,7 +114344,7 @@
       ],
       "place": 8118,
       "country": "PK",
-      "localTrips": 1874311.0,
+      "localTrips": 1736156.0,
       "realm": "pakistan"
     },
     {
@@ -114410,7 +114370,7 @@
       ],
       "place": 8119,
       "country": "PK",
-      "localTrips": 1941928.0,
+      "localTrips": 1790911.0,
       "realm": "pakistan"
     },
     {
@@ -114436,7 +114396,7 @@
       ],
       "place": 8121,
       "country": "PK",
-      "localTrips": 1777767.0,
+      "localTrips": 1642040.0,
       "realm": "pakistan"
     },
     {
@@ -114462,33 +114422,7 @@
       ],
       "place": 8122,
       "country": "PK",
-      "localTrips": 2014706.0,
-      "realm": "pakistan"
-    },
-    {
-      "id": "mcf",
-      "name": "MURREE",
-      "kind": "zone",
-      "origin": {
-        "lon": 73.3885,
-        "lat": 33.9059
-      },
-      "center": [
-        73.3885,
-        33.9059
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        73.123,
-        33.268,
-        73.662,
-        34.035
-      ],
-      "place": 8159,
-      "country": "PK",
-      "localTrips": 2089102.0,
+      "localTrips": 1840867.0,
       "realm": "pakistan"
     },
     {
@@ -114514,7 +114448,7 @@
       ],
       "place": 8160,
       "country": "PK",
-      "localTrips": 2223845.0,
+      "localTrips": 2028100.0,
       "realm": "pakistan"
     },
     {
@@ -114540,33 +114474,7 @@
       ],
       "place": 8162,
       "country": "PK",
-      "localTrips": 1964580.0,
-      "realm": "pakistan"
-    },
-    {
-      "id": "mwh",
-      "name": "MIRWAH",
-      "kind": "zone",
-      "origin": {
-        "lon": 68.4243,
-        "lat": 27.0993
-      },
-      "center": [
-        68.4243,
-        27.0993
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        68.355,
-        26.12,
-        70.206,
-        27.512
-      ],
-      "place": 8163,
-      "country": "PK",
-      "localTrips": 1812840.0,
+      "localTrips": 1768653.0,
       "realm": "pakistan"
     },
     {
@@ -114592,7 +114500,7 @@
       ],
       "place": 8165,
       "country": "PK",
-      "localTrips": 2120183.0,
+      "localTrips": 1976454.0,
       "realm": "pakistan"
     },
     {
@@ -114618,7 +114526,7 @@
       ],
       "place": 8166,
       "country": "PK",
-      "localTrips": 1592871.0,
+      "localTrips": 1442926.0,
       "realm": "pakistan"
     },
     {
@@ -114644,7 +114552,7 @@
       ],
       "place": 8167,
       "country": "PK",
-      "localTrips": 1556653.0,
+      "localTrips": 1415991.0,
       "realm": "pakistan"
     },
     {
@@ -114670,7 +114578,7 @@
       ],
       "place": 8168,
       "country": "PK",
-      "localTrips": 1856473.0,
+      "localTrips": 1705480.0,
       "realm": "pakistan"
     },
     {
@@ -114696,7 +114604,7 @@
       ],
       "place": 8169,
       "country": "PK",
-      "localTrips": 2026670.0,
+      "localTrips": 1926154.0,
       "realm": "pakistan"
     },
     {
@@ -114722,7 +114630,7 @@
       ],
       "place": 8170,
       "country": "PK",
-      "localTrips": 1791596.0,
+      "localTrips": 1670529.0,
       "realm": "pakistan"
     },
     {
@@ -114748,7 +114656,7 @@
       ],
       "place": 8171,
       "country": "PK",
-      "localTrips": 2174586.0,
+      "localTrips": 1990457.0,
       "realm": "pakistan"
     },
     {
@@ -114774,7 +114682,7 @@
       ],
       "place": 8172,
       "country": "PK",
-      "localTrips": 1896919.0,
+      "localTrips": 1776970.0,
       "realm": "pakistan"
     },
     {
@@ -114800,7 +114708,7 @@
       ],
       "place": 8173,
       "country": "PK",
-      "localTrips": 2442914.0,
+      "localTrips": 2253263.0,
       "realm": "pakistan"
     },
     {
@@ -114826,7 +114734,7 @@
       ],
       "place": 8174,
       "country": "PK",
-      "localTrips": 1840036.0,
+      "localTrips": 1679117.0,
       "realm": "pakistan"
     },
     {
@@ -114852,7 +114760,7 @@
       ],
       "place": 8175,
       "country": "PK",
-      "localTrips": 1901117.0,
+      "localTrips": 1770036.0,
       "realm": "pakistan"
     },
     {
@@ -114878,7 +114786,7 @@
       ],
       "place": 8178,
       "country": "PK",
-      "localTrips": 1829591.0,
+      "localTrips": 1674756.0,
       "realm": "pakistan"
     },
     {
@@ -114904,7 +114812,7 @@
       ],
       "place": 8179,
       "country": "PK",
-      "localTrips": 1797667.0,
+      "localTrips": 1656108.0,
       "realm": "pakistan"
     },
     {
@@ -114930,7 +114838,7 @@
       ],
       "place": 8180,
       "country": "PK",
-      "localTrips": 1828863.0,
+      "localTrips": 1657535.0,
       "realm": "pakistan"
     },
     {
@@ -114956,7 +114864,7 @@
       ],
       "place": 8181,
       "country": "PK",
-      "localTrips": 1724811.0,
+      "localTrips": 1553151.0,
       "realm": "pakistan"
     },
     {
@@ -114982,7 +114890,7 @@
       ],
       "place": 8182,
       "country": "PK",
-      "localTrips": 1906086.0,
+      "localTrips": 1710269.0,
       "realm": "pakistan"
     },
     {
@@ -115008,7 +114916,7 @@
       ],
       "place": 8183,
       "country": "PK",
-      "localTrips": 1806808.0,
+      "localTrips": 1721544.0,
       "realm": "pakistan"
     },
     {
@@ -115034,7 +114942,7 @@
       ],
       "place": 8184,
       "country": "PK",
-      "localTrips": 1896854.0,
+      "localTrips": 1737561.0,
       "realm": "pakistan"
     },
     {
@@ -115060,7 +114968,7 @@
       ],
       "place": 8185,
       "country": "PK",
-      "localTrips": 1708745.0,
+      "localTrips": 1590421.0,
       "realm": "pakistan"
     },
     {
@@ -115086,7 +114994,7 @@
       ],
       "place": 8186,
       "country": "PK",
-      "localTrips": 1745796.0,
+      "localTrips": 1606811.0,
       "realm": "pakistan"
     },
     {
@@ -115112,7 +115020,7 @@
       ],
       "place": 8188,
       "country": "PK",
-      "localTrips": 1563057.0,
+      "localTrips": 1403267.0,
       "realm": "pakistan"
     },
     {
@@ -115138,7 +115046,7 @@
       ],
       "place": 8189,
       "country": "PK",
-      "localTrips": 1671186.0,
+      "localTrips": 1529491.0,
       "realm": "pakistan"
     },
     {
@@ -115164,7 +115072,7 @@
       ],
       "place": 8191,
       "country": "PK",
-      "localTrips": 1933109.0,
+      "localTrips": 1812137.0,
       "realm": "pakistan"
     },
     {
@@ -115190,7 +115098,7 @@
       ],
       "place": 8192,
       "country": "PK",
-      "localTrips": 1759822.0,
+      "localTrips": 1584442.0,
       "realm": "pakistan"
     },
     {
@@ -115216,7 +115124,7 @@
       ],
       "place": 8193,
       "country": "PK",
-      "localTrips": 1671853.0,
+      "localTrips": 1569462.0,
       "realm": "pakistan"
     },
     {
@@ -115242,7 +115150,7 @@
       ],
       "place": 8194,
       "country": "PK",
-      "localTrips": 1667197.0,
+      "localTrips": 1523256.0,
       "realm": "pakistan"
     },
     {
@@ -115268,7 +115176,7 @@
       ],
       "place": 8195,
       "country": "PK",
-      "localTrips": 1665504.0,
+      "localTrips": 1508690.0,
       "realm": "pakistan"
     },
     {
@@ -115294,7 +115202,7 @@
       ],
       "place": 8196,
       "country": "PK",
-      "localTrips": 1442762.0,
+      "localTrips": 1317515.0,
       "realm": "pakistan"
     },
     {
@@ -115320,7 +115228,7 @@
       ],
       "place": 8197,
       "country": "PK",
-      "localTrips": 1642801.0,
+      "localTrips": 1499265.0,
       "realm": "pakistan"
     },
     {
@@ -115346,7 +115254,7 @@
       ],
       "place": 8198,
       "country": "PK",
-      "localTrips": 1620572.0,
+      "localTrips": 1490750.0,
       "realm": "pakistan"
     },
     {
@@ -115372,7 +115280,7 @@
       ],
       "place": 8199,
       "country": "PK",
-      "localTrips": 1591751.0,
+      "localTrips": 1497399.0,
       "realm": "pakistan"
     },
     {
@@ -115398,7 +115306,7 @@
       ],
       "place": 8223,
       "country": "PK",
-      "localTrips": 3872541.0,
+      "localTrips": 3575012.0,
       "realm": "pakistan"
     },
     {
@@ -115424,7 +115332,7 @@
       ],
       "place": 8224,
       "country": "PK",
-      "localTrips": 1678644.0,
+      "localTrips": 1525020.0,
       "realm": "pakistan"
     },
     {
@@ -115450,7 +115358,7 @@
       ],
       "place": 8225,
       "country": "PK",
-      "localTrips": 1723980.0,
+      "localTrips": 1556705.0,
       "realm": "pakistan"
     },
     {
@@ -115476,7 +115384,7 @@
       ],
       "place": 8226,
       "country": "PK",
-      "localTrips": 1594108.0,
+      "localTrips": 1444021.0,
       "realm": "pakistan"
     },
     {
@@ -115502,7 +115410,7 @@
       ],
       "place": 8227,
       "country": "PK",
-      "localTrips": 1579258.0,
+      "localTrips": 1461176.0,
       "realm": "pakistan"
     },
     {
@@ -115528,7 +115436,7 @@
       ],
       "place": 8228,
       "country": "PK",
-      "localTrips": 1583878.0,
+      "localTrips": 1439434.0,
       "realm": "pakistan"
     },
     {
@@ -115554,7 +115462,7 @@
       ],
       "place": 8230,
       "country": "PK",
-      "localTrips": 1518697.0,
+      "localTrips": 1398478.0,
       "realm": "pakistan"
     },
     {
@@ -115580,7 +115488,7 @@
       ],
       "place": 8231,
       "country": "PK",
-      "localTrips": 1385446.0,
+      "localTrips": 1242161.0,
       "realm": "pakistan"
     },
     {
@@ -115606,7 +115514,7 @@
       ],
       "place": 8232,
       "country": "PK",
-      "localTrips": 1678110.0,
+      "localTrips": 1504607.0,
       "realm": "pakistan"
     },
     {
@@ -115632,7 +115540,7 @@
       ],
       "place": 8233,
       "country": "PK",
-      "localTrips": 1264855.0,
+      "localTrips": 1129462.0,
       "realm": "pakistan"
     },
     {
@@ -115658,7 +115566,7 @@
       ],
       "place": 8235,
       "country": "PK",
-      "localTrips": 1582895.0,
+      "localTrips": 1393847.0,
       "realm": "pakistan"
     },
     {
@@ -115684,7 +115592,7 @@
       ],
       "place": 8236,
       "country": "PK",
-      "localTrips": 1487114.0,
+      "localTrips": 1356616.0,
       "realm": "pakistan"
     },
     {
@@ -115710,7 +115618,7 @@
       ],
       "place": 8238,
       "country": "PK",
-      "localTrips": 1331251.0,
+      "localTrips": 1217138.0,
       "realm": "pakistan"
     },
     {
@@ -115736,7 +115644,7 @@
       ],
       "place": 8240,
       "country": "PK",
-      "localTrips": 1319269.0,
+      "localTrips": 1170254.0,
       "realm": "pakistan"
     },
     {
@@ -115762,7 +115670,7 @@
       ],
       "place": 8241,
       "country": "PK",
-      "localTrips": 1339887.0,
+      "localTrips": 1248149.0,
       "realm": "pakistan"
     },
     {
@@ -115788,7 +115696,7 @@
       ],
       "place": 8242,
       "country": "PK",
-      "localTrips": 1518331.0,
+      "localTrips": 1410348.0,
       "realm": "pakistan"
     },
     {
@@ -115814,7 +115722,7 @@
       ],
       "place": 8243,
       "country": "PK",
-      "localTrips": 1366840.0,
+      "localTrips": 1249213.0,
       "realm": "pakistan"
     },
     {
@@ -115840,33 +115748,7 @@
       ],
       "place": 8244,
       "country": "PK",
-      "localTrips": 1348618.0,
-      "realm": "pakistan"
-    },
-    {
-      "id": "sdy",
-      "name": "SAFDARABAD",
-      "kind": "zone",
-      "origin": {
-        "lon": 73.383,
-        "lat": 31.717
-      },
-      "center": [
-        73.57716,
-        31.73132
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        73.263,
-        31.585,
-        73.806,
-        31.923
-      ],
-      "place": 8245,
-      "country": "PK",
-      "localTrips": 1126628.0,
+      "localTrips": 1213479.0,
       "realm": "pakistan"
     },
     {
@@ -115892,7 +115774,7 @@
       ],
       "place": 8246,
       "country": "PK",
-      "localTrips": 1224989.0,
+      "localTrips": 1126807.0,
       "realm": "pakistan"
     },
     {
@@ -115918,7 +115800,7 @@
       ],
       "place": 8247,
       "country": "PK",
-      "localTrips": 1345970.0,
+      "localTrips": 1235264.0,
       "realm": "pakistan"
     },
     {
@@ -115944,7 +115826,7 @@
       ],
       "place": 8248,
       "country": "PK",
-      "localTrips": 1286445.0,
+      "localTrips": 1108582.0,
       "realm": "pakistan"
     },
     {
@@ -115970,7 +115852,7 @@
       ],
       "place": 8249,
       "country": "PK",
-      "localTrips": 1209272.0,
+      "localTrips": 1096704.0,
       "realm": "pakistan"
     },
     {
@@ -115996,7 +115878,7 @@
       ],
       "place": 8250,
       "country": "PK",
-      "localTrips": 1262692.0,
+      "localTrips": 1209579.0,
       "realm": "pakistan"
     },
     {
@@ -116022,7 +115904,7 @@
       ],
       "place": 8252,
       "country": "PK",
-      "localTrips": 1299419.0,
+      "localTrips": 1192356.0,
       "realm": "pakistan"
     },
     {
@@ -116048,7 +115930,7 @@
       ],
       "place": 8253,
       "country": "PK",
-      "localTrips": 1297057.0,
+      "localTrips": 1191942.0,
       "realm": "pakistan"
     },
     {
@@ -116074,7 +115956,7 @@
       ],
       "place": 8254,
       "country": "PK",
-      "localTrips": 1239148.0,
+      "localTrips": 1110294.0,
       "realm": "pakistan"
     },
     {
@@ -116100,7 +115982,7 @@
       ],
       "place": 8255,
       "country": "PK",
-      "localTrips": 1225906.0,
+      "localTrips": 1143415.0,
       "realm": "pakistan"
     },
     {
@@ -116126,7 +116008,7 @@
       ],
       "place": 8256,
       "country": "PK",
-      "localTrips": 1072232.0,
+      "localTrips": 994867.0,
       "realm": "pakistan"
     },
     {
@@ -116152,7 +116034,7 @@
       ],
       "place": 8257,
       "country": "PK",
-      "localTrips": 1188929.0,
+      "localTrips": 1058516.0,
       "realm": "pakistan"
     },
     {
@@ -116178,7 +116060,7 @@
       ],
       "place": 8258,
       "country": "PK",
-      "localTrips": 1224810.0,
+      "localTrips": 1112467.0,
       "realm": "pakistan"
     },
     {
@@ -116204,7 +116086,7 @@
       ],
       "place": 8259,
       "country": "PK",
-      "localTrips": 1093327.0,
+      "localTrips": 966080.0,
       "realm": "pakistan"
     },
     {
@@ -116230,7 +116112,7 @@
       ],
       "place": 8260,
       "country": "PK",
-      "localTrips": 1303433.0,
+      "localTrips": 1168968.0,
       "realm": "pakistan"
     },
     {
@@ -116256,7 +116138,7 @@
       ],
       "place": 8261,
       "country": "PK",
-      "localTrips": 1152995.0,
+      "localTrips": 1040364.0,
       "realm": "pakistan"
     },
     {
@@ -116282,7 +116164,7 @@
       ],
       "place": 8262,
       "country": "PK",
-      "localTrips": 1125268.0,
+      "localTrips": 1036455.0,
       "realm": "pakistan"
     },
     {
@@ -116308,7 +116190,7 @@
       ],
       "place": 8263,
       "country": "PK",
-      "localTrips": 935532.0,
+      "localTrips": 806126.0,
       "realm": "pakistan"
     },
     {
@@ -116334,7 +116216,7 @@
       ],
       "place": 8264,
       "country": "PK",
-      "localTrips": 1063500.0,
+      "localTrips": 955892.0,
       "realm": "pakistan"
     },
     {
@@ -116360,7 +116242,7 @@
       ],
       "place": 8265,
       "country": "PK",
-      "localTrips": 1229906.0,
+      "localTrips": 1130526.0,
       "realm": "pakistan"
     },
     {
@@ -116386,7 +116268,7 @@
       ],
       "place": 8267,
       "country": "PK",
-      "localTrips": 1140950.0,
+      "localTrips": 1023776.0,
       "realm": "pakistan"
     },
     {
@@ -116412,7 +116294,7 @@
       ],
       "place": 8268,
       "country": "PK",
-      "localTrips": 993029.0,
+      "localTrips": 898845.0,
       "realm": "pakistan"
     },
     {
@@ -116438,7 +116320,7 @@
       ],
       "place": 8269,
       "country": "PK",
-      "localTrips": 975330.0,
+      "localTrips": 920119.0,
       "realm": "pakistan"
     },
     {
@@ -116464,7 +116346,7 @@
       ],
       "place": 8271,
       "country": "PK",
-      "localTrips": 1175781.0,
+      "localTrips": 1097450.0,
       "realm": "pakistan"
     },
     {
@@ -116490,7 +116372,7 @@
       ],
       "place": 8272,
       "country": "PK",
-      "localTrips": 1221165.0,
+      "localTrips": 1096513.0,
       "realm": "pakistan"
     },
     {
@@ -116516,7 +116398,7 @@
       ],
       "place": 8273,
       "country": "PK",
-      "localTrips": 938879.0,
+      "localTrips": 847973.0,
       "realm": "pakistan"
     },
     {
@@ -116542,7 +116424,7 @@
       ],
       "place": 8295,
       "country": "PK",
-      "localTrips": 1631641.0,
+      "localTrips": 1491452.0,
       "realm": "pakistan"
     },
     {
@@ -116568,7 +116450,7 @@
       ],
       "place": 8296,
       "country": "PK",
-      "localTrips": 1261598.0,
+      "localTrips": 1151519.0,
       "realm": "pakistan"
     },
     {
@@ -116594,7 +116476,7 @@
       ],
       "place": 8297,
       "country": "PK",
-      "localTrips": 1082179.0,
+      "localTrips": 988666.0,
       "realm": "pakistan"
     },
     {
@@ -116620,7 +116502,7 @@
       ],
       "place": 8298,
       "country": "PK",
-      "localTrips": 1009876.0,
+      "localTrips": 931632.0,
       "realm": "pakistan"
     },
     {
@@ -116646,7 +116528,7 @@
       ],
       "place": 8299,
       "country": "PK",
-      "localTrips": 907408.0,
+      "localTrips": 815819.0,
       "realm": "pakistan"
     },
     {
@@ -116672,7 +116554,7 @@
       ],
       "place": 8301,
       "country": "PK",
-      "localTrips": 1124726.0,
+      "localTrips": 1038895.0,
       "realm": "pakistan"
     },
     {
@@ -116698,7 +116580,7 @@
       ],
       "place": 8303,
       "country": "PK",
-      "localTrips": 999128.0,
+      "localTrips": 908055.0,
       "realm": "pakistan"
     },
     {
@@ -116724,7 +116606,7 @@
       ],
       "place": 8305,
       "country": "PK",
-      "localTrips": 798318.0,
+      "localTrips": 725176.0,
       "realm": "pakistan"
     },
     {
@@ -116750,7 +116632,7 @@
       ],
       "place": 8306,
       "country": "PK",
-      "localTrips": 1058527.0,
+      "localTrips": 982646.0,
       "realm": "pakistan"
     },
     {
@@ -116776,7 +116658,7 @@
       ],
       "place": 8307,
       "country": "PK",
-      "localTrips": 822141.0,
+      "localTrips": 751286.0,
       "realm": "pakistan"
     },
     {
@@ -116802,7 +116684,7 @@
       ],
       "place": 8308,
       "country": "PK",
-      "localTrips": 649513.0,
+      "localTrips": 589377.0,
       "realm": "pakistan"
     },
     {
@@ -116828,7 +116710,7 @@
       ],
       "place": 8309,
       "country": "PK",
-      "localTrips": 1086915.0,
+      "localTrips": 1001792.0,
       "realm": "pakistan"
     },
     {
@@ -116854,7 +116736,7 @@
       ],
       "place": 8310,
       "country": "PK",
-      "localTrips": 915588.0,
+      "localTrips": 829921.0,
       "realm": "pakistan"
     },
     {
@@ -116880,7 +116762,7 @@
       ],
       "place": 8311,
       "country": "PK",
-      "localTrips": 722362.0,
+      "localTrips": 643868.0,
       "realm": "pakistan"
     },
     {
@@ -116906,7 +116788,7 @@
       ],
       "place": 8312,
       "country": "PK",
-      "localTrips": 808173.0,
+      "localTrips": 757236.0,
       "realm": "pakistan"
     },
     {
@@ -116932,7 +116814,7 @@
       ],
       "place": 8316,
       "country": "PK",
-      "localTrips": 787632.0,
+      "localTrips": 728828.0,
       "realm": "pakistan"
     },
     {
@@ -116958,7 +116840,7 @@
       ],
       "place": 8317,
       "country": "PK",
-      "localTrips": 762773.0,
+      "localTrips": 679239.0,
       "realm": "pakistan"
     },
     {
@@ -116984,7 +116866,7 @@
       ],
       "place": 8319,
       "country": "PK",
-      "localTrips": 361851.0,
+      "localTrips": 323244.0,
       "realm": "pakistan"
     },
     {
@@ -117010,7 +116892,7 @@
       ],
       "place": 8321,
       "country": "PK",
-      "localTrips": 534488.0,
+      "localTrips": 498598.0,
       "realm": "pakistan"
     },
     {
@@ -117036,7 +116918,7 @@
       ],
       "place": 8322,
       "country": "PK",
-      "localTrips": 352967.0,
+      "localTrips": 328106.0,
       "realm": "pakistan"
     },
     {
@@ -117061,7 +116943,7 @@
       ],
       "place": 8364,
       "country": "PK",
-      "localTrips": 8509059.0,
+      "localTrips": 8357067.0,
       "realm": "pakistan"
     },
     {
@@ -117086,7 +116968,7 @@
       ],
       "place": 8365,
       "country": "PK",
-      "localTrips": 4309068.0,
+      "localTrips": 4154796.0,
       "realm": "pakistan"
     },
     {
@@ -117111,7 +116993,7 @@
       ],
       "place": 8366,
       "country": "PK",
-      "localTrips": 5413921.0,
+      "localTrips": 5167779.0,
       "realm": "pakistan"
     },
     {
@@ -117137,7 +117019,7 @@
       ],
       "place": 8367,
       "country": "PK",
-      "localTrips": 7056637.0,
+      "localTrips": 6787056.0,
       "realm": "pakistan"
     },
     {
@@ -117163,7 +117045,7 @@
       ],
       "place": 8368,
       "country": "PK",
-      "localTrips": 3181996.0,
+      "localTrips": 3074842.0,
       "realm": "pakistan"
     },
     {
@@ -117189,7 +117071,7 @@
       ],
       "place": 8369,
       "country": "PK",
-      "localTrips": 4569907.0,
+      "localTrips": 4145945.0,
       "realm": "pakistan"
     },
     {
@@ -117215,7 +117097,7 @@
       ],
       "place": 8370,
       "country": "PK",
-      "localTrips": 2732844.0,
+      "localTrips": 2510376.0,
       "realm": "pakistan"
     },
     {
@@ -117241,7 +117123,7 @@
       ],
       "place": 8371,
       "country": "PK",
-      "localTrips": 2422709.0,
+      "localTrips": 2201857.0,
       "realm": "pakistan"
     },
     {
@@ -117267,7 +117149,7 @@
       ],
       "place": 8372,
       "country": "PK",
-      "localTrips": 4066396.0,
+      "localTrips": 3716238.0,
       "realm": "pakistan"
     },
     {
@@ -117293,7 +117175,7 @@
       ],
       "place": 8373,
       "country": "PK",
-      "localTrips": 1954238.0,
+      "localTrips": 1794631.0,
       "realm": "pakistan"
     },
     {
@@ -117319,7 +117201,7 @@
       ],
       "place": 8374,
       "country": "PK",
-      "localTrips": 2074688.0,
+      "localTrips": 1910690.0,
       "realm": "pakistan"
     },
     {
@@ -117345,7 +117227,7 @@
       ],
       "place": 8375,
       "country": "PK",
-      "localTrips": 1788163.0,
+      "localTrips": 1610339.0,
       "realm": "pakistan"
     },
     {
@@ -117371,7 +117253,7 @@
       ],
       "place": 8376,
       "country": "PK",
-      "localTrips": 1838880.0,
+      "localTrips": 1705554.0,
       "realm": "pakistan"
     },
     {
@@ -117397,7 +117279,7 @@
       ],
       "place": 8377,
       "country": "PK",
-      "localTrips": 2044054.0,
+      "localTrips": 1849178.0,
       "realm": "pakistan"
     },
     {
@@ -117423,7 +117305,7 @@
       ],
       "place": 8378,
       "country": "PK",
-      "localTrips": 1780447.0,
+      "localTrips": 1657485.0,
       "realm": "pakistan"
     },
     {
@@ -117449,7 +117331,7 @@
       ],
       "place": 8379,
       "country": "PK",
-      "localTrips": 1487630.0,
+      "localTrips": 1363195.0,
       "realm": "pakistan"
     },
     {
@@ -117475,7 +117357,7 @@
       ],
       "place": 8380,
       "country": "PK",
-      "localTrips": 1131872.0,
+      "localTrips": 1028408.0,
       "realm": "pakistan"
     },
     {
@@ -117501,7 +117383,7 @@
       ],
       "place": 8381,
       "country": "PK",
-      "localTrips": 3120665.0,
+      "localTrips": 2816677.0,
       "realm": "pakistan"
     },
     {
@@ -117527,7 +117409,7 @@
       ],
       "place": 8382,
       "country": "PK",
-      "localTrips": 2872180.0,
+      "localTrips": 2661994.0,
       "realm": "pakistan"
     },
     {
@@ -117553,7 +117435,7 @@
       ],
       "place": 8383,
       "country": "PK",
-      "localTrips": 1260820.0,
+      "localTrips": 1148115.0,
       "realm": "pakistan"
     },
     {
@@ -117579,7 +117461,7 @@
       ],
       "place": 8384,
       "country": "PK",
-      "localTrips": 1902054.0,
+      "localTrips": 1713684.0,
       "realm": "pakistan"
     },
     {
@@ -117605,7 +117487,7 @@
       ],
       "place": 8385,
       "country": "PK",
-      "localTrips": 958905.0,
+      "localTrips": 868185.0,
       "realm": "pakistan"
     },
     {
@@ -117631,7 +117513,7 @@
       ],
       "place": 8386,
       "country": "PK",
-      "localTrips": 1647003.0,
+      "localTrips": 1488149.0,
       "realm": "pakistan"
     },
     {
@@ -117657,7 +117539,7 @@
       ],
       "place": 8387,
       "country": "PK",
-      "localTrips": 968268.0,
+      "localTrips": 878022.0,
       "realm": "pakistan"
     },
     {
@@ -117683,7 +117565,7 @@
       ],
       "place": 8388,
       "country": "PK",
-      "localTrips": 1647645.0,
+      "localTrips": 1494132.0,
       "realm": "pakistan"
     },
     {
@@ -117709,7 +117591,7 @@
       ],
       "place": 8389,
       "country": "PK",
-      "localTrips": 1045658.0,
+      "localTrips": 995607.0,
       "realm": "pakistan"
     },
     {
@@ -117735,7 +117617,7 @@
       ],
       "place": 8390,
       "country": "PK",
-      "localTrips": 776760.0,
+      "localTrips": 703228.0,
       "realm": "pakistan"
     },
     {
@@ -117761,7 +117643,7 @@
       ],
       "place": 8391,
       "country": "PK",
-      "localTrips": 1532255.0,
+      "localTrips": 1437298.0,
       "realm": "pakistan"
     },
     {
@@ -117787,7 +117669,7 @@
       ],
       "place": 8392,
       "country": "PK",
-      "localTrips": 1048699.0,
+      "localTrips": 938854.0,
       "realm": "pakistan"
     },
     {
@@ -117813,7 +117695,7 @@
       ],
       "place": 8393,
       "country": "PK",
-      "localTrips": 181633.0,
+      "localTrips": 166899.0,
       "realm": "pakistan"
     },
     {
@@ -117839,7 +117721,7 @@
       ],
       "place": 8394,
       "country": "PK",
-      "localTrips": 204212.0,
+      "localTrips": 183035.0,
       "realm": "pakistan"
     },
     {
@@ -117865,7 +117747,7 @@
       ],
       "place": 8395,
       "country": "PK",
-      "localTrips": 1016188.0,
+      "localTrips": 916866.0,
       "realm": "pakistan"
     },
     {
@@ -173656,6 +173538,160 @@
       "country": "IN",
       "localTrips": 1913537.0,
       "realm": "in-south"
+    },
+    {
+      "id": "fai",
+      "name": "Faisalabad",
+      "origin": {
+        "lon": 73.1169,
+        "lat": 31.3932
+      },
+      "center": [
+        73.1169,
+        31.3932
+      ],
+      "zoom": 11.2,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        72.753,
+        31.133,
+        73.28,
+        31.647
+      ],
+      "place": 11425,
+      "country": "PK",
+      "localTrips": 15020917.0,
+      "realm": "pakistan"
+    },
+    {
+      "id": "txl",
+      "name": "TAXILA",
+      "kind": "zone",
+      "origin": {
+        "lon": 72.7325,
+        "lat": 33.767
+      },
+      "center": [
+        72.7325,
+        33.767
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        72.493,
+        33.578,
+        72.929,
+        33.97
+      ],
+      "place": 11426,
+      "country": "PK",
+      "localTrips": 1863058.0,
+      "realm": "pakistan"
+    },
+    {
+      "id": "mwh",
+      "name": "MIRWAH",
+      "kind": "zone",
+      "origin": {
+        "lon": 68.6151,
+        "lat": 27.0655
+      },
+      "center": [
+        68.6151,
+        27.0655
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        68.355,
+        26.12,
+        70.206,
+        27.512
+      ],
+      "place": 11427,
+      "country": "PK",
+      "localTrips": 1616914.0,
+      "realm": "pakistan"
+    },
+    {
+      "id": "isl",
+      "name": "Islamabad",
+      "origin": {
+        "lon": 73.0394,
+        "lat": 33.6283
+      },
+      "center": [
+        73.0394,
+        33.6283
+      ],
+      "zoom": 11.2,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        72.365,
+        33.139,
+        73.354,
+        33.822
+      ],
+      "place": 11428,
+      "country": "PK",
+      "localTrips": 14014643.0,
+      "realm": "pakistan"
+    },
+    {
+      "id": "sdy",
+      "name": "SAFDARABAD",
+      "kind": "zone",
+      "origin": {
+        "lon": 73.383,
+        "lat": 31.717
+      },
+      "center": [
+        73.383,
+        31.717
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        73.263,
+        31.463,
+        73.806,
+        31.923
+      ],
+      "place": 11429,
+      "country": "PK",
+      "localTrips": 1725837.0,
+      "realm": "pakistan"
+    },
+    {
+      "id": "mcf",
+      "name": "MURREE",
+      "kind": "zone",
+      "origin": {
+        "lon": 73.3885,
+        "lat": 33.9059
+      },
+      "center": [
+        73.3885,
+        33.9059
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        73.123,
+        33.268,
+        73.662,
+        34.035
+      ],
+      "place": 11430,
+      "country": "PK",
+      "localTrips": 1938185.0,
+      "realm": "pakistan"
     }
   ]
 }
