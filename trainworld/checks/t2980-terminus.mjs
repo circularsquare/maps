@@ -13,63 +13,76 @@
 // and its trains an hour; a shot of T with one train standing and the next waiting
 // (t2986-one-platform-*.png). Then T gets a terminal and the T-2980 runs follow (shots also as
 // t2986-both-platforms-*.png and t2986-terminal-*.png; `ONLY_ONE=1` stops after T without one). From the maps root:
-//   node trainworld/checks/t2980-terminus.mjs [url] [before]
+//   node trainworld/checks/t2980-terminus.mjs [url] [before] [output directory]
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { GAME_NAVIGATION, ARTIFACTS, launchChrome, collectErrors } from './lib.mjs';
+import assert from 'node:assert/strict';
+import { ARTIFACTS } from './lib.mjs';
+import { openGame } from './lib/play.mjs';
+import { progress } from './lib/progress.mjs';
 
 const url = process.argv[2] ?? 'http://localhost:6410/';
 const BEFORE = process.argv[3] === 'before';
 /** trains each line runs first (`COUNT`); 4 each fills the flat junction, so trains also stand at T
  * for a path out, holding a platform */
 const COUNT = Number(process.env.COUNT ?? 3);
-await mkdir(ARTIFACTS, { recursive: true });
+const output = process.argv[BEFORE ? 4 : 3] ?? ARTIFACTS;
+await mkdir(output, { recursive: true });
 let fail = 0;
 const check = (ok, what) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${what}`); if (!ok) fail++; };
 
 const LAT = 40.3, LNG0 = -79.6, KM = 1 / (111.32 * Math.cos((LAT * Math.PI) / 180)), KMLAT = 1 / 110.57;
 const T = [LNG0, LAT], J = [LNG0 + 3 * KM, LAT], M = [LNG0 + 6 * KM, LAT], X = [LNG0 + 7 * KM, LAT], BR = [LNG0 + 5 * KM, LAT + 1.5 * KMLAT];
 
-const chrome = await launchChrome({ prefix: 'tw-t2980-', size: [1400, 900] });
-const errors = [];
+const game = await openGame({
+  url, mode: 'sandbox', prefix: 'tw-t2980-', size: [1400, 900], ui: { shade: 'light', v: 2 },
+  query: BEFORE ? 'demandWorkers=1&perfOff=bays' : 'demandWorkers=1',
+});
+const { act, page, errors } = game;
+const status = progress('terminus');
 try {
-  const page = await chrome.ctx.newPage();
-  await page.addInitScript(() => { try { localStorage.setItem('trainworld-ui', JSON.stringify({ shade: 'light', v: 2 })); } catch {} });
-  collectErrors(page, errors);
-  await page.goto(`${url}?debug=1&new=1&paused=1&demandWorkers=1${BEFORE ? '&perfOff=bays' : ''}`, GAME_NAVIGATION);
-  await page.waitForFunction(() => window.tw?.world?.value && window.tw?.client, undefined, { timeout: 180000 });
-  await page.evaluate(() => window.tw.client.post({ kind: 'sandbox' }));
-  await page.waitForTimeout(1000);
-  const built = await page.evaluate(async ([T, J, M, X, BR, COUNT]) => {
-    const tw = window.tw, c = tw.client;
-    const pause = (ms) => new Promise((d) => setTimeout(d, ms));
-    const xy = (p) => { const q = tw.lngLatToPack(p[0], p[1]); return [q.x, q.y]; };
-    const near = (p) => { const [x, y] = xy(p); let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = n.id; } } return best; };
-    const log = [];
-    const route = async (a, b, free) => {
-      const [bx, by] = xy(b);
-      const from = free ? { kind: 'free', x: xy(a)[0], y: xy(a)[1], level: 0 } : { kind: 'node', node: near(a) };
-      log.push((await c.edit({ op: 'route', from, to: { kind: 'free', x: bx, y: by, level: 0 }, pis: [], tracks: 2 }))?.ok);
-      await pause(300);
-    };
-    await route(T, J, true);
-    await route(J, M);
-    await route(M, X);
-    await route(J, BR);
-    for (const [p, name] of [[T, 'T'], [M, 'M'], [BR, 'Br']]) { log.push((await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name }))?.ok); await pause(200); }
-    log.push((await c.edit({ op: 'constructAll' }))?.ok);
-    await pause(600);
-    const a = (await c.edit({ op: 'addLine', stops: [near(T), near(BR)], name: 'A', colour: '#0a7d3b' })).line;
-    const b = (await c.edit({ op: 'addLine', stops: [near(T), near(M)], name: 'B', colour: '#d9467a' })).line;
-    log.push((await c.edit({ op: 'stationUpgrade', nodes: [near(M)], bit: 1, on: true }))?.ok);
-    await c.edit({ op: 'setTrainCount', line: a, trains: [COUNT, COUNT, COUNT] });
-    await c.edit({ op: 'setTrainCount', line: b, trains: [COUNT, COUNT, COUNT] });
-    await pause(2500);
-    const info = tw.world.value.save.lines.map((l) => JSON.stringify(l).slice(0, 400));
-    return { log, a, b, t: near(T), m: near(M), info };
-  }, [T, J, M, X, BR, COUNT]);
-  console.log('built', JSON.stringify(built));
-  check(built.log.every(Boolean), 'the Y was built, with a terminal at M');
+  status.note('building the Y');
+  await act.camera(J, 13);
+  await act.tool('track', { type: 'regular', tracks: 2, snap: { real: false, roads: false, beside: false } });
+  for (const points of [[T, J, X], [J, BR]]) {
+    const run = await act.drawTrack(points);
+    assert.ok(run.ok, JSON.stringify(run.segments.at(-1)?.notes));
+  }
+  const station = async (p) => {
+    await act.camera(p, 15);
+    const s = await act.placeStation(p);
+    assert.ok(s.ok, JSON.stringify(s.notes));
+    return [s.lng, s.lat];
+  };
+  const t = await station(T), m = await station(M), br = await station(BR);
+  await act.construct();
+  const terminal = async (p) => {
+    await act.camera(p, 16);
+    // The capacity marker can cover the middle of either east-west platform.
+    await act.selectAt([p[0] + 0.05 * KM, p[1]]);
+    const { upgrades } = await act.stationUpgrade('Terminal', true);
+    assert.ok(upgrades.some((u) => u.name === 'Terminal' && u.on), JSON.stringify(upgrades));
+    await act.key('Escape');
+  };
+  await terminal(m);
+  const lines = [
+    await act.newLine([t, br], { name: 'A', zoom: 15 }),
+    await act.newLine([t, m], { name: 'B', zoom: 15 }),
+  ];
+  await act.key('Escape');
+  // The panel caps individual rows. Keep the same service inputs across the two terminal layouts.
+  const schedule = async (edit) => {
+    for (const { num } of lines) {
+      const result = await page.evaluate((op) => window.tw.client.edit(op), { ...edit, line: num });
+      assert.ok(result?.ok, JSON.stringify(result));
+    }
+    await page.waitForTimeout(2500);
+  };
+  await schedule({ op: 'setTrainCount', trains: [COUNT, COUNT, COUNT] });
+  const ids = lines.map((l) => l.id);
+  const built = await game.state.lines();
+  assert.equal(built.filter((l) => ids.includes(l.id) && l.status === 'running').length, 2, JSON.stringify(built));
+  console.log('PASS the Y was built, with a terminal at M', built);
 
   /** an hour of game time from 07:00 on a weekday: per frame, each train of A and B as drawn */
   const sample = (hours, from) => page.evaluate(async ([LINES, hours, from]) => {
@@ -94,7 +107,7 @@ try {
           for (let i = 0; i < r.tripCount; i++) {
             const prof = r.trips[i * 2], lag = r.tripLag(i), dep = r.trips[i * 2 + 1] + r.tripsEpoch + lag;
             const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, 0, undefined, 0, 0, r.tripBays ?? undefined, i * 4);
-            if (!at || !LINES.includes(at.line)) continue;
+            if (!at || !LINES.includes(n.lineIds[at.line])) continue;
             const L = n.meta[prof * 4 + 3], d = at.gr === 0 ? at.s : L - at.s;
             // id, run, m to its run's end, standing (past its run), -1 on partner way / 1 own row, m into a siding, lag
             out.push([`${prof}|${(r.trips[i * 2 + 1] + r.tripsEpoch).toFixed(1)}`, at.run, +(L - at.s).toFixed(1), t - dep > arrive(n, prof) ? 1 : 0, at.point(d + at.ex).way ? -1 : 1, +Math.abs(at.ex).toFixed(1), +lag.toFixed(1)]);
@@ -107,7 +120,7 @@ try {
     });
     c.setRunning(false);
     return { frames, error, placeLog: r.guard.placeLog, tripCount: r.tripCount, bays: r.tripBays?.length ?? -1, ends: r.tripEnds?.length ?? -1, epoch: r.tripsEpoch, now: c.now() };
-  }, [[built.a, built.b], hours, from]);
+  }, [ids, hours, from]);
 
   const measure = (run, tag) => {
     check(!run.error, `${tag}: the sampling ran${run.error ? ': ' + run.error : ''}`);
@@ -157,6 +170,7 @@ try {
   let one = null;
   if (!BEFORE) {
     // T-2986: T without a terminal turns on one platform
+    status.note('one platform');
     one = measure(await sample(1, 9), `no terminal at T, count ${COUNT}+${COUNT}`);
     const dots = await terminiAtT();
     console.log('termini at T without a terminal', JSON.stringify(dots));
@@ -179,7 +193,7 @@ try {
           for (let i = 0; i < r.tripCount; i++) {
             const prof = r.trips[i * 2], lag = r.tripLag(i), dep = r.trips[i * 2 + 1] + r.tripsEpoch + lag;
             const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, 0, undefined, 0, 0, r.tripBays ?? undefined, i * 4);
-            if (!at || !LINES.includes(at.line) || at.run !== 1) continue;
+            if (!at || !LINES.includes(n.lineIds[at.line]) || at.run !== 1) continue;
             const L = n.meta[prof * 4 + 3];
             if (t - dep > arrive(n, prof)) stand++;
             else if (L - at.s < 450 && lag > 10) waiting++;
@@ -189,14 +203,14 @@ try {
         };
         requestAnimationFrame(step);
       });
-    }, [[built.a, built.b]]);
+    }, [ids]);
     check(found, 'one-platform: the moment came (one standing at T, the next waiting)');
     await page.evaluate(([lng, lat]) => window.tw.map.jumpTo({ center: [lng, lat], zoom: 16.5 }), [T[0] + 0.27 * KM, T[1]]);
     await page.waitForTimeout(1500);
     for (const sh of ['light', 'dark']) {
       await page.evaluate((x) => { document.documentElement.dataset.shade = x; window.tw.shade.value = x; }, sh);
       await page.waitForTimeout(1200);
-      await page.screenshot({ path: join(ARTIFACTS, `t2986-one-platform-${sh}.png`), clip: { x: 200, y: 250, width: 1000, height: 400 } });
+      await page.screenshot({ path: join(output, `t2986-one-platform-${sh}.png`), clip: { x: 200, y: 250, width: 1000, height: 400 } });
     }
     await page.evaluate((x) => { document.documentElement.dataset.shade = x; window.tw.shade.value = x; }, 'light');
     await page.evaluate(([lng, lat]) => window.tw.map.jumpTo({ center: [lng, lat], zoom: 14 }), [T[0] + 1 * KM, T[1]]);
@@ -204,29 +218,24 @@ try {
   // ONLY_ONE=1: the one-platform part alone
   if (process.env.ONLY_ONE && !BEFORE) {
     check(errors.length === 0, `no console errors${errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""}`);
-    await chrome.close();
+    await game.close();
     process.exit(fail ? 1 : 0);
   }
   // T-2986: the T-2980 runs below are of T with a terminal
-  const up = await page.evaluate(async (t) => {
-    const ok = (await window.tw.client.edit({ op: 'stationUpgrade', nodes: [t], bit: 1, on: true }))?.ok;
-    await new Promise((d) => setTimeout(d, 2500));
-    return ok;
-  }, built.t);
-  check(up, 'a terminal built at T');
+  await terminal(t);
+  await act.camera([T[0] + KM, T[1]], 14);
   await page.waitForTimeout(1500);
   if (!BEFORE) {
     const dots = await terminiAtT();
     console.log('termini at T with a terminal', JSON.stringify(dots));
     check(!dots.some((d) => d.kind === 14), `with a terminal T's terminus is no longer the one-platform kind (${JSON.stringify(dots)})`);
   }
+  status.note('two platforms');
   const count = measure(await sample(Number(process.env.SAMPLE_H ?? 1), 9), `count ${COUNT}+${COUNT}`);
-  await page.evaluate(async ([a, b]) => {
-    for (const l of [a, b]) await window.tw.client.edit({ op: 'setHeadway', line: l, seconds: [300, 300, 300] });
-    await new Promise((d) => setTimeout(d, 2500));
-  }, [built.a, built.b]);
+  await schedule({ op: 'setHeadway', seconds: [300, 300, 300] });
+  status.note('five-minute headway');
   const hw = measure(await sample(1, 13), 'headway 5 min');
-  await writeFile(join(ARTIFACTS, `t2980-terminus${BEFORE ? '-before' : ''}.json`), JSON.stringify({ one, count, hw }));
+  await writeFile(join(output, `t2980-terminus${BEFORE ? '-before' : ''}.json`), JSON.stringify({ one, count, hw }));
   for (const r of [count, hw]) {
     check(r.gameH >= 0.95, `${r.tag}: ${r.gameH} game hours over ${r.frames} frames`);
     if (!BEFORE) {
@@ -240,6 +249,7 @@ try {
 
   // shots: T with two trains standing, M with a train in a siding
   const shoot = async (want, lngLat, name) => {
+    status.note(name);
     const found = await page.evaluate(async ([LINES, want]) => {
       const tw = window.tw, r = tw.renderer, c = tw.clock;
       c.setSpeed(0);
@@ -254,7 +264,7 @@ try {
           for (let i = 0; i < r.tripCount; i++) {
             const prof = r.trips[i * 2], dep = r.trips[i * 2 + 1] + r.tripsEpoch + r.tripLag(i);
             const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, 0, undefined, 0, 0, r.tripBays ?? undefined, i * 4);
-            if (!at || !LINES.includes(at.line)) continue;
+            if (!at || !LINES.includes(n.lineIds[at.line])) continue;
             if (at.run === 1 && t - dep > arrive(n, prof)) standT++;
             if (Math.abs(at.ex) > 150) siding++;
           }
@@ -263,15 +273,15 @@ try {
         };
         requestAnimationFrame(step);
       });
-    }, [[built.a, built.b], want]);
+    }, [ids, want]);
     check(found, `${name}: the moment came`);
     await page.evaluate(([lng, lat]) => window.tw.map.jumpTo({ center: [lng, lat], zoom: 18 }), lngLat);
     await page.waitForTimeout(1500);
     for (const sh of ['light', 'dark']) {
       await page.evaluate((x) => { document.documentElement.dataset.shade = x; window.tw.shade.value = x; }, sh);
       await page.waitForTimeout(1200);
-      await page.screenshot({ path: join(ARTIFACTS, `t2980-${name}${BEFORE ? '-before' : ''}-${sh}.png`), clip: { x: 200, y: 250, width: 1000, height: 400 } });
-      if (!BEFORE) await page.screenshot({ path: join(ARTIFACTS, `t2986-${name === 'dead-end' ? 'both-platforms' : name}-${sh}.png`), clip: { x: 200, y: 250, width: 1000, height: 400 } });
+      await page.screenshot({ path: join(output, `t2980-${name}${BEFORE ? '-before' : ''}-${sh}.png`), clip: { x: 200, y: 250, width: 1000, height: 400 } });
+      if (!BEFORE) await page.screenshot({ path: join(output, `t2986-${name === 'dead-end' ? 'both-platforms' : name}-${sh}.png`), clip: { x: 200, y: 250, width: 1000, height: 400 } });
     }
     await page.evaluate((x) => { document.documentElement.dataset.shade = x; window.tw.shade.value = x; }, 'light');
     await page.evaluate(([lng, lat]) => window.tw.map.jumpTo({ center: [lng, lat], zoom: 14 }), [T[0] + 1 * KM, T[1]]);
@@ -283,6 +293,7 @@ try {
   }
   check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
 } finally {
-  await chrome.close();
+  status.done();
+  await game.close();
 }
 process.exit(fail ? 1 : 0);
