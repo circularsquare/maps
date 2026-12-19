@@ -75,7 +75,12 @@ def brief(project, role, *, place, standby, hour):
         return (f"You are a standby {name} orchestrator. Run ListAgents to learn your own name and see the other "
                 f"standbys. Right away, move yourself to the top level (detach_session self) and rename yourself "
                 f"(set_session_title self) to 'standby: {name} A', or 'standby: {name} B' if a live session already "
-                f"has the A name. Then wait and do nothing else until a message asks you to run /takeover {args}.",
+                f"has the A name. Then, so a takeover starts without reading time (her 12-18), read now what /takeover "
+                f"reads first: {project}/CLAUDE.md, {project}/docs/orchestrator.md, "
+                f"{f'{project}/docs/orchestrator-world.md, ' if role == 'world' else ''}and in {project}/docs/orchestrator/ "
+                f"traps.md, handover.md, agents.md and landing.md (not the handoff file, which changes). When /takeover "
+                f"comes, re-read only those that changed since (git log). Then wait and do nothing else until a message "
+                f"asks you to run /takeover {args}.",
                 f"standby: {name}")
     # a start_session brief is read as a message, so it names the skill
     prompt = f"/takeover {args}" if place == "terminal" else \

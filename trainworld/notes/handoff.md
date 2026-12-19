@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session c555a0fd-b520-43ad-a903-aec1b2d7f436, name trainworld orchestrator 19, account 1, since 2026-12-18 19:55
-Updated: 2026-12-18 22:42 (handing over at 500k to standby A, local_7410011a)
+Orchestrator: session f8e69566-5a9a-4d85-bb32-29e853bbb8bc, name trainworld orchestrator 22 (app local_7410011a), account 1, since 2026-12-18 22:46
+Updated: 2026-12-18 22:46
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.3, live 0.4.7.4; no hotfixes unless she calls one. **Next is beta 0.5.0.4, aimed at 12-19 morning**: notes/plan-0.5.0.4.md "The cut" (not yet rewritten for tonight; do it at the cut).
@@ -25,13 +25,19 @@ Owed: NYC figure diffs (US packs offline: T-7005, T-6488, T-7076); fps timing T-
 **Paused for NYC packs:** T-6837, T-6838, T-6275, T-5954.
 **Trees kept, no agent:** t7011 held. t6366 paused (hers). t5900 holds the 0.4.7.4 backport. t6837, d6838 parked. t6846 is world data's. t6305/t6431/t6438 and artifacts/trainworld/scratch/figdiff-t5668/A, B: data junctions inside, never delete recursively.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Standbys:** A = local_7410011a asked to take over 22:45 (start its replacement on her next turn); B = local_2e2b2a86 (message by id). **Task ids:** next free T-7083 (world data shares the range).
+**Standbys:** A = local_a0f89f0a (started 22:47 by orchestrator 22); B = local_2e2b2a86 (message by id). Standbys now pre-read the orchestrator docs (her 22:50; next_orchestrator.py, uncommitted).
+**Orchestrator 22 at takeover (22:46):** orchestrator 19 done 22:58 (T-7076 landed 2acbc500a). To land: t6488 r-e683f4ce (done). t7067 resumed 22:50 by 19 for the phone 300 px cap (Opus review FAIL, one line); on its report: Opus visual review + Neon text review, then land. Her yes 22:55: workers run the close check themselves before reporting (task filed by 22). TASKS.md has a large uncommitted diff mixing world data lines: don't commit it whole. Helper explaining her station-box line bends (her 22:40 screenshots) writes notes/station-box-lines-2026-12-18.md. **Task ids:** next free T-7083 (world data shares the range).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
 
 ## From world data
 Hand-overs from the world-data orchestrator (8800 or WASM rebuild needed, a sim/ or app/ change, a board answer to pass back); delete a line once acted on.
+- 12-18 21:10 world data orch 0, for T-7064: attractions.json rows carry no kind today ([id, name, lon, lat, visits a
+  year, source]). T-7070's builder (t7070, running) appends a kind column (one icon group per place, about 10-15
+  groups) in the attractions rebuild it is doing anyway; its report gives the groups with row counts, which I pass on
+  here. T-7070 also changes visits (each country's tourists to its own places; Rome down, Mecca and Medina up), so
+  T-7063's top-15 by visitors reads better after it.
 - 12-15 18:30 world data orch 16: T-6694 (P3, after T-6656) is a sim/ task for you: joint_gravity.rs stops reading
   the seamless list (Rust part of notes/T-6656-plan.md; T-6656's Python part is with Astra t6656 now). No rush: a
   missing list already reads as empty.
