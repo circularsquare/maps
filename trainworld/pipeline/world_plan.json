@@ -9877,7 +9877,7 @@
    "order": 100,
    "id": "ist",
    "name": "Istanbul",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -9894,7 +9894,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B82480836109015",
@@ -9964,27 +9964,37 @@
      "task": "T-3488",
      "why": "Arnavutkoy (Istanbul Airport) is an Istanbul district, merged into Istanbul's zone (Anita 2026-11-16, open-source issue 11); Karamursel back to Kocaeli and Altinova to Yalova, their provinces"
     },
-    "rebuilt_for": "T-4659"
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261129-140543",
-    "built": "2026-11-29T14:48:52",
-    "gated": "2026-11-17T03:18:06",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:51:51",
     "shipped": "2026-11-29T16:23:05",
     "rebuilt_from": "shipped",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 103.6,
-     "stations": 1.1,
-     "places": 4.1,
-     "routes": 123.1,
-     "merge": 0.9,
-     "everyday": 1.2
+     "build": 174.9,
+     "stations": 9.5,
+     "places": 11.4,
+     "routes": 218.6,
+     "merge": 2.5,
+     "everyday": 3.5
     },
+    "built_sha": {
+     "json_sha256": "65bac1a3e5f8c2f15f7635cdb73c28ac93900c24589fcaa429b3a4c5cfef71e2",
+     "bin_sha256": "fc8da620363f055efccc94263668e155729a364a64fcc69838518f6a13750be0"
+    },
+    "built_on": "7e8cd8573bd35873",
+    "gated": "2026-12-18T19:59:57",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.00048828125",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "65bac1a3e5f8c2f15f7635cdb73c28ac93900c24589fcaa429b3a4c5cfef71e2",
+     "bin_sha256": "fc8da620363f055efccc94263668e155729a364a64fcc69838518f6a13750be0"
     }
    }
   },
@@ -19718,13 +19728,13 @@
    "order": 207,
    "id": "ank",
    "name": "Ankara",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
    ],
    "iso2": "TR",
-   "people": 4560524,
+   "people": 5846146,
    "origin": [
     32.8977,
     39.9383
@@ -19735,7 +19745,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B21059504662364",
@@ -19754,21 +19764,28 @@
      "54988432B80355579984190",
      "54988432B48404533288068",
      "54988432B84973807429467",
-     "54988432B91293750640231"
+     "54988432B91293750640231",
+     "54988432B81083365712780",
+     "54988432B59635057977952",
+     "54988432B29207959806558",
+     "54988432B82014905265154",
+     "54988432B82471311142852"
     ]
    },
    "bbox": [
-    32.242,
+    31.949,
     38.368,
     33.571,
     40.545
    ],
    "source": {
     "ucdb": [
-     4921
+     4921,
+     4822
     ],
     "fua": [
-     3650
+     3650,
+     3607
     ],
     "remnants": {
      "task": "T-1191",
@@ -19784,27 +19801,41 @@
       "54988432B84973807429467",
       "54988432B91293750640231"
      ]
-    }
+    },
+    "hand_edit": {
+     "task": "T-4562",
+     "why": "Sincan (sic, five districts west of Ankara: Sincan, Etimesgut, Kahramankazan and two remnants) retired into Ankara: Etimesgut and Sincan are Ankara's western built-up edge, so the line between them ran through the city (open-source PR 46, ykaydogdu)"
+    },
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:50:21",
+    "shipped": "2026-11-04T04:27:04",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 247.1,
-     "stations": 2.0,
-     "places": 5.8,
-     "routes": 127.8,
-     "merge": 1.6,
-     "nocar": 1.9,
-     "everyday": 1.2
+     "build": 88.2,
+     "stations": 6.2,
+     "places": 8.7,
+     "routes": 224.0,
+     "merge": 2.9,
+     "everyday": 3.0
     },
-    "built": "2026-11-04T02:29:51",
+    "built_sha": {
+     "json_sha256": "5dca159eb34fadf7a07f0b133a779e1c90a7442e859ed289a3d324eb63276b24",
+     "bin_sha256": "d46893a4321825dfe86d49822c7a6dceba6d68094b0dc96bc47de2c2fc0f3e29"
+    },
+    "built_on": "95c71e12d39ba935",
+    "gated": "2026-12-18T19:59:57",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.3211382912900413"
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:15:40",
-    "shipped": "2026-11-04T04:27:04"
+    "gate_sha": {
+     "json_sha256": "5dca159eb34fadf7a07f0b133a779e1c90a7442e859ed289a3d324eb63276b24",
+     "bin_sha256": "d46893a4321825dfe86d49822c7a6dceba6d68094b0dc96bc47de2c2fc0f3e29"
+    }
    }
   },
   {
@@ -26949,7 +26980,7 @@
    "order": 290,
    "id": "izm",
    "name": "Izmir",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -26966,7 +26997,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B28918062782607",
@@ -27013,27 +27044,38 @@
       "54988432B38730133189438",
       "54988432B12282198097688"
      ]
-    }
+    },
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:48:49",
+    "shipped": "2026-11-04T04:27:05",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 246.3,
-     "stations": 1.4,
-     "places": 3.6,
-     "routes": 91.2,
-     "merge": 1.2,
-     "nocar": 1.6,
-     "everyday": 1.2
+     "build": 97.1,
+     "stations": 5.5,
+     "places": 5.1,
+     "routes": 122.9,
+     "merge": 3.2,
+     "everyday": 3.1
     },
-    "built": "2026-11-04T02:29:06",
+    "built_sha": {
+     "json_sha256": "32c4f92499cc2f270332fd9d034c7e35c53bae8abc7083e2cf1eedfff0d5f0dd",
+     "bin_sha256": "1da43d326cc72b6d0b5ec3a37d8a475f92a82cb5db979855c5785385e3c248d3"
+    },
+    "built_on": "51331b7a29cc5ad1",
+    "gated": "2026-12-18T19:59:57",
     "gate": {
      "warn": [
-      "pop_vs_plan 1.2062344039360586"
+      "pop_vs_plan 1.2088952763052538",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:15:41",
-    "shipped": "2026-11-04T04:27:05"
+    "gate_sha": {
+     "json_sha256": "32c4f92499cc2f270332fd9d034c7e35c53bae8abc7083e2cf1eedfff0d5f0dd",
+     "bin_sha256": "1da43d326cc72b6d0b5ec3a37d8a475f92a82cb5db979855c5785385e3c248d3"
+    }
    }
   },
   {
@@ -28254,7 +28296,7 @@
    "order": 301,
    "id": "bur",
    "name": "Bursa",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -28271,7 +28313,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B29894117930942",
@@ -28307,28 +28349,38 @@
       "54988432B69574392637180",
       "54988432B8063224387677"
      ]
-    }
+    },
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:47:30",
+    "shipped": "2026-11-04T04:27:05",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 240.0,
-     "stations": 1.2,
-     "places": 2.2,
-     "routes": 62.1,
-     "merge": 1.1,
-     "nocar": 1.9,
-     "everyday": 1.2
+     "build": 70.6,
+     "stations": 3.7,
+     "places": 2.8,
+     "routes": 81.1,
+     "merge": 2.1,
+     "everyday": 2.9
     },
-    "built": "2026-11-04T02:28:29",
+    "built_sha": {
+     "json_sha256": "7e36c328d5df22b06dc33ed0474a1150b75efc43fca6642185352d8fcbf2f2de",
+     "bin_sha256": "ba240ef91b5efd22a7cb11a453bb9267785792d68ced1983f1d686e7402c7af7"
+    },
+    "built_on": "f3c2a647d1e8ee7e",
+    "gated": "2026-12-18T19:59:57",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.3637083835516342",
+      "pop_vs_fua_other 1.3651899825897873",
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-04T03:15:41",
-    "shipped": "2026-11-04T04:27:05"
+    "gate_sha": {
+     "json_sha256": "7e36c328d5df22b06dc33ed0474a1150b75efc43fca6642185352d8fcbf2f2de",
+     "bin_sha256": "ba240ef91b5efd22a7cb11a453bb9267785792d68ced1983f1d686e7402c7af7"
+    }
    }
   },
   {
@@ -32505,7 +32557,7 @@
    "order": 357,
    "id": "gai",
    "name": "Gaziantep",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -32522,7 +32574,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B61004264745956",
@@ -32564,29 +32616,39 @@
       "54988432B45526631886391",
       "54988432B41731057290221"
      ]
-    }
+    },
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:48:16",
+    "shipped": "2026-11-04T04:27:06",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 240.1,
-     "stations": 1.1,
-     "places": 2.5,
-     "routes": 100.1,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 68.5,
+     "stations": 3.7,
+     "places": 3.2,
+     "routes": 125.7,
+     "merge": 2.2,
+     "everyday": 3.0
     },
-    "built": "2026-11-04T02:29:08",
+    "built_sha": {
+     "json_sha256": "9f513a42c10eb9fcdc3b9679bb7b65a5931a3f0c10ccc47a6425adf39e65a684",
+     "bin_sha256": "6fc041f6a3fcfd207b8c3f8e6441cfa5b282f1be93b00d5bbcab62364f8f9efd"
+    },
+    "built_on": "624bc75ed0b0b5e0",
+    "gated": "2026-12-18T19:59:57",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.6447788757607873",
-      "top_school_cell_pupils 6000.0"
+      "pop_vs_fua_other 1.6447788754099395",
+      "top_school_cell_pupils 6000.0",
+      "fleet_range 1"
      ]
     },
-    "parked": "2026-11-04T03:14:14",
-    "gated": "2026-11-04T03:30:10",
-    "shipped": "2026-11-04T04:27:06"
+    "gate_sha": {
+     "json_sha256": "9f513a42c10eb9fcdc3b9679bb7b65a5931a3f0c10ccc47a6425adf39e65a684",
+     "bin_sha256": "6fc041f6a3fcfd207b8c3f8e6441cfa5b282f1be93b00d5bbcab62364f8f9efd"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "census hook: the 2022 register with the Syrians under temporary protection, over GHSL's FUA, and the metro row's units reach past the FUA"
@@ -37882,7 +37944,7 @@
    "order": 418,
    "id": "anl",
    "name": "Antalya",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -37899,7 +37961,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B91005720032741",
@@ -37938,29 +38000,39 @@
       "54988432B96423732732859",
       "54988432B29828557517044"
      ]
-    }
+    },
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:47:58",
+    "shipped": "2026-11-04T04:27:06",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 240.3,
-     "stations": 1.2,
-     "places": 3.4,
-     "routes": 63.9,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 88.1,
+     "stations": 8.4,
+     "places": 5.2,
+     "routes": 75.4,
+     "merge": 2.2,
+     "everyday": 5.0
     },
-    "built": "2026-11-04T02:28:36",
+    "built_sha": {
+     "json_sha256": "df2aa10e15aa40d4657bd7b90251c6552fe921cff28605b9cf6f9f869da46349",
+     "bin_sha256": "ee61e48dc22016beee80c6b245e8b390109fffa0ee84c809cbdfdb250c01a939"
+    },
+    "built_on": "928f578ecf65a50d",
+    "gated": "2026-12-18T19:59:57",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.621879278885937",
-      "top_school_cell_pupils 6000.0"
+      "pop_vs_fua_other 1.6255262106131172",
+      "top_school_cell_pupils 6000.0",
+      "fleet_range 1"
      ]
     },
-    "parked": "2026-11-04T03:14:14",
-    "gated": "2026-11-04T03:30:10",
-    "shipped": "2026-11-04T04:27:06"
+    "gate_sha": {
+     "json_sha256": "df2aa10e15aa40d4657bd7b90251c6552fe921cff28605b9cf6f9f869da46349",
+     "bin_sha256": "ee61e48dc22016beee80c6b245e8b390109fffa0ee84c809cbdfdb250c01a939"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "census hook: the 2022 register with the Syrians under temporary protection, over GHSL's FUA, and the metro row's units reach past the FUA"
@@ -38592,79 +38664,6 @@
    }
   },
   {
-   "order": 428,
-   "id": "sic",
-   "name": "Sincan",
-   "status": "shipped",
-   "region": "world",
-   "countries": [
-    "TUR"
-   ],
-   "iso2": "TR",
-   "people": 1605027,
-   "origin": [
-    32.6179,
-    39.9472
-   ],
-   "tz": "Europe/Istanbul",
-   "utc_offset": 3,
-   "extracts": [
-    "europe/turkey"
-   ],
-   "archetype": "C",
-   "module": "admin_totals",
-   "units": {
-    "TUR": [
-     "54988432B81083365712780",
-     "54988432B59635057977952",
-     "54988432B29207959806558",
-     "54988432B82014905265154",
-     "54988432B82471311142852"
-    ]
-   },
-   "bbox": [
-    31.949,
-    39.619,
-    32.9,
-    40.372
-   ],
-   "source": {
-    "ucdb": [
-     4822
-    ],
-    "fua": [
-     3607
-    ],
-    "remnants": {
-     "task": "T-1191",
-     "units": [
-      "54988432B82014905265154",
-      "54988432B82471311142852"
-     ]
-    }
-   },
-   "run": {
-    "run_batch": "20261104-021141",
-    "steps": {
-     "build": 243.7,
-     "stations": 1.6,
-     "places": 3.5,
-     "routes": 56.2,
-     "merge": 1.1,
-     "nocar": 1.6,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T02:28:31",
-    "gate": {
-     "warn": [
-      "pop_vs_plan 0.7963908810128587"
-     ]
-    },
-    "gated": "2026-11-04T03:15:42",
-    "shipped": "2026-11-04T04:27:07"
-   }
-  },
-  {
    "order": 429,
    "id": "tax",
    "name": "Ta'izz",
@@ -39035,7 +39034,7 @@
    "order": 434,
    "id": "kon",
    "name": "Konya",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -39052,7 +39051,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B1484249621136",
@@ -39103,28 +39102,38 @@
       "54988432B71099254802304",
       "54988432B55023919833047"
      ]
-    }
+    },
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-031732",
-    "built": "2026-11-04T03:27:39",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:52:36",
+    "shipped": "2026-11-04T04:27:07",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 33.1,
-     "stations": 0.9,
-     "places": 1.9,
-     "routes": 92.8,
-     "merge": 1.3,
-     "nocar": 1.4,
-     "everyday": 0.8
+     "build": 107.7,
+     "stations": 5.4,
+     "places": 4.4,
+     "routes": 177.8,
+     "merge": 3.4,
+     "everyday": 3.6
     },
+    "built_sha": {
+     "json_sha256": "77dc8c4cfecc0f1334a537226f10741b7749205f658b647cc92c3f05ded283e6",
+     "bin_sha256": "22d5923804a93c5f90af3fdd5944dc7b170e0b6b71a1482b03c20f39ff6e35ff"
+    },
+    "built_on": "ec108defda7e0fc9",
+    "gated": "2026-12-18T19:59:57",
     "gate": {
      "warn": [
-      "pop_vs_fua 2.0070183303837545"
+      "pop_vs_fua_other 2.0070183330398943",
+      "fleet_range 1"
      ]
     },
-    "parked": "2026-11-04T03:29:13",
-    "gated": "2026-11-04T03:31:31",
-    "shipped": "2026-11-04T04:27:07"
+    "gate_sha": {
+     "json_sha256": "77dc8c4cfecc0f1334a537226f10741b7749205f658b647cc92c3f05ded283e6",
+     "bin_sha256": "22d5923804a93c5f90af3fdd5944dc7b170e0b6b71a1482b03c20f39ff6e35ff"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "census hook: the 2022 register with the Syrians under temporary protection, over GHSL's FUA, and the metro row's units reach past the FUA"
@@ -206074,7 +206083,7 @@
    "id": "ipe",
    "name": "İpekyolu",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -206091,7 +206100,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B73173192257924",
@@ -206141,27 +206150,37 @@
      "Gevaş",
      "Bahçesaray",
      "Çukurca"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:50:49",
+    "shipped": "2026-11-04T04:27:07",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 242.0,
-     "stations": 1.3,
-     "places": 2.9,
-     "routes": 59.5,
-     "merge": 1.6,
-     "nocar": 1.8,
-     "everyday": 1.1
+     "build": 92.3,
+     "stations": 8.1,
+     "places": 4.4,
+     "routes": 53.7,
+     "merge": 3.9,
+     "everyday": 3.5
     },
-    "built": "2026-11-04T02:28:34",
+    "built_sha": {
+     "json_sha256": "9301de6d6a8078cbfceedd7e16ade06998eb4921d175844ed5c28b9168732ec6",
+     "bin_sha256": "01801101dcbc58b1e0b1536083ac6e02b49f3c96a709b18ba31417836d98daa8"
+    },
+    "built_on": "92856531147e30a6",
+    "gated": "2026-12-18T19:59:57",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.7738384133220798"
+      "pop_vs_plan 0.7738304697332047"
      ]
     },
-    "gated": "2026-11-04T03:15:42",
-    "shipped": "2026-11-04T04:27:07"
+    "gate_sha": {
+     "json_sha256": "9301de6d6a8078cbfceedd7e16ade06998eb4921d175844ed5c28b9168732ec6",
+     "bin_sha256": "01801101dcbc58b1e0b1536083ac6e02b49f3c96a709b18ba31417836d98daa8"
+    }
    }
   },
   {
@@ -206169,7 +206188,7 @@
    "id": "ate",
    "name": "Altıeylül",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -206186,7 +206205,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B32280148114029",
@@ -206244,25 +206263,37 @@
      "Gömeç",
      "Balya",
      "Marmara"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:19:32",
+    "shipped": "2026-11-04T04:27:08",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 67.8,
-     "stations": 1.0,
-     "places": 2.8,
-     "routes": 94.6,
-     "merge": 1.9,
-     "nocar": 1.8,
-     "everyday": 1.3
+     "build": 121.8,
+     "stations": 26.6,
+     "places": 5.9,
+     "routes": 84.4,
+     "merge": 2.3,
+     "everyday": 2.4
     },
-    "built": "2026-11-04T02:39:38",
+    "built_sha": {
+     "json_sha256": "695704dbe2bf968a47148057ad2669512486a200d986369544ac2f918478679b",
+     "bin_sha256": "d780c2c1b8647cb6b0008aed0b6bad08216cc88ad09906df2a383fa3ce334f13"
+    },
+    "built_on": "0f395f38c4e0993a",
+    "gated": "2026-12-18T20:24:16",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:16:00",
-    "shipped": "2026-11-04T04:27:08"
+    "gate_sha": {
+     "json_sha256": "695704dbe2bf968a47148057ad2669512486a200d986369544ac2f918478679b",
+     "bin_sha256": "d780c2c1b8647cb6b0008aed0b6bad08216cc88ad09906df2a383fa3ce334f13"
+    }
    }
   },
   {
@@ -206270,7 +206301,7 @@
    "id": "sve",
    "name": "Nizip",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -206287,7 +206318,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B32789090404224",
@@ -206326,31 +206357,39 @@
      "task": "T-3506",
      "why": "Şanlıurfa's and Diyarbakır's centre zones were enclaves in the rest of their provinces (T-3506): Şanlıurfa takes Siverek, Hilvan and Bozova (it then borders Adıyaman's and Bingöl's zones), Diyarbakır takes Çınar and Bismil (it then borders Mardin's and Batman's); the Siverek zone, left with the south and west, is named Nizip"
     },
-    "rebuilt_for": "T-3511",
+    "rebuilt_for": "T-4562",
     "origin_was": [
      39.3132,
      37.751
     ]
    },
    "run": {
-    "run_batch": "20261117-230102",
-    "built": "2026-11-17T23:09:44",
-    "gated": "2026-11-17T23:18:24",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:18:01",
     "shipped": "2026-11-18T01:53:57",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 41.1,
-     "stations": 1.0,
-     "places": 2.0,
-     "routes": 35.9,
-     "merge": 1.0,
-     "nocar": 1.3,
-     "everyday": 0.8
+     "build": 71.2,
+     "stations": 4.6,
+     "places": 4.5,
+     "routes": 62.3,
+     "merge": 2.3,
+     "everyday": 2.6
     },
+    "built_sha": {
+     "json_sha256": "6de5248ce027cdf488488eaebc757c590a951546cad57089048202e650349766",
+     "bin_sha256": "05321950bbe758f49dc10ba1a9448adc1d2e943c3036fcc2adf180f756886016"
+    },
+    "built_on": "4519ab353acdf8de",
+    "gated": "2026-12-18T20:24:16",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5590.103515625",
-      "fleet_range 1"
+      "top_school_cell_pupils 5519.7158203125"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "6de5248ce027cdf488488eaebc757c590a951546cad57089048202e650349766",
+     "bin_sha256": "05321950bbe758f49dc10ba1a9448adc1d2e943c3036fcc2adf180f756886016"
     }
    }
   },
@@ -206359,7 +206398,7 @@
    "id": "agm",
    "name": "Ağrı merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -206376,7 +206415,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B81567150601582",
@@ -206444,28 +206483,39 @@
      "Hanak",
      "Posof",
      "Damal"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:52:00",
+    "shipped": "2026-11-04T04:27:09",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 56.2,
-     "stations": 1.3,
-     "places": 2.4,
-     "routes": 59.5,
-     "merge": 2.6,
-     "nocar": 2.6,
-     "everyday": 1.8
+     "build": 111.9,
+     "stations": 18.2,
+     "places": 4.4,
+     "routes": 78.8,
+     "merge": 3.8,
+     "everyday": 2.7
     },
-    "built": "2026-11-04T02:30:37",
+    "built_sha": {
+     "json_sha256": "0aac29122fcae273bd995101d06e333e209195b5ea28895c472fd039214b892c",
+     "bin_sha256": "5b9032442832d7435e5a57160b88083ab1a812f3fa423de63c464b215ad5586e"
+    },
+    "built_on": "78fe6248c1033929",
+    "gated": "2026-12-18T19:59:57",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8423028190096623",
-      "top_school_cell_pupils 5739.3525390625"
+      "pop_vs_plan 0.8423009293286565",
+      "top_school_cell_pupils 5739.345703125",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:15:42",
-    "shipped": "2026-11-04T04:27:09"
+    "gate_sha": {
+     "json_sha256": "0aac29122fcae273bd995101d06e333e209195b5ea28895c472fd039214b892c",
+     "bin_sha256": "5b9032442832d7435e5a57160b88083ab1a812f3fa423de63c464b215ad5586e"
+    }
    }
   },
   {
@@ -206473,7 +206523,7 @@
    "id": "ilk",
    "name": "İlkadım",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -206490,7 +206540,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B15644410313065",
@@ -206530,25 +206580,37 @@
      "Kavak",
      "Salıpazarı",
      "Ladik"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:51:56",
+    "shipped": "2026-11-04T04:27:09",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 38.6,
-     "stations": 1.2,
-     "places": 2.1,
-     "routes": 51.5,
-     "merge": 1.8,
-     "nocar": 2.4,
-     "everyday": 1.8
+     "build": 83.6,
+     "stations": 14.5,
+     "places": 4.1,
+     "routes": 74.6,
+     "merge": 3.0,
+     "everyday": 3.3
     },
-    "built": "2026-11-04T02:30:12",
+    "built_sha": {
+     "json_sha256": "e03b48fa375635b0db51d8883ae9f0ecee1ed4829b32da9c70b332f80367ec7a",
+     "bin_sha256": "a70ce43d0da5f705b20a074399fde2940881dfe2536f42e150bde1319dc971ab"
+    },
+    "built_on": "7305baf4475c55cf",
+    "gated": "2026-12-18T19:59:57",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:15:43",
-    "shipped": "2026-11-04T04:27:09"
+    "gate_sha": {
+     "json_sha256": "e03b48fa375635b0db51d8883ae9f0ecee1ed4829b32da9c70b332f80367ec7a",
+     "bin_sha256": "a70ce43d0da5f705b20a074399fde2940881dfe2536f42e150bde1319dc971ab"
+    }
    }
   },
   {
@@ -206556,7 +206618,7 @@
    "id": "orh",
    "name": "Ortahisar",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -206573,7 +206635,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B51585452929549",
@@ -206676,29 +206738,37 @@
      "Dernekpazarı",
      "Hemşin"
     ],
-    "rebuilt_for": "T-3455"
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261117-215054",
-    "built": "2026-11-17T22:29:51",
-    "gated": "2026-11-17T22:35:33",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:55:38",
     "shipped": "2026-11-18T01:53:57",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 59.5,
-     "stations": 1.1,
-     "places": 3.0,
-     "routes": 52.0,
-     "merge": 1.4,
-     "nocar": 1.2,
-     "everyday": 0.8
+     "build": 151.4,
+     "stations": 14.2,
+     "places": 8.0,
+     "routes": 129.9,
+     "merge": 5.0,
+     "everyday": 3.5
     },
+    "built_sha": {
+     "json_sha256": "897a188b1ecc877ab9017ad7041465168a66ce8390ce301a99aab11b87535adc",
+     "bin_sha256": "cbc5e3fe01fe582330db42565ced4c567febebea4960812426b84f68a3ff0031"
+    },
+    "built_on": "1ff14ebc8eedb5f0",
+    "gated": "2026-12-18T20:05:07",
     "gate": {
      "warn": [
-      "pop_vs_plan 1.3079970534222523",
+      "pop_vs_plan 1.3158645566722833",
       "top_school_cell_pupils 6000.0",
-      "drive_factor_median 2.0518667734879767",
-      "fleet_range 1"
+      "drive_factor_median 2.0518667734879767"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "897a188b1ecc877ab9017ad7041465168a66ce8390ce301a99aab11b87535adc",
+     "bin_sha256": "cbc5e3fe01fe582330db42565ced4c567febebea4960812426b84f68a3ff0031"
     }
    }
   },
@@ -206707,7 +206777,7 @@
    "id": "cok",
    "name": "Çorum merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -206724,7 +206794,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B40132817708640",
@@ -206806,25 +206876,37 @@
      "Boğazkale",
      "Çandır",
      "Laçin"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:56:58",
+    "shipped": "2026-11-04T04:27:10",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 64.1,
-     "stations": 1.5,
-     "places": 2.9,
-     "routes": 149.9,
-     "merge": 5.1,
-     "nocar": 3.2,
-     "everyday": 1.5
+     "build": 136.9,
+     "stations": 9.5,
+     "places": 5.7,
+     "routes": 204.7,
+     "merge": 5.7,
+     "everyday": 2.8
     },
-    "built": "2026-11-04T02:32:25",
+    "built_sha": {
+     "json_sha256": "ea555a4443e4657f4e2f9fc631c8f26d4d04da2ff56ddb0a9908909b6ce07497",
+     "bin_sha256": "0ad8813d42813bbcccf26661988428a89554779eee5646442108c6d69d9cee66"
+    },
+    "built_on": "96f95317e8d8f17c",
+    "gated": "2026-12-18T20:05:07",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:15:44",
-    "shipped": "2026-11-04T04:27:10"
+    "gate_sha": {
+     "json_sha256": "ea555a4443e4657f4e2f9fc631c8f26d4d04da2ff56ddb0a9908909b6ce07497",
+     "bin_sha256": "0ad8813d42813bbcccf26661988428a89554779eee5646442108c6d69d9cee66"
+    }
    }
   },
   {
@@ -206832,7 +206914,7 @@
    "id": "yun",
    "name": "Yunusemre",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -206849,7 +206931,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B4572982362376",
@@ -206885,27 +206967,37 @@
      "Gördes",
      "Dikili",
      "Kınık"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:55:54",
+    "shipped": "2026-11-04T04:27:10",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 43.3,
-     "stations": 1.4,
-     "places": 3.4,
-     "routes": 81.6,
-     "merge": 1.7,
-     "nocar": 2.1,
-     "everyday": 1.3
+     "build": 105.0,
+     "stations": 5.0,
+     "places": 4.9,
+     "routes": 118.2,
+     "merge": 2.7,
+     "everyday": 2.8
     },
-    "built": "2026-11-04T02:31:23",
+    "built_sha": {
+     "json_sha256": "2b0779c0b700fd9861aba5ab87e8104b87085cfbaa8190cdb2003e8f93301b56",
+     "bin_sha256": "a5614ed007dfd6966d208173d073584963a5bc3c8c5144b6fc9556406c70e276"
+    },
+    "built_on": "876475784b50ff47",
+    "gated": "2026-12-18T20:05:07",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5563.912109375"
+      "top_school_cell_pupils 5612.82666015625"
      ]
     },
-    "gated": "2026-11-04T03:15:44",
-    "shipped": "2026-11-04T04:27:10"
+    "gate_sha": {
+     "json_sha256": "2b0779c0b700fd9861aba5ab87e8104b87085cfbaa8190cdb2003e8f93301b56",
+     "bin_sha256": "a5614ed007dfd6966d208173d073584963a5bc3c8c5144b6fc9556406c70e276"
+    }
    }
   },
   {
@@ -206913,7 +207005,7 @@
    "id": "akd",
    "name": "Akdeniz",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -206930,7 +207022,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B50302580927111",
@@ -206966,28 +207058,38 @@
      "Gülnar",
      "Bozyazı",
      "Aydıncık"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:55:32",
+    "shipped": "2026-11-04T04:27:11",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 40.3,
-     "stations": 1.4,
-     "places": 2.9,
-     "routes": 59.8,
-     "merge": 1.7,
-     "nocar": 2.1,
-     "everyday": 1.4
+     "build": 103.5,
+     "stations": 6.5,
+     "places": 5.0,
+     "routes": 89.5,
+     "merge": 3.3,
+     "everyday": 4.5
     },
-    "built": "2026-11-04T02:31:00",
+    "built_sha": {
+     "json_sha256": "2de8f770f510d46d85e2e3d20eb376f3c6e1d1be10bb38dd218063b81401c403",
+     "bin_sha256": "7f4112eda205c55e663d15a4a01b5dee1d4ccc1400971905999419c55272e149"
+    },
+    "built_on": "cff9f24a8be0e9c4",
+    "gated": "2026-12-18T20:05:07",
     "gate": {
      "warn": [
-      "pop_vs_plan 1.4352806693293823",
+      "pop_vs_plan 1.4372875400435465",
       "top_school_cell_pupils 6000.00048828125"
      ]
     },
-    "gated": "2026-11-04T03:15:45",
-    "shipped": "2026-11-04T04:27:11"
+    "gate_sha": {
+     "json_sha256": "2de8f770f510d46d85e2e3d20eb376f3c6e1d1be10bb38dd218063b81401c403",
+     "bin_sha256": "7f4112eda205c55e663d15a4a01b5dee1d4ccc1400971905999419c55272e149"
+    }
    }
   },
   {
@@ -206995,7 +207097,7 @@
    "id": "efe",
    "name": "Efeler",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -207012,7 +207114,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B9070985819609",
@@ -207060,27 +207162,38 @@
      "Yenipazar",
      "Karpuzlu",
      "Sultanhisar"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:55:26",
+    "shipped": "2026-11-04T04:27:11",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 41.9,
-     "stations": 1.2,
-     "places": 2.4,
-     "routes": 51.9,
-     "merge": 1.4,
-     "nocar": 1.9,
-     "everyday": 1.4
+     "build": 99.6,
+     "stations": 9.9,
+     "places": 6.0,
+     "routes": 79.8,
+     "merge": 3.2,
+     "everyday": 3.7
     },
-    "built": "2026-11-04T02:31:24",
+    "built_sha": {
+     "json_sha256": "8760ec9e41ec057641a4f7797cc9a7078afbc84e5fc93f934018e5bbb0b9847a",
+     "bin_sha256": "bc7eac636dbde3fb9391c656147e428707ae2e485ec76ab2647d35b4c702e038"
+    },
+    "built_on": "3816eb53301c04c7",
+    "gated": "2026-12-18T20:05:07",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5638.1708984375"
+      "top_school_cell_pupils 6000.0",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:15:45",
-    "shipped": "2026-11-04T04:27:11"
+    "gate_sha": {
+     "json_sha256": "8760ec9e41ec057641a4f7797cc9a7078afbc84e5fc93f934018e5bbb0b9847a",
+     "bin_sha256": "bc7eac636dbde3fb9391c656147e428707ae2e485ec76ab2647d35b4c702e038"
+    }
    }
   },
   {
@@ -207088,7 +207201,7 @@
    "id": "kys",
    "name": "Kayseri",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -207105,7 +207218,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B64031240079143",
@@ -207125,25 +207238,37 @@
      "Melikgazi",
      "Kocasinan",
      "Talas"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:17:40",
+    "shipped": "2026-11-04T04:27:12",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 35.8,
-     "stations": 1.0,
-     "places": 1.7,
-     "routes": 25.5,
-     "merge": 1.6,
-     "nocar": 2.9,
-     "everyday": 1.7
+     "build": 61.0,
+     "stations": 5.6,
+     "places": 3.3,
+     "routes": 39.3,
+     "merge": 2.0,
+     "everyday": 2.6
     },
-    "built": "2026-11-04T02:38:11",
+    "built_sha": {
+     "json_sha256": "bdd5f528ad3ef93629ec5d9afa8489f19397bac319b35b11e0c566dc0ee3bf2f",
+     "bin_sha256": "a30ae545b40e552ecc00f90c598ee4389d3a9cf88468f40f8b2e361bfad1fc86"
+    },
+    "built_on": "9a3e65769881a371",
+    "gated": "2026-12-18T20:24:16",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:16:01",
-    "shipped": "2026-11-04T04:27:12"
+    "gate_sha": {
+     "json_sha256": "bdd5f528ad3ef93629ec5d9afa8489f19397bac319b35b11e0c566dc0ee3bf2f",
+     "bin_sha256": "a30ae545b40e552ecc00f90c598ee4389d3a9cf88468f40f8b2e361bfad1fc86"
+    }
    }
   },
   {
@@ -207151,7 +207276,7 @@
    "id": "adp",
    "name": "Adapazarı",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -207168,7 +207293,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B45351721911110",
@@ -207214,25 +207339,37 @@
      "Kocaali",
      "Taraklı",
      "Karapürçek"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:55:57",
+    "shipped": "2026-11-04T04:27:12",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 35.3,
-     "stations": 1.4,
-     "places": 3.3,
-     "routes": 59.8,
-     "merge": 1.3,
-     "nocar": 2.1,
-     "everyday": 1.6
+     "build": 79.1,
+     "stations": 6.8,
+     "places": 7.2,
+     "routes": 97.0,
+     "merge": 2.1,
+     "everyday": 3.0
     },
-    "built": "2026-11-04T02:31:38",
+    "built_sha": {
+     "json_sha256": "0f3fa7eba10ef3f5841cbefe70412b199c7ec781e1249320238faa08ba7d2ea8",
+     "bin_sha256": "24802a3453cd5028713bde6f3f797175ff3e7d521f3d5e15cb482fbe45108ff5"
+    },
+    "built_on": "725258861e1fd1ce",
+    "gated": "2026-12-18T20:05:07",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:15:46",
-    "shipped": "2026-11-04T04:27:12"
+    "gate_sha": {
+     "json_sha256": "0f3fa7eba10ef3f5841cbefe70412b199c7ec781e1249320238faa08ba7d2ea8",
+     "bin_sha256": "24802a3453cd5028713bde6f3f797175ff3e7d521f3d5e15cb482fbe45108ff5"
+    }
    }
   },
   {
@@ -207240,7 +207377,7 @@
    "id": "erg",
    "name": "Ereğli",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -207257,7 +207394,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B89533170865064",
@@ -207305,25 +207442,37 @@
      "Eskipazar",
      "Eflani",
      "Kurucaşile"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:03:10",
+    "shipped": "2026-11-04T04:27:13",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 38.0,
-     "stations": 1.4,
-     "places": 2.8,
-     "routes": 40.6,
-     "merge": 2.3,
-     "nocar": 3.4,
-     "everyday": 1.4
+     "build": 71.0,
+     "stations": 4.8,
+     "places": 4.7,
+     "routes": 50.1,
+     "merge": 2.5,
+     "everyday": 2.8
     },
-    "built": "2026-11-04T02:31:44",
+    "built_sha": {
+     "json_sha256": "edbebe3b1462f5e4d986580c272d9632cd445225ef5534199ec34576b8e9f9ad",
+     "bin_sha256": "dea33a150fc23bf0af6f05d72779d4852127b9765f1426d6a7aaa3cf5575f8cd"
+    },
+    "built_on": "9192aaec5221b3f7",
+    "gated": "2026-12-18T20:11:07",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:15:46",
-    "shipped": "2026-11-04T04:27:13"
+    "gate_sha": {
+     "json_sha256": "edbebe3b1462f5e4d986580c272d9632cd445225ef5534199ec34576b8e9f9ad",
+     "bin_sha256": "dea33a150fc23bf0af6f05d72779d4852127b9765f1426d6a7aaa3cf5575f8cd"
+    }
    }
   },
   {
@@ -207331,7 +207480,7 @@
    "id": "kce",
    "name": "Kocaeli",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -207348,7 +207497,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B23635827316109",
@@ -207384,26 +207533,36 @@
     "hand_edit": {
      "task": "T-3488",
      "why": "Arnavutkoy (Istanbul Airport) is an Istanbul district, merged into Istanbul's zone (Anita 2026-11-16, open-source issue 11); Karamursel back to Kocaeli and Altinova to Yalova, their provinces"
-    }
+    },
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261117-031810",
-    "built": "2026-11-17T03:21:49",
-    "gated": "2026-11-17T03:24:00",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:23:13",
     "shipped": "2026-11-17T04:17:48",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 41.1,
-     "stations": 0.9,
-     "places": 2.2,
-     "routes": 41.0,
-     "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 0.9
+     "build": 74.5,
+     "stations": 4.1,
+     "places": 3.4,
+     "routes": 53.3,
+     "merge": 1.4,
+     "everyday": 1.8
     },
+    "built_sha": {
+     "json_sha256": "0632a8f3fc0e7f9db250b4dd57b4aa1c28ec7ee9d16f30f7f87ff3d1f7d81cf3",
+     "bin_sha256": "d4a6c93f607f208cf92af73eceb776a2adad8d4524d2fc07a11c5c61820ce8b2"
+    },
+    "built_on": "2548cc507f1bd523",
+    "gated": "2026-12-18T20:26:55",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "0632a8f3fc0e7f9db250b4dd57b4aa1c28ec7ee9d16f30f7f87ff3d1f7d81cf3",
+     "bin_sha256": "d4a6c93f607f208cf92af73eceb776a2adad8d4524d2fc07a11c5c61820ce8b2"
     }
    }
   },
@@ -207412,7 +207571,7 @@
    "id": "ons",
    "name": "Onikişubat",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -207429,7 +207588,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B43626736255275",
@@ -207459,27 +207618,38 @@
      "Göksun",
      "Andırın",
      "Ekinözü"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:22:53",
+    "shipped": "2026-11-04T04:27:14",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 31.2,
-     "stations": 1.2,
-     "places": 2.3,
-     "routes": 58.5,
-     "merge": 1.2,
-     "nocar": 1.8,
-     "everyday": 1.2
+     "build": 51.3,
+     "stations": 8.0,
+     "places": 2.7,
+     "routes": 54.0,
+     "merge": 2.0,
+     "everyday": 1.9
     },
-    "built": "2026-11-04T02:39:02",
+    "built_sha": {
+     "json_sha256": "f0474839517dda6f7e5ffa9a5c1296319c6bc2b407369430b48f03a28ff46139",
+     "bin_sha256": "918286dbd41c48ba09827f37074d283185f5da3695727a1930f89b8b2ec59907"
+    },
+    "built_on": "23d849ad87ac616c",
+    "gated": "2026-12-18T20:26:55",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5501.6982421875"
+      "top_school_cell_pupils 5501.6982421875",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:16:02",
-    "shipped": "2026-11-04T04:27:14"
+    "gate_sha": {
+     "json_sha256": "f0474839517dda6f7e5ffa9a5c1296319c6bc2b407369430b48f03a28ff46139",
+     "bin_sha256": "918286dbd41c48ba09827f37074d283185f5da3695727a1930f89b8b2ec59907"
+    }
    }
   },
   {
@@ -207487,7 +207657,7 @@
    "id": "atk",
    "name": "Antakya",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -207504,7 +207674,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B29917734585763",
@@ -207530,28 +207700,37 @@
      "Reyhanlı",
      "Altınözü",
      "Yayladağı"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:02:52",
+    "shipped": "2026-11-04T04:27:14",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 32.0,
-     "stations": 1.1,
-     "places": 2.3,
-     "routes": 32.6,
-     "merge": 2.1,
-     "nocar": 1.8,
-     "everyday": 1.4
+     "build": 59.0,
+     "stations": 9.1,
+     "places": 3.3,
+     "routes": 39.6,
+     "merge": 2.3,
+     "everyday": 2.9
     },
-    "built": "2026-11-04T02:31:52",
+    "built_sha": {
+     "json_sha256": "1028f9659041d7c9046bf77bb49db0426bd444bbcc4cacad78226435c26e69d4",
+     "bin_sha256": "baa0c3e58959d8d3f86ef08554fbd67e8f30aa5351fe2ef61bc6f24b28af2cb5"
+    },
+    "built_on": "cddebc967551d5b2",
+    "gated": "2026-12-18T20:11:07",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1343940133484702",
-      "top_school_cell_pupils 6084.31201171875"
+      "top_school_cell_pupils 6084.3154296875"
      ]
     },
-    "gated": "2026-11-04T03:15:47",
-    "shipped": "2026-11-04T04:27:14"
+    "gate_sha": {
+     "json_sha256": "1028f9659041d7c9046bf77bb49db0426bd444bbcc4cacad78226435c26e69d4",
+     "bin_sha256": "baa0c3e58959d8d3f86ef08554fbd67e8f30aa5351fe2ef61bc6f24b28af2cb5"
+    }
    }
   },
   {
@@ -207559,7 +207738,7 @@
    "id": "bnz",
    "name": "Bingöl merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -207576,7 +207755,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B13359639505311",
@@ -207628,26 +207807,34 @@
     "hand_edit": {
      "task": "T-3506",
      "why": "Şanlıurfa's and Diyarbakır's centre zones were enclaves in the rest of their provinces (T-3506): Şanlıurfa takes Siverek, Hilvan and Bozova (it then borders Adıyaman's and Bingöl's zones), Diyarbakır takes Çınar and Bismil (it then borders Mardin's and Batman's); the Siverek zone, left with the south and west, is named Nizip"
-    }
+    },
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261117-215054",
-    "built": "2026-11-17T22:29:18",
-    "gated": "2026-11-17T22:35:33",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:20:02",
     "shipped": "2026-11-18T01:53:58",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 37.9,
-     "stations": 1.1,
-     "places": 2.1,
-     "routes": 41.4,
-     "merge": 1.0,
-     "nocar": 1.2,
-     "everyday": 0.9
+     "build": 71.0,
+     "stations": 7.4,
+     "places": 3.4,
+     "routes": 50.8,
+     "merge": 2.1,
+     "everyday": 2.5
     },
+    "built_sha": {
+     "json_sha256": "58b854227f1f6dabd739533b9540701ac3f693cfb88eca59a7e19827a759192f",
+     "bin_sha256": "2081c869e69b87b0052d23a1e9894dd511556fceea30dc807f5ddbe9cdb35540"
+    },
+    "built_on": "cec3d54305f2df07",
+    "gated": "2026-12-18T20:24:16",
     "gate": {
-     "warn": [
-      "fleet_range 1"
-     ]
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "58b854227f1f6dabd739533b9540701ac3f693cfb88eca59a7e19827a759192f",
+     "bin_sha256": "2081c869e69b87b0052d23a1e9894dd511556fceea30dc807f5ddbe9cdb35540"
     }
    }
   },
@@ -207656,7 +207843,7 @@
    "id": "pmu",
    "name": "Pamukkale",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -207673,7 +207860,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B72271864351662",
@@ -207725,27 +207912,38 @@
      "Bekilli",
      "Babadağ",
      "Baklan"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:58:33",
+    "shipped": "2026-11-04T04:27:15",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 37.1,
-     "stations": 1.1,
-     "places": 2.3,
-     "routes": 56.4,
-     "merge": 2.0,
-     "nocar": 2.1,
-     "everyday": 2.0
+     "build": 86.2,
+     "stations": 6.4,
+     "places": 4.1,
+     "routes": 69.0,
+     "merge": 2.9,
+     "everyday": 3.3
     },
-    "built": "2026-11-04T02:32:36",
+    "built_sha": {
+     "json_sha256": "f138e17e4340339a763546c852f8fdd7569a25d6a227be27f7edb2d3b90d68cf",
+     "bin_sha256": "4974fc5b851459fac7a9e474bed709733ba6352c0ba41b0abc6b5b1f082427cd"
+    },
+    "built_on": "12481dda687c82d8",
+    "gated": "2026-12-18T20:05:07",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6000.0"
+      "top_school_cell_pupils 6000.0",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:15:47",
-    "shipped": "2026-11-04T04:27:15"
+    "gate_sha": {
+     "json_sha256": "f138e17e4340339a763546c852f8fdd7569a25d6a227be27f7edb2d3b90d68cf",
+     "bin_sha256": "4974fc5b851459fac7a9e474bed709733ba6352c0ba41b0abc6b5b1f082427cd"
+    }
    }
   },
   {
@@ -207753,7 +207951,7 @@
    "id": "slr",
    "name": "Şanlıurfa",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -207770,7 +207968,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B57432661063863",
@@ -207800,27 +207998,36 @@
     "hand_edit": {
      "task": "T-3506",
      "why": "Şanlıurfa's and Diyarbakır's centre zones were enclaves in the rest of their provinces (T-3506): Şanlıurfa takes Siverek, Hilvan and Bozova (it then borders Adıyaman's and Bingöl's zones), Diyarbakır takes Çınar and Bismil (it then borders Mardin's and Batman's); the Siverek zone, left with the south and west, is named Nizip"
-    }
+    },
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261117-234520",
-    "built": "2026-11-17T23:53:24",
-    "gated": "2026-11-17T23:58:30",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:20:08",
     "shipped": "2026-11-18T01:53:58",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 41.9,
-     "stations": 0.9,
-     "places": 2.1,
-     "routes": 38.4,
-     "merge": 1.0,
-     "nocar": 1.2,
-     "everyday": 0.7
+     "build": 62.4,
+     "stations": 11.3,
+     "places": 3.3,
+     "routes": 53.0,
+     "merge": 2.7,
+     "everyday": 2.2
     },
+    "built_sha": {
+     "json_sha256": "f3f49131c69dcb0b67eff324efab81376086d357e9cdb893539b6d18e7f76dae",
+     "bin_sha256": "033be3ebd65a90c0067fdbfd75861e83d7bbb787393a335cca8d6cbd3592d3a9"
+    },
+    "built_on": "fc649583f24dcd53",
+    "gated": "2026-12-18T20:24:16",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6000.0",
-      "fleet_range 1"
+      "top_school_cell_pupils 6000.0"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "f3f49131c69dcb0b67eff324efab81376086d357e9cdb893539b6d18e7f76dae",
+     "bin_sha256": "033be3ebd65a90c0067fdbfd75861e83d7bbb787393a335cca8d6cbd3592d3a9"
     }
    }
   },
@@ -207829,7 +208036,7 @@
    "id": "dir",
    "name": "Diyarbakir",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -207846,7 +208053,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B24237027631041",
@@ -207876,28 +208083,37 @@
     "hand_edit": {
      "task": "T-3506",
      "why": "Şanlıurfa's and Diyarbakır's centre zones were enclaves in the rest of their provinces (T-3506): Şanlıurfa takes Siverek, Hilvan and Bozova (it then borders Adıyaman's and Bingöl's zones), Diyarbakır takes Çınar and Bismil (it then borders Mardin's and Batman's); the Siverek zone, left with the south and west, is named Nizip"
-    }
+    },
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261117-234520",
-    "built": "2026-11-17T23:53:09",
-    "gated": "2026-11-17T23:58:31",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:20:00",
     "shipped": "2026-11-18T01:53:59",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 32.5,
-     "stations": 0.9,
-     "places": 1.8,
-     "routes": 28.1,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "build": 56.3,
+     "stations": 16.7,
+     "places": 3.2,
+     "routes": 36.4,
+     "merge": 1.7,
+     "everyday": 2.3
     },
+    "built_sha": {
+     "json_sha256": "f8b4e4c3a0751d322f297c52a9a6ab8a8b5ad5b03b7dea0f89fefb67b776b5b7",
+     "bin_sha256": "2947a2b9dd726d30a0d3f1af2cfc58704e48290fe6523ca36582bacd62ecf335"
+    },
+    "built_on": "6e92c835a63bc46f",
+    "gated": "2026-12-18T20:24:16",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11109624426581854",
-      "top_school_cell_pupils 6000.0",
+      "top_school_cell_pupils 5953.67626953125",
       "fleet_range 1"
      ]
+    },
+    "gate_sha": {
+     "json_sha256": "f8b4e4c3a0751d322f297c52a9a6ab8a8b5ad5b03b7dea0f89fefb67b776b5b7",
+     "bin_sha256": "2947a2b9dd726d30a0d3f1af2cfc58704e48290fe6523ca36582bacd62ecf335"
     }
    }
   },
@@ -207906,7 +208122,7 @@
    "id": "slh",
    "name": "Salihli",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -207923,7 +208139,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B44685519111257",
@@ -207963,28 +208179,37 @@
      "Ahmetli",
      "Köprübaşı",
      "Beydağ"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:58:39",
+    "shipped": "2026-11-04T04:27:16",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 35.5,
-     "stations": 1.9,
-     "places": 4.8,
-     "routes": 49.2,
-     "merge": 1.5,
-     "nocar": 2.6,
-     "everyday": 1.4
+     "build": 89.1,
+     "stations": 4.6,
+     "places": 5.2,
+     "routes": 57.4,
+     "merge": 2.4,
+     "everyday": 3.1
     },
-    "built": "2026-11-04T02:32:38",
+    "built_sha": {
+     "json_sha256": "a0ec6742a244e527333068a8633c5e7a0da546253dd18eb500110b8d8d917506",
+     "bin_sha256": "5ba389c38406a003ae75544a1734e5ac7813103041ee49954c9a9c28ba0c4c9f"
+    },
+    "built_on": "2fc9fc8a37684000",
+    "gated": "2026-12-18T20:05:07",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12053736867723167",
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-04T03:15:48",
-    "shipped": "2026-11-04T04:27:16"
+    "gate_sha": {
+     "json_sha256": "a0ec6742a244e527333068a8633c5e7a0da546253dd18eb500110b8d8d917506",
+     "bin_sha256": "5ba389c38406a003ae75544a1734e5ac7813103041ee49954c9a9c28ba0c4c9f"
+    }
    }
   },
   {
@@ -207992,7 +208217,7 @@
    "id": "odu",
    "name": "Odunpazarı",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -208009,7 +208234,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B46507991557572",
@@ -208043,25 +208268,37 @@
      "Beylikova",
      "Sarıcakaya",
      "Mihalgazi"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T19:58:17",
+    "shipped": "2026-11-04T04:27:17",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 31.2,
-     "stations": 1.4,
-     "places": 2.4,
-     "routes": 36.4,
-     "merge": 2.1,
-     "nocar": 2.0,
-     "everyday": 1.3
+     "build": 76.3,
+     "stations": 4.4,
+     "places": 4.2,
+     "routes": 44.9,
+     "merge": 3.2,
+     "everyday": 2.9
     },
-    "built": "2026-11-04T02:32:41",
+    "built_sha": {
+     "json_sha256": "02ec7a3bbf901e18ba3f4ca59605d285c3a77ed784ea1d386e31873cb8ab1540",
+     "bin_sha256": "08d90c481afec2222a342c184ed9e30b66f8c15c339a23a0a86406aadf77dbe5"
+    },
+    "built_on": "3780ee987d8b8d59",
+    "gated": "2026-12-18T20:05:07",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:15:48",
-    "shipped": "2026-11-04T04:27:17"
+    "gate_sha": {
+     "json_sha256": "02ec7a3bbf901e18ba3f4ca59605d285c3a77ed784ea1d386e31873cb8ab1540",
+     "bin_sha256": "08d90c481afec2222a342c184ed9e30b66f8c15c339a23a0a86406aadf77dbe5"
+    }
    }
   },
   {
@@ -208069,7 +208306,7 @@
    "id": "bdm",
    "name": "Bodrum",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -208086,7 +208323,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B68647212812297",
@@ -208124,27 +208361,37 @@
      "Köyceğiz",
      "Datça",
      "Kavaklıdere"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:01:28",
+    "shipped": "2026-11-04T04:27:17",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 83.6,
-     "stations": 1.5,
-     "places": 3.4,
-     "routes": 44.4,
-     "merge": 1.4,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 184.7,
+     "stations": 14.9,
+     "places": 9.2,
+     "routes": 52.9,
+     "merge": 2.2,
+     "everyday": 2.8
     },
-    "built": "2026-11-04T02:33:43",
+    "built_sha": {
+     "json_sha256": "351df2d989bd6038bf6141b6903f91dd654e51604a5aaaf2009329e5a9fbf20c",
+     "bin_sha256": "8f7781ee565a643657bee394071f0c22ac06c44dfd32e82e5995d9456e83489c"
+    },
+    "built_on": "9a0dba72465f1b43",
+    "gated": "2026-12-18T20:11:07",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-04T03:15:48",
-    "shipped": "2026-11-04T04:27:17"
+    "gate_sha": {
+     "json_sha256": "351df2d989bd6038bf6141b6903f91dd654e51604a5aaaf2009329e5a9fbf20c",
+     "bin_sha256": "8f7781ee565a643657bee394071f0c22ac06c44dfd32e82e5995d9456e83489c"
+    }
    }
   },
   {
@@ -208152,7 +208399,7 @@
    "id": "isn",
    "name": "İskenderun",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -208169,7 +208416,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B95277821649488",
@@ -208201,28 +208448,38 @@
      "Belen",
      "Erzin",
      "Kumlu"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:00:31",
+    "shipped": "2026-11-04T04:27:18",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 31.8,
-     "stations": 1.2,
-     "places": 2.0,
-     "routes": 36.5,
-     "merge": 1.2,
-     "nocar": 1.9,
-     "everyday": 1.6
+     "build": 64.1,
+     "stations": 3.0,
+     "places": 3.6,
+     "routes": 52.2,
+     "merge": 4.1,
+     "everyday": 3.5
     },
-    "built": "2026-11-04T02:32:43",
+    "built_sha": {
+     "json_sha256": "bf6d7bbe805ac9ae4d6a8740fff7ef5c4b4c7752eadfd49b982fadee98697225",
+     "bin_sha256": "8d82209079636b30d85ab088bb2dc767e04defb6d67e235a2f583ead621ee1df"
+    },
+    "built_on": "8838ddb717f7339d",
+    "gated": "2026-12-18T20:05:07",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1559628574988968",
-      "top_school_cell_pupils 6000.00048828125"
+      "top_school_cell_pupils 6000.0",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:15:49",
-    "shipped": "2026-11-04T04:27:18"
+    "gate_sha": {
+     "json_sha256": "bf6d7bbe805ac9ae4d6a8740fff7ef5c4b4c7752eadfd49b982fadee98697225",
+     "bin_sha256": "8d82209079636b30d85ab088bb2dc767e04defb6d67e235a2f583ead621ee1df"
+    }
    }
   },
   {
@@ -208230,7 +208487,7 @@
    "id": "kpk",
    "name": "Kapaklı",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -208247,7 +208504,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B52670947871077",
@@ -208275,25 +208532,35 @@
      "Ergene",
      "Saray",
      "Marmaraereğlisi"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:01:05",
+    "shipped": "2026-11-04T04:27:18",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 37.7,
-     "stations": 2.1,
-     "places": 3.5,
-     "routes": 40.2,
-     "merge": 1.3,
-     "nocar": 2.8,
-     "everyday": 1.8
+     "build": 74.1,
+     "stations": 4.6,
+     "places": 4.0,
+     "routes": 59.9,
+     "merge": 2.8,
+     "everyday": 3.4
     },
-    "built": "2026-11-04T02:33:09",
+    "built_sha": {
+     "json_sha256": "1f0a27236e5ba60ff94262fe33d01bb8f5b5b028855387e900620774354a82f7",
+     "bin_sha256": "5c0603a6217503998d76b6e928b77afa80e7ed0d2911ff3407848ae4c4fe9b96"
+    },
+    "built_on": "d29c7278293f4649",
+    "gated": "2026-12-18T20:11:07",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-04T03:15:49",
-    "shipped": "2026-11-04T04:27:18"
+    "gate_sha": {
+     "json_sha256": "1f0a27236e5ba60ff94262fe33d01bb8f5b5b028855387e900620774354a82f7",
+     "bin_sha256": "5c0603a6217503998d76b6e928b77afa80e7ed0d2911ff3407848ae4c4fe9b96"
+    }
    }
   },
   {
@@ -208301,7 +208568,7 @@
    "id": "sey",
    "name": "Seyhan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -208318,7 +208585,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B19023122389933",
@@ -208356,30 +208623,39 @@
      "Feke",
      "Aladağ",
      "Saimbeyli"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:02:18",
+    "shipped": "2026-11-04T04:27:19",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 56.7,
-     "stations": 1.6,
-     "places": 2.8,
-     "routes": 76.8,
-     "merge": 1.4,
-     "nocar": 1.9,
-     "everyday": 1.1
+     "build": 106.6,
+     "stations": 15.3,
+     "places": 4.7,
+     "routes": 82.9,
+     "merge": 2.7,
+     "everyday": 2.9
     },
-    "built": "2026-11-04T02:34:08",
+    "built_sha": {
+     "json_sha256": "a3c774cacd7f7e9023b5271b12174309c1123e299b8d6b737bac319c45d45e54",
+     "bin_sha256": "79988b623ecb4beb95759206b3a4cfa0bd0e255460390c9a6279be8645966e47"
+    },
+    "built_on": "e9c2dc1f1a140c16",
+    "gated": "2026-12-18T20:11:07",
     "gate": {
      "warn": [
-      "pop_vs_plan 2.443856688348568",
-      "pop_vs_ghsl_other 2.43962153057655",
-      "top_school_cell_pupils 5599.25244140625"
+      "pop_vs_plan 2.436702167713095",
+      "pop_vs_ghsl_other 2.436299514604666",
+      "top_school_cell_pupils 5590.9375"
      ]
     },
-    "parked": "2026-11-04T03:14:24",
-    "gated": "2026-11-04T03:30:11",
-    "shipped": "2026-11-04T04:27:19"
+    "gate_sha": {
+     "json_sha256": "a3c774cacd7f7e9023b5271b12174309c1123e299b8d6b737bac319c45d45e54",
+     "bin_sha256": "79988b623ecb4beb95759206b3a4cfa0bd0e255460390c9a6279be8645966e47"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "census hook: the 2022 register with the Syrians under temporary protection by ilce (Adana's people sit in Seyhan's outline, not Ceyhan's)"
@@ -208390,7 +208666,7 @@
    "id": "ato",
    "name": "Altınordu",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -208407,7 +208683,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B98751035289582",
@@ -208489,28 +208765,38 @@
      "Akıncılar",
      "Çanakçı",
      "Gülyalı"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:03:52",
+    "shipped": "2026-11-04T04:27:19",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 67.3,
-     "stations": 2.1,
-     "places": 4.0,
-     "routes": 64.4,
-     "merge": 1.2,
-     "nocar": 1.6,
-     "everyday": 1.0
+     "build": 107.9,
+     "stations": 5.8,
+     "places": 6.2,
+     "routes": 72.7,
+     "merge": 2.7,
+     "everyday": 2.6
     },
-    "built": "2026-11-04T02:34:15",
+    "built_sha": {
+     "json_sha256": "b1906371396de0d9602fce474ecdf268d60bfdfa15f6821fbcb5ce735ec14984",
+     "bin_sha256": "0560fd6138990a22547bcc384dd9c9f4df7b4bc249388cd5e5b91571820acd51"
+    },
+    "built_on": "647e333767037e17",
+    "gated": "2026-12-18T20:11:07",
     "gate": {
      "warn": [
-      "pop_vs_plan 1.3309133570909284",
+      "pop_vs_plan 1.3518532389800122",
       "drive_factor_median 2.0200555277086965"
      ]
     },
-    "gated": "2026-11-04T03:15:50",
-    "shipped": "2026-11-04T04:27:19"
+    "gate_sha": {
+     "json_sha256": "b1906371396de0d9602fce474ecdf268d60bfdfa15f6821fbcb5ce735ec14984",
+     "bin_sha256": "0560fd6138990a22547bcc384dd9c9f4df7b4bc249388cd5e5b91571820acd51"
+    }
    }
   },
   {
@@ -208518,7 +208804,7 @@
    "id": "kzl",
    "name": "Kızıltepe",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -208535,7 +208821,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B97004073269629",
@@ -208569,25 +208855,37 @@
      "Ömerli",
      "Savur",
      "Yeşilli"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:07:46",
+    "shipped": "2026-11-04T04:27:20",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 35.4,
-     "stations": 1.8,
-     "places": 2.8,
-     "routes": 33.0,
-     "merge": 1.3,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 68.3,
+     "stations": 4.0,
+     "places": 4.3,
+     "routes": 37.9,
+     "merge": 2.6,
+     "everyday": 3.1
     },
-    "built": "2026-11-04T02:33:44",
+    "built_sha": {
+     "json_sha256": "945974af6ebc5e46255699a544afe9e6e11846f10505e7c3cc678b1bf037e584",
+     "bin_sha256": "0679a0bfa86eb9135c5cab6daa0947b15b40d96078b698ef062238579a65b829"
+    },
+    "built_on": "99a1b149bbd391a4",
+    "gated": "2026-12-18T20:15:36",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:15:50",
-    "shipped": "2026-11-04T04:27:20"
+    "gate_sha": {
+     "json_sha256": "945974af6ebc5e46255699a544afe9e6e11846f10505e7c3cc678b1bf037e584",
+     "bin_sha256": "0679a0bfa86eb9135c5cab6daa0947b15b40d96078b698ef062238579a65b829"
+    }
    }
   },
   {
@@ -208595,7 +208893,7 @@
    "id": "yes",
    "name": "Yeşilyurt",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -208612,7 +208910,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B29488154081251",
@@ -208648,28 +208946,38 @@
      "Kale",
      "Kuluncak",
      "Doğanyol"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:08:50",
+    "shipped": "2026-11-04T04:27:20",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 64.0,
-     "stations": 1.2,
-     "places": 2.0,
-     "routes": 38.8,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.2
+     "build": 97.9,
+     "stations": 14.9,
+     "places": 5.5,
+     "routes": 56.9,
+     "merge": 2.5,
+     "everyday": 3.4
     },
-    "built": "2026-11-04T02:34:27",
+    "built_sha": {
+     "json_sha256": "0d6aaa48a2d77264c9f685f86bda93e5977d151b0c363d5e9b7c1f1f5958fee0",
+     "bin_sha256": "d125f4d67859a51853852fb36a681bfc872440bfbcedefad8f2c8f3a34f7c5cb"
+    },
+    "built_on": "b4d4dd24c45f7355",
+    "gated": "2026-12-18T20:15:36",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.15337310643521898",
-      "top_school_cell_pupils 5365.00830078125"
+      "top_school_cell_pupils 5403.6591796875",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:15:51",
-    "shipped": "2026-11-04T04:27:20"
+    "gate_sha": {
+     "json_sha256": "0d6aaa48a2d77264c9f685f86bda93e5977d151b0c363d5e9b7c1f1f5958fee0",
+     "bin_sha256": "d125f4d67859a51853852fb36a681bfc872440bfbcedefad8f2c8f3a34f7c5cb"
+    }
    }
   },
   {
@@ -208677,7 +208985,7 @@
    "id": "aks",
    "name": "Aksaray merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -208694,7 +209002,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B86037969006851",
@@ -208740,25 +209048,37 @@
      "Sultanhanı",
      "Ağaçören",
      "Sarıyahşi"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:04:53",
+    "shipped": "2026-11-04T04:27:20",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 42.8,
-     "stations": 1.3,
-     "places": 2.6,
-     "routes": 49.2,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.0
+     "build": 77.2,
+     "stations": 4.9,
+     "places": 5.2,
+     "routes": 59.4,
+     "merge": 2.5,
+     "everyday": 2.7
     },
-    "built": "2026-11-04T02:34:20",
+    "built_sha": {
+     "json_sha256": "77f791684c1a678bf54e96d4d23dc9b329afa2b645f2339c2c9f68062c02faae",
+     "bin_sha256": "9b9b3882d3f10cbdb62483568fe01ec855a4985003481ddb4ae8cc86683f93a6"
+    },
+    "built_on": "cc65506648c8ca35",
+    "gated": "2026-12-18T20:11:07",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:15:51",
-    "shipped": "2026-11-04T04:27:20"
+    "gate_sha": {
+     "json_sha256": "77f791684c1a678bf54e96d4d23dc9b329afa2b645f2339c2c9f68062c02faae",
+     "bin_sha256": "9b9b3882d3f10cbdb62483568fe01ec855a4985003481ddb4ae8cc86683f93a6"
+    }
    }
   },
   {
@@ -208766,7 +209086,7 @@
    "id": "pld",
    "name": "Palandöken",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -208783,7 +209103,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B36117430101282",
@@ -208831,27 +209151,37 @@
      "Tortum",
      "Narman",
      "Uzundere"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-031732",
-    "built": "2026-11-04T03:26:32",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:05:19",
+    "shipped": "2026-11-04T04:27:21",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 26.7,
-     "stations": 0.8,
-     "places": 1.5,
-     "routes": 32.0,
-     "merge": 1.2,
-     "nocar": 1.4,
-     "everyday": 0.9
+     "build": 69.7,
+     "stations": 17.7,
+     "places": 4.4,
+     "routes": 48.4,
+     "merge": 2.3,
+     "everyday": 2.3
     },
+    "built_sha": {
+     "json_sha256": "f675a9efbd25d90621bf87992bbf496ae700c464a8c24f6ce4eff76c64641839",
+     "bin_sha256": "c272940a2985c07cc45be78ffa8d6212747d3bc71874a4d36f1a7a20c8a0e9ce"
+    },
+    "built_on": "f105057f807d6c0e",
+    "gated": "2026-12-18T20:11:07",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.10675245020031322"
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:30:14",
-    "shipped": "2026-11-04T04:27:21"
+    "gate_sha": {
+     "json_sha256": "f675a9efbd25d90621bf87992bbf496ae700c464a8c24f6ce4eff76c64641839",
+     "bin_sha256": "c272940a2985c07cc45be78ffa8d6212747d3bc71874a4d36f1a7a20c8a0e9ce"
+    }
    }
   },
   {
@@ -208859,7 +209189,7 @@
    "id": "elz",
    "name": "Elazığ merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -208876,7 +209206,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B72387127190617",
@@ -208916,27 +209246,38 @@
      "Mazgirt",
      "Keban",
      "Ağın"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:06:07",
+    "shipped": "2026-11-04T04:27:21",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 60.8,
-     "stations": 1.5,
-     "places": 3.0,
-     "routes": 35.2,
-     "merge": 1.3,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 90.2,
+     "stations": 30.9,
+     "places": 3.4,
+     "routes": 43.8,
+     "merge": 2.1,
+     "everyday": 2.9
     },
-    "built": "2026-11-04T02:34:30",
+    "built_sha": {
+     "json_sha256": "e5b1a6aaab70949259f30fd81572be5a0093410048e9fea66b17ebfc9865829c",
+     "bin_sha256": "f119fba066d2c57b749499cfbcbd9e7d61e5c73cd146dae2a89543d1f3e42f20"
+    },
+    "built_on": "5c47a5d0cdde02b2",
+    "gated": "2026-12-18T20:11:07",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5983.9638671875"
+      "top_school_cell_pupils 5983.9638671875",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:15:52",
-    "shipped": "2026-11-04T04:27:21"
+    "gate_sha": {
+     "json_sha256": "e5b1a6aaab70949259f30fd81572be5a0093410048e9fea66b17ebfc9865829c",
+     "bin_sha256": "f119fba066d2c57b749499cfbcbd9e7d61e5c73cd146dae2a89543d1f3e42f20"
+    }
    }
   },
   {
@@ -208944,7 +209285,7 @@
    "id": "aay",
    "name": "Alanya",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -208961,7 +209302,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B84070698117276",
@@ -208983,25 +209324,37 @@
      "Manavgat",
      "Serik",
      "Gazipaşa"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:06:10",
+    "shipped": "2026-11-04T04:27:22",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 42.8,
-     "stations": 1.3,
-     "places": 2.7,
-     "routes": 30.4,
-     "merge": 1.0,
-     "nocar": 1.6,
-     "everyday": 1.3
+     "build": 79.6,
+     "stations": 6.1,
+     "places": 4.4,
+     "routes": 39.1,
+     "merge": 2.6,
+     "everyday": 2.7
     },
-    "built": "2026-11-04T02:34:32",
+    "built_sha": {
+     "json_sha256": "0a83aea3b2d1e0a8f3291ed6a2bcf2d761510c2d203aed203936e3c2d0dec423",
+     "bin_sha256": "2d195d6e224904194c57790151ac309154fd055bff9b8a4930c11ecd55c8cf84"
+    },
+    "built_on": "8107b604d38b9edb",
+    "gated": "2026-12-18T20:11:07",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 2"
+     ]
     },
-    "gated": "2026-11-04T03:15:52",
-    "shipped": "2026-11-04T04:27:22"
+    "gate_sha": {
+     "json_sha256": "0a83aea3b2d1e0a8f3291ed6a2bcf2d761510c2d203aed203936e3c2d0dec423",
+     "bin_sha256": "2d195d6e224904194c57790151ac309154fd055bff9b8a4930c11ecd55c8cf84"
+    }
    }
   },
   {
@@ -209009,7 +209362,7 @@
    "id": "btm",
    "name": "Batman Merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -209026,7 +209379,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B23323224712482",
@@ -209052,27 +209405,37 @@
      "Sason",
      "Gercüş",
      "Hasankeyf"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:06:55",
+    "shipped": "2026-11-04T04:27:22",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 31.9,
-     "stations": 1.2,
-     "places": 2.0,
-     "routes": 21.6,
-     "merge": 1.0,
-     "nocar": 1.9,
-     "everyday": 1.3
+     "build": 64.9,
+     "stations": 11.1,
+     "places": 4.0,
+     "routes": 33.9,
+     "merge": 2.4,
+     "everyday": 2.7
     },
-    "built": "2026-11-04T02:34:48",
+    "built_sha": {
+     "json_sha256": "bf3872a285da17c08695f824b2a7558035bf5d4029781c7f96defa8d4f6e83eb",
+     "bin_sha256": "312a757553c6bd46e92d8a4c7910de430e5477b309247bc733cee1d178d72ebc"
+    },
+    "built_on": "3d757e7390425ca6",
+    "gated": "2026-12-18T20:15:36",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.17994374430065746"
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:15:53",
-    "shipped": "2026-11-04T04:27:22"
+    "gate_sha": {
+     "json_sha256": "bf3872a285da17c08695f824b2a7558035bf5d4029781c7f96defa8d4f6e83eb",
+     "bin_sha256": "312a757553c6bd46e92d8a4c7910de430e5477b309247bc733cee1d178d72ebc"
+    }
    }
   },
   {
@@ -209080,7 +209443,7 @@
    "id": "edi",
    "name": "Edirne merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -209097,7 +209460,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B35722603775069",
@@ -209135,25 +209498,35 @@
      "Süloğlu",
      "Lalapaşa",
      "Pehlivanköy"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:08:31",
+    "shipped": "2026-11-04T04:27:23",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 51.9,
-     "stations": 1.1,
-     "places": 2.6,
-     "routes": 57.7,
-     "merge": 1.3,
-     "nocar": 1.8,
-     "everyday": 1.2
+     "build": 94.2,
+     "stations": 10.2,
+     "places": 5.1,
+     "routes": 73.3,
+     "merge": 2.8,
+     "everyday": 3.8
     },
-    "built": "2026-11-04T02:35:46",
+    "built_sha": {
+     "json_sha256": "b0168893089d0e100948017895774c9c88a351abb0cb1ec15d86d4a986df3197",
+     "bin_sha256": "86d6396d9ed82072ef07f15885dd57722e54c0a145cf5bf21dfb35b2dfe065e8"
+    },
+    "built_on": "844bd94113607cc5",
+    "gated": "2026-12-18T20:15:36",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-04T03:15:53",
-    "shipped": "2026-11-04T04:27:23"
+    "gate_sha": {
+     "json_sha256": "b0168893089d0e100948017895774c9c88a351abb0cb1ec15d86d4a986df3197",
+     "bin_sha256": "86d6396d9ed82072ef07f15885dd57722e54c0a145cf5bf21dfb35b2dfe065e8"
+    }
    }
   },
   {
@@ -209161,7 +209534,7 @@
    "id": "isr",
    "name": "Isparta merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -209178,7 +209551,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B23567974096892",
@@ -209234,25 +209607,37 @@
      "Uluborlu",
      "Atabey",
      "Altınyayla"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:21:51",
+    "shipped": "2026-11-04T04:27:23",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 47.4,
-     "stations": 0.9,
-     "places": 2.5,
-     "routes": 60.1,
-     "merge": 1.2,
-     "nocar": 1.8,
-     "everyday": 1.5
+     "build": 65.9,
+     "stations": 5.3,
+     "places": 3.7,
+     "routes": 57.7,
+     "merge": 1.7,
+     "everyday": 1.9
     },
-    "built": "2026-11-04T02:39:32",
+    "built_sha": {
+     "json_sha256": "aad7917c9e8ac470735c33960d045d82b16da789fbc8d0588e985af86f2a3902",
+     "bin_sha256": "dd6c129e7f8d21a628be14d638029c5b848b7e8490fe6840d5dfd8633cf616d9"
+    },
+    "built_on": "5f6f8e53fdf71d5a",
+    "gated": "2026-12-18T20:26:55",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:16:04",
-    "shipped": "2026-11-04T04:27:23"
+    "gate_sha": {
+     "json_sha256": "aad7917c9e8ac470735c33960d045d82b16da789fbc8d0588e985af86f2a3902",
+     "bin_sha256": "dd6c129e7f8d21a628be14d638029c5b848b7e8490fe6840d5dfd8633cf616d9"
+    }
    }
   },
   {
@@ -209260,7 +209645,7 @@
    "id": "ino",
    "name": "İnegöl",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -209277,7 +209662,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B21454530006409",
@@ -209311,28 +209696,37 @@
      "Gölpazarı",
      "Pazaryeri",
      "Yenipazar"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:08:46",
+    "shipped": "2026-11-04T04:27:24",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 27.7,
-     "stations": 1.1,
-     "places": 1.9,
-     "routes": 50.2,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 76.5,
+     "stations": 4.9,
+     "places": 3.7,
+     "routes": 64.3,
+     "merge": 3.3,
+     "everyday": 3.1
     },
-    "built": "2026-11-04T02:35:34",
+    "built_sha": {
+     "json_sha256": "b9d3b16b8018847685949f7bcdbbd8ad51dc200b6a55d208368491332aad6c07",
+     "bin_sha256": "e917a02be443f3ba15ca00ec9a53aeae87a851f243174ddd05e1bba4cf87cbfc"
+    },
+    "built_on": "4c46ea5af8058cdc",
+    "gated": "2026-12-18T20:15:36",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1036282923105629",
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-04T03:15:54",
-    "shipped": "2026-11-04T04:27:24"
+    "gate_sha": {
+     "json_sha256": "b9d3b16b8018847685949f7bcdbbd8ad51dc200b6a55d208368491332aad6c07",
+     "bin_sha256": "e917a02be443f3ba15ca00ec9a53aeae87a851f243174ddd05e1bba4cf87cbfc"
+    }
    }
   },
   {
@@ -209340,7 +209734,7 @@
    "id": "spx",
    "name": "Silopi",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -209357,7 +209751,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B36991847269691",
@@ -209385,28 +209779,37 @@
      "Uludere",
      "Beytüşşebap",
      "Güçlükonak"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:08:20",
+    "shipped": "2026-11-04T04:27:24",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 28.8,
-     "stations": 1.2,
-     "places": 2.3,
-     "routes": 20.5,
-     "merge": 1.0,
-     "nocar": 1.6,
-     "everyday": 1.2
+     "build": 69.3,
+     "stations": 19.0,
+     "places": 4.7,
+     "routes": 28.8,
+     "merge": 2.1,
+     "everyday": 2.6
     },
-    "built": "2026-11-04T02:35:10",
+    "built_sha": {
+     "json_sha256": "749ee984f4eb9027682b916a3de853050819b499686e60674136d03689cef77d",
+     "bin_sha256": "9734d77dd7cca966bdcb62075e3607f2ee5d99576c9fa0d649bd2f31d91e516a"
+    },
+    "built_on": "b9d26b63785b8498",
+    "gated": "2026-12-18T20:15:36",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8288515526995599",
-      "top_zone_jobs_share 0.11239344476856948"
+      "pop_vs_plan 0.8288122311580097"
      ]
     },
-    "gated": "2026-11-04T03:15:54",
-    "shipped": "2026-11-04T04:27:24"
+    "gate_sha": {
+     "json_sha256": "749ee984f4eb9027682b916a3de853050819b499686e60674136d03689cef77d",
+     "bin_sha256": "9734d77dd7cca966bdcb62075e3607f2ee5d99576c9fa0d649bd2f31d91e516a"
+    }
    }
   },
   {
@@ -209414,7 +209817,7 @@
    "id": "afy",
    "name": "Afyonkarahisar (Merkez İlçe)",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -209431,7 +209834,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B49774996339871",
@@ -209479,27 +209882,37 @@
      "Çobanlar",
      "Hocalar",
      "Bayat"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:14:09",
+    "shipped": "2026-11-04T04:27:24",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 31.4,
-     "stations": 1.5,
-     "places": 3.3,
-     "routes": 59.2,
-     "merge": 1.3,
-     "nocar": 1.6,
-     "everyday": 1.0
+     "build": 76.5,
+     "stations": 3.6,
+     "places": 3.4,
+     "routes": 57.2,
+     "merge": 2.3,
+     "everyday": 2.1
     },
-    "built": "2026-11-04T02:35:56",
+    "built_sha": {
+     "json_sha256": "f265e3154aa332a40f27ef53d11d2befad6e4a90e0c419810a35aaaa941e478e",
+     "bin_sha256": "a68e33e61e13e643e178e74a926116178868d19d99c817f78d8854a71149ee91"
+    },
+    "built_on": "6b4df6550cd8ad8a",
+    "gated": "2026-12-18T20:20:23",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11681259218118992"
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:15:55",
-    "shipped": "2026-11-04T04:27:24"
+    "gate_sha": {
+     "json_sha256": "f265e3154aa332a40f27ef53d11d2befad6e4a90e0c419810a35aaaa941e478e",
+     "bin_sha256": "a68e33e61e13e643e178e74a926116178868d19d99c817f78d8854a71149ee91"
+    }
    }
   },
   {
@@ -209507,7 +209920,7 @@
    "id": "osi",
    "name": "Osmaniye (merkez)",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -209524,7 +209937,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B8721285077518",
@@ -209550,29 +209963,38 @@
      "Bahçe",
      "Toprakkale",
      "Hasanbeyli"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:21:29",
+    "shipped": "2026-11-04T04:27:25",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 28.9,
-     "stations": 1.3,
-     "places": 2.2,
-     "routes": 29.6,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 0.9
+     "build": 43.9,
+     "stations": 4.0,
+     "places": 3.4,
+     "routes": 30.8,
+     "merge": 1.5,
+     "everyday": 2.0
     },
-    "built": "2026-11-04T02:39:18",
+    "built_sha": {
+     "json_sha256": "ccc04cd9ed081d230e8e399d85532355a704fb34ed44a3d12b9dec9c16a7f216",
+     "bin_sha256": "77368f30e03dd8183c4f381f6e8c8b518051faaa3fa68a31e104b8cf9c7c5ed5"
+    },
+    "built_on": "9d11905fb60782a6",
+    "gated": "2026-12-18T20:24:16",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.21340576967017044",
-      "top_school_cell_pupils 6000.0"
+      "top_school_cell_pupils 6000.0",
+      "fleet_range 1"
      ]
     },
-    "parked": "2026-11-04T03:14:45",
-    "gated": "2026-11-04T03:30:14",
-    "shipped": "2026-11-04T04:27:25"
+    "gate_sha": {
+     "json_sha256": "ccc04cd9ed081d230e8e399d85532355a704fb34ed44a3d12b9dec9c16a7f216",
+     "bin_sha256": "77368f30e03dd8183c4f381f6e8c8b518051faaa3fa68a31e104b8cf9c7c5ed5"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one provincial town in its countryside: its centre is the zone's top job cell"
@@ -209583,7 +210005,7 @@
    "id": "kuy",
    "name": "Kütahya merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -209600,7 +210022,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B19462176511596",
@@ -209638,25 +210060,37 @@
      "Çavdarhisar",
      "Pazarlar",
      "Şaphane"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:13:52",
+    "shipped": "2026-11-04T04:27:25",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 27.8,
-     "stations": 1.7,
-     "places": 2.7,
-     "routes": 42.4,
-     "merge": 1.2,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 71.5,
+     "stations": 4.0,
+     "places": 3.5,
+     "routes": 42.8,
+     "merge": 1.5,
+     "everyday": 1.9
     },
-    "built": "2026-11-04T02:35:40",
+    "built_sha": {
+     "json_sha256": "8106e615eaa612886c2eb37f01b1d6b6fd440a01a578a4a40ebf1ee6be0fb66e",
+     "bin_sha256": "968f2313e3439f8c4ca2e927dd6628f82ac1951215ceb9cd8751e73ec6e5f9de"
+    },
+    "built_on": "eda46c595dd45d7e",
+    "gated": "2026-12-18T20:20:23",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:15:55",
-    "shipped": "2026-11-04T04:27:25"
+    "gate_sha": {
+     "json_sha256": "8106e615eaa612886c2eb37f01b1d6b6fd440a01a578a4a40ebf1ee6be0fb66e",
+     "bin_sha256": "968f2313e3439f8c4ca2e927dd6628f82ac1951215ceb9cd8751e73ec6e5f9de"
+    }
    }
   },
   {
@@ -209664,7 +210098,7 @@
    "id": "sly",
    "name": "Süleymanpaşa",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -209681,7 +210115,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B95455201540726",
@@ -209715,25 +210149,35 @@
      "Muratlı",
      "Enez",
      "Eceabat"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:10:55",
+    "shipped": "2026-11-04T04:27:26",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 46.3,
-     "stations": 1.3,
-     "places": 2.6,
-     "routes": 46.7,
-     "merge": 1.1,
-     "nocar": 1.9,
-     "everyday": 1.2
+     "build": 81.5,
+     "stations": 6.2,
+     "places": 4.4,
+     "routes": 55.1,
+     "merge": 2.1,
+     "everyday": 2.3
     },
-    "built": "2026-11-04T02:36:09",
+    "built_sha": {
+     "json_sha256": "fe71e5d574341b7715cc6a0de46a118a74c5b0264b25fbe4b0d7b20aaed42243",
+     "bin_sha256": "602b43d9b37d2a66902d0826baa963889bbf3a19f8e70589c3ba0f369b4bfa75"
+    },
+    "built_on": "99fec2736b555f13",
+    "gated": "2026-12-18T20:15:36",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-04T03:15:56",
-    "shipped": "2026-11-04T04:27:26"
+    "gate_sha": {
+     "json_sha256": "fe71e5d574341b7715cc6a0de46a118a74c5b0264b25fbe4b0d7b20aaed42243",
+     "bin_sha256": "602b43d9b37d2a66902d0826baa963889bbf3a19f8e70589c3ba0f369b4bfa75"
+    }
    }
   },
   {
@@ -209741,7 +210185,7 @@
    "id": "sva",
    "name": "Sivas merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -209758,7 +210202,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B33032294423976",
@@ -209782,29 +210226,39 @@
      "Yıldızeli",
      "Gemerek",
      "Altınyayla"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:10:22",
+    "shipped": "2026-11-04T04:27:26",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 29.7,
-     "stations": 1.4,
-     "places": 2.3,
-     "routes": 28.2,
-     "merge": 1.0,
-     "nocar": 1.9,
-     "everyday": 1.2
+     "build": 58.1,
+     "stations": 8.3,
+     "places": 3.0,
+     "routes": 34.0,
+     "merge": 1.7,
+     "everyday": 2.2
     },
-    "built": "2026-11-04T02:35:37",
+    "built_sha": {
+     "json_sha256": "02f4b80ab4defbd0ab019d91482df6c5ecae818e038a71d79972b03bc633b2d2",
+     "bin_sha256": "de6fe86f655c54ee19a0e1bad0232f9058c5cd10b8bf5d6e96a72de9376aded4"
+    },
+    "built_on": "5713fe5272f2b482",
+    "gated": "2026-12-18T20:15:36",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8397487186950474",
-      "top_zone_jobs_share 0.2062039222262918"
+      "pop_vs_plan 0.8397487186772901",
+      "top_zone_jobs_share 0.257154986454224",
+      "fleet_range 1"
      ]
     },
-    "parked": "2026-11-04T03:14:32",
-    "gated": "2026-11-04T03:30:11",
-    "shipped": "2026-11-04T04:27:26"
+    "gate_sha": {
+     "json_sha256": "02f4b80ab4defbd0ab019d91482df6c5ecae818e038a71d79972b03bc633b2d2",
+     "bin_sha256": "de6fe86f655c54ee19a0e1bad0232f9058c5cd10b8bf5d6e96a72de9376aded4"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one provincial town in its countryside: its centre is the zone's top job cell"
@@ -209815,7 +210269,7 @@
    "id": "adm",
    "name": "Adıyaman merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -209832,7 +210286,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B21974085302576",
@@ -209862,27 +210316,37 @@
      "Çelikhan",
      "Samsat",
      "Tut"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:22:30",
+    "shipped": "2026-11-04T04:27:27",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 45.6,
-     "stations": 0.9,
-     "places": 2.1,
-     "routes": 29.2,
-     "merge": 1.0,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 63.7,
+     "stations": 42.5,
+     "places": 2.5,
+     "routes": 31.6,
+     "merge": 1.9,
+     "everyday": 2.1
     },
-    "built": "2026-11-04T02:39:59",
+    "built_sha": {
+     "json_sha256": "4d33d342de75ccfb46f158bce7f92567a399316f44db46baa1ab653b21bb4610",
+     "bin_sha256": "2d5cff1fa2325311cbb6d16505eaa00c9ba180c1ce53e1d7317bbf7efe156351"
+    },
+    "built_on": "8514acb98ebff49c",
+    "gated": "2026-12-18T20:26:55",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1054891135526948"
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:16:05",
-    "shipped": "2026-11-04T04:27:27"
+    "gate_sha": {
+     "json_sha256": "4d33d342de75ccfb46f158bce7f92567a399316f44db46baa1ab653b21bb4610",
+     "bin_sha256": "2d5cff1fa2325311cbb6d16505eaa00c9ba180c1ce53e1d7317bbf7efe156351"
+    }
    }
   },
   {
@@ -209890,7 +210354,7 @@
    "id": "kse",
    "name": "Kırşehir merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -209907,7 +210371,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B77763600838598",
@@ -209937,28 +210401,38 @@
      "Mucur",
      "Boztepe",
      "Çelebi"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:21:41",
+    "shipped": "2026-11-04T04:27:27",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 30.6,
-     "stations": 1.2,
-     "places": 2.2,
-     "routes": 31.4,
-     "merge": 0.8,
-     "nocar": 1.7,
-     "everyday": 1.1
+     "build": 44.7,
+     "stations": 4.2,
+     "places": 2.9,
+     "routes": 34.4,
+     "merge": 1.4,
+     "everyday": 1.8
     },
-    "built": "2026-11-04T02:39:51",
+    "built_sha": {
+     "json_sha256": "93194a8cda39f1f1c61dc6217e60511d51670f14f76474311a1023d7dfa69f7a",
+     "bin_sha256": "ba80f85210f467a6127c04268b358e25c027739c8b5b98677e56b185c3f2b2c7"
+    },
+    "built_on": "29ef075de092982a",
+    "gated": "2026-12-18T20:26:55",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.7753339780976086",
-      "top_zone_jobs_share 0.10902316820328654"
+      "pop_vs_plan 0.7753339775156639",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:16:05",
-    "shipped": "2026-11-04T04:27:27"
+    "gate_sha": {
+     "json_sha256": "93194a8cda39f1f1c61dc6217e60511d51670f14f76474311a1023d7dfa69f7a",
+     "bin_sha256": "ba80f85210f467a6127c04268b358e25c027739c8b5b98677e56b185c3f2b2c7"
+    }
    }
   },
   {
@@ -209966,7 +210440,7 @@
    "id": "msm",
    "name": "Muş merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -209983,7 +210457,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B6478152958828",
@@ -210019,27 +210493,37 @@
      "Mutki",
      "Adilcevaz",
      "Hasköy"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:10:38",
+    "shipped": "2026-11-04T04:27:27",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 37.2,
-     "stations": 1.4,
-     "places": 2.2,
-     "routes": 28.5,
-     "merge": 1.0,
-     "nocar": 1.8,
-     "everyday": 1.1
+     "build": 57.5,
+     "stations": 7.4,
+     "places": 4.5,
+     "routes": 32.8,
+     "merge": 1.6,
+     "everyday": 3.7
     },
-    "built": "2026-11-04T02:35:47",
+    "built_sha": {
+     "json_sha256": "d90b4da8f0ac5b776999218a298bea598a12b3cfe7288db46743ce33b9b5fd65",
+     "bin_sha256": "899ea4e719534f0a10a753ade75f14f2c204ab1a191ecb48986cde3452bc9ece"
+    },
+    "built_on": "ff4f1b06b26fda9c",
+    "gated": "2026-12-18T20:15:36",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5275.205078125"
+      "top_school_cell_pupils 5151.8134765625"
      ]
     },
-    "gated": "2026-11-04T03:15:56",
-    "shipped": "2026-11-04T04:27:27"
+    "gate_sha": {
+     "json_sha256": "d90b4da8f0ac5b776999218a298bea598a12b3cfe7288db46743ce33b9b5fd65",
+     "bin_sha256": "899ea4e719534f0a10a753ade75f14f2c204ab1a191ecb48986cde3452bc9ece"
+    }
    }
   },
   {
@@ -210047,7 +210531,7 @@
    "id": "yum",
    "name": "Yumurtalık",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -210064,7 +210548,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B41479825758135",
@@ -210084,31 +210568,39 @@
      "Yumurtalık",
      "Ceyhan",
      "Karataş"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:10:41",
+    "shipped": "2026-11-04T04:27:28",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 34.3,
-     "stations": 1.5,
-     "places": 2.8,
-     "routes": 29.6,
-     "merge": 1.0,
-     "nocar": 1.8,
-     "everyday": 1.2
+     "build": 52.3,
+     "stations": 8.5,
+     "places": 4.0,
+     "routes": 38.4,
+     "merge": 2.4,
+     "everyday": 2.5
     },
-    "built": "2026-11-04T02:36:02",
+    "built_sha": {
+     "json_sha256": "66e6fd12b4faae8dd6149d4a45cdf86ac8b970515b4bc04b6103200d23ed2379",
+     "bin_sha256": "175e46ac45578d4a36ed68a35960ccc8dd7e97cdc234c9e94150082242f000f9"
+    },
+    "built_on": "000973011bb2076b",
+    "gated": "2026-12-18T20:15:36",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.41767996333837737",
-      "pop_vs_ghsl_other 0.4196798467517143",
-      "top_zone_jobs_share 0.12451020548975601",
+      "pop_vs_plan 0.43278045269502724",
+      "pop_vs_ghsl_other 0.4336549776064237",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-11-04T03:14:33",
-    "gated": "2026-11-04T03:30:12",
-    "shipped": "2026-11-04T04:27:28"
+    "gate_sha": {
+     "json_sha256": "66e6fd12b4faae8dd6149d4a45cdf86ac8b970515b4bc04b6103200d23ed2379",
+     "bin_sha256": "175e46ac45578d4a36ed68a35960ccc8dd7e97cdc234c9e94150082242f000f9"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "census hook: the 2022 register with the Syrians under temporary protection by ilce (Adana's people sit in Seyhan's outline, not Ceyhan's)"
@@ -210119,7 +210611,7 @@
    "id": "cnk",
    "name": "Çanakkale merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -210136,7 +210628,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B9750170463020",
@@ -210170,25 +210662,37 @@
      "Ayvacik",
      "Imbros",
      "Bozcaada"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:12:44",
+    "shipped": "2026-11-04T04:27:28",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 37.6,
-     "stations": 1.4,
-     "places": 2.4,
-     "routes": 39.8,
-     "merge": 1.3,
-     "nocar": 1.6,
-     "everyday": 1.0
+     "build": 68.1,
+     "stations": 4.2,
+     "places": 3.1,
+     "routes": 49.7,
+     "merge": 6.4,
+     "everyday": 7.3
     },
-    "built": "2026-11-04T02:36:37",
+    "built_sha": {
+     "json_sha256": "ee4071be3f1a4f9b31b603148d5e8fd749b1a530ff589a8426da99f29be01323",
+     "bin_sha256": "6b31818df97a2cfb5bcb44c4aaaf602cc5d826ed93324504be65b2f50b4c93ce"
+    },
+    "built_on": "f0f15baa54356c8f",
+    "gated": "2026-12-18T20:20:23",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:15:56",
-    "shipped": "2026-11-04T04:27:28"
+    "gate_sha": {
+     "json_sha256": "ee4071be3f1a4f9b31b603148d5e8fd749b1a530ff589a8426da99f29be01323",
+     "bin_sha256": "6b31818df97a2cfb5bcb44c4aaaf602cc5d826ed93324504be65b2f50b4c93ce"
+    }
    }
   },
   {
@@ -210196,7 +210700,7 @@
    "id": "yae",
    "name": "Yalova merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -210213,7 +210717,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B6973395963202",
@@ -210247,27 +210751,34 @@
     "hand_edit": {
      "task": "T-3488",
      "why": "Arnavutkoy (Istanbul Airport) is an Istanbul district, merged into Istanbul's zone (Anita 2026-11-16, open-source issue 11); Karamursel back to Kocaeli and Altinova to Yalova, their provinces"
-    }
+    },
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261117-031810",
-    "built": "2026-11-17T03:21:13",
-    "gated": "2026-11-17T03:23:59",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:12:25",
     "shipped": "2026-11-17T04:17:48",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 23.2,
-     "stations": 0.9,
-     "places": 1.6,
-     "routes": 22.0,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 55.8,
+     "stations": 2.8,
+     "places": 2.8,
+     "routes": 36.5,
+     "merge": 2.3,
+     "everyday": 2.6
     },
+    "built_sha": {
+     "json_sha256": "9288d8decb5af39be9e559114decad36efb71a9aa85942f309a890f863a139c0",
+     "bin_sha256": "1f4b50176580091900300ccbcd143912abed70afae829d04814179711b25e414"
+    },
+    "built_on": "a00dfbd54a209c22",
+    "gated": "2026-12-18T20:20:23",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.1158581645984844",
-      "fleet_range 1"
-     ]
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "9288d8decb5af39be9e559114decad36efb71a9aa85942f309a890f863a139c0",
+     "bin_sha256": "1f4b50176580091900300ccbcd143912abed70afae829d04814179711b25e414"
     }
    }
   },
@@ -210276,7 +210787,7 @@
    "id": "tom",
    "name": "Tokat merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -210293,7 +210804,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B97580121786260",
@@ -210331,29 +210842,39 @@
      "Artova",
      "Sulusaray",
      "Başçiftlik"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:13:19",
+    "shipped": "2026-11-04T04:27:29",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 35.4,
-     "stations": 1.1,
-     "places": 2.5,
-     "routes": 44.9,
-     "merge": 1.3,
-     "nocar": 1.9,
-     "everyday": 1.3
+     "build": 68.1,
+     "stations": 10.1,
+     "places": 4.0,
+     "routes": 65.5,
+     "merge": 2.5,
+     "everyday": 2.7
     },
-    "built": "2026-11-04T02:37:07",
+    "built_sha": {
+     "json_sha256": "8793586bc9209140b39ef91e2adb4a2ea711ecfa409ae02be036d7cee389c245",
+     "bin_sha256": "553eeb7499c2325a3f890c118f27135792e05167c1bba2e400aca689f73e9d7a"
+    },
+    "built_on": "ad8ca2321cddd0de",
+    "gated": "2026-12-18T20:20:23",
     "gate": {
      "warn": [
-      "pop_vs_plan 1.23741268899266",
-      "top_zone_jobs_share 0.12481434423984354",
-      "top_school_cell_pupils 6000.0"
+      "pop_vs_plan 1.2374126896233808",
+      "top_school_cell_pupils 6000.0",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:15:57",
-    "shipped": "2026-11-04T04:27:29"
+    "gate_sha": {
+     "json_sha256": "8793586bc9209140b39ef91e2adb4a2ea711ecfa409ae02be036d7cee389c245",
+     "bin_sha256": "553eeb7499c2325a3f890c118f27135792e05167c1bba2e400aca689f73e9d7a"
+    }
    }
   },
   {
@@ -210361,7 +210882,7 @@
    "id": "tsu",
    "name": "Tarsus",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -210378,7 +210899,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B22429834730887"
@@ -210394,27 +210915,37 @@
     "zone": "T-723",
     "unit_names": [
      "Tarsus"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:13:18",
+    "shipped": "2026-11-04T04:27:30",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 35.1,
-     "stations": 1.1,
-     "places": 2.5,
-     "routes": 30.7,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.3
+     "build": 73.7,
+     "stations": 8.3,
+     "places": 3.6,
+     "routes": 49.7,
+     "merge": 2.3,
+     "everyday": 2.6
     },
-    "built": "2026-11-04T02:36:54",
+    "built_sha": {
+     "json_sha256": "0a3380d6eca112eca04355cb947d3634d34e0a5cab89d968f1218fa87e4b6c8b",
+     "bin_sha256": "a1a301e5c6ab6ec32c6bf283ab02f711c9edd2eeb049c7be0b94c112ad611ec1"
+    },
+    "built_on": "efc4fa1fdd16e429",
+    "gated": "2026-12-18T20:20:23",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.793189538667149"
+      "pop_vs_plan 0.7931895383432123"
      ]
     },
-    "gated": "2026-11-04T03:15:58",
-    "shipped": "2026-11-04T04:27:30"
+    "gate_sha": {
+     "json_sha256": "0a3380d6eca112eca04355cb947d3634d34e0a5cab89d968f1218fa87e4b6c8b",
+     "bin_sha256": "a1a301e5c6ab6ec32c6bf283ab02f711c9edd2eeb049c7be0b94c112ad611ec1"
+    }
    }
   },
   {
@@ -210422,7 +210953,7 @@
    "id": "nix",
    "name": "Niğde (merkez)",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -210439,7 +210970,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B6368425336150",
@@ -210465,27 +210996,37 @@
      "Ulukisla",
      "Çiftlik",
      "Altunhisar"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:22:49",
+    "shipped": "2026-11-04T04:27:30",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 27.4,
-     "stations": 1.0,
-     "places": 2.1,
-     "routes": 26.0,
-     "merge": 0.8,
-     "nocar": 1.3,
-     "everyday": 1.0
+     "build": 40.4,
+     "stations": 2.1,
+     "places": 2.7,
+     "routes": 28.5,
+     "merge": 1.7,
+     "everyday": 2.0
     },
-    "built": "2026-11-04T02:39:56",
+    "built_sha": {
+     "json_sha256": "2519f99363163a83310f44998299e900785fc1e40f6ef83bc564676e1e61b153",
+     "bin_sha256": "12613559755322dcc841135ef6fb8a40c6feb3bcabd5667de16278f49e71582b"
+    },
+    "built_on": "ee25fc4edf6d6116",
+    "gated": "2026-12-18T20:26:55",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.10301520088926232"
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:16:06",
-    "shipped": "2026-11-04T04:27:30"
+    "gate_sha": {
+     "json_sha256": "2519f99363163a83310f44998299e900785fc1e40f6ef83bc564676e1e61b153",
+     "bin_sha256": "12613559755322dcc841135ef6fb8a40c6feb3bcabd5667de16278f49e71582b"
+    }
    }
   },
   {
@@ -210493,7 +211034,7 @@
    "id": "blm",
    "name": "Bolu Merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -210510,7 +211051,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B29554911606653",
@@ -210546,25 +211087,37 @@
      "Dörtdivan",
      "Yeniçağa",
      "Çamlıdere"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:25:53",
+    "shipped": "2026-11-04T04:27:31",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 47.9,
-     "stations": 1.0,
-     "places": 2.5,
-     "routes": 49.2,
-     "merge": 0.8,
-     "nocar": 1.3,
-     "everyday": 0.8
+     "build": 65.2,
+     "stations": 5.5,
+     "places": 4.3,
+     "routes": 46.9,
+     "merge": 1.3,
+     "everyday": 1.4
     },
-    "built": "2026-11-04T02:40:47",
+    "built_sha": {
+     "json_sha256": "f10f098e5e29a6a169adfa5b29403897f6dc77242a25110b5df915cbf13585bd",
+     "bin_sha256": "de5db04e3af20d41a1e9dd3d85654a98362f733dcb588ee19ccc5b1b856cdb0f"
+    },
+    "built_on": "13e1d3a1d424f4ae",
+    "gated": "2026-12-18T20:28:50",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:16:06",
-    "shipped": "2026-11-04T04:27:31"
+    "gate_sha": {
+     "json_sha256": "f10f098e5e29a6a169adfa5b29403897f6dc77242a25110b5df915cbf13585bd",
+     "bin_sha256": "de5db04e3af20d41a1e9dd3d85654a98362f733dcb588ee19ccc5b1b856cdb0f"
+    }
    }
   },
   {
@@ -210572,7 +211125,7 @@
    "id": "duz",
    "name": "Düzce merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -210589,7 +211142,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B70364934790471",
@@ -210619,25 +211172,37 @@
      "Cumayeri",
      "Gölyaka",
      "Gümüşova"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:17:41",
+    "shipped": "2026-11-04T04:27:31",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 23.1,
-     "stations": 1.2,
-     "places": 2.2,
-     "routes": 24.5,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "build": 48.8,
+     "stations": 2.7,
+     "places": 4.0,
+     "routes": 30.6,
+     "merge": 2.1,
+     "everyday": 2.9
     },
-    "built": "2026-11-04T02:36:42",
+    "built_sha": {
+     "json_sha256": "7d3a72c54e77500d3c6b5d599eca3e4cf501ab2bd99bbcdfb309c96bfa070c80",
+     "bin_sha256": "ad53b7849322e01f3e5a838838c8431e485065bd080364b2e9962de36bc118c4"
+    },
+    "built_on": "1a3b7f17b1dfb23d",
+    "gated": "2026-12-18T20:24:16",
     "gate": {
-     "warn": []
+     "warn": [
+      "fleet_range 1"
+     ]
     },
-    "gated": "2026-11-04T03:15:58",
-    "shipped": "2026-11-04T04:27:31"
+    "gate_sha": {
+     "json_sha256": "7d3a72c54e77500d3c6b5d599eca3e4cf501ab2bd99bbcdfb309c96bfa070c80",
+     "bin_sha256": "ad53b7849322e01f3e5a838838c8431e485065bd080364b2e9962de36bc118c4"
+    }
    }
   },
   {
@@ -210645,7 +211210,7 @@
    "id": "srz",
    "name": "Siirt (merkez)",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -210662,7 +211227,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B34987359358505",
@@ -210690,30 +211255,39 @@
      "Pervari",
      "Eruh",
      "Tillo"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:17:50",
+    "shipped": "2026-11-04T04:27:31",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 27.8,
-     "stations": 1.2,
-     "places": 2.4,
-     "routes": 21.3,
-     "merge": 0.8,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 50.7,
+     "stations": 9.8,
+     "places": 5.0,
+     "routes": 28.7,
+     "merge": 2.1,
+     "everyday": 2.9
     },
-    "built": "2026-11-04T02:36:45",
+    "built_sha": {
+     "json_sha256": "f23d337e79a3f3dcef15a15aaad6f9b12c4c008bbcfe1f4c42943a3d3c7cfd7a",
+     "bin_sha256": "3d744eedd10f31256dfa1f3a0ee00db9d7d56d83753c3a4b950a54ae6d22ac25"
+    },
+    "built_on": "c555059830f528e0",
+    "gated": "2026-12-18T20:24:16",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.7924571326197526",
-      "top_zone_jobs_share 0.21212646586886644",
-      "drive_factor_median 2.117000016612675"
+      "pop_vs_plan 0.792457132246526",
+      "drive_factor_median 2.117000016612675",
+      "fleet_range 1"
      ]
     },
-    "parked": "2026-11-04T03:14:36",
-    "gated": "2026-11-04T03:30:12",
-    "shipped": "2026-11-04T04:27:31"
+    "gate_sha": {
+     "json_sha256": "f23d337e79a3f3dcef15a15aaad6f9b12c4c008bbcfe1f4c42943a3d3c7cfd7a",
+     "bin_sha256": "3d744eedd10f31256dfa1f3a0ee00db9d7d56d83753c3a4b950a54ae6d22ac25"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one provincial town in its countryside: its centre is the zone's top job cell"
@@ -210724,7 +211298,7 @@
    "id": "usa",
    "name": "Uşak merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -210741,7 +211315,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B16266988631438",
@@ -210767,27 +211341,37 @@
      "Sivaslı",
      "Ulubey",
      "Karahallı"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:14:50",
+    "shipped": "2026-11-04T04:27:32",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 25.4,
-     "stations": 1.9,
-     "places": 2.9,
-     "routes": 28.2,
-     "merge": 1.0,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 42.2,
+     "stations": 3.4,
+     "places": 2.8,
+     "routes": 34.6,
+     "merge": 2.1,
+     "everyday": 2.7
     },
-    "built": "2026-11-04T02:37:00",
+    "built_sha": {
+     "json_sha256": "31391c74e5dc3c4f7451c576554151406401affe3a2eba04152490aa7ef34388",
+     "bin_sha256": "6a4d33544b388905c8196d7071e225511799ec03f1250a8b363825096ef0c171"
+    },
+    "built_on": "507c2392aee3115c",
+    "gated": "2026-12-18T20:20:23",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.15464072524948494"
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:15:59",
-    "shipped": "2026-11-04T04:27:32"
+    "gate_sha": {
+     "json_sha256": "31391c74e5dc3c4f7451c576554151406401affe3a2eba04152490aa7ef34388",
+     "bin_sha256": "6a4d33544b388905c8196d7071e225511799ec03f1250a8b363825096ef0c171"
+    }
    }
   },
   {
@@ -210795,7 +211379,7 @@
    "id": "bfr",
    "name": "Bafra",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -210812,7 +211396,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B76534692680801",
@@ -210850,28 +211434,37 @@
      "Türkeli",
      "Yakakent",
      "Saraydüzü"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:15:26",
+    "shipped": "2026-11-04T04:27:32",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 46.0,
-     "stations": 1.4,
-     "places": 2.1,
-     "routes": 37.3,
-     "merge": 1.0,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "build": 58.1,
+     "stations": 8.7,
+     "places": 3.7,
+     "routes": 47.1,
+     "merge": 1.7,
+     "everyday": 2.1
     },
-    "built": "2026-11-04T02:37:34",
+    "built_sha": {
+     "json_sha256": "8a587670f51802b9c4fbf42d3b1be7f63d8a57a61f8010f9bab78754006f2665",
+     "bin_sha256": "af42de2bc12da9e23cbbcc1624da30ff963395b2681d0aebaceb59fcc5d9931c"
+    },
+    "built_on": "ed4d700ae347cacc",
+    "gated": "2026-12-18T20:20:23",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.10746507273168342",
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "gated": "2026-11-04T03:15:59",
-    "shipped": "2026-11-04T04:27:32"
+    "gate_sha": {
+     "json_sha256": "8a587670f51802b9c4fbf42d3b1be7f63d8a57a61f8010f9bab78754006f2665",
+     "bin_sha256": "af42de2bc12da9e23cbbcc1624da30ff963395b2681d0aebaceb59fcc5d9931c"
+    }
    }
   },
   {
@@ -210879,7 +211472,7 @@
    "id": "ksa",
    "name": "Kastamonu merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -210896,7 +211489,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B97142079698078",
@@ -210946,27 +211539,38 @@
      "Seydiler",
      "Ağlı",
      "Abana"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:25:43",
+    "shipped": "2026-11-04T04:27:33",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 29.2,
-     "stations": 1.3,
-     "places": 1.9,
-     "routes": 33.4,
-     "merge": 1.3,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 47.8,
+     "stations": 2.8,
+     "places": 3.2,
+     "routes": 31.3,
+     "merge": 1.7,
+     "everyday": 1.7
     },
-    "built": "2026-11-04T02:40:29",
+    "built_sha": {
+     "json_sha256": "f927e251a8b04514c40544516151c00a6d18cd78de24eb7369a73302aec5fea6",
+     "bin_sha256": "2e427138a627d9bfbe9b335ed640405cd391cb00376b9c7b7af76cc16c934a8a"
+    },
+    "built_on": "55efcb9739293fa5",
+    "gated": "2026-12-18T20:28:50",
     "gate": {
      "warn": [
-      "drive_factor_median 2.0200555277086965"
+      "drive_factor_median 2.0200555277086965",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:16:07",
-    "shipped": "2026-11-04T04:27:33"
+    "gate_sha": {
+     "json_sha256": "f927e251a8b04514c40544516151c00a6d18cd78de24eb7369a73302aec5fea6",
+     "bin_sha256": "2e427138a627d9bfbe9b335ed640405cd391cb00376b9c7b7af76cc16c934a8a"
+    }
    }
   },
   {
@@ -210974,7 +211578,7 @@
    "id": "syi",
    "name": "Seydikemer",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -210991,7 +211595,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B79784154417408",
@@ -211015,27 +211619,38 @@
      "Finike",
      "Elmalı",
      "Demre"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:23:46",
+    "shipped": "2026-11-04T04:27:33",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 27.9,
-     "stations": 1.2,
-     "places": 2.2,
-     "routes": 18.9,
-     "merge": 0.8,
-     "nocar": 1.3,
-     "everyday": 0.9
+     "build": 45.5,
+     "stations": 3.1,
+     "places": 2.4,
+     "routes": 20.0,
+     "merge": 1.4,
+     "everyday": 1.8
     },
-    "built": "2026-11-04T02:40:24",
+    "built_sha": {
+     "json_sha256": "d0edb819adf5ed2e64d63777c358e0155cb20ba277a966ca271765c63f2b53f6",
+     "bin_sha256": "d2f4890df3a8c016451d30db17d4017a5279f619536ab8fac37a9bab54cb3423"
+    },
+    "built_on": "de64b3783e16befa",
+    "gated": "2026-12-18T20:26:55",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.7399778972253513"
+      "pop_vs_plan 0.7407187245800988",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:16:07",
-    "shipped": "2026-11-04T04:27:33"
+    "gate_sha": {
+     "json_sha256": "d0edb819adf5ed2e64d63777c358e0155cb20ba277a966ca271765c63f2b53f6",
+     "bin_sha256": "d2f4890df3a8c016451d30db17d4017a5279f619536ab8fac37a9bab54cb3423"
+    }
    }
   },
   {
@@ -211043,7 +211658,7 @@
    "id": "dve",
    "name": "Develi",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -211060,7 +211675,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B58902751390248",
@@ -211100,27 +211715,35 @@
      "Hacılar",
      "Akkışla",
      "Özvatan"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:24:51",
+    "shipped": "2026-11-04T04:27:34",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 46.5,
-     "stations": 1.0,
-     "places": 1.9,
-     "routes": 34.7,
-     "merge": 0.7,
-     "nocar": 1.1,
-     "everyday": 0.8
+     "build": 62.9,
+     "stations": 5.5,
+     "places": 4.2,
+     "routes": 43.5,
+     "merge": 1.7,
+     "everyday": 2.0
     },
-    "built": "2026-11-04T02:41:00",
+    "built_sha": {
+     "json_sha256": "2edab075a8b1d17d7f725880dffe5921e82b0ffb1df7f78e9ac081aaef95006a",
+     "bin_sha256": "d3ed0c6b515458ee7559c114ece8df48ae5a943c6fea05975cb219c049c5c20a"
+    },
+    "built_on": "628f1c914b8709e0",
+    "gated": "2026-12-18T20:26:55",
     "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.11220149361998703"
-     ]
+     "warn": []
     },
-    "gated": "2026-11-04T03:16:08",
-    "shipped": "2026-11-04T04:27:34"
+    "gate_sha": {
+     "json_sha256": "2edab075a8b1d17d7f725880dffe5921e82b0ffb1df7f78e9ac081aaef95006a",
+     "bin_sha256": "d3ed0c6b515458ee7559c114ece8df48ae5a943c6fea05975cb219c049c5c20a"
+    }
    }
   },
   {
@@ -211128,7 +211751,7 @@
    "id": "kmn",
    "name": "Karaman merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -211145,7 +211768,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B39702519018087",
@@ -211173,27 +211796,37 @@
      "Güneysınır",
      "Taşkent",
      "Kazımkarabekir"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:24:12",
+    "shipped": "2026-11-04T04:27:34",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 28.2,
-     "stations": 1.2,
-     "places": 2.1,
-     "routes": 21.3,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 0.9
+     "build": 41.6,
+     "stations": 4.4,
+     "places": 2.5,
+     "routes": 22.9,
+     "merge": 1.7,
+     "everyday": 3.4
     },
-    "built": "2026-11-04T02:40:33",
+    "built_sha": {
+     "json_sha256": "de920e2785d61a10e63921b3edab70fc8580280ed16b5c80ccc2145714b1eaec",
+     "bin_sha256": "f50003744295eb241d48b1ca3650e2c661fa849f7801f0d45458d917c889b5af"
+    },
+    "built_on": "71fd085ac9fcddfb",
+    "gated": "2026-12-18T20:26:55",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.15603224232554075"
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:16:08",
-    "shipped": "2026-11-04T04:27:34"
+    "gate_sha": {
+     "json_sha256": "de920e2785d61a10e63921b3edab70fc8580280ed16b5c80ccc2145714b1eaec",
+     "bin_sha256": "f50003744295eb241d48b1ca3650e2c661fa849f7801f0d45458d917c889b5af"
+    }
    }
   },
   {
@@ -211201,7 +211834,7 @@
    "id": "tba",
    "name": "Torbalı",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -211218,7 +211851,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B55107269659829",
@@ -211240,29 +211873,38 @@
      "Menderes",
      "Selçuk",
      "Seferihisar"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:15:44",
+    "shipped": "2026-11-04T04:27:35",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 30.7,
-     "stations": 1.0,
-     "places": 2.1,
-     "routes": 36.7,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 56.9,
+     "stations": 3.4,
+     "places": 3.1,
+     "routes": 41.4,
+     "merge": 1.9,
+     "everyday": 2.3
     },
-    "built": "2026-11-04T02:37:25",
+    "built_sha": {
+     "json_sha256": "15595d8b2bf2f81fcfe783970982f77b4011289c5b11b707f5b426d999a46ff4",
+     "bin_sha256": "82029c2d565a30aa8babbac20586a8d3397fa9a6d3e475b35b319ac92ac1d612"
+    },
+    "built_on": "79d83f66bef5cee2",
+    "gated": "2026-12-18T20:20:23",
     "gate": {
      "warn": [
-      "pop_vs_plan 1.5796328111938385",
-      "pop_vs_ghsl_other 1.5820691843316055"
+      "pop_vs_plan 1.5857871197529574",
+      "pop_vs_ghsl_other 1.588232985091664"
      ]
     },
-    "parked": "2026-11-04T03:14:38",
-    "gated": "2026-11-04T03:30:13",
-    "shipped": "2026-11-04T04:27:35"
+    "gate_sha": {
+     "json_sha256": "15595d8b2bf2f81fcfe783970982f77b4011289c5b11b707f5b426d999a46ff4",
+     "bin_sha256": "82029c2d565a30aa8babbac20586a8d3397fa9a6d3e475b35b319ac92ac1d612"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "census hook: the 2022 register with the Syrians under temporary protection by ilce (Adana's people sit in Seyhan's outline, not Ceyhan's)"
@@ -211273,7 +211915,7 @@
    "id": "cnm",
    "name": "Çankırı merkez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -211290,7 +211932,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B83441396702588",
@@ -211318,27 +211960,37 @@
      "Yapraklı",
      "Kızılırmak",
      "Şabanözü"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:24:37",
+    "shipped": "2026-11-04T04:27:35",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 27.3,
-     "stations": 1.2,
-     "places": 1.9,
-     "routes": 27.2,
-     "merge": 0.7,
-     "nocar": 1.2,
-     "everyday": 0.8
+     "build": 42.3,
+     "stations": 2.9,
+     "places": 2.7,
+     "routes": 29.0,
+     "merge": 1.9,
+     "everyday": 2.2
     },
-    "built": "2026-11-04T02:40:40",
+    "built_sha": {
+     "json_sha256": "e8f8c7a92b4636f9a35ff247c816945e404fffe0a9dee82daa6ab2c1077ee90e",
+     "bin_sha256": "76e2a996fb3ec78f41194ae770098f251e15020e8cf4789e4a9545b40f0fb194"
+    },
+    "built_on": "791302d4d7dfae0a",
+    "gated": "2026-12-18T20:26:55",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1968562608057064"
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:16:09",
-    "shipped": "2026-11-04T04:27:35"
+    "gate_sha": {
+     "json_sha256": "e8f8c7a92b4636f9a35ff247c816945e404fffe0a9dee82daa6ab2c1077ee90e",
+     "bin_sha256": "76e2a996fb3ec78f41194ae770098f251e15020e8cf4789e4a9545b40f0fb194"
+    }
    }
   },
   {
@@ -211346,7 +211998,7 @@
    "id": "kik",
    "name": "Kilis (merkez)",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -211363,7 +212015,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B85482798443397",
@@ -211381,32 +212033,41 @@
     "unit_names": [
      "Kilis (merkez)",
      "Elbeyli"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:15:30",
+    "shipped": "2026-11-04T04:27:36",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 20.0,
-     "stations": 1.3,
-     "places": 1.7,
-     "routes": 18.2,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "build": 47.0,
+     "stations": 2.1,
+     "places": 3.5,
+     "routes": 22.3,
+     "merge": 1.7,
+     "everyday": 2.3
     },
-    "built": "2026-11-04T02:37:23",
+    "built_sha": {
+     "json_sha256": "0375dd92f29d90ec9e51322c4863e60e88e76703f8b291aac61fafa754614401",
+     "bin_sha256": "bcb05da00b03a108d8029c834953fdafbae23e66a36ce0a7c61544f76d49af4f"
+    },
+    "built_on": "fd8a5b5deafc0bf5",
+    "gated": "2026-12-18T20:20:23",
     "gate": {
      "warn": [
-      "pop_vs_plan 1.4398411543448764",
-      "pop_vs_ghsl_other 1.4437603880268552",
-      "top_zone_jobs_share 0.2888153482272945",
-      "top_school_cell_pupils 5116.19384765625",
+      "pop_vs_plan 1.4397944342432196",
+      "pop_vs_ghsl_other 1.443713540753534",
+      "top_zone_jobs_share 0.3029346824391",
+      "top_school_cell_pupils 6000.0",
       "fleet_range 2"
      ]
     },
-    "parked": "2026-11-04T03:14:39",
-    "gated": "2026-11-04T03:30:13",
-    "shipped": "2026-11-04T04:27:36"
+    "gate_sha": {
+     "json_sha256": "0375dd92f29d90ec9e51322c4863e60e88e76703f8b291aac61fafa754614401",
+     "bin_sha256": "bcb05da00b03a108d8029c834953fdafbae23e66a36ce0a7c61544f76d49af4f"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one provincial town in its countryside: its centre is the zone's top job cell"
@@ -211417,7 +212078,7 @@
    "id": "plt",
    "name": "Polatlı",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "TUR"
@@ -211434,7 +212095,7 @@
     "europe/turkey"
    ],
    "archetype": "C",
-   "module": "admin_totals",
+   "module": "turkey",
    "units": {
     "TUR": [
      "54988432B893295612098",
@@ -211452,29 +212113,38 @@
     "unit_names": [
      "Polatlı",
      "Çeltik"
-    ]
+    ],
+    "rebuilt_for": "T-4562"
    },
    "run": {
-    "run_batch": "20261104-021141",
+    "run_batch": "20261218-192032",
+    "built": "2026-12-18T20:16:13",
+    "shipped": "2026-11-04T04:27:36",
+    "claim": "20261218-192032",
     "steps": {
-     "build": 22.4,
-     "stations": 1.3,
-     "places": 2.4,
-     "routes": 17.4,
-     "merge": 0.7,
-     "nocar": 1.4,
-     "everyday": 0.9
+     "build": 46.8,
+     "stations": 2.5,
+     "places": 2.9,
+     "routes": 21.3,
+     "merge": 1.9,
+     "everyday": 2.9
     },
-    "built": "2026-11-04T02:37:30",
+    "built_sha": {
+     "json_sha256": "e53350abe92ea905da532c501eab59225815e92dc7486b41416b81d281126b04",
+     "bin_sha256": "fce4648b88f27f5cd91dc183af12a1dec9d882403aaf82da7c6da434a514c42f"
+    },
+    "built_on": "78242a7ca44207c6",
+    "gated": "2026-12-18T20:24:16",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.19348779184049905",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-04T03:16:00",
-    "shipped": "2026-11-04T04:27:36"
+    "gate_sha": {
+     "json_sha256": "e53350abe92ea905da532c501eab59225815e92dc7486b41416b81d281126b04",
+     "bin_sha256": "fce4648b88f27f5cd91dc183af12a1dec9d882403aaf82da7c6da434a514c42f"
+    }
    }
   },
   {
