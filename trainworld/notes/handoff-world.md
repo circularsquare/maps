@@ -15,7 +15,6 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    -> 16,788), visits 11.2B -> 16.6B a year, SEEN 1.08 (her 12-18: "attractions floor of 5: sounds fine. triple places
    seems fine"). Changelog c793. Follow-ups filed: T-6986 (closed places + check() back to master's line, carried
    done-when 3), T-6987 (Bangkok temples' classes).
-   Next on the queue (asked her 12-18): US solve T-6814 after today's beta (8800 reads packs live).
 4b. **No-cut conversions of countries with held fixes**: status table notes/no-cut-plan.md "Countries with held fixes"; one task per country T-6988..T-6997 (UA, KH,
    TH/MM, TR, IN, PK, SA, CA, BR, HT); held jobs now hold `--until` their country task. Done 12-18: all
    ten measured with cut on the fit board; reaches proposed for all (table; findings in scratch/nocut-reach-a and -b;
@@ -43,8 +42,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    build against the done-when at the top of notes/T-7110-plan.md.
 4. **US (T-6814).** 12-19: NYC riders check done by trainworld (review/riders-20261218-224530-nyc.md): rail 12.01M ->
    11.90M (-0.9%, freeze to freeze), PATH +10-32%, NJCL +21%, NEC +7.9% (state-line factor gone, as expected);
-   trainworld orch 0 asks her in the morning whether NYC's rebuilt data ships in 0.5.0.4 ahead of the US solve. Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
-   into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
+   trainworld orch 0 asks her in the morning whether NYC's rebuilt data ships in 0.5.0.4 ahead of the US solve. Nine metros built, gated, registered (fix 54684467a). Job 2 QUEUED 12-19 08:35 on her "did we do the US
+   rebuild? if not, why not" (t6814-us-solve, job file scratch/orchestrator/t6814-us-solve-job.json; dry run gave the
+   plan's 10 units, northeast now named hfd-us-northeast); runs after India, needs 43 GB free (26.9 at 08:35; pre-T6992
+   goes after India's approval, keep pre-T6814). Tell trainworld orch when done. NYC real-save check to her
    before any publish.
 5. **T-6950 landed** 8bfbe9cd3 (01:42; Neon review: land). Old kit scratch/t6853kit removed.
 6. **Overpass** down all day (23:50 still). Light check, now by hand at wakeups (orch 18's hourly one stopped): artifacts/trainworld/scratch/orchestrator/overpass_ping.py.
