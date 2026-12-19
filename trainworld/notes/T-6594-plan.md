@@ -1,5 +1,7 @@
 # T-6594 plan: the city in view loads on its own solve, at any time (landing A)
 
+**Calls before build (orchestrator 19, 12-18 21:10):** fold in every fix in notes/T-6594-check.md (PASS WITH FIXES); where one conflicts with the plan below, the check wins. Landing B (the loading card going early) is dropped: her 12-15 answer keeps the card until the game is ready (a-2026-12-14-66). T-7065 is the level-change follow-up.
+
 Serves goal P3 ("The city you're looking at loads without waiting for the rest of the save"). Read first:
 notes/city-load-scale-2026-12-14.md (the measured run). No track rules touched: 0 rows added, 0 removed.
 
