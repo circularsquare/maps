@@ -41,7 +41,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    **T-7110 real-unit checks are mine** (trainworld orch 0 asked; it lands on my verdict, keeps tree t7110): when the
    world cores free (after India), resume the India-prep helper (it knows scratch/t6992prep/mumstage.py) on t7110's
    build against the done-when at the top of notes/T-7110-plan.md.
-4. **US (T-6814).** Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
+4. **US (T-6814).** 12-19: NYC riders check done by trainworld (review/riders-20261218-224530-nyc.md): rail 12.01M ->
+   11.90M (-0.9%, freeze to freeze), PATH +10-32%, NJCL +21%, NEC +7.9% (state-line factor gone, as expected);
+   trainworld orch 0 asks her in the morning whether NYC's rebuilt data ships in 0.5.0.4 ahead of the US solve. Nine metros built, gated, registered (fix 54684467a). Next: split the solve (job 2, plan section 4)
    into its own task, queue it, tell trainworld orch 22 when build + solve are done. NYC real-save check to her
    before any publish.
 5. **T-6950 landed** 8bfbe9cd3 (01:42; Neon review: land). Old kit scratch/t6853kit removed.
