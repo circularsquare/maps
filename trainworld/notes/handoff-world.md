@@ -33,7 +33,11 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    **Pakistan DONE 12-19 15:10** (t6993-pk; freeze 20261219-150940, approved 15:11 freeze 20261219-151126): trips
    2.47 -> 2.33, far 0.150 -> 0.122, between 4.20 -> 2.28, as its scratch. Its World Bank rural share was cached from
    the bulk CSV (the API 502s for PK). T-6993, T-6055, T-5571 closed; docs T-7178; pre-T6993 deleted. The world gate
-   broke 11:19 on a check fault (T-7154, fixed 13:00). Next: prepare SA (T-6994), then BR, HT, CA; Indonesia
+   broke 11:19 on a check fault (T-7154, fixed 13:00). **Saudi Arabia QUEUED 12-19 ~15:45** (t6994-sa,
+   scratch/t6994prep; SA 10 in borders.json aca7630cf; three held jobs dropped; waves atf,riy,dam / mei, then solve
+   riy-sa, about 2.5 h; scratch 2.82/0.187/1.41 -> 2.86/0.178/1.33, expect unheld; no farm share: vulnerable 1.7%;
+   runner b9b78j82g, log scratch/orchestrator/rq-run-sa.log). Helper preparing HT (T-6997) and BR (T-6996) next,
+   then CA; Indonesia
    (207 zones, still with the cut, reach 5) has no task in the held-fixes table yet.
    No-cut changelog item c853 lists every country shipped so far (Pakistan added); widen as more ship.
    **T-7110 verdict sent 12-19 ~13:30: land** (scratch/t7110check results.json): never slower to 0.5%, Japan 110 ->
