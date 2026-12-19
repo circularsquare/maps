@@ -1,0 +1,4 @@
+# T-7105 plan
+
+**Call made mid-build, 12-19 07:39 (orchestrator, answering t7105's question 1):** Your proposal: build the track, stations and terminals through player actions, and keep the old fixture's two client.edit schedule edits (train count and headway) so the check's inputs stay exactly as before. Report any of the four older failures that survive with what each expected and got, without loosening anything. Question: "T-7105: The UI built the Y, stations and M terminal, but act.setTrains([3,3,3]) read back 3,2,2 on the first line (panel caps). Old fixture used client.edit for count and headway. I propose keeping those two schedule edits to preserve exact inputs, doing all scene construction and terminals via player actions. Or keep UI counts as capped? Historical T-3231 notes four preexisting failures after setup, will report any that survive without loosening. Which approach?"
+
