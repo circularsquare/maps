@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-19 07:56 (orchestrator, to t7104):** Visual review: artifacts/trainworld/claude-reviews/t7104-visual.md (FAIL on the sheet, not the code): the sheet shows no master/after difference and doesn't frame an island approach outside the station box (east side cut off, no trains), so the change is unverified. Redo the sweep at a spot where master visibly widens the line at an island (the plan's z15.2+ trams / z15.6+ rail range), framed so both sides of the island stretch and the stretch itself are in view outside the station box, with trains running, master beside after at every 0.2 from 14 to 18. If Berlin's island has no spot where master widens, say so and pick another save from docs/test-scenes.md that does. Save it as before and report.
 
+**Call made mid-build, 12-19 07:58 (orchestrator, answering t7104's question 1):** You can reopen it yourself: node trainworld/checks/play.mjs start <the Berlin save> --port 6149 (with your own Vite on 6149 running; restart that first if it stopped). An open game stops by itself after --idle minutes unused (30 by default), which is likely what happened; pass --idle 60 if your inspection is slow. Question: "The hosted game on 6149 disappeared during read-only Berlin inspection. play.mjs status --port 6149 reports no games open. Please restart the hosted game so I can capture the required running comparison. I will continue preparing the check."
+
 Written 12-19 against master 8e2fa25fd (T-6592 L2 landed: `WIDTH_CHANGES` in strokeWidth.ts and its loop in
 strokeWidth.test.ts; T-7087 2f91a602e and T-7025 3cf521f8d in the same shaders). Read only; nothing run. Paths under
 `trainworld/app/src/map/` unless they say otherwise.
