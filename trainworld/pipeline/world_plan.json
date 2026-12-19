@@ -14683,7 +14683,6 @@
      "bin_sha256": "c32a69b39ac2c43ca02e9d35108f06cebbcd4156d80af64bc1e26ebd0f011a49"
     },
     "built_on": "8b0a6a3f32efa0c0",
-    "claim": "20261219-130239",
     "gated": "2026-12-19T13:07:03",
     "gate": {
      "warn": [
@@ -16143,7 +16142,7 @@
    "order": 162,
    "id": "isl",
    "name": "Islamabad",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PAK"
@@ -16184,27 +16183,38 @@
     "hand_edit": {
      "task": "T-5571",
      "why": "Islamabad International Airport (ISB) is in Fateh Jang tehsil of Attock, 22 km from the centre; txl is Taxila."
-    }
+    },
+    "rebuilt_for": "T-6993"
    },
    "run": {
-    "run_batch": "20261120-062232",
+    "run_batch": "20261219-130731",
+    "built": "2026-12-19T13:14:13",
+    "shipped": "2026-11-20T10:19:57",
+    "claim": "20261219-130731",
     "steps": {
-     "build": 218.3,
-     "stations": 0.8,
-     "places": 2.6,
-     "routes": 93.8,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 42.7,
+     "stations": 3.4,
+     "places": 3.5,
+     "routes": 121.6,
+     "merge": 1.3,
+     "everyday": 1.6
     },
-    "built": "2026-11-20T06:34:35",
+    "built_sha": {
+     "json_sha256": "113362b7ff0f68522748d2e3b4cb26f1b24cbc5a5cbb93bc26e3b8459bb63c76",
+     "bin_sha256": "0e6ca330a5faab0b6c577958f831f7b26440ebf3a040c55468b797a097f3e1ce"
+    },
+    "built_on": "26b743042ff2b341",
+    "gated": "2026-12-19T13:16:26",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6333.08251953125"
+      "pop_vs_fua 1.3244518785510535",
+      "top_school_cell_pupils 6376.43505859375"
      ]
     },
-    "gated": "2026-11-20T07:27:39",
-    "shipped": "2026-11-20T10:19:57"
+    "gate_sha": {
+     "json_sha256": "113362b7ff0f68522748d2e3b4cb26f1b24cbc5a5cbb93bc26e3b8459bb63c76",
+     "bin_sha256": "0e6ca330a5faab0b6c577958f831f7b26440ebf3a040c55468b797a097f3e1ce"
+    }
    }
   },
   {
@@ -401009,7 +401019,6 @@
      "bin_sha256": "308f49e9d13f819e068a7190cf3b4c74ac8c4dfcf619be3c8789f4e4e84a6902"
     },
     "built_on": "de8a420bf8b4b6d0",
-    "claim": "20261219-130239",
     "gated": "2026-12-19T13:07:03",
     "gate": {
      "warn": [
@@ -403935,7 +403944,6 @@
      "bin_sha256": "1d77f149b90ff2a8e527af769a189d8aad73de93aa1ffbd24a956eb503de96d9"
     },
     "built_on": "3dd589c10e622558",
-    "claim": "20261219-130239",
     "gated": "2026-12-19T13:07:03",
     "gate": {
      "warn": [
@@ -407866,7 +407874,7 @@
    "id": "sdy",
    "name": "SAFDARABAD",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PAK"
@@ -407912,28 +407920,37 @@
     "hand_edit": {
      "task": "T-3033",
      "why": "Shah Kot lies apart from Faisalabad; goes to its zone Sheikhupura (T-3033)"
-    }
+    },
+    "rebuilt_for": "T-6993"
    },
    "run": {
-    "run_batch": "20261120-062232",
+    "run_batch": "20261219-130731",
+    "built": "2026-12-19T13:12:38",
+    "shipped": "2026-11-20T10:21:49",
+    "claim": "20261219-130731",
     "steps": {
-     "build": 17.5,
-     "stations": 1.1,
-     "places": 2.0,
-     "routes": 14.9,
-     "merge": 1.1,
-     "nocar": 1.8,
-     "everyday": 1.3
+     "build": 39.3,
+     "stations": 2.6,
+     "places": 2.4,
+     "routes": 32.3,
+     "merge": 1.6,
+     "everyday": 2.0
     },
-    "built": "2026-11-20T07:01:33",
+    "built_sha": {
+     "json_sha256": "7437d482854b0410f4e58a97381a50ed51d0888fce60b57548fa0e600ed826a4",
+     "bin_sha256": "023a988db2a14194635c462911ac73f9c9d0199be05690f9ad64ce627324d6f7"
+    },
+    "built_on": "715ad92e2e46f084",
+    "gated": "2026-12-19T13:16:26",
     "gate": {
      "warn": [
-      "university_rate 0.0",
-      "fleet_range 3"
+      "top_school_cell_pupils 7666.65576171875"
      ]
     },
-    "gated": "2026-11-20T07:28:55",
-    "shipped": "2026-11-20T10:21:49"
+    "gate_sha": {
+     "json_sha256": "7437d482854b0410f4e58a97381a50ed51d0888fce60b57548fa0e600ed826a4",
+     "bin_sha256": "023a988db2a14194635c462911ac73f9c9d0199be05690f9ad64ce627324d6f7"
+    }
    }
   },
   {
