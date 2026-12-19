@@ -9,10 +9,14 @@ is'? ... we definitely draw lines differently when they're drawn side by side. w
 Pictures: artifacts/trainworld/review/T-7025/split-diagram.png (today, the earlier pull, this plan);
 artifacts/trainworld/scratch/d7025/sheet-master-vs-fade.png (sweep), strip-merge-zoom.png (z16.0-16.8 close up).
 Plan check notes/T-7025-check2.md (pass with fixes): all five gaps checked against the code and folded in, none
-rejected (third high speed `t` use, the test assert, rows and train samples outside ribbons, the station split branch,
+rejected (third high speed `t` use, the test assert, rows outside ribbons (train samples: left as is, trains stay on their track), the station split branch,
 the metres sign, `bandOn` applied once, `RIBBON_PULL_GLSL` and `bandShiftAt` readers, fixtures, done command).
 
 ### For Anita, in plain words
+**Her call, corrected 12-19 00:10:** widths stay exactly as today; the singles shift. Her 12-18 "i dont think a pull is the
+right approach here" was about a crossover drawn between a double's tracks and sticking out past its outline, never
+about splits. The earlier version of this block said the pull was dropped on her word; that was wrong and is struck.
+
 **Why shifting the endpoint didn't work.**
 - It was built (tree tdraw, 12-18 evening) but never reached 8800, so you never saw it. No screenshot of a fault exists.
   The only "gap" in the record is the T-7025 close check, which says plainly "This comes from reading the code. I did
@@ -21,99 +25,98 @@ the metres sign, `bandOn` applied once, `RIBBON_PULL_GLSL` and `bandShiftAt` rea
   narrowed it (calls 20:40 and 22:15 in the retired plan below), a double's one-track line sent its shift but a single
   never sent the offset it was drawn with. So where a one-way line runs off one track of a double onto a single drawn
   from that track, the first is moved in and the second is not: a 2.9 px sideways step at z16.2 (middle panel of the
-  diagram). The lines' thickness doesn't hide it: the two strokes are the same width, just side by side at an offset.
+  diagram). The two strokes are the same width, just side by side at an offset.
 - **Your split would not have changed at all.** In your save its two singles (pieces 118 and 120) are drawn from the
   double's tracks and sit 2 m off their own centre line right up to the node (offsets -2 and +2 there, read from the
   save). That is exactly the offset the last version never sent. So it shifted the wrong things.
-- Then the pull was dropped on your 12-18 "i dont think a pull is the right approach here", given after the close
-  check, and deleted from tdraw before it landed.
+- It was then deleted from tdraw before landing, on a misreading of your crossover remark.
 
-**The fix: draw it the way lines sharing track are drawn.** Lines in a ribbon already store, at each end of each
-stroke piece, how far their track is from the middle they share, and every reader (the line stroke, the one-way arrows,
-picking, trains, the join check) shifts by that through one function. The earlier pull added a new number instead,
-which each reader had to learn one by one, and the ones that missed it broke. This plan stores the double's middle in
-the ribbon's own number. A single leaving a double gets that number at the node, easing to 0 over the next 30 m (the
-ribbon's own easing length). Both strokes meeting at a node then hold the same number, so they line up at every zoom.
+**The fix: the shift, done at the node.** The double is drawn narrower than its two tracks at mid zoom. Each single
+leaving it is shifted in by exactly what the double narrows by at that zoom, so it starts where the double's own track
+is drawn, and eases out to its true track over the next 30 m (the length ribbon lines ease over). The double's width
+and the singles' shift come from one formula, so they can't disagree. The amount is stored once per point, in the
+number ribbon lines already use for "how far my track is from the middle I'm drawn toward", and every reader (the
+line, the one-way arrows, picking, the join check) goes through the one function ribbons already use. Trains stay on
+their true track near a split (her 00:13 "do whatever is simpler"): that needs no change to how trains are placed.
 
-**What you see, Leeds numbers (a line is 10.6 px):**
-- Far out (to z15.5): as today. A double's line is one line wide; singles leave from its middle.
-- Mid zoom (z15.5-16.3), lines move out from the middle to their own tracks, by the same zoom fade ribbons use. The
-  double's outline is its two tracks' lines exactly, so splits, station approaches and lone crossovers never stick out.
-  **Cost:** the double widens earlier than today, up to about 5 px wider than now at z16.0-16.4 (z16.2: 16.1 px against
-  11.3 today; a single stays 10.6). From z16.6 on it is as today.
-- The merge zoom (z16.3-16.8, tracks thinning and parting): high speed's white middle turns solid on a single and pale
-  on a double by a quarter of the way in (z16.45), before the tracks have thinned much. Mocked in the sweep's right column.
-- Close in (z16.8 on): as today, every line on its own track.
-- Your 12-18 "stop drawing crossovers when zoomed out" comes free: a lone crossover's ends both take the double's middle
-  far out, so it lies along the middle with no jog and no gap.
+**Why this one meets at every join.** At the node, both strokes hold the same stored number (their track's distance
+from the double's middle) and go through the same function with the same zoom, so they are drawn at the same place.
+The earlier version chose the number by what kind of piece it was; this one only asks where the point is.
+
+**What you see, Leeds numbers (a line is 10.6 px).** Widths are as today at every zoom.
+- Far out (to about z16.1): a double's line is one line wide, as today. Its singles start from its middle, the same
+  point as each other, and fan out to their tracks over 30 m (about 40 px at z16, 20 px at z15).
+- Mid zoom (z16.1-16.55): the double widens to its two tracks as today; the singles' start points move outward with the
+  double's edges, always flush (right panel of the diagram).
+- The merge zoom (z16.3-16.8): Task 1, high speed's middle turns solid by z16.45.
+- Close in (from z16.6): every line on its own track, as today.
+- Station approaches meet the station's double the same way. A lone crossover (nothing of its line beside it) gets the
+  double's middle at both ends, so far out it lies along the middle instead of poking out.
+
+**What I meant by "a second stored number and a second zoom curve" (I was wrong).** I said keeping today's widths would
+need a second number and a second zoom curve. The curve: the double already narrows by one curve, which sets its
+width today; the shift uses that same curve, so nothing new. The number: I thought a stroke could need two distances
+at once where a ribbon ends, one to the ribbon's middle and one to the double's. It never needs both: inside a ribbon
+it is drawn toward the ribbon's middle, outside toward the double's, and the hand-over already eases along the ribbon's
+end, the same way the double's width already blends there. So the ribbon's one number holds whichever middle applies.
 
 ### Simplest model
-**Invariant:** a line stroke end is drawn at its true rail plus one shift, `lineShiftPx`, read from its band block: toward
-the middle it shares (a ribbon's, or its double's) by the metres stored there, times the zoom fade `bandOn`. A double's
-line on both tracks is drawn as the two one-track strokes would be.
-- The pair stroke's spread becomes `lineSpreadPx(g, 1 - bandOn, W)`: what two one-track strokes at +-g/2, each shifted by
-  `bandOn` x g/2, cover. `lineGrowth` goes. (The `g - W` floor stays for wide islands; see stop rule.)
-- The stored number: the sim sends one more number per line point, the metres from the rail to the middle it shares:
-  `-off_at` (`off_at` is positive left of the centre line, the band metres point toward the middle) on a two-track
-  piece (0 on a pair row); on a one-track piece, `-off_at` faded to 0 over 30 m from each end that meets a two-track
-  piece; 0 on three or more. The app turns it to the stroke's own left when `reverse`, as ribbon metres are; the sign
-  test below pins it. This is the earlier pull's sim side with one change: the base offset
-  is sent, faded by distance, so the rule is about the node, never about how the piece was drawn.
+**Invariant:** a line stroke end is drawn at its true rail plus one shift, `lineShiftPx`, read from its band block's
+metres (its rail's distance to the middle it shares). In a ribbon that shift is the ribbon's, as today. Outside a ribbon
+it is what the double narrows by: a rail `m` from the middle is drawn at `lineSpreadPx(2m, growth, W) / 2` from it,
+`growth` and `W` the very ones the double's own width uses. The two blend by the ribbon's width share, as `pairW` does.
+- Widths: unchanged. `lineGrowth`, `lineSpreadPx` and the pair's spread stay exactly as on master.
+- The stored number: the sim sends one more number per line point, metres from the rail toward the middle it shares:
+  `-off_at` (`off_at` is positive left of the centre line) on a two-track piece (0 on a pair row); on a one-track piece,
+  `-off_at` faded to 0 over 30 m from each end that meets a two-track piece; 0 on three or more. The app turns it to the
+  stroke's own left when `reverse`, as ribbon metres are; the sign test pins it. This is the earlier pull's sim side
+  with one change: the offset a single was drawn with is sent too, faded by distance, so the rule is about the node.
 - The app writes it into the band block's existing metres field; a ribbon's own metres win inside a ribbon. No new
   vertex attribute, `BAND_STRIDE` stays 20. Today a row outside a ribbon gets no band at all: `linePoints` returns null
-  when there is no profile, so `addAlong` never calls `bandPoints`, and `makeSamples` / `alikeSamples` allocate train
-  sample bands only when the line has `c.slots`. All three also run when a row carries a non-zero shared middle. The
-  station split branch in `rowStrokes` (single track split at a station, which passes `ec`) carries `q`'s numbers too.
-- Fade ask: one constant `HSR_SOLID_BY` 0.25 in strokeWidth.ts; `STROKE_VS`'s three colour uses of `t` for high speed
-  (the single's white share `hsrK`, the double's white-to-pale mix in `v_wire`, and `v_stripe.w`, which fades in the
-  solid centre line in `STROKE_FS`) read `min(1, t / HSR_SOLID_BY)`. That is above 0 exactly when `t` is, so the
-  `v_stripe.w > 0` gates in `STROKE_FS` are unchanged. Widths keep `t`.
-- **One owner for where a stroke end is drawn** (her 23:55): `lineShiftPx` / `LINE_SHIFT_GLSL`. pick.ts (calls
-  `ribbonPull`), networkEval.ts `pointAt` (calls `bandShiftAt`) and `TRAIN_VS` (calls `ribbonPull`) are folded onto
-  it; `ribbonPull` (an identity function), `RIBBON_PULL_GLSL` and `bandShiftAt` are deleted. pick.ts and `TRAIN_VS`
-  already multiply `bandOn` into their slot and metres scales (`slot`, `mPx`; `u_bands`, `u_bands_m`): they pass 1 for
-  `bandOn`, or unscaled widths with `bandOn`, never both, so it is not applied twice.
-- **Why nothing simpler:** true track spacing at every zoom (notes/station-box-lines-2026-12-18.md) is the same picture
-  without the fade: doubles W + 4 m at every zoom, 16.3 px at z16 against 10.6, her 12-17 complaint back. Narrowing
-  singles breaks L1. The earlier pull with its own number is this plan plus a 15th attribute, a second curve and every
-  reader taught again.
-- Variant if the earlier widening is unwanted: ease the double's shift with today's growth curve instead of `bandOn`.
-  Doubles then look as today, but the shift needs its own stored number beside the ribbon's (a stroke can carry both at a
-  ribbon's end) and a second curve in the shared function: the earlier pull's plumbing again.
+  when there is no profile, so `addAlong` never calls `bandPoints`; that path also runs when a row carries a non-zero
+  shared middle. The station split branch in `rowStrokes` (single track split at a station, which passes `ec`) carries
+  `q`'s numbers too.
+- **Trains stay on their true rail** (her 00:13, the simpler choice). On a line with no ribbon, `makeSamples` and
+  `alikeSamples` build no train bands (only when `c.slots`), so its trains read no shift: unchanged, no code. On a
+  ribbon line, train samples are read off the stroke's band and could pick up the double's metres outside the ribbon,
+  so the train readers pass `growth` 1 to `lineShiftPx`, which makes the outside-ribbon term 0: one argument, and
+  trains move with ribbons exactly as on master.
+- **One owner for where a stroke end is drawn** (her 23:55): `lineShiftPx` / `LINE_SHIFT_GLSL` gain the outside-ribbon
+  term (taking `growth` and `W`). pick.ts (calls `ribbonPull`), networkEval.ts `pointAt` (calls `bandShiftAt`) and
+  `TRAIN_VS` (calls `ribbonPull`) are folded onto it; `ribbonPull` (an identity function), `RIBBON_PULL_GLSL` and
+  `bandShiftAt` are deleted. pick.ts and `TRAIN_VS` already multiply `bandOn` into their slot and metres scales
+  (`slot`, `mPx`; `u_bands`, `u_bands_m`): they pass 1 for `bandOn`, or unscaled widths with `bandOn`, never both.
+  Picking and the arrows take `growth` from `lineGrowth(G, W)` for their line's width, as drawnJoins.ts already does.
+- **Why this is the simplest shift:** a separate shift number (the earlier pull's 15th attribute) is what made each
+  reader learn it one by one; the ribbon's number is already read by all of them. Nothing in the plan can't be done.
 
 ### Goals and rules
-- L1 ("width depends only on how many lines run beside it"): strained between z15.5 and 16.5, where a lone line on a
-  double is up to 5 px wider than on a single (today the step starts about z16.1). Her call; the variant avoids it.
-- L4 ("trains on the track they run on"): trains follow the drawn shift, as they do in ribbons today (at most 3.5 px,
-  track still under the line). If L4 means the true rail, ribbons already break it the same way. Her call.
-- L2 kept (both ends of a join read one number), L3 as her a-31 ("covering their own track").
-- R38 (0 added, 0 removed, 1 rewritten, 29 words). Old: "Each track draws at its true offset, one width per view, zoom
-  and kind; a line on or off a double stays inside the pair's stroke (target: T-7025)." New: "Each track draws at its
-  true offset, one width per view, zoom and kind; lines are drawn toward the middle they share by one zoom fade, ribbon
-  or double." DECISIONS.md 12-18 T-6998 L1 entry rewritten to the new zoom story.
+- L1 kept (no width changes). L2 kept (both ends of a join read one number). L3 as her a-31: the shift is at most what
+  the double narrows by, and `lineSpreadPx`'s floor keeps each track under its line.
+- L4 kept: trains stay on their true track near a split (her 00:13 answers a-2026-12-19-2); ribbons as on master.
+- R38: 0 added, 0 removed, 0 rewritten. It already reads "a line on or off a double stays inside the pair's stroke";
+  "(target: T-7025)" goes and its code column gains bandConstants.ts `lineShiftPx`.
 
-### Readers of the drawn shift and the pair width (grep, master e45406ac9; owner bandConstants.ts `lineShiftPx`)
+### Readers of the drawn shift (grep, master e45406ac9; owner bandConstants.ts `lineShiftPx`)
 | Reader | Where | Change |
 |---|---|---|
-| line stroke | rendererShaders.ts:355 `strokeEnd`; :306 `loneSpread`; :476 `growth` | spread from `bandOn`; growth gone |
-| one-way arrows | oneWayMarks.ts:468; :11, :420 import and paste `RIBBON_PULL_GLSL` | drop the import and paste |
-| standing check | checks/t4153-net.mjs:64 (imports `bandShiftAt`), :222, :225 | call `lineShiftPx` |
-| train samples | networkLines.ts:780 `makeSamples`, :1334 `alikeSamples` (band only when `c.slots`) | also with a shared middle |
-| rows outside ribbons | networkLines.ts:557 `linePoints` (null with no profile), :1141 `addAlong`, :1226 station split (`ec`) | band written; `q`'s numbers carried |
-| join check I5 | drawnJoins.ts:73 (pair width, `lineGrowth`), :76 | pair width from `bandOn` |
+| line stroke | rendererShaders.ts:355 `strokeEnd` (`lineShiftPx`), :306 `loneSpread`, :476 `growth` | passes `growth`, `loneW` |
+| one-way arrows | oneWayMarks.ts:468; :11, :420 import and paste `RIBBON_PULL_GLSL` | passes `growth`; drop the import |
+| join check I5 | drawnJoins.ts:73 (`lineGrowth` already), :76 (`lineShiftPx`) | passes the growth it has |
 | picking | pick.ts:204-205 `topSeg` (`ribbonPull`) | call `lineShiftPx` |
-| trains, CPU | networkEval.ts:375 `pointAt` (`bandShiftAt`) | call `lineShiftPx` |
-| trains, GPU | rendererShaders.ts:1535 `TRAIN_VS` (`ribbonPull`) | call `LINE_SHIFT_GLSL` |
+| trains, CPU | networkEval.ts:375 `pointAt` (`bandShiftAt`) | call `lineShiftPx`, `growth` 1 (no double shift) |
+| trains, GPU | rendererShaders.ts:1535 `TRAIN_VS` (`ribbonPull`) | call `LINE_SHIFT_GLSL`, `growth` 1 |
+| standing check | checks/t4153-net.mjs:64 (imports `bandShiftAt`), :222, :225 | call `lineShiftPx`, `growth` 1 |
+| train samples | networkLines.ts:780 `makeSamples`, :1334 `alikeSamples` (band only when `c.slots`) | unchanged |
+| rows outside ribbons | networkLines.ts:557 `linePoints` (null with no profile), :1141 `addAlong`, :1226 station split (`ec`) | band written; `q`'s numbers carried |
 | band metres writers | trackStrokes.ts:137-140 `StrokeBuilder` (`writeBandEnd`); networkLines.ts:455 `bandPoints`; trafficBands.ts:160-161 | `bandPoints` adds the row's metres outside ribbons |
-| line point stride | polylines.rs:21, :44-56 `sample_into`, :80-95 `sample_mid`; railPolylines.ts:12, :22, :105, :132, :142; the readers the retired plan's table lists (polylines_tests.rs, mend_tests.rs, clockQueries.ts) read the constant | 6 to 7; only the two writers and `lineRailsOf` change |
+| line point stride | polylines.rs:21, :44-56 `sample_into`, :80-95 `sample_mid`; railPolylines.ts:12, :22, :105, :132, :142; polylines_tests.rs, mend_tests.rs, clockQueries.ts read the constant | 6 to 7; only the two writers and `lineRailsOf` change |
 rendererShaders.ts line numbers moved by 2-3 while I read (main tree edited); re-grep at build. T-7084 (a box only thins
 strokes) touches `loneW` in `STROKE_VS`: build after it lands.
 
 ### Deletes
-- strokeWidth.ts `lineGrowth` and its GLSL twin; `StrokeCtx.growth`; bandConstants.ts `ribbonPull`,
-  `RIBBON_PULL_GLSL`, `bandShiftAt`; the growth asserts in strokeWidth.test.ts (T-6592 L2 / T-6998 L1 block: an expected
-  result changes, approved with this plan or not built); drawnJoins.ts's `lineGrowth` import; oneWayMarks.ts's
-  `RIBBON_PULL_GLSL` import and paste; t4153-net.mjs's `bandShiftAt` import.
+- bandConstants.ts `ribbonPull`, `RIBBON_PULL_GLSL`, `bandShiftAt`; oneWayMarks.ts's `RIBBON_PULL_GLSL` import and
+  paste; t4153-net.mjs's `bandShiftAt` import. Nothing in strokeWidth.ts.
 
 ### Edit time, derived state
 One number per line point from `Rail::off_at`, already worked out in `Rail::point`; no scan, loop or cache added.
@@ -136,23 +139,24 @@ Two tasks (check2's split). Neither adds a mode, setting, refusal or price (chec
   beside after (the mock in scratch/d7025/fade/ is the expected look). Done: `npm run check`; `npm run test:ts -- 
   src/map/strokeWidth.test.ts`; `node trainworld/checks/shader-varyings.mjs`; `gates.mjs --change fix`. Budget: UI.
 
-**Task 2 = T-7025 (rewritten): Lines near a double drawn toward its middle like ribbon lines** (~100 min, sim and app;
-waits on a-2026-12-19-1 and -2, and on T-7084)
+**Task 2 = T-7025 (rewritten): Singles and approaches leaving a double start where the double is drawn** (~100 min,
+sim and app; waits only on T-7084)
 - Context: Where a double splits into two singles (her Leeds pictures 12-18 and 12-19), or tracks leave a station, the
   singles stick out of the double's line at z15.5-16.5, because the double is drawn narrower than its tracks there.
-- Goal: Every line stroke near a double is shifted toward the double's middle by the zoom fade ribbons use, through one
-  shared shift that every reader uses, so strokes meeting at a node line up at every zoom.
+- Goal: Lines leaving a double start exactly where the double's own tracks are drawn and ease out to their tracks over
+  30 m, through one shift every reader uses, with no width changes, so strokes meeting at a node line up at every zoom.
 - Tests: Rust `t7025_rows_send_shared_middle`: oneleg_tests.rs `pair_track` (her shape: a double, two one-way legs
   drawn from picked tracks, a double; copy it): each leg's points send minus its track's offset at both nodes and 0 past
   30 m; scenes.rs `single_off_double(None)` (the end ramp case): the leg sends its ramp's offset at the joint;
   scenes.rs `double_line` with lines.rs `one_way_stop`: one-track rows send -+2, pair rows 0; scenes.rs `four_track`: 0.
-  strokeWidth.test (zoom 9-20 every 0.05, rail, tram, high speed, alone and in a two-line ribbon): two one-track
-  strokes at +-g/2 shifted by `lineShiftPx` cover the pair stroke's outline exactly; `LINE_SHIFT_GLSL` matches the CPU
-  one; the other `lineGrowth` calls in the file (its import and the high speed, Traffic and parity loops) take the new
-  spread. Sign: a one-track row at +2 m added to a `StrokeBuilder` forward and reversed is shifted toward the piece's
-  middle. bandConstants.test: pick, `pointAt` and `TRAIN_VS` shifts equal `lineShiftPx` with `bandOn` applied once.
-- Stop rule: any sweep frame where a stroke end leaves the outline of the stroke it meets, or an island end where the
-  floor makes the pair wider than its one-track neighbour: report, don't patch.
+  strokeWidth.test (zoom 9-20 every 0.05, rail, tram, high speed, muted and selected, alone and in a two-line ribbon):
+  two one-track strokes at +-g/2 shifted by `lineShiftPx` cover the pair stroke's outline exactly, and the pair's width
+  equals master's (`lineSpreadPx` unchanged); `LINE_SHIFT_GLSL` matches the CPU one. Sign: a one-track row at +2 m
+  added to a `StrokeBuilder` forward and reversed is shifted toward the piece's middle. bandConstants.test: pick,
+  `pointAt` and `TRAIN_VS` shifts equal `lineShiftPx` with `bandOn` applied once; a ribbon's shift is as on master;
+  a train sample carrying a double's metres outside a ribbon is not shifted (`growth` 1).
+- Stop rule: any sweep frame where a stroke end leaves the outline of the stroke it meets, or any width differing from
+  master in the same run: report, don't patch.
 - Proof: the sweep on her Leeds save (artifacts/trainworld/scratch/t7082/fetched/trainsworld-leeds-day-26.save), Line
   and Traffic, z14-18 every 0.2, master beside after, at node [-1.54807, 53.79117] and her 12-18 pictures 1-10 spots;
   her North America save: 0 I5 breaks. Done: `npm run check --prefix trainworld/app`; `npm run test:ts --prefix
@@ -164,30 +168,29 @@ waits on a-2026-12-19-1 and -2, and on T-7084)
 ### Production files
 Task 1: trainworld/app/src/map/strokeWidth.ts#HSR_SOLID_BY#HSR_WHITE_SHARE, trainworld/app/src/map/rendererShaders.ts#STROKE_VS,
 trainworld/app/src/map/strokeWidth.test.ts#*, trainworld/docs/ui-map.md. Task 2, all below:
-- trainworld/app/src/map/strokeWidth.ts#lineGrowth#lineSpreadPx#LINE_SPREAD_GLSL
-- trainworld/app/src/map/oneWayMarks.ts (the `RIBBON_PULL_GLSL` import and paste); trainworld/checks/t4153-net.mjs
-- trainworld/app/src/map/networkLines.ts#linePoints#addAlong#makeSamples#alikeSamples (with the three below)
-- trainworld/app/src/map/rendererShaders.ts#STROKE_VS#strokeEnd#TRAIN_VS
 - trainworld/app/src/map/bandConstants.ts#lineShiftPx#LINE_SHIFT_GLSL#ribbonPull#RIBBON_PULL_GLSL#bandShiftAt
+- trainworld/app/src/map/rendererShaders.ts#STROKE_VS#strokeEnd#TRAIN_VS
+- trainworld/app/src/map/oneWayMarks.ts (its `lineShiftPx` call, the `RIBBON_PULL_GLSL` import and paste); trainworld/checks/t4153-net.mjs
 - trainworld/app/src/map/pick.ts#topSeg; trainworld/app/src/map/networkEval.ts#pointAt; trainworld/app/src/map/drawnJoins.ts#*
-- trainworld/app/src/map/networkLines.ts#bandPoints#windowPoints#rowStrokes; trainworld/app/src/map/trackStrokes.ts#StrokeBuilder
+- trainworld/app/src/map/networkLines.ts#linePoints#addAlong#bandPoints#windowPoints#rowStrokes
+- trainworld/app/src/map/trackStrokes.ts#StrokeBuilder
 - trainworld/app/src/workers/railPolylines.ts#LINE_PT_STRIDE#lineRailsOf; trainworld/app/src/workers/protocolState.ts#DrawnLineRow
 - trainworld/sim/src/track/drawn.rs#Rail (a shared-middle offset beside `off_at`)
 - trainworld/sim/src/track/wasm/polylines.rs#LINE_PT_STRIDE#sample_into#sample_mid#line_polylines
 - trainworld/sim/src/track/wasm/polylines_tests.rs#t7025_rows_send_shared_middle
 - trainworld/app/src/map/strokeWidth.test.ts#*; trainworld/app/src/map/bandConstants.test.ts#*
-- trainworld/docs/track-rules.md (R38), trainworld/docs/ui-map.md (double track, Inside the white), trainworld/DECISIONS.md
+- trainworld/docs/track-rules.md (R38 target and code column), trainworld/docs/ui-map.md (double track), trainworld/DECISIONS.md
+  (map look: lines leaving a double start where it is drawn; the shift rides in the ribbon's metres)
 - Reference for the builder: the retired pull's sim and row plumbing, artifacts/trainworld/claude-reviews/diff-tdraw-20261218-202111.patch
 
 ### Not asked for
-- Question: should trains stay on their true rail instead of following the line (see L4 above)? I'd let them follow.
+None.
 
-Ask Anita: lines near a double drawn like ribbon lines (one stored number, one shift, every reader through it); the
-cost is doubles widening earlier, up to 5 px wider than today at z16.0-16.4. Build that, or the variant that keeps
-today's double width but brings back the earlier pull's extra number and a second zoom curve?
+Her answers: a-2026-12-19-1 by her 00:10 (no width changes), a-2026-12-19-2 by her 00:13 (trains: whatever is
+simpler, so they stay on their true track). Nothing waits on her.
 
-VERDICT: simplest (one stored number in the ribbon's own field and one shift function for every reader; the variant is
-the only simpler-looking option and it needs more parts)
+VERDICT: simplest (one stored number in the ribbon's own field, the double's own narrowing curve, one shift function for
+every reader; widths untouched)
 
 ## Re-plan 12-18 (Opus planner, after her ~22:55 call; replaces everything below "Retired plan")
 Read only, nothing run. Written against master 2acbc500a and tree tdraw (HEAD ce94bd64b plus its uncommitted diff, which
@@ -324,7 +327,7 @@ VERDICT: simplest (no drawing change; T-7021 already makes her rule true whereve
 
 ## Retired plan (the pull, and its calls), kept for history
 
-**Her call 12-18 ~22:55, replacing the pull (this plan's model below is retired):** "ok yeah i dont think a pull is the right approach here. could we just stop drawing crossovers between track in a bundle when zoomed out? i think that should cover basically all the cases." Re-plan: below a zoom, crossovers between tracks of one bundle aren't drawn; the switched-off pull and its plumbing (LINE_PT_STRIDE 7, a_rail_off, end_meets_double, pull_off_at) are deleted.
+**Her call 12-18 ~22:55 (her 12-19 00:10: this was about crossovers drawn past a double's outline only, never splits; reading it as "replace the pull" was a mistake, and d7025 above brings the shift back):** "ok yeah i dont think a pull is the right approach here. could we just stop drawing crossovers between track in a bundle when zoomed out? i think that should cover basically all the cases." Re-plan: below a zoom, crossovers between tracks of one bundle aren't drawn; the switched-off pull and its plumbing (LINE_PT_STRIDE 7, a_rail_off, end_meets_double, pull_off_at) are deleted.
 
 **Mid-build call (orchestrator 19, 12-18 22:15), from T-7025's close check (artifacts/trainworld/review/close-check-T-7025-2026-12-18.md, goal L3):** a 1-track line sits on its track's drawn centreline. The only pull is the one that keeps a one-track line inside a 2-track pair, so a 1-track piece is pulled only at an end that meets a double (`Rail::end_meets_double` in `Rail::pull_off_at`); a lone single, eased or not, is never pulled. This is the 12-18 20:40 call (2-track pieces plus end ramps) made exact, not a new case.
 
