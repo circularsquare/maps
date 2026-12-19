@@ -595,10 +595,11 @@ body.resizing, body.resizing * { user-select: none; }
 .lines-box.vis-on .rows > li.in-group { padding-left: 6px; }
 .lines-box.vis-on .rows > li.in-group > .vis-check { margin-right: calc(18px * var(--depth, 1) - 2px); }
 .lines-box.vis-on .sort-head > :is(.sort-btn, .sort-lead):first-child { padding-left: calc(11 * var(--px) + 8px); }
-/* T-3420, T-4406: Settings' Show, the label over the level and mode buttons */
+/* T-3420, T-4406: Settings' Show level and mode buttons */
 :is(:root, :root[data-shade="dark"]) :is(.level-toggles .btn.lv, .mode-toggles .btn).on { border-color: color-mix(in srgb, var(--lc) 60%, var(--bg)); box-shadow: none; }
-.level-head { display: flex; align-items: center; gap: 10px; height: 24px; }
-.level-head .btn.text.mini { height: 22px; padding: 0 7px; font-size: 12px; }
+.level-modes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.level-modes:empty { display: none; }
+.level-modes .btn.text.mini { height: 22px; padding: 0 7px; font-size: 12px; }
 .level-show { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 /* T-3691: eleven levels share the dock's width, each button narrowing to fit */
 .level-show .level-toggles { align-self: stretch; max-width: 360px; }
@@ -740,6 +741,7 @@ body.resizing, body.resizing * { user-select: none; }
 .memory-warn { margin: 6px 0 0; }
 .slider:has(> .group) { flex-wrap: wrap; }
 .slider span { min-width: 3.6em; }
+.slider.wide > span:first-child { min-width: 9.2em; }
 .slider .stepper span { min-width: 0; }
 .slider .slider-pct { flex: none; width: 4ch; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .slider input { flex: 1; min-width: 0; appearance: none; height: calc(15 * var(--px)); background: transparent; margin: 0; }

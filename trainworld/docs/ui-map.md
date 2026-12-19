@@ -989,7 +989,7 @@ those who got on, less the load carried on.
   same twice in a row, scale pitch (`mult^0.16`, 0.78-1.32) and duration (`mult^-0.4`, 0.48-2.0)
   with playback speed, taper off above 4x and stop at 16x and above, capped at 3 concurrent sounds
   within 0.8 s with per-kind gaps (0.35 s / 0.45 s) and per-trip cooldowns (4 s / 3.5 s).
-- Both are on by default and set in Settings (Stations up close).
+- Both are on by default; Faces is set in Settings (Show) and Sound in Settings (Stations up close).
 - **Building sounds** [T-1282, T-1413, T-1474, T-1532; `map/buildSound.ts`, voices in `map/buildVoices.ts`,
   recordings in `map/samples.ts`]: under the same Sound switch and volume, with no zoom gain. They
   play at the click itself, before the clock worker answers: `edit()` in `game/world.ts` tells

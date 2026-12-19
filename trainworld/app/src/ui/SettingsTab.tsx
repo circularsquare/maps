@@ -45,9 +45,11 @@ const SCHEME_OPTIONS: [BubbleScheme, MessageKey][] = [["mode", "settingsTab.sche
 const DAY_OPTIONS: [DayShown, MessageKey][] = [["average", "settingsTab.average"], ["weekday", "settingsTab.weekday"], ["saturday", "settingsTab.sat"], ["sunday", "settingsTab.sun"]];
 type Projection = "flat" | "globe";
 type Ground = "map" | "satellite";
+type Units = "metric" | "us";
 const GROUND_OPTIONS: [Ground, MessageKey][] = [["map", "settingsTab.mapDrawn"], ["satellite", "settingsTab.satellite"]];
 const REAL_OPTIONS: [RealNetworkShown, MessageKey][] = [["none", "settingsTab.realNone"], ["passenger", "settingsTab.realPassenger"], ["all", "settingsTab.realAll"]];
 const PROJECTION_OPTIONS: [Projection, MessageKey][] = [["flat", "settingsTab.flat"], ["globe", "settingsTab.globe"]];
+const UNIT_OPTIONS: [Units, MessageKey][] = [["metric", "settingsTab.metric"], ["us", "settingsTab.usUnits"]];
 const LEVEL_OPTIONS: [TrackLevels, MessageKey][] = [["three", "settingsTab.levelsThree"], ["five", "settingsTab.levelsFive"], ["any", "settingsTab.levelsAny"]];
 const STATION_NAME_LANG_OPTIONS: [StationNameLang, MessageKey][] = [["auto", "settingsTab.stationNameAuto"], ["english", "settingsTab.stationNameEnglish"], ["local", "settingsTab.stationNameLocal"]];
 const LINE_ORDER_OPTIONS: [PlaceLineOrder, MessageKey][] = [["default", "settingsTab.lineOrderDefault"], ["name", "settingsTab.lineOrderName"], ["bullet", "settingsTab.lineOrderBullet"], ["mode", "settingsTab.lineOrderMode"], ["riders", "settingsTab.lineOrderRiders"]];
@@ -79,7 +81,6 @@ export function SettingsTab() {
         <AccountButton kind="settings" />
         {accountState.value === "on" && <span class="login-text muted">{loginText()}</span>}
       </div>
-      <LanguageRow />
       <div class="h">{t("settingsTab.bubbles")}</div>
       {/* the day every demand figure is for, not only the bubbles' (T-2345) */}
       <div class="slider" data-tip={t("settingsTab.dayTip")}>
@@ -96,10 +97,10 @@ export function SettingsTab() {
         <span>{t("settingsTab.purpose")}</span>
         <PurposeSelect />
       </div>
-      <Slider label={t("settingsTab.bubbleSize")} min={0.25} max={2} step={0.05} value={d.bubbleSize} percent set={(v) => setDisplay("bubbleSize", v)} />
-      <Slider label={t("settingsTab.opacity")} min={0.2} max={1} step={0.05} value={d.bubbleOpacity} percent set={(v) => setDisplay("bubbleOpacity", v)} />
+      <Slider wide label={t("settingsTab.bubbleSize")} min={0.25} max={2} step={0.05} value={d.bubbleSize} percent set={(v) => setDisplay("bubbleSize", v)} />
+      <Slider wide label={t("settingsTab.opacity")} min={0.2} max={1} step={0.05} value={d.bubbleOpacity} percent set={(v) => setDisplay("bubbleOpacity", v)} />
       {/* finer bubbles are more and smaller ones, at the same area per trip */}
-      <Slider label={t("settingsTab.detail")} min={DETAIL_RANGE.min} max={DETAIL_RANGE.max} step={1} value={d.bubbleDetail}
+      <Slider wide label={t("settingsTab.detail")} min={DETAIL_RANGE.min} max={DETAIL_RANGE.max} step={1} value={d.bubbleDetail}
         tip={t("settingsTab.detailTip")} set={(v) => setDisplay("bubbleDetail", v)} />
       {/* the bubbles' colours; bars and swatches by mode keep the mode colours */}
       <div class="slider">
@@ -124,10 +125,8 @@ export function SettingsTab() {
           {t("settingsTab.transitModes")}
         </Check>
       </div>
-      <div class="h">{t("settingsTab.stationDots")}</div>
-      <Slider label={t("settingsTab.dotSize")} min={0.5} max={2} step={0.05} value={d.stationDotSize} percent set={(v) => setDisplay("stationDotSize", v)} />
-      <div class="h">{t("settingsTab.stationCircles")}</div>
-      <Slider label={t("settingsTab.circleSize")} min={0.5} max={2} step={0.05} value={d.stationCircleSize} percent set={(v) => setDisplay("stationCircleSize", v)} />
+      <Slider wide label={t("settingsTab.stationSize")} min={0.5} max={2} step={0.05} value={d.stationDotSize} percent set={(v) => setDisplay("stationDotSize", v)} />
+      <Slider wide label={t("settingsTab.stationCircleSize")} min={0.5} max={2} step={0.05} value={d.stationCircleSize} percent set={(v) => setDisplay("stationCircleSize", v)} />
       <div class="h">{t("settingsTab.show")}</div>
       <div class="checks">
         <Check checked={d.trains} onChange={(v) => setDisplay("trains", v)}>
@@ -163,17 +162,17 @@ export function SettingsTab() {
         <Check checked={d.attractionsAndAirports} onChange={(v) => setDisplay("attractionsAndAirports", v)}>
           {t("settingsTab.attractionsAndAirports")}
         </Check>
+        <Check checked={d.faces} onChange={(v) => setDisplay("faces", v)}>
+          {t("settingsTab.faces")}
+        </Check>
       </div>
       {/* T-3420, T-4400, T-4406: every level and kind of line lit; a click hides its track, lines, stations and trains while the page is open */}
       <div class="level-show" data-search-alias="settingsSearch.aliasLevels">
-        <div class="level-head">
-          <span>{t("settingsTab.show")}</span>
-          {/* the space is kept while nothing is hidden, so the row below does not move */}
-          <button class="btn text mini" style={{ visibility: anyHidden ? undefined : "hidden" }} tabIndex={anyHidden ? undefined : -1}
-            aria-hidden={!anyHidden} onClick={showAllShown}>{t("settingsTab.showAll")}</button>
-        </div>
         <LevelToggles hidden={hiddenLevels.value} onToggle={toggleLevel} />
-        <ModeToggles modes={modesHad(world.value)} hidden={hiddenModes.value} onToggle={toggleMode} />
+        <div class="level-modes">
+          <ModeToggles modes={modesHad(world.value)} hidden={hiddenModes.value} onToggle={toggleMode} />
+          {anyHidden && <button class="btn text mini" onClick={showAllShown}>{t("settingsTab.showAll")}</button>}
+        </div>
       </div>
       <div class="checks">
         <Check checked={!(saveSlotsState.value.viewing ? hideBlueprintsView : hideBlueprints).value}          onChange={(v) => ((saveSlotsState.peek().viewing ? hideBlueprintsView : hideBlueprints).value = !v)}>
@@ -192,9 +191,6 @@ export function SettingsTab() {
       </div>
       <div class="h">{t("settingsTab.upClose")}</div>
       <div class="checks">
-        <Check checked={d.faces} onChange={(v) => setDisplay("faces", v)}>
-          {t("settingsTab.faces")}
-        </Check>
         <Check checked={d.sound} onChange={(v) => setDisplay("sound", v)}>
           {t("settingsTab.sound")}
         </Check>
@@ -216,9 +212,6 @@ export function SettingsTab() {
         <Check checked={d.zoomButtons} onChange={(v) => setDisplay("zoomButtons", v)}>
           {t("settingsTab.zoomButtons")}
         </Check>
-        <Check checked={d.legacyTime} onChange={(v) => setDisplay("legacyTime", v)}>
-          {t("settingsTab.legacyTime")}
-        </Check>
       </div>
       <div class="h">{t("settingsTab.theme")}</div>
       <div class="stack">
@@ -231,13 +224,15 @@ export function SettingsTab() {
           {t("settingsTab.sideBySide")}
         </Check>
       </div>
-      <div class="h">{t("settingsTab.units")}</div>
-      <div class="checks">
-        <Check checked={d.usUnits} onChange={(v) => setDisplay("usUnits", v)}>
-          {t("settingsTab.usUnits")}
-        </Check>
-      </div>
+      <div class="h">{t("settingsTab.localization")}</div>
+      <LanguageRow />
+      <Segmented<Units> options={worded(UNIT_OPTIONS)} value={d.usUnits ? "us" : "metric"} onChange={(v) => setDisplay("usUnits", v === "us")} />
       <CurrencyRow />
+      {/* T-2586: language for new station names (Auto follows game language; English prefers English/Latin; Local prefers local names) */}
+      <div class="slider" data-tip={t("settingsTab.stationNameLangTip")}>
+        <span>{t("settingsTab.stationNameLang")}</span>
+        <Segmented<StationNameLang> options={worded(STATION_NAME_LANG_OPTIONS)} value={d.stationNameLang} onChange={(v) => setDisplay("stationNameLang", v)} />
+      </div>
       <div class="h">{t("settingsTab.performance")}</div>
       <div class="checks">
         <Check checked={d.runInBackground} onChange={(v) => setDisplay("runInBackground", v)}>
@@ -341,13 +336,13 @@ const LineOrderRow = () => (
     options={worded(LINE_ORDER_OPTIONS)} set={(v) => setDisplay("placeLineOrder", v)} />
 );
 
-/** T-2636: the language, right under the first row; first from the browser. */
+/** T-2636: the language picker, first from the browser. */
 const LanguageRow = () => <LanguageSelect class="slider" />;
 
-/** A labelled range input. */
-function Slider({ label, min, max, step, value, tip, percent: pct, set }: { label: string; min: number; max: number; step: number; value: number; tip?: string; percent?: boolean; set: (v: number) => void }) {
+/** A labelled range input. `wide` aligns its label column with longer labels in the same section. */
+function Slider({ label, min, max, step, value, tip, percent: pct, wide, set }: { label: string; min: number; max: number; step: number; value: number; tip?: string; percent?: boolean; wide?: boolean; set: (v: number) => void }) {
   return (
-    <label class="slider">
+    <label class={"slider" + (wide ? " wide" : "")}>
       <span>{label}</span>
       <input type="range" min={min} max={max} step={step} value={value} data-tip={tip} onInput={(e) => set(Number((e.target as HTMLInputElement).value))} />
       {/* T-1851: the value in a fixed-width tabular figure, so the bar never changes length while dragging */}
@@ -405,13 +400,9 @@ function GameMode() {
           {t("settingsTab.busOneWay")}
         </Check>
       )}
-    </div>
-  );
-  // T-2586: language for new station names (Auto follows game language; English prefers English/Latin; Local prefers local names)
-  const stationNamesLang = (
-    <div class="slider" data-tip={t("settingsTab.stationNameLangTip")}>
-      <span>{t("settingsTab.stationNameLang")}</span>
-      <Segmented<StationNameLang> options={worded(STATION_NAME_LANG_OPTIONS)} value={display.value.stationNameLang} onChange={(v) => setDisplay("stationNameLang", v)} />
+      <Check checked={display.value.legacyTime} onChange={(v) => setDisplay("legacyTime", v)}>
+        {t("settingsTab.legacyTime")}
+      </Check>
     </div>
   );
   // T-3691, T-4711: the level buttons' range; track already further up or down draws and works whichever is picked
@@ -421,7 +412,7 @@ function GameMode() {
       <Segmented<TrackLevels> options={worded(LEVEL_OPTIONS)} value={display.value.trackLevels} onChange={(v) => setDisplay("trackLevels", v)} />
     </div>
   );
-  if (!m) return <><div class="h">{t("settingsTab.game")}</div>{playerChecks}{stationNamesLang}{levels}</>;
+  if (!m) return <><div class="h">{t("settingsTab.game")}</div>{playerChecks}{levels}</>;
   return (
     <>
       <div class="h">{t("settingsTab.game")}</div>
@@ -444,7 +435,6 @@ function GameMode() {
         </div>
       )}
       {playerChecks}
-      {stationNamesLang}
       {levels}
     </>
   );

@@ -31,7 +31,7 @@ const ALIASES: [MessageKey, MessageKey][] = [
   ["settingsTab.rotate", "settingsSearch.aliasRotate"],
   ["settingsTab.theme", "settingsSearch.aliasTheme"],
   ["settingsTab.uiScale", "settingsSearch.aliasUiScale"],
-  ["settingsTab.units", "settingsSearch.aliasUnits"],
+  ["settingsTab.localization", "settingsSearch.aliasUnits"],
   ["settingsTab.currency", "settingsSearch.aliasCurrency"],
   ["settingsTab.performance", "settingsSearch.aliasPerformance"],
   ["settingsTab.lineShapes", "settingsSearch.aliasShapes"],

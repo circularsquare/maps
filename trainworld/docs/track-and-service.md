@@ -190,7 +190,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   a stop's own label in OSM) is suggested; the next candidate takes its place. A city, town,
   village or hamlet keeps its name even then (Huntington Station is a place) [T-568].
 
-  **In the player's script and English/local setting** [T-3631, T-2586]: Settings > Game > **New station names**
+  **In the player's script and English/local setting** [T-3631, T-2586]: Settings > Localization > **New station names**
   (`display.stationNameLang`, default **Auto**) picks **Auto**, **English** or **Local**. Under **Auto**, with the
   game in Japanese, Chinese (either) or Korean, each suggestion takes the local name (the real station's own, the
   tile's `name:<lang>` / `name`, the place list's OSM name) where every letter of it is in a script the language reads:

@@ -387,13 +387,21 @@ export function LevelToggles({ hidden, onToggle }: { hidden: ReadonlySet<Level>;
   const past = display.value.trackLevels === "any";
   return (
     <div class="group levels level-toggles">
-      {pickLevels.value.map((l) => (
-        <button class={"btn lv" + (hidden.has(l) ? "" : " on")} style={{ "--lc": levelColour(l), "--lk": inkOn(levelColour(l)) }}
-          data-tip={past && Math.abs(l) === LEVEL_MAX ? t(l > 0 ? "widgets.levelAndUp" : "widgets.levelAndDown", { level: levelLabel(l) }) : undefined}
-          aria-label={t("widgets.level", { level: levelLabel(l) })} aria-pressed={!hidden.has(l)} onClick={() => onToggle(l)}>
-          {levelLabel(l)}
-        </button>
-      ))}
+      {pickLevels.value.map((l) => {
+        const shown = !hidden.has(l);
+        const tipKey: MessageKey = l === 0
+          ? "widgets.levelToggleGround"
+          : past && Math.abs(l) === LEVEL_MAX
+            ? (l > 0 ? "widgets.levelToggleUp" : "widgets.levelToggleDown")
+            : "widgets.levelToggle";
+        return (
+          <button class={"btn lv" + (shown ? " on" : "")} style={{ "--lc": levelColour(l), "--lk": inkOn(levelColour(l)) }}
+            data-tip={t(tipKey, { level: levelLabel(l), shown })}
+            aria-label={t("widgets.level", { level: levelLabel(l) })} aria-pressed={shown} onClick={() => onToggle(l)}>
+            {levelLabel(l)}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -410,12 +418,15 @@ export function ModeToggles({ modes, hidden, onToggle }: { modes?: ReadonlySet<T
   if (list.length < 2 && !hidden.size) return null;
   return (
     <div class="group mode-toggles">
-      {list.map(([m, I, c]) => (
-        <button key={m} class={"btn icon" + (hidden.has(m) ? "" : " on")}
-          style={{ "--lc": c, "--lk": inkOn(c) }}
-          data-tip={transitName(m)} aria-label={transitName(m)}
-          aria-pressed={!hidden.has(m)} onClick={() => onToggle(m)}><I /></button>
-      ))}
+      {list.map(([m, I, c]) => {
+        const shown = !hidden.has(m);
+        return (
+          <button key={m} class={"btn icon" + (shown ? " on" : "")}
+            style={{ "--lc": c, "--lk": inkOn(c) }}
+            data-tip={t("widgets.modeToggle", { mode: m, shown })} aria-label={transitName(m)}
+            aria-pressed={shown} onClick={() => onToggle(m)}><I /></button>
+        );
+      })}
     </div>
   );
 }
