@@ -253,12 +253,7 @@ impl Network {
             let is_wet = || self.node_is_wet(n);
             let level = self.node_level[n];
             if self.platform_len(n as u32) > 0 && !self.station_built(n as u32) {
-                let price = if self.trackless(n as u32) { self.station_price(n, || false) + self.upgrades_cost(n) } else {
-                    let wet = is_wet();
-                    let ups = self.station_upgrades(n as u32);
-                    cost::station_cost_k(self.node_kind(n as u32), level, self.platform_len(n as u32), self.priced_tracks(n, self.station_tracks(n as u32), false), wet) + self.spread_price(n as u32) + if ups != 0 { self.station_upgrades_price(n as u32, ups, wet) } else { 0.0 }
-                };
-                row(1, n, n, price, !self.station_off(n as u32));
+                row(1, n, n, self.station_price(n, is_wet) + self.upgrades_cost(n), !self.station_off(n as u32));
             } else if self.platform_len(n as u32) > 0 {
                 // T-4668: and a constructed one's price still owed beside a track in the blueprint (T-4829: or its held sides)
                 let owed = self.station_price_owed(n, &is_wet);

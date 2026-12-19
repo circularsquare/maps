@@ -372,6 +372,21 @@ fn blueprint_switched_off_is_skipped_saved_and_undone() {
     // building a switched off piece by hand clears the switch
     assert_eq!(a.construct(&edges[1..], &[]), 0, "{}", a.issues());
     assert!(a.off_edges().is_empty());
+
+    // unbuilt station piece cost matches station_price + upgrades_cost and Construct quote
+    let mut c = crate::track::wasm::test_util::scenes::straight(2, 1600.0, &[]).a;
+    let e = crate::track::wasm::test_util::scenes::piece_near(&c, 800.0, 0.0);
+    assert_eq!(c.add_station_as(3, e, 800.0, 0.0, 120, "Mid".into(), crate::track::wasm::test_util::scenes::TEMPLATE_ISLAND, 2, 800.0, 0.0), 0, "{}", c.issues());
+    let st = crate::track::wasm::test_util::scenes::station_named(&c, "Mid");
+    assert_eq!(c.set_station_upgrade(&[st], crate::track::upgrades::WAITING_ROOM, true), 0, "{}", c.issues());
+    let expected = c.w.net.station_build_price(st) + c.w.net.upgrades_cost(st as usize);
+    let pieces = c.blueprint_piece_costs();
+    let row = pieces.chunks_exact(5).find(|r| r[0] == 1.0 && r[1] == st as f64).expect("station piece row");
+    assert!((row[3] - expected).abs() < 1e-9, "piece {} vs station_price+upgrades {}", row[3], expected);
+    let pieces_sum: f64 = pieces.chunks_exact(5).filter(|r| r[4] > 0.5).map(|r| r[3]).sum();
+    let items_sum: f64 = c.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+    assert!((pieces_sum - items_sum).abs() < 1e-6, "pieces {pieces_sum} vs items {items_sum}");
+    assert!((pieces_sum - c.blueprint_cost()).abs() < 1e-6, "pieces {pieces_sum} vs quote {}", c.blueprint_cost());
 }
 
 #[test]
