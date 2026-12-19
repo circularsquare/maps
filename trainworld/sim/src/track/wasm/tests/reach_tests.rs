@@ -650,6 +650,47 @@ fn t6485_end_node_click_is_the_edge_click() {
     assert_eq!(ha, hb);
     assert!((ma - mb).abs() < 0.001, "mid {ma} vs {mb}");
     assert_eq!(a.w.net.station_data(na).unwrap().at, b.w.net.station_data(nb).unwrap().at);
+
+    // T-7062: at a 2-port joint, kind-1 clicks pick the piece nearest the pointer instead of edge-id order.
+    let joint_setup = || {
+        let mut g = api_rich();
+        assert_eq!(g.add_route(&[free(0.0, 0.0), free(1000.0, 0.0)].concat(), &[], 2, false), 0, "{}", g.issues());
+        let e_west = g.route_pieces[0];
+        let j = g.w.net.edge_b[e_west as usize];
+        assert_eq!(g.add_route(&[crate::track::wasm::test_util::at_node(&g, j), free(2000.0, 0.0)].concat(), &[], 2, false), 0, "{}", g.issues());
+        let e_east = g.route_pieces[0];
+        assert!(e_west < e_east, "west piece must have lower id to test pointer over id order");
+        (g, j, e_west, e_east)
+    };
+    let (mut g_east, j, _, e_east) = joint_setup();
+    assert_eq!(g_east.add_station_as(1, j, 0.0, 0.0, 200, "East".into(), scenes::TEMPLATE_SIDE, 2, 1020.0, 0.0), 0, "{}", g_east.issues());
+    let (home, _) = g_east.w.net.anchor_of(g_east.last_stations()[0]).expect("anchor on east piece");
+    assert_eq!(home, e_east, "pointer east of 2-port joint must pick east piece despite higher edge id");
+
+    let (mut g_west, j, e_west, _) = joint_setup();
+    assert_eq!(g_west.add_station_as(1, j, 0.0, 0.0, 200, "West".into(), scenes::TEMPLATE_SIDE, 2, 980.0, 0.0), 0, "{}", g_west.issues());
+    let (home, _) = g_west.w.net.anchor_of(g_west.last_stations()[0]).expect("anchor on west piece");
+    assert_eq!(home, e_west, "pointer west of 2-port joint must pick west piece");
+
+    // T-7062: pointer-less kind-1 and kind-4 clicks also place anchors and leave the track whole.
+    const KIND_NODE: u32 = 1;
+    const KIND_LEGACY_SPLIT: u32 = 4;
+    let mut c = scenes::straight(2, 3000.0, &[]).a;
+    let ec = edge_under(&c, 1500.0, 0.0);
+    let end_c = c.w.net.edge_a[ec as usize];
+    let live_edges = (0..c.w.net.edge_count() as u32).filter(|&k| c.w.net.edge_ok(k)).count();
+
+    assert_eq!(c.add_station(KIND_NODE, end_c, 0.0, 0.0, 200, "End".into()), 0, "{}", c.issues());
+    let end_st = c.last_stations()[0];
+    assert_ne!(end_st, end_c, "pointer-less node click must not build a node station");
+    assert_eq!(c.w.net.platform_len(end_c), 0, "track end node must stay bare");
+    assert_eq!(c.w.net.anchor_of(end_st).map(|x| x.0), Some(ec), "pointer-less node click must place an anchor on the incident piece");
+
+    assert_eq!(c.add_station(KIND_LEGACY_SPLIT, ec, 1500.0, 0.0, 200, "Mid".into()), 0, "{}", c.issues());
+    let mid_st = c.last_stations()[0];
+    assert_eq!(c.w.net.anchor_of(mid_st).map(|x| x.0), Some(ec), "kind 4 must place an anchor on the piece");
+    let live_after = (0..c.w.net.edge_count() as u32).filter(|&k| c.w.net.edge_ok(k)).count();
+    assert_eq!(live_after, live_edges, "kind 4 must leave the track whole instead of splitting it");
 }
 
 #[test]

@@ -418,7 +418,7 @@ impl TrackApi {
     }
 
     /// The heading of the trains that stop beside row `r` of by-axis node station `n` (of two or more tracks): its way,
-    /// or on a two-way track its side of the axis, as the station tool places one (`one_at`).
+    /// or on a two-way track its side of the axis.
     fn axis_heading(&self, n: u32, r: &Row, right: f64) -> f64 {
         let net = &self.w.net;
         match r.way {
