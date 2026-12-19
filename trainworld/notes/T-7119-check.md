@@ -1,0 +1,26 @@
+VERDICT: simplest
+- Adding `Network::moves_from_bent` beside `moves_from` ([compile.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/compile.rs#L1050-L1052), [compile.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/compile.rs#L1180-L1213)) and charging `BEND_TIE_S` in `Pass::next` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L792-L793)) avoids storing new per-move flags on `NodeTracks` and avoids moving trip figures on curved double track.
+- A heap-order tie-break cannot work because a through route (1 entry) and a passing route (3 part entries via `windows_ahead`) only tie up to float rounding in `Heap(f, ...)` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L486-L501)).
+
+2. edit time ok
+- `moves_from_bent` runs inside `parts.moves.get_or_insert_with(...)` in `Pass::next` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L792)), cached per arriving `PathEntry` in `Successors` for one search, reading only one already-compiled `node_compiled(node)`. No whole-world scan or per-edit save work.
+
+3. derived state: none
+- The bent flag is computed on demand from `TrackEnd::pos` in `node_compiled` ([compile.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/compile.rs#L717-L721)) and cached only inside `Successors` during a single search; nothing new is stored on `Network`, `NodeTracks`, `LineData`, or saves.
+
+4. visible: as asked
+- Matches T-7119 in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L650-L652): express trains keep the straight through track in both directions at passing stations so the local waits on the passing track; existing lines keep their routes until next edited; no new control, text, or setting.
+
+4b. limits: ok
+- No fixed speed or memory number in stop rules ([T-7119-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7119-plan.md#L139-L142)); no penalty, rule, or test limit removed (`rows added 0, removed 0`); R21's wording in [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L103) is unchanged (19 words, <= 30) and only gains the new test in its Check column.
+
+5. gaps: `Cycle::cost_s` vs `cycle_cost` tests, `slot_ties()` / `QUICKER_TIE_S` collision, and fixture construction step
+- **Exact `cost_s == cycle_cost` tests not named in "what breaks":** `BEND_TIE_S = 0.001` s enters `Cycle::cost_s` (`Pass::next` -> `Label::cost` -> `Found::cost`) while `Network::cycle_cost` excludes it. Existing tests assert `(cy.cost_s - cycle_cost).abs() < 1e-6` on layouts with branches/loops: [her_cases_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/her_cases_tests.rs#L231) (including `"one-way facing + branch"` at `:243`), [her_cases_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/her_cases_tests.rs#L403), [wasm/balloon_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/balloon_tests.rs#L216) (and `:241`, `:265`, `:315`), [runs_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs_tests.rs#L535), and [net/cycle_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle_tests.rs#L155). The worker needs guidance on whether to handle these (or use `assert_price`) instead of stalling on the stop-and-ask rule.
+- **`slot_ties()` and 1 ms tie thresholds:** `CycleRuns::slot_ties()` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L413-L416), used in `assert_price` at `:428-433` and `route_with`'s `ub` at `:254`, `:268`) sums only per-stop ties and omits `BEND_TIE_S`. Also `BEND_TIE_S = 0.001` equals `QUICKER_TIE_S = 0.001` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L397)), [runs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/runs.rs#L660) (`0.001`), and [wasm/turns.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L572) (`1e-3`), so 2+ bent moves exceed those 1 ms thresholds when comparing `Cycle::cost_s` (a smaller value like `1e-4` s, still well above float noise, or noting `slot_ties` avoids this).
+- **Fixture detail:** in `t7119_express_keeps_the_through_track`, buying passing tracks on constructed track puts them in the blueprint ([track-and-service.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-and-service.md#L1063)), so the test must call `construct_all()` after `set_station_upgrade(&[b], upgrades::PASSING, true)` before asserting `stop_holds > 0`.
+- Readers of `moves_from` (11 sites) and `table_from` (4 sites), done command, and budget row ("Trip figures, sim") all match the codebase. No new off-by-default setting and no new edit-pricing step.
+
+6. goals: none further away
+- T-7119 carries no goal tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L650). None of the goals in [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md) are made less true: no new track/station refusal (T4, T9), no new rule or exception (T8), pinned/chosen stops remain fixed (T6), and routing work is cached per arriving entry (P1–P3).
+
+CHECK: PASS WITH FIXES
