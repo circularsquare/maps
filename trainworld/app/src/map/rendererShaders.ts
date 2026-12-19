@@ -17,7 +17,7 @@ import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
 import { TAIL_N, TAIL_ROW, tailGlsl } from "./lineTails";
 import { BOX_HW_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, TRAIN_TIME_EPS_S } from "./profiles";
-import { HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
+import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
 
 /** T-2926: a tram stop's dot as a share of a station's */
@@ -624,13 +624,14 @@ void main() {
     if (lm != 1 || hsrMid) {
       float pMid0 = lane0 > 1.0 ? strokeEnd(ctx, lineK, 1.0, band0, a_across.z, a_wmul.y).midCw : e0.midCw;
       float pMid1 = lane1 > 1.0 ? strokeEnd(ctx, lineK, 1.0, band1, a_across.w, a_wmul.z).midCw : e1.midCw;
-      float hsrK = ${HSR_WHITE_SHARE / 2} * (lfm > 0.0 ? 1.0 : 1.0 - t);
-      v_wire = vec4(hsrMid ? mix(u_wire, mix(v_color, u_casing_rgb, ${PALE_SHARE}), t) : u_wire, 0.0);
+      float solid = min(1.0, t / ${HSR_SOLID_BY});
+      float hsrK = ${HSR_WHITE_SHARE / 2} * (lfm > 0.0 ? 1.0 : 1.0 - solid);
+      v_wire = vec4(hsrMid ? mix(u_wire, mix(v_color, u_casing_rgb, ${PALE_SHARE}), solid) : u_wire, 0.0);
       v_wire_hw = mix(hsrK * pMid0, hsrK * pMid1, u);
       if (hsrMid) {
         v_stroke_flags |= MIDDLE | (lm == 1 ? STRIPE_ONLY : 0);
         v_stripe.x = mix(e0.innerGap, e1.innerGap, u);
-        v_stripe.w = t;
+        v_stripe.w = solid;
       }
     }
   // Tram cables (Anita 12-18): one wire per track close in, two meeting as one on single track as a double's tracks part.

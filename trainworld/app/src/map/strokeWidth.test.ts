@@ -9,7 +9,7 @@ import { LANE_ONE } from "./networkTypes";
 import "./testLocation";
 import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, smoothstep, viewStrokeSetup } from "./rendererParts";
 import { STROKE_FS, STROKE_VS } from "./rendererShaders";
-import { HSR_WHITE_SHARE, LINE_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
+import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
 import { kAtY } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M } from "./trackStrokes";
@@ -184,6 +184,7 @@ const viewsAt = (zoom: number, k: Kind): [string, Look][] => {
 const views = viewsAt(Z, kinds[0]);
 // 4 m on screen as it grows (4 to 7 px) and as the tracks part (7 to 10 px), rendererParts' LANE_*_PX
 const gapAt = (z: number, t: number) => (t > 0 ? 7 + 3 * t : 4 + 3 * z);
+const solidAt = (t: number) => Math.min(1, t / HSR_SOLID_BY);
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 for (const lane of [0, 1, 2.5]) {
   const G = 2, cap = 1;
@@ -204,7 +205,7 @@ for (let i = 90; i <= 200; i++) {
     const wantGap = lineSpreadPx(G, lineGrowth(G, loneW), loneW);
     assert(Math.abs(outer - one.w - wantGap) <= 0.5, `high speed, traffic ${traffic}, zoom ${zoom}: middle ${outer} px, two tracks ${one.w + wantGap} px`);
     assert(one.stripe === 0 && pair.stripe === 0 && one.offset === 0 && pair.offset === 0, "high speed line paints centred white only, no stripe");
-    assert(near(one.wire, (HSR_WHITE_SHARE / 2) * one.cw * (1 - t)), "single high speed white is a third of cw times (1 - t)");
+    assert(near(one.wire, (HSR_WHITE_SHARE / 2) * one.cw * (1 - solidAt(t))), "single high speed white fades early");
     assert(near(pair.wire, (HSR_WHITE_SHARE / 2) * pair.cw), "double high speed white is a third of cw");
   }
 }
@@ -246,7 +247,7 @@ for (const kind of kinds) for (const mute of [1, MUTE![0]]) for (const cap of [0
   }
 }
 // T-6967, T-7003 invariant: every high speed line stroke paints its white centre inside the stroke itself,
-// HSR_WHITE_SHARE of its drawn colour width (cw) on two tracks and times (1 - t) on one track, centred, with no
+// HSR_WHITE_SHARE of its drawn colour width (cw) on two tracks and fading early on one track, centred, with no
 // floor or second marking, in Line and Traffic view, built or planned, alone or in a ribbon, in boxes, muted,
 // selected, crowded, zoom 9-20.
 let hsrCases = 0;
@@ -286,7 +287,7 @@ for (const blueprint of [false, true]) {
           const paleSingleBand = m === 1 && lane === 0;
           const plainCol = lane > 1 ? drawnOf({ ...base, u_lane_mode: m, a_lane: { x: LANE_ONE / 255, y: LANE_ONE / 255 } })! : col;
           const wireCw = m === 1 && tv.traffic ? Math.max(plainCol.lineWidth + plainCol.pairW, 1) : plainCol.cw;
-          const expectedWire = partedDoubleRail || paleSingleBand ? 0 : (HSR_WHITE_SHARE / 2) * wireCw * (lane > 0 ? 1 : 1 - t);
+          const expectedWire = partedDoubleRail || paleSingleBand ? 0 : (HSR_WHITE_SHARE / 2) * wireCw * (lane > 0 ? 1 : 1 - solidAt(t));
           assert(near(col.wire, expectedWire), `white hw ${col.wire} != ${expectedWire} at z=${zoom} m=${m}`);
           if (lane === 0 && m !== 1) {
             const white = 2 * col.wire, expected = 2 * expectedWire;
@@ -325,7 +326,7 @@ for (let hi = 5; hi <= 600; hi += 5) {
 }
 // T-7004 invariant: built double-track high-speed Line view strokes outside station boxes stay flagged MIDDLE,
 // keep a filled middle of half width max(cw / 6, innerGap) (never see-through), fade from white to pale with a
-// centre line a third of the middle over t, and match T-7003's white third at t = 0.
+// centre line a third of the middle wide early in the parting, and match T-7003's white third at t = 0.
 const midMhExpr = /float mh = (max\(v_wire_hw, v_stripe\.x\));/.exec(STROKE_FS)?.[1];
 const midChExpr = /float ch = ([^;]+);/.exec(STROKE_FS)?.[1];
 const midCovExpr = /float mid = ([^;]+);/.exec(STROKE_FS)?.[1];
@@ -350,6 +351,16 @@ const midFs = new Function("x", "v_wire_hw", "innerGap", "t", "clamp", "max", `
   const cen = ${cenCovExpr};
   return { mh, ch, mid, cen, cenWeight: cen * t };
 `) as (x: number, hw: number, innerGap: number, t: number, cl: typeof clamp, max: typeof Math.max) => { mh: number; ch: number; mid: number; cen: number; cenWeight: number };
+for (const traffic of [0, 1]) {
+  const middle = (lane: number, t = 0.25) => drawnOf({
+    ...env({ kind: 1, traffic, z: 1, flags: 0, lane, t, G: 8, hsr: 1 }),
+    u_casing_rgb: 1, vec4: (colour: number) => colour,
+  })!;
+  const pair = middle(1);
+  assert(middle(0).wire === 0, "single still white a quarter into parting");
+  // Read colour through the vec4 stub's usual offset slot, with only the casing channel lit.
+  assert(pair.offset > 0 && near(pair.offset, middle(1, 1).offset) && pair.midT === 1, "double must be fully pale with full centre line a quarter into parting");
+}
 let midCases = 0;
 for (const lane of [1, 2.5]) for (const mute of [1, MUTE![0]]) for (const ribbon of [0, 2]) {
   let last: { w: number; expected: number } | undefined;
@@ -368,7 +379,7 @@ for (const lane of [1, 2.5]) for (const mute of [1, MUTE![0]]) for (const ribbon
     const d = drawnOf(baseMid)!;
     const what = `MIDDLE lane=${lane} mute=${mute} ribbon=${ribbon} z=${zoom}`;
     assert((d.flags & 256) !== 0 && (d.flags & 128) !== 0 && (d.flags & 32) === 0, `${what}: mode 0 must set MIDDLE and LINE_GAP only`);
-    assert(near(d.midT, t), `${what}: midT ${d.midT} != t ${t}`);
+    assert(near(d.midT, solidAt(t)), `${what}: midT ${d.midT} != ${solidAt(t)}`);
     // Mode 1 under-pass draws the pale middle before track/line crossovers when t > 0, and is skipped at t = 0.
     const u = drawnOf({ ...baseMid, u_lane_mode: 1 });
     if (t > 0) {

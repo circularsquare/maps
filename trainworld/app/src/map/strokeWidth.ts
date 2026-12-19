@@ -22,6 +22,8 @@ export const TRACK_K = 0.71, LINE_K = 1.24;
  * one width along widened islands): white far out, pale with a thin centre line close in on built two-track strokes
  * outside boxes, and white on one track until a double's tracks part (Anita 12-18, T-6967, T-7003, T-7004). */
 export const HSR_WHITE_SHARE = 1 / 3;
+/** Finish the middle's colour change early so the white disappears before the tracks thin much. */
+export const HSR_SOLID_BY = 0.25;
 /** Tram cables (T-2927, T-7001): each wire's offset from centre and width as shares of the stroke width. */
 export const WIRE_OFF = 0.17, WIRE_SHARE = 0.11;
 /** Tram lines' width in Line view (and the diagram) as a share of a train line's width at every zoom (Anita 12-18, T-7024). */

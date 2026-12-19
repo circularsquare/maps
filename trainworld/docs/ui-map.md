@@ -258,12 +258,12 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   high-speed stroke keeps a filled middle at least a third of a plain double's width (`max(plainCw / 6, innerGap)`
   half width), turning from white far out to pale (60% toward the casing) close in with a thin centre line a third
   of the plain double's middle wide (`plainCw / 18` half width, constant along widened island approaches [T-7028])
-  as the tracks part from 4 m at 7 px to 10 px on screen; once the tracks start
+  during the first quarter of the parting (`HSR_SOLID_BY` in `strokeWidth.ts` [T-7091]). Once the tracks start
   to part, the pale middle draws in the under-pass so bare track (including crossovers) and lines
   over it show through, as with a regular double's gap, and inside station boxes the see-through
   gap takes over as before [T-7004]. A stroke on one track (single track, or one track of a crossover or
-  four-track piece) loses its white as a double's tracks part, from 4 m at 7 px to 10 px on screen,
-  so close in it looks like any other line [T-7003].
+  four-track piece) loses its white in that same first quarter [T-7003]. Track widths still change over
+  the full parting, as 4 m grows from 7 px to 10 px on screen.
 - **Lines sharing track side by side** [T-1799, `map/lineBands.ts`, design notes/T-1799.md], only
   with the Settings checkbox "Lines side by side" on (on by default, T-2346, a stored choice from before settings version 12
   dropped once since the old default was stored with the rest; `display.lineBands`,
