@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-18 21:31 (orchestrator, to t6488):** T-6485 is landing now and touched two helpers in wasm/vias_tests.rs (single_bypass_line, stop_twice_line_binds_waypoint_to_exact_hop_occurrence). Before your final test run, rebase: node trainworld/checks/agent-tree.mjs rebase t6488 (resolve conflicts, then agent-tree.mjs continue t6488).
 
+**Call made mid-build, 12-18 21:58 (orchestrator, to t6488):** The landing's close check (Opus) refused T-6488: artifacts/trainworld/review/close-check-T-6488-2026-12-18.md. trackplat_tests.rs set_line got a 3-stop set_stops branch the plan didn't have, which works around the plan's stop rule for the t4035 tests. Take that branch out. The plan allows exactly one setup change for t4035: add a run-1 waypoint as setup. If that doesn't make them pass, stop and report what they expect and get, and your read of which is right; don't change the helper or the expected result. Then agent_cargo.py test --full, held-saves.mjs, gates.mjs --change fix, and report.
+
 ## Design round 12-18 (after the code review, artifacts/trainworld/claude-reviews/t6488-code-written.md)
 The built code in tree t6488 stays except for the three points below. These override the sections further down
 wherever they disagree. R25 and R53 keep the wording she approved: nothing below changes what they say.
