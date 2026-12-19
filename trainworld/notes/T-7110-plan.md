@@ -4,3 +4,5 @@
 
 **Call made mid-build, 12-19 03:29 (orchestrator, to t7110):** Orchestrator 0: review PASS (artifacts/trainworld/claude-reviews/t7110-code.md). Run agent_cargo.py test --full (including --demand) and gates, then report Fate: done. World data runs the real-pack before/after checks on this tree's build itself; don't run them.
 
+**Call made mid-build, 12-19 05:02 (orchestrator, to t7110):** World data's call on your report (r-3c8ef4e8): take your simpler variant. Drop the cap_state array and its clause; keep the fnorm > 2*fnp || err > 2*err_prev restarts plus LS_DIAG_REG 1e-3 (same steps on both Maharashtra groups, one less stored array). Then run the full demand suite (agent_cargo.py test --demand; it claims its own cores and may wait for them) and report. Settled figures shifting within solver tolerance is expected and fine. World data runs the real-unit before/after itself; keep the tree.
+
