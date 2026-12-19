@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-18 20:46 (orchestrator, to t6485):** Clash noted on wasm/vias_tests.rs: t6488 lands first. Keep your edits there to the two helpers; you'll be told to rebase (node trainworld/checks/agent-tree.mjs rebase t6485) once it has landed.
 
+**Call made mid-build, 12-18 21:03 (orchestrator, to t6485):** Review findings: artifacts/trainworld/claude-reviews/t6485-code-written.md (VERDICT FAIL, no plan changes). Fix all of them: the old-save fixture corrupted at nudge/tests.rs:129 (an old-save test must keep building the shape old saves hold), the hover box and the placement disagreeing at short end pieces (one function for both), and delete the dead node-station branches the review names. If t6488 has landed by then, rebase first (node trainworld/checks/agent-tree.mjs rebase t6485). Then agent_cargo.py test --full, gates.mjs --change fix, and report. A failing test: fix your own code; ask before changing any other test's expected result or loosening a check.
+
 **Calls before build (orchestrator 19, 12-18 20:20), from notes/T-6485-check.md (PASS WITH FIXES); these override the plan below:**
 1. Parallel pieces ending together: in `across.rs` `resolve_edge_pick`, when `bare_end_at` hits, resolve `lanes_at` at the
    slid end-station middle (walking across joints if the end piece is shorter than `end_mid`), so hover
