@@ -153,6 +153,20 @@ fn nearest_half(net: &Network, p: &[f64], [x, y]: [f64; 2]) -> [f64; 2] {
     [p[0] + d * p[4], p[1] + d * p[5]]
 }
 
+fn dist_to_band(net: &Network, p: &[f64], q: &[f64], [x, y]: [f64; 2]) -> f64 {
+    let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
+    let ll = dx * dx + dy * dy;
+    let t = if ll > 0.0 { (((x - p[0]) * dx + (y - p[1]) * dy) / ll).clamp(0.0, 1.0) } else { 0.0 };
+    let (cx, cy) = (p[0] + t * dx, p[1] + t * dy);
+    let (ax, ay) = (p[4] + t * (q[4] - p[4]), p[5] + t * (q[5] - p[5]));
+    let al = ax.hypot(ay);
+    let (ax, ay) = if al > 0.0 { (ax / al, ay / al) } else { (p[4], p[5]) };
+    let half = (p[3] + t * (q[3] - p[3])) * TRACK_PITCH_M * net.k_at(cy) / 2.0;
+    let proj = ((x - cx) * ax + (y - cy) * ay).clamp(-half, half);
+    let (u, v) = (cx + proj * ax, cy + proj * ay);
+    (x - u).hypot(y - v) / net.k_at(y)
+}
+
 pub(crate) fn check_drawn_joins(a: &TrackApi, joins: &[(u32, u32, u32, u32)]) {
     let net = &a.w.net;
     let lv = a.line_polylines();
@@ -163,10 +177,14 @@ pub(crate) fn check_drawn_joins(a: &TrackApi, joins: &[(u32, u32, u32, u32)]) {
         let s = if r[14] < 0.0 { r } else {
             all.iter().copied().filter(|s| s[0] == r[0] && s[8] as u32 & LINE_STROKE != 0).nth(r[14] as usize).unwrap()
         };
-        let mut samples = stroke_points(raw, s);
-        let p = if last == (r[5] == s[5]) { samples.next_back() } else { samples.next() }.unwrap();
         let rail = row_pts(r, &pts);
-        nearest_half(net, p, rail[if last { rail.len() - 1 } else { 0 }])
+        let target = rail[if last { rail.len() - 1 } else { 0 }];
+        let mut samples = stroke_points(raw, s);
+        let first = samples.next().unwrap();
+        let back = samples.next_back().unwrap_or(first);
+        let dist = |p: &[f64]| (target[0] - p[0]).hypot(target[1] - p[1]);
+        let p = if dist(back) < dist(first) { back } else { first };
+        nearest_half(net, p, target)
     };
     let mut gaps = vec![];
     for &(l, run, from, to) in joins {
@@ -217,24 +235,57 @@ fn check_strokes(net: &Network, all: &[&[f64]], pts: &[[f64; 2]], raw: &[f64], l
     for l in lines {
         let mine: Vec<&[f64]> = all.iter().copied().filter(|r| r[0] == l).collect();
         let strokes: Vec<&[f64]> = mine.iter().copied().filter(|r| r[8] as u32 & LINE_STROKE != 0).collect();
-        let mut draws = vec![Vec::new(); strokes.len()];
+        let mut draws: Vec<Vec<&[f64]>> = vec![Vec::new(); strokes.len()];
         let paired = |r: &[f64]| r[14] >= 0.0 && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0;
+        let frame_of = |r: &[f64]| {
+            let e = r[3] as u32;
+            let f = row_frame(net, e, 0.5 * (r[6] + r[7]));
+            (f.map_or(e, |f| f.span.piece), f.map_or([r[6], r[7]], |f| f.host_window([r[6], r[7]])), f)
+        };
+        let own_span = |f: Option<RowFrame>, a: f64, b: f64| match f {
+            None => (a, b),
+            Some(f) => {
+                let (x, y) = (f.to_single(a), f.to_single(b));
+                (x.min(y), x.max(y))
+            }
+        };
+        let off_in = |r: &[f64], f: Option<RowFrame>, s: f64| match f {
+            None => net.track_off_at(r[3] as u32, r[4] as u8, s),
+            Some(f) => f.off_in_host(net, r[3] as u32, r[4] as u8, s),
+        };
         let rows = routed(&mine);
         for (i, &r) in rows.iter().enumerate() {
             let ends = |q: &[f64]| {
                 let p = row_pts(q, pts);
                 [p[0], p[p.len() - 1]]
             };
-            let e = r[3] as u32;
-            if net.shares_line_stroke(e) && !paired(r) {
-                for &q in rows[..i].iter().filter(|q| q[3] == r[3] && !paired(q)) {
-                    let (start, end) = (q[6].max(r[6]), q[7].min(r[7]));
-                    if end - start <= SAME_S || !neighbouring_tracks(net, e, r[4] as u8, q[4] as u8, (start + end) / 2.0) {
+            let (fe, fw, fr) = frame_of(r);
+            if net.shares_line_stroke(fe) && !paired(r) {
+                for &q in rows[..i].iter().filter(|q| !paired(q)) {
+                    let (qe, qw, fq) = frame_of(q);
+                    if qe != fe || (fr.is_some() && fq.is_some()) || (r[3] == q[3] && r[4] == q[4]) {
+                        continue;
+                    }
+                    let (start, end) = (qw[0].max(fw[0]), qw[1].min(fw[1]));
+                    let mid = (start + end) / 2.0;
+                    if end - start <= SAME_S
+                        || !neighbouring_in_frame(
+                            net,
+                            fe,
+                            off_in(r, fr, mid),
+                            fr.is_none().then_some(r[4] as u8),
+                            off_in(q, fq, mid),
+                            fq.is_none().then_some(q[4] as u8),
+                            mid,
+                        )
+                    {
                         continue;
                     }
                     // Opposite rails may have different sample counts where just one follows a lead.
-                    let rp = overlap_pts(net, r, pts, start, end);
-                    let qp = overlap_pts(net, q, pts, start, end);
+                    let (rs, re) = own_span(fr, start, end);
+                    let (qs, qe_s) = own_span(fq, start, end);
+                    let rp = overlap_pts(net, r, pts, rs, re);
+                    let qp = overlap_pts(net, q, pts, qs, qe_s);
                     let fits = |a: &[[f64; 2]], b: &[[f64; 2]]| a.iter().all(|&p| dist_to(p, b) <= PAIR_LIMIT_M * net.k_at(p[1]));
                     assert!(!(fits(&rp, &qp) && fits(&qp, &rp)), "{label}: missing pair stroke for {r:?} and {q:?}");
                 }
@@ -253,27 +304,61 @@ fn check_strokes(net: &Network, all: &[&[f64]], pts: &[[f64; 2]], raw: &[f64], l
                 continue;
             }
             let s = strokes.get(r[14] as usize).unwrap_or_else(|| panic!("{label}: line {l}: row {r:?} names no stroke"));
-            assert!(s[3] == r[3] && (0..2).all(|k| (s[6 + k] - r[6 + k]).abs() < 2e-3), "{label}: line {l}: row {r:?} drawn by stroke {s:?} off its stretch");
-            for &[x, y] in row_pts(r, pts) {
-                let gap = stroke_points(raw, s).map(|p| {
-                    let [u, v] = nearest_half(net, p, [x, y]);
-                    (x - u).hypot(y - v) / net.k_at(y)
-                }).fold(f64::INFINITY, f64::min);
-                assert!(gap <= SAME_S, "{label}: {r:?} misses {s:?} by {gap} m");
-            }
-            draws[r[14] as usize].push(r[4] as u8);
+            let (se, sw) = if s[3] == r[3] { (r[3] as u32, [r[6], r[7]]) } else { (fe, fw) };
+            assert!(s[3] == se as f64 && (0..2).all(|k| (s[6 + k] - sw[k]).abs() < 2e-3), "{label}: line {l}: row {r:?} drawn by stroke {s:?} off its stretch");
+            draws[r[14] as usize].push(r);
         }
-        for (s, mut keys) in strokes.iter().zip(draws) {
-            let n = keys.len();
+        for (s, members) in strokes.iter().zip(draws) {
+            let n = members.len();
             assert!(n >= 2 && s[14] == -1.0 && row_pts(s, pts).len() >= 2, "{label}: line {l}: stroke {s:?} draws {n} rows");
-            keys.sort_unstable();
-            keys.dedup();
+            let e = s[3] as u32;
+            let mut host_keys: Vec<u8> = members.iter().filter(|r| r[3] as u32 == e).map(|r| r[4] as u8).collect();
+            host_keys.sort_unstable();
+            host_keys.dedup();
+            let mut xo_rows: Vec<&[f64]> = members.iter().copied().filter(|r| r[3] as u32 != e).collect();
+            xo_rows.sort_by_key(|r| r[3] as u32);
+            xo_rows.dedup_by_key(|r| r[3] as u32);
             if s[8] as u32 & LINE_PAIR != 0 {
-                let e = s[3] as u32;
-                assert_eq!(keys.len(), 2, "{label}: {s:?} draws {keys:?}");
-                assert!(net.shares_line_stroke(e) && neighbouring_tracks(net, e, keys[0], keys[1], (s[6] + s[7]) / 2.0), "{label}: invalid pair {s:?} {keys:?}");
+                let mid = (s[6] + s[7]) / 2.0;
+                assert!(net.shares_line_stroke(e) && !host_keys.is_empty(), "{label}: invalid pair {s:?} host_keys={host_keys:?}");
+                if host_keys.len() == 2 {
+                    assert!(neighbouring_tracks(net, e, host_keys[0], host_keys[1], mid), "{label}: invalid pair {s:?} {host_keys:?}");
+                    for &xr in &xo_rows {
+                        let xf = row_frame(net, xr[3] as u32, 0.5 * (xr[6] + xr[7])).expect("absorbed member must be a crossover");
+                        assert_eq!(xf.span.piece, e, "{label}: absorbed member {xr:?} is not a crossover of host {e}");
+                    }
+                } else {
+                    assert_eq!(host_keys.len(), 1, "{label}: {s:?} draws host_keys={host_keys:?}");
+                    assert_eq!(xo_rows.len(), 1, "{label}: {s:?} draws xo_rows={xo_rows:?}");
+                    let xr = xo_rows[0];
+                    let xf = row_frame(net, xr[3] as u32, 0.5 * (xr[6] + xr[7])).expect("xo member has frame");
+                    assert_eq!(xf.span.piece, e);
+                    assert!(
+                        neighbouring_in_frame(net, e, net.track_off_at(e, host_keys[0], mid), Some(host_keys[0]), xf.off_in_host(net, xr[3] as u32, xr[4] as u8, mid), None, mid),
+                        "{label}: invalid host+xo pair {s:?} {host_keys:?} {xr:?}"
+                    );
+                }
             } else {
-                assert_eq!(keys.len(), 1, "{label}: {s:?} draws {keys:?}");
+                assert_eq!(host_keys.len(), 1, "{label}: {s:?} draws {host_keys:?}");
+                assert!(xo_rows.is_empty(), "{label}: non-pair {s:?} draws xo {xo_rows:?}");
+            }
+            let host_pair = (s[8] as u32 & LINE_PAIR != 0) && host_keys.len() == 2;
+            let spts: Vec<&[f64]> = stroke_points(raw, s).collect();
+            for r in members {
+                let absorbed = host_pair && r[3] as u32 != e;
+                for &[x, y] in row_pts(r, pts) {
+                    let gap = if absorbed {
+                        spts.windows(2).map(|w| dist_to_band(net, w[0], w[1], [x, y])).fold(f64::INFINITY, f64::min)
+                    } else {
+                        spts.iter()
+                            .map(|p| {
+                                let [u, v] = nearest_half(net, p, [x, y]);
+                                (x - u).hypot(y - v) / net.k_at(y)
+                            })
+                            .fold(f64::INFINITY, f64::min)
+                    };
+                    assert!(gap <= SAME_S, "{label}: {r:?} misses {s:?} by {gap} m (absorbed={absorbed})");
+                }
             }
         }
     }
@@ -707,4 +792,55 @@ fn t7008_double_cut_on_one_track_is_one_pair() {
     let piece_hi = on_main.iter().map(|r| r[7]).fold(f64::NEG_INFINITY, f64::max);
     assert!((pair_wins[0][0] - piece_lo).abs() < SAME_S && (pair_wins[1][1] - piece_hi).abs() < SAME_S, "pair strokes should cover the piece window: {pair_wins:?} vs [{piece_lo}, {piece_hi}]");
     check_i5(&s.a, "t7008-one-way-stop");
+
+    // T-7021 (E19): a line taking a crossover single in one direction and its host track in the other draws as one LINE_PAIR stroke
+    // once built, while an unbuilt blueprint crossover stays separate and keeps its blueprint flag.
+    use crate::track::wasm::test_util::{draw_xo, scenes::straight};
+    let mut xs = straight(2, 3000.0, &[(300.0, "A"), (2700.0, "B")]);
+    assert_eq!(xs.a.construct_all(), 0, "{}", xs.a.issues());
+    xs.a.set_auto_crossovers(true);
+    let xo = draw_xo(&mut xs.a, 450.0, 2.0, 520.0, -2.0);
+    let host = xs.a.w.net.crossover(xo).and_then(|r| r.only_host()).expect("crossover host");
+    let line = xs.a.new_line_id();
+    assert_eq!(xs.a.set_line_with_trains(line, &[xs.stations[0], xs.stations[1]], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", xs.a.issues());
+    {
+        let lv = xs.a.line_polylines_of(&[line]);
+        let (all, _) = unpack(&lv, LINE_STRIDE);
+        let on_xo: Vec<&[f64]> = routed(&all).into_iter().filter(|r| r[3] == xo as f64).collect();
+        assert!(!on_xo.is_empty(), "line should use blueprint crossover {xo}");
+        for r in &on_xo {
+            assert_ne!(r[8] as u32 & LINE_BLUEPRINT, 0, "unbuilt crossover should stay blueprint: {r:?}");
+            assert!(r[14] < 0.0, "unbuilt crossover should not pair with built host: {r:?}");
+        }
+    }
+    assert_eq!(xs.a.construct_all(), 0, "{}", xs.a.issues());
+    let lv = xs.a.line_polylines_of(&[line]);
+    let (all, pts) = unpack(&lv, LINE_STRIDE);
+    let strokes: Vec<&[f64]> = all.iter().copied().filter(|r| r[8] as u32 & LINE_STROKE != 0).collect();
+    let rows = routed(&all);
+    let on_xo: Vec<&[f64]> = rows.iter().copied().filter(|r| r[3] == xo as f64).collect();
+    let on_host: Vec<&[f64]> = rows.iter().copied().filter(|r| r[3] == host as f64).collect();
+    assert!(!on_xo.is_empty() && !on_host.is_empty(), "line should use crossover {xo} and host {host}: xo={on_xo:?} host={on_host:?}");
+    let sid = on_xo[0][14] as usize;
+    assert!(on_xo[0][14] >= 0.0, "crossover row should name a stroke: {:?}", on_xo[0]);
+    for r in on_xo.iter().chain(&on_host) {
+        assert_eq!(r[14] as usize, sid, "crossover and host rows should share one stroke: {r:?}");
+    }
+    let st = strokes[sid];
+    assert_ne!(st[8] as u32 & LINE_PAIR, 0, "shared stroke should be LINE_PAIR: {st:?}");
+    assert_eq!(st[3] as u32, host, "pair stroke should carry host piece: {st:?}");
+    let st_pts = row_pts(st, &pts);
+    let (st_a, st_b) = (st_pts[0], st_pts[st_pts.len() - 1]);
+    let net = &xs.a.w.net;
+    for end_pt in [st_a, st_b] {
+        let near = strokes.iter().enumerate().any(|(i, other)| {
+            if i == sid {
+                return false;
+            }
+            let op = row_pts(other, &pts);
+            [op[0], op[op.len() - 1]].iter().any(|p| (p[0] - end_pt[0]).hypot(p[1] - end_pt[1]) / net.k_at(end_pt[1]) <= SAME_S)
+        });
+        assert!(near, "pair stroke end {end_pt:?} should meet adjacent stroke within SAME_S");
+    }
+    check_i5(&xs.a, "t7021-crossover-pair");
 }

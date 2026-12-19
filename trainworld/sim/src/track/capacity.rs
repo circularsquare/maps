@@ -866,12 +866,6 @@ fn inv_smooth_unit(target: f64) -> f64 {
 /// Adjacent non-scissors crossovers return nothing; networks without `Join::Link` singles return
 /// immediately after an O(edges) scan.
 pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
-    struct Span {
-        m: u32,
-        same_dir: bool,
-        s0: f64,
-        s1: f64,
-    }
     struct Xover {
         e: u32,
         track: TrackId,
@@ -879,24 +873,18 @@ pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
         off_a: f64,
         off_b: f64,
         chain_len: f64,
-        spans: Vec<Span>,
+        spans: Vec<super::compile::HostSpan>,
     }
 
     let mut xovers: Vec<Xover> = vec![];
     for e in 0..net.edge_count() as u32 {
         let Some(run) = net.crossover(e) else { continue };
         let Some(track) = net.piece_tracks(e).next() else { continue };
-        let mut cum = 0.0;
-        let mut spans = Vec::with_capacity(run.chain.len());
-        for (m, same_dir) in run.chain {
-            let ml = net.edge_len[m as usize];
-            spans.push(Span { m, same_dir, s0: cum, s1: cum + ml });
-            cum += ml;
-        }
-        if cum <= 0.0 || net.edge_len[e as usize] <= 0.0 {
+        let (spans, chain_len) = run.spans(net);
+        if chain_len <= 0.0 || net.edge_len[e as usize] <= 0.0 {
             continue;
         }
-        xovers.push(Xover { e, track, e_len: net.edge_len[e as usize], off_a: run.offs[0], off_b: run.offs[1], chain_len: cum, spans });
+        xovers.push(Xover { e, track, e_len: net.edge_len[e as usize], off_a: run.offs[0], off_b: run.offs[1], chain_len, spans });
     }
     if xovers.is_empty() {
         return vec![];
@@ -921,9 +909,8 @@ pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
             continue;
         }
         for (idx, h) in c.spans.iter().enumerate() {
-            let recs = &net.edge_recs[h.m as usize];
-            let m_len = net.edge_len[h.m as usize];
-            for t in net.piece_tracks(h.m) {
+            let recs = &net.edge_recs[h.piece as usize];
+            for t in net.piece_tracks(h.piece) {
                 let Some(slot) = recs.slot_of(net.track(t).key) else { continue };
                 let raw = recs.slot_off_m(slot as usize);
                 let off_t = if h.same_dir { raw } else { -raw };
@@ -938,10 +925,9 @@ pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
                     continue;
                 }
                 let s1 = u * c.e_len;
-                let d = (s_chain - h.s0).clamp(0.0, m_len);
-                let s2 = if h.same_dir { d } else { m_len - d };
+                let s2 = h.to_host(s1, c.e_len, c.chain_len);
                 let (x, y, level) = point_at(c.e, s1, off_t);
-                out.push(CrossoverDiamond { e1: c.e, s1, track1: c.track, e2: h.m, s2, track2: t, x, y, level });
+                out.push(CrossoverDiamond { e1: c.e, s1, track1: c.track, e2: h.piece, s2, track2: t, x, y, level });
             }
         }
     }
@@ -950,7 +936,7 @@ pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
     for i in 0..xovers.len() {
         let c1 = &xovers[i];
         for c2 in &xovers[i + 1..] {
-            let shared = c1.spans.iter().find_map(|h1| c2.spans.iter().find(|h2| h2.m == h1.m).map(|h2| (h1, h2)));
+            let shared = c1.spans.iter().find_map(|h1| c2.spans.iter().find(|h2| h2.piece == h1.piece).map(|h2| (h1, h2)));
             let Some((h1, h2)) = shared else { continue };
             let same_dir = h1.same_dir == h2.same_dir;
             let c2_start = if same_dir { h1.s0 - h2.s0 } else { h1.s0 - (c2.chain_len - h2.s1) };

@@ -215,7 +215,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   piece drawn track by track (three or more tracks, or a double running ways of its own), on the track it runs on
   (T-4034, T-4038, above). On a double drawn as one stroke, a line's row on one of its tracks is drawn
   on that track (folded onto the ribbon's middle until the tracks part). Where a line uses both tracks
-  of a built double, over the stretch it uses both, one stroke follows their middle, including where
+  of a built double, or one track and a crossover beside it, over the stretch it uses both, one stroke follows their middle, including where
   platforms push the tracks apart (track-rules E19). In both Line and Traffic views its width is one track's line
   width plus the local spacing (`lineSpreadPx`, `lineWidthEased` in `map/strokeWidth.ts`; Traffic starts from its
   riders' width rather than the kind scale). Where the spacing exceeds that width the difference is transparent,

@@ -1043,6 +1043,32 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
   checked += 3;
 }
 
+// T-7021: toggling a host+crossover pair (drawnOff) on one line repacks neighbouring lines on the host piece even when read.changed is empty.
+{
+  const n = net([[1, 0, 1, [[0, 0], [900, 0]]]]);
+  const rails = new Map([[1, { pts: n.pts.get(1)!, rails: [Float32Array.of(0, -2, 0, 900, -2, 0), Float32Array.of(0, 2, 0, 900, 2, 0)] }]]);
+  const l1: BandLine = { id: 1, ok: true, path: [fwd(1)] }, l2: BandLine = { id: 2, ok: true, path: [fwd(1)] };
+  const state = newBandState(), slots = newSlotState();
+  const s1Base: SlotStroke = { ...strokesOf(l1)[0], tracks: [0] };
+  const s1Pair: SlotStroke = { ...s1Base, drawnOff: true, drawn: Float32Array.of(0, 0, 0, 900, 0, 0) };
+  const s2: SlotStroke = { ...strokesOf(l2)[0], tracks: [1] };
+  const step = (s1: SlotStroke) => {
+    const { ribbon } = lineBands([l1, l2], n.edges, n.pts, { state, rails, pack: true });
+    return { ribbon, lines: ribbonSlots(new Map([[1, [s1]], [2, [s2]]]), ribbon, n.pts, n.ends, () => 900, slots, true).lines };
+  };
+  const base = step(s1Base);
+  const baseM2 = knotsOf(base.lines.get(2)!, 0)[0].m;
+  const paired = step(s1Pair);
+  assert(paired.ribbon.changed?.size === 0, "adding drawnOff keeps ribbon.changed empty");
+  const pairedM2 = knotsOf(paired.lines.get(2)!, 0)[0].m;
+  assert(paired.lines.get(2) !== base.lines.get(2) && Math.abs(pairedM2 - baseM2) > 0.5, `neighbour line 2 repacks on drawnOff add (${baseM2} -> ${pairedM2})`);
+  const dropped = step(s1Base);
+  assert(dropped.ribbon.changed?.size === 0, "dropping drawnOff keeps ribbon.changed empty");
+  const droppedM2 = knotsOf(dropped.lines.get(2)!, 0)[0].m;
+  assert(dropped.lines.get(2) !== paired.lines.get(2) && Math.abs(droppedM2 - baseM2) < TOL, `neighbour line 2 repacks on drawnOff drop (${pairedM2} -> ${droppedM2} vs ${baseM2})`);
+  checked += 4;
+}
+
 console.error = was;
 assert(!reference.size, `missing zoom-15 stroke ${reference.keys().next().value}`);
 assert(!errors.length, `the kept passes differ from whole ones: ${errors.join(" | ")}`);

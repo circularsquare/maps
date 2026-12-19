@@ -30,7 +30,7 @@ const SAMPLE_KEY = 65536;
  * The tracks are indices in the piece's rails. The drawn points cover the stroke window a to b.
  * Slots depend on stretch keys, so a stop added or dropped, which renumbers every later stretch, moves only the strokes of
  * the stretch it splits or joins (T-6273); the number is read from the lines' strokes when the Traffic table is built. */
-export interface SlotStroke { e: number; w0: number; w1: number; rev: boolean; stretch: number; key: number; tracks?: readonly number[]; drawn?: Pts }
+export interface SlotStroke { e: number; w0: number; w1: number; rev: boolean; stretch: number; key: number; tracks?: readonly number[]; drawn?: Pts; drawnOff?: boolean }
 
 /** The tracks of a ribbon at one place, as the walk that set it there found them (T-6147: the one record its middle is
  * read from): each track, its sample there, and its metres left of the asking track's a to b from it */
@@ -86,12 +86,19 @@ const closePitch = pitchUnits(18);
 const minPitch = closePitch * LINE_SCALE_MIN;
 const thinPitches = [MAX_PITCH, FAR_PITCH, pitchUnits(14), FIT_UNITS, closePitch, minPitch];
 
-/** a stroke as what its slots depend on: piece, window, way and key */
-const shapeOf = (x: SlotStroke) => `${x.e}:${x.w0}:${x.w1}:${x.rev ? 1 : 0}:${x.key}:${x.tracks ?? ""}`;
+const drawnKey = (x: SlotStroke) => {
+  if (!x.drawnOff) return "0";
+  const p = x.drawn;
+  if (!p?.length) return "1";
+  const m = ((p.length / 6) | 0) * 3, n = p.length - 3;
+  return `1:${p[0]},${p[1]},${p[m]},${p[m + 1]},${p[n]},${p[n + 1]}`;
+};
+/** a stroke as what its slots depend on: piece, window, way, key, tracks and drawn-offset pairing */
+const shapeOf = (x: SlotStroke) => `${x.e}:${x.w0}:${x.w1}:${x.rev ? 1 : 0}:${x.key}:${x.tracks ?? ""}:${drawnKey(x)}`;
 /** the same strokes in the same order, their stretch numbers too with `nums` */
 const sameStrokes = (a: readonly SlotStroke[], b: readonly SlotStroke[], nums: boolean) =>
   a === b || (a.length === b.length && a.every((x, k) => x.e === b[k].e && x.w0 === b[k].w0 && x.w1 === b[k].w1 && x.rev === b[k].rev && x.key === b[k].key
-    && sameNumbers(x.tracks ?? [], b[k].tracks ?? []) && sameBytes(x.drawn, b[k].drawn) && (!nums || x.stretch === b[k].stretch)));
+    && sameNumbers(x.tracks ?? [], b[k].tracks ?? []) && !!x.drawnOff === !!b[k].drawnOff && sameBytes(x.drawn, b[k].drawn) && (!nums || x.stretch === b[k].stretch)));
 
 /**
  * Every line's slots (`lines`: per line id, its drawn strokes in the order they are drawn). `lenOf`: a piece's length,
@@ -288,14 +295,19 @@ function context(read: RibbonRead, pts: PointsById, ends: ReadonlyMap<number, Ba
     for (const t of tracks) sum += railOffAt(railProfile(ec.pts, ec.rails[t]), f);
     return sum / tracks.length;
   };
+  const drawnOff = (e: number, x: SlotStroke, f: number) => {
+    const ec = read.rails?.get(e);
+    return ec && x.drawn ? railOffAt(railProfile(ec.pts, x.drawn, x.w0, x.w1), f) : 0;
+  };
   const covers = (id: number, g: number, f: number, ss: number[]) => {
-    const tracks: number[] = [];
+    const tracks: number[] = [], xo: SlotStroke[] = [];
     for (const x of st.cov.get(g)?.get(id) ?? []) {
       if (f < x.w0 - 1e-6 || f > x.w1 + 1e-6) continue;
       if (!ss.includes(x.key)) ss.push(x.key);
+      if (x.drawnOff && x.drawn) { xo.push(x); continue; }
       for (const t of x.tracks ?? [-1]) if (!tracks.includes(t)) tracks.push(t);
     }
-    return tracks;
+    return { tracks, xo };
   };
   /** `Place.walk`: the members' ids in order, numbered within this call */
   const walks = new Map<string, number>();
@@ -313,10 +325,13 @@ function context(read: RibbonRead, pts: PointsById, ends: ReadonlyMap<number, Ba
       const on: typeof tracks[number] = [];
       for (let t = 0; t < tr.edges.length; t++) {
         const g = tr.edges[t], share = g === e ? f : (tr.at[t] + 0.5) / (read.samples.get(g)?.n ?? 1);
-        const rails = covers(ids[q], g, share, st);
-        if (!rails.length) continue;
+        const { tracks: rails, xo } = covers(ids[q], g, share, st);
+        if (!rails.length && !xo.length) continue;
         const sign = read.at(g, tr.at[t]) & 1 ? -1 : 1;
-        on.push({ t, off: read.pack ? sign * railMean(g, rails, share) : 0, count: read.pack ? rails.length : 1 });
+        if (!read.pack) { on.push({ t, off: 0, count: 1 }); continue; }
+        let sum = rails.length ? railMean(g, rails, share) * rails.length : 0, count = rails.length;
+        for (const x of xo) (sum += drawnOff(g, x, share) * 2), (count += 2);
+        on.push({ t, off: sign * (sum / count), count });
       }
       if (!on.length) continue;
       mem.push(ids[q]), ss.push(st.sort((a, b) => a - b)), tracks.push(on);
@@ -408,7 +423,11 @@ function context(read: RibbonRead, pts: PointsById, ends: ReadonlyMap<number, Ba
     const { e, key, tracks } = stroke;
     const p = placeAt(e, i, f, cache);
     const val = p.values[p.mem.indexOf(id)];
-    if (val) return read.pack && tracks ? { ...val, m: val.m - railMean(e, tracks, f) } : val;
+    if (val) {
+      if (!read.pack) return val;
+      const off = stroke.drawnOff && stroke.drawn ? drawnOff(e, stroke, f) : tracks ? railMean(e, tracks, f) : 0;
+      return stroke.drawnOff || tracks ? { ...val, m: val.m - off } : val;
+    }
     return { n: 1, contact: read.pack ? SOLO_CONTACT : 0, K: 1, v: 0, m: 0, q: 0, rib: ribOf([id], [[key]]), slot: 0, s: 1, walk: -1, bends: [], scale: 1 / kAtY(pts.get(e)?.[1] ?? 0, WORLD_ANCHOR) };
   };
   const cums = new Map<number, Float64Array>();

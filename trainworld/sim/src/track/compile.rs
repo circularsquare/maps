@@ -45,9 +45,46 @@ pub(crate) struct HostRun {
     pub(crate) offs: [f64; 2],
 }
 
+/// One host piece in a `HostRun::chain` with its cumulative chainage `[s0, s1]` along the chain.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct HostSpan {
+    pub(crate) piece: u32,
+    pub(crate) same_dir: bool,
+    pub(crate) s0: f64,
+    pub(crate) s1: f64,
+}
+
+impl HostSpan {
+    /// Host piece chainage corresponding to single chainage `s_e`.
+    pub(crate) fn to_host(self, s_e: f64, e_len: f64, chain_len: f64) -> f64 {
+        let m_len = self.s1 - self.s0;
+        let d = ((s_e / e_len) * chain_len - self.s0).clamp(0.0, m_len);
+        if self.same_dir { d } else { m_len - d }
+    }
+
+    /// Single chainage corresponding to host piece chainage `s_m`.
+    pub(crate) fn to_single(self, s_m: f64, e_len: f64, chain_len: f64) -> f64 {
+        let m_len = self.s1 - self.s0;
+        let d = if self.same_dir { s_m } else { m_len - s_m };
+        ((self.s0 + d) / chain_len * e_len).clamp(0.0, e_len)
+    }
+}
+
 impl HostRun {
     pub(crate) fn only_host(&self) -> Option<u32> {
         (self.chain.len() == 1).then(|| self.chain[0].0)
+    }
+
+    /// Each host piece along the chain with its cumulative `[s0, s1]` from the single's `a` end, and total chain length.
+    pub(crate) fn spans(&self, net: &Network) -> (Vec<HostSpan>, f64) {
+        let mut cum = 0.0;
+        let mut spans = Vec::with_capacity(self.chain.len());
+        for &(piece, same_dir) in &self.chain {
+            let len = net.edge_len[piece as usize];
+            spans.push(HostSpan { piece, same_dir, s0: cum, s1: cum + len });
+            cum += len;
+        }
+        (spans, cum)
     }
 }
 

@@ -728,7 +728,7 @@ fn city_saves() -> [(&'static str, String); 2] {
 #[test]
 #[ignore]
 fn t6592_real_saves_two_track_strokes() {
-    use super::polylines::{mid_chainages, neighbouring_tracks, same_window, LINE_PAIR, LINE_PT_STRIDE, LINE_STRIDE, LINE_STROKE, PAIR_LIMIT_M};
+    use super::polylines::{crossover_spans, mid_chainages, neighbouring_tracks, same_window, LINE_PAIR, LINE_PT_STRIDE, LINE_STRIDE, LINE_STROKE, PAIR_LIMIT_M};
     use crate::track::drawn::SAME_S;
     let leeds = std::env::var("T7008_SAVE").unwrap_or_else(|_| {
         let in_tree = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/t6904/trainsworld-leeds-day-2.save");
@@ -757,12 +757,14 @@ fn t6592_real_saves_two_track_strokes() {
         let rows: Vec<_> = lv[1..1 + n_rows * LINE_STRIDE].chunks_exact(LINE_STRIDE).collect();
         let pts = &lv[1 + n_rows * LINE_STRIDE..];
         let mut mismatches = 0;
+        let mut xo_unpaired = 0;
         for line in rows.chunk_by(|a, b| a[0] == b[0]) {
             let (routes, strokes) = line.split_at(line.partition_point(|r| r[8] as u32 & LINE_STROKE == 0));
+            let is_pair = |r: &[f64]| r[14] >= 0.0 && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0;
             let mut pieces = std::collections::HashMap::<u32, Vec<&[f64]>>::new();
             for &r in routes {
                 let e = r[3] as u32;
-                if !net.shares_line_stroke(e) || (r[14] >= 0.0 && strokes[r[14] as usize][8] as u32 & LINE_PAIR != 0) {
+                if !net.shares_line_stroke(e) || is_pair(r) {
                     continue;
                 }
                 let prior = pieces.entry(e).or_default();
@@ -787,11 +789,61 @@ fn t6592_real_saves_two_track_strokes() {
                 }
                 prior.push(r);
             }
+            for &r in routes {
+                let se = r[3] as u32;
+                if is_pair(r) {
+                    continue;
+                }
+                let Some((spans, e_len, chain_len)) = crossover_spans(net, se) else { continue };
+                for h in spans {
+                    if !net.shares_line_stroke(h.piece) {
+                        continue;
+                    }
+                    let (ha, hb) = (h.to_host(r[6], e_len, chain_len), h.to_host(r[7], e_len, chain_len));
+                    let (r0, r1) = (ha.min(hb), ha.max(hb));
+                    if r1 - r0 <= SAME_S {
+                        continue;
+                    }
+                    for &q in routes.iter().filter(|q| q[3] as u32 == h.piece) {
+                        let (start, end) = (r0.max(q[6]), r1.min(q[7]));
+                        if end - start <= SAME_S {
+                            continue;
+                        }
+                        let mid = (start + end) * 0.5;
+                        let s_mid = h.to_single(mid, e_len, chain_len);
+                        let s_off = {
+                            let raw = net.track_off_at(se, r[4] as u8, s_mid);
+                            if h.same_dir { raw } else { -raw }
+                        };
+                        let h_off = net.track_off_at(h.piece, q[4] as u8, mid);
+                        let (lo, hi) = (s_off.min(h_off), s_off.max(h_off));
+                        let neighbour = !net.piece_tracks(h.piece).any(|t| {
+                            let k = net.track(t).key;
+                            k != q[4] as u8 && { let z = net.track_off_at(h.piece, k, mid); lo < z && z < hi }
+                        });
+                        if !neighbour {
+                            continue;
+                        }
+                        let ra = net.rail(se, r[4] as u8);
+                        let rb = net.rail(h.piece, q[4] as u8);
+                        let (pa, pb) = (ra.point(s_mid), rb.point(mid));
+                        let dist = (pa[0] - pb[0]).hypot(pa[1] - pb[1]) / net.k_at(0.5 * (pa[1] + pb[1]));
+                        if dist <= PAIR_LIMIT_M {
+                            xo_unpaired += 1;
+                            let mid_pt = (r[15] as usize + r[16] as usize / 2) * LINE_PT_STRIDE;
+                            let (lon, lat) = net.frame().to_lonlat(pts[mid_pt], pts[mid_pt + 1]);
+                            eprintln!("  {name} xo_unpaired: line={} single={} [{:.1},{:.1}] k={} host={} [{:.1},{:.1}] k={} lon={:.5} lat={:.5}",
+                                r[0] as u32, se, r[6], r[7], r[4] as u8, h.piece, q[6], q[7], q[4] as u8, lon, lat);
+                        }
+                    }
+                }
+            }
         }
-        eprintln!("{name}: {mismatches} unpaired neighbouring stretches with different windows");
+        eprintln!("{name}: {mismatches} unpaired neighbouring stretches with different windows; {xo_unpaired} unpaired crossover stretches");
         assert_eq!(mismatches, 0, "{name}: expected 0 unpaired neighbouring stretches");
+        assert_eq!(xo_unpaired, 0, "{name}: expected 0 unpaired crossover stretches");
         if name == "Leeds" {
-            for &(want_line, want_piece) in &[(2u32, 26u32), (4u32, 41u32)] {
+            for &(want_line, want_piece) in &[(2u32, 26u32), (2u32, 30u32), (2u32, 12u32), (4u32, 41u32), (4u32, 39u32), (4u32, 37u32)] {
                 let line = rows.chunk_by(|a, b| a[0] == b[0]).find(|l| l[0][0] as u32 == want_line).expect("Leeds line");
                 let (routes, strokes) = line.split_at(line.partition_point(|r| r[8] as u32 & LINE_STROKE == 0));
                 let on_e: Vec<_> = routes.iter().copied().filter(|r| r[3] as u32 == want_piece).collect();

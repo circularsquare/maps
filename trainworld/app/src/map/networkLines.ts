@@ -625,9 +625,14 @@ function joinLineAxes({ rows, strokes }: LineRails, rowSegs: Int32Array, band: I
   function joint(i: number, end: boolean) {
     const row = rows[i], stroke = strokes[row.drawnBy] ?? row;
     const first = rowSegs[2 * i], limit = rowSegs[2 * i + 1];
-    if (first < 0 || limit <= first) return;
-    const key = end === (row.dir === stroke.dir) ? 2 * limit - 1 : 2 * first;
-    const angle = stroke.across[end === (row.dir === 0) ? stroke.across.length - 1 : 0];
+    if (first < 0 || limit <= first || !row.pts.length || !stroke.pts.length) return;
+    const rat = end === (row.dir === 0) ? row.pts.length - 3 : 0;
+    const rx = row.pts[rat], ry = row.pts[rat + 1], sn = stroke.pts.length - 3;
+    const atB = stroke === row
+      ? end === (row.dir === 0)
+      : Math.hypot(rx - stroke.pts[sn], ry - stroke.pts[sn + 1]) < Math.hypot(rx - stroke.pts[0], ry - stroke.pts[1]);
+    const key = atB === (stroke.dir === 0) ? 2 * limit - 1 : 2 * first;
+    const angle = stroke.across[atB ? stroke.across.length - 1 : 0];
     const axes = Number.isFinite(angle) ? 1 : 0;
     return joints.get(key) ?? { angle, axes, pairs: (stroke.flags & LINE_PAIR) ? axes : 0, ends: [key] };
   }
@@ -1155,10 +1160,11 @@ export function buildLines(
       ({ e, w0, w1, rev, stretch: faded ? -1 : at, key: faded && !lineFaded ? -1 : keys[at] ?? -2 });
     const strokes: SlotStroke[] = [];
     if (lr) {
-      const pairs = new Map<DrawnLineRow, number[]>();
+      const pairs = new Map<DrawnLineRow, number[]>(), xoPairs = new Set<DrawnLineRow>();
       for (const row of lr.rows) {
         const pair = lr.strokes[row.drawnBy];
         if (!pair || !(pair.flags & LINE_PAIR)) continue;
+        if (row.piece !== pair.piece) { xoPairs.add(pair); continue; }
         const t = trackOf(edgesSeen, row.piece, row.key);
         if (t < 0) continue;
         const tracks = pairs.get(pair) ?? [];
@@ -1179,6 +1185,7 @@ export function buildLines(
         const plan = stroke(q.piece, w0, Math.max(w0, shareOf(q.to, len)), q.dir === 1, s, (q.flags & LINE_FADED) !== 0, lineFaded);
         plan.drawn = q.pts;
         plan.tracks = pairs.get(q) ?? [trackOf(edgesSeen, q.piece, q.key)];
+        if (xoPairs.has(q) && plan.tracks.length === 1) plan.drawnOff = true;
         strokes.push(plan);
       }
     } else {
