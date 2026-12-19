@@ -1,5 +1,7 @@
 # T-7187 plan: a re-deal after load downloads no pack again
 
+**Call made mid-build, 12-19 18:45 (orchestrator, to t7187):** review findings: artifacts/trainworld/gemini/t7187-review.md (Neon, VERDICT: FAIL, three defects, none changes the plan's model). Fix all three: 1) call packs.endKeeping() in the gameLoadSeq effect in demandClient.ts so a switch to a new game or a 0-station save mid-load frees kept; 2) in shrink, move the n <= 1 endKeeping to after applyRedeal so the re-deal's re-opens still find kept; 3) store a .bin in kept only after unpackBin has validated it. Rerun your focused check, typecheck and gates. The NYC perf_bench and Tokyo checks are mine to schedule after: don't run them. Report with Fate: done if all three are fixed.
+
 Written against master b47977bbf, revised after Neon's check (notes/T-7187-check.md; every gap in it is folded in below). Nothing was run. Diagnosis: notes/packs-twice-2026-12-19.md. No track rules are involved: 0 rows added, 0 removed. Goals: serves the Loading goal (a load downloads each pack once); no refusal or rollback; the plan does what the task asks.
 
 ## Simplest model and invariant
