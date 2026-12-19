@@ -351,10 +351,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found reviewing T-6569. Resetting a line's moved trains can leave a timed partner's shift on, if the partner was edited in the last hours. A shift held at its limit can run unclamped when its reference day is a holiday. On a shared holiday some pairs end under 90 s.
   - Goal: Resetting moves also resets timed partners, a held shift keeps its limit, and no pair on a holiday is under 90 s.
   - Other: artifacts/trainworld/claude-reviews/t6569-code2.md findings 1 and 2
-- T-6620 [P2] {L:small-fixes} Leaving during a save or failed start works first time
-  - Context: Release review of 0.5.0.3 (review/release-0.5.0.3-saves.md), clockClient.ts: a failed start while leaving from the loading screen skips the navigation, so the button needs a second click; deleting the open game while Save and quit is in flight skips the delete. Both rare.
-  - Goal: Leave works on the first click after a failed start, and a delete during Save and quit still deletes
-  - Other: artifacts/trainworld/review/release-0.5.0.3-saves.md
 - T-6907 [P3] {L:small-fixes} Refusal tags stay at their map spot
   - Context: Her 12-17: a refusal tag ('One-way track runs the wrong way') stays up a while at the same screen spot while the map moves under it, which is 'a bit weird'. Her ask: fixed in world space if that's easy, else gone faster, about a third as long. Astra, about 30 min.
   - Goal: A refusal tag stays on the map spot it is about while the map moves, or lasts a third as long.
@@ -624,9 +620,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-6597 [P3] {L:other-modes} Bring back the Choose modes gear
   - Context: Her 12-02: 'Hide Choose modes for v0.5 ... polish post-0.5'. 0.5 is out as a beta and the gear is still hidden (SHOW_MODES_GEAR is false). Only a Left line in notes/T-5257.md names it.
   - Goal: Choose modes is shown again and polished, as she asked for after 0.5
-- T-6601 [P2] {L:help-tutorial} The tutorial shows in sandbox starts
-  - Context: Her 12-13: 'make sure the 1% tutorial step works in sandbox too'. Her 12-14: 'yeah lets have tutorial show in sandbox starts all its steps. dont need to show it in real network starts.' Today the card never shows in a sandbox. About 30 min.
-  - Goal: A new sandbox game shows every tutorial step; a real-network start shows none
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -715,22 +708,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-7025 [P2] {L:map-look} Singles and approaches leaving a double start where the double is drawn
+- T-7025 [P2] {L:map-look} Singles leaving a double start where it is drawn (taking, 2026-12-19, agent t7025)
   - Context: Where a double splits into two singles (her Leeds pictures 12-18 and 12-19) or tracks leave a station, the singles stick out of the double's line at z15.5-16.5, because the double is drawn narrower than its tracks there. Task 2 of the top block of notes/T-7025-plan.md (her 12-19: shift, no width change), about 100 min, Neon.
   - Goal: Lines leaving a double start exactly where the double's tracks are drawn and ease out over 30 m, through one shift every reader uses, with no width changes.
   - Other: notes/T-7025-plan.md; notes/T-7025-check3.md
-- T-7063 [P3] {L:map-look} Only the biggest attractions show on screen
-  - Context: Her 12-18, with a Paris screenshot after world data added more attractions: 'i think theres maybe too many displayed in some cities like paris. i think it'd be nice to only show the biggest like 15 or so on screen.' Rank by visitors among those in view.
-  - Goal: At most about 15 attraction icons show in view, the biggest by visitors; the rest appear as you zoom in.
-  - Other: her screenshot of Paris, 12-18
-- T-7064 [P3] {L:map-look} Attraction icons by kind
-  - Context: Her 12-18: 'would be nice to get more icons, they currently all get the museum lookin icon. we could draw liek church/mosque/temple icons or park icons or whatever other categories we have.' Which kinds the attractions data holds is world data's to say.
-  - Goal: Each attraction kind the data holds (places of worship, parks, museums and so on) has its own map icon.
-- T-7082 [P2] {L:map-look} {goal:L4} Partner platform ways come from the sim (taking, 2026-12-18, agent t7082)
-  - Context: At a Terminal where trains turn on both platforms, the map makes up a 50 m crossover for a train on the other platform (her 12-18 Middleton screenshot, Leeds day-26 save, line 19). The sim already picks that platform (EndAlt) but never says which track such a train runs. Landing 1 of notes/T-7082-plan.md, about 100 min, Neon.
-  - Goal: For every Terminal end that turns on both platforms, the sim sends the partner train's way in and way out as points, and each turning end's throat length.
-  - Other: notes/T-7082-plan.md; notes/T-7082-diagnosis.md
-- T-7086 [P2] {L:map-look} {after:T-7082} {goal:L4} Trains on the other platform follow the real track
+- T-7086 [P2] {L:map-look} {goal:L4} Trains on the other platform follow the real track
   - Context: The train shader, picking and the train guard draw a train on the other platform with a made-up 50 m swerve (acrossAt, TURNBACK_M). T-7082 sends the real ways. Takes over T-7055's bay and row maths. Landing 2 of notes/T-7082-plan.md, about 90 min, Neon.
   - Goal: A train on the other platform is drawn, clicked and followed along the track it runs; acrossAt and TURNBACK_M are gone.
   - Other: notes/T-7082-plan.md
@@ -738,10 +720,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Close in, a double's pair stroke opens its middle, so a crossover folded into it (T-7021) shows bare grey. Her 12-18: 'yes of course a lines color should be drawn along the crossover.' A crossover no train of the line uses stays grey. Landing 3 of notes/T-7082-plan.md, about 50 min, Neon.
   - Goal: Once a pair parts, a used crossover is drawn in its line's colour; zoomed out the double looks as now.
   - Other: notes/T-7082-plan.md
-- T-7090 [P1] {L:map-look} Ribbon lines don't jump sides at a station split
-  - Context: Her I5 banners 12-19 (44 places on a world save, Leeds day-26 Line 11). Real, from unreleased T-7021: a split drawn with its host pair has one drawn point, and lineSlots (ribbonSlots.ts) compares it against the other stroke's two rail ends, so the ends never join and the slot jumps 4-8 px. Fix: join stroke ends where they are drawn. notes/T-7090-diagnosis.md. About 30 min.
-  - Goal: Lines in a ribbon cross a station split without a sideways jump, and her Leeds and world saves show no I5 there.
-  - Other: notes/T-7090-diagnosis.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -864,7 +842,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
   - Other: notes/refusals-2026-12-14.md
-- T-6621 [P3] {L:track-simplify} Delete the old add-point functions
+- T-6621 [P3] {L:track-simplify} Delete the old add-point functions (taking, 2026-12-19, agent t6621)
   - Context: Left from T-6533 (found at T-6515 landing): add_point_middle and add_point_at stay in edits.rs, and edit_fuzz.rs still calls add_point_middle. One supported way to add a point remains after T-6533. About 20 min.
   - Goal: add_point_middle and add_point_at are gone and every caller uses the one add-point path
   - Other: artifacts/trainworld/scratch/orchestrator/round3-readiness.md
@@ -935,9 +913,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7026 [P2] {L:track-rework} Terminal button says when a missing crossover stops it
   - Context: Her 12-18 on E30: 'can explainon the terminal button tooltip that it's not actually operating since the crossover is missing.' After T-7005, a Terminal with a missing scissors leg turns trains on one platform at 15/h. Its button's hover says so. Draft: 'A crossover is missing, so trains turn back on one platform'. About 30 min.
   - Goal: A player sees from the Terminal button's hover why their Terminal turns trains on one platform.
-- T-7089 [P1] {L:track-rework} {goal:T6} Turning capacity counts only built throat crossovers
-  - Context: 0.5.0.4 release review, second pass (artifacts/trainworld/gemini/rel0504b-tracknet.md, unverified): a running line turning back at a built multi-track terminal gets 2-platform turning and platform spreading over a blueprint crossover not built or paid for. Network::end_turn checks built_only on the platform piece but not on throat_scissors / throat_branch (net/turn_end.rs ~277, T-7005). Check it against the code first. About 30 min, Neon.
-  - Goal: A terminal turns trains on both platforms only over crossovers that are built.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1047,7 +1022,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Vehicle length from lineCars is worked out in five places: pick.ts, trainGuard.ts, trainCull.ts, networkEval.ts and TRAIN_VS. pick.ts and trainGuard.ts drop the sign on ferries, so a 90 m ferry counts as 20 m and clicks near its ends can miss. About 15 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: One vehicleLengthM in networkTypes.ts beside carsOf, so picking, culling and guard agree on every boat, bus and tram length.
   - Other: notes/code-health-sweep-2026-12-18.md finding 4
-- T-7054 [P2] {L:code-health} Station direction on big track bundles is right
+- T-7054 [P2] {L:code-health} Station direction on big track bundles is right (taking, 2026-12-19, agent t7054)
   - Context: compile::default_way sets default directions on a bundle. net/stations.rs platform_one_way, Tracks::new and trackShare.ts defaultWayFor each repeat the rule. platform_one_way is wrong on even bundles of 6 or more and odd bundles of 3 or more. About 30 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: compile::default_way is the one owner, Tracks::new takes partners through Tracks::pairs, and a parity check covers defaultWayFor.
   - Other: notes/code-health-sweep-2026-12-18.md finding 5
@@ -1136,7 +1111,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6698 [P2] {L:checks} New trees reuse the seeded Rust build cache
   - Context: T-6687's probe (12-15): a new tree copies a warm build cache in, but rustc discards it for the test crate (0 of 16 incremental files shared), so every tree's first test build compiles from scratch (about 6.5 min instead of about 1). Likely the cache is keyed on the working directory. Opus spike first (notes/T-6687-plan.md L3), then the fix.
   - Goal: A worker's first test run in a new tree compiles in about a minute, not six.
-- T-6721 [P2] {L:checks} Landing never commits a tree's build output
+- T-6721 [P2] {L:checks} Landing never commits a tree's build output (taking, 2026-12-19, agent t6721)
   - Context: 12-16: finish's work-in-progress step committed t6564's sim/target-demand (7,500 build files) and t4442's (360) into their branches, because trees made before fdfc7dfb2 lack that ignore line. The round was stopped before master moved and the files were untracked by hand. About 20 min.
   - Goal: agent-tree.mjs finish and its WIP commit never stage sim/target-demand or other build output, whatever the tree's own .gitignore says
 - T-6744 [P3] {L:checks} Astra workers cannot claim cores through agent_cargo
@@ -1367,6 +1342,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7077 [P3] {L:world-rebuild} {after:T-6846} Far visitors reach remote attractions
   - Context: Her 12-18: attraction trips are all local (drawn from people near each place). T-7070's 10% area limit cut 1.1B visits a year, mostly at remote places whose visitors travel far (Mount Rushmore 2.4M to 0.3M, Jiuzhaigou, Chichen Itza). Those visits could arrive as long trips to the place's zone, beside T-6846's hotel visitors, counted once.
   - Goal: Remote attractions like Mount Rushmore and Jiuzhaigou draw long trips from far away, near their real visitor numbers.
+- T-7078 [P2] {L:world-rebuild} Long trips start earlier in the day (taking, 2026-12-19, agent t7078)
+  - Context: Her 12-19 (skew them to just start earlier so that long trips start like 30% 6-10): LONGER_ROW.out in purpose.rs, the weekday start shares of long trips, goes 20/35/25/15/5% to 30/35/20/10/5% over 6-10, 10-16, 16-20, 20-24, 0-6. No spreading by ride time (her: not worth any added cost). Weekend rows unchanged.
+  - Goal: Long trips start more in the morning, so long lines are less evening-heavy, at no added cost.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
