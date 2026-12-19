@@ -14,10 +14,6 @@ tasks (except those an open task or the handoff cites) live in `notes/archive/` 
 
 ## World and countries
 Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pipeline: notes/T-535.md "Stages".
-- T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
-  - Context: PR 45's code is in; the one-script job (notes/T-4562/kit/ankara.ps1) is ready, not queued. Order settled 11-30: one Turkey run with T-2296's replan, Sincan into Ankara and PR 45's turkey module on every row, so each row builds once and Turkey joins once. It waits for that replan's go.
-  - Goal: Sincan in Ankara's zone, Turkey's packs on PR 45's work-from-home share and airport counts, PR 45 and 46 credited.
-  - Other: notes/T-4562.md
 - T-3706 [P4] {L:new-countries} Venezuela's trips to Caracas look low
   - Context: Discord bug-reports 2026-11-18 (lekker puh): Venezuela intercity travel "should be boosted", most of all the Valles del Tuy cities (Charallave, Cúa, Ocumare) to Caracas, less the Altos Mirandinos. You, 11-18: "no need to worry about the venezuela intercity demand yet, thats fine tuning we can do later".
   - Goal: Compared with any published commute or travel figure for those pairs; a fix proposed to you if one is clearly off, else recorded as within the worldwide rule.
@@ -25,10 +21,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-3671: tsx (Carora, 0.20M) is parked, so dark, because one square holds 41% of its jobs. A neighbour that touches it (irb Iribarren, scv or cbl) can take it at Venezuela's next join.
   - Goal: Carora's 0.20M people in the game inside a neighbour's zone.
   - Other: notes/T-3671.md
-- T-2107 [P3] {L:census-totals} Rebuild Cambodia's five rows on the 2019 census
-  - Context: The census now covers all Cambodia: new districts folded into COD-AB's 2018 ones by commune. Five rows moving over 10% (sip prs ruk bnl khs) have a plan edit and rebuild jobs in notes, waiting for the queue.
-  - Goal: The five rows shipped on census totals (3.46M to 3.44M people in them).
-  - Other: notes/T-1738.md 15; notes/T-2107.md
 - T-3747 [P3] {L:jobs-places} Brazil rebuild for RAIS jobs
   - Context: The RAIS jobs hook is in brazil.py: formal jobs at CNEFE addresses, public and outsourcing jobs over the municipio, the rest by the proxy up to PNAD's people at work. Checked on 10 rows; packs unchanged until the rebuild.
   - Goal: The 177 rows rebuilt (job t3747-br in notes/T-3747.md, about 8 h) and shipped.
@@ -94,15 +86,18 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6921 [P3] {L:world-tooling} Car ferry ways and campus outlines read from extracts
   - Context: Her 12-17 yes ('we can move them off overpass whenever'). market_drives.py's car ferry ways and campus_outlines.py still ask Overpass; move them to osm_elements.py. Whatever still asks it (realnet.py) waits for a free slot on /api/status, one query at a time (her 12-17: 'we should rate limit ourselves').
   - Goal: No world pipeline step needs an Overpass server.
-- T-6922 [P2] {L:world-tooling} Build the new attractions list from the lower sitelink floor (taking, 2026-12-18, agent t6922)
-  - Context: Code landed (floor 5 for every kind, no cap, caches in data/built/attractions, --out, hard stop). Left: the queue's harvest and fetch, the build from those caches, the report, the same-run master comparison, done-when checks, attractions.json, its changelog item; fix the lon*cos(lat) grid shear in budget(), osm_dedupe, osm_budget; keep the 163 counted kinds dropped for a park tag.
-  - Goal: Well-known museums like these are in the attractions list wherever the same cause dropped them.
 - T-6923 [P3] {L:world-tooling} Stuck-browser runner check fails on master
   - Context: checks/runner_fixes.py's 'a stuck browser session costs minutes, not the gate' fixture fails on clean master 167d23c9f (after T-6885 raised the gate game wait to 600 s): hang1 reports no progress for 0 min, 131 s. Cleanup also hits WinError 32 on a browser log. Found by t6920 (r-30d46edf). Decide whether the check or the runner is wrong.
   - Goal: The runner check passes on master again, so a stuck browser in a gate is caught by a check that works.
 - T-6929 [P3] {L:world-tooling} Landing lock waits only for jobs using the landed files
   - Context: Her 12-17 yes ('yea sure can fiel it'). rebuildq.py busy refuses every pipeline landing while any queue job runs: today T-6922 and T-6853 waited on the US build and T-6927 (zone code) waits on the attractions harvest. Refuse only when a running job imports or runs one of the files being landed.
   - Goal: A pipeline landing waits only for queue jobs that use its files.
+- T-6975 [P3] {L:world-tooling} No fit board far-trips hold without a country's own range
+  - Context: fit_ranges.json has only Europe, so a country in no region is held on Europe's 22-28% share of trips over 10 km. Syria, Lebanon and Jordan (12%) went to her for nothing (her 12-18: 'if you think europe's 22-28% range is irrelevant, you shouldn't have brought it up'). Indonesia, Mexico, the Philippines (14%) pass just inside the bar.
+  - Goal: A country is held only on a range set for it or its region, so a miss reaching her is a real one.
+- T-6987 [P3] {L:world-tooling} Bangkok's big temples join the attractions list
+  - Context: Wat Arun, Wat Pho, Wat Saket and Wat Benchamabophit are missing from the Wikidata answers: their classes don't reach a counted kind (found by T-6922). One look at their P31 on Wikidata, then a class rule if the gap is general.
+  - Goal: Wat Arun and the other big Bangkok temples draw visits like Senso-ji does.
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -115,10 +110,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), the Levant and Yemen (63M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
-- T-6853 [P2] {L:new-countries} Syria, Lebanon and Jordan built and joined
-  - Context: Dry 4 and preflight clean on T-6927's zones (SY 13, LB 3, JO 3). Left: realms (syria own realm; LB, JO in levant: scratch/t6853b/realms.diff, applied in the main tree before the build so its freeze carries it), live zones, desk.py --go (runbook in notes/T-6853.md), live preflight, test build beu,ttu, build, solve, tiers, after-checks.
-  - Goal: Players can lay track from Turkey through Syria to Jordan and Iraq.
-  - Other: notes/T-3764.md
 - T-1765 [P3] {L:region-redraws} Origins on the densest pixel, far from town
   - Context: China's 61 county-town zones over 25 km from their town (Guyang 235 km) have new origins and a queued rebuild (t1765-cn), no longer held: it runs on a night with 7 GB of disk beyond the queue's 60 GB floor.
   - Goal: The queued rebuild ships all 61; zone_origins.py then lists no China zone over 25 km.
@@ -163,18 +154,18 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6596 [P2] {L:loading} {goal:P2} Tokyo loads and edits within 20% of v0.4.7
   - Context: Her yes 12-12: 'first map, loads and edits within 20% of 0.4.7 on the three test saves'. Ledger: Tokyo first map 6.9 to 19.8 s; station removal Tokyo 0.7 to 1.3 s, Belgrade 1.9 to 2.6 s, NYC 0.4 to 1.1 s. T-6269 covers NYC's load only.
   - Goal: First map and station removal on NYC, Tokyo and Belgrade are each within 20% of v0.4.7
-- T-6594 [P2] {L:loading} {goal:P3} The city in view loads without waiting for the save
-  - Context: Her 11-25: 'literally like the 10th time ive brought this up'; 12-14: 'this shouldn't be scaling with save size'. On her North America save the city in view waits 40 s to 3 min. New Haven solves in 1.6 s, its card stays up 242 s. Fix steps are unfiled.
-  - Goal: The city in view loads without waiting on the rest of the save; its wait does not grow with save size
-  - Other: notes/city-load-scale-2026-12-14.md
 - T-6926 [P3] {L:loading} A loading question can stay unanswered behind an older job
   - Context: From T-6924's planner, T-5698's unfiled edge case: a waiting question about a newer version is parked while any job is pending, so if that job is dropped the question is left behind. Fix: check the pending job is of the version asked. One line.
-- T-7065 [P2] {L:loading} {after:T-6594} {goal:P3} A level change after load refreshes trips in the background
+  - Goal: Every waiting demand question gets its answer once its version is solved.
+  - Other: notes/T-6924-plan.md
+- T-7065 [P2] {L:loading} {goal:P3} A level change after load refreshes trips in the background
   - Context: Follow-up 2 of notes/T-6594-plan.md: a level change after the load starts a whole-save refresh (solveDone, localEdits) instead of an idle one. About 20 min, Sonnet.
   - Goal: Changing a level after the save has loaded doesn't hold the city in view behind a whole-save solve.
   - Other: notes/T-6594-plan.md
-  - Goal: Every waiting demand question gets its answer once its version is solved.
-  - Other: notes/T-6924-plan.md
+- T-7080 [P2] {L:loading} {goal:P3} A city with only an estimate gets the quick path
+  - Context: Left by T-6594: when the full calculation's first round gives a city a rough estimate before the player pans there (fillNewZones), that city counts as settled and the quick path skips it, so it waits on the whole save again. Fix by storing which figures are estimates, not by widening unsettledZone (T-6594's close check).
+  - Goal: Panning to any city whose figures are only an estimate gets its own trips in seconds.
+  - Other: notes/T-6594-plan.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -263,8 +254,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Time panning with fps_bench on artifacts/trainworld/perfbench/saves/asianita-day633.save, master vs this landing (US data is offline; the pixel check's only differences were the debug readout and a basemap label fade).
   - Goal: Panning her North America save holds a smooth frame rate with everything drawn, measured before and after.
   - Plan: notes/T-6891-plan.md
-- T-6934 [P2] {L:edit-speed} {goal:P1} Seoul save stop clicks still take 3-6 s (taking, 2026-12-18, agent t6934)
-  - Context: Stop clicks on the Seoul save still take 3-6 s native: turn and into crossover candidates keep the old room guess (10-11 rounds on Yongsan), and searches that never close run to the 200,000-state cap. Through candidates done (notes/T-6934.md).
+- T-6934 [P2] {L:edit-speed} {goal:P1} Seoul save stop clicks still take 3-6 s
+  - Context: Seoul stop clicks still take about 4-5 s native: the hover and the click each redo the crossover search (seed existing_cycle from commit_order's route_on_track); the capped 200,000-state searches are T-6972.
   - Goal: A stop click on that save shows up in about a second, like on smaller saves.
   - Plan: notes/T-6934-plan3.md
   - Other: notes/discord-seoul-refusals-2026-12-17.md
@@ -277,9 +268,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: The camera stopping with Terrain on causes no stall a player can feel.
   - Other: notes/pan-lag-world-size-2026-12-17.md
 - T-6946 [P2] {L:edit-speed} {goal:P1} Panning with no tool lags on big saves
-  - Context: Her 12-17 on 8800, after T-6936: panning with no build tool 'does feel a tad laggy ... seems to scale with size of world ... even if i'm just looking at empty space'. The T-6936 profile saw no style stalls with no tool, so the cost is elsewhere (map layers, labels, per-frame work). Profile on asianita first.
+  - Context: Drawing frames (MapLibre rAF) are still 98-175 ms on her Asia save on master and tree alike after L1 (bench1, artifacts/trainworld/scratch/bmaster/). Next: a traced Asia run naming what runs inside those frames (the 183 ms frame had stroke work 30, trains 25-28, CJK glyphs 45), then plan the biggest.
   - Goal: Panning over empty ground on her Asia save feels as smooth as on a small save.
-  - Other: notes/pan-lag-world-size-2026-12-17.md
+  - Other: Plan: notes/T-6946-plan2.md (its L1); notes/pan-lag-world-size-2026-12-17.md
 - T-6948 [P2] {L:edit-speed} {goal:P1} No anchor move while panning over empty ground
   - Context: Asia z10 pan timed 12-18 (notes/pan-timings-2026-12-18.md): 4 re-anchors to 0, worst frame 618 to 52 ms. Left: t2261 and the NYC part of t4170, owed until US packs return.
   - Goal: Panning across empty ground at city zoom no longer freezes for half a second.
@@ -289,18 +280,27 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Panning on a big save costs about 1 ms less per frame.
   - Other: notes/T-6946.md
 - T-6959 [P2] {L:edit-speed} {goal:P1} The Rebuild quote on a big selection takes a minute
-  - Context: an in-game timing, and the per-try whole-save work still left (Frozen::capture and the flat-crossing sort per try): 5.9 s native is about 20 s in the game, the goal is a few seconds
+  - Context: Landing 2b (Neon, sim: stub-turn footprints and changed-node line views) and the first Asia bench figure for the 500-piece Rebuild quote.
   - Goal: A Rebuild quote on a 500-segment selection shows up in a few seconds.
   - Plan: notes/T-6959-plan2.md
   - Other: notes/T-6954-plan.md
 - T-6963 [P2] {L:edit-speed} {goal:P1} Far panning hitches in demandQueries
-  - Context: the far-z9 timing on her Asia save against master, naming which half is heavy; the camera wait waits for her (a-2026-12-18-6)
+  - Context: Measure it: the timing on her Asia, St Petersburg and Leeds saves, master before beside after; done when no trip-figures frame is over about 50 ms.
   - Goal: Panning far at region zoom has no frame over about 50 ms.
   - Other: notes/pan-timings-2026-12-18.md
-- T-6972 [P2] {L:edit-speed} {after:T-6934} {goal:P1} Stop clicks repeat a 200,000-state search that never closes
-  - Context: From T-6934's third plan: on the Seoul save some existing-track searches can't close and run to the 200,000-state cap, several times per click. Not a smaller cap (one real cycle closes at 186,000). First step: ask the existing-track question once per edit, seeding lay_line's Known from commit_order's route_on_track answer.
+  - Plan: notes/T-6963-plan2.md
+- T-6972 [P2] {L:edit-speed} {goal:P1} Stop clicks repeat a 200,000-state search that never closes
+  - Context: A Seoul stop click without a hover first still runs 2-5 capped searches (L14 Daebang 5, Yongsan 3) and hovers 3-4; accepted clicks still redo their hover's crossover lay, and quickest_runs runs 1.0-1.7 s before the memo (notes/T-6972.md, close check artifacts/trainworld/review/close-check-T-6972-2026-12-18.md).
   - Goal: A Seoul stop click runs at most one capped search.
   - Other: notes/T-6934-plan3.md
+- T-7009 [P2] {L:edit-speed} Figures landing unpack one kind of day at a time
+  - Context: The change is in. Left: show the frame gone in a bench where master's sums answer stalls (55-129 ms on Asia in T-6976's bench; none in bench1, notes/T-7009-bench.md). Fold into the next Asia bench.
+  - Goal: No frame over 50 ms on her Asia save from figures landing, while master shows one.
+  - Other: Plan: notes/T-6946-plan2.md (its L2)
+- T-7011 [P2] {L:edit-speed} Zone loads and outlines stall panning on big saves
+  - Context: From its trace (notes/T-7011.md): the progress tick is cheap (worst 8.2 ms). Asia pan-z10-clock's long timer frames are zonePlace.ts bumpLoaded x6 (69-100 ms: incomeFor, netFigures, demandClient), coarseOutlines zonesOfLines (103 ms) and GroupPill flushPills on mousedown (163 ms). Plan those, biggest first.
+  - Goal: No timer or mousedown frame over 50 ms on her Asia save while master shows one.
+  - Other: notes/T-7011.md (the trace)
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -358,14 +358,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6907 [P3] {L:small-fixes} Refusal tags stay at their map spot
   - Context: Her 12-17: a refusal tag ('One-way track runs the wrong way') stays up a while at the same screen spot while the map moves under it, which is 'a bit weird'. Her ask: fixed in world space if that's easy, else gone faster, about a third as long. Astra, about 30 min.
   - Goal: A refusal tag stays on the map spot it is about while the map moves, or lasts a third as long.
-- T-6966 [P2] {L:small-fixes} Hover path in exact mode, on the click's own tracks
-  - Context: Her 12-18: no ghost in exact mode, and hovering a station lit all four approach tracks where the click then used two: the ghost must come from the click's own dry run, track by track, never derived separately. T-6910 drew whole pieces and left exact mode out.
-  - Goal: In every stop mode, the hover ghost lights exactly the tracks the click then uses.
-  - Other: notes/T-6910-plan.md
-- T-6973 [P1] {L:small-fixes} A at Leeds Regent St still turns on one track (taking, 2026-12-18, agent t6973)
-  - Context: Her 12-18 on 8800 (34d2ef4fa): she re-picked Line 3's Regent St end (platform, then A) and it still uses one platform and runs on past the station, so the stored-route explanation (T-6965, closed) was wrong. Reproduce on her save first. Save: scratch/t6904/trainsworld-leeds-day-2.save.
-  - Goal: Line 3 on A at Regent St turns back on both platforms after re-picking A.
-  - Other: notes/T-6965-plan.md
+- T-6979 [P2] {L:small-fixes} Exact-stops way-back station shows 0 boardings
+  - Context: 0.5.0.4 release review (artifacts/trainworld/gemini/rel0504-appui*.md, notes/release-findings.md): on an exact-stops line whose way back stops at a station the outbound run skips, the station panel and Stations tab show 0 boardings and no line bullet, and the stop list count is blank. Display only. Files: app/src/game/today.ts, sim/src/track/boarding/day.rs, StationsTab.tsx, ExactStops.tsx.
+  - Goal: A station served only on the way back shows its boardings and line like any other.
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -714,7 +709,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-10: 'this is like the 5th time ... a more general fix'; 12-14: 'gets thinner whenever nearish an island platform'. The one-stroke and per-track widths still differ (10.7 vs 8.0 px zoomed out), and T-6176's Goal keeps the step.
   - Goal: A line is one width along its whole way, in every view and zoom, with a test that checks it
 - T-6909 [P2] {L:map-look} Traffic view close in draws riders alike on every piece
-  - Context: Landing 3 of notes/T-6900-plan.md, about 40 min, app. Close in, Traffic view's riders band differs between one-stroke and per-track pieces. Waits on her call: keep the pale riders band under both tracks, or drop it like Line view.
+  - Context: Landing 3 of notes/T-6900-plan.md, now folded into T-6998 landing 2. Close in, Traffic view's riders band differs between one-stroke and per-track pieces. Settled 12-17 (a-2026-12-17-72): keep the band as it is today.
   - Goal: Close in, Traffic view draws a line's riders the same way on every piece.
 - T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
@@ -743,12 +738,28 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7064 [P3] {L:map-look} Attraction icons by kind
   - Context: Her 12-18: 'would be nice to get more icons, they currently all get the museum lookin icon. we could draw liek church/mosque/temple icons or park icons or whatever other categories we have.' Which kinds the attractions data holds is world data's to say.
   - Goal: Each attraction kind the data holds (places of worship, parks, museums and so on) has its own map icon.
-
-## Track and trains
-- T-7067 [P2] {L:map-look} Select and track placement menus tidied
+- T-7067 [P2] {L:map-look} Select and track placement menus tidied (taking, 2026-12-18, agent t7067)
   - Context: Her 12-18 list with screenshots, verbatim in notes/T-7067.md: mode icons instead of words in both menus, fewer buttons in the select menu (no Add a track, Clear, 1/2/3 tracks or Construct price; Enable or Disable only), icons for Construct, Speed limit and Copy, a two-row layout, and a narrower window with a max width.
   - Goal: The select and track placement menus match her list: icons not words, fewer buttons, narrower windows.
   - Other: notes/T-7067.md
+- T-7082 [P2] {L:map-look} {goal:L4} Partner platform ways come from the sim (taking, 2026-12-18, agent t7082)
+  - Context: At a Terminal where trains turn on both platforms, the map makes up a 50 m crossover for a train on the other platform (her 12-18 Middleton screenshot, Leeds day-26 save, line 19). The sim already picks that platform (EndAlt) but never says which track such a train runs. Landing 1 of notes/T-7082-plan.md, about 100 min, Neon.
+  - Goal: For every Terminal end that turns on both platforms, the sim sends the partner train's way in and way out as points, and each turning end's throat length.
+  - Other: notes/T-7082-plan.md; notes/T-7082-diagnosis.md
+- T-7084 [P2] {L:map-look} {after:T-7028} A line keeps its outside spacing through a station box
+  - Context: Her 12-18 screenshots: a double's line jumps to the box sides inside an island station, then back. Drawing only: the box's thinned width also feeds the line's spread (rendererShaders.ts loneW, about :416), so the edges move out. Pass the uncapped width there; the box only thins strokes. Keeps her a-2026-12-18-31 mid-zoom look. After tdraw.
+  - Goal: A line enters, crosses and leaves a station box with no sideways jump at any zoom.
+  - Other: notes/station-box-lines-2026-12-18.md
+- T-7086 [P2] {L:map-look} {after:T-7082} {goal:L4} Trains on the other platform follow the real track
+  - Context: The train shader, picking and the train guard draw a train on the other platform with a made-up 50 m swerve (acrossAt, TURNBACK_M). T-7082 sends the real ways. Takes over T-7055's bay and row maths. Landing 2 of notes/T-7082-plan.md, about 90 min, Neon.
+  - Goal: A train on the other platform is drawn, clicked and followed along the track it runs; acrossAt and TURNBACK_M are gone.
+  - Other: notes/T-7082-plan.md
+- T-7087 [P2] {L:map-look} {after:T-7028} {goal:L3} A line's colour runs along the crossovers its trains use
+  - Context: Close in, a double's pair stroke opens its middle, so a crossover folded into it (T-7021) shows bare grey. Her 12-18: 'yes of course a lines color should be drawn along the crossover.' A crossover no train of the line uses stays grey. Landing 3 of notes/T-7082-plan.md, about 50 min, Neon.
+  - Goal: Once a pair parts, a used crossover is drawn in its line's colour; zoomed out the double looks as now.
+  - Other: notes/T-7082-plan.md
+
+## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
@@ -834,14 +845,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: PR 57, fix 2: the station tool was rewritten since; check by hand (10 min) whether warnings still flash while placing on a ramp, then port if so (about 30-45 min, Astra).
   - Goal: Placing a station on a ramp shows no flashing warnings.
   - Other: notes/pr-survey-2026-12-17.md
-- T-6945 [P2] {L:open-source} {goal:T4} Drawing track across a platform is refused (PR 57) (taking, 2026-12-18, agent t6945)
-  - Context: Track 4 lists 'it intersects with a platform' as a refusal, and placing a station across track is refused, but drawing new track across an existing platform at grade is allowed: validate checks only non-flat crossings. Vulpes1agopus's PR 57 fix 3 checks flat crossings against platforms. Port the idea, about 35 min, Astra; contributor as co-author.
-  - Goal: Drawing track that crosses a platform at grade is refused, as Track 4 says; old saves' crossings don't block other edits.
-  - Other: notes/pr-survey-2026-12-17.md
-- T-3375 [P2] {L:region-redraws} Kyiv's empty hromadas join its zone
-  - Context: Staged t3375-ua-plan and t3375-kyi in notes/rebuildq.json (rebuildq STOP untouched). Remaining: run Ukraine world_plan zones and kyi rebuild once rebuildq resumes.
-  - Goal: Kyiv's five hromadas (1,524 people) inside kyi's zone after a Ukraine zones plan.
-  - Other: notes/T-3375.md
 - T-3836 [P3] {L:real-networks} Real network names in the player's language
   - Context: In-game feedback 11-20 (1795147183-e2778951, Japanese): on a real network, station and line names should follow the game's language. OSM often has name:ja and name:en. A design call for you: which languages, and what when a name has none. Reach: players on real networks in another language.
 - T-3453 [P3] {L:schematic-layout} {after:v0.6} Finer schematic grid near dense cities
@@ -880,10 +883,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6621 [P3] {L:track-simplify} Delete the old add-point functions
   - Context: Left from T-6533 (found at T-6515 landing): add_point_middle and add_point_at stay in edits.rs, and edit_fuzz.rs still calls add_point_middle. One supported way to add a point remains after T-6533. About 20 min.
   - Goal: add_point_middle and add_point_at are gone and every caller uses the one add-point path
-- T-7062 [P2] {L:track-simplify} {after:T-6485} The old node station builder is deleted
+  - Other: artifacts/trainworld/scratch/orchestrator/round3-readiness.md
+- T-7062 [P2] {L:track-simplify} The old node station builder is deleted
   - Context: Her 12-18: 'we need to be actually removing these old things so that they never get built'. After T-6485 nothing a player does builds a node station, but about 100 sim tests and 3 tools (edit_fuzz, frontier, lanes_parity) still set up stations through the old builder (add_station on a node). Estimate after T-6485 lands from its list of callers.
   - Goal: Tests and tools build stations the player's way, and the old node station builder is gone; node stations in old saves still load.
-  - Other: artifacts/trainworld/scratch/orchestrator/round3-readiness.md
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -903,14 +906,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6366 [P2] {L:track-rework} Old lines over 5% longer after conversion are flagged
   - Context: Her 12-12: 'flag any old line that comes out more than about 5% longer after a save is converted. can go in the same like conversion flag thing. we can test our repository of player saves for data points too.' First step: each line's length before and after conversion on the player saves we hold (notes/route-choice-2026-12-12.md).
   - Goal: Lines more than 5% longer than in 0.4 after conversion show on T-6305's card, and the held saves' counts are on record
-- T-6485 [P2] {L:track-rework} {goal:T6} A station at a joint keeps its template and tracks
-  - Context: Survey 12-14 (rows 1, 6, 10, 11), her 'we need to stop treating things as hints': a station clicked where two pieces join, or near a loose end, drops the template, track count or side picked. Read from code; the first test must show it. T-6362's plan has the planner's corrections to the survey.
-  - Goal: A station placed at a joint or loose end has the template, tracks and side that were picked
-  - Other: notes/picks-as-hints-2026-12-14.md
-- T-6488 [P2] {L:track-rework} {goal:T6} A waypoint stays on the track it was put on
-  - Context: Survey 12-14 (rows 4 and 8): a waypoint counts as passed when trains use the other track of the pair, and can move to another part of the line after a stop edit. Her 11-30 and later reports are in notes/repeats.md (T-5158, T-5203, T-6022).
-  - Goal: Trains run on the track the waypoint was clicked on, or the line says it can't
-  - Other: notes/picks-as-hints-2026-12-14.md; T-6689 found vias.rs via_hits accepts the partner track on an exact hop (requested 0/2 became 3/1)
 - T-6492 [P2] {L:track-rework} {goal:T4} A platform follows each of its tracks on its own
   - Context: Landing 2 of notes/T-6362-plan.md, about 90 min, needs its own plan. Today a platform can't lie where a double parts into two singles. Her 12-12: 'have a station blueprint sit above any pattern of track under it.'
   - Goal: A station can sit where its tracks part or meet, each track followed on its own
@@ -919,21 +914,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14, on 'The track type changes partway along the stop': 'we could accept it and just charge it non street tram (higher) prices and treat it like a non street tram stop.' Trains stay refused ('we can leave trains as are'), but the message names both types.
   - Goal: A stop across street tram and tram track is built and priced as a tram stop; a platform across regular and high-speed track is refused naming both types
   - Other: net/stations.rs continues_across, Meets::Kind; notes/T-6497.md
-- T-6516 [P2] {L:track-rework} Mark the gap an automatic crossover gets around
-  - Context: Her 12-14: 'we auto close it with an auto crossover ... the person would probably want to be made aware of the gap'. Landing 2 of the broken routes design, about 60 min. The crossover is still built when the route needs it.
-  - Goal: A line that uses an automatic crossover or reverses because of a gap marks that gap (rule B); joining the spot removes the automatic crossover it made unnecessary.
-  - Other: notes/loose-ends-design-2026-12-14.md
-- T-6517 [P2] {L:track-rework} A line that can't turn back names the place
-  - Context: Landing 3 of the broken routes design, about 75 min. Sikora's beta line stops where a single joins between the platform and its crossover; the alert says to add a crossover that is already there. Takes in T-6139: say why a one-way single station can't be a stop.
-  - Goal: Turn-back trouble and one-way track running the wrong way get one ring at the place and say what is missing (table C).
-  - Other: notes/loose-ends-design-2026-12-14.md
-- T-6574 [P2] {L:track-rework} Passing loops run straight along their whole platform
-  - Context: Her 12-14, on a picture of high-speed loops: 'yes, i agree... i dont really liek the early dropoff it feels kinda hacky / inconsistent'. Loops end 20 m past the platform for every kind of track, less than some kinds need to bend: tram 21 m, rail 25, high speed 35. About 30 min, Neon.
-  - Goal: A new loop ends as far past the platform as its own track needs, one rule for every kind, so its tracks are 4 m apart along the whole platform
-  - Other: artifacts/trainworld/claude-reviews/t6571-code.md finding 2; picture: artifacts/trainworld/scratch/orchestrator/loopq/passing-loop-question.png
-- T-6609 [P2] {L:track-rework} {goal:T8} Fewer track rules, so the rules get 30% shorter
-  - Context: Her 12-15: 'the goal is to reduce the number of rules', not words with every rule kept (a wording-only pass got 5,698 to 4,794). The game drops special cases so fewer rules describe it. Proposals for her to pick: artifacts/trainworld/scratch/orchestrator/track-rules-trim/proposals.md. Each pick becomes its own task.
-  - Goal: docs/track-rules.md lists about 83 rules (30% fewer than 118) and still covers every behaviour, checked by a reviewer predicting the game from the page alone
 - T-6626 [P3] {L:track-rework} Korea day 1737 loads with a 3 mm track gap
   - Context: Found by T-6518's held-save test: in the Korea day 1737 held save (level 41, before level 73), pieces 1795 and 1821 meet 3.05-3.12 mm apart at four keys on master too, with no station push carried. Joint geometry from the old save, not a push (review/T-6518-diagnosis.md).
   - Goal: Korea day 1737 loads with every joint meeting within 1 mm, and the cause is fixed for other old saves
@@ -961,23 +941,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-17: the terminal's auto single crossover was not laid because of passing tracks in the way, with no word. She suggests 'maybe' an error like 'no room to fit crossover'. Needs a plan and new text.
   - Goal: Building a terminal whose crossover can't be laid says so in a short message.
   - Other: notes/her-playtest-2026-12-17-evening.md
-- T-6905 [P2] {L:track-rework} Snap beside sits at the track spacing (taking, 2026-12-18, agent t6905)
-  - Context: Her 12-17: spacing set to 4m, but snapped track lands 'like 12m' away; 'it should try to fit snugly 4m'. 'way higher than it used to be'. Check whether T-6318 or an earlier landing changed it.
-  - Goal: Snapped track sits exactly the set track spacing from the track it snaps beside.
-  - Other: notes/her-playtest-2026-12-17-evening.md
 - T-6906 [P3] {L:track-rework} Snap beside any single track
   - Context: Her 12-17: 'you can only snap next to centerlines, it seems. i'd like to be able to snap next to any single track. really. including like passing tracks.'
   - Goal: Snap beside works next to any one track of a piece, passing tracks included.
   - Other: notes/her-playtest-2026-12-17-evening.md
-- T-6969 [P3] {L:track-rework} Add a track's preview marks skipped segments
-  - Context: Her yes 12-18 (a-2026-12-18-5): when Add a track on a big selection skips some segments, the preview counts them ('100 of 101 segments') but doesn't show which. Mark the skipped ones on the map, say in red.
-  - Goal: Add a track's preview shows on the map which segments won't get a track.
-- T-6970 [P2] {L:track-rework} {goal:T4} Snap beside lays the drawn route, never 'no clean line'
-  - Context: Her 12-18 (a-2026-12-18-8): 'what is a clean line? we should not refuse.' Snap beside's BesideNoRoom ('no clean line beside') refusal isn't on Track 4's list. Her follow-up: a curve tighter than the spacing may be refused, but as the normal 'curve too tight' refusal, not a separate one; otherwise lay the route as drawn.
-  - Goal: Snap beside never refuses with 'no clean line beside'; it lays the drawn route.
-- T-6971 [P2] {L:track-rework} {after:T-6905} Express pair follows the Track spacing setting
-  - Context: Her 12-18 (a-2026-12-18-10): 'it should follow the setting!' Express pair lays its second pair 8 m away (QUAD_SPACING) whatever Track spacing says. After T-6905 lands (snap beside follows the setting).
-  - Goal: Express pair lays its second pair at the Track spacing setting.
+- T-6977 [P3] {L:track-rework} Very low speed limits can lose a turnback crossover
+  - Context: From T-6934's review (artifacts/trainworld/claude-reviews/t6934p3.md finding 2): below about 19 km/h on rail (27 high speed, 16 tram) the normal pass lays a crossover shorter than the room test allows, so the turnback is filtered out. Only matters if a player sets limits that low; check that first.
+  - Goal: A turnback that fits is offered whatever speed limit the track has.
+- T-7026 [P2] {L:track-rework} Terminal button says when a missing crossover stops it
+  - Context: Her 12-18 on E30: 'can explainon the terminal button tooltip that it's not actually operating since the crossover is missing.' After T-7005, a Terminal with a missing scissors leg turns trains on one platform at 15/h. Its button's hover says so. Draft: 'A crossover is missing, so trains turn back on one platform'. About 30 min.
+  - Goal: A player sees from the Terminal button's hover why their Terminal turns trains on one platform.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1056,6 +1029,21 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: One flat purpose-by-mode layout for summaries, market tallies and trip_bands; weekend figures scaled per purpose.
   - Other: notes/demand-simplification.md
 - T-5994 [P3] {L:demand-simplification} Outings across a zone line drawn by the local code
+  - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
+  - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
+  - Other: notes/demand-simplification.md
+- T-6257 [P3] {L:code-health} Fortnightly code health review
+  - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
+  - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
+- T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon
+  - Context: Code health, track area: the remaining findings in notes/code-health-2026-12-13-track.md after findings 1, 2 and 3; two behaviour questions to file on their own: following skips lead_in's shared-terminal throat check, and the no_purchase fleet restore on Off.
+  - Goal: The track findings worth doing are fixed, one landing each, or filed with why not
+- T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
+  - Context: Code health, drawing area: findings 5, 6 and 9 in notes/code-health-2026-12-13-drawing.md are left, each filed under its own id when picked up. Done: 3, 4, 7 and 10. 1, 2 and 8 wait for the schematic freeze.
+  - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
+- T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
+  - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
+  - Goal: A worker always reads the current plan for its task.
 - T-7050 [P2] {L:code-health} {after:T-7025} Line hover and click widths match the drawn lines
   - Context: pick.ts works out band shift and line half-width by hand, beside bandConstants.ts and strokeWidth.ts. It leaves out the rail and tram width factors, the pair extra and the station-box cap, so Line view hover is 24% narrower than drawn. About 35 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: Picking takes band shift and half-width from bandConstants.ts and strokeWidth.ts, so hover and clicks hit the drawn line.
@@ -1088,10 +1076,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: TRAIN_VS repeats the crowding gauge from game/boarding.ts and recovers boat and bus capacity from lineCars with float thresholds. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: boarding.ts exports GAUGE_GLSL and each line passes its car-equivalent capacity, so live and forecast bars cannot disagree.
   - Other: notes/code-health-sweep-2026-12-18.md finding 8
-- T-7058 [P3] {L:code-health} Build tab station prices use station_price
-  - Context: blueprint_piece_costs in net/costs.rs writes out the unbuilt station price (base, spread, upgrades) that every other cost path takes from station_price and upgrades_cost. In sync today. About 10 lines. Neon fold (spare Gemini usage, her 12-18).
-  - Goal: blueprint_piece_costs calls station_price and upgrades_cost, so the Build tab breakdown cannot differ from the Construct quote.
-  - Other: notes/code-health-sweep-2026-12-18.md finding 9
 - T-7059 [P3] {L:code-health} {after:T-7025} Grade badges drawn and clicked by one rule
   - Context: gradeMarks.ts writes the badge visibility rule in both VS and markAt, writes the level-hide shift inline, and decodes tram crossings with magic numbers instead of CROSS_TRAM in markData.ts. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: CROSS_TRAM and visibility.ts helpers are reused, with a test that markAt matches VS culling.
@@ -1104,21 +1088,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: rendererParts.ts owns BP_MID_RGB and BP_RAIL_RGB. Station wedges in rendererDraw.ts, busLayer.ts and STATION_FS in rendererShaders.ts repeat the same colours as decimals. In sync today. About 15 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: Station wedges, STATION_FS and busLayer.ts take their blueprint colours from rendererParts.ts, so one edit recolours all.
   - Other: notes/code-health-sweep-2026-12-18.md finding 12
-  - Context: cross.rs redoes the outing draw at zone centres, so fix A did not reach it, and it counts theme-park staff as social destinations twice.
-  - Goal: One shared draw; the staff double count gone. Ships with a market rebuild.
-  - Other: notes/demand-simplification.md
-- T-6257 [P3] {L:code-health} Fortnightly code health review
-  - Context: The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md (Anita 11-28: every two weeks).
-  - Goal: notes/code-health-<date>.md and its area files; findings worth doing filed on line code-health.
-- T-6455 [P2] {L:code-health} Code health run 12-13, track, found and fixed by Neon
-  - Context: Code health, track area: the remaining findings in notes/code-health-2026-12-13-track.md after findings 1, 2 and 3; two behaviour questions to file on their own: following skips lead_in's shared-terminal throat check, and the no_purchase fleet restore on Off.
-  - Goal: The track findings worth doing are fixed, one landing each, or filed with why not
-- T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
-  - Context: Code health, drawing area: findings 5, 6 and 9 in notes/code-health-2026-12-13-drawing.md are left, each filed under its own id when picked up. Done: 3, 4, 7 and 10. 1, 2 and 8 wait for the schematic freeze.
-  - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
-- T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
-  - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
-  - Goal: A worker always reads the current plan for its task.
 - T-6259 [P3] {L:board} The board watch knows release trees and parked trees
   - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
   - Goal: During a release, the watch sends only lines the orchestrator can act on
@@ -1198,6 +1167,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6768 [P2] {L:checks} Track tests keyed to rules, gate and clearest cuts first
   - Context: Cut the rest toward about 500 track tests in scope, per notes/T-6768.md
   - Goal: The gate is in and the clearest track tests are deleted, with the plan for the rest down to about 500
+- T-7081 [P3] {L:checks} 8800 rebuilds reuse the WASM the landing already built (taking, 2026-12-18, agent t7081)
+  - Context: The 12-18 21:19 rebuild took 14.5 min, 12 of them compiling the sim to WASM twice on 2 cores; Vite took 1.4 min. Each landing already rebuilds the main tree's WASM for the same sim/ code, so key the built WASM by the sim/ tree hash and copy it when it matches.
+  - Goal: An 8800 rebuild after a landing takes about 3 minutes instead of 15, with the same files served.
+- T-7083 [P2] {L:checks} Workers run the close check before reporting done (taking, 2026-12-18, agent t7083)
+  - Context: Her yes 12-18 22:55. Four of 8 refused landings on 12-18 were workers adding unplanned cases after review. The worker runs tools/close_check.py on its own tree and report draft, on the other model, just before reporting; the landing still runs the real check.
+  - Goal: A worker's done report has already passed the close check, so landings stop being refused for unplanned additions.
+  - Other: notes/T-7083.md
+- T-7085 [P1] {L:checks} Landings take minutes, not half an hour
+  - Context: Her 12-18 23:12: 'we need to cut this down. we shouldn't need to test 40 saves.' T-6488's landing: close check ~3 min, then full Rust tests ~6 min, then 40 held saves ~15 min, one after another. Plan: a few varied held saves at landing, all 40 at release prep; the close check runs beside the tests.
+  - Goal: A landing that touches the load path takes under 10 minutes; one that doesn't, under 5.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -1222,7 +1201,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Spain would use the ministry's phone trip tables and INE's grid.
   - Goal: Spain's trips fitted to the transport ministry's phone counts; Madrid, Barcelona, Valencia, Seville, Malaga and the 40 zones rebuilt.
   - Other: notes/someday.md
-- T-5053 [P3] {L:census-totals} {after:T-4562} Turkey planned on census totals again
+- T-5053 [P3] {L:census-totals} Turkey planned on census totals again
   - Context: census_isos() fix (T-5058) and unit test landed, confirm TR --replan retires about 37 zones alongside T-4562.
   - Goal: census_isos counts every module that takes the admin_totals hook (turkey); a Turkey dry replan retires about 37 zones and makes Adana 1.41M
   - Other: notes/zone-maps.md
@@ -1260,6 +1239,33 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Gate fix landed (hand configs take the plan row's name). Left: rerun t6814-us-build's gate and register (rows stay built), then job 2's US solve (notes/T-6814-plan.md section 4), the NYC real-save riders check to Anita before any publish, and the after-checks.
   - Goal: The US commutes cross its own zone lines freely, its fit looked at on the fit board before it ships
   - Other: notes/T-6293-us.md; template notes/T-6793-plan.md
+- T-6992 [P2] {L:borders} India no-cut fit prepared, its held fixes riding along
+  - Context: Held fixes: unit moves in two waves plus four outline-rule waves (t3033-in-*), the plan edits (t5059-in-plan), Goa's airport staff (t4876-mum-in-maharashtra), dop/ben and bdh/var unit moves (t5571-in-*). Reach: about 5 km from census 2011 B-28 (notes/T-6293.md), not yet in borders.json; not on the fit board. Status: notes/no-cut-plan.md, Countries with held fixes (her 12-18).
+  - Goal: India solves with no cut at its fitted reach, with its held fixes in the same queue job.
+- T-6993 [P2] {L:borders} Pakistan no-cut fit prepared, its held fixes riding along
+  - Context: Held fixes: unit moves (t3033-pk-*), Mirwah's centre (t4366-mwh-plan, after T-6646), txl/isl unit move (t5571-pk-*). Reach: no source looked at yet; not on the fit board. Status: notes/no-cut-plan.md, Countries with held fixes (her 12-18).
+  - Goal: Pakistan solves with no cut at its fitted reach, with its held fixes in the same queue job.
+- T-6994 [P2] {L:borders} Saudi Arabia no-cut fit prepared, its held fixes riding along
+  - Context: Held fixes: unit moves in two waves (t3033-sa-*), Riyadh and Dammam airport staff (t4876-riy-sa). Reach: no source looked at yet; not on the fit board. Status: notes/no-cut-plan.md, Countries with held fixes (her 12-18).
+  - Goal: Saudi Arabia solves with no cut at its fitted reach, with its held fixes in the same queue job.
+- T-6995 [P2] {L:borders} Canada no-cut fit prepared, its held fixes riding along
+  - Context: Held fixes: the replan (t1375-ca-replan), Calgary's and Edmonton's plan edits (t5059-ca-*), Vancouver and Halifax airport staff (t4876-tor-ca). Reach: no source looked at yet (the census has commuting flows); not on the fit board. Status: notes/no-cut-plan.md, Countries with held fixes (her 12-18).
+  - Goal: Canada solves with no cut at its fitted reach, with its held fixes in the same queue job.
+- T-6996 [P2] {L:borders} Brazil no-cut fit prepared, its held fixes riding along
+  - Context: Held fixes: the 177 rows on RAIS jobs (t3747-br, failed 12-09, rerun with the solve). Reach: 5 km from census 2010 on the centre-west (notes/T-6293.md), not yet in borders.json; on the fit board at 10 km. Status: notes/no-cut-plan.md, Countries with held fixes (her 12-18).
+  - Goal: Brazil solves with no cut at its fitted reach, with its held fixes in the same queue job.
+- T-6997 [P2] {L:borders} Haiti no-cut fit prepared, its held fixes riding along
+  - Context: Held fixes: La Gonave gated again and joined into Haiti's group (t3754-relax, t3754-run). Reach: no source looked at yet; not on the fit board. Status: notes/no-cut-plan.md, Countries with held fixes (her 12-18).
+  - Goal: Haiti solves with no cut at its fitted reach, with its held fixes in the same queue job.
+- T-7010 [P3] {L:borders} Ukraine no-cut docs and data register
+  - Context: Ukraine was solved with no cut at a 5 km reach on 12-18 (T-6988): commuters between zones 1.73 to 1.19 per 100. The census 2001 gives only the oblast of work, 0.41 per 100 in another oblast.
+  - Goal: Ukraine's country doc, DECISIONS line and data register cell say the 5 km reach and its source
+- T-7073 [P3] {L:borders} Turkey's no-cut docs
+  - Context: Turkey solved with no cut at 5 km on 12-18 (T-6991, with Ankara taking in Sincan, T-4562): trips 2.551 to 2.444, far 0.156 to 0.123, between 1.889 to 0.769, approved, freeze 20261218-213453. Its country doc, DECISIONS line and data register row still say the old reach.
+  - Goal: Turkey's docs say it runs with no cut at 5 km and the farm and family worker share, and why.
+- T-7074 [P3] {L:borders} Thailand's, Myanmar's and Cambodia's no-cut docs
+  - Context: Thailand (between 4.03 to 3.24), Myanmar (2.997 to 1.569, with the farm and family share) and Cambodia (5.50 to 4.94, her 12-18: prob fine to just keep going) were solved with no cut at 5 km on 12-18. Their country docs and data register rows still say the old reach; Cambodia's DECISIONS line is in.
+  - Goal: The three countries' docs say they run with no cut at 5 km, and why.
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
@@ -1378,6 +1384,12 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: T-6730's second landing, pipeline and tools only: hotel and guest-house counts from OSM, visitors a day per place, a home/abroad share with a hand list, visitors placed at hotel points; Japan's 79 towns keep their counts. Plan: notes/T-6730-plan.md L2. About 100 min plus a 2.5 h OSM pass.
   - Goal: Tourist places like Hakone and Hurghada get visitors by one rule, ready for the switch.
   - Other: notes/T-6730-plan.md
+- T-7075 [P3] {L:world-rebuild} {after:T-6846} Attraction visitors come from nearer
+  - Context: Her 12-18: attraction trips use one 14.4 km decay (halving every 10 km, like airports), against 1 km for social outings. Tourists' half should start at T-6846's hotel points with a short decay, locals' half a shorter one, each place with its own tourist share from attractions_json.py. Sim change (trainworld orchestrator) plus one data column.
+  - Goal: Attraction trips are about as long as real visits: tourists from hotels near the sights, locals from across town.
+- T-7077 [P3] {L:world-rebuild} {after:T-6846} Far visitors reach remote attractions
+  - Context: Her 12-18: attraction trips are all local (drawn from people near each place). T-7070's 10% area limit cut 1.1B visits a year, mostly at remote places whose visitors travel far (Mount Rushmore 2.4M to 0.3M, Jiuzhaigou, Chichen Itza). Those visits could arrive as long trips to the place's zone, beside T-6846's hotel visitors, counted once.
+  - Goal: Remote attractions like Mount Rushmore and Jiuzhaigou draw long trips from far away, near their real visitor numbers.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
