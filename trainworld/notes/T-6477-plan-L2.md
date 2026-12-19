@@ -14,6 +14,8 @@
 
 **Call made mid-build, 12-19 09:17 (orchestrator, to t6477):** Visual review could not judge suurekivi-poik.png: no train, platform or track end in it, and city data was still loading (8%). Take two screenshots with play.mjs on your own Vite after the city finishes loading: a train standing at a terminus where the old code stuck out past the platform (Tallinn), zoomed so the platform end and the track past it show, and one at a curved terminus. Save them in artifacts/trainworld/scratch/t6477/ and name them in your report. No code changes.
 
+**Call made mid-build, 12-19 09:20 (orchestrator, to t6477):** Close check (artifacts/trainworld/review/close-check-T-6477-2026-12-19.md) found one unplanned change: terminalEnds now sets a through end's p to node.platform (was node.platform / 2), and assignBays reads end.p at terminalBays.ts:409 for how long a Terminal platform stays taken, so a spreading Terminal's place is held half a platform longer. The 08:34 call changed only the overhang endClear allows. Put p back to node.platform / 2 at through ends and keep the overhang from the walks, unless p must change for the walks to work; then say why in your report. Rerun the TS tests that cover terminalBays once. Also say in your report whether v0.4 turning (a turnback with no crossover) can still happen in the current build at all, since L4's remaining gap depends on it. Then the two screenshots as asked.
+
 Written 12-19 against master c8ec0f96c (T-7086 landed). Replaces notes/T-6477-plan.md (12-14), which planned for code
 that has since changed. Read only, nothing was run. Sim paths are under `trainworld/sim/src/track/`, app paths under
 `trainworld/app/src/`.
