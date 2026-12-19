@@ -382,7 +382,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7143 [P2] {L:small-fixes} The update notes drop the Highlights heading
   - Context: Her 12-19: 'why does the changelog say the word highlights? we have never done that before.' Her 11-17 word (T-3591) was highlights on top with no heading; the 12-02 sectioned changelog (f8db4f910) added a heading back in Changelog.tsx UpdateBody. Remove it and its message key in every language. About 15 minutes.
   - Goal: An update's highlights sit at the top of its notes with no heading, as in 0.4.
-- T-7159 [P1] {L:small-fixes} The line panel alerts only for broken lines
+- T-7159 [P1] {L:small-fixes} The line panel alerts only for broken lines (taking, 2026-12-19, agent t7159)
   - Context: Her 12-19 on T-7153's three new reasons (two stops, not constructed, no trains set): 'these are all obvious and dont need separate alerts. i just want alerts for actual hard things liek broken track.' Drop those three rows and their strings; keep idleWhy as the one test for the faded bullet. About 15 minutes.
   - Goal: The line panel shows an alert only for a broken line; the faded bullet still marks every line that isn't running.
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
@@ -846,6 +846,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: PR 57, fix 2: the station tool was rewritten since; check by hand (10 min) whether warnings still flash while placing on a ramp, then port if so (about 30-45 min, Astra).
   - Goal: Placing a station on a ramp shows no flashing warnings.
   - Other: notes/pr-survey-2026-12-17.md
+- T-7160 [P2] {L:open-source} Tests on her fixture saves skip in the open-source copy
+  - Context: T-7112 checked in her two Berlin saves as test fixtures; tools/opensource/export.py leaves out checks/fixtures/, so four tests fail in the public copy. Her saves stay private: the tests skip when their fixture file is missing. About 15 minutes.
+  - Goal: The open-source copy's tests pass without her saves, and the main repo still runs them.
 - T-3836 [P3] {L:real-networks} Real network names in the player's language
   - Context: In-game feedback 11-20 (1795147183-e2778951, Japanese): on a real network, station and line names should follow the game's language. OSM often has name:ja and name:en. A design call for you: which languages, and what when a name has none. Reach: players on real networks in another language.
 - T-3453 [P3] {L:schematic-layout} {after:v0.6} Finer schematic grid near dense cities
