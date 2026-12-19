@@ -1,5 +1,7 @@
 # T-7114 plan: a station too close to where track branches is refused
 
+**Call made mid-build, 12-19 10:32 (orchestrator, to t7114):** Orchestrator: t7114_a_station_too_near_a_branch_is_refused has failed 3 runs in a row while you reshape its track. Stop trying shapes by rerunning. Read preview_station_pick and the spread-curve check on the code path your fixture takes, and work out on paper why it returns 1.0 there. Then either fix the code if the refusal is missing, or build the fixture the way the game lays a branch (copy a scene from the library or an existing t6570 test helper) and run it once more. If that run still doesn't show the refusal, stop and report the shape you need and what the preview returns. Do not change the test's expected result.
+
 Planner p7114, 12-19, against master abb1ccf91. Paths under `trainworld/sim/src/track/` unless they start with `app/`,
 `docs/` or `checks/`. Scratch, scripts and outputs: `artifacts/trainworld/scratch/p7114/`.
 
