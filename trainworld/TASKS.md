@@ -297,7 +297,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From its trace (notes/T-7011.md): the progress tick is cheap (worst 8.2 ms). Asia pan-z10-clock's long timer frames are zonePlace.ts bumpLoaded x6 (69-100 ms: incomeFor, netFigures, demandClient), coarseOutlines zonesOfLines (103 ms) and GroupPill flushPills on mousedown (163 ms). Plan those, biggest first.
   - Goal: No timer or mousedown frame over 50 ms on her Asia save while master shows one.
   - Other: notes/T-7011.md (the trace)
-- T-7103 [P2] {L:edit-speed} {goal:P1} Prove a stop order unroutable without a capped search (taking, 2026-12-19, agent t7103)
+- T-7103 [P2] {L:edit-speed} {goal:P1} Prove a stop order unroutable without a capped search
   - Context: 6 of 9 capped searches on Seoul clicks without a hover are unroutable slots searched before any best exists (notes/T-7103.md). Bounding or reordering them changes picks (notes/T-7103-plan-L2.md: L14 Geumjeong gets a 28 min longer trip), so picks stay master's. Plan: notes/T-7103-design.md (a cost-free reachability pass skips slots both searches find unroutable). About 85 min, Neon.
   - Goal: A Seoul stop click without a hover first runs at most one capped search
   - Other: notes/T-6972.md
@@ -305,8 +305,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: 3 reports, 12-18 and 12-19: a line over 600 km crashes the game, deleting a long track hangs until reload, and a very large blueprint can't be built. Box-select crash is already fixed (T-6880). Reach: few to some.
   - Goal: A 600 km line, a long track delete and a large blueprint finish without freezing.
 - T-7139 [P2] {L:edit-speed} {goal:P1} Stop clicks skip line-end tries that can't win
-  - Context: An easy Seoul stop click (a station the line already runs through) takes 0.5-2.5 s. 76-85% of that is trying the stop as a new end at each end of the line, unbounded and with a turnback plan, while every other gap gets a floor check first. Design: notes/T-7139-shortcuts.md; plan: notes/T-7139-plan.md.
+  - Context: An easy Seoul stop click (a station the line already runs through) takes 0.5-2.5 s. 76-85% of that is trying the stop as a new end at each end of the line, unbounded and with a turnback plan, while every other gap gets a floor check first. Design: notes/T-7139-shortcuts.md.
   - Goal: Easy stop adds on Seoul are faster, with every pick and route the same as today.
+  - Other: Plan: notes/T-7139-plan.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -378,11 +379,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7143 [P2] {L:small-fixes} The update notes drop the Highlights heading
   - Context: Her 12-19: 'why does the changelog say the word highlights? we have never done that before.' Her 11-17 word (T-3591) was highlights on top with no heading; the 12-02 sectioned changelog (f8db4f910) added a heading back in Changelog.tsx UpdateBody. Remove it and its message key in every language. About 15 minutes.
   - Goal: An update's highlights sit at the top of its notes with no heading, as in 0.4.
-- T-7144 [P2] {L:small-fixes} Settings sections regrouped, one line per station slider (taking, 2026-12-19, agent t7144)
-  - Context: Her 12-19 list (notes/T-7144.md): New station names into Units, renamed Localization; US units becomes a Metric / US units pair like Light / Dark; Station size and Station circle size sliders one line each under Demand bubbles; Faces into Show; legacy time speed into Game; no Show label above the track level buttons, their tags say Hide or Show.
-  - Goal: The settings panel is laid out as her 12-19 list says, with every new label listed for her text review.
-  - Other: notes/T-7144.md
-- T-7145 [P2] {L:small-fixes} {after:T-7144} Settings sections over two rows fold with an arrow
+- T-7145 [P2] {L:small-fixes} Settings sections over two rows fold with an arrow
   - Context: Her 12-19: 'i would like all the settings sections that have more than 2 rows to be collapsible with a dropdown arrow on the top right of the section.' After T-7144, which moves rows between sections.
   - Goal: Every settings section with more than two rows folds and unfolds from an arrow at its top right.
 - T-7153 [P1] {L:small-fixes} A line that isn't running says why in its panel
@@ -744,11 +741,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7135 [P3] {L:map-look} Every panel finds a line stopping only going back
   - Context: Her 12-19 on a-2026-12-19-5: 'yes please unite this'. After T-6979 the transfer bullets beside a stop in the line panel, the group panel's lines at each place and the city panel's top lines still read only outbound stops, so a line stopping only on its way back is missing there. Fold them onto T-6979's runsOf lookup.
   - Goal: The line, group and city panels list a line at every stop it serves either way, from one lookup
-- T-7146 [P2] {L:map-look} {after:T-7144} One volume slider for every sound; the Sound toggle goes
+- T-7146 [P2] {L:map-look} One volume slider for every sound; the Sound toggle goes
   - Context: Her 12-19: remove the Sound toggle and 'just let volume slider drop to 0 which should do the same thing', and 'have the volume slider affect all sounds (including the ui click sounds)'. The slider sits in its own section with Volume in bold. After T-7144 (same panel).
   - Goal: Volume at 0 silences every sound, UI clicks included, and there is no separate Sound toggle.
 - T-7147 [P1] {L:map-look} Lines drawn on a double's centre line, not its tracks
-  - Context: shared_mid_at and sample_mid take a piece's centre line as the double's middle (T-7025). Mestre: a 16 m jog at a station edge (notes/T-7138-diagnosis.md). Tashkent: doubles at -6/-2 m draw lines on the bottom track only, and a 12 m double draws one stroke between its rails (notes/tashkent-junction-2026-12-19.md). Fix: one middle, the mean of the two rails the line runs on.
+  - Context: shared_mid_at and sample_mid take a piece's centre line as the double's middle (T-7025). Mestre: a 16 m jog at a station edge (notes/T-7138-diagnosis.md). Tashkent: doubles at -6/-2 m draw lines on the bottom track only, and a 12 m double draws one stroke between its rails (notes/tashkent-junction-2026-12-19.md). Fix: one middle, the mean of the two rails the line runs on; her 12-19: one stroke per track once one stroke wouldn't cover both.
   - Goal: Her Tashkent save draws Line 2 on both tracks at Amir Timur at z15-18 with no Y at the Mirabad junction, Mestre has no jog, and no drawn-gap banner shows.
 - T-7148 [P1] {L:map-look} The drawn gap banner counts only gaps a player sees
   - Context: From T-7138: Line 4 at Mestre (2 px) is noise: a single inside a pair stroke's ink, with no allowance for a pair end. Count a drawn gap only past max(1 px, a quarter line width), give pair ends their allowance, and put banner rows in the diagnostics export. She has raised banners six times since 12-13.
@@ -816,10 +813,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7129 [P1] {L:memory} The money history stays cheap however long a game runs (taking, 2026-12-19, agent t7129)
-  - Context: Her 12-19 player report (5 game years, laggy). Diagnosis (notes/T-7129-diagnosis.md): only the per-region money ledgers grow with game time; every game hour and edit copies and diffs them whole, and once folding starts each game day re-sends a 3.2 MB patch. About 11% of the clock worker on Asia-sized saves; not that player's lag (a big network on a weak laptop). Needs a plan.
-  - Goal: Hourly and edit posts send only the ledger days that changed; no whole-history patch per game day; the year-1 peak is gone
-- T-7136 [P1] {L:memory} {after:T-7129} Old money days fold into weeks right away
+- T-7136 [P1] {L:memory} Old money days fold into weeks right away
   - Context: Second landing of T-7129's plan (notes/T-7129-plan.md): days older than 120 fold into Monday weeks cut at month starts, then into months past 90 weeks, so a region's ledger stops peaking around game year 1. Same save shape, every Money tab figure identical. About 45-60 min, Astra or Neon.
   - Goal: No ledger holds more than about 120 single days; the year-1 cost peak is gone on Asia-sized saves
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
@@ -974,6 +968,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7152 [P1] {L:track-rework} {after:T-7153} An exact stop click always adds the stop
   - Context: Her 12-19: 'always just add the stop and then say if it breaks stuff. it should never refuse for no route to this platform. it can refuse for one way track wrong way'. The grey arrow is a dry run of a different edit; zoomed-out stops have no platform, so they light both directions and share numbers. notes/exact-stops-add-2026-12-19.md.
   - Goal: A stop click adds the stop in the direction it names, refused only for wrong-way one-way track; a stop with no platform yet never shares a number.
+  - Other: notes/T-7152.md (her approved rule wording and calls)
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -988,15 +983,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7131 [P3] {L:timetables} A pair of timed lines averages on weekends only
   - Context: From the 0.5.0.4 release findings (T-4510): when one of two timed lines is released alone, or a pair is timed later, the pair's averaged offset shows on weekends only. Saves are fine. Reach: few.
   - Goal: A pair of timed lines averages the same on weekdays and weekends however it was timed.
-- T-7137 [P1] {L:timetables} Fewer minutes between trains never means fewer trains (taking, 2026-12-19, agent t7137)
-  - Context: Her 12-19, North America save day 861, Adapazari Line 5 (a lasso tram line sharing track only with itself): 11 min midday gives 6 trams, 8 min rush gives 4. 'i think we should never have train count go down when headway goes down.' So the periods use different round-trip times. Diagnosis first.
-  - Goal: On every line, a shorter headway never gives fewer trains; Line 5's periods use one round-trip time
-- T-7140 [P3] {L:timetables} {after:T-7137} A lasso line runs the trams its headway needs
+- T-7140 [P3] {L:timetables} A lasso line runs the trams its headway needs
   - Context: From T-7137's diagnosis on her Adapazari Line 5: a lasso (a tail and a loop run both ways) counts as a two-way loop, so its trams come in pairs: 6 at 11 min where 5 would do, 4 at 18 min where 3 would. Both directions turn back at the tail's end. The player pays for the extra tram.
   - Goal: A lasso line's tram count is the headway's own need, not rounded up to a pair
-- T-7151 [P3] {L:timetables} Space trains evenly shifts each train on its own
-  - Context: Her 12-19: 'have a different shift per individual train. so that like the spacing between consecutive trains of the same line is actually no longer the same each time. is that possible? if its complex we dont have to start it now'. Today a count line moves a train only 2 min, so lines 8 and 19 drift (notes/space-evenly-2026-12-19.md).
-  - Goal: A design she can judge: each ticked train gets its own shift so it falls between the other line's trains, with what it costs and what the player sees.
+- T-7151 [P3] {L:timetables} A trip shifts as far as its train's slack allows
+  - Context: Her 12-19: 'i do want it to be able to shift by more than that if there is more slack ... if you run one train on a line per day ... u should be able to move it by like hours'. Today a shift is capped at 2 min of the turnaround. notes/T-7151.md.
+  - Goal: A shift is limited only by the time the train really waits at the ends; past that it is refused, saying the train hasn't arrived yet.
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.
@@ -1204,6 +1196,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7149 [P1] {L:checks} {after:T-7148} Agents' game runs fail on banners no open task names
   - Context: From T-7138: play.mjs treats banners present at start as known and never fails on them, and held-saves.mjs is WASM only, so the drawn check never runs at landing. Proposed: play.mjs fails on any banner unless --banner-task names an open task; a Node check runs the clock worker's sweep on held saves at landing for map, railPolylines and sim track changes.
   - Goal: A banner an agent's run meets either names an open task or fails the run, and a landing that adds one on a held save is refused.
+- T-7154 [P1] {L:checks} Checks place stations the player's way, then use their numbers
+  - Context: T-7062 (12-19 05:27) made a station placed on a joint a new anchor node, so checks that pass joint ids as a line's stops get LinePath: the world gate (city-browser.mjs checkZone, blocking every world build), lib.mjs buildLine/acrossLine and play.mjs EDIT line/across. notes/gate-linepath-2026-12-19.md. Players unaffected.
+  - Goal: One shared helper places a station and returns its number; the gate passes on Macau and Pakistan, and buildLine checks pass.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
