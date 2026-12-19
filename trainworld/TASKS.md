@@ -375,6 +375,16 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7142 [P2] {L:small-fixes} The lines view lists 50 lines, not 80
   - Context: Her 12-19: 'the lines view cutting off at 80 entries: maybe we could cut it off at 50 if thats an easy change? to make it a bit smoother feeling'. One number if the cap sits in one place; about 10 minutes.
   - Goal: The lines view shows at most 50 lines before it cuts off.
+- T-7143 [P2] {L:small-fixes} The update notes drop the Highlights heading
+  - Context: Her 12-19: 'why does the changelog say the word highlights? we have never done that before.' Her 11-17 word (T-3591) was highlights on top with no heading; the 12-02 sectioned changelog (f8db4f910) added a heading back in Changelog.tsx UpdateBody. Remove it and its message key in every language. About 15 minutes.
+  - Goal: An update's highlights sit at the top of its notes with no heading, as in 0.4.
+- T-7144 [P2] {L:small-fixes} Settings sections regrouped, one line per station slider
+  - Context: Her 12-19 list (notes/T-7144.md): New station names into Units, renamed Localization; US units becomes a Metric / US units pair like Light / Dark; Station size and Station circle size sliders one line each under Demand bubbles; Faces into Show; legacy time speed into Game; no Show label above the track level buttons, their tags say Hide or Show.
+  - Goal: The settings panel is laid out as her 12-19 list says, with every new label listed for her text review.
+  - Other: notes/T-7144.md
+- T-7145 [P2] {L:small-fixes} {after:T-7144} Settings sections over two rows fold with an arrow
+  - Context: Her 12-19: 'i would like all the settings sections that have more than 2 rows to be collapsible with a dropdown arrow on the top right of the section.' After T-7144, which moves rows between sections.
+  - Goal: Every settings section with more than two rows folds and unfolds from an arrow at its top right.
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -731,6 +741,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7135 [P3] {L:map-look} Every panel finds a line stopping only going back
   - Context: Her 12-19 on a-2026-12-19-5: 'yes please unite this'. After T-6979 the transfer bullets beside a stop in the line panel, the group panel's lines at each place and the city panel's top lines still read only outbound stops, so a line stopping only on its way back is missing there. Fold them onto T-6979's runsOf lookup.
   - Goal: The line, group and city panels list a line at every stop it serves either way, from one lookup
+- T-7146 [P2] {L:map-look} {after:T-7144} One volume slider for every sound; the Sound toggle goes
+  - Context: Her 12-19: remove the Sound toggle and 'just let volume slider drop to 0 which should do the same thing', and 'have the volume slider affect all sounds (including the ui click sounds)'. The slider sits in its own section with Volume in bold. After T-7144 (same panel).
+  - Goal: Volume at 0 silences every sound, UI clicks included, and there is no separate Sound toggle.
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -966,7 +979,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7131 [P3] {L:timetables} A pair of timed lines averages on weekends only
   - Context: From the 0.5.0.4 release findings (T-4510): when one of two timed lines is released alone, or a pair is timed later, the pair's averaged offset shows on weekends only. Saves are fine. Reach: few.
   - Goal: A pair of timed lines averages the same on weekdays and weekends however it was timed.
-- T-7137 [P1] {L:timetables} Fewer minutes between trains never means fewer trains
+- T-7137 [P1] {L:timetables} Fewer minutes between trains never means fewer trains (taking, 2026-12-19, agent t7137)
   - Context: Her 12-19, North America save day 861, Adapazari Line 5 (a lasso tram line sharing track only with itself): 11 min midday gives 6 trams, 8 min rush gives 4. 'i think we should never have train count go down when headway goes down.' So the periods use different round-trip times. Diagnosis first.
   - Goal: On every line, a shorter headway never gives fewer trains; Line 5's periods use one round-trip time
 - T-7140 [P3] {L:timetables} {after:T-7137} A lasso line runs the trams its headway needs
