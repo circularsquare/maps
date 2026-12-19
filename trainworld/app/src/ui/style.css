@@ -364,6 +364,8 @@ svg .stroke2 { stroke-width: 2; }
 .cp-bulk-remove svg { width: 12px; height: 12px; }
 .cp-bulk-price { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cp-upg-cell { grid-column: span 2; display: flex; align-items: center; justify-content: center; min-height: 28px; }
+.cp-upg-cell .btn.icon { width: var(--cp-upg, 28px); min-width: 0; height: var(--cp-upg, 28px); }
+.cp-upg-cell .btn.icon svg { width: var(--cp-upg-svg, 16px); height: var(--cp-upg-svg, 16px); }
 .sp-body { display: flex; gap: 28px; align-items: flex-start; }
 .sp-left { flex: 0 0 330px; min-width: 0; }
 /* T-3742: a rail line's Offset column */

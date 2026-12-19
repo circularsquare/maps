@@ -19,7 +19,7 @@ import { hourSpan, periodAt, PERIODS } from "../../game/periods";
 import { BAR, barOffset, layoutStopS, LINE, PITCH, relatedLayout, ROUND_MAX, TALL_MAX } from "../../game/relatedLayout";
 import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
 import type { LineInput, LineStats, StationInput, WorldView } from "../../game/types";
-import { display, selection } from "../../game/ui";
+import { display, selection, uiScale } from "../../game/ui";
 import { sortLines } from "../../game/placeLineOrder";
 import { vehicleCars, vehicleOf } from "../../game/vehicle";
 import { linesByNum, namedBusStops, stationNames, stationsById, world } from "../../game/world";
@@ -131,13 +131,35 @@ function piePath(cx: number, cy: number, r: number, share: number): string {
 }
 
 const COL_W = 34;
+const MIN_COL_W = 22;
 const HALF_W = COL_W / 2;
 const TAIL_W = 12;
+const MIN_TAIL_W = 4;
 const BUBBLE_R = 7;
 const PIE_R = 4.5;
 const PILL_PAD = 12;
+const MIN_PILL_PAD = 4;
 const CROWD_GRAY = "#a4a19d";
 const EMPTY_GROUPS: RelatedGroup[] = [];
+
+const evenCeil = (v: number) => Math.ceil(v / 2) * 2;
+
+/** Shrink station columns and trailing margin uniformly toward their readable minimums so all stations fit when they can. */
+function fitColumnWidths(
+  barCounts: number[],
+  avail: number | null,
+): { widths: number[]; tailW: number } {
+  const pref = barCounts.map((nb) => Math.max(COL_W, evenCeil(pillWidth(nb) + PILL_PAD)));
+  const min = barCounts.map((nb) => Math.max(MIN_COL_W, evenCeil(pillWidth(nb) + MIN_PILL_PAD)));
+  const prefTotal = pref.reduce((a, b) => a + b, 0) + TAIL_W;
+  if (avail === null || avail >= prefTotal) return { widths: pref, tailW: TAIL_W };
+  const minTotal = min.reduce((a, b) => a + b, 0) + MIN_TAIL_W;
+  if (avail <= minTotal || prefTotal <= minTotal) return { widths: min, tailW: MIN_TAIL_W };
+  const frac = (avail - minTotal) / (prefTotal - minTotal);
+  const widths = pref.map((pw, c) => Math.floor((min[c] + (pw - min[c]) * frac) / 2) * 2);
+  const tailW = Math.floor(MIN_TAIL_W + (TAIL_W - MIN_TAIL_W) * frac);
+  return { widths, tailW };
+}
 
 const pillWidth = (nBars: number) =>
   nBars > ROUND_MAX ? Math.max(BUBBLE_R * 2, (nBars - 1) * PITCH + LINE + 2 * BUBBLE_R) : BUBBLE_R * 2;
@@ -261,7 +283,39 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
   }, [initial.line, initial.day, initial.interval]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [availColW, setAvailColW] = useState<number | null>(null);
+  const scale = uiScale.value;
   const waitTick = useWaitingTicker();
+
+  // Measure the modal's max available width for station columns from dialog max-width (not fit-content width, avoiding feedback loops).
+  useLayoutEffect(() => {
+    const scrollEl = scrollRef.current;
+    const dialog = scrollEl?.closest("dialog");
+    const inner = scrollEl?.closest(".saves-inner") as HTMLElement | null;
+    if (!scrollEl || !dialog || !inner) return;
+    const measure = () => {
+      const maxDialogW = parseFloat(getComputedStyle(dialog).maxWidth);
+      if (!Number.isFinite(maxDialogW)) return;
+      const dialogBorder = dialog.offsetWidth - dialog.clientWidth;
+      const innerCs = getComputedStyle(inner);
+      const innerPad = (parseFloat(innerCs.paddingLeft) || 0) + (parseFloat(innerCs.paddingRight) || 0);
+      const innerScrollbar = Math.max(0, inner.offsetWidth - inner.clientWidth);
+      const stickyEl = scrollEl.querySelector<HTMLElement>(".cp-sticky");
+      const stickyW = stickyEl?.offsetWidth ?? 148;
+      const next = Math.max(0, Math.floor(maxDialogW - dialogBorder - innerPad - innerScrollbar - stickyW));
+      setAvailColW((prev) => (prev === next ? prev : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(inner);
+    const stickyEl = scrollEl.querySelector<HTMLElement>(".cp-sticky");
+    if (stickyEl) ro.observe(stickyEl);
+    addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      removeEventListener("resize", measure);
+    };
+  }, [scale]);
 
   const localSec = lineSeconds(st);
   const localDay = Math.floor(localSec / 86400);
@@ -397,8 +451,8 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
   }, [stopOrder, w, l, bus, ferry, isLoop, n, endName, display.value.placeLineOrder]);
 
   // Horizontal related-lines layout (same algorithm as RelatedStops, transposed to horizontal).
-  // Stations with wide multi-line bubbles get expanded columns, so re-run layout with their centres when needed.
-  const { lay, crossBars, colWidths, colCx, totalColW } = useMemo(() => {
+  // Station columns shrink toward their readable minimum to fit the modal before scrolling, and expand for wide multi-line pills.
+  const { lay, crossBars, colWidths, colCx, totalColW, tailW } = useMemo(() => {
     const stopS = layoutStopS(st.stopS?.[0], n);
     const makeLayout = (rowY: (i: number) => number) =>
       relatedLayout(relGroups, {
@@ -421,16 +475,16 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
         : r.cross.slice(0, ROUND_MAX);
       return lines.slice(0, lines.length > ROUND_MAX ? TALL_MAX : ROUND_MAX);
     });
-    const widths = columns.map((_, c) => Math.max(COL_W, Math.ceil((pillWidth(bars[c]?.length ?? 0) + PILL_PAD) / 2) * 2));
+    const { widths, tailW: fittedTail } = fitColumnWidths(columns.map((_, c) => bars[c]?.length ?? 0), availColW);
     const cx: number[] = [];
     let x = 0;
     for (const cw of widths) {
       cx.push(x + cw / 2);
       x += cw;
     }
-    const finalLay = widths.some((cw) => cw > COL_W) ? makeLayout((i) => cx[i] ?? HALF_W + i * COL_W) : baseLay;
-    return { lay: finalLay, crossBars: bars, colWidths: widths, colCx: cx, totalColW: x };
-  }, [relGroups, l.num, st.stopS, n, flip, byLineNum, columns]);
+    const finalLay = widths.some((cw) => cw !== COL_W) ? makeLayout((i) => cx[i] ?? HALF_W + i * COL_W) : baseLay;
+    return { lay: finalLay, crossBars: bars, colWidths: widths, colCx: cx, totalColW: x, tailW: fittedTail };
+  }, [relGroups, l.num, st.stopS, n, flip, byLineNum, columns, availColW]);
 
   // Live waiting riders per column (includes quad shares of `l`).
   const waitingByCol = useMemo(() => {
@@ -635,7 +689,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     );
   };
 
-  const svgW = totalColW + TAIL_W;
+  const svgW = totalColW + tailW;
   const minSvgH = 32;
   const padY = Math.max(4, Math.ceil((minSvgH - lay.width) / 2));
   const svgH = Math.max(minSvgH, Math.ceil(lay.width) + padY * 2);
@@ -646,9 +700,14 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     if (!p.passed) spinePillByRow.set(p.row, p);
   }
 
+  const narrowest = colWidths.length ? Math.min(...colWidths) : COL_W;
+  const upgBtn = narrowest >= 30 ? 28 : Math.max(20, narrowest - 2);
+  const upgSvg = upgBtn <= 22 ? 14 : 16;
   const colTracks = colWidths.map((cw) => `${cw / 2}px ${cw / 2}px`).join(" ");
   const gridStyle = {
-    "--cols": `minmax(148px, max-content) ${colTracks} minmax(${TAIL_W}px, 1fr)`,
+    "--cols": `minmax(148px, max-content) ${colTracks} minmax(${tailW}px, 1fr)`,
+    "--cp-upg": `${upgBtn}px`,
+    "--cp-upg-svg": `${upgSvg}px`,
     "--c": l.colour,
   };
 
