@@ -395,7 +395,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   cs.newLineCars = h.newCars ?? NEW_LINE_CARS;
   cs.newLineWeekendShare = typeof h.newWeekendShare === "number" && Number.isFinite(h.newWeekendShare) ? h.newWeekendShare : null;
   cs.newLineHeadway = cleanNewHeadways(h.newHeadway);
-  cs.guide = h.mode === "sandbox" ? undefined : h.guide;
+  cs.guide = h.guide;
   cs.home = h.home;
   cs.legacyAsked = h.legacyAsked === true;
   putLineage(fresh ? { origin: newGameId(), ...(fresh.start ? { real: fresh.start } : {}) } : cleanLineage(h.lineage, h.copy), fresh ? undefined : typeof h.copy === "string" && h.copy ? h.copy : undefined);
@@ -431,7 +431,7 @@ export function setNewGame(spec?: NewGameSpec) {
   cs.demandFine = undefined;
   cs.demandBuilt = undefined;
   cs.demandCosts = undefined;
-  cs.guide = cs.guideWanted && g.mode === "normal" && !saves.testPage ? { done: 0, ...(g.start ? {} : { zoom: true as const }) } : undefined;
+  cs.guide = cs.guideWanted && !saves.testPage ? { done: 0, ...(g.start ? {} : { zoom: true as const }) } : undefined;
   cs.home = undefined;
   cs.legacyAsked = false;
   putLineage({ origin: newGameId(), ...(spec?.real && spec.start ? { real: spec.start } : {}) });

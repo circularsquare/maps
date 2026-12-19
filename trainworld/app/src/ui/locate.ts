@@ -47,7 +47,7 @@ export const startAtPicked = () => startAt;
 
 /** Move the camera to a new game's start: the city's registry view, or the world map; a start from
  * the player's location goes to that location instead. */
-export function viewStart(start?: string, mode?: string) {
+export function viewStart(start?: string, hasGuide = false) {
   const at = startAt;
   startAt = null;
   const c = start ? CITIES.find((x) => x.id === start) : undefined;
@@ -61,13 +61,13 @@ export function viewStart(start?: string, mode?: string) {
     live.map?.jumpTo(at ?? WORLD_VIEW);
   }
   // T-801: a start on the map is picked from the zones' zoomed-out bubbles, so Destinations goes on (T-1441)
-  if (!c) display.value = { ...display.peek(), commuters: true, commuterEnd: newGameEnd(mode) };
+  if (!c) display.value = { ...display.peek(), commuters: true, commuterEnd: newGameEnd(hasGuide) };
 }
 
 /** T-2685: a new game with the tutorial opens on Homes, whose card goes on to ask for Destinations;
  * any other new game opens on Destinations (T-1441). */
-export function newGameEnd(mode?: string): "home" | "work" {
-  return mode === "normal" && !guideFinished.peek() ? "home" : "work";
+export function newGameEnd(hasGuide: boolean): "home" | "work" {
+  return hasGuide && !guideFinished.peek() ? "home" : "work";
 }
 
 /** Furthest in a saved game opens: a district, so a lone station is not shown at street level (T-895). */

@@ -963,7 +963,6 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   sandbox: () => {
     if (mode === "sandbox") return;
     setMode("sandbox");
-    cs.guide = undefined;
     markEdited();
     sendMoney();
     void autosave(); // the slot's card shows the mark at once
@@ -999,11 +998,10 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     }
   },
   guide: (msg) => {
-    if (mode !== "sandbox") { // T-1835: Settings can start the guide in a game saved without one
-      cs.guide = msg.guide;
-      saves.dirty = true;
-      sendMoney();
-    }
+    // T-1835: Settings can start the guide in a game saved without one
+    cs.guide = msg.guide;
+    saves.dirty = true;
+    sendMoney();
   },
   home: (msg) => {
     cs.home = msg.home ?? undefined;

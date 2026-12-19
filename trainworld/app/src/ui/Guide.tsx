@@ -26,7 +26,7 @@ function counter(c: NonNullable<GuideStep["count"]>): string {
 
 function Guide() {
   const m = moneyState.value, w = world.value, g = m?.guide;
-  if (!m || !w || !g || !guideShown(g, m.mode === "sandbox") || ask.value || savesOpen.value) return null;
+  if (!m || !w || !g || !guideShown(g) || ask.value || savesOpen.value) return null;
   const steps = guideSteps(w, g);
   const { done, now } = guideTicks(steps, g);
   const finished = now < 0;

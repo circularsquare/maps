@@ -151,10 +151,10 @@ export function guideTicks(steps: readonly GuideStep[], g: GuideSave): { done: b
   return { done, now: done.indexOf(false) };
 }
 
-/** Whether the card is on show for the game in hand: it has progress, is not a sandbox, and was not
+/** Whether the card is on show for the game in hand: it has progress and was not
  * closed with the x or finished with Done. */
-export function guideShown(g: GuideSave | undefined, sandbox: boolean): boolean {
-  return !!g && !sandbox && !g.hidden && !g.closed;
+export function guideShown(g: GuideSave | undefined): boolean {
+  return !!g && !g.hidden && !g.closed;
 }
 
 /** T-2123: while the first card is up, the map's station ridership and track colour rows are folded,
@@ -162,7 +162,7 @@ export function guideShown(g: GuideSave | undefined, sandbox: boolean): boolean 
  * open, since the card starts with it. */
 export const guideFolding = computed((): readonly MapRow[] => {
   const m = moneyState.value, g = m?.guide;
-  return !!m && guideShown(g, m.mode === "sandbox") && g!.card !== 2 ? ["stations", "track"] : [];
+  return !!m && guideShown(g) && g!.card !== 2 ? ["stations", "track"] : [];
 });
 export const guideOpened = signal<MapRow[]>([]);
 
@@ -184,12 +184,12 @@ export function startGuide() {
   effect(() => {
     const m = moneyState.value, w = world.value;
     const g = m?.guide;
-    guideVerbose.value = !!m && guideShown(g, m.mode === "sandbox");
+    guideVerbose.value = !!m && guideShown(g);
     if (newGameOpening && m) {
       newGameOpening = false;
-      if (g && guideShown(g, m.mode === "sandbox")) tab.value = "build";
+      if (g && guideShown(g)) tab.value = "build";
     }
-    if (!g || !w || m.mode === "sandbox") return;
+    if (!g || !w) return;
     const steps = guideSteps(w, g);
     let mask = g.done;
     steps.forEach((s) => { if (s.met) mask |= 1 << GUIDE_BITS[s.id]; });

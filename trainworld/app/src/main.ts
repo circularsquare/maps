@@ -389,7 +389,7 @@ effect(() => {
   renderer.buses.setProfit(sm?.buses ?? null); // T-2452
   overlay.invalidate();
 });
-if (params.has("city") && urlChoice?.game) viewStart(urlChoice.game.start, urlChoice.game.mode); // T-728: `?new=1&city=tyo`
+if (params.has("city") && urlChoice?.game) viewStart(urlChoice.game.start, !urlChoice.game.real); // T-728: `?new=1&city=tyo`
 // Panning follows the zone under the view, except while a bubble, station or trip selection holds
 // the focus; the zones beside it on screen show their bubbles too (T-276, map/zoneFocus.ts).
 startZoneFocus(map);
@@ -1014,7 +1014,7 @@ if (!urlChoice && !lastDied) {
     try {
       // T-728: a new game opens on its start city, or the world map; a real network (T-731) has stations, so it does not open bare
       enterGame(); // T-2477: a pan before the pick does not count
-      if (choice.game) viewStart(choice.game.start, choice.game.mode);
+      if (choice.game) viewStart(choice.game.start, !choice.game.real);
       else if (!choice.newGame) client.fitNextGame(); // T-895: a saved game opens on its network
       startGameWait(waitKey(choice), choice);
       startDemandPool(!!choice.newGame && !choice.game?.real);

@@ -458,7 +458,7 @@ export function showStartMenu(onPick: (c: GameChoice) => void) {
     const { choice, at } = nextNew;
     nextNew = null;
     setStartAt(at);
-    display.value = { ...display.peek(), commuters: true, commuterEnd: newGameEnd(choice.game?.mode) };
+    display.value = { ...display.peek(), commuters: true, commuterEnd: newGameEnd(!choice.game?.real) };
     return pick(choice);
   }
   // T-988: the slots settled against the account (signed in) while the menu is up

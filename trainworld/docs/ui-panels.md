@@ -85,7 +85,7 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   area like a tab. There is no City tab [T-220]; a browser that last had it open starts on Lines.
   A new game that shows the tutorial card opens on Build, where step 1's Track tool is [T-2092,
   `guideNewGame` in `game/guide.ts`, set by `main.ts`]; a saved game, or a new game with no card
-  (a sandbox, a `?new=1` page, a browser that finished the guide), opens on the tab the browser last had.
+  (a real-network start, a `?new=1` page, a browser that finished the guide), opens on the tab the browser last had.
 - Under the tab content, the **inspector** ([ui-inspectors.md](ui-inspectors.md)). The tab area has
   a fixed height and scrolls, so the inspector's top edge never moves when the tab changes. By
   default it is 36% of the dock but at least 440 px (the inspector keeps 160 px), which holds the
@@ -457,16 +457,16 @@ following the world and cap at their goal. A later step can tick before an earli
 step of the first card is ticked, a Continue button appears under the steps and opens the second
 card; the second card's last tick gives a Done! button (closes the card for good in this game).
 
-- **Who sees it**: a new Normal game in a browser that has not finished the first card once; not a
-  sandbox, a real-network start or a `?new=1` page, and not a save made before it existed. Finishing
+- **Who sees it**: a new game (normal or sandbox) in a browser that has not finished the first card once; not
+  a real-network start or a `?new=1` page, and not a save made before it existed. Finishing
   (every step of the first card ticked) is remembered in the browser's UI settings (`guide`); a game started after it has
-  no card. Switching a game to sandbox takes the card away.
+  no card.
 - **Kept in the save**: the header's `guide` (ticked steps as bits, `GUIDE_BITS`; `hidden`, `closed`,
   `card` 2 for the second card, `zoom` for a world-map start), set by the clock worker on a new game
   and updated by the page's `guide` message. A reload picks up where it was.
 - **Closing and back**: the x asks first (the confirmation: "You can restart the tutorial in
   Settings.", Keep going and Close tutorial), then hides it in this game; Game in Settings has a row "Tutorial" with
-  Start again in every normal game: it clears the ticks and the hidden, closed and card marks and shows the
+  Start again in every game: it clears the ticks and the hidden, closed and card marks and shows the
   first card, whether it was hidden, finished or never there (a game saved before the card) [T-1835]; steps
   the world already meets tick at once.
 - **The view rows fold**: while the first card is up, the map's station ridership and track colour

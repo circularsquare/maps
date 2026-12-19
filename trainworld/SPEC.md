@@ -359,7 +359,7 @@ no explanatory notes [T-253]. **Everything drawn that encodes a number has a hov
 game's own tag, never a browser tooltip [T-194, T-210]. **A click picks what is drawn on top**, stations first, then
 the small badges whatever lies under them (a flat junction's mark picks its junction, a bus stop its stop), then trains,
 lines, junctions and track [T-486, T-6167; docs/ui-map.md "Picking"]. Motion is allowed where it helps, never
-slowing a control (Anita 2026-10-29). A new normal game shows a **Tutorial card**, a post-it
+slowing a control (Anita 2026-10-29). A new game (normal or sandbox, not a real-network start) shows a **Tutorial card**, a post-it
 under the search button with steps ticked as the player does them (a zoom into a city on a world
 start, track, stations, construct, a line, stops, a train, the crowding dot, trains at every level, unpausing: a new game starts paused, T-2142),
 then a second card on reading demand (Homes, a bubble, a trip, a star), until the player has finished

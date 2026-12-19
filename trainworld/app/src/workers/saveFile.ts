@@ -178,7 +178,7 @@ export interface SaveHeader {
   level?: number;
   /** The update that wrote this save. Missing on older saves, which get a repair attempt. */
   release?: string;
-  /** T-1822: the Getting started card's progress; absent where the game has none (older saves, sandboxes) */
+  /** T-1822: the Getting started card's progress; absent where the game has none (older saves, real-network starts) */
   guide?: GuideSave;
   /** T-2124: the achievement steps earned, by key (game/achievements.ts); absent in older saves,
    * which work theirs out quietly on load */

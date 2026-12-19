@@ -206,7 +206,7 @@ export function NewGameSheet({ onStart, onBack, heading = true }: { onStart: (sp
     }
     setStartAt(located ? { center: located.at, zoom: city ? city.zoom : LOCATED_WORLD_ZOOM } : null);
     // T-1441: a new game opens with the Destinations bubbles on; T-2685: Homes for the tutorial's
-    display.value = { ...display.peek(), commuters: true, commuterEnd: newGameEnd(mode) };
+    display.value = { ...display.peek(), commuters: true, commuterEnd: newGameEnd(!spec.real) };
     onStart(spec);
   };
   const modeBtn = (m: GameMode, label: string, tip: string | undefined, ref?: typeof first) => (

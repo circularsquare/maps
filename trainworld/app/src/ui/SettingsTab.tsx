@@ -433,12 +433,10 @@ function GameMode() {
           yes: t("settingsTab.sandboxSwitch"), no: t("settingsTab.sandboxStay"), run: makeSandbox,
         })}>{t("settingsTab.sandboxSwitch")}</button>}
       </div>
-      {!sandbox && (
-        <div class="game-mode">
-          <span>{t("settingsTab.tutorial")}</span>
-          <button class="btn text" data-guide-restart onClick={() => saveGuide({ done: 0 })}>{t("settingsTab.startAgain")}</button>
-        </div>
-      )}
+      <div class="game-mode">
+        <span>{t("settingsTab.tutorial")}</span>
+        <button class="btn text" data-guide-restart onClick={() => saveGuide({ done: 0 })}>{t("settingsTab.startAgain")}</button>
+      </div>
       {/* T-6239: the load question's redraw on demand; it is asked once per saved game and never in a Community view */}
       {world.value?.save.stations.some((s) => s.legacy) && (
         <div class="game-mode">

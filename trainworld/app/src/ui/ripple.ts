@@ -213,7 +213,7 @@ export function startRipple() {
   let seen: Target | undefined;
   effect(() => {
     const m = moneyState.value, w = world.value, g = m?.guide;
-    if (!m || !w || !g || !guideShown(g, m.mode === "sandbox")) { seen = undefined; pending = null; pulse = null; return; }
+    if (!m || !w || !g || !guideShown(g)) { seen = undefined; pending = null; pulse = null; return; }
     const steps = guideSteps(w, g);
     const i = guideTicks(steps, g).now;
     const now: Target = i >= 0 ? steps[i].id : "end";
