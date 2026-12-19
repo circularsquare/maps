@@ -36,7 +36,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    2.33/0.122/2.30 (expect held: between -45%). Settled 141 steps. QUEUED 11:15: the World Bank API still 502s
    for PK, so the cache was written from its bulk CSV (India's values match the API's exactly; PK rural 60.5%, 2025);
    PK 5 and PK 0.5 in borders.json (18f12ff43); five held jobs dropped; runner bvwmjk4s0 (log
-   scratch/orchestrator/rq-run-pk.log), waiting on 3 free cores. After: close T-6055, T-5571's last part. Then SA, BR, HT, CA.
+   scratch/orchestrator/rq-run-pk.log). STOPPED 11:19 at wave 1's gate: the browser check's "Gate test" addLine
+   returns LinePath on every row and on shipped mcu (app or check at fault; a landing between 05:16 and 11:05,
+   likely T-7062/T-6972/T-7101/T-7102). Handed to trainworld orch 10; on its fix, `rebuildq.py again t6993-pk`.
+   Every world build waits on this. After: close T-6055, T-5571's last part. Then SA, BR, HT, CA.
    No-cut changelog item c853 added after 0.5.0.4 went live (12-19 ~09:40); widen its country list as more ship (US next).
    **T-7110 real-unit checks are mine** (trainworld orch 4 lands on my verdict, keeps tree t7110; no rush, after the
    US solve): resume the India-prep helper (a373374a5d99b0434; it knows scratch/t6992prep/mumstage.py) on t7110's
