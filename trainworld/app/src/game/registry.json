@@ -45302,6 +45302,294 @@
       {
         "name": "Mae Sot",
         "regionName": "Mae Sot region"
+      },
+      {
+        "name": "Istanbul",
+        "regionName": "Istanbul region"
+      },
+      {
+        "name": "Ankara",
+        "regionName": "Ankara region"
+      },
+      {
+        "name": "Izmir",
+        "regionName": "Izmir region"
+      },
+      {
+        "name": "Bursa",
+        "regionName": "Bursa region"
+      },
+      {
+        "name": "Gaziantep",
+        "regionName": "Gaziantep region"
+      },
+      {
+        "name": "Antalya",
+        "regionName": "Antalya region"
+      },
+      {
+        "name": "Konya",
+        "regionName": "Konya region"
+      },
+      {
+        "name": "İpekyolu",
+        "regionName": "İpekyolu region"
+      },
+      {
+        "name": "Ağrı merkez",
+        "regionName": "Ağrı merkez region"
+      },
+      {
+        "name": "İlkadım",
+        "regionName": "İlkadım region"
+      },
+      {
+        "name": "Ortahisar",
+        "regionName": "Ortahisar region"
+      },
+      {
+        "name": "Çorum merkez",
+        "regionName": "Çorum merkez region"
+      },
+      {
+        "name": "Yunusemre",
+        "regionName": "Yunusemre region"
+      },
+      {
+        "name": "Akdeniz",
+        "regionName": "Akdeniz region"
+      },
+      {
+        "name": "Efeler",
+        "regionName": "Efeler region"
+      },
+      {
+        "name": "Adapazarı",
+        "regionName": "Adapazarı region"
+      },
+      {
+        "name": "Pamukkale",
+        "regionName": "Pamukkale region"
+      },
+      {
+        "name": "Salihli",
+        "regionName": "Salihli region"
+      },
+      {
+        "name": "Odunpazarı",
+        "regionName": "Odunpazarı region"
+      },
+      {
+        "name": "İskenderun",
+        "regionName": "İskenderun region"
+      },
+      {
+        "name": "Ereğli",
+        "regionName": "Ereğli region"
+      },
+      {
+        "name": "Antakya",
+        "regionName": "Antakya region"
+      },
+      {
+        "name": "Bodrum",
+        "regionName": "Bodrum region"
+      },
+      {
+        "name": "Kapaklı",
+        "regionName": "Kapaklı region"
+      },
+      {
+        "name": "Seyhan",
+        "regionName": "Seyhan region"
+      },
+      {
+        "name": "Altınordu",
+        "regionName": "Altınordu region"
+      },
+      {
+        "name": "Aksaray merkez",
+        "regionName": "Aksaray merkez region"
+      },
+      {
+        "name": "Palandöken",
+        "regionName": "Palandöken region"
+      },
+      {
+        "name": "Elazığ merkez",
+        "regionName": "Elazığ merkez region"
+      },
+      {
+        "name": "Alanya",
+        "regionName": "Alanya region"
+      },
+      {
+        "name": "Kızıltepe",
+        "regionName": "Kızıltepe region"
+      },
+      {
+        "name": "Yeşilyurt",
+        "regionName": "Yeşilyurt region"
+      },
+      {
+        "name": "Batman Merkez",
+        "regionName": "Batman Merkez region"
+      },
+      {
+        "name": "Edirne merkez",
+        "regionName": "Edirne merkez region"
+      },
+      {
+        "name": "İnegöl",
+        "regionName": "İnegöl region"
+      },
+      {
+        "name": "Silopi",
+        "regionName": "Silopi region"
+      },
+      {
+        "name": "Süleymanpaşa",
+        "regionName": "Süleymanpaşa region"
+      },
+      {
+        "name": "Sivas merkez",
+        "regionName": "Sivas merkez region"
+      },
+      {
+        "name": "Muş merkez",
+        "regionName": "Muş merkez region"
+      },
+      {
+        "name": "Yumurtalık",
+        "regionName": "Yumurtalık region"
+      },
+      {
+        "name": "Afyonkarahisar (Merkez İlçe)",
+        "regionName": "Afyonkarahisar (Merkez İlçe) region"
+      },
+      {
+        "name": "Kütahya merkez",
+        "regionName": "Kütahya merkez region"
+      },
+      {
+        "name": "Çanakkale merkez",
+        "regionName": "Çanakkale merkez region"
+      },
+      {
+        "name": "Yalova merkez",
+        "regionName": "Yalova merkez region"
+      },
+      {
+        "name": "Tokat merkez",
+        "regionName": "Tokat merkez region"
+      },
+      {
+        "name": "Tarsus",
+        "regionName": "Tarsus region"
+      },
+      {
+        "name": "Uşak merkez",
+        "regionName": "Uşak merkez region"
+      },
+      {
+        "name": "Bafra",
+        "regionName": "Bafra region"
+      },
+      {
+        "name": "Torbalı",
+        "regionName": "Torbalı region"
+      },
+      {
+        "name": "Kilis (merkez)",
+        "regionName": "Kilis (merkez) region"
+      },
+      {
+        "name": "Düzce merkez",
+        "regionName": "Düzce merkez region"
+      },
+      {
+        "name": "Siirt (merkez)",
+        "regionName": "Siirt (merkez) region"
+      },
+      {
+        "name": "Polatlı",
+        "regionName": "Polatlı region"
+      },
+      {
+        "name": "Altıeylül",
+        "regionName": "Altıeylül region"
+      },
+      {
+        "name": "Nizip",
+        "regionName": "Nizip region"
+      },
+      {
+        "name": "Kayseri",
+        "regionName": "Kayseri region"
+      },
+      {
+        "name": "Bingöl merkez",
+        "regionName": "Bingöl merkez region"
+      },
+      {
+        "name": "Şanlıurfa",
+        "regionName": "Şanlıurfa region"
+      },
+      {
+        "name": "Diyarbakir",
+        "regionName": "Diyarbakir region"
+      },
+      {
+        "name": "Osmaniye (merkez)",
+        "regionName": "Osmaniye (merkez) region"
+      },
+      {
+        "name": "Kocaeli",
+        "regionName": "Kocaeli region"
+      },
+      {
+        "name": "Onikişubat",
+        "regionName": "Onikişubat region"
+      },
+      {
+        "name": "Isparta merkez",
+        "regionName": "Isparta merkez region"
+      },
+      {
+        "name": "Adıyaman merkez",
+        "regionName": "Adıyaman merkez region"
+      },
+      {
+        "name": "Kırşehir merkez",
+        "regionName": "Kırşehir merkez region"
+      },
+      {
+        "name": "Niğde (merkez)",
+        "regionName": "Niğde (merkez) region"
+      },
+      {
+        "name": "Seydikemer",
+        "regionName": "Seydikemer region"
+      },
+      {
+        "name": "Develi",
+        "regionName": "Develi region"
+      },
+      {
+        "name": "Karaman merkez",
+        "regionName": "Karaman merkez region"
+      },
+      {
+        "name": "Çankırı merkez",
+        "regionName": "Çankırı merkez region"
+      },
+      {
+        "name": "Bolu Merkez",
+        "regionName": "Bolu Merkez region"
+      },
+      {
+        "name": "Kastamonu merkez",
+        "regionName": "Kastamonu merkez region"
       }
     ],
     "rule": {
@@ -80992,1689 +81280,6 @@
       "realm": "taiwan"
     },
     {
-      "id": "ank",
-      "name": "Ankara",
-      "origin": {
-        "lon": 32.8977,
-        "lat": 39.9383
-      },
-      "center": [
-        32.8977,
-        39.9383
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        32.217,
-        38.342,
-        33.595,
-        40.565
-      ],
-      "place": 5422,
-      "country": "TR",
-      "localTrips": 11772766.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "izm",
-      "name": "Izmir",
-      "origin": {
-        "lon": 27.1485,
-        "lat": 38.362
-      },
-      "center": [
-        27.12847,
-        38.41925
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        26.207,
-        38.085,
-        27.857,
-        38.969
-      ],
-      "place": 5423,
-      "country": "TR",
-      "localTrips": 9877956.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "bur",
-      "name": "Bursa",
-      "origin": {
-        "lon": 29.0127,
-        "lat": 40.1978
-      },
-      "center": [
-        29.0127,
-        40.1978
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        28.492,
-        39.575,
-        29.479,
-        40.586
-      ],
-      "place": 5424,
-      "country": "TR",
-      "localTrips": 6749701.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "sic",
-      "name": "Sincan",
-      "origin": {
-        "lon": 32.6179,
-        "lat": 39.9472
-      },
-      "center": [
-        32.6179,
-        39.9472
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        31.925,
-        39.6,
-        32.898,
-        40.391
-      ],
-      "place": 5427,
-      "country": "TR",
-      "localTrips": 3018780.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "ipe",
-      "name": "İpekyolu",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.3899,
-        "lat": 38.5039
-      },
-      "center": [
-        43.3899,
-        38.5039
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.639,
-        36.944,
-        44.839,
-        39.39
-      ],
-      "place": 5429,
-      "country": "TR",
-      "localTrips": 3452635.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "agm",
-      "name": "Ağrı merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.0517,
-        "lat": 39.7238
-      },
-      "center": [
-        43.0517,
-        39.7238
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        41.768,
-        38.826,
-        44.842,
-        41.619
-      ],
-      "place": 5430,
-      "country": "TR",
-      "localTrips": 2769904.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "ilk",
-      "name": "İlkadım",
-      "kind": "zone",
-      "origin": {
-        "lon": 36.3392,
-        "lat": 41.2758
-      },
-      "center": [
-        36.3392,
-        41.2758
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        34.854,
-        40.803,
-        37.194,
-        41.464
-      ],
-      "place": 5431,
-      "country": "TR",
-      "localTrips": 2988641.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "cok",
-      "name": "Çorum merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 34.9651,
-        "lat": 40.5475
-      },
-      "center": [
-        34.9651,
-        40.5475
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        33.935,
-        38.967,
-        36.536,
-        41.366
-      ],
-      "place": 5433,
-      "country": "TR",
-      "localTrips": 3005050.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "yun",
-      "name": "Yunusemre",
-      "kind": "zone",
-      "origin": {
-        "lon": 27.4164,
-        "lat": 38.6105
-      },
-      "center": [
-        27.4164,
-        38.6105
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        26.745,
-        38.435,
-        28.984,
-        39.426
-      ],
-      "place": 5434,
-      "country": "TR",
-      "localTrips": 2525286.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "akd",
-      "name": "Akdeniz",
-      "kind": "zone",
-      "origin": {
-        "lon": 34.6361,
-        "lat": 36.8249
-      },
-      "center": [
-        34.6361,
-        36.8249
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        32.514,
-        35.998,
-        34.878,
-        37.225
-      ],
-      "place": 5435,
-      "country": "TR",
-      "localTrips": 4572770.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "efe",
-      "name": "Efeler",
-      "kind": "zone",
-      "origin": {
-        "lon": 27.8477,
-        "lat": 37.8394
-      },
-      "center": [
-        27.8477,
-        37.8394
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        26.98,
-        37.315,
-        28.902,
-        38.148
-      ],
-      "place": 5436,
-      "country": "TR",
-      "localTrips": 2803112.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "adp",
-      "name": "Adapazarı",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.4307,
-        "lat": 40.7899
-      },
-      "center": [
-        30.4307,
-        40.7899
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        29.943,
-        40.276,
-        31.037,
-        41.198
-      ],
-      "place": 5437,
-      "country": "TR",
-      "localTrips": 2787144.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "erg",
-      "name": "Ereğli",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.4269,
-        "lat": 41.2668
-      },
-      "center": [
-        31.4269,
-        41.2668
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        31.258,
-        40.779,
-        33.18,
-        41.868
-      ],
-      "place": 5438,
-      "country": "TR",
-      "localTrips": 2648332.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "atk",
-      "name": "Antakya",
-      "kind": "zone",
-      "origin": {
-        "lon": 36.1542,
-        "lat": 36.2185
-      },
-      "center": [
-        36.1542,
-        36.2185
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        35.797,
-        35.787,
-        36.728,
-        36.472
-      ],
-      "place": 5439,
-      "country": "TR",
-      "localTrips": 2552712.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "pmu",
-      "name": "Pamukkale",
-      "kind": "zone",
-      "origin": {
-        "lon": 29.0917,
-        "lat": 37.7775
-      },
-      "center": [
-        29.0917,
-        37.7775
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        28.546,
-        36.828,
-        30.107,
-        38.493
-      ],
-      "place": 5440,
-      "country": "TR",
-      "localTrips": 2639153.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "slh",
-      "name": "Salihli",
-      "kind": "zone",
-      "origin": {
-        "lon": 28.1535,
-        "lat": 38.4862
-      },
-      "center": [
-        28.1535,
-        38.4862
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        27.441,
-        37.931,
-        29.142,
-        38.944
-      ],
-      "place": 5441,
-      "country": "TR",
-      "localTrips": 2007428.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "odu",
-      "name": "Odunpazarı",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.5623,
-        "lat": 39.7506
-      },
-      "center": [
-        30.5623,
-        39.7506
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        29.964,
-        39.046,
-        31.439,
-        40.206
-      ],
-      "place": 5442,
-      "country": "TR",
-      "localTrips": 2330280.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "bdm",
-      "name": "Bodrum",
-      "kind": "zone",
-      "origin": {
-        "lon": 27.4092,
-        "lat": 37.0362
-      },
-      "center": [
-        27.4092,
-        37.0362
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        27.202,
-        36.416,
-        29.335,
-        37.62
-      ],
-      "place": 5443,
-      "country": "TR",
-      "localTrips": 2418753.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "isn",
-      "name": "İskenderun",
-      "kind": "zone",
-      "origin": {
-        "lon": 36.17,
-        "lat": 36.5874
-      },
-      "center": [
-        36.17,
-        36.5874
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        35.757,
-        36.234,
-        36.695,
-        37.053
-      ],
-      "place": 5444,
-      "country": "TR",
-      "localTrips": 2188549.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "kpk",
-      "name": "Kapaklı",
-      "kind": "zone",
-      "origin": {
-        "lon": 27.9765,
-        "lat": 41.3299
-      },
-      "center": [
-        27.9765,
-        41.3299
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        27.546,
-        40.943,
-        28.42,
-        41.635
-      ],
-      "place": 5445,
-      "country": "TR",
-      "localTrips": 2506882.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "ato",
-      "name": "Altınordu",
-      "kind": "zone",
-      "origin": {
-        "lon": 37.8967,
-        "lat": 40.9697
-      },
-      "center": [
-        37.8967,
-        40.9697
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        36.657,
-        39.902,
-        39.207,
-        41.166
-      ],
-      "place": 5447,
-      "country": "TR",
-      "localTrips": 2853244.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "kzl",
-      "name": "Kızıltepe",
-      "kind": "zone",
-      "origin": {
-        "lon": 40.5902,
-        "lat": 37.1948
-      },
-      "center": [
-        40.5902,
-        37.1948
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        39.861,
-        36.893,
-        41.921,
-        37.757
-      ],
-      "place": 5448,
-      "country": "TR",
-      "localTrips": 2208692.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "yes",
-      "name": "Yeşilyurt",
-      "kind": "zone",
-      "origin": {
-        "lon": 38.3031,
-        "lat": 38.3354
-      },
-      "center": [
-        38.3031,
-        38.3354
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        37.237,
-        37.868,
-        39.19,
-        39.121
-      ],
-      "place": 5449,
-      "country": "TR",
-      "localTrips": 1939021.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "aks",
-      "name": "Aksaray merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 34.0209,
-        "lat": 38.3709
-      },
-      "center": [
-        34.0209,
-        38.3709
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        33.147,
-        37.958,
-        35.19,
-        39.402
-      ],
-      "place": 5450,
-      "country": "TR",
-      "localTrips": 1797259.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "elz",
-      "name": "Elazığ merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 39.2182,
-        "lat": 38.6726
-      },
-      "center": [
-        39.2182,
-        38.6726
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        38.334,
-        38.222,
-        40.375,
-        39.39
-      ],
-      "place": 5452,
-      "country": "TR",
-      "localTrips": 1597449.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "aay",
-      "name": "Alanya",
-      "kind": "zone",
-      "origin": {
-        "lon": 32.1067,
-        "lat": 36.4819
-      },
-      "center": [
-        32.00194,
-        36.54367
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        30.794,
-        36.074,
-        32.649,
-        37.476
-      ],
-      "place": 5453,
-      "country": "TR",
-      "localTrips": 2042752.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "btm",
-      "name": "Batman Merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 41.1402,
-        "lat": 37.8925
-      },
-      "center": [
-        41.1402,
-        37.8925
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        40.963,
-        37.477,
-        41.845,
-        38.561
-      ],
-      "place": 5454,
-      "country": "TR",
-      "localTrips": 1623245.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "edi",
-      "name": "Edirne merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 26.5957,
-        "lat": 41.6637
-      },
-      "center": [
-        26.5957,
-        41.6637
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        26.278,
-        40.972,
-        28.171,
-        42.09
-      ],
-      "place": 5455,
-      "country": "TR",
-      "localTrips": 1512488.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "ino",
-      "name": "İnegöl",
-      "kind": "zone",
-      "origin": {
-        "lon": 29.5119,
-        "lat": 40.0814
-      },
-      "center": [
-        29.5119,
-        40.0814
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        29.218,
-        39.641,
-        30.688,
-        40.633
-      ],
-      "place": 5456,
-      "country": "TR",
-      "localTrips": 1536952.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "spx",
-      "name": "Silopi",
-      "kind": "zone",
-      "origin": {
-        "lon": 42.4702,
-        "lat": 37.2477
-      },
-      "center": [
-        42.4702,
-        37.2477
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        41.522,
-        37.088,
-        43.523,
-        37.788
-      ],
-      "place": 5457,
-      "country": "TR",
-      "localTrips": 1323542.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "afy",
-      "name": "Afyonkarahisar (Merkez İlçe)",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.5384,
-        "lat": 38.7615
-      },
-      "center": [
-        30.5384,
-        38.7615
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        29.635,
-        37.759,
-        31.756,
-        39.289
-      ],
-      "place": 5458,
-      "country": "TR",
-      "localTrips": 1768109.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "kuy",
-      "name": "Kütahya merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 29.9794,
-        "lat": 39.4203
-      },
-      "center": [
-        29.9794,
-        39.4203
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        28.584,
-        38.772,
-        30.489,
-        39.897
-      ],
-      "place": 5459,
-      "country": "TR",
-      "localTrips": 1339172.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "sly",
-      "name": "Süleymanpaşa",
-      "kind": "zone",
-      "origin": {
-        "lon": 27.5025,
-        "lat": 40.9787
-      },
-      "center": [
-        27.5025,
-        40.9787
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        26.012,
-        40.022,
-        27.733,
-        41.383
-      ],
-      "place": 5460,
-      "country": "TR",
-      "localTrips": 1166797.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "msm",
-      "name": "Muş merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 41.5014,
-        "lat": 38.7437
-      },
-      "center": [
-        41.5014,
-        38.7437
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        41.081,
-        37.951,
-        43.225,
-        39.391
-      ],
-      "place": 5462,
-      "country": "TR",
-      "localTrips": 1422368.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "cnk",
-      "name": "Çanakkale merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 26.414,
-        "lat": 40.1351
-      },
-      "center": [
-        26.414,
-        40.1351
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        25.641,
-        39.435,
-        27.573,
-        40.494
-      ],
-      "place": 5464,
-      "country": "TR",
-      "localTrips": 1140257.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "tom",
-      "name": "Tokat merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 36.5517,
-        "lat": 40.3412
-      },
-      "center": [
-        36.5517,
-        40.3412
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        35.415,
-        39.844,
-        37.715,
-        40.929
-      ],
-      "place": 5466,
-      "country": "TR",
-      "localTrips": 1423049.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "tsu",
-      "name": "Tarsus",
-      "kind": "zone",
-      "origin": {
-        "lon": 35.057,
-        "lat": 36.9745
-      },
-      "center": [
-        34.89515,
-        36.91648
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        34.51,
-        36.71,
-        35.175,
-        37.447
-      ],
-      "place": 5467,
-      "country": "TR",
-      "localTrips": 866125.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "duz",
-      "name": "Düzce merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.1582,
-        "lat": 40.8438
-      },
-      "center": [
-        31.1582,
-        40.8438
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        30.776,
-        40.603,
-        31.874,
-        41.131
-      ],
-      "place": 5468,
-      "country": "TR",
-      "localTrips": 1026958.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "usa",
-      "name": "Uşak merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 29.3977,
-        "lat": 38.6726
-      },
-      "center": [
-        29.3977,
-        38.6726
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        28.721,
-        38.147,
-        30.048,
-        38.967
-      ],
-      "place": 5470,
-      "country": "TR",
-      "localTrips": 911923.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "bfr",
-      "name": "Bafra",
-      "kind": "zone",
-      "origin": {
-        "lon": 35.9028,
-        "lat": 41.5644
-      },
-      "center": [
-        35.9028,
-        41.5644
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        34.199,
-        41.192,
-        36.175,
-        42.117
-      ],
-      "place": 5471,
-      "country": "TR",
-      "localTrips": 955370.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "plt",
-      "name": "Polatlı",
-      "kind": "zone",
-      "origin": {
-        "lon": 32.1459,
-        "lat": 39.5809
-      },
-      "center": [
-        32.1459,
-        39.5809
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        31.566,
-        38.835,
-        32.458,
-        39.976
-      ],
-      "place": 5475,
-      "country": "TR",
-      "localTrips": 307456.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "ate",
-      "name": "Altıeylül",
-      "kind": "zone",
-      "origin": {
-        "lon": 27.8802,
-        "lat": 39.6434
-      },
-      "center": [
-        27.8802,
-        39.6434
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        26.552,
-        39.053,
-        29.023,
-        40.687
-      ],
-      "place": 5476,
-      "country": "TR",
-      "localTrips": 3417897.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "kys",
-      "name": "Kayseri",
-      "kind": "zone",
-      "origin": {
-        "lon": 35.6122,
-        "lat": 38.7882
-      },
-      "center": [
-        35.48732,
-        38.7219
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        34.936,
-        38.484,
-        35.91,
-        39.085
-      ],
-      "place": 5478,
-      "country": "TR",
-      "localTrips": 3210188.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "ons",
-      "name": "Onikişubat",
-      "kind": "zone",
-      "origin": {
-        "lon": 36.8829,
-        "lat": 37.5831
-      },
-      "center": [
-        36.8829,
-        37.5831
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        36.178,
-        37.197,
-        37.775,
-        38.628
-      ],
-      "place": 5480,
-      "country": "TR",
-      "localTrips": 2847675.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "isr",
-      "name": "Isparta merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 30.5535,
-        "lat": 37.7598
-      },
-      "center": [
-        30.5535,
-        37.7598
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        29.302,
-        36.779,
-        32.031,
-        38.524
-      ],
-      "place": 5484,
-      "country": "TR",
-      "localTrips": 1713831.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "adm",
-      "name": "Adıyaman merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 38.2655,
-        "lat": 37.7598
-      },
-      "center": [
-        38.2655,
-        37.7598
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        37.555,
-        37.391,
-        39.287,
-        38.229
-      ],
-      "place": 5486,
-      "country": "TR",
-      "localTrips": 1389898.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "kse",
-      "name": "Kırşehir merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 34.1613,
-        "lat": 39.1529
-      },
-      "center": [
-        34.1613,
-        39.1529
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        33.107,
-        38.654,
-        34.729,
-        40.102
-      ],
-      "place": 5487,
-      "country": "TR",
-      "localTrips": 1038646.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "nix",
-      "name": "Niğde (merkez)",
-      "kind": "zone",
-      "origin": {
-        "lon": 34.6797,
-        "lat": 37.9722
-      },
-      "center": [
-        34.6797,
-        37.9722
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        33.658,
-        37.341,
-        35.26,
-        38.409
-      ],
-      "place": 5488,
-      "country": "TR",
-      "localTrips": 1231171.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "blm",
-      "name": "Bolu Merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 31.6008,
-        "lat": 40.736
-      },
-      "center": [
-        31.6008,
-        40.736
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        30.538,
-        39.831,
-        32.946,
-        41.117
-      ],
-      "place": 5489,
-      "country": "TR",
-      "localTrips": 1031280.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "ksa",
-      "name": "Kastamonu merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 33.7736,
-        "lat": 41.375
-      },
-      "center": [
-        33.7736,
-        41.375
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        32.722,
-        40.795,
-        34.506,
-        42.038
-      ],
-      "place": 5490,
-      "country": "TR",
-      "localTrips": 835204.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "syi",
-      "name": "Seydikemer",
-      "kind": "zone",
-      "origin": {
-        "lon": 29.2727,
-        "lat": 36.3326
-      },
-      "center": [
-        29.2727,
-        36.3326
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        29.077,
-        36.112,
-        30.275,
-        36.999
-      ],
-      "place": 5491,
-      "country": "TR",
-      "localTrips": 593580.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "dve",
-      "name": "Develi",
-      "kind": "zone",
-      "origin": {
-        "lon": 35.4886,
-        "lat": 38.3886
-      },
-      "center": [
-        35.4886,
-        38.3886
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        34.823,
-        37.673,
-        36.983,
-        39.341
-      ],
-      "place": 5492,
-      "country": "TR",
-      "localTrips": 503349.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "kmn",
-      "name": "Karaman merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 33.2223,
-        "lat": 37.186
-      },
-      "center": [
-        33.2223,
-        37.186
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        32.156,
-        36.417,
-        33.757,
-        37.584
-      ],
-      "place": 5493,
-      "country": "TR",
-      "localTrips": 651704.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "cnm",
-      "name": "Çankırı merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 33.6211,
-        "lat": 40.6013
-      },
-      "center": [
-        33.6211,
-        40.6013
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        32.856,
-        39.93,
-        34.19,
-        41.116
-      ],
-      "place": 5494,
-      "country": "TR",
-      "localTrips": 368779.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "gai",
-      "name": "Gaziantep",
-      "origin": {
-        "lon": 37.3955,
-        "lat": 37.045
-      },
-      "center": [
-        37.3955,
-        37.045
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        36.42,
-        36.685,
-        37.911,
-        37.976
-      ],
-      "place": 5495,
-      "country": "TR",
-      "localTrips": 6737268.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "anl",
-      "name": "Antalya",
-      "origin": {
-        "lon": 30.7126,
-        "lat": 36.9393
-      },
-      "center": [
-        30.70302,
-        36.88657
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        29.566,
-        36.191,
-        31.012,
-        37.619
-      ],
-      "place": 5496,
-      "country": "TR",
-      "localTrips": 4768019.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "sey",
-      "name": "Seyhan",
-      "kind": "zone",
-      "origin": {
-        "lon": 35.2877,
-        "lat": 37.0186
-      },
-      "center": [
-        35.2877,
-        37.0186
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        34.747,
-        36.681,
-        36.433,
-        38.423
-      ],
-      "place": 5497,
-      "country": "TR",
-      "localTrips": 5944937.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "sva",
-      "name": "Sivas merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 37.012,
-        "lat": 39.7506
-      },
-      "center": [
-        37.012,
-        39.7506
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        35.815,
-        39.035,
-        37.52,
-        40.238
-      ],
-      "place": 5498,
-      "country": "TR",
-      "localTrips": 1219596.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "yum",
-      "name": "Yumurtalık",
-      "kind": "zone",
-      "origin": {
-        "lon": 35.7891,
-        "lat": 36.7721
-      },
-      "center": [
-        35.7891,
-        36.7721
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        34.888,
-        36.52,
-        36.122,
-        37.295
-      ],
-      "place": 5499,
-      "country": "TR",
-      "localTrips": 463176.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "srz",
-      "name": "Siirt (merkez)",
-      "kind": "zone",
-      "origin": {
-        "lon": 41.9419,
-        "lat": 37.9368
-      },
-      "center": [
-        41.9419,
-        37.9368
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        41.334,
-        37.571,
-        42.908,
-        38.281
-      ],
-      "place": 5500,
-      "country": "TR",
-      "localTrips": 765906.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "tba",
-      "name": "Torbalı",
-      "kind": "zone",
-      "origin": {
-        "lon": 27.3558,
-        "lat": 38.1581
-      },
-      "center": [
-        27.3558,
-        38.1581
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        26.727,
-        37.797,
-        27.547,
-        38.359
-      ],
-      "place": 5501,
-      "country": "TR",
-      "localTrips": 898933.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "kik",
-      "name": "Kilis (merkez)",
-      "kind": "zone",
-      "origin": {
-        "lon": 37.1129,
-        "lat": 36.7193
-      },
-      "center": [
-        37.1129,
-        36.7193
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        36.691,
-        36.613,
-        37.592,
-        36.899
-      ],
-      "place": 5503,
-      "country": "TR",
-      "localTrips": 496940.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "osi",
-      "name": "Osmaniye (merkez)",
-      "kind": "zone",
-      "origin": {
-        "lon": 36.2417,
-        "lat": 37.0626
-      },
-      "center": [
-        36.2417,
-        37.0626
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        35.853,
-        36.911,
-        36.747,
-        37.768
-      ],
-      "place": 5504,
-      "country": "TR",
-      "localTrips": 1483981.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "pld",
-      "name": "Palandöken",
-      "kind": "zone",
-      "origin": {
-        "lon": 41.276,
-        "lat": 39.9043
-      },
-      "center": [
-        41.276,
-        39.9043
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        40.222,
-        39.134,
-        42.644,
-        40.856
-      ],
-      "place": 5506,
-      "country": "TR",
-      "localTrips": 1625133.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "kon",
-      "name": "Konya",
-      "origin": {
-        "lon": 32.4846,
-        "lat": 37.8714
-      },
-      "center": [
-        32.4846,
-        37.8714
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        31.214,
-        36.963,
-        33.997,
-        38.87
-      ],
-      "place": 5507,
-      "country": "TR",
-      "localTrips": 5011911.0,
-      "realm": "turkey"
-    },
-    {
       "id": "min",
       "name": "Minsk",
       "origin": {
@@ -108874,58 +107479,6 @@
       "realm": "iberia"
     },
     {
-      "id": "yae",
-      "name": "Yalova merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 29.2786,
-        "lat": 40.6552
-      },
-      "center": [
-        29.2786,
-        40.6552
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        28.755,
-        40.293,
-        29.583,
-        40.762
-      ],
-      "place": 7521,
-      "country": "TR",
-      "localTrips": 1114537.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "kce",
-      "name": "Kocaeli",
-      "kind": "zone",
-      "origin": {
-        "lon": 29.7495,
-        "lat": 40.7719
-      },
-      "center": [
-        29.94074,
-        40.76539
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        29.297,
-        40.505,
-        30.392,
-        41.236
-      ],
-      "place": 7522,
-      "country": "TR",
-      "localTrips": 3390519.0,
-      "realm": "turkey"
-    },
-    {
       "id": "mee",
       "name": "Medellín",
       "origin": {
@@ -110118,58 +108671,6 @@
       "realm": "central-america"
     },
     {
-      "id": "orh",
-      "name": "Ortahisar",
-      "kind": "zone",
-      "origin": {
-        "lon": 39.6891,
-        "lat": 40.9967
-      },
-      "center": [
-        39.6891,
-        40.9967
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        38.726,
-        39.423,
-        42.617,
-        41.543
-      ],
-      "place": 7574,
-      "country": "TR",
-      "localTrips": 4053703.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "bnz",
-      "name": "Bingöl merkez",
-      "kind": "zone",
-      "origin": {
-        "lon": 40.4924,
-        "lat": 38.886
-      },
-      "center": [
-        40.4924,
-        38.886
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        39.083,
-        37.776,
-        41.39,
-        39.493
-      ],
-      "place": 7576,
-      "country": "TR",
-      "localTrips": 1603433.0,
-      "realm": "turkey"
-    },
-    {
       "id": "jau",
       "name": "Jammu",
       "origin": {
@@ -110193,84 +108694,6 @@
       "country": "IN",
       "localTrips": 4602414.0,
       "realm": "in-north"
-    },
-    {
-      "id": "sve",
-      "name": "Nizip",
-      "kind": "zone",
-      "origin": {
-        "lon": 37.7977,
-        "lat": 37.0097
-      },
-      "center": [
-        37.7977,
-        37.0097
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        37.48,
-        36.65,
-        40.262,
-        37.581
-      ],
-      "place": 7579,
-      "country": "TR",
-      "localTrips": 2533441.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "slr",
-      "name": "Şanlıurfa",
-      "kind": "zone",
-      "origin": {
-        "lon": 38.8006,
-        "lat": 37.1684
-      },
-      "center": [
-        38.8006,
-        37.1684
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        38.011,
-        36.792,
-        39.879,
-        38.039
-      ],
-      "place": 7581,
-      "country": "TR",
-      "localTrips": 4134932.0,
-      "realm": "turkey"
-    },
-    {
-      "id": "dir",
-      "name": "Diyarbakir",
-      "kind": "zone",
-      "origin": {
-        "lon": 40.2362,
-        "lat": 37.9191
-      },
-      "center": [
-        40.2362,
-        37.9191
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        39.78,
-        37.494,
-        41.115,
-        38.317
-      ],
-      "place": 7582,
-      "country": "TR",
-      "localTrips": 3436488.0,
-      "realm": "turkey"
     },
     {
       "id": "thi",
@@ -122972,31 +121395,6 @@
       "country": "MX",
       "localTrips": 6082767.0,
       "realm": "mexico"
-    },
-    {
-      "id": "ist",
-      "name": "Istanbul",
-      "origin": {
-        "lon": 28.8675,
-        "lat": 41.0597
-      },
-      "center": [
-        28.97587,
-        41.00638
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        28.046,
-        40.733,
-        29.778,
-        41.602
-      ],
-      "place": 8714,
-      "country": "TR",
-      "localTrips": 47619295.0,
-      "realm": "turkey"
     },
     {
       "id": "ram",
@@ -173277,6 +171675,1871 @@
       "country": "TH",
       "localTrips": 1219047.0,
       "realm": "thailand"
+    },
+    {
+      "id": "ist",
+      "name": "Istanbul",
+      "origin": {
+        "lon": 28.8675,
+        "lat": 41.0597
+      },
+      "center": [
+        28.8675,
+        41.0597
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        28.046,
+        40.733,
+        29.778,
+        41.602
+      ],
+      "place": 11321,
+      "country": "TR",
+      "localTrips": 47058038.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "ank",
+      "name": "Ankara",
+      "origin": {
+        "lon": 32.8977,
+        "lat": 39.9383
+      },
+      "center": [
+        32.8977,
+        39.9383
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        31.925,
+        38.342,
+        33.595,
+        40.565
+      ],
+      "place": 11322,
+      "country": "TR",
+      "localTrips": 15218841.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "izm",
+      "name": "Izmir",
+      "origin": {
+        "lon": 27.1485,
+        "lat": 38.362
+      },
+      "center": [
+        27.1485,
+        38.362
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        26.207,
+        38.085,
+        27.857,
+        38.969
+      ],
+      "place": 11323,
+      "country": "TR",
+      "localTrips": 9665997.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "bur",
+      "name": "Bursa",
+      "origin": {
+        "lon": 29.0127,
+        "lat": 40.1978
+      },
+      "center": [
+        29.0127,
+        40.1978
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        28.492,
+        39.575,
+        29.479,
+        40.586
+      ],
+      "place": 11324,
+      "country": "TR",
+      "localTrips": 6661098.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "gai",
+      "name": "Gaziantep",
+      "origin": {
+        "lon": 37.3955,
+        "lat": 37.045
+      },
+      "center": [
+        37.3955,
+        37.045
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.42,
+        36.685,
+        37.911,
+        37.976
+      ],
+      "place": 11325,
+      "country": "TR",
+      "localTrips": 6530954.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "anl",
+      "name": "Antalya",
+      "origin": {
+        "lon": 30.7126,
+        "lat": 36.9393
+      },
+      "center": [
+        30.7126,
+        36.9393
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        29.566,
+        36.191,
+        31.012,
+        37.619
+      ],
+      "place": 11326,
+      "country": "TR",
+      "localTrips": 4616979.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "kon",
+      "name": "Konya",
+      "origin": {
+        "lon": 32.4846,
+        "lat": 37.8714
+      },
+      "center": [
+        32.4846,
+        37.8714
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        31.214,
+        36.963,
+        33.997,
+        38.87
+      ],
+      "place": 11327,
+      "country": "TR",
+      "localTrips": 4779420.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "ipe",
+      "name": "İpekyolu",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.3899,
+        "lat": 38.5039
+      },
+      "center": [
+        43.3899,
+        38.5039
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.639,
+        36.944,
+        44.839,
+        39.39
+      ],
+      "place": 11328,
+      "country": "TR",
+      "localTrips": 3241267.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "agm",
+      "name": "Ağrı merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.0517,
+        "lat": 39.7238
+      },
+      "center": [
+        43.0517,
+        39.7238
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.768,
+        38.826,
+        44.842,
+        41.619
+      ],
+      "place": 11329,
+      "country": "TR",
+      "localTrips": 2519383.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "ilk",
+      "name": "İlkadım",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.3392,
+        "lat": 41.2758
+      },
+      "center": [
+        36.3392,
+        41.2758
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        34.854,
+        40.803,
+        37.194,
+        41.464
+      ],
+      "place": 11330,
+      "country": "TR",
+      "localTrips": 2808331.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "orh",
+      "name": "Ortahisar",
+      "kind": "zone",
+      "origin": {
+        "lon": 39.6891,
+        "lat": 40.9967
+      },
+      "center": [
+        39.6891,
+        40.9967
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.726,
+        39.423,
+        42.617,
+        41.543
+      ],
+      "place": 11331,
+      "country": "TR",
+      "localTrips": 3776998.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "cok",
+      "name": "Çorum merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 34.9651,
+        "lat": 40.5475
+      },
+      "center": [
+        34.9651,
+        40.5475
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        33.935,
+        38.967,
+        36.536,
+        41.366
+      ],
+      "place": 11332,
+      "country": "TR",
+      "localTrips": 2650071.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "yun",
+      "name": "Yunusemre",
+      "kind": "zone",
+      "origin": {
+        "lon": 27.4164,
+        "lat": 38.6105
+      },
+      "center": [
+        27.4164,
+        38.6105
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        26.745,
+        38.435,
+        28.984,
+        39.426
+      ],
+      "place": 11333,
+      "country": "TR",
+      "localTrips": 2397349.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "akd",
+      "name": "Akdeniz",
+      "kind": "zone",
+      "origin": {
+        "lon": 34.6361,
+        "lat": 36.8249
+      },
+      "center": [
+        34.6361,
+        36.8249
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        32.514,
+        35.998,
+        34.878,
+        37.225
+      ],
+      "place": 11334,
+      "country": "TR",
+      "localTrips": 4395108.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "efe",
+      "name": "Efeler",
+      "kind": "zone",
+      "origin": {
+        "lon": 27.8477,
+        "lat": 37.8394
+      },
+      "center": [
+        27.8477,
+        37.8394
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        26.98,
+        37.315,
+        28.902,
+        38.148
+      ],
+      "place": 11335,
+      "country": "TR",
+      "localTrips": 2649216.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "adp",
+      "name": "Adapazarı",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.4307,
+        "lat": 40.7899
+      },
+      "center": [
+        30.4307,
+        40.7899
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        29.943,
+        40.276,
+        31.037,
+        41.198
+      ],
+      "place": 11336,
+      "country": "TR",
+      "localTrips": 2626214.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "pmu",
+      "name": "Pamukkale",
+      "kind": "zone",
+      "origin": {
+        "lon": 29.0917,
+        "lat": 37.7775
+      },
+      "center": [
+        29.0917,
+        37.7775
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        28.546,
+        36.828,
+        30.107,
+        38.493
+      ],
+      "place": 11337,
+      "country": "TR",
+      "localTrips": 2503720.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "slh",
+      "name": "Salihli",
+      "kind": "zone",
+      "origin": {
+        "lon": 28.1535,
+        "lat": 38.4862
+      },
+      "center": [
+        28.1535,
+        38.4862
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        27.441,
+        37.931,
+        29.142,
+        38.944
+      ],
+      "place": 11338,
+      "country": "TR",
+      "localTrips": 1881631.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "odu",
+      "name": "Odunpazarı",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.5623,
+        "lat": 39.7506
+      },
+      "center": [
+        30.5623,
+        39.7506
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        29.964,
+        39.046,
+        31.439,
+        40.206
+      ],
+      "place": 11339,
+      "country": "TR",
+      "localTrips": 2239510.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "isn",
+      "name": "İskenderun",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.17,
+        "lat": 36.5874
+      },
+      "center": [
+        36.17,
+        36.5874
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.757,
+        36.234,
+        36.694,
+        37.053
+      ],
+      "place": 11340,
+      "country": "TR",
+      "localTrips": 2132847.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "erg",
+      "name": "Ereğli",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.4269,
+        "lat": 41.2668
+      },
+      "center": [
+        31.4269,
+        41.2668
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        31.258,
+        40.779,
+        33.18,
+        41.868
+      ],
+      "place": 11341,
+      "country": "TR",
+      "localTrips": 2433020.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "atk",
+      "name": "Antakya",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.1542,
+        "lat": 36.2185
+      },
+      "center": [
+        36.1542,
+        36.2185
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.797,
+        35.787,
+        36.728,
+        36.472
+      ],
+      "place": 11342,
+      "country": "TR",
+      "localTrips": 2432873.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "bdm",
+      "name": "Bodrum",
+      "kind": "zone",
+      "origin": {
+        "lon": 27.4092,
+        "lat": 37.0362
+      },
+      "center": [
+        27.4092,
+        37.0362
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        27.202,
+        36.416,
+        29.335,
+        37.62
+      ],
+      "place": 11343,
+      "country": "TR",
+      "localTrips": 2283081.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "kpk",
+      "name": "Kapaklı",
+      "kind": "zone",
+      "origin": {
+        "lon": 27.9765,
+        "lat": 41.3299
+      },
+      "center": [
+        27.9765,
+        41.3299
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        27.546,
+        40.943,
+        28.42,
+        41.635
+      ],
+      "place": 11344,
+      "country": "TR",
+      "localTrips": 2442496.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "sey",
+      "name": "Seyhan",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.2877,
+        "lat": 37.0186
+      },
+      "center": [
+        35.2877,
+        37.0186
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        34.747,
+        36.712,
+        36.433,
+        38.423
+      ],
+      "place": 11345,
+      "country": "TR",
+      "localTrips": 5741599.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "ato",
+      "name": "Altınordu",
+      "kind": "zone",
+      "origin": {
+        "lon": 37.8967,
+        "lat": 40.9697
+      },
+      "center": [
+        37.8967,
+        40.9697
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.657,
+        39.902,
+        39.207,
+        41.166
+      ],
+      "place": 11346,
+      "country": "TR",
+      "localTrips": 2689465.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "aks",
+      "name": "Aksaray merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 34.0209,
+        "lat": 38.3709
+      },
+      "center": [
+        34.0209,
+        38.3709
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        33.147,
+        37.958,
+        35.19,
+        39.402
+      ],
+      "place": 11347,
+      "country": "TR",
+      "localTrips": 1660972.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "pld",
+      "name": "Palandöken",
+      "kind": "zone",
+      "origin": {
+        "lon": 41.276,
+        "lat": 39.9043
+      },
+      "center": [
+        41.276,
+        39.9043
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        40.222,
+        39.134,
+        42.644,
+        40.856
+      ],
+      "place": 11348,
+      "country": "TR",
+      "localTrips": 1472966.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "elz",
+      "name": "Elazığ merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 39.2182,
+        "lat": 38.6726
+      },
+      "center": [
+        39.2182,
+        38.6726
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.334,
+        38.222,
+        40.375,
+        39.39
+      ],
+      "place": 11349,
+      "country": "TR",
+      "localTrips": 1503112.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "aay",
+      "name": "Alanya",
+      "kind": "zone",
+      "origin": {
+        "lon": 32.1067,
+        "lat": 36.4819
+      },
+      "center": [
+        32.1067,
+        36.4819
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        30.794,
+        36.074,
+        32.649,
+        37.476
+      ],
+      "place": 11350,
+      "country": "TR",
+      "localTrips": 1926676.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "kzl",
+      "name": "Kızıltepe",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.5902,
+        "lat": 37.1948
+      },
+      "center": [
+        40.5902,
+        37.1948
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.861,
+        36.893,
+        41.92,
+        37.757
+      ],
+      "place": 11351,
+      "country": "TR",
+      "localTrips": 2052889.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "yes",
+      "name": "Yeşilyurt",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.3031,
+        "lat": 38.3354
+      },
+      "center": [
+        38.3031,
+        38.3354
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        37.237,
+        37.868,
+        39.19,
+        39.121
+      ],
+      "place": 11352,
+      "country": "TR",
+      "localTrips": 1830218.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "btm",
+      "name": "Batman Merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 41.1402,
+        "lat": 37.8925
+      },
+      "center": [
+        41.1402,
+        37.8925
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        40.963,
+        37.477,
+        41.845,
+        38.561
+      ],
+      "place": 11353,
+      "country": "TR",
+      "localTrips": 1550710.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "edi",
+      "name": "Edirne merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 26.5957,
+        "lat": 41.6637
+      },
+      "center": [
+        26.5957,
+        41.6637
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        26.278,
+        40.972,
+        28.171,
+        42.09
+      ],
+      "place": 11354,
+      "country": "TR",
+      "localTrips": 1385759.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "ino",
+      "name": "İnegöl",
+      "kind": "zone",
+      "origin": {
+        "lon": 29.5119,
+        "lat": 40.0814
+      },
+      "center": [
+        29.5119,
+        40.0814
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        29.218,
+        39.641,
+        30.688,
+        40.633
+      ],
+      "place": 11355,
+      "country": "TR",
+      "localTrips": 1446038.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "spx",
+      "name": "Silopi",
+      "kind": "zone",
+      "origin": {
+        "lon": 42.4702,
+        "lat": 37.2477
+      },
+      "center": [
+        42.4702,
+        37.2477
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.522,
+        37.088,
+        43.523,
+        37.788
+      ],
+      "place": 11356,
+      "country": "TR",
+      "localTrips": 1259926.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "sly",
+      "name": "Süleymanpaşa",
+      "kind": "zone",
+      "origin": {
+        "lon": 27.5025,
+        "lat": 40.9787
+      },
+      "center": [
+        27.5025,
+        40.9787
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        26.012,
+        40.022,
+        27.733,
+        41.383
+      ],
+      "place": 11357,
+      "country": "TR",
+      "localTrips": 1071830.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "sva",
+      "name": "Sivas merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 37.012,
+        "lat": 39.7506
+      },
+      "center": [
+        37.012,
+        39.7506
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.815,
+        39.035,
+        37.52,
+        40.238
+      ],
+      "place": 11358,
+      "country": "TR",
+      "localTrips": 1145516.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "msm",
+      "name": "Muş merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 41.5014,
+        "lat": 38.7437
+      },
+      "center": [
+        41.5014,
+        38.7437
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.081,
+        37.951,
+        43.225,
+        39.391
+      ],
+      "place": 11359,
+      "country": "TR",
+      "localTrips": 1336622.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "yum",
+      "name": "Yumurtalık",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.7891,
+        "lat": 36.7721
+      },
+      "center": [
+        35.7891,
+        36.7721
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        34.888,
+        36.52,
+        36.122,
+        37.295
+      ],
+      "place": 11360,
+      "country": "TR",
+      "localTrips": 445986.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "afy",
+      "name": "Afyonkarahisar (Merkez İlçe)",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.5384,
+        "lat": 38.7615
+      },
+      "center": [
+        30.5384,
+        38.7615
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        29.635,
+        37.759,
+        31.756,
+        39.289
+      ],
+      "place": 11361,
+      "country": "TR",
+      "localTrips": 1617167.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "kuy",
+      "name": "Kütahya merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 29.9794,
+        "lat": 39.4203
+      },
+      "center": [
+        29.9794,
+        39.4203
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        28.584,
+        38.772,
+        30.489,
+        39.897
+      ],
+      "place": 11362,
+      "country": "TR",
+      "localTrips": 1216305.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "cnk",
+      "name": "Çanakkale merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 26.414,
+        "lat": 40.1351
+      },
+      "center": [
+        26.414,
+        40.1351
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        25.641,
+        39.435,
+        27.573,
+        40.494
+      ],
+      "place": 11363,
+      "country": "TR",
+      "localTrips": 1025503.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "yae",
+      "name": "Yalova merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 29.2786,
+        "lat": 40.6552
+      },
+      "center": [
+        29.2786,
+        40.6552
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        28.755,
+        40.293,
+        29.583,
+        40.762
+      ],
+      "place": 11364,
+      "country": "TR",
+      "localTrips": 1118765.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "tom",
+      "name": "Tokat merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.5517,
+        "lat": 40.3412
+      },
+      "center": [
+        36.5517,
+        40.3412
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.415,
+        39.844,
+        37.715,
+        40.929
+      ],
+      "place": 11365,
+      "country": "TR",
+      "localTrips": 1303453.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "tsu",
+      "name": "Tarsus",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.057,
+        "lat": 36.9745
+      },
+      "center": [
+        35.057,
+        36.9745
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        34.51,
+        36.71,
+        35.175,
+        37.447
+      ],
+      "place": 11366,
+      "country": "TR",
+      "localTrips": 831803.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "usa",
+      "name": "Uşak merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 29.3977,
+        "lat": 38.6726
+      },
+      "center": [
+        29.3977,
+        38.6726
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        28.721,
+        38.147,
+        30.048,
+        38.967
+      ],
+      "place": 11367,
+      "country": "TR",
+      "localTrips": 851432.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "bfr",
+      "name": "Bafra",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.9028,
+        "lat": 41.5644
+      },
+      "center": [
+        35.9028,
+        41.5644
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        34.199,
+        41.192,
+        36.175,
+        42.117
+      ],
+      "place": 11368,
+      "country": "TR",
+      "localTrips": 853994.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "tba",
+      "name": "Torbalı",
+      "kind": "zone",
+      "origin": {
+        "lon": 27.3558,
+        "lat": 38.1581
+      },
+      "center": [
+        27.3558,
+        38.1581
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        26.727,
+        37.797,
+        27.547,
+        38.359
+      ],
+      "place": 11369,
+      "country": "TR",
+      "localTrips": 851364.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "kik",
+      "name": "Kilis (merkez)",
+      "kind": "zone",
+      "origin": {
+        "lon": 37.1129,
+        "lat": 36.7193
+      },
+      "center": [
+        37.1129,
+        36.7193
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.689,
+        36.614,
+        37.592,
+        36.899
+      ],
+      "place": 11370,
+      "country": "TR",
+      "localTrips": 475761.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "duz",
+      "name": "Düzce merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.1582,
+        "lat": 40.8438
+      },
+      "center": [
+        31.1582,
+        40.8438
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        30.776,
+        40.603,
+        31.874,
+        41.131
+      ],
+      "place": 11371,
+      "country": "TR",
+      "localTrips": 955428.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "srz",
+      "name": "Siirt (merkez)",
+      "kind": "zone",
+      "origin": {
+        "lon": 41.9419,
+        "lat": 37.9368
+      },
+      "center": [
+        41.9419,
+        37.9368
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.334,
+        37.571,
+        42.908,
+        38.281
+      ],
+      "place": 11372,
+      "country": "TR",
+      "localTrips": 719083.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "plt",
+      "name": "Polatlı",
+      "kind": "zone",
+      "origin": {
+        "lon": 32.1459,
+        "lat": 39.5809
+      },
+      "center": [
+        32.1459,
+        39.5809
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        31.566,
+        38.835,
+        32.458,
+        39.976
+      ],
+      "place": 11373,
+      "country": "TR",
+      "localTrips": 278714.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "ate",
+      "name": "Altıeylül",
+      "kind": "zone",
+      "origin": {
+        "lon": 27.8802,
+        "lat": 39.6434
+      },
+      "center": [
+        27.8802,
+        39.6434
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        26.552,
+        39.053,
+        29.023,
+        40.687
+      ],
+      "place": 11374,
+      "country": "TR",
+      "localTrips": 3163816.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "sve",
+      "name": "Nizip",
+      "kind": "zone",
+      "origin": {
+        "lon": 37.7977,
+        "lat": 37.0097
+      },
+      "center": [
+        37.7977,
+        37.0097
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        37.48,
+        36.65,
+        40.262,
+        37.581
+      ],
+      "place": 11375,
+      "country": "TR",
+      "localTrips": 2299147.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "kys",
+      "name": "Kayseri",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.6122,
+        "lat": 38.7882
+      },
+      "center": [
+        35.6122,
+        38.7882
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        34.936,
+        38.484,
+        35.91,
+        39.085
+      ],
+      "place": 11376,
+      "country": "TR",
+      "localTrips": 3143598.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "bnz",
+      "name": "Bingöl merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.4924,
+        "lat": 38.886
+      },
+      "center": [
+        40.4924,
+        38.886
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.083,
+        37.776,
+        41.39,
+        39.493
+      ],
+      "place": 11377,
+      "country": "TR",
+      "localTrips": 1440763.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "slr",
+      "name": "Şanlıurfa",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.8006,
+        "lat": 37.1684
+      },
+      "center": [
+        38.8006,
+        37.1684
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.011,
+        36.792,
+        39.879,
+        38.039
+      ],
+      "place": 11378,
+      "country": "TR",
+      "localTrips": 3931278.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "dir",
+      "name": "Diyarbakir",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.2362,
+        "lat": 37.9191
+      },
+      "center": [
+        40.2362,
+        37.9191
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.78,
+        37.494,
+        41.115,
+        38.317
+      ],
+      "place": 11379,
+      "country": "TR",
+      "localTrips": 3291097.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "osi",
+      "name": "Osmaniye (merkez)",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.2417,
+        "lat": 37.0626
+      },
+      "center": [
+        36.2417,
+        37.0626
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.853,
+        36.911,
+        36.747,
+        37.768
+      ],
+      "place": 11380,
+      "country": "TR",
+      "localTrips": 1438581.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "kce",
+      "name": "Kocaeli",
+      "kind": "zone",
+      "origin": {
+        "lon": 29.7495,
+        "lat": 40.7719
+      },
+      "center": [
+        29.7495,
+        40.7719
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        29.297,
+        40.505,
+        30.392,
+        41.236
+      ],
+      "place": 11381,
+      "country": "TR",
+      "localTrips": 3289669.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "ons",
+      "name": "Onikişubat",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.8829,
+        "lat": 37.5831
+      },
+      "center": [
+        36.8829,
+        37.5831
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.178,
+        37.197,
+        37.775,
+        38.628
+      ],
+      "place": 11382,
+      "country": "TR",
+      "localTrips": 2703262.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "isr",
+      "name": "Isparta merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 30.5535,
+        "lat": 37.7598
+      },
+      "center": [
+        30.5535,
+        37.7598
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        29.302,
+        36.779,
+        32.031,
+        38.524
+      ],
+      "place": 11383,
+      "country": "TR",
+      "localTrips": 1570802.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "adm",
+      "name": "Adıyaman merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.2655,
+        "lat": 37.7598
+      },
+      "center": [
+        38.2655,
+        37.7598
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        37.555,
+        37.391,
+        39.287,
+        38.229
+      ],
+      "place": 11384,
+      "country": "TR",
+      "localTrips": 1292949.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "kse",
+      "name": "Kırşehir merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 34.1613,
+        "lat": 39.1529
+      },
+      "center": [
+        34.1613,
+        39.1529
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        33.107,
+        38.654,
+        34.729,
+        40.102
+      ],
+      "place": 11385,
+      "country": "TR",
+      "localTrips": 971608.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "nix",
+      "name": "Niğde (merkez)",
+      "kind": "zone",
+      "origin": {
+        "lon": 34.6797,
+        "lat": 37.9722
+      },
+      "center": [
+        34.6797,
+        37.9722
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        33.658,
+        37.341,
+        35.26,
+        38.409
+      ],
+      "place": 11386,
+      "country": "TR",
+      "localTrips": 1143191.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "syi",
+      "name": "Seydikemer",
+      "kind": "zone",
+      "origin": {
+        "lon": 29.2727,
+        "lat": 36.3326
+      },
+      "center": [
+        29.2727,
+        36.3326
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        29.077,
+        36.112,
+        30.275,
+        36.999
+      ],
+      "place": 11387,
+      "country": "TR",
+      "localTrips": 536936.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "dve",
+      "name": "Develi",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.4886,
+        "lat": 38.3886
+      },
+      "center": [
+        35.4886,
+        38.3886
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        34.823,
+        37.673,
+        36.983,
+        39.341
+      ],
+      "place": 11388,
+      "country": "TR",
+      "localTrips": 430937.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "kmn",
+      "name": "Karaman merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 33.2223,
+        "lat": 37.186
+      },
+      "center": [
+        33.2223,
+        37.186
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        32.156,
+        36.417,
+        33.757,
+        37.584
+      ],
+      "place": 11389,
+      "country": "TR",
+      "localTrips": 608740.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "cnm",
+      "name": "Çankırı merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 33.6211,
+        "lat": 40.6013
+      },
+      "center": [
+        33.6211,
+        40.6013
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        32.856,
+        39.93,
+        34.19,
+        41.116
+      ],
+      "place": 11390,
+      "country": "TR",
+      "localTrips": 320386.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "blm",
+      "name": "Bolu Merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 31.6008,
+        "lat": 40.736
+      },
+      "center": [
+        31.6008,
+        40.736
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        30.538,
+        39.831,
+        32.946,
+        41.117
+      ],
+      "place": 11391,
+      "country": "TR",
+      "localTrips": 913241.0,
+      "realm": "turkey"
+    },
+    {
+      "id": "ksa",
+      "name": "Kastamonu merkez",
+      "kind": "zone",
+      "origin": {
+        "lon": 33.7736,
+        "lat": 41.375
+      },
+      "center": [
+        33.7736,
+        41.375
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        32.722,
+        40.795,
+        34.506,
+        42.038
+      ],
+      "place": 11392,
+      "country": "TR",
+      "localTrips": 703982.0,
+      "realm": "turkey"
     }
   ]
 }
