@@ -52,7 +52,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 - **Filed:** T-6923 (P3, stuck-browser check fails on master), T-6929 (P3, landing lock only for jobs using the
   landed files), T-6950. T-6928 closed declined (her: small shape moves fine).
 - **Open with her:** flagship-park pull (parks with 5+ sitelinks draw tourist trips: offered to plan it, an ack);
-  a-22 (ack T-6730); retry-limit change for review-fix relaunches (asked, unanswered).
+  retry-limit change for review-fix relaunches (asked, unanswered).
 - **Queue:** the rest held until their country's no-cut task.
 - **Trees mine:** t6846, t6732 kept; t7070 (builder running). Not mine: t5900, t6366, t6305, t6431, t6438.
 - **Uncommitted on purpose:** `pipeline/world_plan.json`, files runs write in `app/src/game/` (see item 1).

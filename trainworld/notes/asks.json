@@ -1,42 +1,18 @@
 [
   {
-    "id": "a-2026-12-17-7",
-    "title": "where is the World Sandbox day-73 save, or",
-    "text": "Ask Anita: where is the World Sandbox day-73 save, or should it be copied into artifacts/trainworld/perfbench/saves as worldsandbox.save? (from r-1bf4d3bc T-6801, report)",
-    "since": "2026-12-17",
-    "by": "b6801",
+    "id": "a-2026-12-18-47",
+    "title": "T-7067: track placement bar with Advanced open, narrower with one more line?",
+    "text": "With Advanced open (your screenshot), its four settings fit about 930 px on one line. Two per line makes the bar about 520 px but adds one line. Your note said narrower without more lines; that isn't possible here. Default: two per line.",
+    "since": "2026-12-18",
+    "by": "trainworld orchestrator 19",
     "role": "main"
   },
   {
-    "id": "a-2026-12-17-22",
-    "title": "ack: T-6730 per-border factors and tourist pull as added visitors",
-    "text": "A complicating factor added to demand (notes/T-6730-plan.md): one fitted factor per directed country pair replaces the income border rule, the open-area border and border floors; tourist pull becomes added visitors (fitted on air) in place of the resort factor. Her four questions on it are in the world orchestrator's message of 12-17.",
-    "since": "2026-12-17",
-    "by": "world data orch 23",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-17-23",
-    "title": "ack: trains may turn back against a one-way single at a crossover (T-6822)",
-    "text": "Today a single track you set one way is never run against, so where a double splits into two one-way singles, a crossover between them can't be used to turn back ('No room for a turnback crossover'). After T-6822, a line ending there turns back over that crossover, running the short stretch to the platform against the single's set way, the same as already happens on a double. A one-way single with no crossover onto the opposite track is still never run wrong way. No track rule's wording changes (R73 never limited this to doubles). Plan: trainworld/notes/T-6822-plan.md.",
-    "since": "2026-12-17",
-    "by": "trainworld orchestrator 11",
+    "id": "a-2026-12-18-48",
+    "title": "T-7067: OK to lose two things with the 1/2/3 track buttons?",
+    "text": "Dropping the 1/2/3 buttons and Add a track also drops: (1) changing a box selection's track count in one go (the red/blue + works one place at a time, the Delete tool's One track one stretch at a time); (2) doubling a built single line giving its stations a second platform (the + track runs past stations without one). Also the red/blue + now shows on single track too, so a single can get a second track from the selection bar. Default: drop both.",
+    "since": "2026-12-18",
+    "by": "trainworld orchestrator 19",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-17-40",
-    "title": "New single started at a double's loose end: one track or both?",
-    "text": "You start a brand-new single stroke right at the end of a double. Today the click picks the nearer track's arrow, and the single joins only that track and runs its way. The other option: the click picks no track, so the single always joins both tracks through the Y (the same as when you keep drawing from the double), and joining just one track at a loose end is no longer possible. I'd keep one track: it matches your 'a single track drawn off the double to only connect to 1', and keeping drawing from the double already gives the Y. Nothing waits on this; it stays as today unless you say both.",
-    "since": "2026-12-17",
-    "by": "trainworld orchestrator 11",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-17-41",
-    "title": "T-6730: North Korea gets rule A's lift (to China ~150,000 a day): close its borders?",
-    "text": "Ask Anita (t6845): rule A lifts every open border; North Korea to China comes to about 150,000 legs a day (GTMD 114 a day per million). Only a closed border escapes the lift (median x 0.01). Mark North Korea's borders closed, or keep the lift as 'if politics were different'? Recommended: close them.",
-    "since": "2026-12-17",
-    "by": "t6845",
-    "role": "world"
   }
 ]
