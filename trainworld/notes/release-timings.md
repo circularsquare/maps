@@ -3,6 +3,19 @@
 Read this before giving Anita a publish estimate (her 12-13: "deploying updates takes longer than your estimates").
 Estimate from these rows, not from each step's ideal time; add a row after every publish.
 
+## Beta 0.5.0.4 (12-19, orchestrator 8)
+
+**From her deploy yes (about 09:05) to live (about 09:40): about 35 min**, with the changelog and translations after the yes.
+
+| Step | Took | Note |
+|---|---|---|
+| Changelog onto the release branch (master's copy, next-release items hidden, publish) | 5 min | `changelog.py batch` won't hide an item she edited: hide those one by one with the tree's `changelog.py hide` |
+| Translations, 61 keys x 15 languages (Neon) | 10 min | |
+| freeze.py build | 1 min | 66 s with absolute paths; make the --out folder first (PowerShell's redirect fails on a missing folder) |
+| deploy.py pack and upload (4 cores) | 15 min | new data prefix 2026-12-19 |
+| Website push, Pages, --verify --page | 5 min | entry script check fails on its own parsing a third time; checked by hand with curl |
+| Merge back | 5 min | the branch's next.json rename conflicts with master's next.json: keep the branch's v0.5.0.4.json, restore master's trimmed next.json |
+
 ## Beta 0.5.0.3 (12-15, orchestrator 8)
 
 **From her yes (about 08:55) to live (about 09:30): about 35 min**, with translations after the yes and two failed builds.

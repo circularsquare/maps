@@ -704,11 +704,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6212 [P3] {L:map-look} Speed map colors each track by the trains on it
   - Context: Her 12-11: the color-by-speed map mode should look at which trains run on each individual track. With a local and an express on one track bundle, the express's track should look fast and the local's slow. For later.
   - Goal: In speed mode, each track of a bundle shows the speed of the trains that run on it
-- T-6477 [P2] {L:map-look} {goal:L4} A stopped train's whole length lies on its track (taking, 2026-12-19, agent t6477)
-  - Context: Landing 2 of notes/T-6201-design.md. A train stopped at its line's end sticks out past its path, and the map guesses that part in three ways. The simulation sends the track under the whole train, and the three guesses go. Also look at the guessed slide to a Terminal's other platform.
-  - Goal: A train stopped at any line end lies along its platform's track from front to back, and the map guesses no track for it
-  - Plan: notes/T-6477-plan-L2.md
-  - Other: notes/T-6201-design.md
 - T-6538 [P3] {L:map-look} Trains move smoothly on trips that run for days
   - Context: Found by T-6201's check on her Tallinn save: the map keeps a trip's elapsed seconds as a float32, so after about 3 days they move in steps of 1/32 s. Trains then sit up to 0.4 m along the track from where they should be, about 1.4 px at zoom 17. About 40 min, Astra.
   - Goal: Drawn and worked out positions agree within 0.05 m however long a trip has run
@@ -787,6 +782,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
+- T-7129 [P2] {L:memory} A game left running for years gets no slower
+  - Context: Her 12-19: a player says the game gets slower after about 5 in-game years. T-3472 found no leak, but over 45 real minutes, not years of game time. Opus read-only diagnosis first: what grows with game days (history, logs, stats, save size) and whether anything reads all of it per tick, frame or save.
+  - Goal: Know what grows with game time; anything that slows the game as years pass is bounded or read incrementally
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -835,9 +833,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7098 [P1] {L:releases} 0.5.0.4 text translated into every language
-  - Context: Release sweep for beta 0.5.0.4 on the release branch tw/rel0504 at the tested commit 3cf521f8d: translate every key node trainworld/checks/i18n.mjs --stale lists as missing or stale, in every language. No code. About 30 min, Neon.
-  - Goal: i18n.mjs --stale is clean on tw/rel0504.
+- T-7130 [P3] {L:releases} The live page check reads the entry script
+  - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
+  - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
@@ -912,7 +910,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7026 [P2] {L:track-rework} Terminal button says when a missing crossover stops it
   - Context: Her 12-18 on E30: 'can explainon the terminal button tooltip that it's not actually operating since the crossover is missing.' After T-7005, a Terminal with a missing scissors leg turns trains on one platform at 15/h. Its button's hover says so. Draft: 'A crossover is missing, so trains turn back on one platform'. About 30 min.
   - Goal: A player sees from the Terminal button's hover why their Terminal turns trains on one platform.
-- T-7112 [P1] {L:track-rework} Lines turn back on a crossover between split singles
+- T-7112 [P1] {L:track-rework} Lines turn back on a crossover between split singles (taking, 2026-12-19, agent t7112)
   - Context: Repeat (notes/repeats.md 'Turnback between two singles past a split'): on 0.5.0.4 at Berlin's Friesenstrasse a line ignores her manually placed crossover between the two singles, and with it deleted says 'No room for a turnback crossover'. T-6889 claimed this fixed on 12-17. Diagnosis first, on her save, of why T-6889's test missed her case.
   - Goal: On her Berlin save the line turns back on her crossover, and lays one itself when it's deleted
 - T-7114 [P3] {L:track-rework} A station too sharply curved where track splits is refused
