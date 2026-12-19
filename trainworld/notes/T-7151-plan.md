@@ -1,5 +1,7 @@
 # T-7151 plan: a trip shifts as far as its train's slack allows
 
+**Call made mid-build, 12-19 16:33 (orchestrator, to t7151):** Review: trainworld/notes/T-7151-review.md (on master, VERDICT PLAN CHANGE). Mid-build call on finding 1: the boarding account runs moved trains at their moved time (draw), so riders, crowding and fares follow the train to its new hour; the moved time is the one truth (boarding.rs around line 1744 and every reader the review names). Figures change only on lines with moved trains; say in your report which tests' numbers moved and why. Finding 2: fold it (drop run_deps_with's floor at ready in favour of hand_over's end-of-trip pass) only if it deletes code and the full suite stays green; otherwise leave it and say so. Keep both strings as they are. Fix the smaller points the review lists if they are real faults. Then run agent_cargo.py test --full (with --demand if boarding moved), wasm, npm run check, gates.mjs --change feature, and report. Ask before changing any other test's expected result, loosening a check or changing a rule.
+
 Written against master 3ac4c0460. Paths are under `trainworld/sim/src/track/` unless they start with `app/`, `docs/` or
 `wiki/`. Nothing here was run. Her ask, 12-19 (notes/T-7151.md): a shift limited by the real slack, "hours" for a line
 with one train a day, and the refusal saying the train hasn't arrived yet.
