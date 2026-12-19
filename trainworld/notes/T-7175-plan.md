@@ -1,5 +1,10 @@
 # T-7175 plan: the platform picture's + lays a track only along the station box
 
+**Orchestrator 12 call, 12-19 (her yes on R107, ask a-2026-12-19-46):** "1m should be like whatever happens if u remove the
+track past the station. if that's 1m, okay. if it's something else, use that value." So the new track ends exactly where
+deleting the track past a platform end leaves the stub (find that delete path and read its value; use the same constant,
+one source, not a second 1 m). R107's wording then says that distance, or "where deleting the track beyond would leave it".
+
 Read-only planner, 12-19, against master bceb24064. Nothing was run. Paths are under `trainworld/` unless they say
 otherwise. Rewritten for her scope change the same day, which replaces the first ask (whole pieces under the platform):
 
