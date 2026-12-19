@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-19 07:59 (orchestrator, answering t7104's question 2):** Understood. End this run now with a short report (what you have, Fate: left: sweep sheet still to capture); I'll resume you at once, and the runner hosts a fresh game on resume. Question: "Worker rules explicitly forbid play.mjs start or own Vite, as processes started in a tool call die with it. The game vanished within one minute of a successful read so not idle. Please restart externally or resume me with a new hosted game if unavailable."
 
+**Call made mid-build, 12-19 07:59 (orchestrator, to t7104):** Resumed with a fresh hosted game. Capture the sweep sheet the visual review asked for (artifacts/trainworld/claude-reviews/t7104-visual.md): a spot where master visibly widens the line at an island, both sides and the stretch framed outside the station box, trains running, master beside after every 0.2 from 14 to 18. Save it to your scratch folder and report with Fate.
+
 Written 12-19 against master 8e2fa25fd (T-6592 L2 landed: `WIDTH_CHANGES` in strokeWidth.ts and its loop in
 strokeWidth.test.ts; T-7087 2f91a602e and T-7025 3cf521f8d in the same shaders). Read only; nothing run. Paths under
 `trainworld/app/src/map/` unless they say otherwise.
