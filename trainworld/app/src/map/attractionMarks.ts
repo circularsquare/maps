@@ -9,7 +9,7 @@
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { activeCity, cityById, getWorldFrame, widenBox, worldFrameEpoch, zoneBox, type CityId } from "../game/cities";
-import { attractionName, EMPTY_ATTRACTIONS, loadAttractions, visitsOn, type Attractions } from "../game/attractions";
+import { ATTRACTION_KINDS, attractionName, EMPTY_ATTRACTIONS, loadAttractions, visitsOn, type Attractions } from "../game/attractions";
 import { cellModes, cityCells, demandView, type DemandView } from "../game/demand";
 import { count } from "../game/format";
 import { t, tNumber } from "../i18n";
@@ -21,10 +21,10 @@ import { modeBar } from "./modeBar";
 import { cityOverview } from "./intercityView";
 import { hiddenOnGlobe } from "./live";
 import type { Overlay } from "./overlay";
+import { ATTRACTION_GLYPHS } from "./glyphs";
 import { PlaceThrottle } from "./moving";
 
-/** A classical front: a pediment on three columns. */
-const MARK_PATH = "M8 1 15 5H1ZM2.5 6h2.2v6H2.5ZM6.9 6h2.2v6H6.9ZM11.3 6h2.2v6h-2.2ZM1 13h14v2H1Z";
+const GLYPHS = ATTRACTION_KINDS.map((k) => ATTRACTION_GLYPHS[k]);
 const SIZE = 12;
 const HOVER_PX = 8;
 /** As the sim's `ATTRACTION_REACH_M` (sim/src/demand/trip.rs). */
@@ -110,7 +110,7 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
   /** each zone's attractions' legs by mode on a day, and the result they were read from */
   const modesOf = new Map<string, { at: DemandView; modes: Map<number, Modes> }>();
   const asked = new Set<string>();
-  const marks: { el: HTMLDivElement; mx: number; my: number; t: string; gone: boolean; lng: number; lat: number }[] = [];
+  const marks: { el: HTMLDivElement; path: SVGPathElement; kind: number; mx: number; my: number; t: string; gone: boolean; lng: number; lat: number }[] = [];
   let shown: number[] = [];
 
   /** The nearest cell within reach of each attraction in the zone's box, by a grid of cells. */
@@ -205,9 +205,15 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
         if (!m) {
           const el = document.createElement("div");
           el.className = "attraction-mark";
-          el.innerHTML = `<svg viewBox="0 0 16 16"><path d="${MARK_PATH}" /></svg>`;
+          el.innerHTML = '<svg viewBox="0 0 16 16"><path /></svg>';
+          const path = el.querySelector("path")!;
           plane.appendChild(el);
-          m = marks[k] = { el, mx: 0, my: 0, t: "", gone: false, lng: 0, lat: 0 };
+          m = marks[k] = { el, path, kind: -1, mx: 0, my: 0, t: "", gone: false, lng: 0, lat: 0 };
+        }
+        const kind = all.kind[i];
+        if (m.kind !== kind) {
+          m.kind = kind;
+          m.path.setAttribute("d", GLYPHS[kind]);
         }
         m.mx = mx[i];
         m.my = my[i];
@@ -225,7 +231,7 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     for (let i = k; i < drawn; i++) marks[i].el.style.display = "none";
     drawn = k;
   };
-  if (location.search.includes("debug=1")) (window as any).twAttractionMarks = () => marks.slice(0, drawn).map((m) => ({ el: m.el, lng: m.lng, lat: m.lat }));
+  if (location.search.includes("debug=1")) (window as any).twAttractionMarks = () => marks.slice(0, drawn).map((m) => ({ el: m.el, lng: m.lng, lat: m.lat, kind: ATTRACTION_KINDS[m.kind] }));
   overlay.afterMapFrame.push(place);
   map.on("moveend", ensure);
 

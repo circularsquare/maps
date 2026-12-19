@@ -8,6 +8,17 @@ import { AVERAGE_DAY, AWAY_DAY, BACK_DAY, OUT_DAY, type DemandDay } from "./days
 import { PURPOSE_DAYS } from "./purposeTable";
 import { patientFetch } from "../workers/patientFetch";
 
+/** Attraction icon kinds, in `ICONS` order (`pipeline/attractions_json.py`). */
+export const ATTRACTION_KINDS = [
+  "mosque", "church", "synagogue", "temple", "casino", "amusement", "theatre",
+  "tower", "castle", "ruins", "museum", "monument", "nature", "other",
+] as const;
+
+export type AttractionKind = (typeof ATTRACTION_KINDS)[number];
+
+const KIND_INDEX = new Map<string, number>(ATTRACTION_KINDS.map((k, i) => [k, i]));
+const OTHER_KIND = KIND_INDEX.get("other")!;
+
 /** Numeric columns of every attraction in the world, rows with a figure first, each part largest first: what the demand workers need. */
 export interface AttractionPoints {
   n: number;
@@ -17,8 +28,9 @@ export interface AttractionPoints {
   visitors: Float64Array;
 }
 
-/** The page's full table: numeric columns plus UTF-8 names packed into one byte buffer, decoded on hover. */
+/** The page's full table: numeric columns plus icon kinds and UTF-8 names packed into one byte buffer, decoded on hover. */
 export interface Attractions extends AttractionPoints {
+  kind: Uint8Array;
   nameAt: Uint32Array;
   nameBytes: Uint8Array;
 }
@@ -28,11 +40,12 @@ export const EMPTY_ATTRACTIONS: Attractions = {
   lng: new Float64Array(0),
   lat: new Float64Array(0),
   visitors: new Float64Array(0),
+  kind: new Uint8Array(0),
   nameAt: new Uint32Array(1),
   nameBytes: new Uint8Array(0),
 };
 
-type Row = [number, string, number, number, number, number];
+type Row = [number, string, number, number, number, number, string];
 
 const ATTRACTIONS_URL = new URL("./attractions.json", import.meta.url).href;
 const dec = new TextDecoder();
@@ -44,12 +57,14 @@ export const attractionName = (a: Attractions, i: number): string =>
 function packAttractions(rows: Row[]): Attractions {
   const n = rows.length;
   const lng = new Float64Array(n), lat = new Float64Array(n), visitors = new Float64Array(n);
+  const kind = new Uint8Array(n);
   const nameAt = new Uint32Array(n + 1);
   const enc = new TextEncoder();
   let cap = Math.max(256, n * 32), buf = new Uint8Array(cap), off = 0;
   for (let i = 0; i < n; i++) {
-    const [, name, x, y, v] = rows[i];
+    const [, name, x, y, v, , icon] = rows[i];
     lng[i] = x; lat[i] = y; visitors[i] = v;
+    kind[i] = KIND_INDEX.get(icon) ?? OTHER_KIND;
     nameAt[i] = off;
     const need = off + name.length * 3;
     if (need > cap) {
@@ -61,7 +76,7 @@ function packAttractions(rows: Row[]): Attractions {
     off += enc.encodeInto(name, buf.subarray(off)).written;
   }
   nameAt[n] = off;
-  return { n, lng, lat, visitors, nameAt, nameBytes: buf.slice(0, off) };
+  return { n, lng, lat, visitors, kind, nameAt, nameBytes: buf.slice(0, off) };
 }
 
 let data: Promise<Attractions> | null = null;

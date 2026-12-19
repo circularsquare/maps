@@ -246,8 +246,9 @@ hover and clicks. They do not enlarge the station's click target.
   explorer counts them the same way. Trips, rides and totals do not move. Across the zone line
   the visitor share is a flat half of each airport leg (`AIRPORT_RESIDENTS` in `everyday.rs`, read through `airport_visitors()`);
   a selection's airport legs across the zone line keep the terminal as destination.
-- **Attractions** [T-263, T-7063, `map/attractionMarks.ts`]: a small classical front (12 px, map ink with
-  a land-coloured halo) on each attraction of the world file, with or without bubbles, while
+- **Attractions** [T-263, T-7063, T-7064, `map/attractionMarks.ts`]: a small picture of its kind —
+  church, mosque, museum, castle, park and so on — (12 px, map ink with a land-coloured halo) on
+  each attraction of the world file, with or without bubbles, while
   Settings > Show's "Attractions and airports" is on (default on). From zoom 12, or 10 with the
   purpose filter on Attractions (each mark follows its attraction every frame while the camera
   moves, T-1657); about the 15 biggest within a screen around each show, more as the map zooms in,
