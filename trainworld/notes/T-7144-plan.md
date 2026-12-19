@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-19 11:14 (orchestrator, to t7144):** Thanks. For the visual review before landing: take screenshots of the settings panel on your Vite (scrolled to show Localization, the Demand bubbles section with the two station sliders, Show with Faces, Game with legacy time speed, and the track level buttons with one level hidden so Show all appears, plus one hover tag), save them to artifacts/trainworld/review/t7144-*.png, judge the gaps above and below what moved, and report the paths. No other changes unless a screenshot shows a fault.
 
+**Call made mid-build, 12-19 11:19 (orchestrator, to t7144):** Visual review PASS (artifacts/trainworld/review/t7144-visual-review.md). Text review (t7144-text-review.md) asked for two wording fixes; use these: level 0 hover 'Hide ground-level track' / 'Show ground-level track' (matches 'Track at ground level'); with Any level, 'Hide track at +5 and up' / 'Show track at +5 and up' and the same for 'and down'. Change only those strings (en.json and context), rerun typecheck and i18n.mjs, and report the final strings old -> new.
+
 Her words: notes/T-7144.md (12-19). Written against master 034b0ae41. Paths are under `trainworld/app/src/` unless they
 start with `trainworld/`. Nothing here was run. Kind: UI, text, CSS. Builder: Astra.
 
