@@ -785,7 +785,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7129 [P3] {L:memory} The money history stays cheap however long a game runs
+- T-7129 [P1] {L:memory} The money history stays cheap however long a game runs
   - Context: Her 12-19 player report (5 game years, laggy). Diagnosis (notes/T-7129-diagnosis.md): only the per-region money ledgers grow with game time; every game hour and edit copies and diffs them whole, and once folding starts each game day re-sends a 3.2 MB patch. About 11% of the clock worker on Asia-sized saves; not that player's lag (a big network on a weak laptop). Needs a plan.
   - Goal: Hourly and edit posts send only the ledger days that changed; no whole-history patch per game day; the year-1 peak is gone
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
