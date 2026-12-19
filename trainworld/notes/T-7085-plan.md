@@ -1,5 +1,7 @@
 # T-7085 plan: landings take minutes, not half an hour
 
+**Call made mid-build, 12-18 23:54 (orchestrator, to t7085):** Landing refused by the close check (artifacts/trainworld/review/close-check-T-7085-2026-12-18.md): the plan's verification runs were not done. Run them now as the plan says: the 8-save and 40-save held-saves checks back to back on the same WASM with scratch copies of the held folder (--root), the --no-opt agent WASM build beside master's build in the same run, and one play.mjs load check on the --no-opt build; report the minutes of each beside master's. If a command is refused, say which and why you need it, and stop; don't work around it. No code changes unless a run shows a fault; a failing test or a changed expected result goes back to me first.
+
 Written 12-18 against master 9943e350e by planner p7085. Read-only: timings come from the finish logs in
 artifacts/trainworld (574 logs since 12-12), the close-check files of 12-18, and held-saves/reference.json.
 
