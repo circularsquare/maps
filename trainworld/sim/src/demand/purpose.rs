@@ -231,13 +231,13 @@ pub const MEDICAL_ROW: Purpose = Purpose {
     ..OUTING
 };
 /// T-263: each attraction's visits (`beside_with`), at social's timing, any day (notes/T-263.md);
-/// the chance halves every 10 km. An away day has visitors in town.
+/// the chance halves every 5 km. An away day has visitors in town.
 pub const ATTRACTIONS_ROW: Purpose = Purpose {
     key: "attractions",
     out: SOCIAL_ROW.out,
     ret: SOCIAL_ROW.ret,
     rate: 1.0,
-    decay_m: 14427.0,
+    decay_m: 7213.0,
     draw: Draw::Spread,
     few: true,
     day_rate: SOCIAL_ROW.day_rate,

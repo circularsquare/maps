@@ -325,8 +325,8 @@ within 2 km (`ATTRACTION_REACH_M`, trip.rs; a mountain's point is its summit, a 
 built-up cells; T-2666), so an attraction off every cell (in water, outside the zones) draws nobody. Visits a
 weekday are the year's over 365 days, set so the weekend's factors (social's, below) bring a week
 back to them; each visit is an outward and a return leg. The other end is half residents and half
-leisure jobs (where visitors eat and stay), each normalised, drawn with a 14.4 km exponential decay
-(the chance halves every 10 km) and normalised per attraction, as airports are, so each keeps its
+leisure jobs (where visitors eat and stay), each normalised, drawn with a 7.2 km exponential decay
+(the chance halves every 5 km) and normalised per attraction, as airports are, so each keeps its
 visits before the 500 m exclusion and the 40-80 km taper; two destination samples a home cell. No
 clearance as round a terminal: with dozens of attractions in a centre it would take the centre's
 hotels out. Visits come on top of social outings, not out of them (0.1-0.5% of a city's trips).

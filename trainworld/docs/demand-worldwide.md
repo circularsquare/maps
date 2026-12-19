@@ -1056,7 +1056,7 @@ notes/T-420.md has the tables.
   times 2.5 (Namuwiki), observation towers excepted (T-1935; Anita: per-country attraction factors
   are fine). Kept
   from 100,000; visits a day drawn half from homes and half from leisure jobs with the chance halving
-  every 10 km. An attraction's staff draw no social outings: within 1 km of it, a cell's leisure jobs
+  every 5 km. An attraction's staff draw no social outings: within 1 km of it, a cell's leisure jobs
   above 2,000, up to one per 1,000 visitors a year, leave social's weight (T-1932; a theme park's own
   jobs otherwise drew a city's social outings as if they were restaurants). A lake, hill or island that Wikidata also tags a tourist attraction counts (West Lake;
   in practice China's AAAAA class), and so does a park that is also a museum, zoo, cave or other counted kind

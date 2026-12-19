@@ -10,7 +10,7 @@ People have places to be. Every trip in the game starts as a person who wants to
 
 **School, university, the doctor, the airport.** Each has its own reach. School is close, at 1.0 km to halve. University is farther at 2.4 km, and airports farther still at 14 km. Big airports reach farther again. Past 10 million passengers a year (not counting people changing planes), the reach grows with the passengers, up to 3 times as far, and people come from up to 150 km away. Seoul goes to Incheon.
 
-**Attractions.** Museums, zoos, theme parks, temples and castles draw visitors from across the city. The chance halves every 10 km. There aren't many of these trips, but they are long and all go to one spot, so a station at the door helps.
+**Attractions.** Museums, zoos, theme parks, temples and castles draw visitors from across the city. The chance halves every 5 km. There aren't many of these trips, but they are long and all go to one spot, so a station at the door helps.
 
 **Between cities.** Longer trips go by train, car or plane, and neighbouring cities swap some commuters too.
 

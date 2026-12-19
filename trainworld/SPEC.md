@@ -114,7 +114,7 @@ outings drawn instead to dense centres, attraction times its density at a 6 km s
 **university** (IPEDS), **airport** ground trips (FAA boardings less connecting passengers),
 **medical** visits (OSM facilities) and visits to **attractions** (museums, zoos, theme parks,
 temples, castles and the like from one Wikidata world file, sized by their visitors a year, drawn
-from homes and leisure jobs at a 10 km half-distance, T-263). Private schools are not modelled yet. **Homes leave out
+from homes and leisure jobs at a 5 km half-distance, T-263). Private schools are not modelled yet. **Homes leave out
 institutions** (prisons, nursing homes and the like, T-234). **No trip under 500 m straight
 line** is counted inside a pack, commute or outing [T-5980].
 

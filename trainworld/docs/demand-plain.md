@@ -44,7 +44,7 @@ station buildings and T-2278's parking by income). The full rules are in demand.
   Korea's times 2.5, since few people there read Wikipedia. A theme park's own staff don't also
   draw everyday visits as if they were restaurants. Each has
   that many visits a day, half from homes and half from where visitors eat and stay, from across
-  the city: the chance halves only every 10 km. New York gets about 280,000 visits a day, London
+  the city: the chance halves every 5 km. New York gets about 280,000 visits a day, London
   410,000, Tokyo 380,000. Small next to the city's
   trips, but long trips to single spots, so a station at the Met gets riders it would not have.
 - **Between cities.** A world market of longer trips by rail, car and air, plus commuters between
