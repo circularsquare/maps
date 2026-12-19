@@ -85,11 +85,8 @@ main() {
         for t in base head; do
           [ -d /w/$t ] || continue
           d=/w/$t/artifacts/trainworld/perfbench/dist/$t
-          REQLOG=$OUT/req-edit-$s-$t.txt node trainworld/checks/static-serve.mjs $d 6158 & srv=$!
-          sleep 2
           cmp=""; [ $t = head ] && [ -d /w/base ] && cmp="--compare base"
-          TW_CORE_MASK=$(( (1 << N) - 1 )) node trainworld/tools/edit_bench.mjs --url http://127.0.0.1:6158/ --save $s --build $t --label $t --cores $N $cmp 2>&1 | tee $OUT/edit-$s-$t.txt || echo "!! edit $s $t failed"
-          kill $srv || true
+          REQLOG=$OUT/req-edit-$s-$t.txt TW_CORE_MASK=$(( (1 << N) - 1 )) node trainworld/tools/edit_bench.mjs --dist $d --save $s --build $t --label $t --cores $N $cmp 2>&1 | tee $OUT/edit-$s-$t.txt || echo "!! edit $s $t failed"
         done ;;
       fuzz:*)
         # single-core work (T-4166): random edits on a save until the deadline, one process, seeds after a hang or crash

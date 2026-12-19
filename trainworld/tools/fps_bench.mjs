@@ -11,16 +11,11 @@
 // and track draw (or full playable demand solve with --wait-playable), then runs a deterministic
 // multi-zoom pan & zoom sweep while recording requestAnimationFrame deltas and MapLibre renders.
 
-import { createServer } from 'node:http';
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
-import { pipeline } from 'node:stream';
-import { basename, extname, join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import { GAME_NAVIGATION, collectErrors, GL, launchChrome } from '../checks/lib.mjs';
+import { TREE, MAPS, serveBenchDist, createSourceMapper } from './bench_gate.mjs';
 
-const HERE = fileURLToPath(new URL('.', import.meta.url));
-const TREE = resolve(HERE, '../..');
-const MAPS = TREE.replace(/[\\/]\.tw-trees[\\/][^\\/]+$/, '');
 const DATA_DIR = join(MAPS, 'trainworld', 'data');
 const PERFBENCH_SAVES = join(MAPS, 'artifacts', 'trainworld', 'perfbench', 'saves');
 
@@ -28,22 +23,6 @@ const NAMED_SAVES = {
   nyc: join(TREE, 'trainworld', 'T-007-real-nyc.save'),
   tokyo: join(PERFBENCH_SAVES, 't3939-standin-13zones.save'),
   belgrade: join(PERFBENCH_SAVES, 'belgrade-df9whrkk-r1.save'),
-};
-
-const TYPES = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.mjs': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.geojson': 'application/geo+json',
-  '.wasm': 'application/wasm',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.pbf': 'application/x-protobuf',
-  '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
-  '.webmanifest': 'application/manifest+json',
 };
 
 const r1 = (x) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(x * 10) / 10 : null);
@@ -119,51 +98,6 @@ function resolveSave(spec) {
   const inSaves = join(PERFBENCH_SAVES, spec.endsWith('.save') ? spec : `${spec}.save`);
   if (existsSync(inSaves) && statSync(inSaves).isFile()) return inSaves;
   throw new Error(`save not found: ${spec}`);
-}
-
-function safePath(root, rel) {
-  const absRoot = resolve(root);
-  const target = resolve(absRoot, rel.replace(/^\/+/, ''));
-  if (target !== absRoot && !target.startsWith(absRoot + sep)) return null;
-  if (!existsSync(target) || statSync(target).isDirectory()) return null;
-  return target;
-}
-
-/** Static server for <distDir> with fallback to trainworld/data/ for packs, terrain, and water. */
-function serveDist(distDir) {
-  const server = createServer((req, res) => {
-    let p = decodeURIComponent((req.url ?? '/').split('?')[0]);
-    if (p.endsWith('/')) p += 'index.html';
-    const f = safePath(distDir, p) ?? safePath(DATA_DIR, p);
-    if (!f) {
-      res.statusCode = 404;
-      return res.end();
-    }
-    const size = statSync(f).size;
-    res.setHeader('Accept-Ranges', 'bytes');
-    res.setHeader('Cache-Control', p.startsWith('/assets/') ? 'public, max-age=14400' : 'no-store');
-    res.setHeader('Content-Type', TYPES[extname(f)] ?? 'application/octet-stream');
-    const m = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
-    let a = 0;
-    let b = size - 1;
-    if (m) {
-      a = Number(m[1]);
-      b = m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
-      res.statusCode = 206;
-      res.setHeader('Content-Range', `bytes ${a}-${b}/${size}`);
-    }
-    res.setHeader('Content-Length', b - a + 1);
-    if (req.method === 'HEAD') return res.end();
-    pipeline(createReadStream(f, { start: a, end: b }), res, () => {});
-  });
-  return new Promise((done) =>
-    server.listen(0, '127.0.0.1', () =>
-      done({
-        url: `http://127.0.0.1:${server.address().port}/`,
-        close: () => server.close(),
-      })
-    )
-  );
 }
 
 function summarizeDeltas(deltas, renders) {
@@ -319,6 +253,34 @@ async function runSweepInPage(page, tool) {
       const onRender = () => { renders++; };
       map.on('render', onRender);
 
+      const loaf = [];
+      const pushLoaf = (entries) => {
+        for (const e of entries) {
+          if (e.duration <= 50) continue;
+          loaf.push({
+            duration: Math.round(e.duration * 10) / 10,
+            blockingDuration: Math.round((e.blockingDuration ?? 0) * 10) / 10,
+            startTime: Math.round(e.startTime * 10) / 10,
+            scripts: (e.scripts ?? []).map((s) => ({
+              sourceURL: s.sourceURL ?? '',
+              sourceFunctionName: s.sourceFunctionName ?? '',
+              sourceCharPosition: typeof s.sourceCharPosition === 'number' ? s.sourceCharPosition : -1,
+              invoker: s.invoker ?? '',
+              duration: Math.round((s.duration ?? 0) * 10) / 10,
+            })),
+          });
+        }
+      };
+      let loafObs = null;
+      if (typeof PerformanceObserver !== 'undefined') {
+        try {
+          loafObs = new PerformanceObserver((list) => pushLoaf(list.getEntries()));
+          loafObs.observe({ type: 'long-animation-frame', buffered: false });
+        } catch {
+          loafObs = null;
+        }
+      }
+
       const deltas = await new Promise((done, reject) => {
         const times = [];
         let t0 = null;
@@ -341,7 +303,11 @@ async function runSweepInPage(page, tool) {
       });
 
       map.off('render', onRender);
-      phaseResults.push({ name: phase.name, deltas, renders, overlayDrawMs: drawMs.avg() });
+      if (loafObs) {
+        pushLoaf(loafObs.takeRecords());
+        loafObs.disconnect();
+      }
+      phaseResults.push({ name: phase.name, deltas, renders, overlayDrawMs: drawMs.avg(), loaf });
     }
 
     return {
@@ -364,7 +330,7 @@ async function main() {
     process.env.TW_CORES = process.env.TW_CORE_HOLD;
   }
 
-  const srv = await serveDist(cfg.distDir);
+  const srv = await serveBenchDist(cfg.distDir, { fallbackDir: DATA_DIR });
   let chrome = null;
   const errors = [];
 
@@ -387,6 +353,7 @@ async function main() {
       undefined,
       { timeout: 180000, polling: 100 }
     );
+    const verified = await srv.verifyPage(page);
 
     const bytes = readFileSync(cfg.savePath);
     const loadStart = Date.now();
@@ -440,19 +407,27 @@ async function main() {
     const loadMs = Date.now() - loadStart;
     const raw = await runSweepInPage(page, cfg.tool);
 
+    const mapper = createSourceMapper(cfg.distDir);
     const allDeltas = [];
     let totalRenders = 0;
     const phases = {};
     for (const pr of raw.phaseResults) {
       allDeltas.push(...pr.deltas);
       totalRenders += pr.renders;
-      phases[pr.name] = { ...summarizeDeltas(pr.deltas, pr.renders), overlayDrawMs: pr.overlayDrawMs };
+      const longFrames = pr.loaf?.length ? mapper.resolveLoaf(pr.loaf) : [];
+      phases[pr.name] = {
+        ...summarizeDeltas(pr.deltas, pr.renders),
+        overlayDrawMs: pr.overlayDrawMs,
+        ...(longFrames.length ? { longFrames } : {}),
+      };
     }
     const overall = summarizeDeltas(allDeltas, totalRenders);
     const out = {
       label: cfg.label,
       save: cfg.saveName,
       dist: cfg.distDir,
+      build: verified.build,
+      bundle: verified.bundle,
       waitPlayable: cfg.waitPlayable,
       playable: raw.playable,
       loadMs,

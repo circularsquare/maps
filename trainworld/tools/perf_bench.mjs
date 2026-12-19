@@ -37,8 +37,7 @@ import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendF
 import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join, resolve, basename, delimiter } from 'node:path';
-import { HERE, TREE, MAPS, TREE_NAME, refuseReferenceInTree,noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
-import { serveStatic } from '../checks/static-serve.mjs';
+import { HERE, TREE, MAPS, TREE_NAME, refuseReferenceInTree, noiseWatch, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
 import { PANS, PLACES, matchDemand, points } from '../checks/lib/memory.mjs';
 import { STATE } from '../checks/lib/reads.mjs';
 
@@ -220,7 +219,7 @@ function build(src, label) {
       const w = (m) => sha(readFileSync(join(app, 'src', 'wasm', m, 'sim_bg.wasm')));
       return { simSrc: h.digest('hex').slice(0, 16), track: w('track'), demand: w('demand') };
     });
-    sh('npx', ['vite', 'build', '--outDir', out, '--emptyOutDir'], { cwd: app, env });
+    sh('npx', ['vite', 'build', '--outDir', out, '--emptyOutDir', '--sourcemap', 'hidden'], { cwd: app, env });
   } finally {
     release(name);
     if (temp) agentTree('remove', temp, '--force');
@@ -242,7 +241,7 @@ async function serve(dist) {
     st.requests++;
     res.on('finish', () => { st.bytes += bytes; if (path.startsWith('/packs/')) st.packs += bytes; });
   };
-  return { st, ...await serveStatic(dist, { onRequest, reqlog: process.env.PERF_REQLOG }) };
+  return { st, ...await serveBenchDist(dist, { onRequest, reqlog: process.env.PERF_REQLOG }) };
 }
 
 // ---------------------------------------------------------------------------------------------- measuring
@@ -498,6 +497,7 @@ async function runOnce(save, base, srv, label) {
     await page.goto(base + '?debug=1&new=1&demandWorkers=' + WORKERS + (QUERY ? '&' + new URLSearchParams(QUERY) : '') + '&v=' + Date.now(), GAME_NAVIGATION);
     await page.waitForFunction(() => { const d = window.twDemand, v = d?.view?.(); return window.tw?.world?.value && v?.final && !d.client.waiting && window.tw.clock?.held?.peek() === false; }, undefined, { timeout: 240000, polling: 100 });
     rec.boot = await page.evaluate(() => Math.round(performance.now()));
+    rec.verifiedBuild = await srv.verifyPage(page);
     rec.bootBytes = srv.st.bytes;
     await page.waitForTimeout(1500);
     const bytes = readFileSync(save.file);
@@ -718,12 +718,6 @@ function fetchSaves(items) {
   return [...names];
 }
 
-function buildInfo(dist) {
-  const b = existsSync(join(dist, 'build.json')) ? JSON.parse(readFileSync(join(dist, 'build.json'), 'utf8')) : {};
-  const p = existsSync(join(dist, 'perf-build.json')) ? JSON.parse(readFileSync(join(dist, 'perf-build.json'), 'utf8')) : {};
-  return { build: b.build ?? null, commit: p.commit ?? null, wasm: p.wasm ?? null };
-}
-
 async function measure(dist, names, runs, name) {
   const cores = claim(WANT_CORES, name, 'perf_bench ' + names.join(','), Number(opt('min-cores', 3)));
   if (!cores) throw new Error('no ' + opt('min-cores', 3) + ' free cores within 30 minutes: not measured');
@@ -764,7 +758,9 @@ async function main() {
     const label = opt('label', basename(resolve(dist)));
     const published = opt('published', null);
     const runs = Number(opt('runs', 1));
-    const info = buildInfo(dist);
+    const id = readDistIdentity(dist);
+    // Keep only build/commit/wasm/bundle so perf-build.json's label never overwrites CLI --label in the ledger.
+    const info = { build: id.build, commit: id.commit, wasm: id.wasm, bundle: id.bundle };
     touchDist(dist);
     const t = Date.now();
     const since = Math.floor(Date.now() / 1000);
@@ -805,8 +801,9 @@ async function main() {
     process.env.TW_CORES = String(cores);
     if (!withinCap()) throw new Error('the cores ledger is over its cap: not compared');
     const since = Math.floor(Date.now() / 1000);
-    for (const [k, d] of [['base', a], ['head', b]]) { const w = buildInfo(d).wasm; console.log(k + ' ' + d + ' wasm track ' + (w?.track ?? '?') + ' demand ' + (w?.demand ?? '?') + ' sim ' + (w?.simSrc ?? '?')); }
-    const wa = buildInfo(a).wasm, wb = buildInfo(b).wasm;
+    const ida = readDistIdentity(a), idb = readDistIdentity(b);
+    for (const [k, d, id] of [['base', a, ida], ['head', b, idb]]) { const w = id.wasm; console.log(k + ' ' + d + ' wasm track ' + (w?.track ?? '?') + ' demand ' + (w?.demand ?? '?') + ' sim ' + (w?.simSrc ?? '?')); }
+    const wa = ida.wasm, wb = idb.wasm;
     if (wa && wb && wa.simSrc !== wb.simSrc && wa.track === wb.track) console.log('WARNING: the sim source differs but the track WASM is the same: the compare may measure one build twice');
     if (wa && wb && wa.demand === wb.demand && wa.simSrc !== wb.simSrc) console.log('note: the demand WASM is the same in both builds (the sim change did not reach the demand build, or it was reused)');
     touchDist(a); touchDist(b);

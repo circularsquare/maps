@@ -3,7 +3,7 @@
 // pinned, so two builds can be compared and two runs of one build agree. Every edit-speed task reports its numbers
 // before and after. How to read it: notes/T-4139.md.
 //
-//   node trainworld/tools/edit_bench.mjs [--url http://localhost:PORT/] [--save asia|nyc|<file>[,..]] [--runs 3]
+//   node trainworld/tools/edit_bench.mjs [--url http://127.0.0.1:PORT/] [--save asia|nyc|<file>[,..]] [--runs 3]
 //        [--calculating] [--no-ledger] [--label L] [--compare <hash or run id>] [--only a,b] [--cores 4] [--list lines|stations]
 //        [--baseline] [--dist <perf build folder>] [--steps] [--ready <seconds>]
 //   --ready sets the wait for a game to open, independently of the wait for final trips.
@@ -50,7 +50,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, unl
 import { cpus } from 'node:os';
 import { setReadyWait } from '../checks/lib/ready.mjs';
 import { join, resolve } from 'node:path';
-import { TREE, MAPS, TREE_NAME, refuseReferenceInTree,noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
+import { TREE, MAPS, TREE_NAME, refuseReferenceInTree, noiseWatch, claim, release, median, r1, sleep, readDistIdentity, serveBenchDist } from './bench_gate.mjs';
 
 const LEDGER = join(MAPS, 'trainworld', 'notes', 'edit-ledger.jsonl');
 const HOME = join(MAPS, 'artifacts', 'trainworld', 'editbench');
@@ -1154,7 +1154,11 @@ async function main() {
   const passes = opt('calculating', false) === 'only' ? ['calc'] : opt('calculating', false) ? ['quiet', 'calc'] : ['quiet'];
   const dist = opt('dist', null);
   if (dist && url) throw new Error('choose --url or --dist');
-  const meta = dist && !opt('build') ? JSON.parse(readFileSync(join(dist, 'perf-build.json'), 'utf8')) : null;
+  let meta = null;
+  if (dist && !opt('build')) {
+    meta = readDistIdentity(resolve(dist));
+    if (!meta.label || !meta.commit) throw new Error(`dist ${resolve(dist)} is missing perf-build.json label/commit (pass --build to override)`);
+  }
   const hash = String(opt('build', meta ? meta.label + '-' + meta.commit : hashNow()));
   const name = 'editbench-' + process.pid;
   if (spawnSync('python', [join(MAPS, 'cores.py'), 'total'], { stdio: 'ignore', windowsHide: true, cwd: MAPS }).status !== 0) throw new Error('the cores ledger is over its cap: not measured (no measuring on an overbooked machine)');
@@ -1186,8 +1190,7 @@ async function main() {
   try {
     // started after the WASM build, so it serves what was just built
     if (dist) {
-      const { serveStatic } = await import('../checks/static-serve.mjs');
-      srv = await serveStatic(resolve(dist));
+      srv = await serveBenchDist(resolve(dist));
       url = srv.url;
     } else if (!url) {
       vite = await startVite(await pickFreePort());
@@ -1218,6 +1221,7 @@ async function main() {
         const t0 = Date.now();
         const boosting = boost(g.chrome.profile ?? g.chrome.dir ?? 'tw-editbench-');
         try {
+          if (srv) await srv.verifyPage(g.page);
           if (!await g.page.evaluate(() => !!window.tw.slotLines)) {
             throw new Error('this build predates T-6758: build a tree that has it (perf_bench build <tree folder>)');
           }

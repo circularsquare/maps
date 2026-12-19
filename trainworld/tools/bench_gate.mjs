@@ -1,7 +1,9 @@
-// What perf_bench and edit_bench share: where they run, the core claim, and the NOISY stamp from the core ledger.
+// What perf_bench, edit_bench, and fps_bench share: paths, core claims, NOISY stamp, dist serving/verification, and source-map decoding.
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { safePath, serveStatic } from '../checks/static-serve.mjs';
 
 export const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const TREE = resolve(HERE, '../..');
@@ -51,3 +53,255 @@ export function claim(want, name, what, min = want) {
 }
 
 export const release = (name) => spawnSync('python', [join(MAPS, 'cores.py'), 'release', name], { stdio: 'ignore', windowsHide: true, cwd: MAPS });
+
+// ---------------------------------------------------------------------------------------------- dist identity & verification
+
+const ENTRY_SCRIPT_RE = /<script\b[^>]*\bsrc=["'](?:[^"']*\/)?(index-[^"'/?#]+\.js)(?:[?#][^"']*)?["']/i;
+const ENTRY_URL_RE = /(?:^|\/)(index-[^/?#]+\.js)(?:[?#]|$)/;
+const DEV_SCRIPT_RE = /\/(?:@vite\/client|src\/main\.ts)(?:[?#]|$)/;
+
+function readOptionalJson(path) {
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
+}
+
+/** Single reader of a built dist's identity: entry bundle from `index.html` (required) and optional `build.json` / `perf-build.json`. */
+export function readDistIdentity(dist) {
+  const absDist = resolve(dist);
+  const indexPath = join(absDist, 'index.html');
+  if (!existsSync(indexPath)) throw new Error(`dist missing index.html: ${absDist}`);
+  const html = readFileSync(indexPath, 'utf8');
+  const m = ENTRY_SCRIPT_RE.exec(html);
+  if (!m) throw new Error(`dist index.html has no built entry bundle (assets/index-*.js): ${absDist}`);
+  const b = readOptionalJson(join(absDist, 'build.json'));
+  const p = readOptionalJson(join(absDist, 'perf-build.json'));
+  return {
+    dist: absDist,
+    bundle: m[1],
+    build: b.build ?? null,
+    version: b.version ?? null,
+    label: p.label ?? null,
+    commit: p.commit ?? null,
+    wasm: p.wasm ?? null,
+  };
+}
+
+/** Verify the live page loaded the expected built bundle and not a Vite dev server (DOM scripts only; zero network fetches). */
+export async function verifyBenchPage(page, expected) {
+  const scripts = await page.evaluate(() =>
+    Array.from(document.scripts, (s) => s.getAttribute('src') || s.src || '').filter(Boolean),
+  );
+  const devHit = scripts.find((s) => DEV_SCRIPT_RE.test(s));
+  if (devHit) {
+    throw new Error(`refusing Vite dev server on page (found ${devHit}); expected built bundle ${expected.bundle}`);
+  }
+  const found = [];
+  for (const s of scripts) {
+    const m = ENTRY_URL_RE.exec(s);
+    if (m) found.push(m[1]);
+  }
+  if (!found.length) {
+    throw new Error(`page is missing built entry bundle ${expected.bundle} (scripts: ${scripts.join(', ') || 'none'})`);
+  }
+  if (!found.includes(expected.bundle)) {
+    throw new Error(`page loaded bundle ${found.join(', ')} instead of expected ${expected.bundle}`);
+  }
+  return {
+    bundle: expected.bundle,
+    build: expected.build,
+    version: expected.version,
+    label: expected.label,
+    commit: expected.commit,
+  };
+}
+
+/** Read dist identity, serve it on 127.0.0.1 (port 0 by default), and return `{ url, port, close, dist, expected, verifyPage }`. */
+export async function serveBenchDist(dist, opts = {}) {
+  const expected = readDistIdentity(dist);
+  const srv = await serveStatic(expected.dist, opts);
+  return {
+    ...srv,
+    dist: expected.dist,
+    expected,
+    verifyPage: (page) => verifyBenchPage(page, expected),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------- hidden source maps (Source Map v3 VLQ)
+
+const VLQ_CHAR = new Int8Array(128).fill(-1);
+for (let i = 0; i < 64; i++) {
+  VLQ_CHAR['ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.charCodeAt(i)] = i;
+}
+
+function decodeMappings(mappings) {
+  const lines = [];
+  let line = [];
+  let srcIdx = 0, srcLine = 0, srcCol = 0, nameIdx = 0;
+  let genCol = 0;
+  const len = mappings.length;
+  let i = 0;
+
+  const nextVlq = () => {
+    let res = 0, shift = 0;
+    while (i < len) {
+      const code = mappings.charCodeAt(i++);
+      const digit = code < 128 ? VLQ_CHAR[code] : -1;
+      if (digit < 0) throw new Error('invalid VLQ character in source map');
+      res += (digit & 31) << shift;
+      shift += 5;
+      if ((digit & 32) === 0) return (res & 1) ? -(res >> 1) : (res >> 1);
+    }
+    throw new Error('truncated VLQ in source map');
+  };
+
+  while (i < len) {
+    const ch = mappings.charCodeAt(i);
+    if (ch === 59) { // ';'
+      lines.push(line);
+      line = [];
+      genCol = 0;
+      i++;
+      continue;
+    }
+    if (ch === 44) { // ','
+      i++;
+      continue;
+    }
+    genCol += nextVlq();
+    let sIdx = -1, sLine = -1, sCol = -1, nIdx = -1;
+    if (i < len && mappings.charCodeAt(i) !== 44 && mappings.charCodeAt(i) !== 59) {
+      srcIdx += nextVlq();
+      srcLine += nextVlq();
+      srcCol += nextVlq();
+      sIdx = srcIdx;
+      sLine = srcLine;
+      sCol = srcCol;
+      if (i < len && mappings.charCodeAt(i) !== 44 && mappings.charCodeAt(i) !== 59) {
+        nameIdx += nextVlq();
+        nIdx = nameIdx;
+      }
+    }
+    line.push({ genCol, srcIdx: sIdx, srcLine: sLine, srcCol: sCol, nameIdx: nIdx });
+  }
+  lines.push(line);
+  return lines;
+}
+
+function cleanSource(raw, sourceRoot = '') {
+  const full = sourceRoot ? (sourceRoot.endsWith('/') ? sourceRoot + raw : sourceRoot + '/' + raw) : raw;
+  const norm = full.replace(/\\/g, '/').replace(/^(\.\.\/)+/, '').replace(/^\.\//, '');
+  const idx = norm.indexOf('src/');
+  return idx >= 0 ? norm.slice(idx) : norm;
+}
+
+function toRelPath(urlOrFile) {
+  if (!urlOrFile || typeof urlOrFile !== 'string') return null;
+  let p = urlOrFile;
+  try {
+    if (/^https?:\/\//i.test(p)) p = new URL(p).pathname;
+  } catch { /* treat as path */ }
+  p = p.split(/[?#]/)[0].replace(/^\/+/, '');
+  return p || null;
+}
+
+/** Lazy-loading Source Map v3 resolver for a built dist (`.js` + hidden `.js.map`). Degrades cleanly when no `.map` exists. */
+export function createSourceMapper(distDir) {
+  const absDist = resolve(distDir);
+  const mapCache = new Map();
+  const lineStartsCache = new Map();
+
+  function loadMap(rel) {
+    if (mapCache.has(rel)) return mapCache.get(rel);
+    const mapFile = safePath(absDist, rel + '.map');
+    if (!mapFile) {
+      mapCache.set(rel, null);
+      return null;
+    }
+    try {
+      const raw = JSON.parse(readFileSync(mapFile, 'utf8'));
+      const sourceRoot = raw.sourceRoot ?? '';
+      const parsed = {
+        sources: (raw.sources ?? []).map((s) => cleanSource(s, sourceRoot)),
+        names: raw.names ?? [],
+        lines: decodeMappings(raw.mappings ?? ''),
+      };
+      mapCache.set(rel, parsed);
+      return parsed;
+    } catch {
+      mapCache.set(rel, null);
+      return null;
+    }
+  }
+
+  function loadLineStarts(rel) {
+    if (lineStartsCache.has(rel)) return lineStartsCache.get(rel);
+    const jsFile = safePath(absDist, rel);
+    if (!jsFile) {
+      lineStartsCache.set(rel, null);
+      return null;
+    }
+    const text = readFileSync(jsFile, 'utf8');
+    const starts = [0];
+    for (let i = 0; i < text.length; i++) {
+      if (text.charCodeAt(i) === 10) starts.push(i + 1);
+    }
+    lineStartsCache.set(rel, starts);
+    return starts;
+  }
+
+  function resolvePos(urlOrFile, line1, col1) {
+    const rel = toRelPath(urlOrFile);
+    if (!rel || !Number.isFinite(line1) || !Number.isFinite(col1) || line1 < 1 || col1 < 1) return null;
+    const map = loadMap(rel);
+    if (!map) return null;
+    const segs = map.lines[line1 - 1];
+    if (!segs || !segs.length) return null;
+    const col0 = col1 - 1;
+    let lo = 0, hi = segs.length - 1, best = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (segs[mid].genCol <= col0) { best = mid; lo = mid + 1; }
+      else hi = mid - 1;
+    }
+    if (best < 0) return null;
+    const seg = segs[best];
+    if (seg.srcIdx < 0) return null;
+    const source = map.sources[seg.srcIdx] ?? null;
+    if (!source) return null;
+    const line = seg.srcLine + 1;
+    const col = seg.srcCol + 1;
+    const name = seg.nameIdx >= 0 ? (map.names[seg.nameIdx] ?? null) : null;
+    return { source, line, col, name, formatted: `${source}:${line}:${col}${name ? ` (${name})` : ''}` };
+  }
+
+  function resolveOffset(urlOrFile, charOffset) {
+    const rel = toRelPath(urlOrFile);
+    if (!rel || !Number.isFinite(charOffset) || charOffset < 0) return null;
+    const starts = loadLineStarts(rel);
+    if (!starts) return null;
+    let lo = 0, hi = starts.length - 1, line0 = 0;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (starts[mid] <= charOffset) { line0 = mid; lo = mid + 1; }
+      else hi = mid - 1;
+    }
+    return resolvePos(rel, line0 + 1, charOffset - starts[line0] + 1);
+  }
+
+  function resolveLoaf(entries) {
+    if (!Array.isArray(entries)) return [];
+    return entries.map((e) => ({
+      ...e,
+      scripts: (e.scripts ?? []).map((s) => {
+        const loc = s.sourceURL && typeof s.sourceCharPosition === 'number' && s.sourceCharPosition >= 0
+          ? resolveOffset(s.sourceURL, s.sourceCharPosition)
+          : null;
+        return loc
+          ? { ...s, source: loc.source, line: loc.line, col: loc.col, name: loc.name, formatted: loc.formatted }
+          : { ...s, formatted: null };
+      }),
+    }));
+  }
+
+  return { resolvePos, resolveOffset, resolveLoaf };
+}
