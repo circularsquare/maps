@@ -1,5 +1,140 @@
 # T-7025 plan: a double's crossovers and splits stay inside its outline
 
+## Re-plan 12-18 (Opus planner, after her ~22:55 call; replaces everything below "Retired plan")
+Read only, nothing run. Written against master 2acbc500a and tree tdraw (HEAD ce94bd64b plus its uncommitted diff, which
+was still being edited while I read). Her call is quoted verbatim just below this block.
+
+**Headline: her rule is already true on master for every crossover it can be true for, so this landing changes no
+drawing.** T-7021 (94f0edc84, landed 12-18 19:23, two hours after her ten pictures) draws a crossover that runs beside
+its line's other track inside that pair's one stroke at every zoom, zoomed out and close in. The crossovers left drawn as
+diagonals have nothing of their line beside them. Hiding those opens a gap, and drawing them straight along the bundle
+needs the per-point offset the pull used. The landing deletes nothing (the pull is gone already, see Deletes) and brings
+two rule rows up to date.
+
+### What "crossovers between tracks in a bundle" are in the code
+- **Crossover singles:** one-track pieces marked crossover (`Tracks::is_crossover`), lying between two nodes of a host
+  double (`Network::crossover` gives a `HostRun`; `HostRun::spans` when the host is several pieces). A line's row on one
+  is read in its host's frame (polylines.rs `crossover_spans`, `row_frame`).
+- **Single-lead links** (drawn.rs `Lead`, rail kind `RAIL_LEAD`): the 40 m diagonal from a single's joined track to the
+  double's other track. Bare track draws them only once `bareApart` (rendererDraw.ts `rnd.turnback`). This is the one
+  place "not drawn when zoomed out" already exists. A line that takes one gets a lead-moved end on its row (LINE_STRIDE
+  flag bits 0-1), so its end starts on the joined track and ramps across.
+- **How a line on one is drawn today, zoomed out:**
+  - Its other run is on the host track over that stretch: the X at Edward St, the Y at Lady Lane, a one-way crossover
+    into a one-platform terminus (her 3-4). `stroke_groups` puts the crossover row into the host pair: absorbed by
+    `crossover_between`, or paired host plus crossover by `can_pair`. The result is one LINE_PAIR stroke on the bundle's
+    middle, W + `lineSpreadPx` wide, with no diagonal at any zoom. A lead inside a double pairs the same way (E19), as a
+    taper from 0 to 4 m. Unpaired crossover stretches went Leeds 4 to 0, NYC 216 to 0 and Tallinn 1 to 0, and
+    mend_tests `t6592_real_saves_two_track_strokes` asserts 0. T-7021's Leeds sweep shows the bulges in her 1-4 gone
+    at z14-16.4.
+  - Nothing else of the line is on the host there (a one-way line crossing from A to B): the row draws itself as a W
+    stroke along the diagonal, between its own one-track strokes on A and B. Zoomed out that is a jog of 4 m on screen
+    (at most about 6 px) inside the bundle's two rails. No pair of that line is beside it, so it sticks out of nothing.
+
+### Why no zoom gate
+- **Hiding a lone crossover opens a gap the length of the crossover.** That is 58 m in Leeds, about 80 px at z16, which
+  breaks goal L2 ("A line's drawn path has no gaps at joins"). Drawing it straight along the bundle instead means moving
+  its points off their rail by a per-point offset: the stride 7 plumbing just deleted, with the same joins (a centred
+  stretch meeting true-rail strokes on A and B, a step of up to 3 px each end) and the jog swapped for two steps.
+- **If a gate is ever wanted, use STROKE_VS's own `lineGrowth(G, loneW) = 1`.** That is where 4 m on screen reaches the
+  line's eased width and a double's line stroke reaches its full spacing, W + 4 m: about z16.5 for rail and z16.4 for
+  trams at Leeds, z16.9 for rail in New York. At that point the pair covers both rails, so anything on them is inside it.
+  `bareApart` (bare tracks part, about z15.1 New York) is too early, because a rail line's double is still narrower
+  than its rails there. `linesApart` (rendererDraw.ts, the narrowest line) is too early for rail lines: still 2.8 px out.
+
+### Her cases, honestly
+- **1, crossovers (pictures 1-4):** covered, by T-7021. Two-way and one-way, X and Y.
+- **2, split into two singles (5-7): not covered.** Not a crossover: each leg's own rail starts on its double's track
+  (T-3955 end ramp) and is a full W there, beside a pair stroke narrower than W + 4 m. What a player sees, as today:
+  for the first 80 m each leg's outer edge sits outside the double's stroke by up to 2/7 of a line width, about 3 CSS px
+  for rail at z16.1 in Leeds. The bulge shows from about z15.5 to z16.5 and is gone once the double has parted.
+- **5, station approaches (9-10): not covered.** Tracks fanning out of a station are separate pieces drawn at their
+  true rails, so they part at 1 W apart while the box's pair parts later. What a player sees, as today: the approaches
+  separate a little before the platform tracks as you zoom in, over the same zoom window.
+- **One-way lines on one track of a double beside their own pair** (rare, at a junction on a crossover): same bulge as 2.
+- **3 and 4** are T-7028 and T-7027, landing in tdraw.
+- **No simple fix for 2 and 5 keeps both rules.** With tracks at their true place (R38, her 12-11) and a line's width
+  fixed by its neighbours (L1), a one-track stroke beside a narrower pair either moves (the pull, failed at joins) or
+  narrows (rejected, L1). Pairing a split's two legs T-7021 style only moves the step to where the pairing ends, where
+  the gap is wider.
+
+### Track rule rows (0 added, 0 removed, 2 rewritten)
+- **E19** (true since T-7021, which left the text alone; the only reading of what the code now does), 25 words to 30:
+  - Old: "Where a line runs on two neighbouring tracks of a built piece, that stretch is drawn as one wide stroke down
+    their middle, following the tracks."
+  - New: "Where a line runs on two neighbouring tracks of a built piece, or one and a crossover beside it, that stretch
+    is drawn as one wide stroke down their middle."
+  - Code column gains `compile.rs` `HostRun`; polylines.rs `crossover_between`.
+- **R38** depends on her answer (Ask Anita below):
+  - Old: "Each track draws at its true offset, one width per view, zoom and kind; a line on or off a double stays inside
+    the pair's stroke (target: T-7025)."
+  - If she accepts the look (14 words): "Each track draws at its true offset, one width per view, zoom and kind."
+  - If she wants splits and approaches fixed: keep the row and change "(target: T-7025)" to the new task's id. The gap
+    stays named, not written as a rule.
+
+### What the player will see
+Nothing changes from master. Next to her 12-18 pictures: the crossovers in 1-4 already draw as one stroke (T-7021). Lines
+sit on their tracks at every zoom, with no trace of the pull. The high speed middle and the stepped island approach are
+fixed in tdraw's landing (T-7028, T-7027). Splits (5-7) and station approaches (9-10) still bulge slightly between about
+z15.5 and z16.5.
+
+### Not asked for
+- Idea, I'm not sure it's worth it: a one-way line crossing a double could be drawn on the crossover only once the double
+  has parted and on its arrival track before that, jumping at the far node. That swaps the smooth jog for a step, so I
+  would not build it.
+
+### Deletes
+- None left to make. A search of master and of tdraw's working tree for `linePullPx`, `pullPx`, `a_rail_off`,
+  `writeRailOff`, `RAIL_OFF_RANGE_M`, `lineOffPx`, `pull_off_at`, `end_meets_double` and `t7025_` finds nothing in app/,
+  sim/, checks/ or docs/.
+- `LINE_PT_STRIDE` is 6 (polylines.rs:21, both trees). tdraw's `lineShiftPx` / `LINE_SHIFT_GLSL` take 6 arguments
+  (bandConstants.ts:457, :459) with no pull argument, and the T-7025 asserts in strokeWidth.test and bandConstants.test
+  are gone.
+- The builder greps again after tdraw lands, since tdraw was still changing while I read. A hit is deleted with its
+  readers. The only T-7025 text left is R38's "(target: T-7025)" at track-rules.md:175.
+
+### Readers (nothing moves; what the rows above point at)
+| Thing | Where (file:line) | Owner |
+|---|---|---|
+| crossover row in a pair | polylines.rs:355 `crossover_spans`, :369 `row_frame`, :528 `crossover_between`, :713 `stroke_groups`; networkLines.ts:1163-1188 (`xoPairs`, `drawnOff`) | polylines.rs `stroke_groups` |
+| the pin | mend_tests.rs:730 `t6592_real_saves_two_track_strokes` (`xo_unpaired`) | mend_tests.rs |
+| zoom thresholds named | strokeWidth.ts:119 `lineGrowth`; rendererDraw.ts:225 `bareApart`, :235 `linesApart`, :403 lead strokes | strokeWidth.ts, rendererDraw.ts |
+| rows | track-rules.md:174 E19, :175 R38 | docs/track-rules.md |
+
+### Edit time, derived state, goals
+No code, so no edit-time or memory change and no derived state. Goals: none made less true. L2 is why the literal gate is
+turned down; L1 and L3 are as on master.
+
+### Production files
+- trainworld/docs/track-rules.md (E19; R38 per her answer)
+- trainworld/DECISIONS.md (map look: no zoom gate on crossovers. T-7021's pairing is the rule; a hidden lone crossover
+  would gap; the gate, if ever wanted, is `lineGrowth = 1`, not `bareApart`)
+
+### Proof and done
+- After tdraw lands, on master's build at the builder's Vite. Visual proof: her Leeds save
+  (artifacts/trainworld/scratch/t6904/trainsworld-leeds-day-2.save), Line view, z14 to z18 every 0.2. Spots: her pictures
+  1-10 and the four T-7021 crossover spots in notes/T-7021.md, copying artifacts/trainworld/scratch/t7021's sweep. Name
+  any frame where a crossover stroke leaves its line's outline (expected: none). Give the frames at z16.0 of pictures 5
+  and 9 as the picture of what stays.
+- Her North America save (C:\Users\anita\Downloads\trainsworld-north-america-day-856.save): 0 "drawn gap" I5 breaks from
+  play.mjs `knownInvariants` after the opening sweep. Skip this if tdraw's landing already reported 0 on the same master.
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test -- --ignored t6592_real_saves_two_track_strokes`
+  (0 unpaired crossover stretches, 0 I5, on NYC, Tallinn and Leeds); `node trainworld/checks/track-rules.mjs`;
+  `node trainworld/checks/gates.mjs --change docs`. Budget row: UI (no code; one sweep stands in for the screenshot).
+
+### Estimate
+About 35 min. Docs 10 min, plus Leeds opening (about 2 min) and the sweep script copied from t7021 (about 20 min), plus
+the North America opening (2.5 min) if needed. Similar: T-7021's sweep step. Builder: Gemini Neon, per the brief. Any
+builder could run it, since no code changes.
+
+Ask Anita: crossovers are already fixed (T-7021). Splits into two singles and tracks leaving a station still poke out
+of the double by up to about 3 px between z15.5 and z16.5. Do you accept that look and close T-7025, or should I file a
+task for splits and approaches (no simple fix known: it means moving or narrowing those strokes)?
+
+VERDICT: simplest (no drawing change; T-7021 already makes her rule true wherever it can be without a gap)
+
+## Retired plan (the pull, and its calls), kept for history
+
 **Her call 12-18 ~22:55, replacing the pull (this plan's model below is retired):** "ok yeah i dont think a pull is the right approach here. could we just stop drawing crossovers between track in a bundle when zoomed out? i think that should cover basically all the cases." Re-plan: below a zoom, crossovers between tracks of one bundle aren't drawn; the switched-off pull and its plumbing (LINE_PT_STRIDE 7, a_rail_off, end_meets_double, pull_off_at) are deleted.
 
 **Mid-build call (orchestrator 19, 12-18 22:15), from T-7025's close check (artifacts/trainworld/review/close-check-T-7025-2026-12-18.md, goal L3):** a 1-track line sits on its track's drawn centreline. The only pull is the one that keeps a one-track line inside a 2-track pair, so a 1-track piece is pulled only at an end that meets a double (`Rail::end_meets_double` in `Rail::pull_off_at`); a lone single, eased or not, is never pulled. This is the 12-18 20:40 call (2-track pieces plus end ramps) made exact, not a new case.
