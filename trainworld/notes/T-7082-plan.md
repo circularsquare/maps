@@ -1,5 +1,7 @@
 # T-7082 plan: trains and lines follow the partner platform's real track
 
+**Call made mid-build, 12-18 23:56 (orchestrator, to t7082):** Review findings: artifacts/trainworld/claude-reviews/t7082-code.md (VERDICT PASS). Fix findings 2 and 5; for finding 1, run agent_cargo.py test --full and report it. Also fold in T-7089 (P1, CONFIRMED by the same review, line 5 there): in Network::end_turn the throat_scissors / throat_branch tracks must pass the same built-only check as the platform piece, so a blueprint crossover never gives a running line 2-platform turning or spreading; use the existing shared built check, not a new copy, and add one test (a terminal whose only scissors is blueprint turns on one platform). Then the full suite, gates, and report with Fate covering T-7082 and T-7089. A failing test whose expected result would change comes back to me first.
+
 Opus planner, 12-18, read only, nothing run. Written against master 12bb3aebc, from notes/T-7082-diagnosis.md and her
 23:08 answers: "yes please get rid of it. if worker sees anything else that seems fake please mention it." and "yes of
 course a lines color should be drawn along the crossover." Paths are under `trainworld/` unless they start otherwise.
