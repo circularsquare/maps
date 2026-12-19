@@ -772,7 +772,7 @@ for (const kind of kinds) for (const sv of spreadViews) for (const mute of [1, M
     assert(near(pair.pairW, spread), `${what}: shader pairW ${pair.pairW} != ${spread}`);
     const expectedW = Math.max(1, oneW + spread);
     assert(near(pair.w, expectedW), `${what}: double w ${pair.w} != ${expectedW}`);
-    if (cap === 0) assert(pair.w / 2 >= g / 2 - 1e-6, `${what}: rails outside stroke (${pair.w / 2} < ${g / 2})`);
+    if (cap === 0 && lane === 1) assert(pair.w / 2 >= g / 2 - 1e-6, `${what}: rails outside stroke (${pair.w / 2} < ${g / 2})`);
     for (const bs of [0.5, 1]) {
       const rib = mk(lane, bs, 1 - BAND_SHARE);
       const ribLoneW = cap > 0 ? mix(ramp * lineK * mute, lt * mute, t) : loneW;

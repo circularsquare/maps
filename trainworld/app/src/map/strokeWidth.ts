@@ -133,11 +133,6 @@ export const WIDTH_CHANGES: readonly {
     predicate: ({ lane, G, loneW }) => lane > 0 && lineGrowth(G, loneW) > 0,
   },
   {
-    key: "coverTracks",
-    reason: "The stroke widens to keep both rails inside it at islands and their approaches (T-6900).",
-    predicate: ({ lane, G, loneW }) => lane * G > loneW,
-  },
-  {
     key: "stationBox",
     reason: "The station box limits the width of the line through it (T-236).",
     predicate: ({ cap }) => cap > 0,
@@ -154,15 +149,14 @@ export const pieceOuterPx = (track: number, G: number, n: number) => track + (n 
 /** Double-track spread growth (0-1) as 4 m on screen (`G`) runs from 4/7 of `partAt` to all of it. */
 export const lineGrowth = (G: number, partAt: number) =>
   partAt <= 0 ? 1 : Math.max(0, Math.min(1, (7 * G / partAt - 4) / 3));
-/** Spacing added to a built line on two tracks `g` px apart: grows from 0 to `g` with `growth`, never less than keeps
- * both rails inside `W` (`g - W`), and fades to 0 by how far the stroke is in a ribbon (`ribbon`, 0-1). */
-export const lineSpreadPx = (g: number, growth: number, W: number, ribbon = 0) =>
-  Math.max(g * growth, g - W, 0) * (1 - ribbon);
+/** Tracks farther apart at islands still start spreading at the same zoom as an ordinary double. */
+export const lineSpreadPx = (g: number, growth: number, _W: number, ribbon = 0) =>
+  g * growth * (1 - ribbon);
 export const LINE_SPREAD_GLSL = `float lineGrowth(float G, float partAt) {
   return partAt <= 0.0 ? 1.0 : clamp((7.0 * G / partAt - 4.0) / 3.0, 0.0, 1.0);
 }
 float lineSpreadPx(float g, float growth, float W, float ribbon) {
-  return max(max(g * growth, g - W), 0.0) * (1.0 - ribbon);
+  return g * growth * (1.0 - ribbon);
 }`;
 
 /** Blueprint track (T-322): a dark blue rail this share of a line's width (at least a pixel) along each edge of a light

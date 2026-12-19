@@ -119,7 +119,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
 
 ### Widths and double track
 
-For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the current exceptions to a uniform width along the route (tracks parting close up, covering widely spaced rails, narrowing through station boxes and filling the blueprint on planned double track).
+For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the current exceptions to a uniform width along the route (tracks parting close up, narrowing through station boxes and filling the blueprint on planned double track).
 
 - **Widths** [T-191, T-205, T-1821]: a line is 1.1 px at zoom 9, 5.1 at 12 and 8.6 at 15 (linear
   between, held outside; `LINE_PX`: 0.85, 3.9 and 6.6 times `LINE_VIEW_WIDTH` 1.3; the Traffic view
@@ -146,8 +146,10 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   track's colour (Anita 12-11). In Line view the width of each track of a line eases from its ramp to 2.4 m as
   the 4 m spacing grows from 7 to 10 CSS px. A built line on double track draws as one stroke at its single-track width
   until 4 m on screen reaches 4/7 of its eased unbanded width (`lineGrowth`, `lineSpreadPx` in `map/strokeWidth.ts`),
-  then grows to its width plus the true spacing by the time 4 m reaches that width (never narrower than covers both
-  rails, and zero inside a ribbon); once the gap between its two tracks is wider than one track, a see-through gap
+  then grows to its width plus the true spacing by the time 4 m reaches that width. The added spacing fades to zero
+  inside a ribbon. Beside island platforms the line keeps the same width as on the approach until ordinary double
+  track starts to widen. Tracks and trains can show past its edges there (L3 gap, a-2026-12-19-7 and a-2026-12-18-12).
+  Once the added spacing exceeds one track's width, a see-through gap
   opens between them (a pale middle with a thin centre line on high-speed doubles) and the crossovers its trains take
   are drawn in its colour across it. One-track line strokes on a double, and singles within 30 m of a joint with a double, shift toward the double's middle by what the double narrows by through the same shift ribbons use (`lineShiftPx` in `map/bandConstants.ts`, T-7025), so splits and station approaches start flush with the double's drawn tracks while trains stay on their true rails. As spacing grows from 10 to 16 px the width narrows to 1.92 m
   (80%; `LANE_NARROW`, T-713) so the riders waiting behind show. Blueprint track and the ghost follow the same rule at
@@ -220,8 +222,8 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   on that track (folded onto the ribbon's middle until the tracks part). Where a line uses both tracks
   of a built double, or one track and a crossover beside it, over the stretch it uses both, one stroke follows their middle, including where
   platforms push the tracks apart (track-rules E19). In both Line and Traffic views its width is one track's line
-  width plus the local spacing (`lineSpreadPx`, `lineWidthEased` in `map/strokeWidth.ts`; Traffic starts from its
-  riders' width rather than the kind scale). Where the spacing exceeds that width the difference is transparent,
+  width plus the share of local spacing described under Widths and double track (Traffic starts from its
+  riders' width rather than the kind scale). Where the added spacing exceeds that width the difference is transparent,
   with a casing along each track. In Traffic view, once tracks part (`t > 0`), a pale riders band (`max(riders W,
   eased width) + spread`, 60% toward the casing, fading in over `t`) sits underneath the tracks, including under
   single track (Anita, 2026-10-19; settled a-2026-12-17-72). Every intentional difference between Line and Traffic
