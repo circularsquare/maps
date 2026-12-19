@@ -8,6 +8,9 @@ is'? ... we definitely draw lines differently when they're drawn side by side. w
 00:05 ("im pretty sure its not a zigzag! ... i'd like to see a diagram").
 Pictures: artifacts/trainworld/review/T-7025/split-diagram.png (today, the earlier pull, this plan);
 artifacts/trainworld/scratch/d7025/sheet-master-vs-fade.png (sweep), strip-merge-zoom.png (z16.0-16.8 close up).
+Plan check notes/T-7025-check2.md (pass with fixes): all five gaps checked against the code and folded in, none
+rejected (third high speed `t` use, the test assert, rows and train samples outside ribbons, the station split branch,
+the metres sign, `bandOn` applied once, `RIBBON_PULL_GLSL` and `bandShiftAt` readers, fixtures, done command).
 
 ### For Anita, in plain words
 **Why shifting the endpoint didn't work.**
@@ -51,16 +54,25 @@ line on both tracks is drawn as the two one-track strokes would be.
 - The pair stroke's spread becomes `lineSpreadPx(g, 1 - bandOn, W)`: what two one-track strokes at +-g/2, each shifted by
   `bandOn` x g/2, cover. `lineGrowth` goes. (The `g - W` floor stays for wide islands; see stop rule.)
 - The stored number: the sim sends one more number per line point, the metres from the rail to the middle it shares:
-  `off_at` on a two-track piece (0 on a pair row); on a one-track piece, `off_at` faded to 0 over 30 m from each end
-  that meets a two-track piece; 0 on three or more. This is the earlier pull's sim side with one change: the base offset
+  `-off_at` (`off_at` is positive left of the centre line, the band metres point toward the middle) on a two-track
+  piece (0 on a pair row); on a one-track piece, `-off_at` faded to 0 over 30 m from each end that meets a two-track
+  piece; 0 on three or more. The app turns it to the stroke's own left when `reverse`, as ribbon metres are; the sign
+  test below pins it. This is the earlier pull's sim side with one change: the base offset
   is sent, faded by distance, so the rule is about the node, never about how the piece was drawn.
-- The app writes it into the band block's existing metres field for rows outside a ribbon (`bandPoints`); a ribbon's
-  own metres win inside it. No new vertex attribute, `BAND_STRIDE` stays 20.
-- Fade ask: one constant `HSR_SOLID_BY` 0.25 in strokeWidth.ts; `STROKE_VS`'s two colour uses of `t` for high speed
-  (the single's white share and the double's white-to-pale mix) read `min(1, t / HSR_SOLID_BY)`. Widths keep `t`.
+- The app writes it into the band block's existing metres field; a ribbon's own metres win inside a ribbon. No new
+  vertex attribute, `BAND_STRIDE` stays 20. Today a row outside a ribbon gets no band at all: `linePoints` returns null
+  when there is no profile, so `addAlong` never calls `bandPoints`, and `makeSamples` / `alikeSamples` allocate train
+  sample bands only when the line has `c.slots`. All three also run when a row carries a non-zero shared middle. The
+  station split branch in `rowStrokes` (single track split at a station, which passes `ec`) carries `q`'s numbers too.
+- Fade ask: one constant `HSR_SOLID_BY` 0.25 in strokeWidth.ts; `STROKE_VS`'s three colour uses of `t` for high speed
+  (the single's white share `hsrK`, the double's white-to-pale mix in `v_wire`, and `v_stripe.w`, which fades in the
+  solid centre line in `STROKE_FS`) read `min(1, t / HSR_SOLID_BY)`. That is above 0 exactly when `t` is, so the
+  `v_stripe.w > 0` gates in `STROKE_FS` are unchanged. Widths keep `t`.
 - **One owner for where a stroke end is drawn** (her 23:55): `lineShiftPx` / `LINE_SHIFT_GLSL`. pick.ts (calls
   `ribbonPull`), networkEval.ts `pointAt` (calls `bandShiftAt`) and `TRAIN_VS` (calls `ribbonPull`) are folded onto
-  it; `ribbonPull` (an identity function) and `bandShiftAt` are deleted.
+  it; `ribbonPull` (an identity function), `RIBBON_PULL_GLSL` and `bandShiftAt` are deleted. pick.ts and `TRAIN_VS`
+  already multiply `bandOn` into their slot and metres scales (`slot`, `mPx`; `u_bands`, `u_bands_m`): they pass 1 for
+  `bandOn`, or unscaled widths with `bandOn`, never both, so it is not applied twice.
 - **Why nothing simpler:** true track spacing at every zoom (notes/station-box-lines-2026-12-18.md) is the same picture
   without the fade: doubles W + 4 m at every zoom, 16.3 px at z16 against 10.6, her 12-17 complaint back. Narrowing
   singles breaks L1. The earlier pull with its own number is this plan plus a 15th attribute, a second curve and every
@@ -84,45 +96,77 @@ line on both tracks is drawn as the two one-track strokes would be.
 | Reader | Where | Change |
 |---|---|---|
 | line stroke | rendererShaders.ts:355 `strokeEnd`; :306 `loneSpread`; :476 `growth` | spread from `bandOn`; growth gone |
-| one-way arrows | oneWayMarks.ts:468 | none (reads band metres already) |
+| one-way arrows | oneWayMarks.ts:468; :11, :420 import and paste `RIBBON_PULL_GLSL` | drop the import and paste |
+| standing check | checks/t4153-net.mjs:64 (imports `bandShiftAt`), :222, :225 | call `lineShiftPx` |
+| train samples | networkLines.ts:780 `makeSamples`, :1334 `alikeSamples` (band only when `c.slots`) | also with a shared middle |
+| rows outside ribbons | networkLines.ts:557 `linePoints` (null with no profile), :1141 `addAlong`, :1226 station split (`ec`) | band written; `q`'s numbers carried |
 | join check I5 | drawnJoins.ts:73 (pair width, `lineGrowth`), :76 | pair width from `bandOn` |
 | picking | pick.ts:204-205 `topSeg` (`ribbonPull`) | call `lineShiftPx` |
 | trains, CPU | networkEval.ts:375 `pointAt` (`bandShiftAt`) | call `lineShiftPx` |
 | trains, GPU | rendererShaders.ts:1535 `TRAIN_VS` (`ribbonPull`) | call `LINE_SHIFT_GLSL` |
 | band metres writers | trackStrokes.ts:137-140 `StrokeBuilder` (`writeBandEnd`); networkLines.ts:455 `bandPoints`; trafficBands.ts:160-161 | `bandPoints` adds the row's metres outside ribbons |
-| line point stride | polylines.rs:21; railPolylines.ts:12, :22, :105, :132, :142 | 6 to 7 |
+| line point stride | polylines.rs:21, :44-56 `sample_into`, :80-95 `sample_mid`; railPolylines.ts:12, :22, :105, :132, :142; the readers the retired plan's table lists (polylines_tests.rs, mend_tests.rs, clockQueries.ts) read the constant | 6 to 7; only the two writers and `lineRailsOf` change |
 rendererShaders.ts line numbers moved by 2-3 while I read (main tree edited); re-grep at build. T-7084 (a box only thins
 strokes) touches `loneW` in `STROKE_VS`: build after it lands.
 
 ### Deletes
 - strokeWidth.ts `lineGrowth` and its GLSL twin; `StrokeCtx.growth`; bandConstants.ts `ribbonPull`,
   `RIBBON_PULL_GLSL`, `bandShiftAt`; the growth asserts in strokeWidth.test.ts (T-6592 L2 / T-6998 L1 block: an expected
-  result changes, approved with this plan or not built); drawnJoins.ts's `lineGrowth` import.
+  result changes, approved with this plan or not built); drawnJoins.ts's `lineGrowth` import; oneWayMarks.ts's
+  `RIBBON_PULL_GLSL` import and paste; t4153-net.mjs's `bandShiftAt` import.
 
 ### Edit time, derived state
 One number per line point from `Rail::off_at`, already worked out in `Rail::point`; no scan, loop or cache added.
 Memory: 8 bytes a line point in the sim's buffer, nothing per stroke segment (band block unchanged). Derived state: none.
 
 ### Landings (builder Gemini Neon; similar: retired L2 about 90 min, T-7004 45 min)
-1. **High speed middle goes solid in the first quarter of the parting** (~20 min, app only): `HSR_SOLID_BY`, two `t` uses
-   in `STROKE_VS`, a strokeWidth.test case (at t 0.25 a single's white share is 0 and the double's middle is pale), the
-   sweep. Independent; can ship first.
-2. **Lines near a double drawn toward its middle like a ribbon** (~95 min, sim and app, after T-7084): the rest above.
-   Tests: Rust `t7025_rows_send_shared_middle` (scenes.rs `single_off_double(None)` and a single drawn from a picked
-   double track: the leg's points send the track's offset at the node, 0 past 30 m; `double_line` with `one_way_stop`:
-   one-track rows +-2, pair rows 0; `four_track` 0); strokeWidth.test (zoom 9-20 every 0.05, rail, tram, high speed,
-   alone and in a two-line ribbon: two one-track strokes at +-g/2 shifted by `lineShiftPx` cover the pair stroke's
-   outline exactly; `LINE_SHIFT_GLSL` matches the CPU one); bandConstants.test (pick, `pointAt` and `TRAIN_VS` shift
-   equal `lineShiftPx`). Stop rule: any frame of the sweep where a stroke end leaves the outline of the stroke it meets,
-   or an island end where the floor makes the pair wider than its one-track neighbour: report, don't patch.
-   Sweep: her Leeds save (artifacts/trainworld/scratch/t7082/fetched/trainsworld-leeds-day-26.save), Line view, z14-18
-   every 0.2, master beside after, at node [-1.54807, 53.79117] (copy scratch/d7025/sweep.js) and her 12-18 pictures
-   1-10 spots; her North America save 0 I5 breaks. Done: `npm run check`, the TS tests above plus drawnJoins.test,
-   lineAhead.test, crossoverPick.test, strokePost.test; `agent_cargo.py test`, `wasm`; shader-varyings.mjs;
-   track-rules.mjs; `gates.mjs --change fix`.
+Two tasks (check2's split). Neither adds a mode, setting, refusal or price (check2 item 5, confirmed: drawing only).
+
+**Task 1 (new id): High speed's middle turns solid early in the parting** (~20 min, app only; can start now)
+- Context: Her 23:41 on 8800 at a Leeds split: at the zoom where a high speed double's two thin tracks merge into one,
+  the white middles of the double and its singles fade over the whole parting, so the split reads as a tangle of thin
+  lines ("fade the solid in the middle in the first 25% of the fade").
+- Goal: A high speed line's white middle turns solid on single track and pale on double within the first quarter of
+  the parting, before the tracks have thinned much.
+- Files: strokeWidth.ts#HSR_SOLID_BY#HSR_WHITE_SHARE (comment); rendererShaders.ts#STROKE_VS (`hsrK`, `v_wire`,
+  `v_stripe.w`); strokeWidth.test.ts#* (the assert "single high speed white is a third of cw times (1 - t)" becomes
+  times `1 - min(1, t / HSR_SOLID_BY)`; a case at t 0.25: single white 0, double middle fully pale, centre line full);
+  docs/ui-map.md "High-speed track". Changelog `--fix` map item.
+- Proof: copy scratch/d7025/sweep.js on her Leeds save at node [-1.54807, 53.79117], z16.0-17.0 every 0.1, master
+  beside after (the mock in scratch/d7025/fade/ is the expected look). Done: `npm run check`; `npm run test:ts -- 
+  src/map/strokeWidth.test.ts`; `node trainworld/checks/shader-varyings.mjs`; `gates.mjs --change fix`. Budget: UI.
+
+**Task 2 = T-7025 (rewritten): Lines near a double drawn toward its middle like ribbon lines** (~100 min, sim and app;
+waits on a-2026-12-19-1 and -2, and on T-7084)
+- Context: Where a double splits into two singles (her Leeds pictures 12-18 and 12-19), or tracks leave a station, the
+  singles stick out of the double's line at z15.5-16.5, because the double is drawn narrower than its tracks there.
+- Goal: Every line stroke near a double is shifted toward the double's middle by the zoom fade ribbons use, through one
+  shared shift that every reader uses, so strokes meeting at a node line up at every zoom.
+- Tests: Rust `t7025_rows_send_shared_middle`: oneleg_tests.rs `pair_track` (her shape: a double, two one-way legs
+  drawn from picked tracks, a double; copy it): each leg's points send minus its track's offset at both nodes and 0 past
+  30 m; scenes.rs `single_off_double(None)` (the end ramp case): the leg sends its ramp's offset at the joint;
+  scenes.rs `double_line` with lines.rs `one_way_stop`: one-track rows send -+2, pair rows 0; scenes.rs `four_track`: 0.
+  strokeWidth.test (zoom 9-20 every 0.05, rail, tram, high speed, alone and in a two-line ribbon): two one-track
+  strokes at +-g/2 shifted by `lineShiftPx` cover the pair stroke's outline exactly; `LINE_SHIFT_GLSL` matches the CPU
+  one; the other `lineGrowth` calls in the file (its import and the high speed, Traffic and parity loops) take the new
+  spread. Sign: a one-track row at +2 m added to a `StrokeBuilder` forward and reversed is shifted toward the piece's
+  middle. bandConstants.test: pick, `pointAt` and `TRAIN_VS` shifts equal `lineShiftPx` with `bandOn` applied once.
+- Stop rule: any sweep frame where a stroke end leaves the outline of the stroke it meets, or an island end where the
+  floor makes the pair wider than its one-track neighbour: report, don't patch.
+- Proof: the sweep on her Leeds save (artifacts/trainworld/scratch/t7082/fetched/trainsworld-leeds-day-26.save), Line
+  and Traffic, z14-18 every 0.2, master beside after, at node [-1.54807, 53.79117] and her 12-18 pictures 1-10 spots;
+  her North America save: 0 I5 breaks. Done: `npm run check --prefix trainworld/app`; `npm run test:ts --prefix
+  trainworld/app -- src/map/strokeWidth.test.ts src/map/bandConstants.test.ts src/map/drawnJoins.test.ts
+  src/map/lineAhead.test.ts src/map/crossoverPick.test.ts src/map/strokePost.test.ts src/map/ribbonSlots.test.ts`;
+  `node trainworld/checks/t4153-net.mjs` (its `bandShiftAt` call moves); `node trainworld/checks/shader-varyings.mjs`;
+  `agent_cargo.py test`, `agent_cargo.py wasm`; `node trainworld/checks/track-rules.mjs`; `gates.mjs --change fix`.
 
 ### Production files
-- trainworld/app/src/map/strokeWidth.ts#HSR_SOLID_BY#lineGrowth#lineSpreadPx#LINE_SPREAD_GLSL
+Task 1: trainworld/app/src/map/strokeWidth.ts#HSR_SOLID_BY#HSR_WHITE_SHARE, trainworld/app/src/map/rendererShaders.ts#STROKE_VS,
+trainworld/app/src/map/strokeWidth.test.ts#*, trainworld/docs/ui-map.md. Task 2, all below:
+- trainworld/app/src/map/strokeWidth.ts#lineGrowth#lineSpreadPx#LINE_SPREAD_GLSL
+- trainworld/app/src/map/oneWayMarks.ts (the `RIBBON_PULL_GLSL` import and paste); trainworld/checks/t4153-net.mjs
+- trainworld/app/src/map/networkLines.ts#linePoints#addAlong#makeSamples#alikeSamples (with the three below)
 - trainworld/app/src/map/rendererShaders.ts#STROKE_VS#strokeEnd#TRAIN_VS
 - trainworld/app/src/map/bandConstants.ts#lineShiftPx#LINE_SHIFT_GLSL#ribbonPull#RIBBON_PULL_GLSL#bandShiftAt
 - trainworld/app/src/map/pick.ts#topSeg; trainworld/app/src/map/networkEval.ts#pointAt; trainworld/app/src/map/drawnJoins.ts#*
