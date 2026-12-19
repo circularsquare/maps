@@ -356,7 +356,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   A track's joins and pairs stay as laid. Where the joined track can't feed the set way, the junction shows the
   no-train badge and lines reroute or show broken. **A set way spreads** (T-3957, the T-3662 fix,
   `spread_ways` in wasm/oneway.rs): every piece of the run, out to the nearest branch points (`Network::track_trace`:
-  through nodes where just two pieces with as many tracks meet, stations included, never into a crossover; a ring
+  through nodes where just two pieces with as many tracks meet, stations included, and on single track past a
+  crossover's end, never into a crossover; a ring
   with none is set all round), takes it too, turned for a piece walked the other way; pieces asked for in the same
   call keep their own. So a one-way leg never ends up one way part of the way. A line the change keeps on its path
   must still pass its line checks, else the switch is refused naming it (before, a kerbside stop's place among a

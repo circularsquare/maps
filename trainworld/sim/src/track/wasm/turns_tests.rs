@@ -805,7 +805,7 @@ fn t6889_offer_accepted_across_split_singles() {
     assert!(net.line_path(l).iter().chain(&back).any(|&p| path_edge(p) == between[0]));
 }
 
-fn split_singles_scene(ways: [u8; 2]) -> (TrackApi, u32, u32) {
+pub(in crate::track::wasm) fn split_singles_scene(ways: [u8; 2]) -> (TrackApi, u32, u32) {
     use crate::track::wasm::stubturn_tests::station;
     use crate::track::wasm::test_util::ends;
     let mut a = api();
@@ -820,7 +820,7 @@ fn split_singles_scene(ways: [u8; 2]) -> (TrackApi, u32, u32) {
     (a, w, es)
 }
 
-fn draw_single_between(a: &mut TrackApi, from: (f64, f64), to: (f64, f64)) -> u32 {
+pub(in crate::track::wasm) fn draw_single_between(a: &mut TrackApi, from: (f64, f64), to: (f64, f64)) -> u32 {
     use crate::track::wasm::test_util::ends;
     let click = |(x, y)| {
         let e = scenes::piece_near(a, x, y);

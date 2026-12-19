@@ -325,3 +325,82 @@ fn t7112_ways_after_an_edit_match_a_reload() {
     assert!(b.load(&raw));
     assert_eq!(all_ways(&a), all_ways(&b), "derived ways after edit match a fresh reload");
 }
+
+#[test]
+fn t7117_set_way_carries_past_a_crossover_end() {
+    use crate::track::wasm::test_util::mid_of;
+    use crate::track::wasm::crossovers::turns::turns_tests::{draw_single_between, split_singles_scene};
+    let (mut a, _, _) = split_singles_scene([3, 3]);
+    let xo = draw_single_between(&mut a, (340.0, -4.0), (550.0, 8.0));
+    let all_singles = |a: &TrackApi| -> Vec<u32> {
+        let net = &a.w.net;
+        (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).collect()
+    };
+    let mut upper: Vec<u32> = all_singles(&a).into_iter().filter(|&e| e != xo && mid_of(&a, e).1 > 0.0).collect();
+    let lower: Vec<u32> = all_singles(&a).into_iter().filter(|&e| e != xo && mid_of(&a, e).1 < 0.0).collect();
+    upper.sort_unstable();
+    assert!(upper.len() >= 2, "premise: crossover splits the upper leg: {upper:?}");
+    assert!(lower.len() >= 2, "premise: crossover splits the lower leg: {lower:?}");
+
+    let east_way = |a: &TrackApi, e: u32| -> u8 {
+        let net = &a.w.net;
+        let (na, nb) = (net.end_node(e, 0) as usize, net.end_node(e, 1) as usize);
+        if net.node_x[nb] > net.node_x[na] { 1 } else { 2 }
+    };
+    let west_upper = *upper.iter().min_by(|&&x, &&y| mid_of(&a, x).0.total_cmp(&mid_of(&a, y).0)).unwrap();
+    let xo_before = (a.edge_oneway(xo), a.w.net.edge_way(xo));
+    let lower_before: Vec<(u32, u8, u8)> = lower.iter().map(|&e| (e, a.edge_oneway(e), a.w.net.edge_way(e))).collect();
+
+    let mut reach = a.oneway_reach(&[west_upper]);
+    reach.sort_unstable();
+    assert_eq!(reach, upper, "oneway_reach names the whole upper leg across the crossover end");
+
+    assert_eq!(a.set_edge_oneway(west_upper, east_way(&a, west_upper)), 0, "{}", a.issues());
+    for &e in &upper {
+        let want = east_way(&a, e);
+        assert_eq!(a.edge_oneway(e), want, "upper leg piece {e} set eastbound");
+        assert_eq!(a.w.net.edge_way(e), want, "upper leg piece {e} runs eastbound");
+    }
+    assert_eq!((a.edge_oneway(xo), a.w.net.edge_way(xo)), xo_before, "crossover keeps its way");
+    for &(e, ow, w) in &lower_before {
+        assert_eq!((a.edge_oneway(e), a.w.net.edge_way(e)), (ow, w), "lower leg piece {e} keeps its way");
+    }
+
+    // Use automatic way (0) clears the set way on the whole upper leg.
+    assert_eq!(a.set_edge_oneway(west_upper, 0), 0, "{}", a.issues());
+    for &e in &upper {
+        assert_eq!(a.edge_oneway(e), 0, "upper leg piece {e} cleared to automatic");
+    }
+    assert_eq!((a.edge_oneway(xo), a.w.net.edge_way(xo)), xo_before, "crossover still keeps its way");
+    for &(e, ow, w) in &lower_before {
+        assert_eq!((a.edge_oneway(e), a.w.net.edge_way(e)), (ow, w), "lower leg piece {e} still keeps its way");
+    }
+}
+
+#[test]
+fn t7117_set_way_stops_at_a_fork() {
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near, scenes};
+    let mut a = api();
+    for (x0, x1) in [(0.0, 500.0), (2500.0, 3000.0)] {
+        assert_eq!(a.add_route(&ends(free(x0, 0.0), free(x1, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    }
+    let (w, e) = (node_near(&a, 500.0, 0.0), node_near(&a, 2500.0, 0.0));
+    a.set_route_join(&[500.0, -2.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, w), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    a.set_route_join(&[f64::NAN, f64::NAN, 2500.0, -2.0]);
+    assert_eq!(a.add_route(&ends(free(2000.0, 0.0), at_node(&a, e)), &[], 1, false), 0, "{}", a.issue_text());
+    let (n0, n1) = (node_near(&a, 1000.0, 0.0), node_near(&a, 2000.0, 0.0));
+    assert_eq!(a.add_route(&ends(at_node(&a, n0), at_node(&a, n1)), &[1500.0, 20.0, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends(at_node(&a, n0), at_node(&a, n1)), &[1500.0, -20.0, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
+    let trunk_w = scenes::piece_near(&a, 750.0, 0.0);
+    let top = scenes::piece_near(&a, 1500.0, 20.0);
+    let bot = scenes::piece_near(&a, 1500.0, -20.0);
+    let trunk_e = scenes::piece_near(&a, 2250.0, 0.0);
+
+    assert_eq!(a.oneway_reach(&[trunk_w]), vec![trunk_w], "reach stops at the fork");
+    assert_eq!(a.set_edge_oneway(trunk_w, 2), 0, "{}", a.issues());
+    assert_eq!(a.edge_oneway(trunk_w), 2);
+    assert_eq!(a.edge_oneway(top), 0, "top passing-loop leg untouched");
+    assert_eq!(a.edge_oneway(bot), 0, "bottom passing-loop leg untouched");
+    assert_eq!(a.edge_oneway(trunk_e), 0, "east trunk untouched");
+}

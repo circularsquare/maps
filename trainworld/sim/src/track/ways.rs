@@ -1,8 +1,8 @@
 //! The way single track runs by itself (T-3137, notes/T-3135.md "Direction"): the rule that fills a single track's
 //! way where the player set none, from the joins at its run's ends. The compile (`compile.rs`) reads the way it gives
-//! (`Network::edge_way`); nothing else decides a track's way. A way the player sets is spread to the branch points by
-//! the edit that sets it (`track_trace`, T-3957); a double's track takes a way of its own the same way, by its slot
-//! (T-4038, `set_tracks_way`).
+//! (`Network::edge_way`); nothing else decides a track's way. A way the player sets is spread to the branch points,
+//! past crossover ends on single track, by the edit that sets it (`track_trace`, T-3957); a double's track takes a way
+//! of its own the same way, by its slot (T-4038, `set_tracks_way`).
 
 use super::net::{Join, Network, Side};
 
@@ -265,27 +265,37 @@ impl Network {
     }
 
     /// T-3957: the track in slot `slot` of piece `e` (TWT7's order, from the left looking a to b) traced along its
-    /// continues out to the nearest branch points both ways: through nodes where just two pieces with as many tracks
-    /// meet (a station between them too), never into a crossover. As (piece, slot, walked a to b), from one end to
-    /// the other, `e` walked a to b; on single track it is `run_through`'s run cut at crossovers. Empty for a dead piece or a crossover.
+    /// continues out to the nearest branch points both ways: through nodes where two pieces with as many tracks meet,
+    /// stations included, and on single track past a crossover end; never into a crossover. As (piece, slot, walked a
+    /// to b), from one end to the other, `e` walked a to b. Empty for a dead piece or an out-of-range slot.
     pub fn track_trace(&self, e: u32, slot: u8) -> Vec<(u32, u8, bool)> {
         let ok = |p: u32| self.edge_ok(p) && self.edge_tracks[p as usize] == self.edge_tracks[e as usize];
         // (a slot past its tracks: a pick the app held from before an edit took a track away)
         if !ok(e) || slot >= self.edge_tracks[e as usize] {
             return vec![];
         }
+        let single = self.edge_tracks[e as usize] == 1;
+        if single && self.crossover_across(e) {
+            return vec![(e, slot, true)];
+        }
         let mut seen = std::collections::HashSet::from([e]);
         let (mut ahead, mut behind) = (vec![(e, slot, true)], vec![]);
         for back in [false, true] {
-            // T-6551: follow stored joins (`joint_slot`) across each 2-port joint instead of assuming slot i -> slot i.
+            // T-6551: follow stored joins (`joint_slot`) across each joint instead of assuming slot i -> slot i.
             let (mut cur, mut fwd, mut cur_slot) = (e, !back, slot as usize);
             loop {
-                let n = self.end_node(cur, fwd as u32) as usize;
-                let p = &self.node_ports[n];
+                let n = self.end_node(cur, fwd as u32);
                 let here = cur << 1 | fwd as u32;
-                let Some(&o) = p.ends().iter().find(|&&c| c != here).filter(|_| self.port_count(n as u32) == 2) else { break };
+                let next = if single {
+                    self.single_step(n, here)
+                } else if self.port_count(n) == 2 {
+                    self.node_ports[n as usize].ends().iter().copied().find(|&c| c != here)
+                } else {
+                    None
+                };
+                let Some(o) = next else { break };
                 let (oe, ow) = (o >> 1, (o & 1) as usize);
-                if !ok(oe) || !seen.insert(oe) {
+                if !ok(oe) || (single && self.crossover_across(oe)) || !seen.insert(oe) {
                     break;
                 }
                 let Some(s) = self.joint_slot(cur, fwd as usize, oe, ow, cur_slot) else { break };
@@ -428,8 +438,18 @@ impl Network {
         }
     }
 
+    /// The end a single carries on to at node `n` from end `here`, or none: the other end at a 2-end node, else
+    /// past a single crossover (`past_crossover`).
+    fn single_step(&self, n: u32, here: u32) -> Option<u32> {
+        if self.port_count(n) == 2 {
+            self.node_ports[n as usize].ends().iter().copied().find(|&c| c != here)
+        } else {
+            self.past_crossover(n, here)
+        }
+    }
+
     /// The run of single track through `e`: pieces (`in_run`) through 2-end nodes or past a single crossover
-    /// (`past_crossover`), as (piece, walked a to b) from one end to the other; whether it closes on itself.
+    /// (`single_step`), as (piece, walked a to b) from one end to the other; whether it closes on itself.
     /// A `crossover_across` piece is a run of one.
     fn run_through(&self, e: u32) -> (Vec<(u32, bool)>, bool) {
         if self.crossover_across(e) {
@@ -441,14 +461,8 @@ impl Network {
             let (mut cur, mut at_b) = (e, !back);
             loop {
                 let n = self.end_node(cur, at_b as u32);
-                let p = &self.node_ports[n as usize];
                 let here = cur << 1 | at_b as u32;
-                let next = if self.port_count(n) == 2 {
-                    p.ends().iter().copied().find(|&c| c != here)
-                } else {
-                    self.past_crossover(n, here)
-                };
-                let Some(o) = next else { break };
+                let Some(o) = self.single_step(n, here) else { break };
                 if !self.in_run(o >> 1) || self.crossover_across(o >> 1) {
                     break;
                 }
