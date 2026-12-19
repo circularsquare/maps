@@ -1,5 +1,7 @@
 # T-7147 plan: lines drawn on a double's own rails, not its piece's centre line
 
+**Call made mid-build, her 12-19:** "E19: okay / r38: okay": both rule wordings in landing 2 (T-7156) are approved as written below.
+
 Planner p7147, 12-19, against master ed585c2ae. Nothing here was run. Paths are under `trainworld/` unless they say otherwise.
 
 ## For Anita first

@@ -1,0 +1,28 @@
+1.
+VERDICT: simplest
+- L1 fixes the root fault in the one place that computes `shared_mid`: [drawn.rs:191-223](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/drawn.rs#L191-L223) (`end_meets_double`, `shared_mid_at`) and [polylines.rs:44-108](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L44-L108) (`sample_into`, `sample_mid`). Measuring from the two drawn rails' mean and sending `0` from `sample_mid` removes the piece-centre-line assumption without extra layers or repair steps.
+
+2. edit time ok
+- `shared_mid_at` and `sample_mid` run only inside `line_polylines_by` ([polylines.rs:899](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L899)), which already runs per changed line; no whole-world scan or trial-edit work is added.
+- `sample_into` resolves the partner rail / host spans / joint middles once per call, and `sample_mid` drops its per-point `rail_off` calls ([polylines.rs:86-98](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L86-L98)).
+
+3. derived state: none
+- All values are computed on read from stored track records and offsets; no new cached or synced state is added to `Network`, `Rail`, or saves.
+
+4. visible: as asked
+- Fixes off-centre doubles (Tashkent Amir Timur), station-edge single jogs (Venezia Mestre), and the Mirabad SW drawn-gap banner while leaving symmetric doubles unchanged; the 12 m Mirabad junction Y is split to T-7156. No new UI or player text.
+
+4b. limits: ok
+- Stop rules compare directly against master's banners on the same two saves in the same run (Mestre 16.00 px, Mirabad SW 4.00 px) with side-by-side zoom sweeps; no fixed speed/memory numbers.
+- L1 removes no penalty, rule, or test limit and adds/rewrites 0 track rule rows (only appends the two new Rust tests to R38's check column in [track-rules.md:176](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L176)).
+
+5. gaps: two L1 math edge cases that would open join gaps if coded as written, plus one minor helper location
+- **Lead-moved 2-track rails:** the plan writes `(off_other - off_self) / 2` ([T-7147-plan.md:43](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7147-plan.md#L43)). A 2-track `Rail` can have a lead-moved end via `Rail::moved_to` ([polylines.rs:287-298](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L287-L298), [drawn.rs:134-138](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/drawn.rs#L134-L138)), where `self.off_at(s)` includes `end_ramp` ([drawn.rs:183](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/drawn.rs#L183)) while the piece's own rail is `self.stored_at(s)`. On `single_off_double` (symmetric -2/+2 double with `self` moved to 0 at the joint), `(off_other - off_self) / 2` gives `-1 m` instead of `0`, opening a 1 m gap against the single. Fix: compute `0.5 * (self.stored_at(sc) + other.off_at(sc)) - self.off_at(sc)` (equals `(off_other - off_self) / 2` whenever `self.ends == [None; 2]`).
+- **Short single (`len < SHARED_MID_FADE_M`) meeting doubles at both ends:** master scaled one `-off_at(sc)` by `(fa + fb).min(1.0)` ([drawn.rs:219-222](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/drawn.rs#L219-L222)). With per-end shifts `m0` and `m1` (which can differ or have opposite signs), `fa * m0 + fb * m1` has `fb > 0` at `sc = 0` and `fa > 0` at `sc = len` when `len < 30 m`, so endpoints won't match `m0`/`m1` and will open a join gap. Fix: when both ends meet a double and `len < SHARED_MID_FADE_M`, linearly interpolate `m0 + (m1 - m0) * (sc / len)` (for `len >= SHARED_MID_FADE_M`, `fa * m0 + fb * m1` already equals `m0` at `0` and `m1` at `len`).
+- **Minor:** `Rail::tangent` currently lives in [polylines.rs:62-71](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L62-L71), not [drawn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/drawn.rs); move it to `drawn.rs` (or pass the left normal) so `double_mid_from` projects onto the exact `[-y, x]` `across` vector that `sample_into` emits ([polylines.rs:53-54](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L53-L54)).
+- Readers verified by `git grep`: `shared_mid_at` ([drawn.rs:204](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/drawn.rs#L204), [polylines.rs:54](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L54)), `end_meets_double` ([drawn.rs:100,104,191,219,220](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/drawn.rs#L100-L220)), `SHARED_MID_FADE_M` ([drawn.rs:56,100-105,219-220](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/drawn.rs#L56-L220), [polylines_tests.rs:850,904,993,999,1015,1027](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines_tests.rs#L850-L1027)), and `sample_mid` ([polylines.rs:81,1077](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/polylines.rs#L81-L1077)) all match the plan's table. Done commands and fixtures are complete; no new off-by-default setting or edit-pricing step.
+
+6. goals: none further away
+- T-7147's head tag in [TASKS.md:747](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L747) carries no goal tag (`{L:map-look}` only). Against [GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md), L1 advances L2 and L3 (remaining wide-double coverage held by T-7156, remaining banner/gap work by T-7148) and moves no goal further away once the two join-gap fixes in item 5 are applied.
+
+CHECK: PASS WITH FIXES
