@@ -357,6 +357,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-6907 [P3] {L:small-fixes} Refusal tags stay at their map spot
   - Context: Her 12-17: a refusal tag ('One-way track runs the wrong way') stays up a while at the same screen spot while the map moves under it, which is 'a bit weird'. Her ask: fixed in world space if that's easy, else gone faster, about a third as long. Astra, about 30 min.
   - Goal: A refusal tag stays on the map spot it is about while the map moves, or lasts a third as long.
+- T-7115 [P3] {L:small-fixes} Flyover checks in the track bar check pass again
+  - Context: Three older parts of checks/t3169-flyover-speed.mjs fail in T-7113's tree (its new bar layout parts pass): two curve labels show 61 and 118 km/h against the 80 km/h flyover tag, and a built high-speed flyover makes no new edges. Unknown whether master fails the same; run it there first. About 30 min, Astra.
+  - Goal: The check passes on master, or its stale parts match today's flyover rules
 - T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -706,9 +709,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
-- T-7113 [P2] {L:map-look} Track placement bar is narrower with the same rows (taking, 2026-12-19, agent t7113)
-  - Context: Her 12-19: 'still needlessly wide and could be narrower while still having the same number of rows'. Her mock artifacts/trainworld/scratch/orchestrator/berlin-1219/bar-her-mock.png (now: bar-now.png): row 3 Target max speed and Flyover target max speed, row 4 Tracks with its arrows and Track spacing. ToolBar.tsx. About 20 min, Astra.
-  - Goal: The bar with Advanced open matches her mock: four rows, about as narrow as the widest row
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -817,7 +817,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
-- T-7098 [P1] {L:releases} 0.5.0.4 text translated into every language
+- T-7098 [P1] {L:releases} 0.5.0.4 text translated into every language (taking, 2026-12-19, agent rel0504)
   - Context: Release sweep for beta 0.5.0.4 on the release branch tw/rel0504 at the tested commit 3cf521f8d: translate every key node trainworld/checks/i18n.mjs --stale lists as missing or stale, in every language. No code. About 30 min, Neon.
   - Goal: i18n.mjs --stale is clean on tw/rel0504.
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one

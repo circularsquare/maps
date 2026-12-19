@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7113 [P2] {L:map-look} Track placement bar is narrower with the same rows (2026-12-19): Bar sized by its widest row (about 465 px, was 693); four rows as in her mock, in both Track levels settings; t3169 check updated for four rows; its three older flyover parts fail and go to T-7115. Rest: T-7115. Close check (Neon): done.
 - T-6054 [P2] {L:region-redraws} India's split rows rebuilt (2026-12-19): India's split rows (Basantpur and the four outline-rule waves) rebuilt and shipped in t6992-in; split_zones finds no land split left in the 29 rows.
 - T-6992 [P2] {L:borders} India no-cut fit prepared, its held fixes riding along (2026-12-19): India solved with no cut at 5 km and half its farm and family workers off the commute, its 12 held jobs in one queue job (t6992-in, freeze 20261219-082641): trips 2.47 to 2.25, far 0.190 to 0.148, between 5.79 to 2.93 per 100; all 21 units settled, Maharashtra included.
 - T-7104 [P2] {L:map-look} {goal:L1} A line keeps its width past an island platform (2026-12-19): the rail-cover floor is gone from both spread formulas and coverTracks from WIDTH_CHANGES; the line keeps one width through an island stretch (her 12-14 T-6176 decision); the L3 gap is T-7107. Close check (Neon): goal trade approved: a-2026-12-19-7.
