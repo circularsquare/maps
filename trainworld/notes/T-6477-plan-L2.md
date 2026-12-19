@@ -1,5 +1,7 @@
 # T-6477 plan L2: a stopped train's whole length lies on its track
 
+**Call made mid-build, 12-19 08:24 (orchestrator, to t6477):** From the orchestrator: agent_cargo.py test t6477 has failed 3 times in a row. Stop retrying. Report now with Fate: left: the failing test names, what each expected and got, what you changed between the runs, and your read of the cause. A diagnosis on another model comes next.
+
 Written 12-19 against master c8ec0f96c (T-7086 landed). Replaces notes/T-6477-plan.md (12-14), which planned for code
 that has since changed. Read only, nothing was run. Sim paths are under `trainworld/sim/src/track/`, app paths under
 `trainworld/app/src/`.
