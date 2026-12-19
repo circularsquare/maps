@@ -122,17 +122,59 @@ impl TrackApi {
             let edge = edges.iter().copied().find(|&e| self.w.net.edge_ok(e)).ok_or(Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(0) })?;
             return Err(Issue::AddTrack { edge, why: "NoFit" });
         }
-        // the first picked piece's direction decides the side of every segment of the pick: a segment starts with
-        // its own picked piece run a to b, so its side is turned where that piece runs the other way
+        // Carry the side across shared end nodes where the two segments run through (opposite port sides);
+        // segments not reached start their own walk from the heading rule.
         let first = segs[0].0[0].0;
         let left = match side {
             0 => self.roomier_left(first),
             s => s > 0,
         };
-        let lfts: Vec<bool> = segs
-            .iter()
-            .map(|(run, _)| if run[0].0 == first { left } else { left == self.same_way(first, run[0].0) })
-            .collect();
+        let port_side = |node: u32, c: u32| -> Option<u8> {
+            let p = self.w.net.ports_at(node);
+            p.ends().iter().position(|&x| x == c).map(|k| p.side[k])
+        };
+        let seg_ends = |run: &[(u32, bool)], nodes: &[u32]| -> [(u32, u8, Option<u8>); 2] {
+            let (f0, l0) = (run[0], *run.last().unwrap());
+            let (n0, n1) = (nodes[0], *nodes.last().unwrap());
+            [
+                (n0, 0u8, port_side(n0, (f0.0 << 1) | u32::from(f0.1))),
+                (n1, 1u8, port_side(n1, (l0.0 << 1) | u32::from(!l0.1))),
+            ]
+        };
+        let mut at_node: HashMap<u32, Vec<(usize, u8, Option<u8>)>> = HashMap::new();
+        for (idx, (run, nodes)) in segs.iter().enumerate() {
+            for (node, end_i, ps) in seg_ends(run, nodes) {
+                at_node.entry(node).or_default().push((idx, end_i, ps));
+            }
+        }
+        let mut walked: Vec<Option<bool>> = vec![None; total];
+        for start in 0..total {
+            if walked[start].is_some() {
+                continue;
+            }
+            walked[start] = Some(if start == 0 {
+                left
+            } else {
+                left == self.same_way(first, segs[start].0[0].0)
+            });
+            let mut queue = std::collections::VecDeque::from([start]);
+            while let Some(i) = queue.pop_front() {
+                let lft_i = walked[i].unwrap();
+                let (run, nodes) = &segs[i];
+                for (node, end_i, side_i) in seg_ends(run, nodes) {
+                    let Some(si) = side_i else { continue };
+                    if let Some(adj) = at_node.get(&node) {
+                        for &(j, end_j, side_j) in adj {
+                            if walked[j].is_none() && side_j.is_some_and(|sj| sj != si) {
+                                walked[j] = Some(if end_i != end_j { lft_i } else { !lft_i });
+                                queue.push_back(j);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let lfts: Vec<bool> = walked.into_iter().map(Option::unwrap).collect();
         let mut piece_to_seg: HashMap<u32, usize> = HashMap::new();
         for (idx, (run, _)) in segs.iter().enumerate() {
             for &(e, _) in run {

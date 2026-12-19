@@ -1014,7 +1014,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   constructed and lists track and stations), the picked track's total length (its hover: "Length of the selected
   track", then the picked track's upkeep a day, once built for blueprint [T-3746]), and the
   actions in two rows [T-7067].
-  Top row: count, length, the track picture (with a + above and below whenever one whole place is picked, single track included, adding a track on that side as blueprint — on built track too, paid on Construct — with its price in the hover [T-4024, T-4085, T-7067]), the seven level buttons tinted as in the track bar (the one all the picked
+  Top row: count, length, the track picture (with a + above and below whenever one whole place or one unbranched stretch is picked — a double-click, or Shift-click or box pieces running through each shared node, single track included — adding a track along every segment of it on that side as blueprint, on built track too, paid on Construct, with its price in the hover [T-4024, T-4085, T-7067, T-7157]), the seven level buttons tinted as in the track bar (the one all the picked
   track is on solid), coloured mode icons (`ModeIcons`) for **Regular**, **High speed** and **Tram**
   [T-1898, T-3108, T-7067; `kindPicked`, `TrackApi::set_edges_kind`] (the kind all of it is solid, none when
   mixed; High speed's hover gives its name and 1.5x price): every picked piece to that kind in one

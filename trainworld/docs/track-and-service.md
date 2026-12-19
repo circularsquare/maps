@@ -555,8 +555,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   game's own (her 11-23 call, T-4085): the model holds 16 a piece (`tracks::MAX_TRACKS`, a path entry's 4-bit track
   key), and past that it is refused as any track that does not fit. A busway takes none; street tram track takes one
   and stays street tram (Anita 12-03, T-5355). One undoable blueprint edit for the whole pick; a segment that cannot take one is skipped and named
-  ("Added a track on {done} of {total} segments."). Its side: the one asked for (the track picture's +), else away
-  from the nearest other track within 40 m of the first piece's middle, the left where neither side has any.
+  ("Added a track on {done} of {total} segments."). Its side: the one asked for (the track picture's +), carried
+  along the stretch through shared end nodes where segments run through (opposite port sides; by heading only for a
+  segment not reached), else away from the nearest other track within 40 m of the first piece's middle, the left
+  where neither side has any.
   The track carries on through the segment. At each end it joins the nearest free track end across within 0.5 m
   (`LEAD_M`), including a loose end from an earlier edit, or stays loose (`Join::Loose`). Existing pairs and ways stay put.
   The new track copies the joined track's way, starting end first, including through segments added together.

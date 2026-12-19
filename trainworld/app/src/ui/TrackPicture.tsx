@@ -8,7 +8,7 @@
 
 import { useRef } from "preact/hooks";
 import { t } from "../i18n";
-import { addTrackPicked, bpPicked, canMakeAuto, directTracks, oneWayPieces, onlyOneKind, pickedTracks, pickPlace, selectPicked, type DirectionTarget } from "../game/blueprintPick";
+import { addTrackPicked, bpPicked, canMakeAuto, directTracks, onePlace, oneWayPieces, onlyOneKind, pickedTracks, pickPlace, pickStretch, selectPicked, type DirectionTarget } from "../game/blueprintPick";
 import { boundOf, isPicked, placeTracks, type Bound, type PlaceTrack } from "../game/oneTrack";
 import type { TrackEdge } from "../game/types";
 import { tool } from "../game/ui";
@@ -62,16 +62,21 @@ export function pickPictureTrack(edge: number, slot: number | null, whole?: numb
 
 export function TrackPicture() {
   const p = bpPicked.value, w = world.value;
-  const place = w ? pickPlace(p) : null;
+  const one = w ? onePlace(p) : null;
+  const stretch = w && one === null ? pickStretch(p) : null;
+  const place = w ? pickPlace(p, one, stretch) : null;
   const tracks = w && place ? placeTracks(w, place) : [];
   const picked = pickedTracks(p);
   const row = (id: number) => w!.edges.find((e) => e.id === id)!;
   // the top of the picture is a piece's left looking a to b where it heads east or north (`placeTracks`)
   const leftUp = (e: TrackEdge) => { const b = boundOf(w!, e, 0); return b === "east" || b === "north"; };
-  const whole = tracks.length >= 1 && !picked && tracks.every((x) => row(x.edge).kind !== 4);
+  const whole = tracks.length >= 1 && (one !== null || stretch !== null) && tracks.every((x) => row(x.edge).kind !== 4);
   const top = whole ? row(tracks[0].edge) : null, bottom = whole ? row(tracks[tracks.length - 1].edge) : null;
-  const up = useAddTrack(top ? [top.id] : [], top && leftUp(top) ? 1 : -1);
-  const down = useAddTrack(bottom ? [bottom.id] : [], bottom && leftUp(bottom) ? -1 : 1);
+  const asStretch = !!stretch && place?.length === 1;
+  const upPieces = top ? (asStretch ? stretch : [top.id]) : [];
+  const downPieces = bottom ? (asStretch ? stretch : [bottom.id]) : [];
+  const up = useAddTrack(upPieces, top && leftUp(top) ? 1 : -1);
+  const down = useAddTrack(downPieces, bottom && leftUp(bottom) ? -1 : 1);
   if (!w || !place || tracks.length < 1) return null;
   const pickTrack = (tr: PlaceTrack) => {
     const again = !!picked && picked.length === 1 && isPicked(tr, picked, []);
@@ -90,17 +95,17 @@ export function TrackPicture() {
     pressed: isPicked(tr, picked, p.edges),
     pick: () => pickTrack(tr),
   }));
-  const plus = (a: ReturnType<typeof useAddTrack>, e: TrackEdge, side: -1 | 1) => (
+  const plus = (a: ReturnType<typeof useAddTrack>, pieces: number[], side: -1 | 1) => (
     <button class="btn icon tp-add" aria-label={t("trackPicture.addSide")} data-tip={a.tip ?? undefined} disabled={!a.ok}
-      onClick={() => void addTrackPicked([e.id], side, a.counts)}>
+      onClick={() => void addTrackPicked(pieces, side, a.counts)}>
       <svg width={PLUS} height={PLUS} viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5v7M1.5 5h7" /></svg>
     </button>
   );
   return (
     <span class={"track-picture" + (whole ? " with-add" : "")} role="group" aria-label={t("trackPicture.label")}>
-      {top && plus(up, top, leftUp(top) ? 1 : -1)}
+      {top && plus(up, upPieces, leftUp(top) ? 1 : -1)}
       <TrackArrows rows={rows} />
-      {bottom && plus(down, bottom, leftUp(bottom) ? -1 : 1)}
+      {bottom && plus(down, downPieces, leftUp(bottom) ? -1 : 1)}
     </span>
   );
 }

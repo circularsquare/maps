@@ -215,6 +215,8 @@ fn t4024_side_and_refusals() {
     assert!((a.blueprint_cost() - before - p[0]).abs() < 1e-6);
     assert_eq!(a.w.net.edge_recs[wx as usize].n(), 3);
     assert!(a.w.net.by_track(st_w));
+    t7157_a_bent_stretch_keeps_its_side();
+    t7157_same_side_branches_do_not_carry_side();
 }
 
 #[test]
@@ -389,4 +391,54 @@ fn trial_stats() -> (u64, f64) {
         .into_iter()
         .find(|s| s.name == "tw.trial")
         .map_or((0, 0.0), |s| (s.calls, s.ms))
+}
+
+fn t7157_a_bent_stretch_keeps_its_side() {
+    use crate::track::wasm::test_util::{at_node, scenes::piece_between};
+    let mut a = api(true);
+    // U-shaped stretch: south arm east, curved bend drawn reversed (b1 -> b0) so the walk exercises end_i == end_j flips,
+    // north arm west, with spurs at both bend nodes so each is its own segment.
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let (a0, b0) = (node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0));
+    assert_eq!(a.add_route(&ends(free(2000.0, 1200.0), free(0.0, 1200.0)), &[], 1, false), 0, "{}", a.issues());
+    let (b1, a2) = (node_near(&a, 2000.0, 1200.0), node_near(&a, 0.0, 1200.0));
+    assert_eq!(a.add_route(&ends(at_node(&a, b1), at_node(&a, b0)), &[2600.0, 600.0, 0.0, 0.0], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, b0), free(3500.0, -400.0)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, b1), free(3500.0, 1600.0)), &[], 1, false), 0, "{}", a.issues());
+    let (arm1, bend, arm2) = (piece_between(&a, a0, b0), piece_between(&a, b1, b0), piece_between(&a, b1, a2));
+    assert!(!a.same_way(arm1, arm2), "arms run opposite ways so the heading rule would flip");
+
+    for order in [[arm1, bend, arm2], [arm2, bend, arm1]] {
+        let before = a.blueprint_cost();
+        let preview = a.preview_add_track(&order, 1);
+        assert_eq!(&preview[1..3], &[3.0, 3.0], "{preview:?} {}", a.issues());
+        assert_eq!(a.add_track(&order, 1), 0, "{}", a.issues());
+        assert!((a.blueprint_cost() - before - preview[0]).abs() < 1e-6, "preview equals edit cost (R36)");
+        assert_eq!(new_keys(&a, arm1, &[0]), vec![(1, 0)], "arm1 keeps left/inside (order {order:?})");
+        assert_eq!(new_keys(&a, bend, &[0]), vec![(1, 1)], "reversed bend flips to right/inside (order {order:?})");
+        assert_eq!(new_keys(&a, arm2, &[0]), vec![(1, 0)], "arm2 keeps left/inside (order {order:?})");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+    }
+}
+
+fn t7157_same_side_branches_do_not_carry_side() {
+    use crate::track::wasm::test_util::{at_node, scenes::piece_between};
+    let mut a = api(true);
+    // Y-junction: trunk west->j, two branches leaving j on the same port side (east-northeast and east-southeast).
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let j = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(4000.0, 400.0)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(4000.0, -400.0)), &[], 1, false), 0, "{}", a.issues());
+    let (na, nb) = (node_near(&a, 4000.0, 400.0), node_near(&a, 4000.0, -400.0));
+    let (br_a, br_b) = (piece_between(&a, j, na), piece_between(&a, j, nb));
+    let p = a.w.net.ports_at(j);
+    let side_of = |e: u32| p.side[p.ends().iter().position(|&c| c == (e << 1)).unwrap()];
+    assert_eq!(side_of(br_a), side_of(br_b), "both branches leave j on the same port side");
+
+    // Walk must not carry/flip side across same-side branches; both keep left (slot 0) via heading fallback.
+    let preview = a.preview_add_track(&[br_a, br_b], 1);
+    assert_eq!(&preview[1..3], &[2.0, 2.0], "{preview:?} {}", a.issues());
+    assert_eq!(a.add_track(&[br_a, br_b], 1), 0, "{}", a.issues());
+    assert_eq!(new_keys(&a, br_a, &[0]), vec![(1, 0)], "branch A gets left (slot 0)");
+    assert_eq!(new_keys(&a, br_b, &[0]), vec![(1, 0)], "branch B keeps left (slot 0), not flipped inside the V");
 }
