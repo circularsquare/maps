@@ -708,12 +708,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A line keeps its full width beside lines on other tracks, at every zoom, and moves aside instead
   - Other: notes/line-width-changes-2026-12-14.md
 - T-6592 [P2] {L:map-look} {goal:L1} A line keeps one width along its whole way
-  - Context: Her 12-10: 'this is like the 5th time ... a more general fix'; 12-14: 'gets thinner whenever nearish an island platform'. The one-stroke and per-track widths still differ (10.7 vs 8.0 px zoomed out), and T-6176's Goal keeps the step.
+  - Context: Her 12-10: 'this is like the 5th time ... a more general fix'; 12-14: 'gets thinner whenever nearish an island platform'. The 10.7 vs 8.0 px step is gone on master (T-6998 L1, T-6955, T-7008, T-7021). Left: a test that fails on any width change not on one named list (plan L2, about 40 min, Astra); the island widening (up to 43% from z15.2 trams, z15.6 rail) is T-7104.
   - Goal: A line is one width along its whole way, in every view and zoom, with a test that checks it
 - T-6909 [P2] {L:map-look} Traffic view close in draws riders alike on every piece
   - Context: Landing 3 of notes/T-6900-plan.md, now folded into T-6998 landing 2. Close in, Traffic view's riders band differs between one-stroke and per-track pieces. Settled 12-17 (a-2026-12-17-72): keep the band as it is today.
   - Goal: Close in, Traffic view draws a line's riders the same way on every piece.
 - T-6944 [P3] {L:map-look} Thin spits stay joined to land in schematic water
+  - Plan: notes/T-6592-plan-L2.md
   - Context: anson-ryea's open-source PR 54: spits and necks like Sandy Hook break off as islands with the water button on. The patch predates the move to Rust and doesn't apply; T-3872 fixed part of it. First look whether it still breaks (NYC packs offline: a non-US spit), then take only its rejoin guard (Astra, 30-45 min); skip the coast re-fit.
   - Goal: A thin spit of land stays joined to the mainland in the schematic.
   - Other: notes/pr-survey-2026-12-17.md
@@ -721,10 +722,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The train shader, picking and the train guard draw a train on the other platform with a made-up 50 m swerve (acrossAt, TURNBACK_M). T-7082 sends the real ways. Takes over T-7055's bay and row maths. Landing 2 of notes/T-7082-plan.md, about 90 min, Neon.
   - Goal: A train on the other platform is drawn, clicked and followed along the track it runs; acrossAt and TURNBACK_M are gone.
   - Other: notes/T-7082-plan.md
-- T-7087 [P2] {L:map-look} {goal:L3} A line's colour runs along the crossovers its trains use (taking, 2026-12-19, agent t7087)
-  - Context: Close in, a double's pair stroke opens its middle, so a crossover folded into it (T-7021) shows bare grey. Her 12-18: 'yes of course a lines color should be drawn along the crossover.' A crossover no train of the line uses stays grey. Landing 3 of notes/T-7082-plan.md, about 50 min, Neon.
-  - Goal: Once a pair parts, a used crossover is drawn in its line's colour; zoomed out the double looks as now.
-  - Other: notes/T-7082-plan.md
+- T-7104 [P2] {L:map-look} {after:T-6592} {goal:L1} A line keeps its width past an island platform
+  - Context: Near an island platform the tracks part and a lone line widens up to 43% to cover them (from z15.2 trams, z15.6 rail; notes/T-6592-plan-L2.md). Her 12-18 on trains up to 2 px outside a double's line: 'yes this is fine probably' (a-2026-12-18-12, use as --goal-ok for L3). Needs a plan; about 30 min, Astra.
+  - Goal: A line is the same width through an island platform's stretch as either side of it
+  - Other: notes/T-6592-plan-L2.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
