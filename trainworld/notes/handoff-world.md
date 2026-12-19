@@ -36,7 +36,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    (571acf0ab), runner bohc91wpi (log scratch/orchestrator/rq-run-in.log), queue cores 6; waiting on machine cores
    (trainworld's Rust builds). At its end: fit board (expect held; `fit_board.py yes IN` if as scratch), close
    T-6054, India parts of T-5571/T-5059, T-6992; if Maharashtra fails, wait for T-7110 then `-From solve`. Then
-   prepare Pakistan (add mwh's rebuild), SA, BR, HT, CA. India STARTED 02:46 (kit log artifacts/trainworld/t6992-run.log).
+   prepare Pakistan (add mwh's rebuild), SA, BR, HT, CA. India STARTED 02:46 (kit log artifacts/trainworld/t6992-run.log). 12-19 08:10: all 21 joint groups passed, Maharashtra included (t6992-join.log); registering, then freeze. t7110 agent ended "left" (r-2ddd1e80): demand suite and my real-unit checks run after India.
    Disk under 30 GB (12-19 03:50): after India is approved, drop data/work/pre-T6992 (about 12.9 GB unique).
    **T-7110 real-unit checks are mine** (trainworld orch 0 asked; it lands on my verdict, keeps tree t7110): when the
    world cores free (after India), resume the India-prep helper (it knows scratch/t6992prep/mumstage.py) on t7110's
