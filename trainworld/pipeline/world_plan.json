@@ -9745,7 +9745,6 @@
     "run_batch": "20261219-034134",
     "built": "2026-12-19T03:56:07",
     "shipped": "2026-11-03T16:17:17",
-    "claim": "20261219-034134",
     "steps": {
      "build": 66.1,
      "stations": 2.5,
@@ -17723,7 +17722,6 @@
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:10:05",
     "shipped": "2026-11-03T16:17:21",
-    "claim": "20261219-034134",
     "steps": {
      "build": 21.0,
      "stations": 3.8,
@@ -26815,7 +26813,6 @@
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:12:55",
     "shipped": "2026-11-03T16:17:27",
-    "claim": "20261219-034134",
     "steps": {
      "build": 15.4,
      "stations": 1.4,
@@ -149437,7 +149434,6 @@
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:10:42",
     "shipped": "2026-11-03T16:17:45",
-    "claim": "20261219-034134",
     "steps": {
      "build": 25.9,
      "stations": 2.8,
@@ -156338,7 +156334,6 @@
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:11:39",
     "shipped": "2026-11-03T16:18:16",
-    "claim": "20261219-034134",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 80.7,
@@ -169024,7 +169019,6 @@
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:09:51",
     "shipped": "2026-11-03T16:19:16",
-    "claim": "20261219-034134",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.6,
@@ -177488,7 +177482,6 @@
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:11:05",
     "shipped": "2026-11-03T16:19:57",
-    "claim": "20261219-034134",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.6,
@@ -185309,7 +185302,7 @@
    "id": "krj",
    "name": "Khurja",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -185350,29 +185343,40 @@
      "Khair",
      "Shikarpur",
      "Araniya"
-    ]
+    ],
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "uttar",
    "run": {
-    "run_batch": "20261103-081104",
+    "run_batch": "20261219-041612",
+    "built": "2026-12-19T04:26:49",
+    "shipped": "2026-11-03T16:20:36",
+    "claim": "20261219-041612",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 9.3,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 30.7,
-     "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 0.9
+     "build": 15.1,
+     "stations": 1.9,
+     "places": 2.7,
+     "routes": 31.1,
+     "merge": 1.0,
+     "everyday": 1.5
     },
-    "built": "2026-11-03T08:30:41",
+    "built_sha": {
+     "json_sha256": "2f0ee25124c5740fc6894ef1f51cfe1c43a0a24ad4cf161ba64065f360e70b1c",
+     "bin_sha256": "d05004da60a32d5cc89f50dfe63017c1655283bca7a15970561334eaebf9bb15"
+    },
+    "built_on": "50b7c459daf03f9d",
+    "gated": "2026-12-19T04:31:17",
     "gate": {
      "warn": [
       "university_rate 0.0",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-11-03T10:00:38",
-    "shipped": "2026-11-03T16:20:36"
+    "gate_sha": {
+     "json_sha256": "2f0ee25124c5740fc6894ef1f51cfe1c43a0a24ad4cf161ba64065f360e70b1c",
+     "bin_sha256": "d05004da60a32d5cc89f50dfe63017c1655283bca7a15970561334eaebf9bb15"
+    }
    }
   },
   {
@@ -189866,7 +189870,6 @@
     "run_batch": "20261219-034134",
     "built": "2026-12-19T03:52:35",
     "shipped": "2026-11-03T16:21:00",
-    "claim": "20261219-034134",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.9,
@@ -193353,7 +193356,6 @@
     "run_batch": "20261219-034134",
     "built": "2026-12-19T03:52:14",
     "shipped": "2026-11-03T16:21:18",
-    "claim": "20261219-034134",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.1,
@@ -199016,7 +199018,6 @@
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:09:40",
     "shipped": "2026-11-03T16:21:48",
-    "claim": "20261219-034134",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.8,
@@ -199638,7 +199639,7 @@
    "id": "tdu",
    "name": "Tandur",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -199699,30 +199700,41 @@
      "Kotepally",
      "Bantwaram",
      "Yalal"
-    ]
+    ],
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "telangana",
    "run": {
-    "run_batch": "20261103-084339",
+    "run_batch": "20261219-041612",
+    "built": "2026-12-19T04:29:24",
+    "shipped": "2026-11-03T16:21:52",
+    "claim": "20261219-041612",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 26.4,
-     "stations": 3.1,
-     "places": 4.8,
-     "routes": 42.4,
-     "merge": 1.8,
-     "nocar": 1.9,
-     "everyday": 1.0
+     "build": 20.5,
+     "stations": 2.0,
+     "places": 2.2,
+     "routes": 39.8,
+     "merge": 2.0,
+     "everyday": 2.6
     },
-    "built": "2026-11-03T09:28:51",
+    "built_sha": {
+     "json_sha256": "2add63dcb008dfe57e044989838df9613ad711dc971c758bc74587ed7fe69beb",
+     "bin_sha256": "9b318193acffc6b5ceac6d988c13c67bc2e9b0de6306fabc80e25b52ae1b02cf"
+    },
+    "built_on": "9cb50829ade9a844",
+    "gated": "2026-12-19T04:32:58",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6324.6767578125",
+      "top_school_cell_pupils 6319.142578125",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-03T10:02:02",
-    "shipped": "2026-11-03T16:21:52"
+    "gate_sha": {
+     "json_sha256": "2add63dcb008dfe57e044989838df9613ad711dc971c758bc74587ed7fe69beb",
+     "bin_sha256": "9b318193acffc6b5ceac6d988c13c67bc2e9b0de6306fabc80e25b52ae1b02cf"
+    }
    }
   },
   {
@@ -202854,7 +202866,6 @@
     "run_batch": "20261219-034134",
     "built": "2026-12-19T04:10:37",
     "shipped": "2026-11-03T16:22:09",
-    "claim": "20261219-034134",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.3,
@@ -203027,7 +203038,7 @@
    "id": "smt",
    "name": "Gajwel",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -203082,28 +203093,40 @@
     "hand_edit": {
      "task": "T-5059",
      "why": "Plan units ringed by another row's land go to the row they touch: Tigaon (touches only Delhi's units) to Delhi, Nandigama (only Mahbubnagar's) to Mahbubnagar, Shamirpet (only Hyderabad's) to Hyderabad; the zone left by Shamirpet takes its biggest unit's name, Gajwel (T-5059)"
-    }
+    },
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "telangana",
    "run": {
-    "run_batch": "20261103-084339",
+    "run_batch": "20261219-041612",
+    "built": "2026-12-19T04:29:28",
+    "shipped": "2026-11-03T16:22:11",
+    "claim": "20261219-041612",
     "steps": {
-     "build": 18.8,
-     "stations": 2.2,
-     "places": 3.1,
-     "routes": 55.0,
-     "merge": 0.8,
-     "nocar": 1.6,
-     "everyday": 1.2
+     "build": 19.2,
+     "stations": 1.6,
+     "places": 2.8,
+     "routes": 44.2,
+     "merge": 1.8,
+     "everyday": 2.5
     },
-    "built": "2026-11-03T09:45:32",
+    "built_sha": {
+     "json_sha256": "8379f5ec2a4475b080117d860532256d623585e2f31a9d04e3fcddc141d27bd8",
+     "bin_sha256": "2ab12ffa4d5faf1922b4256d82b10b1e7caa5e2ff4e72db01f87dd8a897c2b0d"
+    },
+    "built_on": "a3ea85eb551a9c57",
+    "gated": "2026-12-19T04:32:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6424.908203125"
+      "university_rate 0.0",
+      "top_school_cell_pupils 6356.009765625",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-03T10:02:21",
-    "shipped": "2026-11-03T16:22:11"
+    "gate_sha": {
+     "json_sha256": "8379f5ec2a4475b080117d860532256d623585e2f31a9d04e3fcddc141d27bd8",
+     "bin_sha256": "2ab12ffa4d5faf1922b4256d82b10b1e7caa5e2ff4e72db01f87dd8a897c2b0d"
+    }
    }
   },
   {
@@ -204076,7 +204099,7 @@
    "id": "zir",
    "name": "Ziradei",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -204111,29 +204134,40 @@
     "unit_names": [
      "Ziradei",
      "Andar"
-    ]
+    ],
+    "rebuilt_for": "T-6992"
    },
    "solve_region": "bihar",
    "run": {
-    "run_batch": "20261103-084339",
+    "run_batch": "20261219-041612",
+    "built": "2026-12-19T04:31:19",
+    "shipped": "2026-11-03T16:22:16",
+    "claim": "20261219-041612",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 10.3,
-     "stations": 1.3,
-     "places": 1.8,
-     "routes": 9.3,
+     "build": 14.5,
+     "stations": 1.9,
+     "places": 1.7,
+     "routes": 10.1,
      "merge": 1.0,
-     "nocar": 1.6,
      "everyday": 1.3
     },
-    "built": "2026-11-03T09:47:44",
+    "built_sha": {
+     "json_sha256": "d44d5540a9aff556722bb2530e65ecafdd1a4306f2995f040b0ce5be8174bb17",
+     "bin_sha256": "c3e49e3c89088862e50df6f049fc0b5830e4a7809eb508cebb66d4781d42ac86"
+    },
+    "built_on": "23c8b20240fa5707",
+    "gated": "2026-12-19T04:34:36",
     "gate": {
      "warn": [
       "university_rate 0.0",
       "fleet_range 3"
      ]
     },
-    "gated": "2026-11-03T10:02:27",
-    "shipped": "2026-11-03T16:22:16"
+    "gate_sha": {
+     "json_sha256": "d44d5540a9aff556722bb2530e65ecafdd1a4306f2995f040b0ce5be8174bb17",
+     "bin_sha256": "c3e49e3c89088862e50df6f049fc0b5830e4a7809eb508cebb66d4781d42ac86"
+    }
    }
   },
   {
