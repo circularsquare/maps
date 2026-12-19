@@ -6,6 +6,48 @@ notes/T-7118-check.md (pass with three fixes, all folded in below).
 **Orchestrator calls (12-19):** lines keep their saved routes after the heal (no reroute on load); no badge for
 unpaired ends beside track; R9's new wording approved by Anita 12-19 ("7118: sure").
 
+## Design round 12-19 (after Neon's build, report r-823c1ba8; this section overrides the ones below)
+
+**Finding.** All 7 of Katia's cuts have a `Join::Loose` end at the joint (read-only probe on master's WASM,
+`loose_track_ends` at each cut: n266 e234 both outer tracks; n503 e481; n585 and n679 both sides; n626 e612's -2
+rail; n681 e679). The game writes `Join::Loose` in two places only: Add a track (`wasm/crossings.rs`
+`segment_ops`, at the segment's end nodes) and `store_joins` (an added track's end no free rail across lines up
+with). Load, copy, merge and split only carry or clear it (`decode.rs`, `world/join.rs`, `Tracks::cleared_at`). No
+tool lets a player set it. Until T-6491 (12-16, first published in 0.5.0.4), Add a track left every new track loose
+at both segment ends (her 11-21 call, "connections are manual"). T-6491 made it join a free end it lines up with
+(R90), at laying only. Since then it is also loose when the joining try is refused (`segment_tries` falls back to
+`connect = false`). So the root cause is Add a track's old rule, carried in her day-357 game from 0.5.0.3 or
+earlier: an added outer track lined up with the track across and was never joined. It is not `lay_joins`' drop,
+which leaves ends Auto. Not player intent: a loose end lined up with a rail across is drawn as one continuous
+track, and R90 now joins exactly that case when the track is laid.
+
+**Revised invariant.** At a node, two track ends on opposite sides, on different pieces of 2+ tracks, both with ids,
+neither linked and neither with any pair there, whose rails meet within `LEAD_M` are paired, and a loose one of them
+becomes Auto. This is R90's laying rule (`store_joins`' added-end step: nearest free end within `LEAD_M`, set Auto)
+applied whenever rails come to meet, and once to old saves. "Neither with any pair" replaces "neither loose": the
+heal never makes a merge onto a joined track (as `store_joins` never does), and an end meeting two rails takes the
+nearest, one partner each.
+
+**What changes for the worker.**
+- `meet_pairs` counts loose ends, skips any end that already has a pair, pairs nearest first one to one, and returns
+  the loose ends it pairs so the caller sets them Auto (`Op::Edge` at edit time; the records directly in
+  `pair_met_ends`, before its `take_touch` and `derive`).
+- `lay_joins`: the completion leaves loose the ends this same edit laid (in `laid.ends` or `laid.tracks`). Those are
+  Add a track's fallback, whose joining try was just refused, or ends `store_joins` already tried; pairing them
+  would refuse the fallback too and cost the player the segment (the `segment_tries` comment).
+- I6's new check skips loose ends (it has no laid set). held-saves counts every end, loose included, after load.
+- `t7118_her_warsaw_joints_heal_on_load`: all 7 cuts carry on after the heal (n626's -2 rail from e612 onto e619,
+  and likewise the other six), none of those ends is loose, and every line has the same path as in the unhealed load.
+- Stop rule added: any Add a track test (`addtrack_tests.rs`, `connect_tests.rs`) whose outcome changes: stop and report.
+
+**Rule wording.** None needed. R9's approved wording ("...rails of multi-track pieces that meet there are joined...")
+now holds without a loose exception. Optional fold, orchestrator's call (it is a shortening, so an ack): R90's join
+clause becomes a copy of R9. Old: "Adding a track takes its neighbour's drawn shape and spacing; its ends join free
+ends they line up with, taking their way." New (21 words): "Adding a track takes its neighbour's drawn shape and
+spacing, and its ends take the way of the tracks they join."
+
+VERDICT: simplest (one rule, R90's, applied at laying, when rails come to meet, and once on load)
+
 **Differs from the task as filed (9c):** this landing covers rails that meet but have no pair (Katia's Warsaw: 7
 joints, 2, 3 and 4 tracks each side). Wider-to-narrower joints whose extra tracks lost their merge (diagnosis writers
 1, 2 and 4) are split off to landing 2, which needs a design round first (see "Landing 2"). No refusal or rollback is
