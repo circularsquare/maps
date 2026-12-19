@@ -1,0 +1,4 @@
+# T-7084 plan
+
+**Call made mid-build, 12-18 23:39 (orchestrator, answering t7084's question 1):** Yes: update those strokeWidth.test.ts expectations to the uncapped spread (the old ones encoded the jump her T-7084 removes); the station-box cap still thins the stroke itself. Only the spread/ribbon inputs change; keep every other assert. Save the sheet in artifacts/trainworld/scratch/t7084/ and I'll copy it. Before-capture from master as you propose is fine. Question: "strokeWidth.test.ts expects capped width in spread and ribbon calculations, conflicting with T-7084. May I update these expectations to uncapped spread and run this focused test? I recommend yes. Also review/T-7084 is outside writable roots so I propose saving the sheet in scratch/t7084 for orchestrator to copy. HEAD and master map sources have no diff, so I will capture before editing for master."
+
