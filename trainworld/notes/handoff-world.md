@@ -46,8 +46,12 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    Her answer 12-19 (via trainworld orch 4): "yes NYC rebuild with no cut is ifne though im confused why we didnt have the rest of us rebuilt with it", so NYC ships in 0.5.0.4. Nine metros built, gated, registered (fix 54684467a). Job 2 QUEUED 12-19 08:35 on her "did we do the US
    rebuild? if not, why not" (t6814-us-solve, job file scratch/orchestrator/t6814-us-solve-job.json; dry run gave the
    plan's 10 units, northeast now named hfd-us-northeast); DONE 11:02 (freeze 20261219-110022, 10 units passed): trips 3.152 -> 3.160, far 0.234 -> 0.219,
-   between 4.21 -> 3.64 (NHTS 3.13/0.262, ACS 3.31), unheld, accepted. After-checks (plan section 5: headers,
-   airports, hospitals pool, water) in a Sonnet helper (scratchpad t6814after). Told trainworld orch 10 (NYC figure
+   between 4.21 -> 3.64 (NHTS 3.13/0.262, ACS 3.31), unheld, accepted. After-checks PASS (scratchpad t6814after): all 237
+   headers at 25/1/no flat/1, rebuilt_for on the ten (world_plan.json); airports moved onto terminals (jobs within 3 km
+   JFK +6%, IAD +26%, PHL -1%: pulled in from beyond 3 km, totals equal, accepted as the intended move); nine medical
+   audits name relations; OSM water with piers on all ten. hospital_beds.py pool NOT run yet (writes
+   pipeline/hospital_beds.json): run it after Pakistan's job. T-6814 left as its clean-up (tasks.py left). Keep
+   pre-T6814 until trainworld's NYC riders check reports. Told trainworld orch 10 (NYC figure
    diffs; riders check on her NYC save asked). Left after the checks: plan's Deletes (code, docs) as a builder,
    pre-T6814 delete, close T-6814; T-1933, T-203, T-3568 notes. c853 widened to the US. A China pair check (bei-gua,
    sha-gua before/after) runs read-only in a helper (scratchpad cnpairs) for her question. Tell trainworld orch when done. NYC real-save check to her
