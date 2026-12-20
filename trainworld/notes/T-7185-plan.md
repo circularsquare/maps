@@ -1,5 +1,10 @@
 # T-7185 plan: overtakes read the trains' own tracks
 
+**Mid-build call (orch 20, 12-19 21:25, from the Opus code-written review artifacts/trainworld/review/t7185-review.md):**
+in `t7185_no_overtake_on_one_track`, the local's stop hold at C is expected to equal the shared platform's queue delay
+(`cap.delay[local_plat][lev]` on worked levels), not 0.0: the plan's expectation was wrong, no rule changes. Then rerun
+so the `express_on_plat` assert runs.
+
 Written 12-19 against master b9575f3db (T-7119 landed as 885a191a7). Paths are under `trainworld/sim/src/track/` unless they
 start with `trainworld/`. Nothing was run.
 
