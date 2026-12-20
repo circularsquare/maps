@@ -1,5 +1,7 @@
 # T-7214 plan: a hand-moved train stops where its own waits fit
 
+**Call made mid-build, 12-20 04:11 (orchestrator, to t7214):** Orchestrator: you have run a_moved_local_keeps_its_own_waits three times without a pass. Stop retrying. Report now: what the test expected and got each time (the numbers), what you changed between runs, and your read of whether the code or the test's premise is wrong (for example: does the walk ever reach a departure whose own variant has waits, on this fixture?). Don't change the test's expected result. A diagnosis on another model follows your report.
+
 Written against master 4dab25106. **Lands after T-7213** (notes/T-7213-plan.md), on top of it: both edit
 `move_range`. T-7213 adds its `Why::Midnight` cap after rule 2 and before `raw_lo`/`raw_hi`; this plan changes only
 rule 1, above that cap, so the midnight limit stays the last word on a moved train's day and comes through unchanged.
