@@ -6,8 +6,9 @@ https://anita.garden/noritetsu/ and in use. Anita views it at http://localhost:8
 
 Read this, then `spec.md` sections your task touches (10a "Visitor text" for any text), and `README.md` for how to
 run things. `HANDOFF.md` is the history of the September-October build-out (who owned what, every country's
-decisions); grep it, don't read it whole. Per-country choices: `<cc>_sources.md`. Orchestrator: also
-`docs/orchestrator.md` and `notes/handoff.md`. Open work: `TASKS.md`.
+decisions); grep it, don't read it whole. Per-country choices: `<cc>_sources.md`. Standard new-lines refresh and
+safe publish procedure: `docs/refresh.md`. Orchestrator: also `docs/orchestrator.md` and `notes/handoff.md`. Open
+work: `TASKS.md`.
 
 ## Where things are
 

@@ -1610,7 +1610,7 @@ def drawn_ways(region):
     cid, cx, cy = c["id"], c["x"], c["y"]
     on_route = {ref for tags, members in rels.values() if tags.get("type") == "route"
                 for ty, ref, role in members
-                if ty == "w" and (not role or role.startswith(("forward", "backward")))}
+                if ty == "w" and (not role or role == "route" or role.startswith(("forward", "backward")))}
     wids, wkind = [], []
     for wid, (tags, nodes) in ways.items():
         kind = KIND.get(tags.get("railway"))

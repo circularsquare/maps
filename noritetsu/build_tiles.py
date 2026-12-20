@@ -147,7 +147,7 @@ def load(region, log):
         if tags.get("type") != "route":
             continue
         for ty, ref, role in members:
-            if ty == "w" and (not role or role.startswith(("forward", "backward"))):
+            if ty == "w" and (not role or role == "route" or role.startswith(("forward", "backward"))):
                 on_route.add(ref)
 
     log(f"loaded {len(ways)} ways, {len(stops)} stops, {c['id'].size} coords, "

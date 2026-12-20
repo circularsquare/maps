@@ -118,6 +118,25 @@ were deleted after extracting on 2026-09-30; `data/proc/<region>/` keeps what ca
 them. Geofabrik's `-latest` URLs for Switzerland and Korea were redirect-looping that day; the
 dated `<country>-YYMMDD.osm.pbf` files worked.
 
+## Refreshing newly opened lines
+
+`tools/refresh.py` checks which countries have new passenger rail routes, infrastructure line
+relations, stations, or register updates since each country's last extract date (via QLever's
+daily OSM Planet index plus lightweight external register checks), and runs the per-country
+extract, post-extract steps, rebuild, `line_types.py`, `build_regions.py`, and `ride_check.py`
+gate on only the countries you pick:
+
+```powershell
+python tools/refresh.py check --all                  # scan all 120 countries (~35 s)
+python tools/refresh.py check cn in jp               # check specific countries
+python tools/refresh.py plan cn in                   # print download, extract and rebuild commands
+python tools/refresh.py run cn in --fetch-register   # download, extract, rebuild, build_regions, ride_check
+```
+
+Downloaded `.osm.pbf` files are deleted after extracting unless `--keep-pbf` is passed. The
+script never commits, pushes, or deploys. Full refresh, verification, and safe publish checklist:
+`docs/refresh.md`.
+
 ## What each step does
 
 - **extract.py** — three passes over the .pbf, writing raw material to `data/proc/<region>/`:

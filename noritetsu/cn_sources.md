@@ -395,3 +395,35 @@ kind, which `_short_snaps` now drops, leaving the line no section. Its two stati
 no live station lies within 200 m, and their only neighbour on the old lines was each other.
 An alias to the Badaling railway station (about 470 m off) would credit a ride on a line
 nobody rode. It comes back under its own id when the relation is mended. HISTORY.md, 2026-12-02.
+
+## 2026-12-18 extract refresh and Xi'an Metro fix (2026-12-19)
+
+Refreshed via `tools/refresh.py run cn in --fetch-register` on Geofabrik `china-261218.osm.pbf`
+(deleted after extracting) and a fresh `12306_station_name.js` (3,404 -> 3,423 stations, +19):
+
+- **Xi'an Metro Lines 3, 4, 6, 10 and 14 restored** (plus the reverse directions of Line 9 and
+  Xihu Line, and the Badaling ground funicular): OSM mappers tagged their track way members with
+  `role="route"` instead of a blank role, so `build_model.py` dropped every track way. Adding
+  `is_track_role` (`role == "route"`) in `build_model.py`, `build_tiles.py`, `ownership.py`, and
+  `pieces.py` brings all 12 Xi'an Metro lines in cleanly (Line 3 38.0 km, Line 4 34.2, Line 6
+  38.9, Line 10 33.4, Line 14 42.1).
+- **2026-11-25 China Railway train-number reform**: `rules/cn.py` (`CN_TRAIN`) and
+  `tools/line_types.py` (`pre_cn`) now recognise the new `N` (140 km/h, former `T`) and `V`
+  (120 km/h, former `K`/numbered) prefixes, keeping all 1,145 single-train OSM routes as named
+  trains (`service=True`).
+- **New lines (all confirmed open to passengers)**: Chaohu–Ma'anshan HSR (`巢马高速线`, 60.3 km,
+  opened 2026-11-27), Huaibei–Bengbu HSR (`淮蚌高速线`, 127.4 km, opened 2026-11-27), Dawan
+  Railway (`达万线`, 156.1 km), Shanghai–Chongqing–Chengdu HSR Nantong piece (`沪渝蓉高速线`,
+  12.5 km); new metros Nanjing Line 6 (32.5 km, 2026-09-29), Hefei S1 (34.5 km, 2026-11-19),
+  Chongqing Line 15 (47.8 km, 2026-11-12), Changchun Line 5 (18.9 km, 2026-09-28), Urumqi
+  Line 2 north section (12.8 km, 2026-11-15), Fuzhou Line 6 east extension (35.3 km,
+  2026-12-01). Register lines 506 -> 522 (127,503 km); stations 10,262 -> 10,832.
+- **Beijing–Shanghai HSR renamed in OSM** (`京沪高铁` -> `京沪高速线`, 1,305.1 km, 32 sections):
+  `aliases.json` maps the old id `c442f379e71` -> `c6218c3b4ed`; `check_model.py` updated.
+- **`SKIP_ROUTES` in `rules/cn.py`**:
+  - Shenzhen Metro Line 2 (`2752374`, `9622750`) and Line 8 (`21381274`, `21381275`) trimmed
+    short-turns skipped so `carry_line_aliases` remaps `m13176924` and `m21381276` onto the
+    full 63.0 km combined `地铁 2&8号线` (`m21771804`), clearing all 1,434 Shenzhen pairs from
+    `tools/ride_check.py`.
+  - Xi'an Kunming Lake Sightseeing ART (`18140008`, rubber-tired guided bus tagged
+    `railway=tram`) skipped.

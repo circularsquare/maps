@@ -1215,6 +1215,46 @@ my_sources.md, "The East Coast Rail Link" and "The 2026-12-16 extract".
   lost, no line id gone. Traced Gombak - Kota Bharu in the page: 518.6 of 518.6 km, 100%
   (artifacts/noritetsu/ecrl-2026-12-17/ecrl-gombak-kota-bharu.png). Not deployed.
 
+## 2026-12-19: N-016 new-lines refresh tool, role="route" fix (Xi'an), and China + India refresh
+
+- **Built `tools/refresh.py` (N-016)**: `check --all` scans all 120 countries in ~38 s via
+  QLever's daily OSM Planet SPARQL endpoint (passenger rail routes, infrastructure relations,
+  and new `railway=station` nodes assigned to countries by `regions.json` outlines and diffed
+  against each country's `data/proc/<cc>` snapshot) plus lightweight external register checks
+  (`cn` 12306 station list, `jp` MLIT N02 release year, `in` IR GTFS repo, `ch` Schienennetz).
+  `plan <cc...>` prints each country's download/extract/rebuild recipe; `run <cc...>` downloads
+  Geofabrik extracts (resolving dated URLs, deleting `.osm.pbf` after extraction), runs
+  `extract.py` and per-country `--clip`/`--fill`/`--join` steps, rebuilds model and tiles,
+  runs `line_types.py`, `compare_lines.py`, `build_regions.py`, and gates with `ride_check.py`.
+  Report saved to `artifacts/noritetsu/refresh-check-2026-12-19.json` (81 countries with new
+  OSM/register items, 39 quiet; `jp` shows MLIT `N02-25` available).
+- **Fixed `role="route"` track ways** (`is_track_role` in `build_model.py`, plus `build_tiles.py`,
+  `ownership.py`, `pieces.py`): OSM route relations whose track ways carry `role="route"` were
+  dropped as wayless. Trialled on `mx` (0 lines differ) and `tr` (+Ankaray 7.87 km, +Boztram
+  6.12 km, Adaray 0.88 -> 8.66 km, 0 register lines moved). In `cn`, this restored all 5 missing
+  Xi'an Metro lines (Lines 3, 4, 6, 10, 14), bringing all 12 Xi'an Metro lines onto the map.
+- **China Railway 2026-11-25 renumbering**: added `N` (140 km/h, former `T`) and `V` (120 km/h,
+  former `K`/plain) prefixes to `rules/cn.py` and `tools/line_types.py` so 1,145 single-train
+  OSM routes stay classified as named trains.
+- **Refreshed `cn` and `in` on 2026-12-18 Geofabrik extracts** (`tools/refresh.py run cn in
+  --fetch-register --refresh-live`; `cn_sources.md`, `in_sources.md`):
+  - `cn`: register lines 506 -> 522 (127,503 km; +Chaohu–Ma'anshan HSR 60.3 km, +Huaibei–Bengbu
+    HSR 127.4 km, +Dawan Railway 156.1 km, +Nantong HSR piece 12.5 km; `京沪高铁` -> `京沪高速线`
+    aliased in `aliases.json`); new metros Nanjing Line 6, Hefei S1, Chongqing Line 15,
+    Changchun Line 5, Urumqi Line 2, Fuzhou Line 6 extension; all 12 Xi'an Metro lines present.
+  - `in`: register lines 724 -> 724 (67,137 km); +Bengaluru Pink Line (6.56 km, 6 stations) and
+    +Pune Metro Pink Line (22.08 km).
+  - `build_regions.py` updated (`cn` 139,778 km, `in` 67,201 km, `my` 2,464 km). All 9 new
+    China/India metros and HSR lines verified open via news sources. In `rules/cn.py`,
+    `SKIP_ROUTES` skips Shenzhen's trimmed Line 2/8 short-turns (so `carry_line_aliases` maps
+    `m13176924` and `m21381276` onto the full 63.0 km combined `地铁 2&8号线` `m21771804`) plus
+    Xi'an's rubber-tired Kunming Lake ART (`18140008`). `ride_check.py` across `cn,in,my`:
+    307,076 of 307,406 live pairs placed (99.89%; 330 unplaceable from scattered OSM edits).
+    Standard refresh and safe-publish procedure documented in `docs/refresh.md` (linked from
+    `CLAUDE.md` and `README.md`). Verified visually in headless Chrome:
+    `artifacts/noritetsu/refresh-2026-12-19/{xian_metro,bengaluru_pink}.png`. Deployed to R2
+    2026-12-20 alongside `my` (Malaysia ECRL).
+
 ## The reader contract's notes, as of 2026-10-01
 
 `HANDOFF.md` keeps the contract itself (what `build()` returns) in short form. The longer notes

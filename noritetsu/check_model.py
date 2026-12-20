@@ -856,7 +856,7 @@ REGISTER = {
     # differ in extent; where they do the note says so. The build runs station centre to
     # station centre over OSM track. Sources and faults in cn_sources.md.
     "cn": [
-        ("京沪高铁", "", 1318.0, "北京南-上海虹桥, WP 京沪高速铁路"),
+        ("京沪高速线", "", 1318.0, "北京南-上海虹桥, WP 京沪高速铁路 (OSM renamed 京沪高铁 -> 京沪高速线 by 2026-12-18)"),
         ("沪昆高速线", "", 2266.0, "上海虹桥-昆明南, WP 沪昆高速铁路"),
         ("徐兰高速线", "", 1395.0, "徐州东-兰州西, WP 徐兰高速铁路"),
         ("兰新客专线", "", 1786.0, "兰州西-乌鲁木齐, WP 兰新客运专线"),

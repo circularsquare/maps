@@ -204,3 +204,16 @@ Anita's rule elsewhere is de facto: track is drawn as trains actually run.
 - The country outline used by tools/build_regions.py (religiondots' country_shapes, else
   Natural Earth) should be checked for which line it draws in Kashmir before India is put on
   the map, so the Srinagar valley track falls inside India's outline.
+
+## 2026-12-18 extract refresh (2026-12-19)
+
+Refreshed via `tools/refresh.py run cn in --fetch-register` on Geofabrik `india-261218.osm.pbf`
+(deleted after extracting). Register lines stayed 724 -> 724 (67,137 km; IR GTFS repo still at
+2026-08-30). Newly added OSM metro lines:
+
+- **Bengaluru Namma Metro Pink Line** (`m21817261`, Suddaguntepalya / S.G. Palya – Kalena
+  Agrahara, 6.56 km, 6 stations, opened 2026-11-14).
+- **Pune Metro Pink Line (Line 3)** (`Pink Line: Maan ⇔ District Court Pune`, 22.08 km).
+- Ride-check gate: 171 unplaceable pairs in `in` across 7 lines (mostly OSM edits at Sabarmati
+  on Jaipur–Ahmedabad line, Chennai Phase 2 Yellow Line, Kolkata Blue Line Kavi Subhash, and
+  Siwan Junction).

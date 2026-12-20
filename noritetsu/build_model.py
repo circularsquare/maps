@@ -55,6 +55,12 @@ ROUTE_KINDS = {"train", "subway", "light_rail", "tram", "monorail", "funicular"}
 STOP_ROLES = ("stop", "stop_entry_only", "stop_exit_only")
 
 
+def is_track_role(role):
+    """Way member role that carries route track: blank (PTv2), forward/backward, or 'route'
+    (used by some mappers, e.g. Xi'an Metro Lines 3/4/6/10/14, Guadalajara Tren Ligero, Ankaray)."""
+    return not role or role == "route" or role.startswith(("forward", "backward"))
+
+
 def stop_members(members):
     """A route's stop nodes: its stop-role members, or, where it has fewer than two, those and
     its platform-role nodes. Helsinki's tram routes list only platforms (tram 13 one stop and
@@ -452,7 +458,7 @@ def assemble(members, ways, coords):
     runs = []
     cur_n, cur_c = [], []
     for ty, ref, role in members:
-        if ty != "w" or (role and not role.startswith(("forward", "backward"))):
+        if ty != "w" or not is_track_role(role):
             continue
         w = ways.get(ref)
         if w is None:
@@ -502,7 +508,7 @@ def travel_dirs(members, ways, runs):
             pos.setdefault(n, (ri, k))
     out = {}
     for ty, ref, role in members:
-        if ty != "w" or (role and not role.startswith(("forward", "backward"))):
+        if ty != "w" or not is_track_role(role):
             continue
         w = ways.get(ref)
         if w is None or len(w[1]) < 2:
@@ -2281,7 +2287,7 @@ def build(region, log):
             from build_tiles import KIND, rank_of
             on_route = {ref for t, m in rels.values() if t.get("type") == "route"
                         for ty, ref, role in m
-                        if ty == "w" and (not role or role.startswith(("forward", "backward")))}
+                        if ty == "w" and is_track_role(role)}
             keep = [wid for wid, (t, _n) in ways.items()
                     if KIND.get(t.get("railway")) and (rank_of(KIND[t["railway"]], t) < 2
                                                        or wid in on_route)]
@@ -2322,7 +2328,7 @@ def build(region, log):
             n_transit += 1
             for rid in rids:
                 for ty, ref, role in routes[rid][1]:
-                    if ty == "w" and (not role or role.startswith(("forward", "backward"))):
+                    if ty == "w" and is_track_role(role):
                         way_lines[ref].add(lid)
             kind = pick(mtags, "route", "route_master")
             build.border_only.append({
@@ -2344,7 +2350,7 @@ def build(region, log):
             # Which ways this line runs over, so clicking a piece of track on the map can
             # say which lines use it.
             for ty, ref, role in routes[rid][1]:
-                if ty == "w" and (not role or role.startswith(("forward", "backward"))):
+                if ty == "w" and is_track_role(role):
                     way_lines[ref].add(lid)
                     own_ways.add(ref)
         own = {}                              # the line's own track graph, built on demand
@@ -2994,7 +3000,7 @@ def register_way_lines(region, lines, geoms, log):
     cid, cx, cy = c["id"], c["x"], c["y"]
     on_route = {ref for tags, members in rels.values() if tags.get("type") == "route"
                 for ty, ref, role in members
-                if ty == "w" and (not role or role.startswith(("forward", "backward")))}
+                if ty == "w" and is_track_role(role)}
 
     # Web Mercator metres, as in ownership.py. Conformal, so a buffer is round everywhere;
     # it is inflated by 1/cos(lat), which is corrected per section when buffering.

@@ -552,13 +552,15 @@ def pre_cn(l, x, ctx):
         return "commuter"
     if has(r"旅游", t):
         return "tourist"
-    m = re.match(r"\s*([GDCKTZSYL]?)(\d{1,4})", l["ref"] or l["name"])
+    m = re.match(r"\s*([GDCKTZSYLNV]?)(\d{1,4})", l["ref"] or l["name"])
     if m:
         letter, n = m.group(1), int(m.group(2))
         if letter in "GDC" and letter:
             return "high_speed"
-        if letter in ("K", "T", "Z", "L"):
+        if letter in ("K", "T", "Z", "L", "N"):
             return "intercity"
+        if letter == "V":
+            return "intercity" if n <= 5998 else "regional"
         if letter == "S":
             return "commuter"
         if letter == "Y":

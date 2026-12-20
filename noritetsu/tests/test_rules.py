@@ -54,8 +54,19 @@ class TestCountryRules(unittest.TestCase):
         self.assertFalse(svc("ca", "Corridor", network="VIA Rail"))
         self.assertTrue(svc("us", "Coast Starlight"))
         self.assertFalse(svc("us", "Northeast Regional"))
+        self.assertTrue(svc("cn", "G1"))
+        self.assertTrue(svc("cn", "N85：西安 -> 喀什"))
+        self.assertTrue(svc("cn", "V4161：延安 -> 西安"))
+        self.assertTrue(svc("cn", "V7549/V7550：西安 -> 长武"))
+        self.assertFalse(svc("cn", "西户线"))
         # never for anything but route=train
         self.assertFalse(bm.looks_like_service({"name": "EC 112"}, "subway", "at"))
+
+    def test_track_roles(self):
+        for ok in ("", "forward", "backward", "forward:left", "route"):
+            self.assertTrue(bm.is_track_role(ok), ok)
+        for bad in ("platform", "platform_entry_only", "stop", "inactive"):
+            self.assertFalse(bm.is_track_role(bad), bad)
 
     def test_service_if_all_routes_are(self):
         routes = {1: ({"name": "Juna PYO 273"}, []), 2: ({"name": "Juna PYO 276"}, [])}

@@ -116,7 +116,7 @@ def routed_ways(rels):
     for tags, members in rels.values():
         if tags.get("type") == "route" and tags.get("route") in bm.ROUTE_KINDS:
             for ty, ref, role in members:
-                if ty == "w" and (not role or role.startswith(("forward", "backward"))):
+                if ty == "w" and bm.is_track_role(role):
                     on_route.add(ref)
     return on_route
 
