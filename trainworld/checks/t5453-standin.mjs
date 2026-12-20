@@ -1,12 +1,14 @@
-// T-5453: unit tests of the kept demand result's stand-ins (app/src/workers/demandCache.ts), loaded in Node (22.18+
-// strips the types). A provisional result written under an edited network leaves out deleted lines and stations and
+// T-5453: unit tests of the kept demand result's stand-ins (app/src/workers/demandCache.ts).
+// A provisional result written under an edited network leaves out deleted lines and stations and
 // lines whose stops changed in number, so a load reads no undefined id and no line's loads of the wrong length; it is
 // never an exact hit (the load solves again); a stand-in of other packs, levels or zones keeps its bubbles only where
 // their zone's pack and level are the solve's.
 //   node trainworld/checks/t5453-standin.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CACHE_VERSION, canonical, coarseOf, fromStored, keptModes, noStandIn, standsIn, standsInNeed, toStored } from '../app/src/workers/demandCache.ts';
+import { demandCache } from './lib/demand-cache.mjs';
+
+const { CACHE_VERSION, canonical, coarseOf, fromStored, keptModes, noStandIn, standsIn, standsInNeed, toStored } = demandCache;
 
 const P = 5;
 const line = (stops, riders) => ({ ridersPerDay: riders, fullestPct: 40, boardings: Array(stops).fill(1), loads: Array.from({ length: P }, () => new Float32Array(2 * (stops - 1)).fill(riders)) });

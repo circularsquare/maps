@@ -7,7 +7,9 @@
 // 2. The early lookup's pack hold (openHold.ts, demandCache.ts `holdsAhead`, `saveNetKey`).
 import { Holding, MARKET_UNIT, measure, planHolding } from '../app/src/workers/demandPlan.ts';
 import { OpenHold } from '../app/src/workers/openHold.ts';
-import { BUILD, holdsAhead, saveNetKey } from '../app/src/workers/demandCache.ts';
+import { demandCache } from './lib/demand-cache.mjs';
+
+const { BUILD, holdsAhead, saveNetKey } = demandCache;
 
 let fails = 0;
 const ok = (cond, what) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${what}`); if (!cond) fails++; };
