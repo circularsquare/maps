@@ -39,14 +39,17 @@ jobs are counted once. Jobs at addresses in no row (dead space) are counted nowh
   outside). It is the same idea as Japan's `mesh_inside_share` (pipeline/japan.py).
 
 ## Part B: `--fresh "<why>"` on `world_run.py build|rebuild`
-**Invariant: a row named with `--fresh` and not yet rebuilt for this task builds anew, whatever its status.** That
-covers gated, parked with an intact pack, built and shipped rows. It is backed up and set planned like any reset.
+**Invariant: a row named with `--fresh` and not yet rebuilt for this task builds anew if it is shipped, parked,
+built or gated.** It is backed up and set planned like any reset.
 - **Needed because:** `row_inputs` (simbin.py) stamps a row's inputs with `code=""` on purpose, and
   `needs_build` returns False for gated rows (gate_record.py). A code fix re-gates a parked pack unchanged
   (test_parked_keeps_pack.py `test_code_fix_regates_parked_row_without_build`), and nothing rebuilds a gated row.
   The only other route, hold then unhold (setbuilt.py), is Anita's hold, and it refuses gated rows.
 - **Retry-safe:** a retry of the same task skips rows already rebuilt for it (`rebuilt_already`).
-- **`--why`:** `--fresh` implies it, so `skip_unchanged` doesn't drop a parked row.
+- **`--why`:** `--fresh` fills `retry_unchanged` when `--why` is missing, so `skip_unchanged` doesn't drop a parked
+  row and the reason is recorded.
+- **Statuses:** a fresh reset applies to shipped, parked, built and gated rows. Planned rows build anyway, and held
+  rows stay refused.
 - **Not chosen:** putting hook code in `row_inputs`. It would rebuild every row of a country on any edit to its
   module, and still miss gated rows.
 
@@ -60,12 +63,18 @@ covers gated, parked with an intact pack, built and shipped rows. It is backed u
   - Module docstring and the `plan_jobs` docstring: one clause, "a key's jobs follow its addresses; those outside
     the row are not the row's".
 - **pipeline/rebuild.py**
-  - `parse_kind` adds `--fresh` (a reason of at least WHY_MIN characters, as `--why`).
-  - `resets`: true for a fresh row not `rebuilt_already`, for any status in `REBUILD_FROM` plus gated.
-  - `rebuild_rows`: the gated `continue` and the `REBUILD_FROM` refusal skip fresh rows.
-  - `skip_unchanged`: bypassed under `--fresh`.
-- **pipeline/world_run.py** `claim`: no edit expected. `reset` already sets planned and stamps `rebuilt_from`. The
-  worker confirms that a gated row reset to planned is unregistered at its region's start (`region_held`, "stale").
+  - `parse_kind` adds `--fresh` (a reason of at least WHY_MIN characters, as `--why`). When `--why` is missing,
+    `retry_unchanged` takes `--fresh`'s reason, so `again=` (world_run.py:1039) records it.
+  - `resets`: true for a fresh row not `rebuilt_already` whose status is shipped, parked, built or gated. Planned
+    rows are left out: they build anyway, and a reset would back them up and stamp `rebuilt_from: planned`, against
+    `test_a_row_planned_already_is_stamped_and_not_backed_up`.
+  - `rebuild_rows`: under `--fresh`, gated is allowed on top of `REBUILD_FROM`, and the gated `continue` doesn't
+    apply. Held and unknown statuses stay refused (docs/world-run.md: "Build and rebuild refuse held rows").
+  - `skip_unchanged`: bypassed under `--fresh`, because `retry_unchanged` is filled.
+- **tools/rebuildq.py** `run`'s launch pinning: add `--fresh` to the value-taking flags (`--root`, `--jobs`,
+  `--why`) it skips when finding the names argument (rebuildq.py:269).
+- **pipeline/world_run.py** `claim`: no edit. `reset` already sets planned and stamps `rebuilt_from`. Neon's check
+  confirmed that a gated row reset to planned is unregistered at its region's start (`region_held`, "stale").
 - **docs/demand-worldwide.md** "Jobs of the plan rows": one sentence, "a key's jobs are shared over its addresses
   inside and outside the row; only the inside share is the row's".
 - **docs/world-run.md** "Backups and retries": one sentence on `--fresh`.
@@ -74,7 +83,8 @@ covers gated, parked with an intact pack, built and shipped rows. It is backed u
     wholly outside both. The helper's inside shares sum to 1 across the two plus outside, and the wholly-outside CEP
     gives either row nothing.
   - pipeline/test_rebuild_rows.py `RebuildRows`: a gated row and an intact parked row named with `--fresh` reset to
-    planned; a retry of the same task does not reset them again; without `--fresh` both keep their status. Copy the
+    planned; a held row named with `--fresh` is still refused; a planned row is not reset (no backup); a retry of the
+    same task does not reset them again; without `--fresh` both keep their status. Copy the
     fixture from `test_claimed_row_refused_and_gated_row_kept` and `test_a_retry_keeps_rows_already_rebuilt_for_the_task`.
 
 ## Readers, from a search
@@ -83,6 +93,8 @@ covers gated, parked with an intact pack, built and shipped rows. It is backed u
 - `resets`: world_run.py:515 (`claim`), :614 (backup list); tests test_parked_keeps_pack.py:218, :225,
   test_rebuild_rows.py:62, :183.
 - `parse_kind`: world_run.py:1670, osm_sweep.py:84, tools/rebuildq.py:254, test_freeze_app.py:66, test_rebuild_rows.py:58.
+  Its value flags are listed again by hand at tools/rebuildq.py:269. That is a second copy of the list: name it in
+  the report, and leave the fold to the code health review.
 - `skip_unchanged`, `REBUILD_FROM`, `retry_unchanged`: rebuild.py:86-153, world_run.py:1039 (`again=`).
 
 ## Deletes
@@ -99,8 +111,7 @@ the other edge towns' jobs move from a hot spot at a zone's edge to where they a
 the same. No new text. The changelog item is the orchestrator's call at the Brazil release, folded into T-6996's.
 
 ## Not asked for
-- Check the other countries whose plan rows take jobs by municipio for the same sliver fault? Mexico places DENUE
-  points, so it is clear; others not checked.
+None. Other countries' jobs builds are a separate look, not part of this plan.
 
 ## Edit time and derived state
 Pipeline only. No game edit-time work, and no stored state to keep in sync.
@@ -108,6 +119,7 @@ Pipeline only. No game edit-time work, and no stored state to keep in sync.
 ## Production files
 - pipeline/brazil.py#_share#plan_jobs
 - pipeline/rebuild.py#parse_kind#resets#rebuild_rows#skip_unchanged
+- tools/rebuildq.py#run (the value-flag tuple in launch pinning)
 - pipeline/test_brazil_share.py#*
 - pipeline/test_rebuild_rows.py#RebuildRows
 - docs/demand-worldwide.md
@@ -117,7 +129,9 @@ Pipeline only. No game edit-time work, and no stored state to keep in sync.
 Run from the tree root. It is read-only: `brazil.py check` is in worker_allowlist.py's `PIPELINE_READS`. It reads the
 res-9 packs and `data/packs/<id>.boundary.geojson`, and writes nothing (every cache it uses is on disk):
 
-    venv/Scripts/python.exe trainworld/pipeline/brazil.py check rod,soc,itb,mau,cbx,alt,sbn,mnc,arp,bbx,beo,cbd,cni,cpd,cpi,imp,jeq,pel,poo,saw,smi,txx,ubr,umu
+    venv/Scripts/python.exe trainworld/pipeline/brazil.py check rod soc itb mau cbx alt sbn mnc arp bbx beo cbd cni cpd cpi imp jeq pel poo saw smi txx ubr umu
+
+(Ids separated by spaces: `check` reads each argument as one id.)
 
 **Read it as master against the fix in one run.** "jobs now" is the built pack (master's code), "RAIS" is the
 tree's. Stop rules:
@@ -141,7 +155,8 @@ Nothing runs on Brazil. The T-6996 job stopped with exit 4 at wave 5's gated che
 1. Rebuild the 24 rows under T-7221, so a retry skips rows already rebuilt for it. Run it as a rebuildq job or by
    hand, detached, with a core claim as brazil.ps1 does:
    `world_run.py build T-7221 rod,alt,arp,bbx,beo,cbd,cbx,cni,cpd,cpi,imp,itb,jeq,mau,mnc,pel,poo,saw,sbn,smi,soc,txx,ubr,umu --fresh "T-7221: jobs of a municipio counted once" --jobs N`.
-   It backs up the countries touched (the reset rule), unregisters, rebuilds and gates them. It does no solve, because
+   `world_run.py` takes its ids comma-separated. As a rebuildq job, the `--fresh` value is skipped when it pins the
+   names (Part B). The run backs up the countries touched (the reset rule), unregisters, rebuilds and gates them. It does no solve, because
    kind `build` doesn't solve.
 2. Check: `notes/T-3688/kit/gated.py` on all 178 of T-6996's rows (`$Rows` in the kit) exits 0. A parked row there
    goes through docs/adding-a-country.md section 6 first. Without this, the solve blocks that row's whole unit
@@ -149,7 +164,7 @@ Nothing runs on Brazil. The T-6996 job stopped with exit 4 at wave 5's gated che
 3. `powershell -NoProfile -ExecutionPolicy Bypass -File artifacts/trainworld/scratch/t6996prep/kit/brazil.ps1 -From solve`,
    started hidden as the kit's header says. It takes the prejoin backup, runs `solve T-6996 BR`, checks shipped, then
    split_zones. The solve selects gated rows whatever their `rebuilt_for`, so the T-7221 tag doesn't matter to it.
-4. After the freeze: `brazil.py check rod,soc,itb` on the shipped packs. "RAIS" now matches "jobs now" (ratio 1.00).
+4. After the freeze: `brazil.py check rod soc itb` (ids separated by spaces) on the shipped packs. "RAIS" now matches "jobs now" (ratio 1.00).
 
 ## Estimate and builder
 About 60-70 minutes of one agent. T-3747's whole RAIS build took 64 minutes on Opus. This is about 40 minutes for
