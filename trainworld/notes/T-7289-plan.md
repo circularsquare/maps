@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-20 16:58 (orchestrator, to t7289):** Don't edit app/src/game/registry.json: it is game data synced from world data's freezes (agent-tree refuses direct edits, and the next sync overwrites them). Restore it with agent-tree.mjs restore t7289 trainworld/app/src/game/registry.json. If the app must stop reading a frame field there, make the code ignore it, and say in your report which field the pipeline should stop writing; I pass that to world data.
 
+**Call made mid-build, 12-20 17:12 (orchestrator, to t7289):** Neon review: FAIL, artifacts/trainworld/review/t7289-review.md (read it whole): the app diff is clean, but 5 check helpers/scripts still send Equirect stXY to the now Mercator-only demand worker, which breaks 9 demand-worker checks. Move those helpers to Mercator coordinates (one shared helper if they repeat the same conversion), run each of the 9 checks the review names, plus typecheck and gates, and report. Change no check's expected result; if one would have to change, stop and ask.
+
 Neon check gaps folded in (orch 14 helper, 12-20).
 
 Planner, 12-20, against master ece113e5c. Nothing here was run. Paths are under `trainworld/`.
