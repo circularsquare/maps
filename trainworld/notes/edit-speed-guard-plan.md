@@ -1,73 +1,170 @@
-# Edit speed, the guard: the same edit at one, two and four New Yorks
+# T-6558 plan: the guard, the same edit at one, two and four New Yorks (landing 3 of 12)
 
-About 120 minutes, Gemini Neon, one landing (sim and worker). The page part is its own 45 minutes inside landing 8. Waits on nothing.
-Design: notes/edit-independent-of-save-size-2026-12-14.md. Read only; nothing below was run.
+Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
+right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
+`trainworld/sim/src/track/`. Nothing here was run.
 
-## Model and invariant
-**The same edit, with the same surroundings, runs each piece of code as often on a save four times as big.** The counts come from the compiler and from the JavaScript engine, so nobody places
-counters and nobody can forget one.
+**Differs from the task as filed (her 12-19 rule):**
+- **Three landings, not one.** About 195 minutes in all, over the 90-minute cap for one run. 3a: the copied NYC. T-6558: the simulation
+  count and the list. 3c: the worker count. Titles are at the end.
+- **The page count is not here, and was not in landing 8.** T-6563 landed without it and gave it to its split-off "Lines and
+  Stations lists" task (T-6563-plan.md:54-61), which is not in TASKS.md yet. The orchestrator files that task, or files the
+  page count as its own task after 3c.
+- **What T-6558 leaves behind:** `checks/reach-known.json`, committed, which T-6567 reads (T-6567-plan.md:16, :151). Its
+  header names the sides counted: "sim" after T-6558, then "sim, worker" after 3c. Also the copied saves and each run's
+  list under `artifacts/trainworld/save-size/`.
 
-**The rule that tells a scan from a search.** Each edit runs on NYC once, twice and four times over.
-- A loop over the save grows by N, then by 2N. A search in a sorted list grows by 1 a call, then by 1 a call again.
-- A block fails when its growth from two to four copies is over 1.5 times its growth from one to two, and over 16 runs.
-- So no percentage is needed, and log-time lookups pass however often they are called.
+## Simplest model and invariant
+**The same edit, with the same surroundings, runs each block of code as often on a save four times as big.** The counts
+come from the compiler (simulation) and from V8 (worker), so nobody places counters and nobody can forget one.
+- **The rule that tells a scan from a search.** Each edit runs on NYC copied once, twice and four times. A loop over the save
+  grows by N, then by 2N. A search in a sorted list grows by 1, then by 1 again. A block fails when its growth from two to
+  four copies is over 1.5 times its growth from one to two, and over 16 runs (design section 3, Carbon's floor). No
+  percentage is needed, and log-time lookups pass however often they are called.
+- **Why nothing simpler:** hand-placed counts (`mod scans`, mod.rs:110-203) see only the 5 scans someone named. Timing at
+  three sizes is noise on one core. A list of functions to watch is the list that gets forgotten.
+- **Track rules:** no row added, none removed. The guard checks GOALS.md P1 ("The wait after an edit grows with what the
+  edit touches, not with the size of the save"), which is no track rule.
 
-## The fixture
-- **A whole copy, made in Rust** from the loaded network: every table copied with its ids shifted and its places moved, then derived once. `TrackApi::clip` and `paste` won't do: they leave out bus and ferry lines, broken lines, buildings and kept stops.
-- **No table can be left out:** the copier takes the network struct apart by name with no `..`, so a new table fails to compile until someone says how it is copied.
-- **Enough of everything:** before copying, the seed NYC gets at least 20 each of broken lines, bus, busway and ferry lines, buildings, passages, kept stops, separated pairs, planned moves, stations with spread tracks, blueprint pieces and stations.
-- The copies stand where NYC's own land is, far enough apart that no search reaches across; water and terrain are off in all three sizes.
-- It must load with the same running and broken lines per copy as the first. Cached in artifacts, keyed by a hash of the save and the copier.
+## The six gaps, fixed
+1. **Stale "expected on the list".** Landings 1, 2, 4-9 have landed (ARCHIVE.md:9, :377-506). The 8 track tables are read
+   by piece, and `kept.rs` is incremental but for `lines_moved`. The stop rule in "Done" now names what grows on master today.
+2. **Wrong gate file.** gates.mjs runs in workers' trees too (gates.mjs:1-4). The count runs at landing only, as a step in
+   `agent-tree.mjs#testBeforeLock` beside the full Rust tests. gates.mjs is not edited.
+3. **Two gates refuse the old layout.** `trackWriteGate` (gates.mjs:154-162) counts `TrackRec {` even in a pattern, so the
+   copier goes in `wasm/tests/util.rs`, the one test file it already lets write raw track (gates.mjs:155). `unnamedNewTests`
+   (track-rules.mjs:169-171) wants a rule row for each new `#[test]` under sim/src/track, so the guard's file joins `UNKEYED`
+   (track-rules.mjs:151), as world_tests and the service tests did: it proves speed, not a rule.
+4. **Name clash.** `wasm/reach_tests.rs` and `wasm/tests/reach_tests.rs` exist (wasm.rs:596, tests.rs:50). The new file is
+   `wasm/tests/save_size_tests.rs` and the command `save-size`. The list keeps the name `checks/reach-known.json`, which
+   T-6567's plan already uses.
+5. **Landing 8 and blueprint nodes.** The page count moves out (above). Landings 10 (T-6565, then T-7226 to T-7229) and 11
+   (T-6566, T-7231) are open: their edits go on the first list with those owners, beside T-6567's. T-6564's `BlueprintNode`
+   (tracks.rs:141-146, saved as LPN1, late.rs:691-733) holds node and track-end ids: the copier remaps `node`, `ends`,
+   `node_conns`, `next_end`, `bundle_members` and `move_plan`, and takes every record holding an id apart by name, as well as
+   the network struct, so a new id field fails to compile.
+6. **Plumbing.** checks/INDEX.md is generated (`python trainworld/tools/checks_index.py`), never hand edited. The coverage
+   build goes in `sim/target/save-size/`, which trainworld/.gitignore:2 (`sim/target/`) already ignores, so `changedFiles`
+   (line-limit.mjs:86-90) never sees it. Also stale: `llvm-profdata` and `llvm-cov` are installed now (rustc 1.99's
+   llvm-tools), so a failure names its file and function.
 
-## Counting
-- **Sim:** a native test binary built with `-C instrument-coverage` in its own target folder, so `agent_cargo.py`'s builds stay warm. The test reads the counter array in the process before and after the edit and compares it index by index: the same binary, so the same index is the same block.
-  Names for a failure need `llvm-profdata` or `llvm-cov`, which **aren't installed** (checked). Installing Rust's llvm-tools is a download, so the orchestrator decides. Without it, a failure names the function only if its record can be matched to a symbol.
-- **What that can't see:** one call that copies or searches a whole table inside the standard library counts once. So the test also counts bytes allocated in the edit, by the same rule. A plain `contains` over a whole list is still missed.
-- **Worker:** V8's precise coverage in Node, with the worker's rows and patch code against the WASM model, as incremental-state-rows.mjs runs it. Same rule.
-  Typed-array copies and posted messages count once: add up the byte lengths of what the simulation returns and of what is posted, by the same rule.
-- **After the edit too:** the window closes when the follow-up steps, the rows, the network post and the live money have run, not at the answer.
+## The fixture (landing 3a)
+- **A whole copy, made in Rust** (`test_util::copied_city`): from the loaded network, every table is copied with its ids
+  shifted and its places moved, then derived once. `TrackApi::clip` and `paste` leave out bus and ferry lines, broken lines,
+  buildings and kept stops.
+- **Enough of everything, laid with the player tools before copying:** NYC gets at least 20 each of broken lines, bus,
+  busway and ferry lines, buildings, passages, kept stops, separated pairs, planned moves, stations with spread tracks,
+  blueprint pieces, blueprint stations, and blueprint nodes on built track (a branch drawn off a built piece).
+- The copies stand side by side on NYC's own land, far enough apart that no search reaches across; water and terrain are
+  off in all three sizes. Each copy must load with the same running and broken lines as the first.
+- **Saved and cached** with the save writer at `artifacts/trainworld/save-size/nyc-x1|x2|x4-<hash>.save`, hashed over
+  T-007-real-nyc.save and util.rs; 3c loads them in Node. The guard counts how work scales, not track behaviour, so the
+  converted NYC is a fine seed (her 12-14 rule is about behaviour).
 
-## No false alarms
-One warm-up edit before counting. A fixed clock and no timers, so holds and sweeps run the same number of times. Copies and hash order fixed by seed. Each size is run twice; a block whose two runs differ is reported as unstable, not failed.
-Compaction (`maybe_compact`) is the one thing that runs only now and then: the test forces it once and counts it, and it goes on the list with its reason.
+## Counting (T-6558)
+- **Build:** `agent_cargo.py save-size` builds the lib tests with `-C instrument-coverage --cfg tw_save_size` in
+  `sim/target/save-size/` (agent builds stay warm), default features only (demand/alloc.rs:53 has its own allocator), and
+  runs only `save_size_tests` on one test thread: the counters are shared by the whole process. The counting part is a
+  `#[cfg(tw_save_size)] mod count` inside save_size_tests.rs, with the cfg declared in Cargo.toml `[lints.rust]`, so
+  `agent_cargo.py test` never compiles it.
+- **Per window, inside the test:** reset the counters, run the window, read the counter array, compare index by index
+  (same binary, so the same index is the same block). Bytes allocated in the window, from a counting `#[global_allocator]`
+  (pattern: demand/alloc.rs), go by the same rule: one std call that copies or searches a whole table counts once. A plain
+  `contains` over a whole list is still missed.
+- **Names:** for each edit with a failing block, the test writes the growth into the counter array and dumps one `.profraw`
+  of it. Then `llvm-profdata merge` and `llvm-cov export` give the file, function and line of exactly the blocks that grew.
+  That is one export per failing edit, not one per window.
+- **The window** is the edit's `TrackApi` call, then `settle_owed_step` until nothing is owed (as clockFollowUp.ts:113
+  does), then the reads the worker makes for its patch from `take_track_changes` on (stateRows.ts:349). It closes after
+  those reads, not at the answer.
+- **No false alarms.** One warm-up edit first. A fixed clock and no timers, so holds and sweeps run as often at each size.
+  Copies and hash order fixed by seed. Each size runs twice; a block whose two runs differ is reported as unstable, not
+  failed. Compaction (`maybe_compact`) runs only now and then: the test forces it once, counts it, lists it with its reason.
+- **The edits:** track in open ground; on from a built end; a branch off the busiest running piece; a station on built track
+  and one beside a built station; a crossing over built track; a crossover between two built tracks; a flyover; a tail
+  merge; a planned line and a stop on it; a stop on a running line; a busway piece; a drag; a delete. Each one's hover,
+  undo and redo too. Then Construct, New line, Delete line and Copy line.
 
-## The edits
-Track in open ground; on from a built end; a branch off the busiest running piece; a station on built track and beside a built station; a crossing over built track; a crossover between two built tracks; a planned line and a stop
-on it; a busway piece; a drag; a delete; each one's hover, undo and redo. Construct and a stop on a running line are run and listed, not failed, until landing 12.
-
-## The list
-`checks/reach-known.json`: the blocks that grow today, by file and function, each with the landing that removes it. It may only shrink: a new entry fails, and an entry that no longer grows fails until it is taken out. Empty after landing 12.
-What is whole on purpose (autosave, load) isn't in the window.
-
-## Where it runs
-Sim count: landings that touch sim/src/track. Worker count: landings that touch app/src/workers. Both only at landing, not in each worker's tree. Page count (landing 8): landings that touch app/src/map, workers or game/world.ts, never for ui/ alone. If either takes over 5 minutes, run it
-nightly on master and say so in the report.
+## The list and the one command
+- **The command:** `node trainworld/checks/edit-size.mjs` runs `agent_cargo.py save-size` and reads its exports. It prints
+  what grows, worst first (largest growth from two to four copies), and compares it with `checks/reach-known.json`. Every
+  checks/*.mjs runs for Neon already (worker_allowlist.py:291). edit-size.mjs owns the 1.5 and the 16 and passes them in
+  (`TW_SIZE_RATIO`, `TW_SIZE_FLOOR`), so 3c reuses one copy.
+- **The list:** each entry has a side, file, function, the edits it grows on, and its owner task.
+  - It only shrinks. A new entry fails, and an entry that no longer grows fails until it is taken out.
+  - `--write` creates the file when there is none. After that it only takes out entries that no longer grow; adding one is
+    a hand edit the landing's diff shows.
+  - Owners on the first list: T-6565 line (crossover, flyover, merge), T-6566 and T-7231 (station on built track), T-6567
+    (Construct, New line, Delete line, Copy line; 12c for the owed train work after built edits, T-6567-plan.md:17-19).
+    An entry with no owner says so, and the orchestrator files a task for it at landing.
+  - Autosave and load are whole on purpose and aren't in the window.
+- **Where it runs:** at landing when the change touches `trainworld/sim/src/track/`; by hand; by T-6567 after each landing.
+  - **agent-tree.mjs is at 1,999 lines** (limit 2,000, line-limit.mjs:12, :27), so it gets one import. The step joins the
+    existing `runSteps([rustStep(...)])` array in `testBeforeLock` through `editSizeSteps(root, files)` in edit-size.mjs,
+    which returns no steps for other changes. It runs after the rebase and before landing.lock, so it holds no one up.
+  - If it takes longer than the full Rust tests in the same run, the builder reports both times and the orchestrator
+    decides whether it moves to a nightly run.
 
 ## What the player will see
-Nothing. No question for her.
+Nothing. No new player text and no changelog item.
 
-## Tests and done
-- A scan put in on purpose (a loop over every piece, one over every line in TypeScript, a clone of a whole table) fails; a sorted lookup called a thousand times passes.
-- The first run's list is in the report, worst first. Expected on it, from reading: kept.rs, the 8 track tables, `Frozen::capture`, `line_rates_all`, crossings sorted at each derive. One of these missing means the guard is blind there: stop and say so.
-- **Step 0, 15 minutes:** the counter array can be read and reset inside the test process on this machine's toolchain. If not, stop and report.
-- Commands: `agent_cargo.py test`, the two new checks, `node trainworld/checks/gates.mjs --change tooling`.
+## Not asked for
+Nothing.
 
-## Derived state, readers, deletes
-None changed in the game. `mod scans` in track/mod.rs (hand-placed counts) stays until the list is empty, then goes: say so in that landing.
+## Edit time and derived state
+**Edit time ok:** test and tooling only, no game path changes. **Derived state: none** in the game; reach-known.json is
+checked against a live run each time, so it can't drift quietly. **Goals:** none less true; no refusal or rollback added.
+It serves P1 without making it true: T-6565, T-6566, T-7231 and T-6567 hold the rest.
+
+## Deletes
+None. `mod scans` (mod.rs:110-203) and its 20 reader files stay until the list is empty; T-6567's last landing deletes them
+or says why not.
+
+## Readers, from a search
+| What | Readers (file:line) | Owner |
+|---|---|---|
+| `UNKEYED` | track-rules.mjs:170 (`unnamedNewTests`), called at gates.mjs:188; track-rules.test.mjs:35 | track-rules.mjs |
+| trackWriteGate's util.rs exception | gates.mjs:155, run at gates.mjs:230 | gates.mjs (unchanged) |
+| `testBeforeLock` / `runSteps` | agent-tree.mjs:1672, :1903 / :1001, :697, :714 | agent-tree.mjs |
+| agent_cargo.py's commands | agent_cargo.py:1505 (`main`); worker_main_refusal :474-489 lets a new command through | agent_cargo.py |
+| `test_util` | wasm.rs:755; many tests, none changed | wasm/tests/util.rs |
+| `checks/reach-known.json` (new) | edit-size.mjs; notes/T-6567-plan.md:16, :151 | edit-size.mjs |
+
+## Done command and tests
+- **Step 0 (opens T-6558, 15 min, right after `agent_cargo.py save-size`, since workers can't pass coverage flags to raw
+  cargo):** a first `mod count` that only resets the counters, reads the array and dumps a `.profraw` that `llvm-cov export`
+  names, on this machine's toolchain. If any part fails, stop and report; the copied saves still serve 3c.
+- **3a:** a test in save_size_tests.rs, `#[ignore]` like the other real-save tests (mend_tests.rs:777), that the x2 and x4
+  copies load with the same running and broken lines per copy as x1. `agent_cargo.py test save_size --ignored`,
+  `agent_cargo.py test`, `node trainworld/checks/gates.mjs --change tooling`.
+- **T-6558:**
+  - A scan put in on purpose fails, then is taken out: a loop over every piece, and a clone of a whole table. A sorted
+    lookup called a thousand times passes.
+  - The first list is in the report, worst first. **Stop rule:** it must hold `kept::lines_moved` (kept.rs:1005, every edit),
+    the crossings loop and sort in `derive_with` (derive.rs:275-305, every derive), `Frozen::capture` (impact.rs:37, edits
+    through reroute.rs:172), and `line_rates_all` (history.rs:1057, built edits and Construct through `commit_recorded`
+    :669-675). A missing one means the guard is blind there, unless ARCHIVE.md shows a landing since 12-20 removed it:
+    stop and say so.
+  - Commands: `node trainworld/checks/edit-size.mjs --write` once, then `node trainworld/checks/edit-size.mjs`;
+    `agent_cargo.py test`; `python trainworld/tools/checks_index.py`; `node trainworld/checks/gates.mjs --change tooling`.
+- **Budget:** "Trip figures, sim" without `--full`, no figure diff (nothing in the game changes). No benchmarks.
 
 ## Production files
-```
-trainworld/sim/src/track/reach_tests.rs#* (new: the copier, the edits, the counts)
-trainworld/sim/src/track/mod.rs#reach_tests
-trainworld/tools/agent_cargo.py#reach (new subcommand: the separate build)
-trainworld/checks/edit-reach.mjs#* (new: the worker count)
-trainworld/checks/reach-known.json (new)
-trainworld/checks/gates.mjs#* (which landings run it)
-trainworld/checks/INDEX.md
-trainworld/docs/code-map.md
-```
+- **3a:** trainworld/sim/src/track/wasm/tests/util.rs#copied_city, trainworld/sim/src/track/wasm/tests/save_size_tests.rs#*
+  (new: the loading test), trainworld/sim/src/track/wasm/tests.rs (its mod line), trainworld/checks/track-rules.mjs#UNKEYED
+- **T-6558:** trainworld/sim/src/track/wasm/tests/save_size_tests.rs#count (the `#[cfg(tw_save_size)]` part),
+  trainworld/sim/Cargo.toml ([lints.rust] check-cfg), trainworld/tools/agent_cargo.py#main#save_size,
+  trainworld/checks/edit-size.mjs#* (new), trainworld/checks/reach-known.json (new),
+  trainworld/checks/agent-tree.mjs#testBeforeLock, trainworld/checks/INDEX.md (generated), trainworld/docs/code-map.md
+- **3c:** trainworld/checks/edit-size.mjs#worker#editSizeSteps: V8 precise coverage of the worker's rows and patch code
+  against the WASM model, as incremental-state-rows.mjs runs it, on the cached copies, plus the byte lengths returned and
+  posted, by the same rule; the step also for `app/src/workers/`; reach-known.json's worker entries
 
-## Estimate
-120 minutes, a guess: nothing like it has landed. The copier is the risk. If it isn't loading right after 60 minutes, land it with the sim count and file the worker count as its own.
+## Estimate and builder
+Similar finished work (notes/agent-tokens.jsonl, landings.jsonl): T-6564 was 271 lines in 52 min, T-6562 162 lines in 56,
+T-6556 307 lines in 21 (all Astra). Gemini Neon builds all three (track work).
+- **3a** "The copied NYC at two and four sizes" (about 280 lines): **55 min**.
+- **T-6558** (about 400 lines with step 0, new tooling): **85 min**. {after: 3a}
+- **3c** "The guard counts the worker too" (about 200 lines): **55 min**. {after: T-6558}
 
 VERDICT: simplest
