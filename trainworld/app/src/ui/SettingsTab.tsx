@@ -193,14 +193,7 @@ export function SettingsTab() {
           </Check>
         </div>
       </SettingsSection>
-      <SettingsSection title="settingsTab.upClose">
-        <div class="checks">
-          <Check checked={d.sound} onChange={(v) => setDisplay("sound", v)}>
-            {t("settingsTab.sound")}
-          </Check>
-        </div>
-        {d.sound && <Slider label={t("settingsTab.volume")} min={0.1} max={1} step={0.05} value={d.soundVolume} percent set={(v) => setDisplay("soundVolume", v)} />}
-      </SettingsSection>
+      <Slider label={t("settingsTab.volume")} min={0} max={1} step={0.05} value={d.soundVolume} percent set={(v) => setDisplay("soundVolume", v)} />
       <SettingsSection title="settingsTab.map">
         <div class="stack">
           <Segmented<Projection> options={worded(PROJECTION_OPTIONS)} value={d.projection === "globe" ? "globe" : "flat"} onChange={(v) => setDisplay("projection", v)} />

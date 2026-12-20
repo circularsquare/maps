@@ -72,11 +72,8 @@ export interface DisplaySettings {
   foldedRows: MapRow[];
   /** T-7145: heading message keys of folded Settings sections (over two rows) */
   foldedSettings: string[];
-  /** T-686: sound at stations (a chime for an arriving train, pops for riders getting on and off),
-   * from the zoom where platforms are drawn; the volume, 0-1 */
-  sound: boolean;
   soundVolume: number;
-  /** T-686: faces rising from a platform as riders get off, from the same zoom */
+  /** T-686: faces rising from a platform as riders get off, from the zoom where platforms are drawn */
   faces: boolean;
   /** the commuter dot map, coloured by how people get to work */
   commuters: boolean;
@@ -195,7 +192,6 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   stationUse: "none",
   foldedRows: [],
   foldedSettings: [],
-  sound: true,
   soundVolume: 0.6,
   faces: true,
   commuters: false,
@@ -273,12 +269,13 @@ const saved = load();
 function playedBefore(): boolean {
   try { return !!localStorage.getItem("anitabuilder-save-slot"); } catch { return false; }
 }
-const oldDisplay = saved.display as (Partial<DisplaySettings> & { mobileIntercity?: boolean; lineLoad?: boolean; intercity?: boolean; stationRiders?: boolean; unbuiltColour?: string; trainLoadBasis?: string; complexView?: boolean; font?: unknown; trainLoad?: boolean; platformCrowds?: string; moreCores?: boolean; allLevels?: boolean }) | undefined;
+const oldDisplay = saved.display as (Partial<DisplaySettings> & { mobileIntercity?: boolean; lineLoad?: boolean; intercity?: boolean; stationRiders?: boolean; unbuiltColour?: string; trainLoadBasis?: string; complexView?: boolean; font?: unknown; trainLoad?: boolean; platformCrowds?: string; moreCores?: boolean; allLevels?: boolean; sound?: boolean }) | undefined;
 // `lineLoad` (the old width checkbox) and `intercity` (hide the longer-trip bubbles) are no longer settings (T-222), nor `stationRiders`
 // (the demand circles, T-482), nor `unbuiltColour` (T-1120), nor `trainLoadBasis` (T-164), nor
 // `complexView` (one ridership circle per station complex is the only way since T-1449), nor `font`
 // (Nunito is the only font, T-1524), nor `trainLoad` and `platformCrowds` (train and platform fullness are always drawn, T-3579): dropped from storage
-const { mobileIntercity: _mobileIntercity, lineLoad: _lineLoad, intercity: _intercity, stationRiders: _stationRiders, unbuiltColour: _unbuiltColour, trainLoadBasis: _trainLoadBasis, complexView: _complexView, font: _font, trainLoad: _trainLoad, platformCrowds: _platformCrowds, moreCores: _moreCores, allLevels: _allLevels, ...migratedDisplay } = oldDisplay ?? {};
+const { mobileIntercity: _mobileIntercity, lineLoad: _lineLoad, intercity: _intercity, stationRiders: _stationRiders, unbuiltColour: _unbuiltColour, trainLoadBasis: _trainLoadBasis, complexView: _complexView, font: _font, trainLoad: _trainLoad, platformCrowds: _platformCrowds, moreCores: _moreCores, allLevels: _allLevels, sound, ...migratedDisplay } = oldDisplay ?? {};
+if (sound === false) migratedDisplay.soundVolume = 0;
 // T-703: the size default changed, and settings stored before had saved the old one with
 // everything else, so it is dropped once
 if ((saved.v ?? 1) < 3) delete migratedDisplay.uiScale;
@@ -361,7 +358,7 @@ export const troubleOpen = signal(false);
 export const VIDEO = new URLSearchParams(location.search).get("video") === "1";
 const VIDEO_DISPLAY: Partial<DisplaySettings> = {
   trackColour: "line", trains: true, stations: true, stationNames: false, capacity: false, basemapLabels: false, realNetwork: "none", realStations: false,
-  stationUse: "none", commuters: false, sound: true,
+  stationUse: "none", commuters: false, soundVolume: DEFAULT_DISPLAY.soundVolume,
 };
 
 // T-3319: each mode's stored shape kept where it is one, the rest from the defaults

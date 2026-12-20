@@ -181,7 +181,7 @@ function settingsGaps() {
 // Brooklyn, east of Prospect Park
 const C = [-73.93, 40.66];
 const P = (dx, dy) => [C[0] + dx / (111.32 * Math.cos((C[1] * Math.PI) / 180)), C[1] + dy / 111.32];
-const UI = { shade: 'light', display: { bubbleColours: 'ramp', sound: true, dayShown: 'weekday' }, v: 15 };
+const UI = { shade: 'light', display: { bubbleColours: 'ramp', dayShown: 'weekday' }, v: 15 };
 
 const SIZES = [
   { tag: 'desktop', size: [1400, 900], touch: false, chromeOptions: { deviceScaleFactor: 1 } },

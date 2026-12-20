@@ -43,7 +43,6 @@ export interface Arrival {
   /** -1 (left of the view) to 1 */
   pan: number;
   zoom: number;
-  volume: number;
   /** the clock's speed index: 0 plays everything, 1 only a chime and a pop or two, 2 nothing */
   speed: number;
   off: number;
@@ -92,7 +91,7 @@ export class StationSound {
   private recent: number[] = [];
 
   play(a: Arrival) {
-    if (a.speed >= 2 || a.volume <= 0) return;
+    if (a.speed >= 2) return;
     const o = audioOut();
     if (!o) return;
     const { ctx, out } = o;
@@ -100,7 +99,7 @@ export class StationSound {
     const now = ctx.currentTime;
     this.recent = this.recent.filter((t) => now - t < RECENT_S);
     if (this.recent.length >= MAX_RECENT) return;
-    const level = (MASTER * a.volume * zoomGain(a.zoom)) / Math.sqrt(1 + this.recent.length);
+    const level = (MASTER * zoomGain(a.zoom)) / Math.sqrt(1 + this.recent.length);
     if (level <= 0.002) return;
     // a second arrival sounding together gets the note only
     const together = this.recent.length >= 1;

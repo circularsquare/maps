@@ -1,4 +1,4 @@
-// The building sounds (T-1282, T-1413, T-1474, T-1532), under the same Sound switch and volume as the
+// The building sounds (T-1282, T-1413, T-1474, T-1532), under the same volume as the
 // station sounds. They play at the player's click (T-1474), not when the clock worker answers the edit:
 // "bung" (synthesised) when an upgrade or a passage is built, and three recordings: a finger snap when
 // track or a station is placed or blueprint is constructed, a quiet cork pop for a panel click that
@@ -7,7 +7,6 @@
 // finishes (T-1655). Not tied to the zoom: the player made them happen. One sound per click, however
 // many pieces it places.
 
-import { display } from "../game/ui";
 import { setLoadChimeHook } from "../game/loading";
 import { setAfterEdit, setBeforeEdit, setRefuseHook, world, type Intent } from "../game/world";
 import type { EditOp } from "../workers/protocol";
@@ -137,8 +136,6 @@ export const soundLog: BuildSound[] = [];
 export function playBuild(kind: BuildSound) {
   soundLog.push(kind);
   if (soundLog.length > 100) soundLog.shift();
-  const d = display.peek();
-  if (!d.sound || d.soundVolume <= 0) return;
   const o = audioOut();
   if (!o) return;
   const { ctx, out } = o, t = ctx.currentTime;
@@ -150,9 +147,9 @@ export function playBuild(kind: BuildSound) {
     if (!s) return;
     last[kind] = t;
     const v = kind === "knock" ? { rate: 1, gain: 1 } : variantsOf(file)[pickVariant(kind === "station" ? "snap" : kind)];
-    sampleVoice(ctx, out, t, s, PEAK[file] * v.gain * d.soundVolume, v.rate * (kind === "station" ? STATION_RATE : 1));
+    sampleVoice(ctx, out, t, s, PEAK[file] * v.gain, v.rate * (kind === "station" ? STATION_RATE : 1));
     return;
   }
   last[kind] = t;
-  loadChime(ctx, out, t, 0.35 * MASTER * d.soundVolume);
+  loadChime(ctx, out, t, 0.35 * MASTER);
 }

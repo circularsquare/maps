@@ -23,8 +23,7 @@ const ALIASES: [MessageKey, MessageKey][] = [
   ["settingsTab.terrain", "settingsSearch.aliasTerrain"],
   ["settingsTab.game", "settingsSearch.aliasGame"],
   ["settingsTab.realNetwork", "settingsSearch.aliasRealNetwork"],
-  ["settingsTab.sound", "settingsSearch.aliasSound"],
-  ["settingsTab.volume", "settingsTab.sound"],
+  ["settingsTab.volume", "settingsSearch.aliasSound"],
   ["settingsTab.globe", "settingsSearch.aliasGlobe"],
   ["settingsTab.satellite", "settingsSearch.aliasSatellite"],
   ["settingsTab.lineWidth", "settingsSearch.aliasLineWidth"],
@@ -130,7 +129,7 @@ export function filterSettings(list: HTMLElement, query: string): boolean {
       }
       any ||= shown;
     } else {
-      any ||= rows([el], "");
+      if (rows([el], "")) any = true;
     }
   }
   // the first row shown sits right under the box, as the tab's first row does

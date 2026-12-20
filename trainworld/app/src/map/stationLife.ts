@@ -27,6 +27,7 @@ import type { NetworkBuffers } from "./networkTypes";
 import { toLngLat } from "./geo";
 import type { Overlay } from "./overlay";
 import { platformPoints, STATION_BOX_ZOOM } from "./stationGeometry";
+import { soundOn } from "./audioOut";
 import { lineNote, popsFor, StationSound } from "./stationSound";
 import { stationZone } from "../game/listScope";
 import { moneyState } from "../game/money";
@@ -259,10 +260,8 @@ export function startStationLife(map: MlMap, overlay: Overlay, post: (notes: Rec
         mood = b.left >= CROWDED_LEFT ? "sad" : b.waited >= TIRED_WAIT_S ? "tired" : "happy";
       }
     }
-    if (d.sound) {
-      const p = map.project([s.lng, s.lat]);
-      sound.play({ pan: (p.x / Math.max(1, overlay.cssW)) * 2 - 1, zoom: map.getZoom(), volume: d.soundVolume, speed, off: popsFor(off), on: popsFor(on), offRiders: off, note: lineNotes(world.peek()!.save).get(vl.line.id) ?? 0, crowded: mood !== "happy" });
-    }
+    const p = map.project([s.lng, s.lat]);
+    sound.play({ pan: (p.x / Math.max(1, overlay.cssW)) * 2 - 1, zoom: map.getZoom(), speed, off: popsFor(off), on: popsFor(on), offRiders: off, note: lineNotes(world.peek()!.save).get(vl.line.id) ?? 0, crowded: mood !== "happy" });
     if (d.faces && off >= 1) {
       const count = Math.min(MAX_FACES_PER_TRAIN, Math.floor(off / RIDERS_PER_FACE + Math.random()));
       const spot = count > 0 ? platformSpot(overlay.renderer.net, s, board, q) : null;
@@ -272,7 +271,7 @@ export function startStationLife(map: MlMap, overlay: Overlay, post: (notes: Rec
 
   const sync = () => {
     const d = display.peek();
-    const on = map.getZoom() >= STATION_BOX_ZOOM && (d.sound || d.faces);
+    const on = map.getZoom() >= STATION_BOX_ZOOM && (soundOn() || d.faces);
     if (on && !timer) {
       prevT = NaN;
       timer = window.setInterval(sample, SAMPLE_MS);

@@ -1,11 +1,10 @@
 // Subtle train pass-by and acceleration sounds when zoomed in closely on trains (T-1776),
 // synthesised with Web Audio (no files) on the game's shared AudioContext (audioOut.ts).
-// Respects the same Sound switch, volume slider, pause and tab-hidden state as stationSound.ts
+// Respects the same volume slider, pause and tab-hidden state as stationSound.ts
 // and buildSound.ts, with slight pitch/level variation so consecutive sounds never repeat verbatim.
 
 import { clock, SPEEDS } from "../game/clock";
-import { display } from "../game/ui";
-import { audioOut } from "./audioOut";
+import { audioOut, soundOn } from "./audioOut";
 import { anchor, localToMercMatrix, mul4 } from "./geo";
 import { clipToCss, type Camera } from "./gl";
 import { arriveS, backSlotOf, lineAt, phaseAt, trainFrameInto } from "./networkEval";
@@ -345,12 +344,7 @@ export function updateTrainSounds(rnd: NetworkRenderer, cam: Camera, time: numbe
     clearState();
     return;
   }
-  if (!clock || !clock.ticking || clock.isHidden) {
-    clearState();
-    return;
-  }
-  const d = display.peek();
-  if (!d.sound || d.soundVolume <= 0) {
+  if (!clock || !clock.ticking || clock.isHidden || !soundOn()) {
     clearState();
     return;
   }
@@ -417,7 +411,7 @@ export function updateTrainSounds(rnd: NetworkRenderer, cam: Camera, time: numbe
   }
 
   const zGain = trainZoomGain(zoom);
-  const baseLevel = MASTER * d.soundVolume * zGain * sp.gain;
+  const baseLevel = MASTER * zGain * sp.gain;
   if (baseLevel <= 0.002) return;
 
   const trips = rnd.trips, epoch = rnd.tripEpoch;

@@ -929,7 +929,7 @@ The hover says "40 riders changing to subway A".
 [T-686; `map/stationLife.ts`, `stationSound.ts`, `faces.ts`] From zoom 14 (`STATION_BOX_ZOOM`), with
 the clock running, a train pulling in at a built station in view is found by its stop offset passing
 the station's between two samples (eight a second; only the lines stopping in view are read). Below
-zoom 14, or with Faces and Sound both off, no timer runs and there is no canvas. The riders come
+zoom 14, or with Faces off and Volume at 0%, no timer runs and there is no canvas. The riders come
 from the boarding account: those who get on are the platform's crowd when the train arrives plus
 arrivals until it leaves, less those left behind; those who get off are the load carried in plus
 those who got on, less the load carried on.
@@ -976,12 +976,12 @@ those who got on, less the load carried on.
   of three lengths at random [T-1153]: short at 45% (the note rings 0.6 as long, then one group of
   pops, getting off or getting on, at most 2, straight after it), medium at 35% (both groups, at
   most 2 each), full otherwise. Silent
-  until the first click or key: the audio context opens once it is over, with no button held and the
+  until the first click or key with Volume above 0%: the audio context opens once it is over, with no button held and the
   camera still, when the page is next idle [T-1207] (`map/audioOut.ts`). Volume is the setting times a zoom gain (a quarter at 14, full from
   17), shared down by the arrivals sounding in the last second; a second one sounding together gets
   the note only, and none beyond 3; panned by where the station is on screen. At the second speed
   only the note and two pops; none at the third.
-- **Train sounds** [T-1776; `map/trainSound.ts`]: under the same Sound switch, volume slider and
+- **Train sounds** [T-1776; `map/trainSound.ts`]: under the same volume slider and
   audio context, from zoom 14 (`TRAIN_SOUND_ZOOM`, 15% at 14 ramping quadratically to full at 17),
   for visible rail/tram lines (not buses or ferries). Sampled from `renderer.draw` every 80 ms
   (160 ms while panning). Soft pass-by (band-passed pink noise with a gentle Doppler sweep and
@@ -992,9 +992,9 @@ those who got on, less the load carried on.
   same twice in a row, scale pitch (`mult^0.16`, 0.78-1.32) and duration (`mult^-0.4`, 0.48-2.0)
   with playback speed, taper off above 4x and stop at 16x and above, capped at 3 concurrent sounds
   within 0.8 s with per-kind gaps (0.35 s / 0.45 s) and per-trip cooldowns (4 s / 3.5 s).
-- Both are on by default; Faces is set in Settings (Show) and Sound in Settings (Stations up close).
+- In Settings, Faces is on by default under Show. Volume starts at 60% and controls all sounds.
 - **Building sounds** [T-1282, T-1413, T-1474, T-1532; `map/buildSound.ts`, voices in `map/buildVoices.ts`,
-  recordings in `map/samples.ts`]: under the same Sound switch and volume, with no zoom gain. They
+  recordings in `map/samples.ts`]: under the same volume, with no zoom gain. They
   play at the click itself, before the clock worker answers: `edit()` in `game/world.ts` tells
   `setBeforeEdit` as it sends, and the track and station tools play theirs in their click handlers.
   A click the ghost already shows refused is silent; any other that the worker then refuses has
