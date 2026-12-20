@@ -3,6 +3,7 @@
     venv/Scripts/python.exe -m unittest trainworld/pipeline/test_work_from_home.py
 """
 import json
+import struct
 import sys
 import unittest
 from pathlib import Path
@@ -61,9 +62,8 @@ class Share(unittest.TestCase):
             with mock.patch.object(w, "rural_cut", return_value=None):  # no rural figure: even
                 self.assertEqual(w.share({"iso2": "FR"}, town), round(base + 0.26, 3))
             self.assertRaises(ValueError, w.share, {"iso2": "FR"})
-        # a merge joins the res-9 cells into their res-8 parent, and the pack's cells stay the same
-        merged = w.grid([h3.str_to_int(parent)], [300.0 * 7])
-        self.assertTrue(all(np.allclose(a, b) for a, b in zip(w.grid(*village()), merged)))
+        parent_grid = w.grid([h3.str_to_int(parent)], [300.0 * len(kids)])
+        self.assertTrue(all(np.allclose(a, b) for a, b in zip(w.grid(*village()), parent_grid)))
 
     def test_the_cut_holds_the_rural_share_exactly(self):
         people = np.array([10.0, 20.0, 30.0, 40.0, 40.0])
@@ -103,6 +103,18 @@ class Step(unittest.TestCase):
         buf = Path(self.stem + ".bin").read_bytes()
         a = {x["name"]: np.frombuffer(buf, "<f4", x["count"], x["offset"]) for x in header["arrays"]}
         return header, a
+
+    def test_merged_population_uses_only_its_own_trees_res9_copy(self):
+        import built_dirs
+        arrays = [{"name": "h3", "dtype": "u64", "offset": 0, "count": 1},
+                  {"name": "pop", "dtype": "f32", "offset": 8, "count": 1}]
+        header = {"arrays": arrays, "merged": {}}
+        packio.write(self.stem, header, struct.pack("<Qf", 8, 200))
+        np.testing.assert_array_equal(w.pack_cells(self.stem, header), [[8], [200]])
+        res9 = built_dirs.res9(self.root)
+        res9.mkdir(parents=True)
+        packio.write(str(res9 / "zon"), {"arrays": arrays}, struct.pack("<Qf", 9, 100))
+        np.testing.assert_array_equal(w.pack_cells(self.stem, header), [[9], [100]])
 
     def test_a_pack_goes_to_its_share_and_a_second_run_changes_nothing(self):
         self.make(0.0)

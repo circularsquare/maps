@@ -25,6 +25,7 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TABLE = os.path.join(HERE, "work_from_home.json")
@@ -59,8 +60,7 @@ def listed(iso2):
 
 
 def grid(h3, pop):
-    """(people, people per km2) of a pack's cells on the res-8 grid (about 0.74 km2): the same grid for a pack and its
-    res-9 copy, since a merge joins res-9 cells into their res-8 parents."""
+    """(people, people per km2) of a pack's cells on the res-8 grid (about 0.74 km2)."""
     import h3 as h3lib
     import numpy as np
     h3, pop = np.asarray(h3, np.uint64), np.asarray(pop, np.float64)
@@ -82,10 +82,24 @@ def rural_people(h3, pop, cut):
     return float(below + cut[1] * at)
 
 
+def _res9_copy(stem, header):
+    import built_dirs
+    pack = Path(stem)
+    if "merged" in header and pack.parent.match("data/packs"):
+        original = built_dirs.res9(pack.parents[2]) / pack.name
+        if original.with_suffix(".json").exists():
+            return str(original)
+    return None
+
+
 def pack_cells(stem, header):
-    """(h3, pop) of a pack's cells."""
+    """Use the same population before and after a merge, which can move people across res-8 boundaries."""
     import numpy as np
     from read_pack import DTYPES
+    if original := _res9_copy(stem, header):
+        stem = original
+        with open(stem + ".json", encoding="utf-8") as f:
+            header = json.load(f)
     a = {x["name"]: x for x in header["arrays"]}
     return tuple(np.fromfile(stem + ".bin", DTYPES[a[n]["dtype"]], a[n]["count"], offset=a[n]["offset"]) for n in ("h3", "pop"))
 
@@ -193,8 +207,7 @@ def scale_pack(city, stem=None, dry=False):
     before = totals["commute_work"]
     if dry:
         return before, int(round(before * k))
-    import built_dirs
-    if live and "merged" in header and os.path.exists(os.path.join(built_dirs.res9(), city + ".json")):
+    if live and _res9_copy(stem, header):
         sys.exit(f"{city}: merged, and the merge counts commuters; merge_cells.py {city} --through \"work_from_home {{id}}\" (T-1261)")
     from read_pack import DTYPES
     with open(stem + ".bin", "rb") as f:
@@ -223,11 +236,19 @@ def put_at_share(run, members, res9):
     put there, a res-9 member (in `res9`) through merge_cells, since the merge counts commuters and its layout follows
     them (undone, scaled, merged again, as the solve will), the others where they are. A member at its share costs no
     step. `run(what, module, args, **kw)` runs one step, raises on a failure and returns its RESULT."""
-    off = run("work_from_home", "work_from_home", ["--differs", *members], quiet=True)
-    if back := [i for i in off if i in res9]:
-        run("work_from_home", "merge_cells", [*back, "--through", "work_from_home {id}"])
-    if rest := [i for i in off if i not in res9]:
-        run("work_from_home", "work_from_home", rest)
+    def batch(module, ids, *flags):
+        return run("work_from_home", module, [*ids, *flags], share_packs=len(ids))
+
+    off = run("work_from_home", "work_from_home", ["--differs", *members], share_packs=len(members), quiet=True)
+    if not off:
+        return
+    back = [i for i in off if i in res9]
+    if back:
+        batch("merge_cells", back, "--undo")
+    # Keep the whole batch in one process so rural_cut reads each country's packs just once.
+    batch("work_from_home", off)
+    if back:
+        batch("merge_cells", back)
 
 
 if __name__ == "__main__":

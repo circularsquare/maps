@@ -230,20 +230,44 @@ class StagedSolve(Tree, unittest.TestCase):
         """T-6307: a res-9 member goes through merge_cells, one with no res-9 copy is scaled where it is, both before the
         snapshot; a member at its share has no step."""
         self.off = ["a", "b"]
-        calls = []
-        fake = self.step(crash=False)
-        with mock.patch.object(self.r, "step", side_effect=lambda n, a, *x, **k: (calls.append((n, a)) if "--differs" not in a else None) or fake(n, a, *x, **k)), \
-                contextlib.redirect_stdout(io.StringIO()):
-            self.r.solve_staged(U, ["a"], self.root / "L", {"TW_RUN_ROOT": str(solve_stage.tree(self.root, "u1"))})
-        self.assertEqual(calls[:2], [("merge_cells", ["a", "--through", "work_from_home {id}"]), ("work_from_home", ["b"])])
-        self.assertEqual(self.ran[:3], ["merge_cells", "work_from_home", "snapshot"])
-        self.ran.clear()
-        calls.clear()
-        self.off = []
-        with mock.patch.object(self.r, "step", side_effect=lambda n, a, *x, **k: (calls.append((n, a)) if "--differs" not in a else None) or fake(n, a, *x, **k)), \
-                contextlib.redirect_stdout(io.StringIO()):
-            self.r.solve_staged(U, ["a"], self.root / "L", {"TW_RUN_ROOT": str(solve_stage.tree(self.root, "u1"))})
-        self.assertEqual(self.ran[0], "snapshot")
+        env = {"TW_RUN_ROOT": str(solve_stage.tree(self.root, "u1"))}
+        with mock.patch.object(self.r, "step", side_effect=self.step(crash=False)) as step:
+            self.r.solve_staged(U, ["a"], self.root / "L", env)
+            self.assertEqual([(c.args[0], c.args[1], c.kwargs["share_packs"]) for c in step.call_args_list[:4]], [
+                ("work_from_home", ["--differs", "b", "a"], 2),
+                ("merge_cells", ["a", "--undo"], 1),
+                ("work_from_home", ["b", "a"], 2),
+                ("merge_cells", ["a"], 1),
+            ])
+            self.assertEqual(self.ran[3], "snapshot")
+            self.ran.clear()
+            self.off = []
+            self.r.solve_staged(U, ["a"], self.root / "L", env)
+            self.assertEqual(self.ran[0], "snapshot")
+
+    def test_share_step_adds_thirty_seconds_per_pack_to_thirty_minutes(self):
+        child = mock.Mock()
+        with mock.patch.object(world_run.subprocess, "Popen", return_value=child), \
+                mock.patch.object(world_run, "time") as clock, mock.patch.object(self.r, "kill") as kill:
+            clock.time.return_value = 0
+            elapsed = iter([1859, 1860])
+
+            def wait(timeout):
+                clock.time.return_value = next(elapsed)
+                raise world_run.subprocess.TimeoutExpired("work_from_home", timeout)
+
+            child.wait.side_effect = wait
+            ok, seconds, tail = self.r.step("work_from_home", ["a", "b"], self.root / "L.log", share_packs=2, quiet=True)
+        self.assertFalse(ok)
+        self.assertEqual(seconds, 1860)
+        self.assertIn("stopped after 31 minutes", tail)
+        kill.assert_called_once_with(child)
+
+    def test_share_timeout_survives_a_long_log_tail(self):
+        timeout = "stopped after 30 minutes (STEP_LIMIT_S); last lines: " + "x" * 400
+        with mock.patch.object(self.r, "step", return_value=(False, 1800, timeout)):
+            with self.assertRaisesRegex(world_run.RunFault, "work_from_home stopped after 30 minutes"):
+                self.r.solve_staged(U, ["a"], self.root / "L", {"TW_RUN_ROOT": str(solve_stage.tree(self.root, "u1"))})
 
 
 if __name__ == "__main__":

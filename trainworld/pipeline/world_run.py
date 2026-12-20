@@ -64,6 +64,7 @@ MODULE_OUTLINES = {"england", "france", "germany", "usa"}  # plan_hooks giving a
 # A step still running after this long is stopped and its row parks (four times as long for a row
 # over BIG_PEOPLE): the longest seen, a 20M pack's build, takes under an hour on 3 cores.
 STEP_LIMIT_S = {"build_city": 5400, "routes": 3600, "pack_gate": 5400, "intercity": 7200, "fit_board": 7200, None: 1800}
+SHARE_S_PER_PACK = 30
 MARKET_BASE_S, MARKET_S_PER_ZONE = 1800, 2  # the solve's market step: 1800 s plus 2 s per registered zone (T-2627)
 DRIVES_S = 3600  # the solve's routed drives (T-2054): minutes for a country; routing every place, after a recipe change, is longer
 BIG_PEOPLE = 15e6
@@ -118,6 +119,13 @@ def shared():
 
 def simbin_mod():
     return simbin
+
+
+def staged_failure(what, tail, verb="failed"):
+    text = str(tail)
+    if text.startswith("stopped after"):
+        return f"{what} {text}"
+    return next((ln for ln in text.splitlines() if intercity.UNSETTLED in ln), None) or f"{what} {verb}: {text[-300:]}"
 
 
 def step_compile_error(log, tail=None):
@@ -419,7 +427,7 @@ class Run(Rebuild):
 
     # ---------------------------------------------------------------- one step
 
-    def step(self, name, args, log, threads=None, env=None, quiet=False, big=False, limit=None, abort=None):
+    def step(self, name, args, log, threads=None, env=None, quiet=False, big=False, limit=None, abort=None, share_packs=0):
         """(ok, seconds, the RESULT line's value or the log's last lines). A step outside a row's
         build gets every core of --jobs: a run's regions go one at a time, so its builds are idle."""
         t = threads or self.jobs
@@ -442,7 +450,8 @@ class Run(Rebuild):
             start = log.stat().st_size  # a log is shared by steps and reruns: only this step's own lines are its result
             p = subprocess.Popen([sys.executable, "-I", "-u", str(HERE / "world_run.py"), "step", name, *args],
                                  stdout=f, stderr=subprocess.STDOUT, env=e, cwd=str(MAPS), creationflags=flags)
-            limit = limit or STEP_LIMIT_S.get(name, STEP_LIMIT_S[None]) * (4 if big else 1)
+            base = STEP_LIMIT_S.get(name, STEP_LIMIT_S[None]) * (4 if big else 1)
+            limit = limit or base + SHARE_S_PER_PACK * share_packs
             alarm = int(e.get("TW_STEP_ALARM_S", STEP_ALARM_S))
             size, still, said, alarmed, why = -1, time.time(), False, False, None
             while True:
@@ -1556,9 +1565,7 @@ class Run(Rebuild):
                 solve_stage.drop(self.root, [], name=name)
                 self.check_sim()  # intercity builds from the sim copy
                 why = (f"{what} failed because sim/ did not compile ({err})" if (err := step_compile_error(f"{tag}.log", tail)) else
-                       f"{what} {tail}" if solo and str(tail).startswith("stopped after") else
-                       next((ln for ln in str(tail).splitlines() if intercity.UNSETTLED in ln), None) or
-                       f"{what} failed: {str(tail)[-300:]}")
+                       staged_failure(what, tail))
                 raise RunFault(f"joint group {name}: {why}; the live packs are untouched and its new packs ({' '.join(new)}) stay registered for the next run (see {tag}.log)")
             return tail
         work_from_home.put_at_share(run, g, back)  # T-6307, before the snapshot
@@ -1579,8 +1586,9 @@ class Run(Rebuild):
         self.check_sim()
         none = [i for i in g if not (gd / f"{i}.json").exists()]
         if none:
-            raise RunFault(f"joint group {name}: the re-gate {'crashed' if not ok else 'ended'} with no result for "
-                           f"{' '.join(none)} ({str(tail)[-300:]}); the live packs are untouched, the solve is kept for "
+            why = staged_failure("the re-gate", tail, "crashed" if not ok else "ended")
+            raise RunFault(f"joint group {name}: {why}; no result for "
+                           f"{' '.join(none)}; the live packs are untouched, the solve is kept for "
                            f"the next run and its new packs ({' '.join(new)}) stay registered (see {tag}.gate.log)")
         res = {i: json.loads((gd / f"{i}.json").read_text(encoding="utf-8")) for i in g}
         bad = {i: ", ".join(f"{c['name']} {c.get('value')}" for c in r["checks"] if c["status"] == "FAIL")
