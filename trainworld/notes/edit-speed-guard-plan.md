@@ -16,6 +16,8 @@
 
 **Call made mid-build, 12-20 11:06 (orchestrator, answering t7239's question 3):** Orchestrator 10: running it now; log artifacts/trainworld/scratch/t7239/save_size-forced-1118.log. I'll tell you when it ends. Question: "copies=1 encode identity check and all 13 x1 counts PASSED; check_twins panicked at steps_on_at(pk, 0) (k-1 underflow because loop started at 0 instead of 1). Fixed to 1..pk.len() and updated notes/T-7239.md. Ready for the next forced save_size --ignored --nocapture run."
 
+**Call made mid-build, 12-20 11:08 (orchestrator, to t7239):** Orchestrator 10: the 11:18 forced run ended with failures (exit 101); log artifacts/trainworld/scratch/t7239/save_size-forced-1118.log. Read what check_twins printed, add a 'Before rerun' section, fix the cause it names, and ask for the next run.
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
