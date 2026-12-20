@@ -4,6 +4,7 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
 
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--full] [--demand|--all-features] [--verbose|-v|-q|--quiet]
                                                    check the selected suites before claiming cores (all checks for full runs),
+                                                   refusing any #[test] or #[cfg(test)] under sim/src/bin/ (tests live only in the lib);
                                                    then cargo test --profile agent --lib; also --features demand --lib when
                                                    sim/src/demand or sim/Cargo.toml changed (or with --demand/--all-features);
                                                    summarizes passing output by default (full output in target/agent-test.log;
@@ -630,8 +631,36 @@ def claim(name):
         return 1
 
 
+_BIN_TEST_ATTR = re.compile(r"#\[\s*(?:test|cfg\(\s*test\s*\))\s*\]")
+
+
+def bin_tests(sim=None):
+    """Sorted paths (relative to sim/) of .rs files under src/bin/ containing #[test] or #[cfg(test)]."""
+    root = Path(sim or SIM)
+    bin_dir = root / "src" / "bin"
+    if not bin_dir.is_dir():
+        return []
+    found = []
+    for p in sorted(bin_dir.rglob("*.rs")):
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if _BIN_TEST_ATTR.search(text):
+            found.append(p.relative_to(root).as_posix())
+    return found
+
+
 def compile_check(extra_args=(), *, checks=CHECKS):
     """Only a complete pass certifies the sim/ hash taken before the checks started."""
+    bad = bin_tests()
+    if bad:
+        print(
+            f"{', '.join(bad)}: tests live only in the lib; move the tested code into a lib module "
+            "(as demand/joint_balance.rs) and its tests with it",
+            file=sys.stderr,
+        )
+        return 2
     checked_on = None if extra_args else sim_tree()
     if checked_on and stamp_matches(CHECKED, checked_on):
         print("compile check already passed on this sim/")
@@ -762,8 +791,8 @@ def run_cargo_captured(cmd, env, sh, *, cwd=None, target=None, profile="agent", 
     return proc
 
 
-# T-5423: tests live only in the lib; the src/bin tests need `demand`, which the demand suite runs with --lib anyway, so
-# --lib skips nothing that ran and saves linking zero-test bins, doctests and a plain lib build. `check` still compiles bins.
+# Invariant: tests live only in the lib (compile_check refuses #[test]/#[cfg(test)] under src/bin/), so --lib runs
+# every test without linking zero-test bins or doctests; `check` still compiles bins.
 def _test_cmd(extra, jobs, cargo_args=(), harness=()):
     extra = list(extra)
     for a in ["--lib", *cargo_args]:
@@ -817,6 +846,7 @@ _TEST_NAME = re.compile(r"[A-Za-z0-9_:]+")
 
 
 _HARNESS_FLAGS = ("--nocapture", "--exact", "--ignored", "--include-ignored", "--show-output")
+_NARROW_FLAGS = ("--skip", "--exact", "--ignored")
 # `mod name;` with its attributes (a #[path] among them) on the lines before or the same line
 _MOD_DECL = re.compile(r"^[ \t]*((?:#\[[^\]]*\]\s*)*)(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;", re.M)
 _PATH_ATTR = re.compile(r'#\[path\s*=\s*"([^"]+)"\]')
@@ -866,7 +896,7 @@ def changed_test_filters(paths, modules=None):
     for raw in paths:
         p = raw.strip().replace("\\", "/")
         if not p.startswith("trainworld/sim/") or p.startswith("trainworld/sim/src/bin/"):
-            continue   # the bins have no lib tests; `check` compiles them
+            continue   # bins hold no tests (compile_check refuses one)
         if not (p.startswith("trainworld/sim/src/") and p.endswith(".rs")):
             return None
         if modules is None:
@@ -1044,9 +1074,49 @@ def read_runs(path):
     return out
 
 
-def log_run(path, key, rc, seconds, failed=None, refused=False, *, compile_s=None, run_s=None):
+def run_covers(harness):
+    """Name filters covered by a passing test run: [] for the whole suite, None when a narrowing flag is present."""
+    if any(a in _NARROW_FLAGS for a in harness):
+        return None
+    return [a for a in harness if a not in _HARNESS_FLAGS]
+
+
+def _key_words(key):
+    if key in ("(full)", "(changed)"):
+        return None
+    words, it = [], iter(key.split())
+    for w in it:
+        if w == "--skip":
+            next(it, None)
+        else:
+            words.append(w)
+    return words or None
+
+
+def _covers_all(entry):
+    if "covers" not in entry:
+        return entry.get("key") == "(full)"
+    return entry["covers"] == []
+
+
+def _pass_covers(entry, target):
+    if entry.get("key") == target:
+        return True
+    if "covers" not in entry:
+        return entry.get("key") == "(full)"
+    cov = entry["covers"]
+    if cov is None:
+        return False
+    if cov == []:
+        return True
+    words = _key_words(target)
+    return bool(words) and all(any(p in w for p in cov) for w in words)
+
+
+def log_run(path, key, rc, seconds, failed=None, refused=False, *, compile_s=None, run_s=None, covers=None):
     rec = {"at": _iso_now(), "t": round(time.time()), "key": key, "exit": rc, "duration_s": round(seconds, 1),
-           "failed": failed, "pid": os.getpid(), "run": os.environ.get("TW_WORKER_RUN", "")}
+           "failed": failed, "pid": os.getpid(), "run": os.environ.get("TW_WORKER_RUN", ""),
+           "covers": None if covers is None else list(covers)}
     if compile_s is not None:
         rec["compile_s"] = compile_s
     if run_s is not None:
@@ -1065,14 +1135,23 @@ def log_run(path, key, rc, seconds, failed=None, refused=False, *, compile_s=Non
 
 def streaks(entries, run, now=None):
     """{filter: its latest runs in a row without a pass} within one worker run (its TW_WORKER_RUN, "" outside a runner),
-    counting back until a pass, a run older than RERUN_WINDOW_MIN, or another worker run."""
+    counting back until a covering pass, a run older than RERUN_WINDOW_MIN, or another worker run."""
     now = time.time() if now is None else now
-    counts, closed = {}, set()
+    counts, closed, passes = {}, set(), []
     for e in reversed(entries):
         k = e.get("key")
-        if e.get("diagnosis") or not isinstance(k, str) or k in closed:
+        if e.get("diagnosis") or not isinstance(k, str):
             continue
-        if e.get("exit") == 0 or (e.get("run") or "") != run or now - (e.get("t") or 0) > RERUN_WINDOW_MIN * 60:
+        if (e.get("run") or "") != run or now - (e.get("t") or 0) > RERUN_WINDOW_MIN * 60:
+            closed.add(k)
+            continue
+        if e.get("exit") == 0:
+            closed.add(k)
+            passes.append(e)
+            if _covers_all(e):
+                break
+            continue
+        if k in closed or any(_pass_covers(p, k) for p in passes):
             closed.add(k)
             continue
         counts[k] = counts.get(k, 0) + 1
@@ -1645,7 +1724,7 @@ def _run(cmd, rest, diagnosis=False):
             all_failed = sorted(set(_FAILED_TEST.findall(combined)))
             failed = all_failed[:20]
             times = {"compile_s": round(timing.compile_s, 2), "run_s": round(timing.run_s, 2)}
-            log_run(runs_log(), key, rc, timing.compile_s + timing.run_s, failed, **times)
+            log_run(runs_log(), key, rc, timing.compile_s + timing.run_s, failed, covers=run_covers(harness), **times)
             if record:
                 rec = {"t": time.time(), "at": _iso_now(), "key": key, "exit": rc, "failed_n": len(all_failed),
                        "failed": all_failed[:100], "run": os.environ.get("TW_WORKER_RUN", ""), **times}

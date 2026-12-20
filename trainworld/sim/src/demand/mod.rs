@@ -27,7 +27,7 @@ pub mod bench;
 /// T-5451: a pack's bare walk and no-trip shares, for the pipeline's `zone_summary`; native only.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod bare_split;
-/// Fixed border-commuter slice for cross-border job-magnet hubs (`bin/joint_gravity.rs`); native only.
+/// Fixed border-commuter slice for cross-border job-magnet hubs (`joint_solve`); native only.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod border_slice;
 pub use crate::clock;
@@ -36,9 +36,12 @@ pub use crate::clock;
 pub mod cross;
 /// T-260: kinds of day (weekday, weekend), worked out from the weekday's solve.
 pub mod days;
-/// Furness + Anderson balancing with per-pack pull cap (`bin/joint_gravity.rs`); native only.
+/// Furness + Anderson balancing with per-pack pull cap (`joint_solve`); native only.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod joint_balance;
+/// Joint commute gravity solver run by `bin/joint_gravity.rs`; native only.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod joint_solve;
 pub mod kernel;
 /// T-036: four f32 lanes (wasm simd128, SSE2) for the commute pair loop.
 pub mod lanes;

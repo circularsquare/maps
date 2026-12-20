@@ -1,4 +1,4 @@
-//! Furness balancing with Anderson mixing and per-pack pull cap (`bin/joint_gravity.rs`).
+//! Furness balancing with Anderson mixing and per-pack pull cap (`demand::joint_solve`).
 
 use std::collections::VecDeque;
 

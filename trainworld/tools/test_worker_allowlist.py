@@ -707,6 +707,46 @@ class RerunCap(unittest.TestCase):
         entries = [{"key": "bar", "exit": 1, "t": old, "run": "run-a"}] * 5
         self.assertEqual(agent_cargo.streaks(entries, run="run-a"), {})
 
+    def test_a_covering_pass_ends_the_streak(self):
+        """T-5792: a passing run ends the streak of every filter whose tests it ran, never a broader one."""
+        self.assertIsNone(agent_cargo.run_covers(["--ignored"]))
+        self.assertIsNone(agent_cargo.run_covers(["foo", "--skip", "x"]))
+        self.assertIsNone(agent_cargo.run_covers(["foo", "--exact"]))
+        self.assertEqual(agent_cargo.run_covers(["--nocapture"]), [])
+        self.assertEqual(agent_cargo.run_covers(["foo", "--include-ignored"]), ["foo"])
+
+        cases = [
+            ("(full)", [], 0),
+            ("(changed)", ["foo::"], 0),
+            ("(changed)", ["baz::"], 3),
+            ("foo", ["foo"], 0),
+            ("foo --skip x", agent_cargo.run_covers(["foo", "--skip", "x"]), 3),
+            ("foo", agent_cargo.run_covers(["foo", "--exact"]), 3),
+            ("(full)", agent_cargo.run_covers(["--ignored"]), 3),
+        ]
+        for i, (pass_key, covers, want) in enumerate(cases):
+            with self.subTest(pass_key=pass_key, covers=covers):
+                log = os.path.join(self.tmp.name, f"runs-{i}.jsonl")
+                for _ in range(3):
+                    agent_cargo.log_run(log, "foo::bar", 101, 1.0, ["foo::bar"])
+                agent_cargo.log_run(log, pass_key, 0, 1.0, [], covers=covers)
+                got = agent_cargo.streaks(agent_cargo.read_runs(log), run="run-a").get("foo::bar", 0)
+                self.assertEqual(got, want)
+
+        # A narrower pass (`foo::bar::baz`) does not close a broader failing key (`foo`).
+        log = os.path.join(self.tmp.name, "narrower.jsonl")
+        for _ in range(3):
+            agent_cargo.log_run(log, "foo", 101, 1.0, ["foo::other"])
+        agent_cargo.log_run(log, "foo::bar::baz", 0, 1.0, [], covers=["foo::bar::baz"])
+        self.assertEqual(agent_cargo.streaks(agent_cargo.read_runs(log), run="run-a").get("foo", 0), 3)
+
+        # Legacy "(full)" record without a `covers` field still clears streaks.
+        now = time.time()
+        legacy = [{"key": "foo::bar", "exit": 101, "t": now, "run": "run-a"}] * 3 + [
+            {"key": "(full)", "exit": 0, "t": now, "run": "run-a"},
+        ]
+        self.assertEqual(agent_cargo.streaks(legacy, run="run-a"), {})
+
     def test_main_refuses_the_sixth_run_before_claiming_cores(self):
         testroot.make(self)
         sim = self.tmp.name

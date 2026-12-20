@@ -1,6 +1,6 @@
 //! Fixed border-commuter slice for cross-border job-magnet hubs (docs/demand-worldwide.md).
 //!
-//! Placed before Furness balancing in `bin/joint_gravity.rs` from `pipeline/net_commuting.json`:
+//! Placed before Furness balancing in `demand::joint_solve` from `pipeline/net_commuting.json`:
 //! - Feeder zones `g` in `from_country` within `cut_km` (150 km) of the hub packs are weighted by
 //!   `o_g * f_home(d) * jobs_j` with no border factor (the published count is the count).
 //! - Cumulative outflow from any feeder zone across all hub rows is capped at `max_feeder_share * o_g`

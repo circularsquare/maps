@@ -585,6 +585,27 @@ impl TrackKind {
     pub fn from_hsr(hsr: bool) -> TrackKind {
         if hsr { TrackKind::HighSpeed } else { TrackKind::Regular }
     }
+
+    /// Track kind for a real-network line from its high-speed and tram flags.
+    pub fn of_real_line(hsr: bool, tram: bool) -> TrackKind {
+        if tram { TrackKind::Tram } else { TrackKind::from_hsr(hsr) }
+    }
+
+    /// `(min_radius, design_radius)` in metres for tracing real-network track of this kind.
+    pub fn trace_radii(self) -> (f64, f64) {
+        match self {
+            TrackKind::Tram | TrackKind::StreetTram => (TRAM_MIN_RADIUS, design_radius(TRAM_V_CAP_KMH)),
+            TrackKind::HighSpeed => (TRACE_MIN_RADIUS, design_radius(320.0)),
+            _ => (TRACE_MIN_RADIUS, R_CAP),
+        }
+    }
+
+    /// `(cars, dwell_s, turnaround_s)` clamped to this track kind's maximum platform length.
+    pub fn line_params(self, raw_cars: u64) -> (u8, f32, f32) {
+        let spec = self.spec();
+        let max_cars = (spec.platform.1 / CAR_LEN as u16) as u64;
+        (raw_cars.clamp(1, max_cars) as u8, spec.dwell_s, spec.turnaround_s)
+    }
 }
 
 // ---- capacity (SPEC 6.2) ----
@@ -873,6 +894,19 @@ mod kind_tests {
         assert_eq!((s.v_cap_kmh, t.v_cap_kmh), (60.0, 75.0));
         assert!(!s.road_crossings && !t.road_crossings);
         assert!(s.family == 1 && t.family == 1);
+
+        assert_eq!(TrackKind::of_real_line(false, true), TrackKind::Tram);
+        assert_eq!(TrackKind::of_real_line(true, true), TrackKind::Tram);
+        assert_eq!(TrackKind::of_real_line(true, false), TrackKind::HighSpeed);
+        assert_eq!(TrackKind::of_real_line(false, false), TrackKind::Regular);
+
+        assert_eq!(TrackKind::Tram.trace_radii(), (TRAM_MIN_RADIUS, design_radius(TRAM_V_CAP_KMH)));
+        assert_eq!(TrackKind::Regular.trace_radii(), (TRACE_MIN_RADIUS, R_CAP));
+        assert_eq!(TrackKind::HighSpeed.trace_radii(), (TRACE_MIN_RADIUS, design_radius(320.0)));
+
+        assert_eq!(TrackKind::Tram.line_params(2), (2, DEFAULT_DWELL_S, 120.0));
+        assert_eq!(TrackKind::Tram.line_params(8), (4, DEFAULT_DWELL_S, 120.0));
+        assert_eq!(TrackKind::Regular.line_params(8), (8, DEFAULT_DWELL_S, 180.0));
     }
 
     #[test]

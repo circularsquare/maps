@@ -50,24 +50,6 @@ const RAMP_SLACK_M: f64 = 20.0;
 
 const PALETTE: [u32; 10] = [0xd7263d, 0x1b998b, 0x2e86de, 0xf46036, 0x7d3c98, 0x2ca02c, 0xe1a100, 0x8c564b, 0x17becf, 0xe377c2];
 
-fn edge_kind_for(hsr: bool, tram: bool) -> TrackKind {
-    if tram { TrackKind::Tram } else { TrackKind::from_hsr(hsr) }
-}
-
-fn trace_params(kind: TrackKind) -> (f64, f64) {
-    match kind {
-        TrackKind::Tram | TrackKind::StreetTram => (TRAM_MIN_RADIUS, design_radius(TRAM_V_CAP_KMH)),
-        TrackKind::HighSpeed => (TRACE_MIN_RADIUS, design_radius(320.0)),
-        _ => (TRACE_MIN_RADIUS, R_CAP),
-    }
-}
-
-fn line_params(kind: TrackKind, raw_cars: u64) -> (u8, f32, f32) {
-    let spec = kind.spec();
-    let max_cars = (spec.platform.1 / CAR_LEN as u16) as u64;
-    (raw_cars.clamp(1, max_cars) as u8, spec.dwell_s, spec.turnaround_s)
-}
-
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let get = |k: &str| args.iter().position(|a| a == k).map(|i| args[i + 1].clone());
@@ -156,8 +138,8 @@ fn main() {
         let mut edge_ids = vec![];
         let mut refused = 0;
         for (ei, ed) in m["edges"].as_array().unwrap().iter().enumerate() {
-            let kind = edge_kind_for(on_hsr[ei] && !on_other[ei] && !on_tram[ei], on_tram[ei] && !on_other[ei] && !on_hsr[ei]);
-            let (r_min, design) = trace_params(kind);
+            let kind = TrackKind::of_real_line(on_hsr[ei] && !on_other[ei] && !on_tram[ei], on_tram[ei] && !on_other[ei] && !on_hsr[ei]);
+            let (r_min, design) = kind.trace_radii();
             let (a, b) = (ed["a"].as_u64().unwrap() as u32, ed["b"].as_u64().unwrap() as u32);
             let mut pis = vec![];
             let node_level = |n: u32| Lv::of(m["nodes"][n as usize]["level"].as_i64().unwrap() as i8);
@@ -342,7 +324,7 @@ fn main() {
             }).collect();
             let tph: Vec<f32> = ml["tph"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
             let tram = l["kind"].as_str() == Some("tram");
-            let (cars, dwell_s, turnaround_s) = line_params(if tram { TrackKind::Tram } else { TrackKind::Regular }, l["cars"].as_u64().unwrap());
+            let (cars, dwell_s, turnaround_s) = (if tram { TrackKind::Tram } else { TrackKind::Regular }).line_params(l["cars"].as_u64().unwrap());
             let trains: Option<[u32; 3]> = l["trains"].as_array().map(|a| [0, 1, 2].map(|i| a[i].as_u64().unwrap() as u32));
             let id = net.alloc_line();
             let name = format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap());
@@ -371,9 +353,9 @@ fn main() {
         // T-1625 / T-3514: high-speed and tram lines get their own track kind, curve radii, platform range and turnaround
         let tram = l["kind"].as_str() == Some("tram");
         let hsr = !tram && l["hsr"].as_bool().unwrap_or(false);
-        let kind = edge_kind_for(hsr, tram);
-        let (r_min, design) = trace_params(kind);
-        let (cars, dwell_s, turnaround_s) = line_params(kind, l["cars"].as_u64().unwrap());
+        let kind = TrackKind::of_real_line(hsr, tram);
+        let (r_min, design) = kind.trace_radii();
+        let (cars, dwell_s, turnaround_s) = kind.line_params(l["cars"].as_u64().unwrap());
         let trains: Option<[u32; 3]> = l["trains"].as_array().map(|a| [0, 1, 2].map(|i| a[i].as_u64().unwrap() as u32));
         let (pmin, pmax) = kind.spec().platform;
         let platform = ((cars as u16 * CAR_LEN as u16).clamp(pmin, pmax) / PLATFORM_STEP) * PLATFORM_STEP;
@@ -811,25 +793,4 @@ fn resave(from: &str, to: &str) {
     println!("{}", save::LEVEL);
     // each station joined into an anchor takes one piece away
     eprintln!("{from}: {} {} bytes -> {} {} bytes, {} stations made anchors ({before} -> {after} pieces), {to}", String::from_utf8_lossy(&old[..4]), old.len(), String::from_utf8_lossy(&bytes[..4]), bytes.len(), before - after);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tram_helpers_match_track_spec() {
-        assert_eq!(edge_kind_for(false, true), TrackKind::Tram);
-        assert_eq!(edge_kind_for(true, true), TrackKind::Tram);
-        assert_eq!(edge_kind_for(true, false), TrackKind::HighSpeed);
-        assert_eq!(edge_kind_for(false, false), TrackKind::Regular);
-
-        assert_eq!(trace_params(TrackKind::Tram), (TRAM_MIN_RADIUS, design_radius(TRAM_V_CAP_KMH)));
-        assert_eq!(trace_params(TrackKind::Regular), (TRACE_MIN_RADIUS, R_CAP));
-        assert_eq!(trace_params(TrackKind::HighSpeed), (TRACE_MIN_RADIUS, design_radius(320.0)));
-
-        assert_eq!(line_params(TrackKind::Tram, 2), (2, DEFAULT_DWELL_S, 120.0));
-        assert_eq!(line_params(TrackKind::Tram, 8), (4, DEFAULT_DWELL_S, 120.0));
-        assert_eq!(line_params(TrackKind::Regular, 8), (8, DEFAULT_DWELL_S, 180.0));
-    }
 }

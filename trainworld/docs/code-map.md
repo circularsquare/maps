@@ -154,7 +154,8 @@ Behind feature `demand` (on in the app build).
 - `intercity.rs`, `intercity/api.rs`, `intercity/exports.rs`, `intercity/build.rs`, `intercity/setup.rs`: `IntercityApi`, `MarketPacks`, WASM exports, setup
 - `intercity/market.rs`, `intercity/pass.rs`, `intercity/logsum.rs`, `intercity/costs.rs`, `intercity/drives.rs`, `intercity/borders.rs`: solve, windowed pass, logsums, costs, drives, borders
 - `intercity/selection.rs`, `intercity/market_trip.rs`, `intercity/corridor_file.rs`, `intercity/mem.rs`: corridor outputs, trip query, corridor file I/O, heap report
-- `joint_balance.rs`: Furness + Anderson balancing with per-pack pull cap (`bin/joint_gravity.rs`, native only)
+- `joint_balance.rs`: Furness + Anderson balancing with per-pack pull cap (`joint_solve`, native only)
+- `joint_solve.rs`: joint commute gravity solve run by `bin/joint_gravity.rs` (native only)
 - `kernel.rs`, `kernel/gravity.rs`, `kernel/access.rs`, `kernel/subzones.rs`, `kernel/search.rs`, `kernel/shared.rs`: kernel `Params`, gravity, access, subzones, search, shared arrays
 - `kernel/mode.rs`, `kernel/assign.rs`, `kernel/stalls.rs`, `kernel/fans.rs`, `kernel/fare_zones.rs`: mode choice, assignment, crowding, ferry fans, fare zones
 - `lanes.rs`: f32 SIMD lanes (wasm SIMD / SSE2)

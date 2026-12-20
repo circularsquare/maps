@@ -265,6 +265,45 @@ class TestPlanTests(unittest.TestCase):
                     mock.patch.object(agent_cargo, "sim_tree", return_value="edited"):
                 self.assertEqual(agent_cargo.checked(), 1)
 
+    def test_bin_tests_refused(self):
+        """T-5802: compile_check refuses #[test] or #[cfg(test)] anywhere under src/bin/ before any cargo call."""
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(agent_cargo, "SIM", tmp), \
+                mock.patch.object(agent_cargo, "git_dir", return_value=None), \
+                mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \
+                mock.patch.object(agent_cargo, "stamp_matches", return_value=True), \
+                mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
+                mock.patch("sys.stdout", new_callable=io.StringIO):
+            # no src/bin/ at all -> proceeds to cargo (stamp shortcut returns 0)
+            self.assertEqual(agent_cargo.bin_tests(tmp), [])
+            self.assertEqual(agent_cargo.compile_check(), 0)
+
+            # clean bin file -> proceeds to cargo
+            bin_dir = Path(tmp, "src", "bin")
+            bin_dir.mkdir(parents=True)
+            (bin_dir / "clean.rs").write_text("fn main() {}\n", encoding="utf-8")
+            self.assertEqual(agent_cargo.bin_tests(tmp), [])
+            with mock.patch.object(agent_cargo, "stamp_matches", return_value=False), \
+                    mock.patch.object(agent_cargo.subprocess, "call", return_value=0) as call:
+                self.assertEqual(agent_cargo.compile_check(), 0)
+                self.assertEqual(call.call_count, len(agent_cargo.CHECKS))
+
+            # top-level and nested bin files with #[test] / #[cfg(test)] -> refused before stamp or cargo
+            for rel, body in (("src/bin/x.rs", "#[test]\nfn t() {}\n"), ("src/bin/x/y.rs", "#[cfg(test)]\nmod t {}\n")):
+                with self.subTest(rel=rel):
+                    p = Path(tmp, rel)
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_text(body, encoding="utf-8")
+                    err = io.StringIO()
+                    try:
+                        with mock.patch.object(agent_cargo.subprocess, "call") as call, mock.patch("sys.stderr", err):
+                            rc = agent_cargo.compile_check()
+                    finally:
+                        p.unlink()
+                    self.assertEqual(rc, 2)
+                    call.assert_not_called()
+                    self.assertIn(Path(rel).name, err.getvalue())
+                    self.assertIn("lib", err.getvalue())
+
     def test_main_filtered_run_never_stamps_tested(self):
         base = ["cargo", "test", "--profile", "agent", "--lib"]
         for argv, want in (

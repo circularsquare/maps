@@ -46,10 +46,10 @@ world_run stops loading. T-6656 removes only what calls the deleted files; the m
 - **pipeline/seams.py, pipeline/seam_record.py, pipeline/test_seams.py:** deleted.
 - **pipeline/borders.py `line_factor`:** deleted (its only production reader was seams.py; it still reads
   `admin1_default`/`pack_line_default`, gone since L-B). Module docstring drops it from the cross.rs mirror list.
-- **sim/src/bin/joint_gravity.rs `main`:** the seamless block (`load_seamless`, `--no-seamless`, `seam_read`), the
+- **sim/src/demand/joint_solve.rs `solve`:** the seamless block (`load_seamless`, `--no-seamless`, `seam_read`), the
   seamless arm of the per-pair factor, and the header's `gravity.joint.seamless` map. `load_seamless` and
   `region_index` deleted (only callers), with tests `seamless_accepts_pack_and_region_keys` and
-  `seamless_preserves_f64_precision`. Module doc lines 8 and 35. Unknown flags are ignored, so old scratch scripts
+  `seamless_preserves_f64_precision`. `bin/joint_gravity.rs` module doc lines 8 and 35. Unknown flags are ignored, so old scratch scripts
   passing `--no-seamless` (7 under artifacts/trainworld/scratch) still run.
 - **pipeline/solve_stage.py:** `_seams_hold` goes; a `SOLVE_INPUTS` tuple of the three hand files and a helper hashing
   them (a missing file hashes as None); `make` records them in stage.json; `done` and `kept` require them equal to the
@@ -96,7 +96,7 @@ world_run stops loading. T-6656 removes only what calls the deleted files; the m
 ## Deletes
 - pipeline/seams.py, pipeline/seam_record.py, pipeline/test_seams.py
 - borders.json `seamless` (365 pairs) and its note sentence; borders.py `line_factor`
-- joint_gravity.rs `load_seamless`, `region_index`, `--no-seamless`, the header's `seamless` map, two tests
+- joint_solve.rs `load_seamless`, `region_index`, `--no-seamless`, the header's `seamless` map, two tests
 - solve_stage.py `_seams_hold`; run_report.py's `seamless_stale` line; world_run.py `seams`, `seam_stale`, `pair_ids`
   and the seam lines in `join`, `reseam_only`, `reseam_ids`
 - worker_allowlist.py's two entries; test_border_slice.py's seam_record test
@@ -122,7 +122,8 @@ None new. The stage's input hashes are stored once at `make` and compared, never
 trainworld/pipeline/borders.json, trainworld/pipeline/borders.py, trainworld/pipeline/seams.py,
 trainworld/pipeline/seam_record.py, trainworld/pipeline/test_seams.py, trainworld/pipeline/solve_stage.py,
 trainworld/pipeline/world_run.py, trainworld/pipeline/run_report.py, trainworld/pipeline/run_commit.py,
-trainworld/sim/src/bin/joint_gravity.rs#main#load_seamless#region_index#seamless_accepts_pack_and_region_keys#seamless_preserves_f64_precision,
+trainworld/sim/src/demand/joint_solve.rs#solve#load_seamless#region_index#seamless_accepts_pack_and_region_keys#seamless_preserves_f64_precision,
+trainworld/sim/src/bin/joint_gravity.rs,
 trainworld/tools/worker_allowlist.py, trainworld/tools/test_worker_allowlist.py, trainworld/tools/test_nightly_backup.py,
 trainworld/pipeline/test_solve_stage.py, trainworld/pipeline/test_rebuild_rows.py, trainworld/pipeline/test_run_done.py,
 trainworld/pipeline/test_run_no_park.py, trainworld/pipeline/test_gate_chunks.py, trainworld/pipeline/test_parked_keeps_pack.py,
