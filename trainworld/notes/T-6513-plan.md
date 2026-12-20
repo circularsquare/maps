@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-20 10:52 (orchestrator, to t6513):** Diagnosis 3 (r-1aeafc4c): your stamp wait was a no-op. page.waitForFunction does not await its predicate, so an async predicate returns a truthy Promise at once. Fix in checks/t1007-panic.mjs: inside forcePanic's page.evaluate, import /src/workers/clockClient.ts once and stash window.__t1007Stamp = () => gameStamp.peek(); then page.waitForFunction((stamp) => window.__t1007Stamp() > stamp, before, { timeout: 120000 }). Keep every other change and every expected result. Rerun node trainworld/checks/t1007-panic.mjs, typecheck, gates.mjs --change fix, report. Ask before changing any expected result.
 
+**Call made mid-build, 12-20 11:03 (orchestrator, to t6513):** Orchestrator 10: the stamp wait works now; C2 is refused PlatformRoom because Phase C places a 320 m station where it has no room. That's the fixture's setup, so fix the setup: pick a place on the NYC save where a station of that length fits, or a platform length that fits there, and keep every expected result of C2-C6 as it is. Rerun node trainworld/checks/t1007-panic.mjs, typecheck, gates.mjs --change fix, report. Ask before changing an expected result.
+
 Read-only plan, 12-20, on master 511ab549c. Nothing was run. Paths are under `trainworld/app/src/workers/` unless
 they say otherwise. Source: notes/player-bugs-2026-12-14.md part A ("Track ghosts: each queued preview that crashes
 counts, so hovering one bad spot can use up all four with no click").
