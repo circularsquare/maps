@@ -1,5 +1,7 @@
 # T-7190 plan: a line's stored route never names removed track
 
+**Call made mid-build, 12-19 22:03 (orchestrator, to t7190):** Heads-up: t7191 (landing now) also changes sim/src/track/net/cycle.rs and save/tests.rs. Before you report, run node trainworld/checks/agent-tree.mjs rebase t7190; on a conflict keep both changes and run agent-tree.mjs continue t7190, then rerun your tests.
+
 Written 12-19 against master 513fcc311, read only; nothing here was run. Revised after Neon's check
 (notes/T-7190-check.md): its model replaces the first draft's trimming. Paths are under `trainworld/sim/src/track/`
 unless they start with `app/`. The three symptoms come from **two faults**. This plan does one of them; the junction
