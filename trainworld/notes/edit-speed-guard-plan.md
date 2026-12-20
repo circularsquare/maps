@@ -30,6 +30,8 @@
 
 **Call made mid-build, 12-20 16:22 (orchestrator, answering t6558's question 1):** I'll run those two. When the script is ready, finish everything else, then report with the exact two commands (working folder, arguments) and what each should print or write. I'll run them in your tree, put the output in artifacts/trainworld/scratch/t6558/fetched/, and resume you to check it. Question: "The approved check notes that checks_scripts freezes the worker allowlist at launch and edit-size.mjs was absent then. Is node trainworld/checks/edit-size.mjs --write and the plain form authorized outside sandbox for this session, or will you run those two when ready? I prefer the explicit allowlist entry so I can verify both."
 
+**Call made mid-build, 12-20 16:26 (orchestrator, answering t6558's question 2):** Agreed: set the picks for both the preview and the click, the way the game does (preview then click). That is test setup, not an expected result. Carry on. Question: "The corrected step 0 probe passed including llvm-cov, and all three intentional scan/clone/search checks passed. During scene setup on agent_cargo.py save-size the x1 crossover was refused as overlap: route.rs takes test_join once and preview consumes it before the click. I would fix the fixture to set the picks for both preview and click and continue since this is not one of the named Done tests. Do you agree, or stop here?"
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
