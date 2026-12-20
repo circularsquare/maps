@@ -1,5 +1,7 @@
 # T-6457 plan: the line panel's stop strip ends at the last stop
 
+**Call made mid-build, 12-20 09:06 (orchestrator, answering t6457's question 1):** Yes to both: the DOM copy with PlainStops loop cap markup beside the screenshot is fine. Changelog: use the closest existing area for the line panel (a lines area if changelog.py has one, else scheduling) with --fix. Question: "T-6457: NYC has no lineStats.loop lines and loop caps are off while editing. For the one plain last-hidden screenshot I would include a DOM copy with the PlainStops loop cap markup alongside to check shared CSS, unless you prefer another fixture. Changelog has no line panel area, I would use scheduling --fix. OK?"
+
 Written 12-20 against master 8d6678300; revised after Neon's check (notes/T-6457-check.md, two build hazards folded in
 below). Read only; nothing was run. The code shows a path that gives exactly the report (dots at 25 px steps below the
 list, over Schedule, while Edit stops is on), so no save is needed.
