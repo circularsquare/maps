@@ -16891,35 +16891,37 @@
       "56859067B46575317431952"
      ]
     },
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261219-225311",
-    "built": "2026-12-20T00:17:58",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T06:47:30",
     "shipped": "2026-11-06T07:11:06",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 103.0,
-     "stations": 35.3,
-     "places": 6.2,
-     "routes": 119.3,
-     "merge": 1.5,
-     "everyday": 2.0
+     "build": 449.3,
+     "stations": 37.7,
+     "places": 5.4,
+     "routes": 137.1,
+     "merge": 1.7,
+     "everyday": 1.9
     },
     "built_sha": {
-     "json_sha256": "6180d9aa63410f56b51af83dedbb7fe4ad0b1c7f9d5f7d567e149f53526c695d",
-     "bin_sha256": "602405046864a128704f83bdfc54b199a38acb95255c9539cf7b398f4dea3c1d"
+     "json_sha256": "87c660ff126f68a693bc1e0c8d953a6fe792a429f7f89eacb4a808c365bd3a15",
+     "bin_sha256": "22bd3e5fbb54e5782efee3320c132b6f32aacee1ea3382570f61acbaa3aa58c0"
     },
-    "built_on": "55dbbba7fbd2f98f",
-    "gated": "2026-12-20T00:28:34",
+    "built_on": "79c43936630120ee",
+    "gated": "2026-12-20T06:55:29",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
     },
     "gate_sha": {
-     "json_sha256": "6180d9aa63410f56b51af83dedbb7fe4ad0b1c7f9d5f7d567e149f53526c695d",
-     "bin_sha256": "602405046864a128704f83bdfc54b199a38acb95255c9539cf7b398f4dea3c1d"
+     "json_sha256": "87c660ff126f68a693bc1e0c8d953a6fe792a429f7f89eacb4a808c365bd3a15",
+     "bin_sha256": "22bd3e5fbb54e5782efee3320c132b6f32aacee1ea3382570f61acbaa3aa58c0"
     }
    },
    "solve_region": "sudeste"
@@ -23219,7 +23221,6 @@
     "built": "2026-12-20T05:24:38",
     "shipped": "2026-11-06T07:11:07",
     "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
     "steps": {
      "build": 472.2,
      "stations": 16.5,
@@ -25290,33 +25291,35 @@
       "56859067B79456883934450"
      ]
     },
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-032108",
-    "built": "2026-12-20T03:32:35",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T06:59:01",
     "shipped": "2026-11-06T07:11:08",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 380.9,
-     "stations": 5.6,
-     "places": 5.6,
-     "routes": 87.6,
-     "merge": 1.5,
-     "everyday": 1.7
+     "build": 451.0,
+     "stations": 6.0,
+     "places": 6.2,
+     "routes": 92.6,
+     "merge": 1.7,
+     "everyday": 1.8
     },
     "built_sha": {
-     "json_sha256": "f454806494eddec4630a3e60fc94bdc7db594ccd57c6bcc545b07eb3dc2f0201",
-     "bin_sha256": "73dc598170fbfce44349e7dc2355d9dd68cbeeac3e23f74fd6a80a3a3c57b697"
+     "json_sha256": "a2a4d94c309c17dbcf4a326ddf9018b9b39deae05cc52659bb5eeadc98a7abbc",
+     "bin_sha256": "1d5e469ca6fff9c9b943c7fbcd1ccb61ee6a6f5e51926f42999373bb7eb1e4c2"
     },
-    "built_on": "b8c8367010fb69c2",
-    "gated": "2026-12-20T03:54:23",
+    "built_on": "d0e98fd617c21d3e",
+    "gated": "2026-12-20T07:08:55",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "f454806494eddec4630a3e60fc94bdc7db594ccd57c6bcc545b07eb3dc2f0201",
-     "bin_sha256": "73dc598170fbfce44349e7dc2355d9dd68cbeeac3e23f74fd6a80a3a3c57b697"
+     "json_sha256": "a2a4d94c309c17dbcf4a326ddf9018b9b39deae05cc52659bb5eeadc98a7abbc",
+     "bin_sha256": "1d5e469ca6fff9c9b943c7fbcd1ccb61ee6a6f5e51926f42999373bb7eb1e4c2"
     }
    },
    "solve_region": "sul"
@@ -27556,7 +27559,6 @@
     "built": "2026-12-20T05:23:09",
     "shipped": "2026-11-06T07:11:09",
     "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
     "steps": {
      "build": 430.6,
      "stations": 4.5,
@@ -29516,35 +29518,37 @@
       "56859067B47671113990727"
      ]
     },
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-041537",
-    "built": "2026-12-20T04:26:34",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:13:43",
     "shipped": "2026-11-06T07:11:10",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 388.5,
-     "stations": 10.9,
-     "places": 4.2,
-     "routes": 35.7,
+     "build": 498.7,
+     "stations": 11.9,
+     "places": 5.4,
+     "routes": 38.9,
      "merge": 1.5,
      "everyday": 1.6
     },
     "built_sha": {
-     "json_sha256": "7c1944bbb474575a2809e7f34b612f892f04f8a90ca5fa3e707ef50a33069594",
-     "bin_sha256": "0de3afc73f3a153ef798d9d2b397a9a54096a9d254b1e274da40d388ca0faa2b"
+     "json_sha256": "17163d53edba7a0b25f86d5626f349236c0c2df57fe2362d343351a7dce3c6f2",
+     "bin_sha256": "344e3f07fa8b6ffa927c6349569b82279f165b8365ae896b6fc534c03b28a555"
     },
-    "built_on": "5249530169bc6978",
-    "gated": "2026-12-20T04:52:20",
+    "built_on": "7328d776795ace04",
+    "gated": "2026-12-20T07:32:17",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8481975585132769"
+      "pop_vs_plan 0.8481975585188463"
      ]
     },
     "gate_sha": {
-     "json_sha256": "7c1944bbb474575a2809e7f34b612f892f04f8a90ca5fa3e707ef50a33069594",
-     "bin_sha256": "0de3afc73f3a153ef798d9d2b397a9a54096a9d254b1e274da40d388ca0faa2b"
+     "json_sha256": "17163d53edba7a0b25f86d5626f349236c0c2df57fe2362d343351a7dce3c6f2",
+     "bin_sha256": "344e3f07fa8b6ffa927c6349569b82279f165b8365ae896b6fc534c03b28a555"
     }
    },
    "solve_region": "norte"
@@ -308635,37 +308639,39 @@
      "Carrasco Bonito",
      "Maurilândia do Tocantins"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-013333",
-    "built": "2026-12-20T02:15:47",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:20:46",
     "shipped": "2026-11-06T07:11:19",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 371.9,
-     "stations": 62.2,
-     "places": 5.6,
-     "routes": 280.1,
-     "merge": 19.4,
-     "everyday": 1.9
+     "build": 605.5,
+     "stations": 65.7,
+     "places": 6.2,
+     "routes": 278.5,
+     "merge": 21.4,
+     "everyday": 1.6
     },
     "built_sha": {
-     "json_sha256": "a44f8056d09a5635aa705bdbbcbaa1bcd08f81c843a188cda02e20f800fc5f3f",
-     "bin_sha256": "7463df7a4800b146d0ae743d2d9b54f4a65406e406b25bf9e7a372d1011d2eb3"
+     "json_sha256": "1cfed6b3043c9a9d29463ef2536a88ba4920b3a3c129e393a8e56fa411cea267",
+     "bin_sha256": "4f4b40aaa9b5a343170d45bafa954f0f479079c6f9c05ec840a064d52a4f22d5"
     },
-    "built_on": "d9d9a6efc500284a",
-    "gated": "2026-12-20T02:37:22",
+    "built_on": "4220497778014a00",
+    "gated": "2026-12-20T07:32:17",
     "gate": {
      "warn": [
-      "area_km2 110807.59607131181",
+      "area_km2 110807.59201212437",
       "road_snap_median_m 309.2",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "a44f8056d09a5635aa705bdbbcbaa1bcd08f81c843a188cda02e20f800fc5f3f",
-     "bin_sha256": "7463df7a4800b146d0ae743d2d9b54f4a65406e406b25bf9e7a372d1011d2eb3"
+     "json_sha256": "1cfed6b3043c9a9d29463ef2536a88ba4920b3a3c129e393a8e56fa411cea267",
+     "bin_sha256": "4f4b40aaa9b5a343170d45bafa954f0f479079c6f9c05ec840a064d52a4f22d5"
     }
    },
    "solve_region": "nordeste"
@@ -309325,35 +309331,35 @@
      "Alumínio",
      "Tapiraí"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261219-225311",
-    "built": "2026-12-20T00:21:20",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T06:46:09",
     "shipped": "2026-11-06T09:25:52",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 107.8,
-     "stations": 7.2,
-     "places": 5.8,
-     "routes": 75.2,
-     "merge": 1.3,
-     "everyday": 1.7
+     "build": 444.4,
+     "stations": 7.0,
+     "places": 5.9,
+     "routes": 87.9,
+     "merge": 1.6,
+     "everyday": 1.8
     },
     "built_sha": {
-     "json_sha256": "c956c6ce0d7c9489b4e8e60470920b6ff87e00611d41dafaba056461fa9aac7f",
-     "bin_sha256": "d32ceb27d58f2b5d7e4517b3293a0f0f2553906c77b8ee6ecb5241809e1b879a"
+     "json_sha256": "528ede7a2ae128f181a19a7805cd5103b0c505e3bc8a26e3fe1791457678a5e2",
+     "bin_sha256": "bfd3f773743b3fdbd6ad77746a900476e4848547db673afde73b2ac69477dfe6"
     },
-    "built_on": "cdeb34c6ddecb235",
-    "gated": "2026-12-20T00:28:34",
+    "built_on": "5717137a23462128",
+    "gated": "2026-12-20T06:55:29",
     "gate": {
-     "warn": [
-      "top_cell_jobs_share_other 0.04467474910817986"
-     ]
+     "warn": []
     },
     "gate_sha": {
-     "json_sha256": "c956c6ce0d7c9489b4e8e60470920b6ff87e00611d41dafaba056461fa9aac7f",
-     "bin_sha256": "d32ceb27d58f2b5d7e4517b3293a0f0f2553906c77b8ee6ecb5241809e1b879a"
+     "json_sha256": "528ede7a2ae128f181a19a7805cd5103b0c505e3bc8a26e3fe1791457678a5e2",
+     "bin_sha256": "bfd3f773743b3fdbd6ad77746a900476e4848547db673afde73b2ac69477dfe6"
     }
    },
    "solve_region": "sudeste"
@@ -309812,7 +309818,6 @@
     "built": "2026-12-20T05:33:23",
     "shipped": "2026-11-06T07:11:22",
     "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
     "steps": {
      "build": 671.9,
      "stations": 111.7,
@@ -309918,7 +309923,6 @@
     "built": "2026-12-20T05:24:24",
     "shipped": "2026-11-06T07:11:23",
     "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
     "steps": {
      "build": 503.1,
      "stations": 10.5,
@@ -311351,35 +311355,37 @@
      "Mar Vermelho",
      "Pindoba"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-013333",
-    "built": "2026-12-20T02:21:46",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:13:59",
     "shipped": "2026-11-06T07:11:27",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 260.9,
-     "stations": 10.5,
-     "places": 4.6,
-     "routes": 76.6,
-     "merge": 2.2,
-     "everyday": 2.1
+     "build": 480.9,
+     "stations": 11.2,
+     "places": 4.7,
+     "routes": 69.4,
+     "merge": 1.9,
+     "everyday": 1.8
     },
     "built_sha": {
-     "json_sha256": "4236e2afe679d355de8004ebce7a781ec0a87ac9d2bb0b9e21b53c620f202efe",
-     "bin_sha256": "98ddd44bf75b27ae8c15cbb913676fb45deea05eeb837ba8d04e1a7c8a5e7c26"
+     "json_sha256": "5be2f47b0629a7729edfc0c6a96d456f977fa01b04952d4b81818ff02e0e1ec1",
+     "bin_sha256": "795758de25f2f5d3d88342e6c274c8d25e3b6732ec3c1124f182fbab022d28f3"
     },
-    "built_on": "3418d5cc4713cc98",
-    "gated": "2026-12-20T02:37:22",
+    "built_on": "10769fa92494d36f",
+    "gated": "2026-12-20T07:32:17",
     "gate": {
      "warn": [
-      "top_cell_jobs_share_other 0.035170718421739786"
+      "top_cell_jobs_share_other 0.035403298911227774"
      ]
     },
     "gate_sha": {
-     "json_sha256": "4236e2afe679d355de8004ebce7a781ec0a87ac9d2bb0b9e21b53c620f202efe",
-     "bin_sha256": "98ddd44bf75b27ae8c15cbb913676fb45deea05eeb837ba8d04e1a7c8a5e7c26"
+     "json_sha256": "5be2f47b0629a7729edfc0c6a96d456f977fa01b04952d4b81818ff02e0e1ec1",
+     "bin_sha256": "795758de25f2f5d3d88342e6c274c8d25e3b6732ec3c1124f182fbab022d28f3"
     }
    },
    "solve_region": "nordeste"
@@ -311539,36 +311545,38 @@
      "Pedras Altas",
      "Ivorá"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-032108",
-    "built": "2026-12-20T03:51:14",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:02:05",
     "shipped": "2026-11-06T07:11:27",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 442.7,
-     "stations": 25.1,
-     "places": 6.3,
-     "routes": 147.5,
-     "merge": 19.0,
-     "everyday": 1.8
+     "build": 535.8,
+     "stations": 27.9,
+     "places": 8.0,
+     "routes": 150.8,
+     "merge": 14.2,
+     "everyday": 1.6
     },
     "built_sha": {
-     "json_sha256": "cc659456034618bf56450af39e010fc197938d2b7e922b9354b7d11976248212",
-     "bin_sha256": "5d8d5b5c65ad23ffa080d5ce72309cf5f67be9f0d173ffa605b18f1db9aeaf7b"
+     "json_sha256": "11658ede8c1dc01b86ccb2210320d0b2321148faa9c6ac3845e016b51d723f12",
+     "bin_sha256": "88844ffcc7f5dd9defc1e39d2794c5ea07ea542b2f27ab018f085213abbf56e8"
     },
-    "built_on": "9ad48380ef22cad6",
-    "gated": "2026-12-20T04:12:02",
+    "built_on": "5cb08597c03a1e76",
+    "gated": "2026-12-20T07:08:55",
     "gate": {
      "warn": [
-      "area_km2 82385.05598312775",
+      "area_km2 82385.06346006125",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "cc659456034618bf56450af39e010fc197938d2b7e922b9354b7d11976248212",
-     "bin_sha256": "5d8d5b5c65ad23ffa080d5ce72309cf5f67be9f0d173ffa605b18f1db9aeaf7b"
+     "json_sha256": "11658ede8c1dc01b86ccb2210320d0b2321148faa9c6ac3845e016b51d723f12",
+     "bin_sha256": "88844ffcc7f5dd9defc1e39d2794c5ea07ea542b2f27ab018f085213abbf56e8"
     }
    },
    "solve_region": "sul"
@@ -313330,33 +313338,35 @@
      "Riacho de Santo Antônio"
     ],
     "T-2702b": "rebuilt: a unit across a state line had no census tracts",
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-013333",
-    "built": "2026-12-20T02:31:27",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:19:41",
     "shipped": "2026-11-07T17:39:35",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 281.1,
-     "stations": 6.7,
-     "places": 6.0,
-     "routes": 151.1,
-     "merge": 3.7,
-     "everyday": 2.7
+     "build": 457.0,
+     "stations": 5.9,
+     "places": 5.2,
+     "routes": 149.9,
+     "merge": 2.8,
+     "everyday": 1.9
     },
     "built_sha": {
-     "json_sha256": "5b0aab7528652b79596dcf23c814051bcaf726548d8877ef5321eb9889e32f39",
-     "bin_sha256": "f52e12e08b4349673a87c402d75272e52f0cec95b0b640cc4ca5f907196be545"
+     "json_sha256": "1963d621bdf842d9c64e586deec17339d5cf0a7e1ac3f2b3de7149243229350f",
+     "bin_sha256": "bc16c3c3a2d28e61a15709201330701c9e77a54619b07b1887bb28939e6d49f7"
     },
-    "built_on": "c72caf76db90619a",
-    "gated": "2026-12-20T02:52:51",
+    "built_on": "5882754145ae3fa8",
+    "gated": "2026-12-20T07:32:17",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "5b0aab7528652b79596dcf23c814051bcaf726548d8877ef5321eb9889e32f39",
-     "bin_sha256": "f52e12e08b4349673a87c402d75272e52f0cec95b0b640cc4ca5f907196be545"
+     "json_sha256": "1963d621bdf842d9c64e586deec17339d5cf0a7e1ac3f2b3de7149243229350f",
+     "bin_sha256": "bc16c3c3a2d28e61a15709201330701c9e77a54619b07b1887bb28939e6d49f7"
     }
    },
    "solve_region": "nordeste"
@@ -313530,37 +313540,38 @@
      "Nova Brasilândia",
      "Planalto da Serra"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-051014",
-    "built": "2026-12-20T05:23:38",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:47:03",
     "shipped": "2026-11-06T07:11:34",
-    "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 469.7,
-     "stations": 24.9,
-     "places": 5.6,
-     "routes": 73.7,
-     "merge": 3.8,
-     "everyday": 1.7
+     "build": 520.6,
+     "stations": 27.6,
+     "places": 5.9,
+     "routes": 70.9,
+     "merge": 3.9,
+     "everyday": 1.6
     },
     "built_sha": {
-     "json_sha256": "8147db0c72f006cb03b7b925700daa78ead1ab5068051be111164cadc48d277c",
-     "bin_sha256": "4cda6b6f4ab1fe633cd01862fcc9c058251953e9aa6caaa5689861a64f8bd2f4"
+     "json_sha256": "7a71894d02a4f04d3ac3d67d3bdf79597bd346f2d543fc485a608a37bf512b83",
+     "bin_sha256": "37399f158c8d8cca2c42f50f94a165221c9d00d59ca71e28588353819a1e429e"
     },
-    "built_on": "8f3f81b79956294e",
-    "gated": "2026-12-20T05:50:38",
+    "built_on": "135b4bff946781a2",
+    "gated": "2026-12-20T07:56:56",
     "gate": {
      "warn": [
-      "area_km2 67787.0123580422",
+      "area_km2 67787.00420583342",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "8147db0c72f006cb03b7b925700daa78ead1ab5068051be111164cadc48d277c",
-     "bin_sha256": "4cda6b6f4ab1fe633cd01862fcc9c058251953e9aa6caaa5689861a64f8bd2f4"
+     "json_sha256": "7a71894d02a4f04d3ac3d67d3bdf79597bd346f2d543fc485a608a37bf512b83",
+     "bin_sha256": "37399f158c8d8cca2c42f50f94a165221c9d00d59ca71e28588353819a1e429e"
     }
    },
    "solve_region": "centro-oeste"
@@ -313919,7 +313930,6 @@
     "built": "2026-12-20T05:35:12",
     "shipped": "2026-11-06T07:11:35",
     "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
     "steps": {
      "build": 516.9,
      "stations": 49.0,
@@ -314717,7 +314727,6 @@
     "built": "2026-12-20T05:36:08",
     "shipped": "2026-11-06T07:11:37",
     "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
     "steps": {
      "build": 525.3,
      "stations": 11.5,
@@ -315994,33 +316003,35 @@
      "Douradoquara",
      "Grupiara"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261219-225311",
-    "built": "2026-12-20T00:41:54",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T06:49:39",
     "shipped": "2026-11-06T07:11:40",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 232.8,
-     "stations": 101.0,
-     "places": 6.3,
-     "routes": 160.3,
-     "merge": 6.1,
-     "everyday": 2.3
+     "build": 501.0,
+     "stations": 96.6,
+     "places": 5.3,
+     "routes": 146.1,
+     "merge": 5.7,
+     "everyday": 1.7
     },
     "built_sha": {
-     "json_sha256": "951a35dc807f360db4596145c87087208537212bed180173d057b0a6e57a39bf",
-     "bin_sha256": "0be6ec6950e13a30d8f9924a8d770dfa9822eef673722d6d4ecc4db622a9551a"
+     "json_sha256": "59639ae9eaf40fc8774d3587d44538851f285c909cb4ef5b9533fd417f93681c",
+     "bin_sha256": "caa35467e20be6bcca809b63531341d0a5bc06aa1d31bff4999f69a258a01645"
     },
-    "built_on": "f2e3ce95a5f310d4",
-    "gated": "2026-12-20T00:49:53",
+    "built_on": "061a0279fdb79dc4",
+    "gated": "2026-12-20T06:55:29",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "951a35dc807f360db4596145c87087208537212bed180173d057b0a6e57a39bf",
-     "bin_sha256": "0be6ec6950e13a30d8f9924a8d770dfa9822eef673722d6d4ecc4db622a9551a"
+     "json_sha256": "59639ae9eaf40fc8774d3587d44538851f285c909cb4ef5b9533fd417f93681c",
+     "bin_sha256": "caa35467e20be6bcca809b63531341d0a5bc06aa1d31bff4999f69a258a01645"
     }
    },
    "solve_region": "sudeste"
@@ -316260,35 +316271,37 @@
      "Almadina",
      "Aiquara"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-013333",
-    "built": "2026-12-20T02:37:24",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:18:02",
     "shipped": "2026-11-06T07:11:41",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 280.0,
-     "stations": 12.0,
-     "places": 6.5,
-     "routes": 50.3,
-     "merge": 2.3,
-     "everyday": 1.7
+     "build": 447.7,
+     "stations": 11.3,
+     "places": 5.5,
+     "routes": 52.0,
+     "merge": 3.0,
+     "everyday": 2.3
     },
     "built_sha": {
-     "json_sha256": "a44d0d9bc8216cd42cedbc2795ad0d199dc3213cec7b51bc4e7911d9a28800ff",
-     "bin_sha256": "364b7809752d5c7048150b7137c6de48797eecfe9e6b27db5d8fd2361e31a815"
+     "json_sha256": "667e5261154717fb84e8458f4bb2ea49cb85c5ea41019c7f9bb3f5704fb0b2d9",
+     "bin_sha256": "9da8a9bd45a8986ae3f5e4951c66468738ace59906c594b40acba68a45e24306"
     },
-    "built_on": "1bef8473d61b08b3",
-    "gated": "2026-12-20T02:52:51",
+    "built_on": "321d1105d4fcac92",
+    "gated": "2026-12-20T07:32:17",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
     },
     "gate_sha": {
-     "json_sha256": "a44d0d9bc8216cd42cedbc2795ad0d199dc3213cec7b51bc4e7911d9a28800ff",
-     "bin_sha256": "364b7809752d5c7048150b7137c6de48797eecfe9e6b27db5d8fd2361e31a815"
+     "json_sha256": "667e5261154717fb84e8458f4bb2ea49cb85c5ea41019c7f9bb3f5704fb0b2d9",
+     "bin_sha256": "9da8a9bd45a8986ae3f5e4951c66468738ace59906c594b40acba68a45e24306"
     }
    },
    "solve_region": "nordeste"
@@ -317599,33 +317612,35 @@
      "Guaporema",
      "Esperança Nova"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-032108",
-    "built": "2026-12-20T03:52:54",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:00:38",
     "shipped": "2026-11-06T07:11:45",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 348.6,
-     "stations": 19.1,
-     "places": 5.3,
-     "routes": 154.3,
-     "merge": 4.4,
-     "everyday": 1.7
+     "build": 471.6,
+     "stations": 19.7,
+     "places": 5.4,
+     "routes": 150.9,
+     "merge": 4.3,
+     "everyday": 1.6
     },
     "built_sha": {
-     "json_sha256": "65a6821864ef8d9939e2753acc69ff697d41ccebdd70f3cceea60aec736a3ba6",
-     "bin_sha256": "debddc5f347b104085358a68ca5cd0807aa48028cd42e603259d1cb3cd8c61c0"
+     "json_sha256": "5c97d765b85c1c6a85e7a4a615ead681717ca191232b1eedebd8ee8d6179a363",
+     "bin_sha256": "430a734eac5ab9c191e81592dcf94100217e1c52124036a44a3fc2f105b2cea9"
     },
-    "built_on": "815228ad1c7ea178",
-    "gated": "2026-12-20T04:12:02",
+    "built_on": "5197714cadc13b92",
+    "gated": "2026-12-20T07:08:55",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "65a6821864ef8d9939e2753acc69ff697d41ccebdd70f3cceea60aec736a3ba6",
-     "bin_sha256": "debddc5f347b104085358a68ca5cd0807aa48028cd42e603259d1cb3cd8c61c0"
+     "json_sha256": "5c97d765b85c1c6a85e7a4a615ead681717ca191232b1eedebd8ee8d6179a363",
+     "bin_sha256": "430a734eac5ab9c191e81592dcf94100217e1c52124036a44a3fc2f105b2cea9"
     }
    },
    "solve_region": "sul"
@@ -317843,35 +317858,37 @@
      "Catunda",
      "Pacujá"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-013333",
-    "built": "2026-12-20T02:47:56",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:23:20",
     "shipped": "2026-11-06T07:11:46",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 300.6,
-     "stations": 8.8,
-     "places": 5.3,
-     "routes": 80.4,
-     "merge": 3.1,
+     "build": 472.4,
+     "stations": 8.4,
+     "places": 4.8,
+     "routes": 84.3,
+     "merge": 3.4,
      "everyday": 1.9
     },
     "built_sha": {
-     "json_sha256": "f82342f95f5473d9ffabd6329f7b1ac05625e78f566c5023c93ad8d4b9092e75",
-     "bin_sha256": "c2715e8f0111e876d6f81f14cd304266435095906791605a787d997440f838d1"
+     "json_sha256": "d39c0cfa30654920ee1bd93e2cf446a0df03abda276508182d4d9c7ff13729aa",
+     "bin_sha256": "4b4b2ce19b02195a5113b943b255b8f7b0fdf306cb59f8f3c383037585553fd3"
     },
-    "built_on": "527e862c7aa89d86",
-    "gated": "2026-12-20T03:07:33",
+    "built_on": "1e9ea193ec0c0bc4",
+    "gated": "2026-12-20T07:32:17",
     "gate": {
      "warn": [
-      "top_cell_jobs_share_other 0.033645319571396395"
+      "top_cell_jobs_share_other 0.03394915069996491"
      ]
     },
     "gate_sha": {
-     "json_sha256": "f82342f95f5473d9ffabd6329f7b1ac05625e78f566c5023c93ad8d4b9092e75",
-     "bin_sha256": "c2715e8f0111e876d6f81f14cd304266435095906791605a787d997440f838d1"
+     "json_sha256": "d39c0cfa30654920ee1bd93e2cf446a0df03abda276508182d4d9c7ff13729aa",
+     "bin_sha256": "4b4b2ce19b02195a5113b943b255b8f7b0fdf306cb59f8f3c383037585553fd3"
     }
    },
    "solve_region": "nordeste"
@@ -318095,33 +318112,35 @@
      "Turuçu",
      "Arroio do Padre"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-032108",
-    "built": "2026-12-20T04:02:45",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:04:22",
     "shipped": "2026-11-06T07:11:47",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 396.4,
-     "stations": 9.1,
-     "places": 5.5,
-     "routes": 61.0,
-     "merge": 3.3,
-     "everyday": 1.8
+     "build": 429.7,
+     "stations": 9.3,
+     "places": 5.4,
+     "routes": 59.8,
+     "merge": 2.8,
+     "everyday": 1.6
     },
     "built_sha": {
-     "json_sha256": "0b6e5e60e3c1fe15c2deb60763bbf85e7c03ff81235597f2f9d05d37d10eb246",
-     "bin_sha256": "90407cfef0ae989a4653f4652da4ef5fc55116d3dc5fe013b922b5d703f0091d"
+     "json_sha256": "ef1c13c75c30e29bdeb1544eed9063744eb7ea187e86349e431a0e51561d43ca",
+     "bin_sha256": "3c5219fde94e0d2f2be3ca5983b0de6adefa0c917f0e81fe5be3fe0f70fad5d8"
     },
-    "built_on": "bbfcb80983741612",
-    "gated": "2026-12-20T04:12:02",
+    "built_on": "e23018fb14df14d8",
+    "gated": "2026-12-20T07:08:55",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "0b6e5e60e3c1fe15c2deb60763bbf85e7c03ff81235597f2f9d05d37d10eb246",
-     "bin_sha256": "90407cfef0ae989a4653f4652da4ef5fc55116d3dc5fe013b922b5d703f0091d"
+     "json_sha256": "ef1c13c75c30e29bdeb1544eed9063744eb7ea187e86349e431a0e51561d43ca",
+     "bin_sha256": "3c5219fde94e0d2f2be3ca5983b0de6adefa0c917f0e81fe5be3fe0f70fad5d8"
     }
    },
    "solve_region": "sul"
@@ -318534,36 +318553,38 @@
      "Belágua",
      "Afonso Cunha"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-013333",
-    "built": "2026-12-20T02:50:51",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:23:06",
     "shipped": "2026-11-06T07:11:49",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 300.2,
-     "stations": 7.0,
-     "places": 4.9,
-     "routes": 58.7,
-     "merge": 2.9,
-     "everyday": 1.7
+     "build": 467.8,
+     "stations": 6.5,
+     "places": 5.7,
+     "routes": 60.3,
+     "merge": 3.1,
+     "everyday": 1.8
     },
     "built_sha": {
-     "json_sha256": "3ad0dc001dcd76b10ceee1446add703012a50b56decdfda3918f2a8899e48434",
-     "bin_sha256": "dfa072d62849a6153f1928a2d7ee97c2af326270116f368130ea78b87b1241b3"
+     "json_sha256": "eab3ebb4ac37b5b5cfba5271eb082b5c42488b82588f5b44ccdab7c3e279a442",
+     "bin_sha256": "b36fece929b6e72ede29836642a9ebc170ac6d29d96f236c9284cd7dcede3198"
     },
-    "built_on": "a92b41d0762648b8",
-    "gated": "2026-12-20T03:07:33",
+    "built_on": "cdb8ac3d29c44167",
+    "gated": "2026-12-20T07:32:17",
     "gate": {
      "warn": [
-      "top_cell_jobs_share_other 0.056055936489136184",
+      "top_cell_jobs_share_other 0.05714888172620891",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "3ad0dc001dcd76b10ceee1446add703012a50b56decdfda3918f2a8899e48434",
-     "bin_sha256": "dfa072d62849a6153f1928a2d7ee97c2af326270116f368130ea78b87b1241b3"
+     "json_sha256": "eab3ebb4ac37b5b5cfba5271eb082b5c42488b82588f5b44ccdab7c3e279a442",
+     "bin_sha256": "b36fece929b6e72ede29836642a9ebc170ac6d29d96f236c9284cd7dcede3198"
     }
    },
    "solve_region": "nordeste"
@@ -319962,33 +319983,35 @@
      "São José do Mantimento",
      "Pedra Dourada"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261219-225311",
-    "built": "2026-12-20T00:46:14",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T06:46:18",
     "shipped": "2026-11-06T07:11:53",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 173.3,
-     "stations": 4.4,
+     "build": 444.4,
+     "stations": 4.2,
      "places": 5.6,
-     "routes": 83.8,
+     "routes": 99.9,
      "merge": 2.8,
-     "everyday": 2.2
+     "everyday": 2.0
     },
     "built_sha": {
-     "json_sha256": "e7d5353bb63a4bba90aa66878a143d4cdf0d3c7e7e6da36e34e7bd22dee3bcb5",
-     "bin_sha256": "7e34c5c23bb675d3c2df0ebb9b63847a3cd9b9a48c964ef2990539cfe2d60bea"
+     "json_sha256": "251a3e88ce98dcb544124cf64c00e14872f935f3d1f4964920ac476b5cc75ad0",
+     "bin_sha256": "9b9563b6bc1770511c148bd9c6f697ddf1c78260741118e09227478fcaf88cbd"
     },
-    "built_on": "0fd779a2be238250",
-    "gated": "2026-12-20T00:57:56",
+    "built_on": "977c26e878458b21",
+    "gated": "2026-12-20T06:55:29",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "e7d5353bb63a4bba90aa66878a143d4cdf0d3c7e7e6da36e34e7bd22dee3bcb5",
-     "bin_sha256": "7e34c5c23bb675d3c2df0ebb9b63847a3cd9b9a48c964ef2990539cfe2d60bea"
+     "json_sha256": "251a3e88ce98dcb544124cf64c00e14872f935f3d1f4964920ac476b5cc75ad0",
+     "bin_sha256": "9b9563b6bc1770511c148bd9c6f697ddf1c78260741118e09227478fcaf88cbd"
     }
    },
    "solve_region": "sudeste"
@@ -320228,35 +320251,37 @@
      "Cravolândia",
      "Lafaiete Coutinho"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-013333",
-    "built": "2026-12-20T02:56:03",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:27:07",
     "shipped": "2026-11-06T07:11:54",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 307.5,
-     "stations": 7.5,
-     "places": 6.4,
-     "routes": 55.3,
+     "build": 475.4,
+     "stations": 6.6,
+     "places": 5.5,
+     "routes": 49.8,
      "merge": 2.7,
-     "everyday": 1.8
+     "everyday": 2.0
     },
     "built_sha": {
-     "json_sha256": "d75b73bfa6e1730c1bc3bbc7c68607436c0e27f4179d8e62d341d3b35e38239e",
-     "bin_sha256": "1e50c89bf5705d3f9f1f3106115b965161047f43b968ba56e1b045787af410ab"
+     "json_sha256": "b95fe978900e7d93760897434fea3d2dd477c2d597679732df2fc97c844da1b3",
+     "bin_sha256": "aa1f94e46374ac5352599fe31c2f4bb6762a9197205b7a68a033994fe533f936"
     },
-    "built_on": "7ec42e82ded110d4",
-    "gated": "2026-12-20T03:07:33",
+    "built_on": "16474d8489a89515",
+    "gated": "2026-12-20T07:32:17",
     "gate": {
      "warn": [
-      "top_cell_jobs_share_other 0.04296888400567773"
+      "top_cell_jobs_share_other 0.04433612973946441"
      ]
     },
     "gate_sha": {
-     "json_sha256": "d75b73bfa6e1730c1bc3bbc7c68607436c0e27f4179d8e62d341d3b35e38239e",
-     "bin_sha256": "1e50c89bf5705d3f9f1f3106115b965161047f43b968ba56e1b045787af410ab"
+     "json_sha256": "b95fe978900e7d93760897434fea3d2dd477c2d597679732df2fc97c844da1b3",
+     "bin_sha256": "aa1f94e46374ac5352599fe31c2f4bb6762a9197205b7a68a033994fe533f936"
     }
    },
    "solve_region": "nordeste"
@@ -320451,37 +320476,39 @@
      "Governador Newton Bello",
      "Tufilândia"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-013333",
-    "built": "2026-12-20T02:56:59",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:28:16",
     "shipped": "2026-11-06T07:11:54",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 300.0,
-     "stations": 8.2,
-     "places": 4.7,
-     "routes": 48.3,
-     "merge": 3.4,
+     "build": 455.9,
+     "stations": 6.8,
+     "places": 4.0,
+     "routes": 41.7,
+     "merge": 3.0,
      "everyday": 1.6
     },
     "built_sha": {
-     "json_sha256": "f9a6b038aec16685da649bc0aad28f96905615032e51eb3fe80a4556c5371e90",
-     "bin_sha256": "f087a6676b12641c8886a575ce99d74bd8c221fdb6421d39db97c01b71f6ea17"
+     "json_sha256": "4f4ae78a4956ebb6312348c95de1723c2050ed0f312fbb7e4c1b18b3e2538391",
+     "bin_sha256": "c61819af77988949e391843fad57e6fb9288cb56e0565ba5a3d63e1e4c52e13c"
     },
-    "built_on": "8ab5a3ccd61b2373",
-    "gated": "2026-12-20T03:07:33",
+    "built_on": "54d0bcefc8fa428a",
+    "gated": "2026-12-20T07:32:17",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.7754169858270766",
-      "top_cell_jobs_share_other 0.039160656393976194",
+      "pop_vs_plan 0.7754169859342565",
+      "top_cell_jobs_share_other 0.039705933805612735",
       "drive_factor_median 2.0200555277086965"
      ]
     },
     "gate_sha": {
-     "json_sha256": "f9a6b038aec16685da649bc0aad28f96905615032e51eb3fe80a4556c5371e90",
-     "bin_sha256": "f087a6676b12641c8886a575ce99d74bd8c221fdb6421d39db97c01b71f6ea17"
+     "json_sha256": "4f4ae78a4956ebb6312348c95de1723c2050ed0f312fbb7e4c1b18b3e2538391",
+     "bin_sha256": "c61819af77988949e391843fad57e6fb9288cb56e0565ba5a3d63e1e4c52e13c"
     }
    },
    "solve_region": "nordeste"
@@ -320592,7 +320619,7 @@
    "id": "rod",
    "name": "Rondonópolis",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -320690,41 +320717,40 @@
      "Ponte Branca",
      "Araguainha"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-051014",
-    "built": "2026-12-20T05:37:18",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:53:54",
     "shipped": "2026-11-06T07:11:55",
-    "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
+    "rebuilt_from": "parked",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 491.4,
-     "stations": 34.0,
-     "places": 6.7,
-     "routes": 218.6,
-     "merge": 19.3,
-     "everyday": 2.1
+     "build": 802.1,
+     "stations": 33.3,
+     "places": 5.9,
+     "routes": 180.6,
+     "merge": 15.7,
+     "everyday": 1.4
     },
     "built_sha": {
-     "json_sha256": "46c0d0799a30f9f106f61663bf826765377621c09e8731131004e29f4a509e2c",
-     "bin_sha256": "116c7a1f9c0f802ccb9ee4cc17db4d65a3c5089ae74e2b533d864e1d96fcaab4"
+     "json_sha256": "aa8a8e90783e6265da5cdaf7871680c394980e13cc653caf7846414588b53cc3",
+     "bin_sha256": "6eebdf4a67757fff3b92f7133f6d8d83395ebfa32d34c64be94bae40ac7110c6"
     },
-    "built_on": "31b3420317b50c1a",
-    "reason": "gate: jobs_per_resident 0.7923970214640755",
+    "built_on": "b0ad6bc1716ad7fb",
+    "gated": "2026-12-20T07:56:56",
     "gate": {
-     "fail": [
-      "jobs_per_resident 0.7923970214640755"
-     ],
      "warn": [
-      "area_km2 160093.83321038983",
-      "top_cell_jobs_share_other 0.1083839880251577",
+      "area_km2 160093.83321034192",
       "road_snap_median_m 327.0",
-      "fleet_range 3"
+      "fleet_range 2"
      ]
     },
-    "parked": "2026-12-20T05:50:59",
-    "ran_on": "27f52b96e7b70169"
+    "gate_sha": {
+     "json_sha256": "aa8a8e90783e6265da5cdaf7871680c394980e13cc653caf7846414588b53cc3",
+     "bin_sha256": "6eebdf4a67757fff3b92f7133f6d8d83395ebfa32d34c64be94bae40ac7110c6"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -321291,7 +321317,6 @@
     "built": "2026-12-20T05:37:27",
     "shipped": "2026-11-06T07:11:57",
     "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
     "steps": {
      "build": 542.5,
      "stations": 23.0,
@@ -324372,7 +324397,6 @@
     "built": "2026-12-20T05:42:25",
     "shipped": "2026-11-06T07:12:09",
     "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
     "steps": {
      "build": 460.7,
      "stations": 8.1,
@@ -325497,37 +325521,38 @@
      "União do Sul",
      "Santa Rita do Trivelato"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-051014",
-    "built": "2026-12-20T05:45:09",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:46:48",
     "shipped": "2026-11-06T07:12:14",
-    "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 493.8,
-     "stations": 19.5,
-     "places": 4.9,
-     "routes": 70.5,
-     "merge": 4.8,
+     "build": 511.2,
+     "stations": 19.7,
+     "places": 5.6,
+     "routes": 71.2,
+     "merge": 5.2,
      "everyday": 1.6
     },
     "built_sha": {
-     "json_sha256": "0af4679dd2f26cd19d289bc4a4869ff7a7293a09a020e4ea000067a907a1a602",
-     "bin_sha256": "83a2915655e0969b60dd048232c1639f98f44897fd656bbb4ae98403a5dbdef4"
+     "json_sha256": "2bfca2764f243b0d7b129d877906e33095c9d46cdef30221b2b544d3a25a73fa",
+     "bin_sha256": "3e1f53326c5dfb2b6803e0bb6319346324afb25528c4bb3e9d0d3d463230dabe"
     },
-    "built_on": "d1205a2472cd5664",
-    "gated": "2026-12-20T06:00:27",
+    "built_on": "ff2e039e2a9131eb",
+    "gated": "2026-12-20T07:56:56",
     "gate": {
      "warn": [
-      "area_km2 110579.74725010435",
+      "area_km2 110579.755797856",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "0af4679dd2f26cd19d289bc4a4869ff7a7293a09a020e4ea000067a907a1a602",
-     "bin_sha256": "83a2915655e0969b60dd048232c1639f98f44897fd656bbb4ae98403a5dbdef4"
+     "json_sha256": "2bfca2764f243b0d7b129d877906e33095c9d46cdef30221b2b544d3a25a73fa",
+     "bin_sha256": "3e1f53326c5dfb2b6803e0bb6319346324afb25528c4bb3e9d0d3d463230dabe"
     }
    },
    "solve_region": "centro-oeste"
@@ -325816,7 +325841,6 @@
     "built": "2026-12-20T05:44:27",
     "shipped": "2026-11-06T07:12:15",
     "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
     "steps": {
      "build": 441.8,
      "stations": 18.0,
@@ -326079,36 +326103,38 @@
      "Mulungu",
      "Guaramiranga"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-013333",
-    "built": "2026-12-20T03:18:00",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:28:56",
     "shipped": "2026-11-06T07:12:16",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 307.3,
-     "stations": 3.5,
-     "places": 4.1,
-     "routes": 41.8,
-     "merge": 1.8,
-     "everyday": 1.7
+     "build": 437.6,
+     "stations": 3.4,
+     "places": 4.0,
+     "routes": 39.8,
+     "merge": 1.7,
+     "everyday": 1.5
     },
     "built_sha": {
-     "json_sha256": "d4ab215336cdfe8214509650aab634394b099294b31cc8e7e47a04666f265ef0",
-     "bin_sha256": "1e5147142563cbf3fc2724e7dd0e2f371d78768d33ffaf00e2ff03eb84084a40"
+     "json_sha256": "2fbd315cfcf76b5c8e9378e3a8806bc2e8f505271ef3a7f1aace804921890f1d",
+     "bin_sha256": "d6bf6ee501ee6c8fd3f88f4b517450f91daf751e3039dc77d8cd8247ccce5da9"
     },
-    "built_on": "b38bc45c84ea9f68",
-    "gated": "2026-12-20T03:20:43",
+    "built_on": "94cae0fff530c5e3",
+    "gated": "2026-12-20T07:32:17",
     "gate": {
      "warn": [
-      "top_cell_jobs_share_other 0.05583272272620399",
+      "top_cell_jobs_share_other 0.056492882853915835",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "d4ab215336cdfe8214509650aab634394b099294b31cc8e7e47a04666f265ef0",
-     "bin_sha256": "1e5147142563cbf3fc2724e7dd0e2f371d78768d33ffaf00e2ff03eb84084a40"
+     "json_sha256": "2fbd315cfcf76b5c8e9378e3a8806bc2e8f505271ef3a7f1aace804921890f1d",
+     "bin_sha256": "d6bf6ee501ee6c8fd3f88f4b517450f91daf751e3039dc77d8cd8247ccce5da9"
     }
    },
    "solve_region": "nordeste"
@@ -326217,7 +326243,6 @@
     "built": "2026-12-20T05:47:45",
     "shipped": "2026-11-06T07:12:17",
     "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
     "steps": {
      "build": 480.1,
      "stations": 36.1,
@@ -326524,39 +326549,41 @@
      "Caapiranga",
      "Anamã"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-041537",
-    "built": "2026-12-20T05:01:26",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:36:31",
     "shipped": "2026-11-06T07:12:18",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 566.5,
-     "stations": 20.0,
-     "places": 6.6,
-     "routes": 221.8,
-     "merge": 3.2,
-     "everyday": 1.7
+     "build": 565.7,
+     "stations": 15.4,
+     "places": 6.3,
+     "routes": 208.3,
+     "merge": 4.5,
+     "everyday": 2.3
     },
     "built_sha": {
-     "json_sha256": "b59418c5e4dccade6cd7197f920b7fcb0099bb90ca5315892837a283ba6dd645",
-     "bin_sha256": "4f2f6209f49143f8b96737897db1571c0abdc0799ed71ec45fe2ecbe09a4efcf"
+     "json_sha256": "9b2c37d2a79f9a1cafe8958641858ffcc1ec05be57f526933ed0b6d4ae319078",
+     "bin_sha256": "bbb7c745038eb822ce748972c5ff3e21d35fa96e2a1ac1c8a6b0e6e67c64c933"
     },
-    "built_on": "cd58c38736080ecc",
-    "gated": "2026-12-20T05:07:51",
+    "built_on": "2174a70f3f7df8ee",
+    "gated": "2026-12-20T07:38:41",
     "gate": {
      "warn": [
-      "area_km2 164668.14737242647",
-      "top_cell_jobs_share_other 0.044241871645294854",
+      "area_km2 164668.13643186324",
+      "top_cell_jobs_share_other 0.0480084778218459",
       "drive_factor_median 10.258688448076699",
       "road_snap_median_m 67473.2",
       "fleet_range 3"
      ]
     },
     "gate_sha": {
-     "json_sha256": "b59418c5e4dccade6cd7197f920b7fcb0099bb90ca5315892837a283ba6dd645",
-     "bin_sha256": "4f2f6209f49143f8b96737897db1571c0abdc0799ed71ec45fe2ecbe09a4efcf"
+     "json_sha256": "9b2c37d2a79f9a1cafe8958641858ffcc1ec05be57f526933ed0b6d4ae319078",
+     "bin_sha256": "bbb7c745038eb822ce748972c5ff3e21d35fa96e2a1ac1c8a6b0e6e67c64c933"
     }
    },
    "gate_relax": {
@@ -326649,38 +326676,39 @@
      "Novo Horizonte do Norte",
      "Itaúba"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-051014",
-    "built": "2026-12-20T05:49:24",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:51:09",
     "shipped": "2026-11-06T07:12:18",
-    "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 541.6,
-     "stations": 42.0,
-     "places": 4.7,
-     "routes": 109.0,
-     "merge": 15.6,
-     "everyday": 1.9
+     "build": 564.0,
+     "stations": 41.8,
+     "places": 4.5,
+     "routes": 105.8,
+     "merge": 13.8,
+     "everyday": 1.7
     },
     "built_sha": {
-     "json_sha256": "78e9bf7e11fd8f316463cf1663b17d7ed87c94ce9bb7cae46fff145d7a24806a",
-     "bin_sha256": "0a0bab88401d75366318a17f82f766ee0fed514c7f64d2bd76b1aa982b1f0e2c"
+     "json_sha256": "4bbc98ceaa68ab74ec66e17bdfec1ffc1a5965c7cdcb372875245c5a8f11397f",
+     "bin_sha256": "78c6699fa5afb2765852883529e4e3a92f812959c4accdc63c8a7aad3147afe2"
     },
-    "built_on": "31b5239b56478052",
-    "gated": "2026-12-20T06:00:27",
+    "built_on": "1a2db60a805cefd0",
+    "gated": "2026-12-20T07:56:56",
     "gate": {
      "warn": [
-      "area_km2 176014.43322363647",
+      "area_km2 176014.43432022806",
       "road_snap_median_m 389.3",
       "fleet_range 2"
      ]
     },
     "gate_sha": {
-     "json_sha256": "78e9bf7e11fd8f316463cf1663b17d7ed87c94ce9bb7cae46fff145d7a24806a",
-     "bin_sha256": "0a0bab88401d75366318a17f82f766ee0fed514c7f64d2bd76b1aa982b1f0e2c"
+     "json_sha256": "4bbc98ceaa68ab74ec66e17bdfec1ffc1a5965c7cdcb372875245c5a8f11397f",
+     "bin_sha256": "78c6699fa5afb2765852883529e4e3a92f812959c4accdc63c8a7aad3147afe2"
     }
    },
    "solve_region": "centro-oeste"
@@ -326835,7 +326863,6 @@
     "built": "2026-12-20T05:51:57",
     "shipped": "2026-11-06T07:12:19",
     "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
     "steps": {
      "build": 484.7,
      "stations": 24.9,
@@ -327052,7 +327079,6 @@
     "built": "2026-12-20T05:57:38",
     "shipped": "2026-11-06T07:12:20",
     "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
     "steps": {
      "build": 426.3,
      "stations": 8.0,
@@ -327246,7 +327272,6 @@
     "built": "2026-12-20T05:57:00",
     "shipped": "2026-11-06T07:12:21",
     "rebuilt_from": "shipped",
-    "claim": "20261220-051014",
     "steps": {
      "build": 460.3,
      "stations": 17.6,
@@ -327801,42 +327826,44 @@
      "Autazes",
      "Nova Olinda do Norte"
     ],
-    "rebuilt_for": "T-6996"
+    "rebuilt_for": "T-7221"
    },
    "run": {
-    "run_batch": "20261220-041537",
-    "built": "2026-12-20T05:08:31",
+    "run_batch": "20261220-062650",
+    "built": "2026-12-20T07:32:00",
     "shipped": "2026-11-06T07:12:24",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "gated",
+    "claim": "20261220-062650",
+    "again": "T-7221: jobs of a municipio counted once",
     "steps": {
-     "build": 439.1,
-     "stations": 12.7,
-     "places": 3.6,
-     "routes": 20.9,
-     "merge": 1.1,
-     "everyday": 1.2
+     "build": 466.5,
+     "stations": 14.8,
+     "places": 5.1,
+     "routes": 27.2,
+     "merge": 2.0,
+     "everyday": 1.9
     },
     "built_sha": {
-     "json_sha256": "90734954f0c1ffda644824bdecc3f014ae2b4a89a20b3d266ac310306fd64050",
-     "bin_sha256": "9631ac374e1b2213fa76fe09a14927063ce6c297df115b95faa5e04d0b20fd44"
+     "json_sha256": "77c2a34008bf6f107291bd623ea4b92511e4e4a25a007ab4bda8872a0e4bd04b",
+     "bin_sha256": "0ab5903e6b93f6f4e26efe88a2cbb52502782036e28657dcf1e9da46703cfae0"
     },
-    "built_on": "011384b01762a9b6",
-    "gated": "2026-12-20T05:09:54",
+    "built_on": "89b53e26a4398741",
+    "gated": "2026-12-20T07:38:41",
     "gate": {
      "warn": [
       "university_rate 0.0",
       "pop_vs_plan 0.8061092624439211",
-      "area_km2 58186.65320651524",
-      "top_cell_jobs_share_other 0.23275020094828944",
-      "top_zone_jobs_share 0.3147744701498211",
+      "area_km2 58186.65599571111",
+      "top_cell_jobs_share_other 0.24348779490809777",
+      "top_zone_jobs_share 0.3291522160930223",
       "drive_factor_median 3.080216848918031",
       "road_snap_median_m 7295.1",
       "fleet_range 8"
      ]
     },
     "gate_sha": {
-     "json_sha256": "90734954f0c1ffda644824bdecc3f014ae2b4a89a20b3d266ac310306fd64050",
-     "bin_sha256": "9631ac374e1b2213fa76fe09a14927063ce6c297df115b95faa5e04d0b20fd44"
+     "json_sha256": "77c2a34008bf6f107291bd623ea4b92511e4e4a25a007ab4bda8872a0e4bd04b",
+     "bin_sha256": "0ab5903e6b93f6f4e26efe88a2cbb52502782036e28657dcf1e9da46703cfae0"
     }
    },
    "gate_relax": {
