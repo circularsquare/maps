@@ -1,5 +1,7 @@
 # T-7250 plan: Community saves show their game version
 
+**Call made mid-build, 12-20 15:18 (orchestrator, answering t7250's question 1):** Split it: finish the maps half only; I file the shonei-server half as its own task. Write your suggested Go and API-doc change as an unapplied patch in your scratch folder (not in trainworld/notes), and give the exact response shape the game expects in your report. Where the live server doesn't send the version yet, the game shows nothing new (no error, no blank label). A local fixture screenshot is fine. Question: "The approved plan requires shonei-server outside my writable tree. I recommend I finish maps and prepare an unapplied Go and API docs patch in trainworld/notes for the orchestrator to apply and test in shonei-server. Or will you assign the server half separately? Also confirm whether a local fixture screenshot is acceptable if live Community is unreachable."
+
 Written 12-20 against maps master 4ff379f8e and shonei-server as it is on disk; revised after Neon's check
 (notes/T-7250-check.md: simplest, PASS) and the orchestrator's picks. Nothing here was run.
 
