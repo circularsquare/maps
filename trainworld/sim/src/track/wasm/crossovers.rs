@@ -1244,10 +1244,10 @@ impl TrackApi {
         };
         let needs_clean = old_xos.iter().any(|&xo| self.is_blueprint_turnback(xo));
         if !needs_clean {
-            return self.run(base_op);
+            return self.run_answered(base_op);
         }
         let Ok(base_inv) = self.w.sketch(base_op.clone(), false) else {
-            return self.run(base_op);
+            return self.run_answered(base_op);
         };
         let mut sketched = vec![base_inv];
         let mut extra_ops: Vec<Op> = vec![];
@@ -1256,13 +1256,13 @@ impl TrackApi {
             self.w.unsketch(inv);
         }
         if extra_ops.is_empty() {
-            return self.run(base_op);
+            return self.run_answered(base_op);
         }
         let mut all = vec![base_op.clone()];
         all.extend(extra_ops);
-        let r = self.commit(Op::Batch(all), EditMode::free(false));
+        let r = self.run_answered(Op::Batch(all));
         if r != 0 {
-            return self.run(base_op);
+            return self.run_answered(base_op);
         }
         r
     }

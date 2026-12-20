@@ -457,3 +457,58 @@ fn t6565_blueprint_crossover_reads_as_its_split_twin() {
     let run_c = c.w.net.crossover(xo_c).expect("crossover stays recognized past intermediate blueprint branch");
     assert_eq!(run_c.only_host(), Some(mid_c), "merged window stays whole-piece");
 }
+
+#[test]
+fn t6567_line_delete_and_new_are_answered() {
+    let setup = || {
+        let (mut a, _) = line_and_blueprint();
+        let stops = a.w.net.line_stops(0).to_vec();
+        let l2 = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l2, &stops, 4, 2, 2, 30.0, 420.0, 0, 0x1f77b4, "Line 2".into()), 0, "{}", a.issues());
+        a.settle_owed();
+        (a, l2)
+    };
+    let (mut a, l2) = setup();
+    let (mut b, l2_b) = setup();
+    assert_eq!(l2, l2_b);
+    b.set_answer_first(false);
+
+    // 1. Delete the first line on both: answered on `a`, identical after settle.
+    assert_eq!(a.remove_line(0), 0, "{}", a.issues());
+    assert!(a.owes());
+    assert!(a.owes_trains());
+    assert_eq!(b.remove_line(0), 0, "{}", b.issues());
+    a.settle_owed();
+    assert_eq!(a.save(), b.save());
+    assert_eq!(a.cash(), b.cash());
+    assert_eq!(a.fleet(), b.fleet());
+    assert_eq!(a.line_summary(l2), b.line_summary(l2));
+
+    // 2. Undo and redo the delete: undo takes the whole path (not local), saves match after each.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(!a.owes());
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    assert_eq!(a.save(), b.save());
+
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert!(!a.owes());
+    assert_eq!(b.redo(), 0, "{}", b.issues());
+    assert_eq!(a.save(), b.save());
+
+    // 3. New running line by `commit_local` of `Op::Line` against `run` of the same op on `b`.
+    let data = a.w.net.line_data(l2).map(|mut d| {
+        d.name = "Line 3".into();
+        d
+    });
+    let new_id = a.new_line_id();
+    assert_eq!(b.new_line_id(), new_id);
+    let op = Op::Line { id: new_id, data };
+    assert_eq!(a.run_answered(op.clone()), 0, "{}", a.issues());
+    assert!(a.owes());
+    assert!(a.owes_trains());
+    assert_eq!(b.run(op), 0, "{}", b.issues());
+    a.settle_owed();
+    assert_eq!(a.save(), b.save());
+    assert_eq!(a.cash(), b.cash());
+    assert_eq!(a.fleet(), b.fleet());
+}

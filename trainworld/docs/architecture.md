@@ -227,7 +227,7 @@ Web first, so it can be shared as a link.
   last read, as a read whose state was dropped for an edit between its pieces leaves the page its patches [T-4363].
   A station or delete clicked on the map (`edit`'s "click") whose edit was patched and cost nothing is answered right
   after its word; any other edit once `world` holds it, as before; a paid one after its state, whose world its money's
-  split is read off. **Blueprint track, stations and track deletes are applied from what they touch** [T-4272, T-6559]. Each click is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
+  split is read off. **Blueprint track, stations, track deletes and line deletes are applied from what they touch** [T-4272, T-6559, T-6567]. Each click is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
   construction (it builds nothing: a split's or a join's re-pricing is no purchase) and never refused for money; it goes
   on the undo history and is answered at once (`commit_local`). Services follow the answer. When nothing running trains
   read changed, trips and boarding stay as they were; the undo and redo of such an edit are answered the same way
@@ -254,8 +254,9 @@ Web first, so it can be shared as a link.
   out as the whole path's one edit making all of it, with its trains noted and bought once. Lie: on shared track a settle depends on where it starts, so a line
   there can end a train up or down from the same clicks made slowly. The run's first click's undo puts back exactly
   what was there before the run once its later clicks are undone, unless a line they did not move moved since; a later
-  click's undo settles as an edit does. One that sets a line's trains, rates or rows goes the whole way at the click
-  (`sets_rates`), unrefused too. The patch leaves out a
+  click's undo settles as an edit does. An answered edit carries the pre-apply rates and `Ahead` row of the lines it sets
+  (`Owed::pre`), so deleting or setting a line settles identically to the whole path while its undo stays whole [T-6567];
+  one that sets schedules or weekend rows still goes the whole way at the click, unrefused too. The patch leaves out a
   line whose owed services could say otherwise of it (mended, planned or running, its return run's
   stops); a line an edit breaks runs nothing from the click, its row, junction moves and track in use included
   (`svc_any`, `capacity::line_active_rail`). The client's rows the worker's changes are posted against are never patched. **Clicks wait for the

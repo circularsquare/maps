@@ -244,6 +244,7 @@ fn t6543_only_turning_ends_with_extra_room() {
     assert_eq!(any_button(&a, l, b), None);
     assert_eq!(any_button(&a, l, d), None);
     assert_eq!(a.set_stops(l, &[w, b, c, d, w]), 0);
+    a.settle_owed();
     assert_eq!(a.line_loop(l), 1);
     assert_eq!(any_button(&a, l, w), None);
 }

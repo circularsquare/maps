@@ -175,6 +175,7 @@ fn held_crossing_train(seconds_per_place: f64) -> (TrackApi, u32, u32) {
     let stops = a.line_stops(train);
     let turn = seconds_per_place * turn_places(&a.w.net, stops[0]) as f64 - TERMINUS_MARGIN_S;
     assert_eq!(a.set_line_with_trains(train, &stops, 6, 3, 1, 20.0, turn as f32, 4, 0x00ff00, "Train".into()), 0, "{}", a.issues());
+    a.settle_owed();
     (a, tram, train)
 }
 

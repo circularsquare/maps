@@ -202,6 +202,7 @@ fn t6122_loop_closed_on_one_way_track_is_set_one_way() {
     let close_offered = tiers.chunks_exact(2).any(|c| c[0] as u32 == n[0] && c[1] as u32 == 5);
     assert!(close_offered, "loop_tiers offers close at A (tier 5): {tiers:?}");
     assert_eq!(a.set_stops(l, &[n[0], n[1], n[2], n[0]]), 0, "{}", a.issues());
+    a.settle_owed();
     assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize]);
     assert!(a.w.net.line_one_way[l as usize] && a.line_one_way(l), "closed set to One way");
 
@@ -216,6 +217,7 @@ fn t6122_loop_closed_on_one_way_track_is_set_one_way() {
     let l2 = b.new_line_id();
     assert_eq!(b.set_line_with_trains(l2, &[n2[0], n2[1], n2[2]], 4, 2, 2, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", b.issues());
     assert_eq!(b.set_stops(l2, &[n2[0], n2[1], n2[2], n2[0]]), 0, "{}", b.issues());
+    b.settle_owed();
     assert!(b.w.svc.lines[l2 as usize].running && !b.w.net.line_broken[l2 as usize]);
     assert!(!b.w.net.line_one_way[l2 as usize] && !b.line_one_way(l2), "stays Both ways");
     assert_eq!(back_nodes(&b, l2), vec![n2[0], n2[2], n2[1], n2[0]]);

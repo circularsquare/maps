@@ -40,6 +40,7 @@ fn a_ring_clicked_once_each_stays_open_until_closed_and_then_stops_once_each() {
     let mut closed_stops = ns.clone();
     closed_stops.push(ns[0]);
     assert_eq!(a.set_stops(id, &closed_stops), 0, "{}", a.issues());
+    a.settle_owed();
     assert_eq!(a.w.net.line_stops(id), &closed_stops[..], "every station once");
     assert_eq!(a.line_loop(id), 1);
     assert!(one_way_at(&a, id).is_empty(), "a circle run both ways serves every stop both ways");

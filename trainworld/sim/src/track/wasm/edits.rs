@@ -144,10 +144,11 @@ impl TrackApi {
         self.commit(op, EditMode::recorded())
     }
 
-    /// T-4272: a station placed or track deleted on the map, answered from what it touches (`commit_local`): its services
+    /// T-4272: a station placed, track deleted, or line deleted on the map, answered from what it touches (`commit_local`): its services
     /// are owed, worked out after its answer (`settle_owed`), and the trains they need bought then, the cash going below
-    /// zero if short (her 11-25: "thats fine to make money go negative"). One that sets a line's trains, rates, rows or
-    /// twin goes the whole way, as does one sent among several edits of one player action (`join`); neither is refused
+    /// zero if short (her 11-25: "thats fine to make money go negative"). `Owed::pre` carries the pre-apply rates and
+    /// `Ahead` row of lines the op sets (T-6567); only one that sets schedules or weekend rows goes the whole way, as
+    /// does one sent among several edits of one player action (`join`); neither is refused
     /// for money either, so the ghost and every click keep one rule. It constructs nothing, so it charges no construction
     /// either way: a station on constructed track was charged the re-pricing of the pieces its split left ($0.001 to
     /// $220 on her Asia save), which made it a paid edit, answered only with its rows.
@@ -197,7 +198,7 @@ impl TrackApi {
         if self.w.owes() {
             if self.owed_from.is_none() {
                 let at = self.now;
-                self.owed_from = Some((self.w.svc.before_edit(&self.w.net, at), line_car_value(&self.w), at, run));
+                self.owed_from = Some((self.w.before_edit_owed(at), line_car_value(&self.w), at, run));
                 return true;
             }
             if self.w.settle_owed_step() {

@@ -228,6 +228,14 @@ enum OwedFrom {
     Redo { first: usize, back: Rates },
 }
 
+/// T-6567: a line's rates and `Ahead` row read before an answered edit applies (`commit_local`).
+struct PreLine {
+    rates: Option<LineRates>,
+    had: Option<[[f32; SLOTS]; 2]>,
+    keys: Option<[(u32, Option<u32>); SLOTS]>,
+    keys_rest: Option<[Option<u32>; SLOTS]>,
+}
+
 /// T-4272: what the edits answered from what they touch (`commit_local`, `step_local`) left for their services: what they
 /// touched and derived, put together, and where the entry that takes what the services moved sits (`from`). `trains`: one
 /// of them can move a running line's trains. T-4442 (her 11-27 yes): those that can are owed together too, so a quick run
@@ -240,6 +248,8 @@ struct Owed {
     trains: bool,
     later: u32,
     run: u64,
+    /// T-6567: per line set by an answered edit in this run, its rates and `Ahead` row before its first apply (first write wins)
+    pre: Vec<(u32, PreLine)>,
     /// T-4442: the train work begun a piece at a time (`settle_owed_step`)
     part: Option<Part>,
 }
@@ -284,7 +294,7 @@ struct Begun {
 pub enum Local {
     /// applied and checked, its services owed
     Answered(EditResult),
-    /// it sets a line's trains, rates, rows or twin: it goes the whole way (nothing changed here)
+    /// it sets schedules or weekend rows: it goes the whole way (nothing changed here)
     Whole,
 }
 

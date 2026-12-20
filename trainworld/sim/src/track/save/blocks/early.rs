@@ -232,6 +232,7 @@ pub(crate) fn read_lrt1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
             c.net.settle_kept.push((l, slot, rate, trip, trains));
         }
     }
+    c.net.settle_kept.sort_unstable();
     c.net.rates_settled = true;
     c.net.rates_from_save = true;
     Ok(())
@@ -1058,6 +1059,7 @@ pub(crate) fn read_lwe1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
                 c.net.settle_kept_rest.push((l, slot, rate, trip, trains));
             }
         }
+        c.net.settle_kept_rest.sort_unstable();
         c.net.rest_solved = true;
     }
     Ok(())
@@ -1292,6 +1294,8 @@ pub(crate) fn read_lpd1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(
             }
         }
     }
+    c.net.settle_kept.sort_unstable();
+    c.net.settle_kept_rest.sort_unstable();
     Ok(())
 }
 

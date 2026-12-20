@@ -633,6 +633,7 @@ fn t6545_barbell_both_ways_even_at_first_middle_stop() {
         assert_eq!(a.turn_end(id, t.branch), 0, "{}", a.issues());
         let _ = a.construct_all();
     }
+    a.settle_owed();
     assert!(!a.line_one_way(id));
     let ls = &a.w.svc.lines[id as usize];
     assert!(ls.running && ls.paired(), "barbell must be a two-way loop");

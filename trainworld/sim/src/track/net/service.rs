@@ -118,6 +118,7 @@ impl Network {
             kept.retain(|k| !gone.contains(&k.1));
             let add: Vec<_> = kept.iter().flat_map(|k| new.iter().filter(move |n| n.1 == k.1).map(move |n| (k.0, n.0, k.2, k.3, k.4))).collect();
             kept.extend(add);
+            kept.sort_unstable();
         }
     }
     /// T-3542: the rows line `l` sets its trains in (3, 4 or 5): its own, else the game's

@@ -130,10 +130,10 @@ pub(crate) fn merge_dirty(d: &mut Dirty, n: Dirty) {
 }
 
 /// T-4272: whether an applied edit, by `inv` its inverse (which holds each line it set as it was), made or removed a line
-/// or set one's trains, headways, rates, rows or twin: a twin made or let go with its parent's trains halved or doubled
-/// (T-3333, `apply_rerouted`). What the services and the undo read ahead of an edit (`Ahead`, `line_rates_all`) is
-/// read only after an answered edit applied (`settle_owed`), which is the same only where it set none of that: a line
-/// moved through a new station or around a split keeps it all.
+/// or set one's trains, headways, rates or rows. `commit_local` answers such edits by carrying their pre-apply rates and
+/// `Ahead` row in `Owed::pre` (T-6567), while keeping their undo/redo and `take_back_local` on the whole path so `Rates`
+/// restores them exactly (`Rates::local`, `step_local`, `take_back_local`). A line moved through a new station or around
+/// a split keeps its service unchanged (`same_service`).
 pub(super) fn sets_rates(net: &Network, inv: &Op) -> bool {
     match inv {
         Op::Batch(v) => v.iter().any(|o| sets_rates(net, o)),

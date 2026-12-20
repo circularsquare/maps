@@ -141,6 +141,7 @@ fn a_stop_added_at_an_end_moves_no_train() {
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
+    a.settle_owed();
     let after = at_now(&a);
     assert_eq!(before.len(), after.len(), "{before:?} {after:?}");
     for (p, q) in before.iter().zip(&after) {
@@ -343,6 +344,7 @@ fn weekend_counts_undo_and_redo_to_the_bit() {
     let (mut a, id) = line_api();
     assert_eq!(a.set_line_weekend_counts(id, 6, 2, 2), 0, "{}", a.issues());
     assert_eq!(a.remove_line(id), 0, "{}", a.issues());
+    a.settle_owed();
     assert!(a.line_weekend(id).is_empty());
     assert!(!a.w.net.rest_solved, "no line left with weekends of its own");
     assert_eq!(a.undo(), 0);
