@@ -1,5 +1,7 @@
 # T-6513 plan: a crash while only previewing track never stops the simulation
 
+**Call made mid-build, 12-20 09:45 (orchestrator, to t6513):** Neon diagnosis in notes/T-6513.md 'Diagnosis 1' (your tree): your fix works; the check fails because the test's panicNow() uses set_node(0xffffffff), which grows memory until WASM runs out of memory. Add pub fn debug_panic(&mut self) { panic!(...) } to TrackApi like DemandApi::debug_panic, rebuild your tree's WASM with agent_cargo.py wasm, make panicNow() call it, keep everything else, then rerun typecheck, gates --change fix and checks/t1007-panic.mjs, and report Fate: done. Ask before you change a test's expected result or loosen a check.
+
 Read-only plan, 12-20, on master 511ab549c. Nothing was run. Paths are under `trainworld/app/src/workers/` unless
 they say otherwise. Source: notes/player-bugs-2026-12-14.md part A ("Track ghosts: each queued preview that crashes
 counts, so hovering one bad spot can use up all four with no click").
