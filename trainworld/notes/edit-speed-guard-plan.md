@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-20 10:16 (orchestrator, to t7239):** Stop now: the test cap refuses more runs. Don't edit further. Report Fate: left with the last failure output, what you changed between runs, and your read of the cause. A diagnosis on another model goes next.
 
+**Call made mid-build, 12-20 10:44 (orchestrator, to t7239):** Opus diagnosis d7239 is in trainworld/notes/T-7239.md (your tree): read it first. Its 'What the next build run should change' list is your plan for this run, in order: 1) move copy_network to a test-only child module sim/src/track/net/copy.rs and revert all 22 field changes in net.rs; 2) a copies=1 identity check (encode_with_auto(seed) == encode_with_auto(copy_network(seed, 1))) naming the differing blocks, which catches rates_settled and any other dropped field; 3) for copies >= 2, check_line for each line against its twin before encode and after load, printing the first bad step and its node's conns and end ids beside copy 1's, then fix the cause it names; 4) the 13 count checks report every shortfall in one message; 5) copy the busway setup from t6427 and use TrackKind::Busway. Then agent_cargo.py check, agent_cargo.py test, gates.mjs --change tooling, report. Ask (question.py) before changing an expected result, loosening a check or changing a rule.
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
