@@ -13,7 +13,7 @@ import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, TRAM_WIDTH, VIEW_DIFFERENCES, WI
 import { kAtY } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M, StrokeBuilder } from "./trackStrokes";
-import { BAND_SHARE, COUNT_RANGE, LINE_VIEW_WIDTH, acrossAt, bandAt, bandGapPx, bandPitch, bandWidth, lineShiftPx, pairExtra, readRailOff, widthRamp } from "./bandConstants";
+import { BAND_SHARE, COUNT_RANGE, LINE_VIEW_WIDTH, acrossAt, bandAt, bandGapPx, bandPitch, bandWidth, lineShiftPx, ribbonMember, pairExtra, readRailOff, widthRamp } from "./bandConstants";
 import demandSrc from "./demandLayers.ts?raw";
 import rendererPartsSrc from "./rendererParts.ts?raw";
 import rendererDrawSrc from "./rendererDraw.ts?raw";
@@ -148,7 +148,7 @@ type Kind = { name: string; tram?: boolean; hsr?: boolean };
 type Look = { kind: number; width: number; overlay?: boolean; blueprint?: boolean; ghost?: boolean; casing?: number; bp: Bp; tram?: boolean; hsr?: number; rail?: (z: number) => number; oneHsr?: number; layer?: (w: number) => number };
 const kinds: Kind[] = [{ name: "rail" }, { name: "tram", tram: true }, { name: "high speed", hsr: true }];
 const pairBody = /float pairExtra\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
-const LINE_SHIFT_CALL = "shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap, railOff * 16.0 * u_band_m, shiftGrowth, c.loneW, n > 1.0 ? 1.0 : 0.0);";
+const LINE_SHIFT_CALL = "shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap, railOff * 16.0 * u_band_m, shiftGrowth, c.loneW, n);";
 assert(pairBody && STROKE_VS.includes(LINE_SHIFT_CALL), "missing pair edge / lineShiftPx adjustment");
 const shaderPair = new Function("lonePx", "linePx", "gapPx", "n", "max", "abs", pairBody);
 for (let i = 100; i <= 150; i++) for (const k of kinds) {
@@ -1041,8 +1041,8 @@ console.log(`strokeWidth: ${taperCases} T-7027 tapered-segment exactness & joint
 {
   const shiftBody = /float lineShiftPx\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
   assert(shiftBody, "STROKE_VS missing LINE_SHIFT_GLSL");
-  const gpuShift = new Function("bandOn", "slotPx", "midPx", "lineW", "pairEdgePx", "capScale", "doubleMidPx", "growth", "loneW", "inRibbon", "abs", "sign", "lineSpreadPx", shiftBody) as (
-    bandOn: number, slotPx: number, midPx: number, lineW: number, pairEdgePx: number, capScale: number, doubleMidPx: number, growth: number, loneW: number, inRibbon: number,
+  const gpuShift = new Function("bandOn", "slotPx", "midPx", "lineW", "pairEdgePx", "capScale", "doubleMidPx", "growth", "loneW", "count", "ribbonMember", "abs", "sign", "lineSpreadPx", shiftBody.replace("float weight", "let weight")) as (
+    bandOn: number, slotPx: number, midPx: number, lineW: number, pairEdgePx: number, capScale: number, doubleMidPx: number, growth: number, loneW: number, count: number, member: typeof ribbonMember,
     abs: typeof Math.abs, sign: typeof Math.sign, spread: typeof lineSpreadPx,
   ) => number;
   let t7025Cases = 0;
@@ -1065,8 +1065,8 @@ console.log(`strokeWidth: ${taperCases} T-7027 tapered-segment exactness & joint
               const truePos = side * 0.5 * g;
               const doubleMidPx = -truePos;
               const ribMidPx = ribbon ? -truePos : 0;
-              const sCpu = lineShiftPx(bandOn, 0, ribMidPx, width, 0, 1, doubleMidPx, growth, loneW, bandShare);
-              const sGpu = gpuShift(bandOn, 0, ribMidPx, width, 0, 1, doubleMidPx, growth, loneW, bandShare, Math.abs, Math.sign, lineSpreadPx);
+              const sCpu = lineShiftPx(bandOn, 0, ribMidPx, width, 0, 1, doubleMidPx, growth, loneW, ribbon ? 2 : 0);
+              const sGpu = gpuShift(bandOn, 0, ribMidPx, width, 0, 1, doubleMidPx, growth, loneW, ribbon ? 2 : 0, ribbonMember, Math.abs, Math.sign, lineSpreadPx);
               assert(near(sCpu, sGpu), `T-7025 GLSL ${sGpu} != CPU ${sCpu} at z=${zoom} ${k.name} ${state} lane=${lane} ribbon=${ribbon}`);
               const centre = truePos + sCpu;
               const outer = Math.abs(centre) + 0.5 * loneW;

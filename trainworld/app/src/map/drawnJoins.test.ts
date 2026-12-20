@@ -3,7 +3,7 @@
 // with the shader's own drawn spread allowance 0.5 * |S_a - S_b| and visible gap threshold max(1 px, 0.25 * min width).
 // Run with: npm run test:ts --prefix trainworld/app src/map/drawnJoins.test.ts
 import "./testLocation";
-import { lineShiftPx } from "./bandConstants";
+import { bendWriter, KNOT, lineShiftPx, newBand, writeBandEnd, writeRailOff } from "./bandConstants";
 import { drawnJoinBreaks, joinGapPx, type BandView, type DrawnEnd } from "./drawnJoins";
 import { kAtY, WORLD_ANCHOR } from "./geo";
 import type { LineEntry } from "./networkLines";
@@ -80,6 +80,30 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     run, entry, piece, key: 0, dir, from: 0, to: 100, flags, appEntry: entry, stretch: 0, branch: -1, drawnBy,
     lane: LANE_ONE, across: new Float32Array([0, 0]), pts: new Float64Array(pts),
   });
+  // Tashkent piece 23 splits at 7 m. Both rows meet the pair through the same fold.
+  for (const side of [-1, 1]) {
+    const y = side * 3.5 * k;
+    const pair = makeRow(0, 0, 23, 0, -1, LINE_PAIR | LINE_STROKE, [0, 0, 0, 100 * k, 0, 0]);
+    const before = makeRow(0, 0, 23, 0, 0, 0, [0, y, 0, 100 * k, y, 0]);
+    const after = makeRow(0, 1, 23, 0, -1, 0, [100 * k, y, 0, 200 * k, y, 0]);
+    const band = newBand(2), profile = new Float32Array(KNOT);
+    profile[8] = 1;
+    const write = bendWriter([], { profile, count: 1, first: 0, base: 0 });
+    writeBandEnd(band, 1, 0, 0, 0, side * 3.5, write);
+    writeRailOff(band, 1, 0, side * 3.5);
+    const lane = Math.round(1.75 * LANE_ONE);
+    const cut = {
+      rails: key, rowSegs: Int32Array.of(0, 1, 1, 2),
+      strokes: {
+        band, seg: Float32Array.of(0, 0, 100 * k, 0, 100 * k, y, 200 * k, y),
+        lane: Uint8Array.of(lane, lane, 0, 0), flags: Float32Array.of(0, 0),
+      },
+    } as unknown as LineEntry;
+    const line = { key, rows: [before, after], strokes: [pair] };
+    const gaps = drawnJoinBreaks(new Map([[1, line]]), new Map([[1, cut]]), Uint32Array.of(1));
+    assert(!gaps.length, `lone member at 7 m cut: ${JSON.stringify(gaps)}`);
+  }
+
   // Pair 0 on host piece 11 (7 m gap, rails at +-3.5 m, middle y = 0); pair 1 on crossover piece 13 (6.24 m gap,
   // track 2 at -3.5 m and crossover at +2.74 m, middle y = -0.38 m).
   const pair0 = makeRow(0, 0, 11, 0, -1, LINE_PAIR | LINE_STROKE, [0, 0, 0, 100 * k, 0, 0]);
@@ -120,4 +144,4 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     `host-piece 0.76 m rail offset should report parted rails, got ${JSON.stringify(hostParted)}`);
 }
 
-console.log("drawnJoins: 9 joinGapPx cases + T-7156 pair-crossover parted check; ok");
+console.log("drawnJoins: 9 joinGapPx cases + Tashkent cuts + T-7156 pair-crossover parted check; ok");

@@ -215,8 +215,8 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     const loneW = pe ? lineWidthEased(baseW, pe.lt * tw, isSel ? 1 : pe.muteW, isSel ? pe.extra : 0, pe.t, 0) : baseW;
     const growth = !line || (flags & F_BLUEPRINT) !== 0 ? 1 : lineGrowth(G, loneW);
     const d0 = bands ? readRailOff(bands, i, 0) * rawMPx : 0, d1 = bands ? readRailOff(bands, i, 1) * rawMPx : 0;
-    const o0 = start ? lineShiftPx(bandOn, start.slot * slotUnit, start.metres * rawMPx, lineW, 0, 1, d0, growth, loneW, start.n > 1 ? 1 : 0) : 0;
-    const o1 = finish ? lineShiftPx(bandOn, finish.slot * slotUnit, finish.metres * rawMPx, lineW, 0, 1, d1, growth, loneW, finish.n > 1 ? 1 : 0) : 0;
+    const o0 = start ? lineShiftPx(bandOn, start.slot * slotUnit, start.metres * rawMPx, lineW, 0, 1, d0, growth, loneW, start.n) : 0;
+    const o1 = finish ? lineShiftPx(bandOn, finish.slot * slotUnit, finish.metres * rawMPx, lineW, 0, 1, d1, growth, loneW, finish.n) : 0;
     const om = Math.max(Math.abs(o0), Math.abs(o1));
     if (at) {
       const rl = (reach + om) * perPx;

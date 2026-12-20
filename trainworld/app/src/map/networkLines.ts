@@ -1207,6 +1207,7 @@ export function buildLines(
         if (q.pts.length < 6 || !edgesSeen.has(q.piece) || !(len > 0)) { strokes.push(NO_STROKE); continue; }
         const plan = stroke(q.piece, w0, Math.max(w0, shareOf(q.to, len)), q.dir === 1, s, (q.flags & LINE_FADED) !== 0, lineFaded);
         plan.drawn = q.pts;
+        plan.mid = q.mid;
         plan.tracks = pairs.get(q) ?? [trackOf(edgesSeen, q.piece, q.key)];
         const pairXos = xos.get(q);
         if (pairXos) {

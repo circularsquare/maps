@@ -351,7 +351,7 @@ StrokeEnd strokeEnd(StrokeCtx c, float lineK, float lv, vec4 band, float count, 
   float shift = 0.0;
   if (c.lm > 1) shift -= (c.lm == 2 ? 1.0 : -1.0) * lv * c.lane_off;
   float shiftGrowth = c.builtLine && c.lm == 0 ? c.growth : 1.0;
-  shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap, railOff * ${RAIL_OFF_RANGE_M}.0 * u_band_m, shiftGrowth, c.loneW, n > 1.0 ? 1.0 : 0.0); // view: ridersRibbon
+  shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap, railOff * ${RAIL_OFF_RANGE_M}.0 * u_band_m, shiftGrowth, c.loneW, n); // view: ridersRibbon
   return StrokeEnd(w, cw, lineWidth, pairW, pairEdge, innerGap, midCw, faint, shift);
 }
 void main() {

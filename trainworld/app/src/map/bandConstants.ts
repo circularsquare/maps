@@ -461,10 +461,11 @@ export const SMOOTH_KNOTS = 9;
  * them, lines go back to their own tracks (lineBands.ts `fitGroups`) */
 export const HOLD_RUN_M = 2000;
 export const HOLD_M = 50;
+export const ribbonMember = (count: number) => count > 0;
+
 /** Across shift of a line stroke end in px (left of its polyline): shared by STROKE_VS, oneWayMarks chevrons,
- * drawnJoins.ts, pick.ts, networkEval.ts and TRAIN_VS. Ribbon shift (`midPx`) is scaled by `bandOn`; outside-ribbon
- * double-narrowing shift reads its own `doubleMidPx` (`a_rail_off`), weighted `1 - bandOn` inside a ribbon (`inRibbon`)
- * and `1` outside one. */
+ * drawnJoins.ts, pick.ts, networkEval.ts and TRAIN_VS. A member's place already contains the pull to the middle,
+ * so bandOn hands the stroke from that pull to its place. */
 export const lineShiftPx = (
   bandOn: number,
   slotPx: number,
@@ -475,15 +476,19 @@ export const lineShiftPx = (
   doubleMidPx = 0,
   growth = 1,
   loneW = lineW,
-  inRibbon = 0,
-) =>
-  (bandOn > 0 ? bandOn * (slotPx + (lineW > 0 ? midPx : 0) + 0.5 * pairEdgePx) * capScale : 0)
-  + (doubleMidPx !== 0 && growth < 1 && (1 - inRibbon * bandOn) > 0
-    ? Math.sign(doubleMidPx) * (Math.abs(doubleMidPx) - 0.5 * lineSpreadPx(2 * Math.abs(doubleMidPx), growth, loneW, 0)) * (1 - inRibbon * bandOn)
-    : 0);
-export const LINE_SHIFT_GLSL = `float lineShiftPx(float bandOn, float slotPx, float midPx, float lineW, float pairEdgePx, float capScale, float doubleMidPx, float growth, float loneW, float inRibbon) {
+  count = 0,
+) => {
+  const weight = ribbonMember(count) ? 1 - bandOn : 1;
+  return (bandOn > 0 ? bandOn * (slotPx + (lineW > 0 ? midPx : 0) + 0.5 * pairEdgePx) * capScale : 0)
+    + (doubleMidPx !== 0 && growth < 1 && weight > 0
+      ? Math.sign(doubleMidPx) * (Math.abs(doubleMidPx) - 0.5 * lineSpreadPx(2 * Math.abs(doubleMidPx), growth, loneW, 0)) * weight
+      : 0);
+};
+export const LINE_SHIFT_GLSL = `bool ribbonMember(float count) { return count > 0.0; }
+float lineShiftPx(float bandOn, float slotPx, float midPx, float lineW, float pairEdgePx, float capScale, float doubleMidPx, float growth, float loneW, float count) {
+  float weight = ribbonMember(count) ? 1.0 - bandOn : 1.0;
   return (bandOn > 0.0 ? bandOn * (slotPx + (lineW > 0.0 ? midPx : 0.0) + 0.5 * pairEdgePx) * capScale : 0.0)
-    + (doubleMidPx != 0.0 && growth < 1.0 && (1.0 - inRibbon * bandOn) > 0.0 ? sign(doubleMidPx) * (abs(doubleMidPx) - 0.5 * lineSpreadPx(2.0 * abs(doubleMidPx), growth, loneW, 0.0)) * (1.0 - inRibbon * bandOn) : 0.0);
+    + (doubleMidPx != 0.0 && growth < 1.0 && weight > 0.0 ? sign(doubleMidPx) * (abs(doubleMidPx) - 0.5 * lineSpreadPx(2.0 * abs(doubleMidPx), growth, loneW, 0.0)) * weight : 0.0);
 }`;
 /** numbers per recipe of a line's Traffic section (`SlotTable`): ribbon, slot, sign (+1: the ribbon's left to right is
  * left to right of the stroke's travel); the ribbon's middle from the line's track is the strokes' metres (`Strokes.band`),

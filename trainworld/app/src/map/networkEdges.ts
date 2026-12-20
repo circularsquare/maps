@@ -124,12 +124,17 @@ export type SlotRails = Pick<ReadonlyMap<number, { pts: Pts; rails: Pts[] }>, "g
 interface RailProfile { centre: Pts; at: Float64Array; off: Float64Array }
 const railProfiles = new WeakMap<Pts, RailProfile>();
 
+export function railFractions(rail: Pts, from: number, to: number) {
+  const at = drawnLenFrac(rail).subarray(0, -1);
+  for (let i = 0; i < at.length; i++) at[i] = from + (to - from) * at[i];
+  return at;
+}
+
 export function railProfile(centre: Pts, rail: Pts | undefined, from = 0, to = 1) {
   if (!rail || rail === centre || rail.length < 6) return;
   let p = railProfiles.get(rail);
   if (p?.centre !== centre || p.at[0] !== from || p.at[p.off.length - 1] !== to) {
-    const at = drawnLenFrac(rail).subarray(0, -1);
-    for (let i = 0; i < at.length; i++) at[i] = from + (to - from) * at[i];
+    const at = railFractions(rail, from, to);
     p = { centre, at, off: railOffsetsM(rail, centre, at) };
     railProfiles.set(rail, p);
   }
@@ -137,7 +142,7 @@ export function railProfile(centre: Pts, rail: Pts | undefined, from = 0, to = 1
 }
 
 /** Metres left looking a to b, at a fraction of the piece's length. */
-export function railOffAt(p: RailProfile | undefined, f: number): number {
+export function railOffAt(p: { at: Float64Array; off: Float64Array | Float32Array } | undefined, f: number): number {
   if (!p) return 0;
   const { at, off } = p;
   let lo = 0, hi = off.length - 1;

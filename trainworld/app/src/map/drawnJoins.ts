@@ -81,7 +81,7 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
       pairEdge = pairExtra(lone, line, gapPx, band.n) * Math.max(-1, Math.min(1, band.slot / (BAND_SHARE / 2)));
     }
     const railOff = readRailOff(s.band, seg, side);
-    const shift = lineShiftPx(on, line * band.slot, band.metres * perM, line, pairEdge, 1, railOff * perM, growth, loneW, band.n > 1 ? 1 : 0);
+    const shift = lineShiftPx(on, line * band.slot, band.metres * perM, line, pairEdge, 1, railOff * perM, growth, loneW, band.n);
     return { shift, spread, width: loneW };
   };
   return { x, y, px, py, axis, at };

@@ -1013,7 +1013,7 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
   checked++;
 }
 
-// Pulling an unshared approach to the pair's middle would pinch the join.
+// Even a lone line hands its whole pull to its place where the approaches meet the pair.
 {
   const n = net([[1, 0, 1, [[0, 0], [400, 0]]], [2, 1, 2, [[400, 0], [900, 0]]]]);
   const rails = new Map(n.edges.map(({ id }) => {
@@ -1027,14 +1027,34 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
     return ribbonSlots(new Map([[1, rows]]), ribbon, n.pts, n.ends, (e) => n.len.get(e)!, newSlotState(), true).lines.get(1)!;
   };
   const first = { ...a, tracks: [0] };
-  const pair = read([first, { ...a, tracks: [1] }, { ...b, tracks: [0, 1] }], true);
-  for (const i of [0, 1, 2]) {
-    const ks = knotsOf(pair, i);
-    const shift = ks.length ? ks[i === 2 ? 0 : ks.length - 1].m : 0;
-    assert(Math.abs(shift) < TOL, "unshared joint stays on its own rail");
+  const approach = (track: number) => ({
+    ...a, tracks: [track], drawn: rails.get(1)!.rails[track], mid: new Float32Array(2).fill(track ? 2 : -2),
+  });
+  for (const rows of [[approach(0)], [approach(0), approach(1)]]) {
+    const slots = read(rows, true);
+    rows.forEach((row, i) => {
+      const knots = knotsOf(slots, i);
+      assert(knots.length && knots.every((k) => k.n === 1 && Math.abs(k.m - row.mid[0]) < TOL),
+        `one line on ${rows.length} of two rails folds to the double's middle`);
+      checked++;
+    });
+  }
+  for (const rows of [[first, { ...a, tracks: [1] }], [approach(0)], [approach(0), approach(1)]]) {
+    const pair = read([...rows, { ...b, tracks: [0, 1] }], true);
+    rows.forEach((row, i) => {
+      const ks = knotsOf(pair, i);
+      const pull = row.tracks[0] ? 2 : -2;
+      assert(ks.length && Math.abs(ks[ks.length - 1].m - pull) < TOL, "approach reaches the pair's middle at the joint");
+      checked++;
+    });
+    assert(Math.abs(knotsOf(pair, rows.length)[0]?.m ?? 0) < TOL, "pair stays at its middle");
     checked++;
   }
   assert(!read([first], true).prof[0], "lone stroke stays on its rail");
+  // On line 29 the rail coincides with the centre line, so dropping its zero shift restores a 2 m pull.
+  const centred = knotsOf(read([{ ...approach(0), drawn: n.pts.get(1)! }], false), 0);
+  assert(centred.length && centred.every((k) => k.n === 1 && Math.abs(k.m) < TOL), "a zero-shift fold keeps the member count");
+  checked++;
   const fixed = knotsOf(read([{ ...first, drawn: rails.get(1)!.rails[0] }], false), 0);
   assert(fixed.length && fixed.every((k) => Math.abs(k.m + 8) < TOL), "packing off keeps a lone stroke centred");
   const cross = { ...first, w0: 0.25, w1: 0.75, rev: true, drawn: Float32Array.of(100, -8, 0, 200, -8, 0, 300, -4, 0) };
@@ -1067,6 +1087,13 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
   const droppedM2 = knotsOf(dropped.lines.get(2)!, 0)[0].m;
   assert(dropped.lines.get(2) !== paired.lines.get(2) && Math.abs(droppedM2 - baseM2) < TOL, `neighbour line 2 repacks on drawnOff drop (${pairedM2} -> ${droppedM2} vs ${baseM2})`);
   checked += 4;
+  const drawn = rails.get(1)!.rails[0];
+  const withPull = (m: number) => step({ ...s1Base, drawn, mid: Float32Array.of(m, m) });
+  const straight = withPull(0), pulled = withPull(-2);
+  const pulledM2 = knotsOf(pulled.lines.get(2)!, 0)[0].m;
+  assert(pulled.ribbon.changed?.size === 0 && pulled.lines.get(2) !== straight.lines.get(2) && Math.abs(pulledM2 - baseM2) > 0.5,
+    "changing only the middle pull repacks the neighbouring line");
+  checked++;
 }
 
 // T-7090: a 2-track pair meets a drawnOff station-split pair at their shared drawn origin, so the slot eases across the joint.

@@ -39,7 +39,7 @@ export function oneWayEvery(mPx: number, dpr: number, spread = 1, gapPx = ONE_WA
 /** Per chevron: x, y, its direction (a unit vector in local units), its band's shift left (line
  * widths) and its ribbon's middle (m) as `Strokes.band` gives them, fraction along the segment, the line,
  * its place in the line's marks, the ground metres to the line's nearest stop, its width share
- * (a tram's line is narrower), and its Direction-view look (low 2 bits: 1 one-way along its direction,
+ * (a tram's line is narrower), and its band count or a track chevron's Direction-view look (low 2 bits: 1 one-way along its direction,
  * 3 two-way; bit 2: player-set); a track chevron's local units along its piece from its end a (T-6169: the Profit
  * view's part of the piece it is on), or a loop chevron's shared-middle offset in metres (`a_rail_off`). */
 export const CHEVRON_SEP = 4, CHEVRON_PEER = 5, CHEVRON_LOOK = 11;
@@ -83,7 +83,7 @@ export function trainChevrons(s: LineStrokes, line: number, edgeUses: ReadonlyMa
       const band = s.band && bandAt(s.band, i, t);
       const railOff = s.band ? readRailOff(s.band, i, 0) + (readRailOff(s.band, i, 1) - readRailOff(s.band, i, 0)) * t : 0;
       const ux = dx / len, uy = dy / len;
-      out.push(x, y, ux, uy, band?.slot ?? 0, band?.metres ?? 0, t, line, m, near / k, width, chevronLook(1, false), railOff, base + i);
+      out.push(x, y, ux, uy, band?.slot ?? 0, band?.metres ?? 0, t, line, m, near / k, width, band?.n ?? 0, railOff, base + i);
     }
   }
 }
@@ -413,7 +413,7 @@ uniform int u_level_hide;
 in vec4 a_mark;              // x, y, direction
 in vec4 a_curve0, a_curve1, a_ramp;
 in vec4 a_band;              // loop: shift, mid, segment fraction, line; track: sepM, peerM, level, -(bpCode + 1)
-in vec4 a_more;              // loop: index, nearStopM, widthShare, look; track: edgeId, nearStopM, speedKmh, look
+in vec4 a_more;              // loop: index, nearStopM, widthShare, count; track: edgeId, nearStopM, speedKmh, look
 in float a_along;            // loop: shared-middle offset m; track: local units along its piece from its end a
 out vec2 v_p;
 flat out float v_h;
@@ -472,7 +472,7 @@ void main() {
   vec2 band = a_band.xy + curveShift(a_curve0) + curveShift(a_curve1);
   float extra = u_sel_line >= 0 && int(a_band.w + 0.5) == u_sel_line ? u_ease.y : 0.0;
   float loneW = lineWidthEased(u_line * a_more.z * ${LINE_K.toFixed(4)}, u_ease.x * a_more.z, 1.0, extra, u_ease.z, 0.0);
-  vec2 off = (lone ? vec2(0.0) : nrm * lineShiftPx(u_band, u_line * band.x, band.y * u_band_m, u_line, 0.0, 1.0, a_along * u_band_m, lineGrowth(${(2 * LANE_HALF_M).toFixed(1)} * u_band_m, loneW), loneW, loss > 0.0 ? 1.0 : 0.0)) + dir * p.x + nrm * p.y;
+  vec2 off = (lone ? vec2(0.0) : nrm * lineShiftPx(u_band, u_line * band.x, band.y * u_band_m, u_line, 0.0, 1.0, a_along * u_band_m, lineGrowth(${(2 * LANE_HALF_M).toFixed(1)} * u_band_m, loneW), loneW, a_more.w)) + dir * p.x + nrm * p.y;
   c0.xy += off / half_vp * c0.w;
   gl_Position = c0;
   v_p = p;

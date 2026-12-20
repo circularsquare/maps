@@ -6,10 +6,10 @@
 // three or more of a line's stroke ends meet (an anchor), each starts from its slot in the widest ribbon there. Every
 // reader takes a line's place from its stroke's knots (`LineSlots.prof`), the Traffic view from their ribbons too.
 
-import { BAND_M_UNIT, BAND_RAMP_M, BAND_SHARE, FAR_PITCH, FIT_UNITS, MAX_PITCH, SOLO_CONTACT, bendRun, pitchUnits, profileWithBends, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, readSlotTable, sectionKnots, slotShift, type BandEdge, type BandProfile, type Bend, type BendSource } from "./bandConstants";
+import { BAND_M_UNIT, BAND_RAMP_M, BAND_SHARE, FAR_PITCH, FIT_UNITS, MAX_PITCH, SOLO_CONTACT, bendRun, pitchUnits, profileWithBends, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, readSlotTable, ribbonMember, sectionKnots, slotShift, type BandEdge, type BandProfile, type Bend, type BendSource } from "./bandConstants";
 import { LINE_SCALE_MIN } from "./strokeWidth";
 import { sampleCount, type EdgeSamples } from "./corridors";
-import { railOffAt, railProfile, type SlotRails } from "./networkEdges";
+import { railFractions, railOffAt, railProfile, type SlotRails } from "./networkEdges";
 import { sameBytes, sameNumbers } from "../same";
 import { kAtY, WORLD_ANCHOR, type PointsById, type Pts } from "./geo";
 
@@ -30,7 +30,7 @@ const SAMPLE_KEY = 65536;
  * The tracks are indices in the piece's rails. The drawn points cover the stroke window a to b.
  * Slots depend on stretch keys, so a stop added or dropped, which renumbers every later stretch, moves only the strokes of
  * the stretch it splits or joins (T-6273); the number is read from the lines' strokes when the Traffic table is built. */
-export interface SlotStroke { e: number; w0: number; w1: number; rev: boolean; stretch: number; key: number; tracks?: readonly number[]; drawn?: Pts; drawnOff?: boolean; rowEnds?: readonly [readonly [number, number][], readonly [number, number][]] }
+export interface SlotStroke { e: number; w0: number; w1: number; rev: boolean; stretch: number; key: number; tracks?: readonly number[]; drawn?: Pts; mid?: Float32Array; drawnOff?: boolean; rowEnds?: readonly [readonly [number, number][], readonly [number, number][]] }
 
 /** The tracks of a ribbon at one place, as the walk that set it there found them (T-6147: the one record its middle is
  * read from): each track, its sample there, and its metres left of the asking track's a to b from it */
@@ -97,11 +97,11 @@ const drawnKey = (x: SlotStroke) => {
   return `1:${p[0]},${p[1]},${p[m]},${p[m + 1]},${p[n]},${p[n + 1]}${re}`;
 };
 /** a stroke as what its slots depend on: piece, window, way, key, tracks and drawn-offset pairing */
-const shapeOf = (x: SlotStroke) => `${x.e}:${x.w0}:${x.w1}:${x.rev ? 1 : 0}:${x.key}:${x.tracks ?? ""}:${drawnKey(x)}`;
+const shapeOf = (x: SlotStroke) => `${x.e}:${x.w0}:${x.w1}:${x.rev ? 1 : 0}:${x.key}:${x.tracks ?? ""}:${drawnKey(x)}:${x.mid ?? ""}`;
 /** the same strokes in the same order, their stretch numbers too with `nums` */
 const sameStrokes = (a: readonly SlotStroke[], b: readonly SlotStroke[], nums: boolean) =>
   a === b || (a.length === b.length && a.every((x, k) => x.e === b[k].e && x.w0 === b[k].w0 && x.w1 === b[k].w1 && x.rev === b[k].rev && x.key === b[k].key
-    && sameNumbers(x.tracks ?? [], b[k].tracks ?? []) && !!x.drawnOff === !!b[k].drawnOff && sameRowEnds(x.rowEnds, b[k].rowEnds) && sameBytes(x.drawn, b[k].drawn) && (!nums || x.stretch === b[k].stretch)));
+    && sameNumbers(x.tracks ?? [], b[k].tracks ?? []) && !!x.drawnOff === !!b[k].drawnOff && sameRowEnds(x.rowEnds, b[k].rowEnds) && sameBytes(x.drawn, b[k].drawn) && sameBytes(x.mid, b[k].mid) && (!nums || x.stretch === b[k].stretch)));
 
 /**
  * Every line's slots (`lines`: per line id, its drawn strokes in the order they are drawn). `lenOf`: a piece's length,
@@ -302,15 +302,29 @@ function context(read: RibbonRead, pts: PointsById, ends: ReadonlyMap<number, Ba
     const ec = read.rails?.get(e);
     return ec && x.drawn ? railOffAt(railProfile(ec.pts, x.drawn, x.w0, x.w1), f) : 0;
   };
+  const mids = new Map<SlotStroke, { at: Float64Array; off: Float32Array }>();
+  const midAt = (x: SlotStroke, f: number) => {
+    let p = mids.get(x);
+    if (!p) {
+      p = { at: railFractions(x.drawn!, x.w0, x.w1), off: x.mid! };
+      mids.set(x, p);
+    }
+    return railOffAt(p, f);
+  };
   const covers = (id: number, g: number, f: number, ss: number[]) => {
     const tracks: number[] = [], xo: SlotStroke[] = [];
+    let pull = 0;
     for (const x of st.cov.get(g)?.get(id) ?? []) {
       if (f < x.w0 - 1e-6 || f > x.w1 + 1e-6) continue;
       if (!ss.includes(x.key)) ss.push(x.key);
       if (x.drawnOff && x.drawn) { xo.push(x); continue; }
-      for (const t of x.tracks ?? [-1]) if (!tracks.includes(t)) tracks.push(t);
+      for (const t of x.tracks ?? [-1]) if (!tracks.includes(t)) {
+        tracks.push(t);
+        // With packing off the centre line already includes the pull on a double.
+        if (x.mid && x.drawn && (read.pack || read.rails?.get(g)?.rails.length === 1)) pull += midAt(x, f);
+      }
     }
-    return { tracks, xo };
+    return { tracks, xo, pull };
   };
   /** `Place.walk`: the members' ids in order, numbered within this call */
   const walks = new Map<string, number>();
@@ -328,11 +342,11 @@ function context(read: RibbonRead, pts: PointsById, ends: ReadonlyMap<number, Ba
       const on: typeof tracks[number] = [];
       for (let t = 0; t < tr.edges.length; t++) {
         const g = tr.edges[t], share = g === e ? f : (tr.at[t] + 0.5) / (read.samples.get(g)?.n ?? 1);
-        const { tracks: rails, xo } = covers(ids[q], g, share, st);
+        const { tracks: rails, xo, pull } = covers(ids[q], g, share, st);
         if (!rails.length && !xo.length) continue;
         const sign = read.at(g, tr.at[t]) & 1 ? -1 : 1;
-        if (!read.pack) { on.push({ t, off: 0, count: 1 }); continue; }
-        let sum = rails.length ? railMean(g, rails, share) * rails.length : 0, count = rails.length;
+        if (!read.pack) { on.push({ t, off: sign * pull, count: 1 }); continue; }
+        let sum = rails.length ? railMean(g, rails, share) * rails.length + pull : 0, count = rails.length;
         for (const x of xo) (sum += drawnOff(g, x, share) * 2), (count += 2);
         on.push({ t, off: sign * (sum / count), count });
       }
@@ -567,8 +581,6 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     const p = pins.get(j);
     if (!p) return null;
     const o = outOf(k, end);
-    // Without another line to share a slot, each approach meets its own rail on the paired stroke.
-    if (c.read.pack && p.val.K === 1) return { ...o.val, m: 0 };
     const val = o.u[0] * p.u[0] + o.u[1] * p.u[1] >= 0 ? p.val : turned(p.val);
     const [x, y] = origins[2 * k + end];
     const shift = ((p.origin[0] - x) * o.u[1] - (p.origin[1] - y) * o.u[0]) / kAtY(y, WORLD_ANCHOR);
@@ -787,7 +799,8 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
   let nk = 0;
   for (let k = 0; k < n; k++) {
     const rows = knots[k];
-    if (rows.every(({ curve: c, q }) => (!c.contact || c.contact >= SOLO_CONTACT - 1e-9) &&
+    // A zero shift still hands the pull to the ribbon when the rail is already at its place.
+    if (rows.every(({ curve: c, q }) => !(strokes[k].mid && ribbonMember(c.n)) && (!c.contact || c.contact >= SOLO_CONTACT - 1e-9) &&
       !c.sources.length && Math.abs(c.v) < 1e-9 && Math.abs(q) < 1e-9 && Math.abs(c.m) < 1e-9)) continue;
     const p = new Float32Array(3 + rows.length * KNOT);
     p[0] = 1;
