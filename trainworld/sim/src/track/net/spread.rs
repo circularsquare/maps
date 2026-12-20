@@ -885,12 +885,12 @@ impl Network {
                         let f = if planned { face_planned(face) } else { face };
                         let mut sides = (f & FACE_SIDES) as u8;
                         if anchor_piece == Some(piece) {
-                            if let Some(idx) = own.iter().position(|&k| k == key) {
-                                if widen.is_some_and(|(wp, wk)| covers.iter().any(|c| c.piece == wp && c.keys.get(idx) == Some(&wk))) {
+                            if own.contains(&key) {
+                                if widen.is_some_and(|(wp, wk)| covers.iter().any(|c| c.piece == wp && Self::key_on(&c.own, &c.keys, key) == Some(wk))) {
                                     sides = FACE_SIDES as u8;
                                 }
                                 for c in &covers {
-                                    if let Some(&ck) = c.keys.get(idx) {
+                                    if let Some(ck) = Self::key_on(&c.own, &c.keys, key) {
                                         let cf = if c.flip { swap_face(u16::from(sides)) as u8 } else { sides };
                                         plats.push((c.piece, ck, c.mid, half, cf));
                                     }
@@ -1170,7 +1170,7 @@ impl Network {
                     let ap = self.anchor_of(po.node).map(|(ae, _)| ae);
                     for (_, plat) in self.node_platforms(po.node) {
                         if let Some(PlatformAt::On { piece: pp, key: pk, face, .. }) = plat.at() {
-                            if ap == Some(pp) && po.key_on(pk) == Some(l.key) && (planned || face_laid(face)) && po.mid - hm < span[1] - 1e-6 && po.mid + hm > span[0] + 1e-6 {
+                            if ap == Some(pp) && Self::key_on(&po.own, &po.keys, pk) == Some(l.key) && (planned || face_laid(face)) && po.mid - hm < span[1] - 1e-6 && po.mid + hm > span[0] + 1e-6 {
                                 span[0] = span[0].min(po.mid - hm);
                                 span[1] = span[1].max(po.mid + hm);
                             }
@@ -1567,7 +1567,7 @@ impl Network {
                 }
                 let ap = self.anchor_of(po.node).map(|(ae, _)| ae);
                 let has_plat = self.node_platforms(po.node).into_iter().any(|(_, p)| {
-                    matches!(p.at(), Some(PlatformAt::On { piece: pp, key: k, face, .. }) if ap == Some(pp) && po.key_on(k) == Some(key) && (planned || face_laid(face)))
+                    matches!(p.at(), Some(PlatformAt::On { piece: pp, key: k, face, .. }) if ap == Some(pp) && Self::key_on(&po.own, &po.keys, k) == Some(key) && (planned || face_laid(face)))
                 });
                 let (owner, dp_g) = (self.spread_node(po.node), g.signed(shift.0, shift.1));
                 let has_push = ask.beside.and_then(|b| b.shifts.get(&(owner, g.piece, key))).is_some_and(|d| (d - dp_g).abs() < parting::EVEN_M)

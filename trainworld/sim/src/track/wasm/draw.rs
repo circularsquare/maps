@@ -1372,7 +1372,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
         let d = (target - mid).abs();
         let side_idx = usize::from(dir_fwd);
         let keys = net.anchor_keys(n, e);
-        if let Some(h) = net.platform_walk_from(e, mid, &keys, d).and_then(|mut sides| sides[side_idx].hops.pop()) {
+        if let Some(h) = net.platform_walk_from(e, mid, &keys, d).and_then(|sides| sides.into_iter().nth(side_idx)?.together(keys.len()).hops.pop()) {
             let left = d - h.covered;
             (h.piece, if h.end == 0 { left } else { net.edge_len[h.piece as usize] - left }, h.end == 0)
         } else {

@@ -1312,20 +1312,19 @@ pub(super) fn platform_way_in(net: &Network, piece: u32, s: f64, platform: u16, 
     };
     let (mut rows, mut pts) = (vec![], vec![]);
     let mut seg = vec![];
-    for (j, &key) in keys.iter().enumerate() {
+    for &key in &keys {
         let Some(mid_rail) = rail_of(piece, key) else { continue };
         let off = mid_rail.off_at(s);
         let first = (pts.len() / PT_STRIDE) as f64;
         let mut track_pts = vec![];
-        if let Some(st) = sides[0].stop {
-            let stop_key = sides[0].hops.iter().rev().find(|h| h.piece == st.piece).map_or(key, |h| h.keys[j]);
+        if let Some((st, stop_key)) = sides[0].stops.iter().find_map(|st| Some((st, Network::key_on(&st.own, &st.keys, key)?))) {
             if let Some(p) = extend_end(st.piece, st.end, st.covered, stop_key) {
                 track_pts.extend(p);
             }
         }
         for h in sides[0].hops.iter().rev() {
             if let Some((a, b)) = h.span(net.edge_len[h.piece as usize], half) {
-                if let Some(r) = rail_of(h.piece, h.keys[j]) {
+                if let Some(r) = Network::key_on(&h.own, &h.keys, key).and_then(|k| rail_of(h.piece, k)) {
                     let (from_s, to_s) = hop_endpoints(h.end, a, b, false);
                     seg.clear();
                     r.sample(from_s, to_s, &mut seg);
@@ -1338,7 +1337,7 @@ pub(super) fn platform_way_in(net: &Network, piece: u32, s: f64, platform: u16, 
         append_seg(&mut track_pts, &seg);
         for h in &sides[1].hops {
             if let Some((a, b)) = h.span(net.edge_len[h.piece as usize], half) {
-                if let Some(r) = rail_of(h.piece, h.keys[j]) {
+                if let Some(r) = Network::key_on(&h.own, &h.keys, key).and_then(|k| rail_of(h.piece, k)) {
                     let (from_s, to_s) = hop_endpoints(h.end, a, b, true);
                     seg.clear();
                     r.sample(from_s, to_s, &mut seg);
@@ -1346,8 +1345,7 @@ pub(super) fn platform_way_in(net: &Network, piece: u32, s: f64, platform: u16, 
                 }
             }
         }
-        if let Some(st) = sides[1].stop {
-            let stop_key = sides[1].hops.iter().rev().find(|h| h.piece == st.piece).map_or(key, |h| h.keys[j]);
+        if let Some((st, stop_key)) = sides[1].stops.iter().find_map(|st| Some((st, Network::key_on(&st.own, &st.keys, key)?))) {
             if let Some(p) = extend_end(st.piece, st.end, st.covered, stop_key) {
                 track_pts.extend(p);
             }

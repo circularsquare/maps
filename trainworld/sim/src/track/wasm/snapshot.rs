@@ -754,7 +754,8 @@ impl TrackApi {
             use crate::track::net::Meets;
             let next = |end| match n.platform_continues_across(e, end) {
                 Ok(peer) => peer as i32,
-                Err(Meets::End | Meets::Station | Meets::Joint) => -1,
+                Err(Meets::End | Meets::Station) => -1,
+                Err(Meets::Joint) => -4,
                 Err(Meets::Junction) => -2,
                 Err(Meets::Family) => -3,
             };

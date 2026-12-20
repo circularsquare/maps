@@ -378,7 +378,10 @@ impl Network {
     pub(super) fn station_segment(&self, n: u32, news: Sides) -> Result<Windows, Issue> {
         let (base, want) = self.station_reach(n, news)?;
         let pitch = super::lateral::ramp_lens([super::params::TRACK_PITCH_M, 0.0], f64::INFINITY, |_| false)[0].ceil();
-        let walk = self.platform_walk(n);
+        let walk = self.anchor_of(n).and_then(|(e, _)| {
+            let count = self.anchor_keys(n, e).len();
+            self.platform_walk(n).map(|sides| sides.map(|s| s.together(count)))
+        });
         let sides: Vec<_> = match self.anchor_of(n) {
             Some((e, _)) => vec![e << 1, e << 1 | 1],
             None => self.node_ports[n as usize].ends().iter().map(|c| c ^ 1).collect(),
@@ -524,17 +527,25 @@ impl Network {
         let out = self.station_box_reach(n);
         let raw: Vec<(u32, bool, Vec<(f64, f64)>)> = if let Some((e, mid)) = self.anchor_of(n) {
             let sides = self.platform_walk(n).ok_or_else(no_node)?;
-            let mut v = Vec::new();
+            let mut v: Vec<(u32, bool, Vec<(f64, f64)>)> = Vec::new();
+            // Rejoining branches must share a single split plan on their common piece.
+            let mut add = |piece, flip, span| {
+                if let Some((_, _, spans)) = v.iter_mut().find(|entry| entry.0 == piece) {
+                    spans.push(span);
+                } else {
+                    v.push((piece, flip, vec![span]));
+                }
+            };
             for h in sides[0].hops.iter().rev() {
                 if let Some(span) = h.span(self.edge_len[h.piece as usize], out) {
-                    v.push((h.piece, h.flip, vec![span]));
+                    add(h.piece, h.flip, span);
                 }
             }
             let len = self.edge_len[e as usize];
-            v.push((e, false, vec![((mid - out).max(0.0), (mid + out).min(len))]));
+            add(e, false, ((mid - out).max(0.0), (mid + out).min(len)));
             for h in &sides[1].hops {
                 if let Some(span) = h.span(self.edge_len[h.piece as usize], out) {
-                    v.push((h.piece, h.flip, vec![span]));
+                    add(h.piece, h.flip, span);
                 }
             }
             v

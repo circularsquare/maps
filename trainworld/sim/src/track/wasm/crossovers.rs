@@ -1326,9 +1326,9 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
             }
             emitted.push((pe, key));
             let (w0, w1) = if pe == e_stub {
-                if let Some(c) = net.platform_cover(station).into_iter().find(|c| c.piece == e_stub) {
+                if let Some((from, to)) = net.platform_extent(station, e_stub) {
                     let len = net.edge_len[e_stub as usize].max(1e-9);
-                    if stub_fwd { (c.from / len, 1.0) } else { (0.0, c.to / len) }
+                    if stub_fwd { (from / len, 1.0) } else { (0.0, to / len) }
                 } else {
                     (0.0, 1.0)
                 }

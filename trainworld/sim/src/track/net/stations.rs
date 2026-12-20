@@ -56,12 +56,13 @@ impl Network {
     }
 
     pub(crate) fn loose_end_reached(&self, piece: u32, mid: f64, keys: &[u8], reach: f64) -> Option<(bool, u32, f64)> {
-        self.platform_walk_from(piece, mid, keys, reach)?.into_iter().enumerate().filter_map(|(side, walk)| {
-            let stop = walk.stop?;
-            let n = self.end_node(stop.piece, stop.end);
-            (matches!(stop.meets, Meets::End) && self.port_count(n) == 1 && self.platform_len(n) == 0)
-                .then_some((side == 1, n, stop.covered))
-        }).min_by(|a, b| a.2.total_cmp(&b.2))
+        self.platform_walk_from(piece, mid, keys, reach)?.into_iter().enumerate()
+            .flat_map(|(side, walk)| walk.stops.into_iter().map(move |stop| (side, stop)))
+            .filter_map(|(side, stop)| {
+                let n = self.end_node(stop.piece, stop.end);
+                (matches!(stop.meets, Meets::End) && self.port_count(n) == 1 && self.platform_len(n) == 0)
+                    .then_some((side == 1, n, stop.covered))
+            }).min_by(|a, b| a.2.total_cmp(&b.2))
     }
 
     /// The way (`WAY_*`) of a piece platform `k` serves where `along` is `one_for_travel` of the heading there: platform
@@ -1136,17 +1137,8 @@ impl Network {
             if reach > spare(c) {
                 // a station has no walk to record what stops it: named here from the far node as the walk would
                 let other = self.end_node(e, 1 - which);
-                let ports = self.port_count(other);
-                let meets = if self.platform_len(other) > 0 {
-                    Meets::Station
-                } else if ports < 2 {
-                    Meets::End
-                } else if ports > 2 {
-                    Meets::Junction
-                } else {
-                    let keys: Vec<u8> = self.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
-                    self.continues_across(e, 1 - which, &keys).err().unwrap_or(Meets::Joint)
-                };
+                let keys: Vec<u8> = self.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+                let meets = self.continues_across(e, 1 - which, &keys, &keys).err().unwrap_or(Meets::Joint);
                 out.push(Issue::PlatformRoom { node: n, meets, at: other, room: room.max(0.0) as f32 });
             }
             if let Some((a, b)) = self.node_platform_span(n, e, which) {
@@ -1292,27 +1284,41 @@ impl Network {
 
     /// One side of `platform_walk_from`: from `avail` m short of `piece`'s end `which`, on across joints.
     fn platform_walk_side(&self, piece: u32, which: u32, avail: f64, keys: &[u8], reach: f64) -> PlatformSide {
-        let (mut cur_e, mut cur_w, mut cur_keys, mut cur_flip, mut covered) = (piece, which, keys.to_vec(), false, avail);
-        let mut hops = vec![];
-        let mut seen = vec![piece];
-        loop {
-            let other = self.end_node(cur_e, cur_w);
+        let mut side = PlatformSide::default();
+        let mut pending = vec![(piece, which, avail, false, keys.to_vec(), keys.to_vec(), vec![piece])];
+        while let Some((e, w, covered, flip, own, local, mut seen)) = pending.pop() {
+            let other = self.end_node(e, w);
             let station_reach = if self.platform_len(other) > 0 { self.platform_reach(other) } else { 0.0 };
             if covered >= reach + station_reach {
-                return PlatformSide { hops, stop: None };
+                continue;
             }
-            // a piece met again is a loop of track shorter than the platform
-            match self.continues_across(cur_e, cur_w, &cur_keys).and_then(|x| if seen.contains(&x.0) { Err(Meets::End) } else { Ok(x) }) {
-                Ok((next_e, end, next_keys)) => {
-                    let next_flip = cur_flip ^ (cur_w == end);
-                    seen.push(next_e);
-                    hops.push(PlatformHop { piece: next_e, end, covered, flip: next_flip, keys: next_keys.clone() });
-                    covered += self.edge_len[next_e as usize];
-                    (cur_e, cur_w, cur_keys, cur_flip) = (next_e, 1 - end, next_keys, next_flip);
+            let stop = |meets, own, keys| PlatformStop { piece: e, end: w, covered, meets, own, keys };
+            let groups = match self.continues_across(e, w, &own, &local) {
+                Ok(groups) => groups,
+                Err(meets) => {
+                    side.stops.push(stop(meets, own, local));
+                    continue;
                 }
-                Err(meets) => return PlatformSide { hops, stop: Some(PlatformStop { piece: cur_e, end: cur_w, covered, meets }) },
+            };
+            if groups.len() > 1 && side.split.is_none() {
+                side.split = Some(stop(Meets::Junction, own.clone(), local.clone()));
+            }
+            // Only a repeat on this branch is a loop shorter than the platform.
+            let last = groups.len() - 1;
+            for (i, (next, end, branch, keys)) in groups.into_iter().enumerate() {
+                if seen.contains(&next) {
+                    let here = branch.iter().filter_map(|&k| Self::key_on(&own, &local, k)).collect();
+                    side.stops.push(stop(Meets::End, branch, here));
+                    continue;
+                }
+                let flip = flip ^ (w == end);
+                let mut path = if i == last { std::mem::take(&mut seen) } else { seen.clone() };
+                path.push(next);
+                side.hops.push(PlatformHop { piece: next, end, covered, flip, own: branch.clone(), keys: keys.clone() });
+                pending.push((next, 1 - end, covered + self.edge_len[next as usize], flip, branch, keys, path));
             }
         }
+        side
     }
 
     /// T-6067: the one refusal for anchor `n`'s platform (middle `mid` on `piece`, on tracks `keys`, needing `clear` m
@@ -1321,31 +1327,28 @@ impl Network {
     /// it fits.
     pub(crate) fn room_issue(&self, n: u32, piece: u32, mid: f64, keys: &[u8], sides: &[PlatformSide; 2], clear: f64) -> Option<Issue> {
         // a stop's node, the reach of a station there, and how far short of it the platform's clear end is
-        let at = |s: PlatformStop| {
+        let worst = |side: &PlatformSide| side.stops.iter().map(|s| {
             let node = self.end_node(s.piece, s.end);
             let reach = if self.platform_len(node) > 0 { self.platform_reach(node) } else { 0.0 };
-            (node, reach, clear + reach - s.covered)
-        };
-        let k = match [sides[0].stop, sides[1].stop] {
-            [Some(a), Some(b)] => usize::from(at(b).2 > at(a).2),
+            (node, s.meets, clear + reach - s.covered, s.covered - reach - 1.0)
+        }).max_by(|a, b| a.2.total_cmp(&b.2));
+        let stops = sides.each_ref().map(worst);
+        let k = match stops {
+            [Some(a), Some(b)] => usize::from(b.2 > a.2),
             [Some(_), None] => 0,
             [None, Some(_)] => 1,
             [None, None] => return None,
         };
-        let stop = sides[k].stop?;
-        let (node, _, short) = at(stop);
-        // the other side, where free, walked again as far as the platform moved `short` m its way would need
-        let other = sides[1 - k].stop.or_else(|| {
+        let (node, meets, short, spare) = stops[k]?;
+        let other = stops[1 - k].or_else(|| {
             let avail = if k == 0 { self.edge_len[piece as usize] - mid } else { mid };
-            self.platform_walk_side(piece, 1 - k as u32, avail, keys, clear + short).stop
+            worst(&self.platform_walk_side(piece, 1 - k as u32, avail, keys, clear + short))
         });
-        // between the two stops, less 1 m and a station's reach kept clear at each
-        let room = other.map_or(-1.0, |o| {
-            let spare = |s: PlatformStop| s.covered - at(s).1 - 1.0;
-            let r = (spare(stop) + spare(o)).max(0.0);
+        let room = other.map_or(-1.0, |(_, _, _, opposite)| {
+            let r = (spare + opposite).max(0.0);
             if r >= 2.0 * (clear - 1.0) { -1.0 } else { r }
         });
-        Some(Issue::PlatformRoom { node: n, meets: stop.meets, at: node, room: room as f32 })
+        Some(Issue::PlatformRoom { node: n, meets, at: node, room: room as f32 })
     }
 
     /// The stretch anchor `n`'s platform tracks run along each way from its middle (`platform_walk_from`). None where
@@ -1372,27 +1375,22 @@ impl Network {
             return None;
         }
         let sides = self.platform_walk_from(e, mid, &keys, half)?;
-        for hop in &sides[side].hops {
-            if hop.covered >= half {
-                break;
-            }
+        sides[side].hops.iter().filter(|hop| hop.covered < half).filter_map(|hop| {
             let hrecs = &self.edge_recs[hop.piece as usize];
-            if !self.edge_built[hop.piece as usize] || hop.keys.iter().any(|&k| hrecs.recs().iter().any(|r| r.key == k && r.planned)) {
-                return Some(hop.covered);
-            }
-        }
-        None
+            (!self.edge_built[hop.piece as usize] || hop.keys.iter().any(|&k| hrecs.recs().iter().any(|r| r.key == k && r.planned)))
+                .then_some(hop.covered)
+        }).min_by(f64::total_cmp)
     }
 
     fn cover_from(&self, e: u32, mid: f64, half: f64, keys: Vec<u8>, sides: &[PlatformSide; 2]) -> Vec<PlatformCover> {
         let len = self.edge_len[e as usize];
-        let mut out = vec![PlatformCover { piece: e, from: (mid - half).max(0.0), to: (mid + half).min(len), mid, keys, flip: false }];
+        let mut out = vec![PlatformCover { piece: e, from: (mid - half).max(0.0), to: (mid + half).min(len), mid, own: keys.clone(), keys, flip: false }];
         for side in sides {
             for hop in &side.hops {
                 let hlen = self.edge_len[hop.piece as usize];
                 if let Some((from, to)) = hop.span(hlen, half) {
                     let hmid = if hop.end == 0 { -hop.covered } else { hlen + hop.covered };
-                    out.push(PlatformCover { piece: hop.piece, from, to, mid: hmid, keys: hop.keys.clone(), flip: hop.flip });
+                    out.push(PlatformCover { piece: hop.piece, from, to, mid: hmid, own: hop.own.clone(), keys: hop.keys.clone(), flip: hop.flip });
                 }
             }
         }
@@ -1459,7 +1457,7 @@ impl Network {
                 self.platform_walk(n).is_some_and(|sides| sides.iter().any(|s| {
                     s.hops.iter().any(|h| set.contains(&h.piece) && h.covered < half)
                         // A removed continuation leaves a stop where the hop used to be.
-                        || s.stop.is_some_and(|st| st.covered < half && train_nodes.is_some_and(|nodes| {
+                        || s.stops.iter().any(|st| st.covered < half && train_nodes.is_some_and(|nodes| {
                             nodes.binary_search(&self.end_node(st.piece, st.end)).is_ok()
                         }))
                 }))
@@ -1470,7 +1468,7 @@ impl Network {
     fn walk_touches(&self, sides: &[PlatformSide; 2], scope: &std::collections::HashSet<u32>) -> bool {
         sides.iter().any(|s| {
             s.hops.iter().any(|h| scope.contains(&h.piece))
-                || s.stop.is_some_and(|st| {
+                || s.stops.iter().any(|st| {
                     let other = self.end_node(st.piece, st.end);
                     self.node_ok(other) && self.node_ports[other as usize].ends().iter().any(|&c| scope.contains(&(c >> 1)))
                 })
@@ -1513,8 +1511,7 @@ impl Network {
             for hop in sides.into_iter().flat_map(|s| s.hops) {
                 if hop.piece == e && hop.covered < reach {
                     let mid_on_e = if hop.end == 0 { -hop.covered } else { len + hop.covered };
-                    out.push(PlatformOn { node: n, mid: mid_on_e, keys: hop.keys, own, flip: hop.flip });
-                    break;
+                    out.push(PlatformOn { node: n, mid: mid_on_e, keys: hop.keys, own: hop.own, flip: hop.flip });
                 }
             }
         }
@@ -1539,7 +1536,7 @@ impl Network {
                 if hop.covered < half {
                     let len = self.edge_len[hop.piece as usize];
                     let mid_on_e = if hop.end == 0 { -hop.covered } else { len + hop.covered };
-                    out.push((hop.piece, PlatformOn { node: n, mid: mid_on_e, keys: hop.keys, own: own.clone(), flip: hop.flip }));
+                    out.push((hop.piece, PlatformOn { node: n, mid: mid_on_e, keys: hop.keys, own: hop.own, flip: hop.flip }));
                 }
             }
         }
@@ -1632,10 +1629,16 @@ impl Network {
             return Err(Meets::End);
         }
         let keys: Vec<u8> = self.edge_recs[cur_e as usize].recs().iter().map(|r| r.key).collect();
-        self.continues_across(cur_e, which, &keys).map(|(next_e, _, _)| next_e)
+        // A plain joint with several peers cannot be encoded as one peer on the page.
+        let groups = self.continues_across(cur_e, which, &keys, &keys)?;
+        if groups.len() == 1 { Ok(groups[0].0) } else { Err(Meets::Joint) }
     }
 
-    fn continues_across(&self, cur_e: u32, which: u32, cur_keys: &[u8]) -> Result<(u32, u32, Vec<u8>), Meets> {
+    pub(crate) fn key_on(own: &[u8], keys: &[u8], anchor_key: u8) -> Option<u8> {
+        own.iter().position(|&k| k == anchor_key).and_then(|i| keys.get(i).copied())
+    }
+
+    fn continues_across(&self, cur_e: u32, which: u32, own: &[u8], cur_keys: &[u8]) -> Result<Vec<PlatformGroup>, Meets> {
         let other = self.end_node(cur_e, which);
         if self.platform_len(other) > 0 {
             return Err(Meets::Station);
@@ -1645,27 +1648,26 @@ impl Network {
             return Err(Meets::End);
         }
         let cur_recs = &self.edge_recs[cur_e as usize];
-        let mut target: Option<(u32, usize)> = None;
-        let mut next_keys: Vec<u8> = Vec::with_capacity(cur_keys.len());
-        for &key in cur_keys {
+        let mut groups: Vec<PlatformGroup> = vec![];
+        for (&anchor, &key) in own.iter().zip(cur_keys) {
             let slot = cur_recs.slot_of(key).ok_or(Meets::End)? as usize;
             let (peer_e, peer_w, peer_slot) = self.track_step(cur_e, which as usize, slot, Through::OneToOne).ok_or_else(|| {
                 if self.has_track_partner(cur_e, which as usize, slot) { Meets::Junction } else { Meets::End }
             })?;
-            if let Some(t) = target {
-                if t != (peer_e, peer_w) {
-                    return Err(Meets::Junction);
-                }
+            let peer_rec = self.edge_recs[peer_e as usize].recs().get(peer_slot).ok_or(Meets::End)?;
+            if let Some(group) = groups.iter_mut().find(|g| (g.0, g.1) == (peer_e, peer_w as u32)) {
+                group.2.push(anchor);
+                group.3.push(peer_rec.key);
             } else {
                 if self.edge_kind[peer_e as usize].spec().family != self.edge_kind[cur_e as usize].spec().family {
                     return Err(Meets::Family);
                 }
-                target = Some((peer_e, peer_w));
+                groups.push((peer_e, peer_w as u32, vec![anchor], vec![peer_rec.key]));
             }
-            let peer_rec = self.edge_recs[peer_e as usize].recs().get(peer_slot).ok_or(Meets::End)?;
-            next_keys.push(peer_rec.key);
         }
-        let (next_e, next_w) = target.ok_or(Meets::End)?;
+        if groups.is_empty() {
+            return Err(Meets::End);
+        }
         if ports > 2 && !self.node_flying[other as usize] {
             let p = &self.ports_at(other);
             let my_port = p.find(cur_e, which).ok_or(Meets::Junction)?;
@@ -1689,7 +1691,7 @@ impl Network {
                 }
             }
         }
-        Ok((next_e, next_w as u32, next_keys))
+        Ok(groups)
     }
 }
 
@@ -1725,6 +1727,7 @@ const NEAR_REACH_M: f64 = crate::track::params::PLATFORM_MAX as f64 / 2.0 + 200.
 /// middle in that piece's chainage (may lie off the piece), its track keys on that piece, and whether the piece runs
 /// opposite to the anchor piece (`flip`).
 pub(crate) struct PlatformCover {
+    pub own: Vec<u8>,
     pub piece: u32,
     pub from: f64,
     pub to: f64,
@@ -1758,14 +1761,32 @@ impl PlatformOn {
         }
     }
 
-    /// Track key on this piece matching `anchor_key` on the anchor piece.
-    pub(crate) fn key_on(&self, anchor_key: u8) -> Option<u8> {
-        self.own.iter().position(|&k| k == anchor_key).and_then(|i| self.keys.get(i).copied())
+}
+
+type PlatformGroup = (u32, u32, Vec<u8>, Vec<u8>);
+
+/// One way of an anchor's platform walk (`Network::platform_walk`).
+#[derive(Default)]
+pub(crate) struct PlatformSide {
+    pub hops: Vec<PlatformHop>,
+    pub stops: Vec<PlatformStop>,
+    pub(super) split: Option<PlatformStop>,
+}
+
+impl PlatformSide {
+    // A moved middle needs a single piece carrying all its tracks.
+    pub(crate) fn together(mut self, n: usize) -> PlatformChain {
+        let stop = if let Some(split) = self.split {
+            self.hops.retain(|h| h.own.len() == n);
+            Some(split)
+        } else {
+            self.stops.pop()
+        };
+        PlatformChain { hops: self.hops, stop }
     }
 }
 
-/// One way of an anchor's platform walk (`Network::platform_walk`).
-pub(crate) struct PlatformSide {
+pub(crate) struct PlatformChain {
     pub hops: Vec<PlatformHop>,
     pub stop: Option<PlatformStop>,
 }
@@ -1773,6 +1794,7 @@ pub(crate) struct PlatformSide {
 /// A piece the platform runs on onto: entered at its end `end`, `covered` m from the anchor's middle, whether its
 /// orientation is flipped relative to the anchor piece (`flip`), on tracks `keys`.
 pub(crate) struct PlatformHop {
+    pub own: Vec<u8>,
     pub piece: u32,
     pub end: u32,
     pub covered: f64,
@@ -1791,8 +1813,9 @@ impl PlatformHop {
 
 /// The joint the platform stops at too near: piece `piece`'s end `end`, `covered` m from the anchor's middle, and what
 /// stops it there (T-6067).
-#[derive(Clone, Copy)]
 pub(crate) struct PlatformStop {
+    pub own: Vec<u8>,
+    pub keys: Vec<u8>,
     pub piece: u32,
     pub end: u32,
     pub covered: f64,

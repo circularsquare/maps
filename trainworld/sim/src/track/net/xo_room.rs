@@ -228,14 +228,20 @@ impl Network {
         room > 0.0 && room >= least
     }
 
+    // Rejoining platform tracks can reach different distances onto the same piece.
+    pub(in crate::track) fn platform_extent(&self, station: u32, edge: u32) -> Option<(f64, f64)> {
+        self.platform_cover(station).into_iter().filter(|c| c.piece == edge)
+            .map(|c| (c.from, c.to)).reduce(|(a, b), (x, y)| (a.min(x), b.max(y)))
+    }
+
     /// Arrival-side `(start_s, fwd)` on `edge` for a train arriving at `station` in direction `dir_in`.
     pub(in crate::track) fn arrival_side(&self, station: u32, edge: u32, dir_in: u32) -> Option<(f64, bool)> {
         let len = self.edge_len[edge as usize];
         let reach = self.platform_reach(station);
         if self.anchor_of(station).is_some() {
-            let c = self.platform_cover(station).into_iter().find(|c| c.piece == edge)?;
+            let (from, to) = self.platform_extent(station, edge)?;
             let arr_fwd = dir_in == 1;
-            let arr_s = if arr_fwd { c.to } else { c.from };
+            let arr_s = if arr_fwd { to } else { from };
             return Some((arr_s, arr_fwd));
         }
         let w = if self.edge_a[edge as usize] == station {

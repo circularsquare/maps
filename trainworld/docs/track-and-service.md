@@ -88,7 +88,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   neighbours with track ends where it was. The joints are not drawn and cost nothing; trains pass
   them with no speed limit or delay (a track section runs on through a plain node, 6.2). A station
   inside a piece normally stays where clicked. Its platform follows its tracks across joints
-  when each continues one-to-one onto the same piece in the same family (R1). Track count, type, spacing and
+  when each continues one-to-one in the same family, onto the same piece or not (R1). Track count, type, spacing and
   construction status can change along the platform. The station takes its kind from the piece under
   its middle. Lengthening follows the same tracks. A refusal names the obstruction (a track end,
   junction, another station or tram track meeting train track). A red dot marks the node.

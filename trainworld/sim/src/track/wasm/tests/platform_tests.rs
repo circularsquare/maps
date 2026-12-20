@@ -1,4 +1,148 @@
 use super::*;
+use crate::track::wasm::test_util::{api_rich, at_node, ends, free, node_near, scenes::{legs, station_named, TEMPLATE_ISLAND, TEMPLATE_SIDE}};
+
+fn doubles(west: f64, east: f64) -> (TrackApi, u32, u32) {
+    let mut a = api_rich();
+    for (x, y) in [(0.0, west), (east, east + 2000.0)] {
+        assert_eq!(a.add_route(&ends(free(x, 0.0), free(y, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    }
+    let (w, e) = (node_near(&a, west, 0.0), node_near(&a, east, 0.0));
+    (a, w, e)
+}
+
+#[test]
+fn t6492_platform_follows_each_track_where_tracks_part() {
+    for template in [TEMPLATE_SIDE, TEMPLATE_ISLAND] {
+        let (mut a, west, east) = doubles(2000.0, 4000.0);
+        legs(&mut a, west, east, 3000.0, 75.0, [0, 0]);
+        let home = edge_under(&a, 1940.0, 0.0);
+        assert_eq!(a.add_station_as(2, home, 1940.0, 0.0, 200, "P".into(), template, 2, 1940.0, 0.0), 0, "{}", a.issues());
+        let n = station_named(&a, "P");
+        let net = &a.w.net;
+        let cover = net.platform_cover(n);
+        assert_eq!(cover.len(), 3);
+        assert_eq!(cover[0].piece, home);
+        assert_eq!(cover[0].own.len(), 2);
+        assert_ne!(cover[1].piece, cover[2].piece);
+        for (leg, &anchor) in cover[1..].iter().zip(&cover[0].own) {
+            assert_eq!(leg.own, [anchor]);
+            assert_eq!(leg.keys.len(), 1);
+            let (x, y, _) = net.track_pos_at(home, anchor, net.edge_len[home as usize]);
+            let (u, v, _) = net.track_pos_at(leg.piece, leg.keys[0], if leg.flip { leg.to } else { leg.from });
+            assert!((x - u).hypot(y - v) / net.k_at(y) <= 0.001, "rail gap at {west}");
+        }
+        let signature = |a: &TrackApi| a.w.net.platform_cover(n).into_iter()
+            .map(|c| (c.piece, c.own, c.keys, c.from, c.to, c.flip)).collect::<Vec<_>>();
+        let mut loaded = api();
+        assert!(loaded.load(&a.save()));
+        assert_eq!(signature(&loaded), signature(&a));
+    }
+}
+
+#[test]
+fn t6492_slide_keeps_the_middle_before_the_parting() {
+    let (mut a, west, east) = doubles(150.0, 2150.0);
+    legs(&mut a, west, east, 1150.0, 75.0, [0, 0]);
+    let e = edge_under(&a, 40.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 40.0, 0.0, 200, "End".into(), TEMPLATE_SIDE, 2, 40.0, 0.0), 0, "{}", a.issues());
+    let n = station_named(&a, "End");
+    assert_eq!(a.w.net.anchor_of(n), Some((e, 103.0)));
+    assert_eq!(a.w.net.platform_cover(n).len(), 3);
+}
+
+#[test]
+fn t6492_lengthen_over_new_legs_and_run_both_ways() {
+    let (mut a, west, east) = doubles(2000.0, 4000.0);
+    let home = edge_under(&a, 1940.0, 0.0);
+    assert_eq!(a.add_station(2, home, 1940.0, 0.0, 100, "P".into()), 0, "{}", a.issues());
+    let p = station_named(&a, "P");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    legs(&mut a, west, east, 3000.0, 75.0, [0, 0]);
+    assert_eq!(a.set_station_props(p, 200, "P".into()), 0, "{}", a.issues());
+    assert_eq!(a.w.net.platform_cover(p).len(), 3);
+    assert_eq!(a.w.net.built_past(p, 1), Some(60.0));
+    assert_ne!(a.add_passing_tracks(&[p]), 0);
+    assert!(a.issues.iter().any(|i| matches!(i, crate::track::net::Issue::PassingHere { node } if *node == p)), "{}", a.issues());
+    for (x, name) in [(500.0, "A"), (5500.0, "B")] {
+        let e = edge_under(&a, x, 0.0);
+        assert_eq!(a.add_station(2, e, x, 0.0, 200, name.into()), 0, "{}", a.issues());
+    }
+    let l = a.new_line_id();
+    let stops = [station_named(&a, "A"), p, station_named(&a, "B")];
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    let net = &a.w.net;
+    assert_eq!(net.built_past(p, 1), None);
+    let back = net.back_path(l).unwrap();
+    for (i, path) in [net.line_path(l), &back].into_iter().enumerate() {
+        let arrival = path.iter().copied().find(|&step| net.path_nodes(step).1 == p).unwrap();
+        let stop = net.line_runs(l)[i].iter().find(|s| s.node == p).unwrap();
+        assert_eq!(net.arrive_stand(Some(arrival), p), Some((stop.side, stop.place)));
+    }
+}
+
+#[test]
+fn t6492_rejoined_tracks_share_one_addition_window() {
+    let (mut a, west, east) = doubles(2000.0, 2140.0);
+    legs(&mut a, west, east, 2070.0, 4.0, [0, 0]);
+    let home = edge_under(&a, 1980.0, 0.0);
+    let far = edge_under(&a, 2200.0, 0.0);
+    assert_eq!(a.add_station(2, home, 1980.0, 0.0, 400, "P".into()), 0, "{}", a.issues());
+    let p = station_named(&a, "P");
+    let net = &a.w.net;
+    let branches = net.platforms_on(far, 0.0);
+    assert_eq!(branches.len(), 2);
+    assert_ne!(branches[0].own, branches[1].own);
+    assert_ne!(branches[0].keys, branches[1].keys);
+    let windows = net.platform_windows(p).unwrap();
+    let spans: Vec<_> = windows.iter().filter(|w| w.0 == far).collect();
+    assert_eq!(spans.len(), 1);
+    assert_eq!(spans[0].2.len(), 1);
+}
+
+#[test]
+fn t6492_room_names_the_branch_short_by_more() {
+    use crate::track::net::Issue;
+    let mut a = api_rich();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0);
+    let west = a.route_end();
+    let home = edge_under(&a, 1940.0, 0.0);
+    for (x, y) in [(2030.0, 2.0), (2080.0, -2.0)] {
+        a.set_route_join(&[2000.0, y, f64::NAN, f64::NAN]);
+        assert_eq!(a.add_route(&ends(at_node(&a, west), free(x, y)), &[], 1, false), 0, "{}", a.issues());
+    }
+    let terminal = a.route_end();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    crate::track::tests::station(&mut a.w, terminal, 60);
+    let net = &a.w.net;
+    let keys: Vec<_> = net.edge_recs[home as usize].recs().iter().map(|t| t.key).collect();
+    let sides = net.platform_walk_from(home, 1940.0, &keys, 101.0).unwrap();
+    assert_eq!(sides[1].stops.len(), 2);
+    let issue = net.room_issue(u32::MAX, home, 1940.0, &keys, &sides, 101.0);
+    assert!(matches!(issue, Some(Issue::PlatformRoom { meets: crate::track::net::Meets::Station, at, .. }) if at == terminal), "{issue:?}");
+}
+
+#[test]
+fn t6492_node_station_names_the_far_joint_or_switch() {
+    use crate::track::{net::{Issue, Meets}, tests::station_data, world::Op};
+    let refused = |a: &mut TrackApi, node| a.w.trial(Op::Station { node, data: Some(station_data(node, 200)) }).err().unwrap();
+    let (mut a, west, east) = doubles(150.0, 2150.0);
+    legs(&mut a, west, east, 1150.0, 75.0, [0, 0]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let start = node_near(&a, 0.0, 0.0);
+    assert!(refused(&mut a, west).iter().any(|i| matches!(i, Issue::StationJunction { .. })));
+    let issues = refused(&mut a, start);
+    assert!(issues.iter().any(|i| matches!(i, Issue::PlatformRoom { meets: Meets::Joint, at, .. } if *at == west)), "{issues:?}");
+    let mut fan = api_rich();
+    assert_eq!(fan.add_route(&ends(free(0.0, 0.0), free(150.0, 0.0)), &[], 1, false), 0);
+    let joint = fan.route_end();
+    assert_eq!(fan.add_route(&ends(at_node(&fan, joint), free(2150.0, 0.0)), &[], 2, false), 0);
+    assert_eq!(fan.construct_all(), 0, "{}", fan.issues());
+    let start = node_near(&fan, 0.0, 0.0);
+    let issues = refused(&mut fan, start);
+    assert!(issues.iter().any(|i| matches!(i, Issue::PlatformRoom { meets: Meets::Junction, at, .. } if *at == joint)), "{issues:?}");
+}
 
 /// What `preview_station` says at (x, y) on the track along y = 0: its issue kinds, and whether
 /// `add_station` agrees (undone again).

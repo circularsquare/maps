@@ -141,7 +141,7 @@ fn overlap(net: &Network, before: &[Rail]) -> Option<String> {
             for p in &platforms {
                 for (_, q) in net.node_platforms(p.node) {
                     let Some(PlatformAt::On { key: own, face, .. }) = q.at() else { continue };
-                    let Some(k) = p.key_on(own) else { continue };
+                    let Some(k) = crate::track::net::Network::key_on(&p.own, &p.keys, own) else { continue };
                     if k != *key && k != *other { continue; }
                     let toward_left = left ^ (k == *key) ^ p.flip;
                     if (face | face_plan(face)) & if toward_left { FACE_LEFT } else { FACE_RIGHT } != 0 {

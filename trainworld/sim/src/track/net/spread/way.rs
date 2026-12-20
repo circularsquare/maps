@@ -332,43 +332,47 @@ impl Network {
         let half = self.platform_len(n) as f64 / 2.0;
         let Some(sides) = self.platform_walk_from(e, mid, &keys, half) else { return laid };
         for (side, walk) in sides.into_iter().enumerate() {
-            let (mut piece, mut end) = (e, side);
-            let mut carry = std::collections::HashMap::new();
-            for hop in walk.hops.iter().map(Some).chain([None]) {
-                if hop.is_none() && carry.is_empty() {
-                    break;
-                }
-                let node = self.end_node(piece, end as u32);
-                let group: Vec<_> = self.joined_at(node).into_iter().filter_map(|(a, b)| {
-                    let (near, far) = if a.0 == piece { (a, b) } else { (b, a) };
-                    if (near.0, near.1) != (piece, end) || !hop.map_or_else(
-                        || carry.contains_key(&near.2), |h| (far.0, far.1) == (h.piece, h.end as usize)
-                    ) {
-                        return None;
+            // Until tracks part, every key has the same chain and shifts the same group of rails.
+            let chains = if walk.split.is_some() { keys.len() } else { 1 };
+            for key in keys.iter().take(chains) {
+                let (mut piece, mut end) = (e, side);
+                let mut carry = std::collections::HashMap::new();
+                for hop in walk.hops.iter().filter(|h| h.own.contains(key)).map(Some).chain([None]) {
+                    if hop.is_none() && carry.is_empty() {
+                        break;
                     }
-                    let gap = self.laid_gap(node, near, far) + carry.get(&near.2).copied().unwrap_or(0.0);
-                    Some((far, gap))
-                }).collect();
-                carry.clear();
-                // A copied shift can narrow the gap between rails even where one rail already meets.
-                if group.iter().any(|(_, gap)| gap.abs() > crate::track::ends::MEET_M) {
-                    for (far, gap) in group {
-                        let key = self.edge_recs[far.0 as usize].recs()[far.2].key;
-                        let by = if far.1 == 0 { -gap } else { gap };
-                        laid.moves.push((far.0 << 1 | far.1 as u32, key, by));
-                        let len = self.edge_len[far.0 as usize];
-                        if hop.is_some_and(|h| h.covered + len <= half) {
-                            // A flat piece carries its new entry offset, even if its old ends differed.
-                            let diff = self.track_laid_at(far.0, key, 0.0) - self.track_laid_at(far.0, key, len);
-                            let carried = gap - diff;
-                            if carried.abs() > crate::track::ends::MEET_M {
-                                carry.insert(far.2, carried);
+                    let node = self.end_node(piece, end as u32);
+                    let group: Vec<_> = self.joined_at(node).into_iter().filter_map(|(a, b)| {
+                        let (near, far) = if a.0 == piece { (a, b) } else { (b, a) };
+                        if (near.0, near.1) != (piece, end) || !hop.map_or_else(
+                            || carry.contains_key(&near.2), |h| (far.0, far.1) == (h.piece, h.end as usize)
+                        ) {
+                            return None;
+                        }
+                        let gap = self.laid_gap(node, near, far) + carry.get(&near.2).copied().unwrap_or(0.0);
+                        Some((far, gap))
+                    }).collect();
+                    carry.clear();
+                    // A copied shift can narrow the gap between rails even where one rail already meets.
+                    if group.iter().any(|(_, gap)| gap.abs() > crate::track::ends::MEET_M) {
+                        for (far, gap) in group {
+                            let key = self.edge_recs[far.0 as usize].recs()[far.2].key;
+                            let by = if far.1 == 0 { -gap } else { gap };
+                            laid.moves.push((far.0 << 1 | far.1 as u32, key, by));
+                            let len = self.edge_len[far.0 as usize];
+                            if hop.is_some_and(|h| h.covered + len <= half) {
+                                // A flat piece carries its new entry offset, even if its old ends differed.
+                                let diff = self.track_laid_at(far.0, key, 0.0) - self.track_laid_at(far.0, key, len);
+                                let carried = gap - diff;
+                                if carried.abs() > crate::track::ends::MEET_M {
+                                    carry.insert(far.2, carried);
+                                }
                             }
                         }
                     }
+                    let Some(hop) = hop else { break };
+                    (piece, end) = (hop.piece, 1 - hop.end as usize);
                 }
-                let Some(hop) = hop else { break };
-                (piece, end) = (hop.piece, 1 - hop.end as usize);
             }
         }
         laid

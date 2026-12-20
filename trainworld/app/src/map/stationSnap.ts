@@ -235,6 +235,8 @@ function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay
     node = o.a === node ? o.b : o.a;
     cur = o;
   }
+  // Only the worker knows which tracks to follow beyond a split.
+  if (next === -4) return { node, gap: Infinity, reach: 0, issue: "", via };
   const n = lay.nodes.get(node);
   return { node, gap, reach: n && n.platform > 0 ? reachOf(n) : 0, issue: roomIssue(n, node, next), via };
 }

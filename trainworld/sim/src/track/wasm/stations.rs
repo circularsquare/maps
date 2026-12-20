@@ -970,14 +970,19 @@ impl TrackApi {
         let net = &self.w.net;
         let reach = platform as f64 + 2.0 * END_PAD;
         let [walk_a, walk_b] = net.platform_walk_from(e, s, keys, reach)?;
-        let (away, toward) = if at_b { (&walk_a, &walk_b) } else { (&walk_b, &walk_a) };
-        let delta = end_mid(away.stop.map_or(reach, |st| dist + st.covered), platform) - dist;
+        let (away, toward) = if at_b { (walk_a, walk_b) } else { (walk_b, walk_a) };
+        let stop = away.stops.iter().min_by(|a, b| a.covered.total_cmp(&b.covered));
+        let away_stop = stop.map(|st| (st.piece, st.end, st.covered, st.meets));
+        let delta = end_mid(stop.map_or(reach, |st| dist + st.covered), platform) - dist;
         let (dir_b, walk) = if delta >= 0.0 { (!at_b, away) } else { (at_b, toward) };
         let shift = delta.abs();
         let in_piece = if dir_b { s + shift } else { s - shift };
-        let away_stop = away.stop.map(|st| (st.piece, st.end, st.covered, st.meets));
         if (0.0..=net.edge_len[e as usize]).contains(&in_piece) {
             return Some(EndSlide { home: e, s: in_piece, hop: None, away_stop });
+        }
+        let walk = walk.together(keys.len());
+        if let Some(st) = walk.stop.filter(|st| st.covered < shift) {
+            return Some(EndSlide { home: e, s, hop: None, away_stop: Some((st.piece, st.end, st.covered, st.meets)) });
         }
         let hop = walk.hops.iter().rev().find(|h| h.covered <= shift)?;
         let home_s = from_end(net.edge_len[hop.piece as usize], hop.end == 1, shift - hop.covered);
@@ -1354,7 +1359,7 @@ impl TrackApi {
         } else {
             let keys = net.anchor_keys(node, e);
             let [a, b] = net.platform_walk_from(e, mid, &keys, distance).ok_or(Issue::NoSuchEdge { edge: e })?;
-            let walk = if shift < 0.0 { a } else { b };
+            let walk = (if shift < 0.0 { a } else { b }).together(keys.len());
             for h in &walk.hops {
                 let start = from_end(net.edge_len[h.piece as usize], h.end == 1, 0.0);
                 check(h.piece, start, h.end == 1, h.covered)?;
@@ -1364,7 +1369,7 @@ impl TrackApi {
                 return Err(Issue::PlatformRoom { node, meets: stop.meets, at, room: room(stop.covered) });
             }
             let hop = walk.hops.last().expect("a walk beyond the home piece crossed a joint");
-            let mapped = carry_platforms(&keys, hop.piece, &hop.keys, hop.flip, d.at.all_mut());
+            let mapped = carry_platforms(&hop.own, hop.piece, &hop.keys, hop.flip, d.at.all_mut());
             let s = from_end(net.edge_len[hop.piece as usize], hop.end == 1, distance - hop.covered);
             let (edge, old) = net.cut_at(node).expect("an anchor cuts its home piece");
             let k = anchor_cut(net, hop.piece, s);
@@ -1407,8 +1412,7 @@ impl TrackApi {
         let mut found = vec![];
         let mut walk = |e: u32, mid: f64, keys: &[u8], reach: f64, shift: f64| {
             let Some(sides) = net.platform_walk_from(e, mid, keys, reach + shift.abs()) else { return };
-            for (side, path) in sides.into_iter().enumerate() {
-                let Some(stop) = path.stop else { continue };
+            for (side, stop) in sides.into_iter().enumerate().flat_map(|(i, path)| path.stops.into_iter().map(move |st| (i, st))) {
                 let clear = if side == 0 { reach - shift } else { reach + shift };
                 if stop.covered >= clear || stop.meets != crate::track::net::Meets::Junction {
                     continue;

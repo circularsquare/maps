@@ -600,9 +600,8 @@ impl TrackApi {
                     if piece != pe_b {
                         continue;
                     }
-                    let Some(idx) = po.own.iter().position(|&k| k == key) else { continue };
+                    let Some(key_eb) = crate::track::net::Network::key_on(&po.own, &po.keys, key) else { continue };
                     let Some(own_slot) = recs_own.slot_of(key) else { continue };
-                    let key_eb = po.keys[idx];
                     let Some(slot) = recs_b.slot_of(key_eb) else { continue };
                     let raw = face_planned(face) & FACE_SIDES;
                     let f = if po.flip { crate::track::net::spread_face_swap(raw) } else { raw };

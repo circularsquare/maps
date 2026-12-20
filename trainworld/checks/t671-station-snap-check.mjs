@@ -90,6 +90,10 @@ assert.deepEqual(r, { spot: null, issues: [] }, 'stops when the pointer has move
   assert.deepEqual(L(on(40, 0), 200), [], 'a click past dead end 41 clamped to the start of edge 40');
   assert.deepEqual(L(on(43, 0.1), 200), [], 'the plain joint 30 m away is crossed (sim platNext)');
   assert.deepEqual(L(on(43, 0.95), 200), ['PlatformRoom:Junction:44'], '15 m from the junction');
+  edges[1].platNext = [-4, -2];
+  assert.deepEqual(L(on(43, 0.1), 200), [], 'the worker follows each branch beyond the split');
+  const split = layoutOf([edges[0], E(43, 42, 44, 50, true, [40, -4])], nodes);
+  assert.deepEqual(layoutIssues(node(42), 200, split), [], 'the node preview also defers to the worker');
   for (const [code, name] of [[-1, 'End'], [-2, 'Junction'], [-3, 'Family']]) {
     edges[1].platNext = [code, -2];
     assert.deepEqual(L(on(43, 0.1), 200), ['PlatformRoom:' + name + ':42']);
