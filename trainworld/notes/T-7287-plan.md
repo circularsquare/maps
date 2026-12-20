@@ -1,5 +1,7 @@
 # T-7287 plan: delete unpinned node-station paths from before T-3961
 
+**Call made mid-build, 12-20 15:57 (orchestrator, to t7287):** Review findings: artifacts/trainworld/claude-reviews/t7287.md (Opus FAIL, two PLAN CHANGE). A design round settled both: read '## Design round 12-20 (orch 14 helper)' at the top of notes/T-7287-plan.md on master; it wins over the older plan text. Do its step one (the probe) first and stop and report if it finds, on a held save, a junction station with no lone piece or a lone piece with fewer tracks than the node's most-tracked piece. Otherwise restore what it says, change home_pick as it says, make the named tests pass unchanged, add its replacement test, then run held-saves.mjs --landing --new trainworld/app/src/wasm/track (after agent_cargo.py wasm), the full Rust suite and the gates, and report. Pin nothing; ask before any expected result, a loosened check or a rule changes.
+
 Written 12-20 against master 3bf06d38f. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing here was run.
 
 ## Design round 12-20 (orch 14 helper)
