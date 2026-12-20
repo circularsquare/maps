@@ -1,0 +1,155 @@
+# T-7205 plan: track reach tool (eyedropper in the track bar)
+
+Her words: notes/T-7205.md. Written against master cbfb97162. Paths are under `trainworld/` (sim paths under
+`sim/src/track/`). Nothing here was run.
+
+## Simplest model and invariant
+- **One shortest-distance search from the picked point over the sim's own track graph**, the graph trains route on:
+  directed track parts (`DEntry`, one track's part between cuts, one way). A train goes on through a node only by
+  `moves_from` (compile.rs:1049), which already holds one-way track (each end's `arrive`/`leave`, compile.rs:721) and
+  the stored joins (R9); it reverses only where `turn_point` holds (validate.rs:712) and onto what `turns_from` gives
+  (compile.rs:1182). Cost is metres (`entry_len`, derived.rs:490). Nothing is stored: no derived state to repair.
+- **Invariant:** a track part is coloured at distance d iff a train could run from the point to it in d metres by
+  those same moves and turns; every other part is grey. The tool can't disagree with routing, since it asks the
+  same tables.
+- **What "travel" means** (track-rules R9, R27, R12):
+  - **From the point** both ways on two-way track, its way only on one-way. **A crossover or branch** is ordinary
+    track, crossed where the node's moves allow, in its own way.
+  - **Reverses at any platform** on the track it arrives on, as if it stopped there (any station could be a stop);
+    at a station inside a piece also onto the piece's other tracks running back (`cut_from`, compile.rs:1219).
+    **And at a track end** (`turn_end`). A reversal adds no metres.
+  - **Not** partway past a branch (shunts, R27's last case) nor by stub turns: both run a short way against one-way
+    track (R73, shunt.rs, cycle.rs:788-812), which she asked the tool to obey. Track lines reach only that way shows
+    grey; DECISIONS.md says so.
+  - Blueprint counts (lines route over it). Tram or rail: the start piece's kind, through `edge_barred` (shunt.rs:47).
+
+## Two landings
+- **L1 "Track reach search in the sim"** (Astra): the search, its WASM export, tests. About 40-50 min.
+- **L2 "Track reach tool in the track bar"** (Astra), {after: L1}: button, mode, pick, paint. About 85-90 min.
+
+## L1: the search (sim)
+- New `wasm/reach.rs`: `Network::reach_from(start: PathEntry part, tram) -> Vec<[f64; 4]>` and
+  `TrackApi::track_reach(edge, slot, at) -> Vec<f32>`.
+  - Resolve (edge, slot, at) as `put_line_via` does (wasm/vias.rs:51, :67): slot to key, `at` share to metres s,
+    then the part holding s. Empty answer for a piece or slot not there.
+  - **Two seeds, so hover along a part needs no new search:** seed B is a train leaving the start part's end s1
+    running a to b, cost 0; seed A leaving its end s0 running b to a, cost 0. Each only where the track's way allows.
+    One Dijkstra per seed (binary heap over `DEntry` slots, `d_slots`, derived.rs:387).
+  - Answer: header `[s0, s1]`, then one row per reached part, stride 8:
+    `piece, slot, w0, w1, ab_B, ba_B, ab_A, ba_A` (w0, w1 the part's window in m; `ab_x` metres from seed x to where
+    a train running a to b enters the part at w0, `ba_x` entering at w1 running b to a; NaN unreached).
+  - A loop back onto the start part is an ordinary row (so the track behind the point on a ring is not grey).
+- `wasm.rs` mod line; code-map.md line for `wasm/reach.rs`.
+- **Tests** (new `wasm/reach_tests.rs`, scenes from docs/test-scenes.md):
+  - `double_line()`: from the eastbound track at 1000 m, eastbound east of it is reached at about (x - 1000) m;
+    the westbound only after a turn at East (more than 2 x 1700 m); eastbound west of 1000 m only after a second
+    turn at West; seed A is empty (one-way).
+  - `straight(1, 2000, ..)` plus a single drawn on from open ground 10 m past its end, not joined: the second piece
+    has no row.
+  - `single_loop()`: two-way single reached both ways; the passing loop's tracks reached; nothing grey.
+  - Ignored test `t7205_reach_time_real_saves` printing native search time and rows on `T-007-real-nyc.save` and
+    `artifacts/trainworld/perfbench/saves/asianita-day568.save`. Over 150 ms native on Asia: report, don't tune.
+
+## L2: the tool (app)
+- **State, one owner:** new `map/trackReach.ts`: `reachOn` signal (not remembered), the pin, the last answer
+  (keyed by world snapshot, piece, slot, part), the ask.
+- **The button:** `ui/ToolBar.tsx#TrackBar`, first row after keep placing: `Icon.eyedropper` (new, `ui/widgets.tsx`),
+  `on` while `reachOn`. Shown with every type, Busway too. Phone bar the same button.
+- **Mode, a part of the track tool** (no new `Tool` value, so no new click mode colour and none of `Tool`'s readers move):
+  - `map/tools.ts#move`, `#clickNow`, `#tapNow`: with `reachOn` and tool "track", hand the pointer to
+    `trackReach.ts` and do nothing else (no ghost, snap or preview). Entering resets a started run (`reset`).
+  - `#key`: Esc leaves the mode and stays on Placing track. Leaving the track tool turns it off.
+  - The pick is `Tools.viaTrack(px, py)` (the waypoint pick, `{edge, slot, at}`, main.ts:492).
+- **Asking:** a clock query `trackReach` (`workers/protocolEdits.ts` union, `workers/clockQueries.ts#QUERY_HANDLERS`)
+  calls `track_reach`. One ask in flight; a newer pick replaces the waiting one. Hovering within the cached start part
+  asks nothing. After an edit (new world snapshot) the same (edge, slot, at) is asked again; the old colours stay up
+  until it lands.
+- **Paint mode 5 "reach"**, the Profit view's path (a per-edge texture read in the stroke shader, renderer.ts:472):
+  - `map/renderer.ts#setReach(rows)` packs, per edge id, its slots' parts (window scaled to drawn local units as
+    `setProfit` does, and the four distances) into an r32f texture on its own unit.
+  - Uniforms per hover: start (edge, slot, part), `offB = s1 - s`, `offA = s - s0`. So hover along a part is uniforms
+    and a redraw only.
+  - Shader (`rendererShaders.ts`): per vertex, for its rail, `ab = min(ab_B + offB, ab_A + offA)` (same for ba),
+    `d = min(ab + t*len, ba + (1-t)*len)` at its place t along the part; on the start part, from the point outward
+    (|x - s| where its way allows) and the loop values. `d` goes to the fragment as a varying, coloured there with
+    `rampBlend` over `REACH_STOPS` on log10(d); no finite d is plain track grey (`u_track`, as Speed and Profit).
+  - **Which rail a stroke draws:** a rail field in `a_flags` (0 the whole piece, k + 1 rail slot k), set in
+    `map/networkEdges.ts` `flagsOf(t)` from `order` (:622-629), with one TS packer and its GLSL reader beside
+    `lookFlags` / `PAIR_LOOK_GLSL` (networkTypes.ts:53-59). Free bits: 4, 8, 2048, 22, 23 (networkTypes.ts:26-53,
+    strokeSlots.ts:8; check first). A double drawn as one stroke splits lengthwise as Direction does (rails 0, 1);
+    3+ drawn as one takes the nearest of its rails. No extra bytes per stroke.
+  - `main.ts:350`: `paint` is "reach" while `reachOn` and an answer is in; the Track display choice is untouched and
+    comes back on leaving. No line strokes in a paint mode already (rendererDraw.ts:169).
+- **Colour stops** (`REACH_STOPS`, both themes): 0 m #fbe4ec (white-pink), 300 m #f2d03b (yellow), 1 km #f08c2a
+  (orange), 3 km #d9352b (red), 10 km #8c1d2a (dark red), 30 km #7d3fa6 (purple), 100 km #2f6dc8 (blue), 300 km and
+  over #3a9e57 (green). Each step about 3.2x, so 50 m and 250 m differ as clearly as 50 km and 250 km.
+
+## Readers of what L2 touches (sim: nothing moves; L1 only adds a read-only export)
+- **Paint mode** (`0|1|2|3|4` grows a 5): rendererDraw.ts:101, :102 (stroke cache key: add the reach texture version
+  and uniforms), :117 (buses plain grey, as Direction), :154-166, :169, :176, :232, :307, :444 (boxes pass binds
+  textures), :473; rendererShaders.ts:115-140; busLayer.ts:494; oneWayMarks.ts:436-492 (chevrons as in Line view).
+- **`a_flags`:** strokeLod.ts:147, :184 compare whole flags (rails are separate strokes already, nothing merges less);
+  networkEdges.ts:595 masks `LOOK_MASK` only (rail 0 adds no bits, so f0 is unchanged).
+
+## What the player will see
+1. The track tool's bar has a new eyedropper button after keep placing. Hover: **"Show how far trains can go from a point"**.
+2. Click it: the button lights. The tool notes read **"Checking how far trains can go"** with the cross ("Stop (Esc)",
+   reused), and under it **"Click track to keep this point"** (touch: **"Tap track to keep this point"**).
+   Line strokes go, as in the other track colour views; trains stay.
+3. Hover track: every track is coloured by how far a train could go from the point nearest the pointer, white-pink
+   there through yellow, orange, red, dark red, purple, blue to green; track no train can reach from there is grey.
+   A gap shows as grey, or as a colour jump where trains must go a long way around.
+4. Click track: the point stays there while she pans and hovers. The hint becomes **"Click off the track to follow
+   the pointer again"** (touch: **"Tap off the track to follow the pointer again"**). Another click on track moves it.
+5. Esc, the cross or the button again: back to Placing track, Track display as before. Any other tool leaves it too.
+   No legend, hover readout or mark at the point (below).
+
+New strings: the four bold lines and two touch twins ("toolNotes.simple" gains the descriptor). L2 changelog: one raw
+item, area build ("an eyedropper in the track bar colours track by how far trains can go from a point").
+
+## Not asked for (out of the build until she says yes)
+- **A hover readout** when pinned ("4.2 km", "No train can get here"); ui-panels.md "Every drawn quantity has a
+  tooltip" argues for it, and I'd add it.
+- **A legend** of the stops (the other track views have none, T-1499); **a mark at the pinned point**; **shunts and
+  stub turns** as reversals (a switch, since they break "obey one-way"); a keyboard key.
+
+## Edit time, hover cost, derived state
+- **Edit time ok:** nothing runs on an edit with the mode off; with it on, one search after each edit lands.
+- **Hover:** her Asia save (8,746 pieces, 9,215 nodes, 2,698 stations) is about 20k parts, 40k directed states, two
+  searches: guess 30-100 ms in WASM, a few ms on NYC. Along one part: uniforms only. Onto another track: one ask in
+  flight, latest wins, old colours stay. Pinned: no asks. Per answer a JS texture build and ~0.6 MB upload, as Profit.
+- **Derived state:** none in the sim; the app's cached answer is keyed by world snapshot.
+
+## Done commands, tests, screenshot (no standing check: no bug to guard)
+- **L1:** `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`, the ignored timing test (`-- --ignored
+  --nocapture`), `node trainworld/checks/gates.mjs --change feature`. Budget "Trip figures, sim", no `--full`, no figure diff.
+- **L2:** `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, `node trainworld/checks/boot-smoke.mjs --city nyc`,
+  `gates.mjs --change feature`. Budget "App logic": one game run, the screenshot.
+- **Screenshot (L2):** `play.mjs` on `C:\Users\anita\Downloads\trainsworld-trainsworld-warsaw-day-356-day-378.save`,
+  search Legionowo, track tool, eyedropper, pin on Line 3's track a few km before Legionowo heading in. Expected: the
+  western platforms coloured, the eastern ones grey or far along the ramp. To `../artifacts/trainworld/T-7205/legionowo.png`;
+  the save goes in docs/test-scenes.md "Her saves".
+
+## Production files
+- **L1:** sim/src/track/wasm/reach.rs (new: `Network::reach_from`, `TrackApi::track_reach`),
+  sim/src/track/wasm/reach_tests.rs (new), sim/src/track/wasm.rs (mod lines), docs/code-map.md.
+  Read only: compile.rs#moves_from, #turns_from, #cut_from; net/validate.rs#turn_point; wasm/vias.rs#put_line_via.
+- **L2:** app/src/map/trackReach.ts (new), app/src/map/tools.ts#move, #clickNow, #tapNow, #key,
+  app/src/ui/ToolBar.tsx#TrackBar, app/src/ui/widgets.tsx#Icon, app/src/ui/ToolNotes.tsx (hint, descriptor),
+  app/src/main.ts (paint), app/src/map/renderer.ts#setReach, app/src/map/rendererDraw.ts#frameCtx, #strokeUniforms,
+  app/src/map/rendererShaders.ts (TrackPaint, STROKE_VS, STROKE_FS, `REACH_STOPS`), app/src/map/networkTypes.ts
+  (rail field), app/src/map/networkEdges.ts (`flagsOf`), app/src/map/busLayer.ts, app/src/map/oneWayMarks.ts,
+  app/src/workers/protocolEdits.ts, app/src/workers/clockQueries.ts#QUERY_HANDLERS, app/src/i18n/messages/en.json,
+  app/src/i18n/context.json, docs/ui-building.md "The track and station bars", DECISIONS.md, docs/code-map.md.
+- Overlap: the launch's `overlap.mjs` check; rendererShaders.ts and networkEdges.ts are busy files.
+
+## Goals check (GOALS.md)
+- Serves T3 ("Trains run only on the track you can see, and turn back only where that track lets them"): it shows
+  where they can (`--serves T3`). None less true: no edit cost with the mode off (P1); strokes gain no bytes and the
+  texture lives only in the mode (P2). A big design (a new control): an ack for her.
+
+## Estimate and builder
+- L1 about 140 lines (search 70, export 20, tests 50): 40-50 min. L2 about 300 lines: 85-90 min (T-5852's 190-line
+  landing was planned at 80-90). Astra for both.
+
+VERDICT: simplest
