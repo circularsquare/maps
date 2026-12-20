@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 12:22 (orchestrator, answering t6532's question 1):** Yes to both. Run the NYC probe only; the four standing checks run at landing (CLAUDE.md budget table: no standing checks in your tree). Edit only the fare paragraph of docs/track-and-service.md, and add your changelog item with changelog.py in your own tree. Question: "T-6532 approved plan names four standing browser checks in addition to one NYC probe, while launch budget says 1 game run and no measuring beyond it. I would run the NYC probe only and leave those four to landing unless you want all four here. Also plan touches docs/track-and-service.md and changelog/next.json shared with t6566, I would edit only the fare paragraph and add via changelog.py in my own tree. OK?"
 
+**Call made mid-build, 12-20 12:36 (orchestrator, answering t6532's question 2):** Yes: reload with --timeout 170, then a second play.mjs do 'wait.final()' call if it needs longer. No need to ask about the tool's own suggested form. Question: "play.mjs reload trainworld/T-007-real-nyc.save --timeout 240 returned --timeout 240 is over 170 s, wait again in a second call. For the required NYC probe I would use its suggested shorter timeout 170 for reload and a second play.mjs do wait.final call as needed. OK?"
+
 **Revised 12-20 after Neon's check (notes/T-6532-check.md, PASS WITH FIXES): all gaps folded in (items 3, 5, 6, 9, 12,
 Files, Tests, Done command).**
 
