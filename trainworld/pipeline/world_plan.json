@@ -14568,13 +14568,13 @@
    "order": 145,
    "id": "yog",
    "name": "Yogyakarta",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
    ],
    "iso2": "ID",
-   "people": 7021395,
+   "people": 6826330,
    "origin": [
     110.3895,
     -7.7855
@@ -14591,7 +14591,6 @@
      "22746128B51975137382727",
      "22746128B38192287274107",
      "22746128B24447956326165",
-     "22746128B99456803569608",
      "22746128B33460906687482",
      "22746128B41417259813102",
      "22746128B15956982783625",
@@ -14612,27 +14611,42 @@
     ],
     "fua": [
      5918
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5059",
+     "why": "T-5059's two Indonesian pieces, folded into Indonesia's no-cut rebuild (T-7235): Nunukan (198k) in Tarakan (ktt) sits 7.0 km apart across the dead low-density unit Tana Tidung (17.5k, 5.7/km2), so free Tana Tidung joins ktt and bridges Bulungan and Nunukan; Kota Salatiga (211k) is an enclave inside Kabupaten Semarang, 1.8 km from the rest of Yogyakarta's zone (yog), so it moves to Semarang (sem)"
+    },
+    "rebuilt_for": "T-7235"
    },
    "run": {
-    "run_batch": "20261102-155959",
+    "run_batch": "20261220-171556",
+    "built": "2026-12-20T17:58:55",
+    "shipped": "2026-11-02T22:46:15",
+    "claim": "20261220-171556",
     "steps": {
-     "build": 67.7,
-     "stations": 1.1,
-     "places": 2.8,
-     "routes": 453.6,
-     "merge": 0.8,
-     "nocar": 1.3,
-     "everyday": 0.9
+     "build": 96.8,
+     "stations": 15.8,
+     "places": 5.1,
+     "routes": 318.9,
+     "merge": 1.0,
+     "everyday": 1.2
     },
-    "built": "2026-11-02T16:40:10",
+    "built_sha": {
+     "json_sha256": "3dc1a2593d5601d7cfa4f832c9cbb94d10167a19534def6c511d45fb9e3049e1",
+     "bin_sha256": "019ab9c1244299eeb1dd4b51647713c58a784f1a2467acc27f55bcca273e8a64"
+    },
+    "built_on": "d8f31672dd91742e",
+    "gated": "2026-12-20T18:00:40",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6000.0009765625"
+      "top_school_cell_pupils 6000.0009765625",
+      "fleet_range 2"
      ]
     },
-    "gated": "2026-11-02T21:29:33",
-    "shipped": "2026-11-02T22:46:15"
+    "gate_sha": {
+     "json_sha256": "3dc1a2593d5601d7cfa4f832c9cbb94d10167a19534def6c511d45fb9e3049e1",
+     "bin_sha256": "019ab9c1244299eeb1dd4b51647713c58a784f1a2467acc27f55bcca273e8a64"
+    }
    },
    "solve_region": "java"
   },
@@ -17812,13 +17826,13 @@
    "order": 181,
    "id": "sem",
    "name": "Semarang",
-   "status": "shipped",
+   "status": "planned",
    "region": "world",
    "countries": [
     "IDN"
    ],
    "iso2": "ID",
-   "people": 4916167,
+   "people": 5111232,
    "origin": [
     110.4085,
     -6.9985
@@ -17836,7 +17850,8 @@
      "22746128B69994664325988",
      "22746128B21241240008354",
      "22746128B5783483209745",
-     "22746128B46914217687538"
+     "22746128B46914217687538",
+     "22746128B99456803569608"
     ]
    },
    "bbox": [
@@ -17851,7 +17866,11 @@
     ],
     "fua": [
      5906
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-5059",
+     "why": "T-5059's two Indonesian pieces, folded into Indonesia's no-cut rebuild (T-7235): Nunukan (198k) in Tarakan (ktt) sits 7.0 km apart across the dead low-density unit Tana Tidung (17.5k, 5.7/km2), so free Tana Tidung joins ktt and bridges Bulungan and Nunukan; Kota Salatiga (211k) is an enclave inside Kabupaten Semarang, 1.8 km from the rest of Yogyakarta's zone (yog), so it moves to Semarang (sem)"
+    }
    },
    "run": {
     "run_batch": "20261102-155959",
@@ -139416,13 +139435,13 @@
    "id": "ktt",
    "name": "Kota Tarakan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
    ],
    "iso2": "ID",
-   "people": 975820,
+   "people": 1003186,
    "origin": [
     117.5934,
     3.2964
@@ -139439,7 +139458,8 @@
      "22746128B97983454808676",
      "22746128B34069275840087",
      "22746128B24707766174966",
-     "22746128B10941975158621"
+     "22746128B10941975158621",
+     "22746128B22343651246279"
     ]
    },
    "bbox": [
@@ -139454,32 +139474,46 @@
      "Kota Tarakan",
      "Berau",
      "Nunukan",
-     "Bulungan"
-    ]
+     "Bulungan",
+     "Tana Tidung"
+    ],
+    "hand_edit": {
+     "task": "T-5059",
+     "why": "T-5059's two Indonesian pieces, folded into Indonesia's no-cut rebuild (T-7235): Nunukan (198k) in Tarakan (ktt) sits 7.0 km apart across the dead low-density unit Tana Tidung (17.5k, 5.7/km2), so free Tana Tidung joins ktt and bridges Bulungan and Nunukan; Kota Salatiga (211k) is an enclave inside Kabupaten Semarang, 1.8 km from the rest of Yogyakarta's zone (yog), so it moves to Semarang (sem)"
+    },
+    "rebuilt_for": "T-7235"
    },
    "run": {
-    "run_batch": "20261102-195242",
+    "run_batch": "20261220-171556",
+    "built": "2026-12-20T18:02:49",
+    "shipped": "2026-11-02T22:46:43",
+    "claim": "20261220-171556",
     "steps": {
-     "build": 31.3,
-     "stations": 0.9,
-     "places": 1.5,
-     "routes": 25.8,
-     "merge": 1.6,
-     "nocar": 1.6,
-     "everyday": 1.1
+     "build": 189.5,
+     "stations": 6.9,
+     "places": 2.7,
+     "routes": 29.3,
+     "merge": 1.7,
+     "everyday": 1.5
     },
-    "built": "2026-11-02T21:12:45",
+    "built_sha": {
+     "json_sha256": "7dea991d802627b065b76f1151c2b56238740e0c49d29c11fc97bd3cdaaf77db",
+     "bin_sha256": "7cd161d0322ad08add58c1fcda5f3d3381f8f6c4bcf71dceaaa6cfddea8c57a2"
+    },
+    "built_on": "a677d61b347ec0ec",
+    "gated": "2026-12-20T18:04:17",
     "gate": {
      "warn": [
-      "area_km2 50264.31435425527",
-      "top_school_cell_pupils 6000.0",
-      "drive_factor_median 2.3616841797309096",
-      "road_snap_median_m 515.8",
+      "area_km2 54207.1864682979",
+      "drive_factor_median 2.553589458062927",
+      "road_snap_median_m 734.0",
       "fleet_range 2"
      ]
     },
-    "gated": "2026-11-02T21:30:18",
-    "shipped": "2026-11-02T22:46:43"
+    "gate_sha": {
+     "json_sha256": "7dea991d802627b065b76f1151c2b56238740e0c49d29c11fc97bd3cdaaf77db",
+     "bin_sha256": "7cd161d0322ad08add58c1fcda5f3d3381f8f6c4bcf71dceaaa6cfddea8c57a2"
+    }
    },
    "solve_region": "borneo"
   },
