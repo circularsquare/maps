@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-19 22:05 (orchestrator, to t7190):** FYI: if your game check after a delete shows the page error '[invariant] line.empty-run ... 0 path entries', that is T-7210's fault (a broken line still read as running while its train work is owed), not yours: note it in your report and carry on.
 
+**Call made mid-build, 12-19 22:24 (orchestrator, to t7190):** review findings: artifacts/trainworld/review/t7190-review.md. Mid-build call on its PLAN CHANGE (finding 1): keep the cycle.rs:104 guard through the one owner, as the review proposes: '... && !d.path.is_empty() && net.gone_entry([&d.path, &[]]).is_none()', so the delete edit's loop search reads the same rule as the next edit; add a test for that loop case (a hand-set Circle loop losing a piece where the only other way reverses partway reroutes as before). Finding 4: add '&& net.line_broken[l]' to gone_ops's clear so it matches the plan's invariant. Findings 2 and 3: leave as they are, one line each in your report. Rebase onto master first (agent-tree.mjs rebase t7190; T-7191 just landed cycle.rs/save tests), then run your full tests (agent_cargo.py test --full) and report. A failing test: fix your code; ask before changing an expected result, loosening a check or changing a rule.
+
 Written 12-19 against master 513fcc311, read only; nothing here was run. Revised after Neon's check
 (notes/T-7190-check.md): its model replaces the first draft's trimming. Paths are under `trainworld/sim/src/track/`
 unless they start with `app/`. The three symptoms come from **two faults**. This plan does one of them; the junction
