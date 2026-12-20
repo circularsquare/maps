@@ -14622,7 +14622,6 @@
     "run_batch": "20261220-171556",
     "built": "2026-12-20T17:58:55",
     "shipped": "2026-11-02T22:46:15",
-    "claim": "20261220-171556",
     "steps": {
      "build": 96.8,
      "stations": 15.8,
@@ -17826,7 +17825,7 @@
    "order": 181,
    "id": "sem",
    "name": "Semarang",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -17870,27 +17869,37 @@
     "hand_edit": {
      "task": "T-5059",
      "why": "T-5059's two Indonesian pieces, folded into Indonesia's no-cut rebuild (T-7235): Nunukan (198k) in Tarakan (ktt) sits 7.0 km apart across the dead low-density unit Tana Tidung (17.5k, 5.7/km2), so free Tana Tidung joins ktt and bridges Bulungan and Nunukan; Kota Salatiga (211k) is an enclave inside Kabupaten Semarang, 1.8 km from the rest of Yogyakarta's zone (yog), so it moves to Semarang (sem)"
-    }
+    },
+    "rebuilt_for": "T-7235"
    },
    "run": {
-    "run_batch": "20261102-155959",
+    "run_batch": "20261220-180436",
+    "built": "2026-12-20T18:14:53",
+    "shipped": "2026-11-02T22:46:15",
+    "claim": "20261220-180436",
     "steps": {
-     "build": 56.1,
-     "stations": 1.0,
-     "places": 2.4,
-     "routes": 210.1,
+     "build": 40.5,
+     "stations": 7.9,
+     "places": 5.0,
+     "routes": 144.3,
      "merge": 0.9,
-     "nocar": 1.6,
      "everyday": 1.2
     },
-    "built": "2026-11-02T16:35:53",
+    "built_sha": {
+     "json_sha256": "340e0e5242ea0040078edaea41d3705c0318daaac1d8617d078dc159f1d42140",
+     "bin_sha256": "ec4fbf65c0d5bc2cc31d4ea3634d6170425a1b939624a30e6d56326f1ea69f0b"
+    },
+    "built_on": "2300e69c2831146f",
+    "gated": "2026-12-20T18:16:34",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6000.0"
+      "top_school_cell_pupils 6000.00048828125"
      ]
     },
-    "gated": "2026-11-02T21:29:33",
-    "shipped": "2026-11-02T22:46:15"
+    "gate_sha": {
+     "json_sha256": "340e0e5242ea0040078edaea41d3705c0318daaac1d8617d078dc159f1d42140",
+     "bin_sha256": "ec4fbf65c0d5bc2cc31d4ea3634d6170425a1b939624a30e6d56326f1ea69f0b"
+    }
    },
    "solve_region": "java"
   },
@@ -136494,7 +136503,7 @@
    "id": "grg",
    "name": "Grobogan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -136530,36 +136539,38 @@
      "Grobogan",
      "Wadung Kedungombo"
     ],
-    "rebuilt_for": "T-2106"
+    "rebuilt_for": "T-7235"
    },
    "run": {
-    "run_batch": "20261215-072246",
-    "built": "2026-12-15T07:29:23",
+    "run_batch": "20261220-180436",
+    "built": "2026-12-20T18:13:26",
     "shipped": "2026-12-15T08:04:39",
+    "claim": "20261220-180436",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 24.8,
+     "build": 20.5,
      "stations": 5.4,
-     "places": 3.7,
-     "routes": 97.6,
-     "merge": 2.0,
-     "everyday": 1.7
+     "places": 2.9,
+     "routes": 79.0,
+     "merge": 1.5,
+     "everyday": 1.6
     },
     "built_sha": {
-     "json_sha256": "e41ef89539464620af74615631750bd3c3cefffe97f56723c94f29b89258d8f3",
-     "bin_sha256": "501559070d53a757de2118340caf398d0b29f9f4608dfdc5aa879247052be1b1"
+     "json_sha256": "5a162dffed3a858ec901a501d2d72c353f96f6b297ffd6809045157754b14e77",
+     "bin_sha256": "6d5621ef555085e3bdece20a0a5ca57af3af2012bcaf28af0a6842d6e25f9864"
     },
-    "built_on": "f39872b5016ffd88",
-    "gated": "2026-12-15T07:33:31",
+    "built_on": "e6226895b7da1aaa",
+    "gated": "2026-12-20T18:16:34",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6183.0859375",
+      "top_school_cell_pupils 6183.091796875",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "5b2b0833045d238de88b826b3f93bb5cbb367b644c7dd1b90ed671db31f34ab5",
-     "bin_sha256": "6861c00807d87442b1e7e016fe017fc6b65b5a971487bc8021c57b5da5e49cd5"
+     "json_sha256": "5a162dffed3a858ec901a501d2d72c353f96f6b297ffd6809045157754b14e77",
+     "bin_sha256": "6d5621ef555085e3bdece20a0a5ca57af3af2012bcaf28af0a6842d6e25f9864"
     }
    },
    "solve_region": "java"
@@ -139487,7 +139498,6 @@
     "run_batch": "20261220-171556",
     "built": "2026-12-20T18:02:49",
     "shipped": "2026-11-02T22:46:43",
-    "claim": "20261220-171556",
     "steps": {
      "build": 189.5,
      "stations": 6.9,
@@ -144463,7 +144473,7 @@
    "id": "kuu",
    "name": "Kutai Timur",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IDN"
@@ -144499,36 +144509,38 @@
      "Kutai Timur",
      "Kota Bontang"
     ],
-    "rebuilt_for": "T-2106"
+    "rebuilt_for": "T-7235"
    },
    "run": {
-    "run_batch": "20261215-081050",
-    "built": "2026-12-15T08:22:58",
+    "run_batch": "20261220-180436",
+    "built": "2026-12-20T18:16:04",
     "shipped": "2026-12-15T09:31:32",
+    "claim": "20261220-180436",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 50.7,
-     "stations": 10.4,
-     "places": 2.5,
-     "routes": 22.8,
-     "merge": 1.3,
-     "everyday": 1.2
+     "build": 30.0,
+     "stations": 9.3,
+     "places": 1.9,
+     "routes": 24.6,
+     "merge": 1.4,
+     "everyday": 1.3
     },
     "built_sha": {
-     "json_sha256": "231692a8a56b7d6951227b40031ac1c3bd40fb43836e94fcb1a4b6a4f41cebe5",
-     "bin_sha256": "b32d7e68e2bc80a7cf71bd5ad90d4272749ace195a3bf163bd8115c1543a5986"
+     "json_sha256": "4c8a9b5b116485370f48c61fb94d6b5a9df6340a656f83b1cacaf47f0804dcbc",
+     "bin_sha256": "cae1f08c326f1f36a8017fd4038bce266c2cd129e1b05687dbb4a07769fb1a8a"
     },
-    "built_on": "e3f86a525da4c65d",
-    "gated": "2026-12-15T08:26:09",
+    "built_on": "e8c924187da4efc7",
+    "gated": "2026-12-20T18:18:34",
     "gate": {
      "warn": [
       "drive_factor_median 2.1503379159523",
-      "road_snap_median_m 536.4",
+      "road_snap_median_m 542.0",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "3496453965c3d4f0b2c72adcf426382f25fd6a9593e2acf7838ddcf57084fd59",
-     "bin_sha256": "81d233417fdee46996cd7851f1ebc711119cef97dd9228513ac8462950086662"
+     "json_sha256": "4c8a9b5b116485370f48c61fb94d6b5a9df6340a656f83b1cacaf47f0804dcbc",
+     "bin_sha256": "cae1f08c326f1f36a8017fd4038bce266c2cd129e1b05687dbb4a07769fb1a8a"
     }
    },
    "solve_region": "borneo"
