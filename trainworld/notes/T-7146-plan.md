@@ -1,5 +1,7 @@
 # T-7146 plan: one volume slider for every sound; the Sound toggle goes
 
+**Call made mid-build, 12-20 00:41 (orchestrator, to t7146):** Code and text review passed (artifacts/trainworld/review/t7146-review.md). Visual review: FIX (artifacts/trainworld/review/t7146-visual.md): the volume slider has a dark thick border and no visible handle; it should look like the Line width and Base map sliders (same Slider component and CSS); confirm 0% isn't the default for a new player; take one more screenshot at a mid value. Fix, typecheck, report.
+
 Her words: notes/T-7144.md (12-19): remove the Sound toggle and "just let volume slider drop to 0 which should do the
 same thing"; "have the volume slider affect all sounds (including the ui click sounds)"; the slider "in its own
 section", with "Volume" in bold. Planned against the layout T-7144 leaves (notes/T-7144-plan.md), {after:T-7144}.
