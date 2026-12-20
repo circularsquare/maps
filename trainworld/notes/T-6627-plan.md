@@ -2,6 +2,14 @@
 
 Written against master a3a11b762. Paths are under `trainworld/`. Nothing here was run. Tooling only: no sim/, no app/.
 
+## Plan check
+Neon's check (notes/T-6627-check.md, PASS WITH FIXES) is right on all four gaps and on its permission review's required
+guard. Each is folded in below:
+- the sandbox-roots test's exclusion;
+- bench_hold's quoting and script path;
+- restoreFiles' path hygiene and the landings test's message match;
+- two more test files in the done command.
+
 ## Differs from what was asked (read first)
 - **The Goal's "as a Neon or Claude worker can" is not true today for git.** `checkout` and `restore` are in
   `GIT_DENY_VERBS` for all three runners. Reports show Claude (b6687b, b4442, b6623, publish-gate, t1898run), Neon
@@ -38,9 +46,13 @@ Written against master a3a11b762. Paths are under `trainworld/`. Nothing here wa
   - Claude needs no new rule (node is allowed), and agent-tree.mjs decides.
   - `prompt_lines` (Gemini's and Astra's prompts) and the module docstring gain one line for restore.
 - **tools/ops/bench_hold.ps1**
-  - **Worker check, first, before any other step.** In a worker run (`TW_WORKER_RUN`), it rebuilds its own command line
-    from its bound parameters and runs `python trainworld/tools/worker_allowlist.py "<line>" --tree <leaf of TW_WORKER_TREE>`.
-    On exit 1 it prints that verdict and exits 2: no lock, no claim. With no tree it refuses too.
+  - **Worker check, first, before any other step.** It runs in a worker run (`TW_WORKER_RUN`):
+    - A `"`, CR or LF in -Run is refused.
+    - It rebuilds its own command line from every bound parameter (-Restore, -Name and -Interval too).
+    - It runs `python (Join-Path $maps 'trainworld/tools/worker_allowlist.py') "<line>" --tree <leaf of TW_WORKER_TREE>`.
+      The path is resolved like cores.py is. The line's `"` is escaped as `\"`, because PowerShell 5.1 strips unescaped
+      inner quotes from a native call's argument.
+    - Any nonzero exit prints the verdict and exits 2: no lock, no claim. With no tree it refuses too.
   - **Topology:** when it reads fewer than 2 physical cores (core 0 is never held), exit 2 at once and say so.
   - **`Lock-Hold`:** only a sharing violation counts as another hold. Any other open error exits 2 at once and names the
     error, instead of waiting out -Timeout.
@@ -49,15 +61,19 @@ Written against master a3a11b762. Paths are under `trainworld/`. Nothing here wa
   - New `wasm_store()` (maps/.tw-snap-target/wasm-store).
   - `writable()` in a worker run adds that folder. edit_bench's and perf_bench's full WASM build takes the store's index
     and key locks and puts its build there.
+    `test_sandbox_roots_covers_writable_worker_folders` adds `wasm_store()` to its `excluded` set, beside `_seed/readers`,
+    because only unsandboxed entry points write it. `sandbox_roots` stays as it is. This is decided here, so it is not a test question for her.
   - New `safe_output(stream)` sets a strict text stream's errors to `backslashreplace`, as stderr already is.
     `guard()` calls it on stdout. It reaches every venv start through the existing .pth, with no reinstall.
     agent_cargo.py wasm's emoji crash came from its own `sys.stdout.write` of wasm-pack's output. About 20 tools patch this one by one today; they stay as they are.
 - **tools/snap_wasm.py:** `store()` goes. `build_lock`, `take`, `put` and `prebuild` call `twpaths.wasm_store()`, and
   `seed_target`'s ignore name comes from it.
 - **checks/agent-tree.mjs**
-  - `workerRefusal` also passes `restore` on the worker's own tree with at least one path.
+  - `workerRefusal` also passes `restore` on the worker's own tree with at least one path. Its message names restore.
   - New exported `restoreFiles(dir, rels)`:
-    - refuses an absolute path, a `..`, a path outside `trainworld/`, or one under a link in the tree (`isLink` on each folder);
+    - turns `\` into `/` first, for both the checks and the record's keys;
+    - refuses an absolute path, a `..`, or a path outside `trainworld/`;
+    - refuses a path that is a link or sits under one (`isLink` on the path and on each folder above it);
     - then runs `git checkout HEAD -- <rels>` in the tree, the `--` inside node;
     - drops the restored paths from the copy record (`copiedFile`).
   - `main` gets a `restore` branch; the header usage gets one line.
@@ -70,12 +86,12 @@ Written against master a3a11b762. Paths are under `trainworld/`. Nothing here wa
 - **bench_forms / verdict (worker_allowlist):** worker_allowlist.py:328 (agy_allow), :822 (_part_refusal), new caller
   bench_hold.ps1 through the CLI (:902-913).
 - **TREE_SUBCOMMANDS / workerRefusal (worker_allowlist / agent-tree.mjs):** worker_allowlist.py:37, :310, :498;
-  agent-tree.mjs:1812, :1821; landings.test.mjs:204-208. agent-tree's own ['rebase','continue'] is a second copy across
+  agent-tree.mjs:1812, :1821; landings.test.mjs:204-208, :212 (the message match). agent-tree's own ['rebase','continue'] is a second copy across
   the JS/Python line, named and not folded.
 - **codex_rules (worker_allowlist):** codex_agent.py:131, :242; test_codex_agent.py:105-106, :121.
 - **WASM store path (twpaths.wasm_store):** snap_wasm.py:91-92 (goes), :97, :129, :137, :233, :295, :317; callers
   edit_bench.mjs:1135, perf_bench.mjs:215; docs/code-map.md:538 (still true).
-- **writable() (twpaths):** twpaths.py:216, :269, :287; agent_cargo.py:611; test_worker_allowlist.py:885.
+- **writable() (twpaths):** twpaths.py:216, :269, :287; agent_cargo.py:611; test_worker_allowlist.py:868-891.
 - **guard() (twpaths):** its only caller is the .pth line, twpaths.py:303; docstring :16.
 - **Copy record tw-copied-game-json.json (agent-tree.mjs writes, overlap.mjs reads):** overlap.mjs:37, :39, :40-42, :45-48,
   :51, :317; agent-tree.mjs:369, :373-382, :604, :831, :949, :965, :978, :1842; test_overlap.py:155; remove.test.mjs:34.
@@ -116,18 +132,23 @@ writing the WASM store) get a Neon review before they go in and one line to her 
 - **test_bench_hold.** Fixture: its temp copy with a held lock, plus a stub `trainworld/tools/worker_allowlist.py` that
   writes the line it got and exits by an env value. With TW_WORKER_RUN and TW_WORKER_TREE set:
   - stub exit 1: exit 2, nothing in benchhold/ but the test's lock;
+  - a -Run holding `"`: exit 2 before the stub is called;
   - stub exit 0: the hold reaches the lock and says another hold is running;
   - the stub got exactly the line test_worker_allowlist checks;
   - with hold.lock made a folder and -Timeout 30: exit 2 naming the error, with no "waiting for".
 - **test_twpaths:** in a worker run, writable() covers a lock file under wasm_store(); safe_output on a cp1252
   TextIOWrapper writes an emoji without raising (in process: a child Python would load the main tree's twpaths).
 - **landings.test.mjs:** restore with a path on the own tree passes; restore with no path, or on another tree, is refused.
-- **remove.test.mjs, copying fake():** restoreFiles puts an edited tracked file back to HEAD; refuses `../x`, an absolute
-  path and a path through a link, changing nothing; a restored copied game json leaves the copy record.
+  The :212 match follows the new message.
+- **remove.test.mjs, copying fake():** restoreFiles does the following:
+  - puts an edited tracked file back to HEAD;
+  - refuses `../x`, an absolute path and a path through a link, changing nothing;
+  - takes a restored copied game json, given with `\`, out of the copy record.
 
 ## Done command
 - `venv/Scripts/python.exe -m unittest trainworld/tools/test_worker_allowlist.py trainworld/tools/test_codex_agent.py
-  trainworld/tools/test_twpaths.py trainworld/tools/ops/test_bench_hold.py`
+  trainworld/tools/test_twpaths.py trainworld/tools/ops/test_bench_hold.py trainworld/tools/test_snap_wasm.py
+  trainworld/tools/test_win_pin.py` (the last two cover snap_wasm's locks and the hold script still parsing)
 - `node --test trainworld/checks/landings.test.mjs trainworld/checks/remove.test.mjs`
 - `node trainworld/checks/gates.mjs --change tooling`
 - **Stop rules:** verdict raising inside a worker run (a Refused from twpaths.main()): stop and report, don't skip the
