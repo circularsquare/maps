@@ -1,5 +1,7 @@
 # T-7165 plan: a platform you chose for an exact stop never moves
 
+**Call made mid-build, 12-19 22:07 (orchestrator, to t7165):** The I5 drawn-gap banner in your game check is a drawing fault, not yours: T-7188 (landing soon) and T-7189 cover drawn gaps. Rerun the game check with play.mjs --banner-task T-7189 so it doesn't stop on that banner, show the fix (a chosen exact platform stays put after the edit that used to move it), take one screenshot to artifacts/trainworld/review/t7165-*.png, and report Fate: done if it passes.
+
 Planner, 12-19, plan 3, read-only against master 44ce0832b (T-7152 and T-7155 landed; T-7162 building in tree t7162).
 Folds in notes/T-7165-check.md, both rounds (the second's four fixes: pair candidates, ring leave copy, `end_pin`
 tie-break, tests per row). Her words: "i dont want it to move the stop you already clicked when you click another
