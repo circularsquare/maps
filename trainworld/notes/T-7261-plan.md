@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 13:21 (orchestrator, to t7261):** The watch saw agent_cargo.py test t7261_ fail 3 times in a row. Stop retrying. If it is the step-1 test on her Sao Paulo save and no piece there shows the off-centre tight curve, that is the plan's stop rule: report what you found. Otherwise report now with the failing test's name, what it expected and got, what you changed between the runs, and your read of which is right. No further runs before that report.
 
+**Call made mid-build, 12-20 13:30 (orchestrator, to t7261):** review findings: trainworld/notes/T-7261-review.md (Opus): the production code is correct; master refuses that outward shape too. Fix only the test setup of t7261_inside_track_curve_is_refused: give the outward case a corner whose rail is at least 31 m. Then run t7261_her_sao_paulo_hairpin after the fix, the full agent_cargo.py test --full, and gates.mjs --change fix, and report. A failing test: fix your own code and keep going; ask before you change an existing test's expected result, loosen a check or change a rule.
+
 Written 12-20 against master d853138c7, from Neon's diagnosis (notes/T-7261.md), checked against the code. Paths are under
 `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing here was run. One landing, about 60 min, Gemini Neon.
 
