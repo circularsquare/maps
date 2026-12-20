@@ -29,8 +29,8 @@ reversal is not one-way. So the line panel falls back to the issue text and the 
   - Reviving `turn_place`: it needs a stored path, which T-7190 deliberately clears.
 - **Reasons:** where the last stop reached is where an open line turns back (run 1's first stop, or the start when
   every stop was served and only the closing turn fails), the row is reason 3 ("can't turn back") at that stop.
-  Otherwise it is a new reason 6, "no route", from that stop to the next one around the cycle, with the two stops'
-  points as its ends. A loop line is searched for lap 0 only; a loop whose lap 0 routes keeps its `NoLapBack`
+  Otherwise it is a new reason 6, "no route", from that stop to the next one in its run (a loop that fails only to
+  close: stop 0 to stop 1), with the two stops' points as its ends. A loop line is searched for lap 0 only; a loop whose lap 0 routes keeps its `NoLapBack`
   alert and no row, as today.
 - **No row** when the search hits `CYCLE_SETTLE_MAX` (a capped search proves nothing about where the route fails;
   big saves, T-6934 owns that) or when `Pass::new` refuses the cycle (stops on unjoined pieces, already a gap row).
@@ -44,20 +44,30 @@ naming the place is the only sane reading of it (her 12-16). No row there covers
   - `Pass`: new field `reached`, the most layers any settled state has served (its `k`, plus one when it stands at
     that layer's stop). Reset with `settled` at the start of `search`; updated where `at_stop` is worked out.
   - `Pass::last_stop`: maps a served-layer count to (run, stop index) in `CycleRuns::runs`: the last `Layer::Stop`
-    among the served layers, counting its index within its run (append_layers skips each run's stop 0). Run 0's
-    last stop maps to run 1's stop 0; nothing served maps to run 0's stop 0.
-  - New `enum Reach { Closes, Capped, Fails { run, stop, turn } }` and `Network::route_reach(&self, c: &CycleRuns)`:
+    among the served layers, counting its index within its run (append_layers skips each run's stop 0). Nothing
+    served maps to run 0's stop 0. On an open line (`!c.one_way`), run 0's last stop maps to run 1's stop 0. On a
+    loop lap (`c.one_way`, no run 1) the lap's last stop is stop 0 again, so it maps to (0, 0): a loop that serves
+    every stop and fails only to close is named on its first hop, stop 0 to stop 1 (reason 6, no turn).
+  - **Bounds rule:** `route_reach` returns both indexes, `Fails { run, stop, next, turn }`, where `next` is the stop
+    after `stop` in the same run, or for `turn` equal to `stop`. Every index it returns is inside `runs[run]` by
+    construction (open run 0 never returns its last stop; open run 1's last stop only with `turn`; a loop never
+    returns its last stop), so gap.rs only reads `runs[run][stop]` and `runs[run][next]` and never works out a
+    neighbour itself.
+  - New `enum Reach { Closes, Capped, Fails { run, stop, next, turn } }` and `Network::route_reach(&self, c: &CycleRuns)`:
     inside `HopBounds::with`, build the `Pass` the way `search_one` does (no candidates, prefs on, no mirror, no
     fixed crossovers), run `search` from `cycle_starts` with no upper bound. A loop searches its lap 0 in each mode
-    `c.lap` allows (circle, balloon) and keeps the deeper failure; either closing gives `Closes`. `turn` is set on
-    an open line when the stop is run 1's stop 0, or when every layer was served (the closing turn at the start).
+    `c.lap` allows (circle, balloon) and keeps the deeper failure; either closing gives `Closes`. `turn` is set only
+    on an open line: when the stop is run 1's stop 0, or when every layer was served (the closing turn at the start,
+    run 1's last stop). Known lie: `route_lap` drops a balloon-mode lap that `lap_kind` calls a circle; `route_reach`
+    doesn't, so such a loop reads `Closes` and keeps today's text (no row, no panic).
   - Convenience `CycleInput::reach(net, l)`: `Self::line(net, l)` then `route_reach(&inp.runs())`; None when the
     line has no cycle input. (`no_partway` is already false for a line with no path, so no relaxing is needed.)
 - **wasm/gap.rs**
   - `REASON_NO_ROUTE = 6.0`; module doc and the `route_faults` doc list reason 6 (ends are the two stops, metres 0).
   - `route_faults`: after `turn_place` finds nothing for a broken line queried as it stands (`station == u32::MAX`),
-    call `CycleInput::reach`. `Fails` with `turn` gives a reason 3 row at the stop's node (from = to = its `serves`);
-    `Fails` without gives a reason 6 row, from and to the two stops' `serves`, ends their nodes. Pull the row write
+    call `CycleInput::reach`. `Fails` with `turn` gives a reason 3 row at `runs[run][stop]`'s node (from = to = its
+    `serves`); `Fails` without gives a reason 6 row from `runs[run][stop]` to `runs[run][next]` (their `serves`,
+    ends their nodes). `runs` is the line's own `line_runs`, the same lists `CycleInput::of` reads. Pull the row write
     (repeated five times now) into one small local helper while there.
 - **app/src/game/routeFaults.ts** `REASON`: add `noRoute: 6`. `faultText` needs no change: reason 6 falls through to
   "No route near {station}", and `nearest` picks `from` (its point is the stop itself).
@@ -112,6 +122,7 @@ None. The row is worked out on each query from the stored line and track, like t
 
 ## Production files
 - trainworld/sim/src/track/net/cycle.rs#Pass#search#last_stop#Reach#route_reach#reach
+- trainworld/sim/src/track/net/cycle_tests.rs#t7199_last_stop_stays_in_bounds_on_loops_and_open_lines
 - trainworld/sim/src/track/wasm/gap.rs#route_faults#REASON_NO_ROUTE
 - trainworld/sim/src/track/wasm/gap_tests.rs#t7199_deleted_end_crossover_names_turn_back#t7199_other_track_of_a_double_names_the_hop
 - trainworld/app/src/game/routeFaults.ts#REASON
@@ -133,6 +144,12 @@ None. The row is worked out on each query from the stored line and track, like t
   `t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way` builds one (`set_line_exact`, `platform_stop`,
   `add_exact_stop_after`), W's stop on one track's platform and E's on the other track's. Must show: the line is
   broken; one row, reason 6, from W to E, ends at W's and E's nodes.
+- **t7199_last_stop_stays_in_bounds_on_loops_and_open_lines** (net/cycle_tests.rs), the loop cover (from the plan
+  check, notes/T-7199-check.md): build `Pass`es with `Pass::new` for a loop lap [A, B, C, A] (`one_way`) and an open
+  line [A, B, C] / [C, B, A], and call `last_stop` for every served count from 0 to `layers.len()`. Must show:
+  every (run, stop, next) indexes inside its run; the loop's full count gives (0, 0, 1) with no turn; the open
+  line's run 0 end gives run 1's stop 0 with turn, and its full count gives run 1's last stop with turn. Plus one
+  route-level row: `closed_loop_no_lap_back_gets_no_turn_row` (a loop through `route_faults`) still passes.
 - Existing gap_tests keep their expected results (`dead_track_entry_gets_no_turn_row`: the router closes, so no row;
   `closed_loop_no_lap_back_gets_no_turn_row`: lap 0 closes, so no row).
 - **Stop rules:** before the gap.rs change, run both new tests on the tree: each must reach the fallback with no row
@@ -147,7 +164,7 @@ None. The row is worked out on each query from the stored line and track, like t
 - Budget: "App logic" plus the Rust suite (routes don't move: no `--full`, no figure diff, no benchmarks).
 
 ## Estimate
-About 180 lines (cycle.rs ~45, gap.rs ~40 net of the helper fold, app ~6, tests ~80, docs ~8). Similar: T-6517
+About 200 lines (cycle.rs ~50, gap.rs ~40 net of the helper fold, app ~6, tests ~100, docs ~8). Similar: T-6517
 (route-fault reason 3, +251/-127) took about 130 min launch to landing; T-7210 (+13/-7) 60 min. **70-90 min,
 Gemini Neon.**
 
