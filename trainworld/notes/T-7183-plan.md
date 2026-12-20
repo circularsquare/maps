@@ -50,17 +50,32 @@ the two.**
   allowance route) leaves the drawing wrong.
 
 ## L1 (sim, Neon): a row's pull at its ends aims at the pair it meets
-- **Rule:** a row end that meets its own line's pair stroke (at a pair cut, `cut_rows`, or across a joint) eases its
-  `shared_mid` to that pair's drawn middle there: the point `sample_mid` writes for the pair at that end. Ends that
-  meet no pair of their line keep `has_end_fade`'s fades.
-- **Changes** (Neon check 12-19, notes/T-7183-check.md, three gaps folded in):
-  - `sim/src/track/drawn.rs` `Rail::shared_mid_ctx` takes optional per-end targets (a point) and the sampled window
-    `[lo, hi]`. A targeted end's delta is anchored at `lo` or `hi`, not at the piece's 0 or `len`, and fades over
-    `SHARED_MID_FADE_M.min(hi - lo)`. Otherwise a mid-piece cut (`cut_rows`, class A') more than 30 m from a piece end
-    gets weight 0. Untargeted ends keep today's anchors and `has_end_fade`.
-  - `Rail::line_chainages` adds the fade knot (`lo + fade` / `hi - fade`) whenever an end has a target, as well as where
-    `has_end_fade` holds today. That is false for a two-track rail at a two-track joint and for any 3+ track rail, and
-    without the knot a straight row interpolates the pull across its whole length.
+- **Rule:** every row's end fade is anchored at the row's own end (`lo` or `hi` of the sampled window) and eases over
+  `SHARED_MID_FADE_M.min(hi - lo)`. Each end's delta is one of three things:
+  - If the end meets its own line's pair stroke (at a pair cut, `cut_rows`, or across a joint), the delta takes it to
+    that pair's drawn middle: the point `sample_mid` writes there.
+  - Otherwise, if that row end is the piece end (`lo == 0` / `hi == len`), it is `has_end_fade`'s delta, as today.
+  - Otherwise it is 0.
+  So two rows that meet inside a piece both have delta 0 there and meet on `base`, and each end lands exactly on its
+  own value, because the far end's weight is 0 at the near end whenever fade ≤ span.
+- **Revised 12-19 after the landing 1 code review** (artifacts/trainworld/claude-reviews/t7183-review.md), which
+  holds against the code. The build anchored targeted ends at the row's end but kept untargeted ends at the piece
+  ends, so every row on the rail carried the piece-end fade:
+  - A row `[0, c]` targeted at 0 with `c` < 30 m reached `base` at `c`.
+  - The next row `[c, len]` kept `(1 - c/30) x d0` there: a new jog of up to `d0` (about 2 m in class A, a tram stop
+    near a passing loop).
+  - The `other_w` correction existed only to patch the two anchors.
+  The one-anchor model removes both. Pair members are still sampled untargeted, so `check_strokes` compares the same
+  knots as `mid_chainages`. The only look change: a row under 30 m that ends at a piece end fades over its own length
+  instead of across into the next row.
+- **Changes** (Neon check 12-19, notes/T-7183-check.md, folded in; then the review's model):
+  - `sim/src/track/drawn.rs` `Rail::shared_mid_ctx` takes the sampled window `[lo, hi]` and optional per-end targets
+    (a point). It returns anchors `[lo, hi]`, one fade `SHARED_MID_FADE_M.min(hi - lo)` and the per-end deltas by the
+    rule above (`has_end_fade`'s delta only where `lo == 0` / `hi == len`). `shared_mid_with` weights each end by its
+    distance from its anchor over that fade. A row of zero length keeps today's average.
+  - `Rail::line_chainages(lo, hi, …)` adds the fade knot `lo + fade` / `hi - fade` exactly where that end's delta can
+    be non-zero: targeted, or a piece end with `has_end_fade`. It uses the same test as `shared_mid_ctx`, so a straight
+    row never interpolates the pull across its whole length. `mid_chainages` and `frame_chainages` call it untargeted.
   - `Rail::sample_into` passes targets and window through.
   - `wasm/polylines.rs` `line_polylines_by` (which `line_polylines_in` and `rows_after` wrap) passes the targets at
     **both** `sample_into::<LINE_PT_STRIDE>` calls. These are the per-row loop over `routed`, and the non-pair group
@@ -75,7 +90,14 @@ the two.**
   a row meeting its line's pair whose rails meet at the joint sends `shared_mid` 0 at that end; a row cut from its
   pair on a 4-track piece at the 7 m point (more than 30 m from either piece end) sends half the pair's gap toward it
   at the cut and its plain value 30 m along, read from `routed` rows as the existing tests at :1217 and :1276 do; a
-  row meeting a plain double keeps today's value. Existing T-7025/T-7087/T-7147/T-7156 middle tests pass unchanged.
+  row meeting a plain double keeps today's value. New, from the review: a single meeting its line's pair at piece end
+  0, cut by a stop at `c` < 30 m, has its two rows meet on one value at `c`. Each new case is its own `#[test]`, not
+  appended to an existing one. Existing T-7025/T-7087/T-7147/T-7156 middle tests pass unchanged.
+- **Deletes (L1):** the `other_w` correction, its "untargeted first" ordering in `shared_mid_ctx`, and the piece-end
+  anchors (`0.0` / `len`) and per-end fade spans in `SharedMid`.
+- **Stop rule (L1):** the probe on the five saves plus Tashkent, packing on, beside master's run in the same run. The
+  build's figure was 134 -> 22 (classes A and A' gone); the rewrite must reach the same or fewer, with no place that is
+  new against master.
 
 ## L2 (app, Astra): the ribbon place holds the pull, counted once
 - **Rule:** a stroke is a ribbon member when its band count is above 0. A member's place contains R38's pull: packed,
