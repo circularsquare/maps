@@ -23160,7 +23160,7 @@
    "order": 243,
    "id": "bra",
    "name": "Brasilia",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -23212,30 +23212,38 @@
       "56859067B53448313015769"
      ]
     },
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:24:38",
+    "shipped": "2026-11-06T07:11:07",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 287.0,
-     "stations": 1.1,
-     "places": 3.7,
-     "routes": 188.5,
-     "merge": 2.8,
-     "nocar": 2.3,
-     "everyday": 1.4
+     "build": 472.2,
+     "stations": 16.5,
+     "places": 6.6,
+     "routes": 143.3,
+     "merge": 2.1,
+     "everyday": 1.5
     },
-    "built": "2026-11-05T23:57:25",
-    "parked": "2026-11-06T02:46:24",
-    "gated": "2026-11-06T02:39:50",
+    "built_sha": {
+     "json_sha256": "c4cdaa5ad13680503aa82ab4179fa244d96f85d7dcb7b06d551aaf54d6022cd3",
+     "bin_sha256": "fd22d725d10c81fe9bf353ca7a6ad9e24704fa3d39a011685d0d6cdcab724c24"
+    },
+    "built_on": "a0b090d669b87043",
+    "gated": "2026-12-20T05:50:38",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8230686495479501",
-      "pop_vs_fua 1.5794154055235115"
+      "pop_vs_plan 0.8230686496883695",
+      "pop_vs_fua_other 1.579415405792967"
      ]
     },
-    "shipped": "2026-11-06T07:11:07",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "c4cdaa5ad13680503aa82ab4179fa244d96f85d7dcb7b06d551aaf54d6022cd3",
+     "bin_sha256": "fd22d725d10c81fe9bf353ca7a6ad9e24704fa3d39a011685d0d6cdcab724c24"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "the row is the whole Federal District (one municipio, 5,760 km2) and five Goias municipios round it; GHS-FUA holds the built-up part only"
@@ -27463,7 +27471,7 @@
    "order": 293,
    "id": "goi",
    "name": "Goiânia",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -27541,29 +27549,37 @@
       "56859067B39938003702048"
      ]
     },
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:23:09",
+    "shipped": "2026-11-06T07:11:09",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 43.6,
-     "stations": 2.2,
-     "places": 3.8,
-     "routes": 164.8,
-     "merge": 2.2,
-     "nocar": 2.3,
-     "everyday": 1.7
+     "build": 430.6,
+     "stations": 4.5,
+     "places": 5.1,
+     "routes": 109.1,
+     "merge": 1.6,
+     "everyday": 1.5
     },
-    "built": "2026-11-05T23:59:07",
-    "gated": "2026-11-06T02:29:23",
-    "parked": "2026-11-06T02:44:52",
+    "built_sha": {
+     "json_sha256": "38574de14b8d83822905a51ec63299d09c3eb2b8f4ae4cebb519d50ec45f3662",
+     "bin_sha256": "6081f8c68e474f4569bcf5dd97a2c0486277f49ed262713edeb534127f2eba47"
+    },
+    "built_on": "79168fefdb097035",
+    "gated": "2026-12-20T05:50:38",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
     },
-    "shipped": "2026-11-06T07:11:09",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "38574de14b8d83822905a51ec63299d09c3eb2b8f4ae4cebb519d50ec45f3662",
+     "bin_sha256": "6081f8c68e474f4569bcf5dd97a2c0486277f49ed262713edeb534127f2eba47"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -29507,7 +29523,6 @@
     "built": "2026-12-20T04:26:34",
     "shipped": "2026-11-06T07:11:10",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 388.5,
      "stations": 10.9,
@@ -30214,7 +30229,6 @@
     "built": "2026-12-20T04:25:52",
     "shipped": "2026-11-06T07:11:10",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 361.5,
      "stations": 5.7,
@@ -309603,7 +309617,7 @@
    "id": "agl",
    "name": "Águas Lindas de Goiás",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -309791,31 +309805,40 @@
      "Guarinos",
      "São Patrício"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:33:23",
+    "shipped": "2026-11-06T07:11:22",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 282.1,
-     "stations": 1.2,
-     "places": 4.8,
-     "routes": 461.0,
-     "merge": 37.7,
-     "nocar": 4.4,
-     "everyday": 3.1
+     "build": 671.9,
+     "stations": 111.7,
+     "places": 7.2,
+     "routes": 344.8,
+     "merge": 25.2,
+     "everyday": 1.8
     },
-    "built": "2026-11-06T00:32:35",
-    "gated": "2026-11-06T02:29:38",
-    "parked": "2026-11-06T02:45:11",
+    "built_sha": {
+     "json_sha256": "0504ad5d83f0ba52e4263fbf83dc9b08fb9063d129a4dbccdec7e6de3b56b53c",
+     "bin_sha256": "19e3c6b6c29a5f310bd577cd1e5869caba8f048ca4e75beaf87304da6ffaf3d2"
+    },
+    "built_on": "fb6c31029c43e0a4",
+    "gated": "2026-12-20T05:50:38",
     "gate": {
      "warn": [
-      "area_km2 114303.46511801306",
-      "road_snap_median_m 328.1",
+      "area_km2 114303.42506846755",
+      "top_cell_jobs_share_other 0.057716562671570056",
+      "road_snap_median_m 327.4",
       "fleet_range 2"
      ]
     },
-    "shipped": "2026-11-06T07:11:22",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "0504ad5d83f0ba52e4263fbf83dc9b08fb9063d129a4dbccdec7e6de3b56b53c",
+     "bin_sha256": "19e3c6b6c29a5f310bd577cd1e5869caba8f048ca4e75beaf87304da6ffaf3d2"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -309824,7 +309847,7 @@
    "id": "cmd",
    "name": "Campo Grande",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -309888,32 +309911,40 @@
      "Rochedo",
      "Rio Negro"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:24:24",
+    "shipped": "2026-11-06T07:11:23",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 100.3,
-     "stations": 0.9,
-     "places": 1.8,
-     "routes": 105.2,
-     "merge": 13.7,
-     "nocar": 1.9,
-     "everyday": 1.0
+     "build": 503.1,
+     "stations": 10.5,
+     "places": 4.4,
+     "routes": 95.2,
+     "merge": 10.0,
+     "everyday": 1.6
     },
-    "built": "2026-11-06T00:23:13",
-    "gated": "2026-11-06T02:29:38",
-    "parked": "2026-11-06T02:45:11",
+    "built_sha": {
+     "json_sha256": "b7208f79b62ef521af305888253b314291fee083b803ec3064b65a73b143d29e",
+     "bin_sha256": "9ebe80527c563f56c2c251d26e44cc20759b27543bfbe7b8ce7e2893e6159012"
+    },
+    "built_on": "45af105c29cf8180",
+    "gated": "2026-12-20T05:50:38",
     "gate": {
      "warn": [
-      "area_km2 86172.61888090734",
-      "drive_factor_median 2.117000016612675",
-      "road_snap_median_m 439.2",
+      "area_km2 86172.6269064249",
+      "drive_factor_median 2.0841789734955687",
+      "road_snap_median_m 427.5",
       "fleet_range 2"
      ]
     },
-    "shipped": "2026-11-06T07:11:23",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "b7208f79b62ef521af305888253b314291fee083b803ec3064b65a73b143d29e",
+     "bin_sha256": "9ebe80527c563f56c2c251d26e44cc20759b27543bfbe7b8ce7e2893e6159012"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -312237,7 +312268,6 @@
     "built": "2026-12-20T04:34:12",
     "shipped": "2026-11-06T07:11:30",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 487.9,
      "stations": 300.8,
@@ -312694,7 +312724,6 @@
     "built": "2026-12-20T04:32:05",
     "shipped": "2026-11-06T07:11:31",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 598.7,
      "stations": 51.4,
@@ -312800,7 +312829,6 @@
     "built": "2026-12-20T04:27:32",
     "shipped": "2026-11-06T07:11:31",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 404.9,
      "stations": 23.8,
@@ -313446,7 +313474,7 @@
    "id": "cbx",
    "name": "Cuiabá",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -313502,30 +313530,38 @@
      "Nova Brasilândia",
      "Planalto da Serra"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:23:38",
+    "shipped": "2026-11-06T07:11:34",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 105.4,
-     "stations": 2.1,
-     "places": 3.4,
-     "routes": 89.0,
-     "merge": 4.7,
-     "nocar": 1.9,
-     "everyday": 1.4
+     "build": 469.7,
+     "stations": 24.9,
+     "places": 5.6,
+     "routes": 73.7,
+     "merge": 3.8,
+     "everyday": 1.7
     },
-    "built": "2026-11-06T00:54:19",
-    "gated": "2026-11-06T02:29:51",
-    "parked": "2026-11-06T02:45:25",
+    "built_sha": {
+     "json_sha256": "8147db0c72f006cb03b7b925700daa78ead1ab5068051be111164cadc48d277c",
+     "bin_sha256": "4cda6b6f4ab1fe633cd01862fcc9c058251953e9aa6caaa5689861a64f8bd2f4"
+    },
+    "built_on": "8f3f81b79956294e",
+    "gated": "2026-12-20T05:50:38",
     "gate": {
      "warn": [
-      "area_km2 67787.0571144753",
+      "area_km2 67787.0123580422",
       "fleet_range 1"
      ]
     },
-    "shipped": "2026-11-06T07:11:34",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "8147db0c72f006cb03b7b925700daa78ead1ab5068051be111164cadc48d277c",
+     "bin_sha256": "4cda6b6f4ab1fe633cd01862fcc9c058251953e9aa6caaa5689861a64f8bd2f4"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -313766,7 +313802,7 @@
    "id": "doa",
    "name": "Dourados",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -313876,31 +313912,39 @@
      "Jateí",
      "Taquarussu"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:35:12",
+    "shipped": "2026-11-06T07:11:35",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 206.0,
-     "stations": 1.1,
-     "places": 2.8,
-     "routes": 163.4,
-     "merge": 20.5,
-     "nocar": 3.0,
+     "build": 516.9,
+     "stations": 49.0,
+     "places": 4.8,
+     "routes": 134.1,
+     "merge": 14.1,
      "everyday": 1.8
     },
-    "built": "2026-11-06T00:58:56",
-    "gated": "2026-11-06T02:29:52",
-    "parked": "2026-11-06T02:45:26",
+    "built_sha": {
+     "json_sha256": "a4c6448f2d473294f881b59382832b42e176b205b17c15a58ede4b5ded124210",
+     "bin_sha256": "183b25faf6660bea0c5f843865a4e414722845db592d9347cbed7e2e817451c3"
+    },
+    "built_on": "7e5d0a6934a62c2c",
+    "gated": "2026-12-20T05:50:38",
     "gate": {
      "warn": [
-      "area_km2 87788.68895553656",
-      "road_snap_median_m 331.4",
+      "area_km2 87788.53109021517",
+      "road_snap_median_m 331.3",
       "fleet_range 2"
      ]
     },
-    "shipped": "2026-11-06T07:11:35",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "a4c6448f2d473294f881b59382832b42e176b205b17c15a58ede4b5ded124210",
+     "bin_sha256": "183b25faf6660bea0c5f843865a4e414722845db592d9347cbed7e2e817451c3"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -314403,7 +314447,6 @@
     "built": "2026-12-20T04:40:20",
     "shipped": "2026-11-06T07:11:36",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 543.9,
      "stations": 54.7,
@@ -314525,7 +314568,7 @@
    "id": "rie",
    "name": "Rio Verde",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -314667,31 +314710,39 @@
      "São João da Paraúna",
      "Cachoeira de Goiás"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:36:08",
+    "shipped": "2026-11-06T07:11:37",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 197.4,
-     "stations": 1.3,
-     "places": 2.7,
-     "routes": 215.7,
-     "merge": 24.0,
-     "nocar": 2.3,
-     "everyday": 1.0
+     "build": 525.3,
+     "stations": 11.5,
+     "places": 5.5,
+     "routes": 179.6,
+     "merge": 24.4,
+     "everyday": 2.0
     },
-    "built": "2026-11-06T01:06:41",
-    "gated": "2026-11-06T02:29:53",
-    "parked": "2026-11-06T02:45:28",
+    "built_sha": {
+     "json_sha256": "39ba3a13a0a2e780f16b08731dbc65d7f3d29e7eebba1db0155d2ac674ec1a4d",
+     "bin_sha256": "0b56d6087d29d3918f7406d7e7e45d26d59709597b8a84a8807b2a5c86bc7a40"
+    },
+    "built_on": "8f422e0f96bc5d4e",
+    "gated": "2026-12-20T05:50:38",
     "gate": {
      "warn": [
-      "area_km2 95307.63212287368",
-      "road_snap_median_m 324.9",
-      "fleet_range 2"
+      "area_km2 95307.63230653781",
+      "road_snap_median_m 318.1",
+      "fleet_range 1"
      ]
     },
-    "shipped": "2026-11-06T07:11:37",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "39ba3a13a0a2e780f16b08731dbc65d7f3d29e7eebba1db0155d2ac674ec1a4d",
+     "bin_sha256": "0b56d6087d29d3918f7406d7e7e45d26d59709597b8a84a8807b2a5c86bc7a40"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -316508,7 +316559,6 @@
     "built": "2026-12-20T04:37:09",
     "shipped": "2026-11-06T07:11:42",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 499.5,
      "stations": 15.8,
@@ -317006,7 +317056,6 @@
     "built": "2026-12-20T04:39:06",
     "shipped": "2026-11-06T07:11:44",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 539.2,
      "stations": 36.5,
@@ -318359,7 +318408,6 @@
     "built": "2026-12-20T04:39:50",
     "shipped": "2026-11-06T07:11:48",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 392.8,
      "stations": 11.5,
@@ -319254,7 +319302,6 @@
     "built": "2026-12-20T04:44:12",
     "shipped": "2026-11-06T07:11:51",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 477.6,
      "stations": 18.9,
@@ -320511,7 +320558,6 @@
     "built": "2026-12-20T04:45:26",
     "shipped": "2026-11-06T07:11:55",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 419.0,
      "stations": 10.5,
@@ -320546,7 +320592,7 @@
    "id": "rod",
    "name": "Rondonópolis",
    "kind": "zone",
-   "status": "planned",
+   "status": "parked",
    "region": "world",
    "countries": [
     "BRA"
@@ -320644,31 +320690,41 @@
      "Ponte Branca",
      "Araguainha"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:37:18",
+    "shipped": "2026-11-06T07:11:55",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 292.3,
-     "stations": 1.0,
-     "places": 2.0,
-     "routes": 254.6,
-     "merge": 22.1,
-     "nocar": 2.1,
-     "everyday": 1.0
+     "build": 491.4,
+     "stations": 34.0,
+     "places": 6.7,
+     "routes": 218.6,
+     "merge": 19.3,
+     "everyday": 2.1
     },
-    "built": "2026-11-06T01:42:57",
-    "gated": "2026-11-06T02:30:13",
-    "parked": "2026-11-06T02:45:50",
+    "built_sha": {
+     "json_sha256": "46c0d0799a30f9f106f61663bf826765377621c09e8731131004e29f4a509e2c",
+     "bin_sha256": "116c7a1f9c0f802ccb9ee4cc17db4d65a3c5089ae74e2b533d864e1d96fcaab4"
+    },
+    "built_on": "31b3420317b50c1a",
+    "reason": "gate: jobs_per_resident 0.7923970214640755",
     "gate": {
+     "fail": [
+      "jobs_per_resident 0.7923970214640755"
+     ],
      "warn": [
-      "area_km2 160093.81485472628",
-      "road_snap_median_m 327.3",
-      "fleet_range 2"
+      "area_km2 160093.83321038983",
+      "top_cell_jobs_share_other 0.1083839880251577",
+      "road_snap_median_m 327.0",
+      "fleet_range 3"
      ]
     },
-    "shipped": "2026-11-06T07:11:55",
-    "rebuilt_from": "shipped"
+    "parked": "2026-12-20T05:50:59",
+    "ran_on": "27f52b96e7b70169"
    },
    "solve_region": "centro-oeste"
   },
@@ -321124,7 +321180,7 @@
    "id": "tns",
    "name": "Tangará da Serra",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -321228,31 +321284,39 @@
      "Reserva do Cabaçal",
      "Indiavaí"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:37:27",
+    "shipped": "2026-11-06T07:11:57",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 177.4,
-     "stations": 1.0,
-     "places": 2.1,
-     "routes": 210.2,
-     "merge": 18.0,
-     "nocar": 2.4,
-     "everyday": 1.3
+     "build": 542.5,
+     "stations": 23.0,
+     "places": 6.5,
+     "routes": 176.5,
+     "merge": 17.0,
+     "everyday": 1.7
     },
-    "built": "2026-11-06T01:42:37",
-    "gated": "2026-11-06T02:30:16",
-    "parked": "2026-11-06T02:45:52",
+    "built_sha": {
+     "json_sha256": "41914e211561f567059c89c4fe8b488f063c1d656623d7408b05617df9b55de5",
+     "bin_sha256": "fb74d0ddf0239c438c069dffe4f3535ddaa325f653d0eb17d1c40745396bcb7f"
+    },
+    "built_on": "53b03c789714da0f",
+    "gated": "2026-12-20T05:50:38",
     "gate": {
      "warn": [
-      "area_km2 175830.86526206182",
-      "road_snap_median_m 421.6",
+      "area_km2 175830.9011212802",
+      "road_snap_median_m 418.2",
       "fleet_range 2"
      ]
     },
-    "shipped": "2026-11-06T07:11:57",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "41914e211561f567059c89c4fe8b488f063c1d656623d7408b05617df9b55de5",
+     "bin_sha256": "fb74d0ddf0239c438c069dffe4f3535ddaa325f653d0eb17d1c40745396bcb7f"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -322267,7 +322331,6 @@
     "built": "2026-12-20T04:46:49",
     "shipped": "2026-11-06T07:12:01",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 410.0,
      "stations": 5.5,
@@ -322962,7 +323025,6 @@
     "built": "2026-12-20T04:47:44",
     "shipped": "2026-11-06T07:12:04",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 411.0,
      "stations": 6.3,
@@ -323777,7 +323839,6 @@
     "built": "2026-12-20T04:49:46",
     "shipped": "2026-11-06T07:12:07",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 445.1,
      "stations": 24.4,
@@ -324246,7 +324307,7 @@
    "id": "aap",
    "name": "Anápolis",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -324304,27 +324365,35 @@
      "Gameleira de Goiás",
      "Damolândia"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:42:25",
+    "shipped": "2026-11-06T07:12:09",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 43.9,
-     "stations": 1.1,
-     "places": 2.3,
-     "routes": 65.5,
-     "merge": 1.3,
-     "nocar": 2.0,
-     "everyday": 1.5
+     "build": 460.7,
+     "stations": 8.1,
+     "places": 5.2,
+     "routes": 62.6,
+     "merge": 1.7,
+     "everyday": 1.7
     },
-    "built": "2026-11-06T01:55:47",
-    "gated": "2026-11-06T02:30:31",
-    "parked": "2026-11-06T02:46:07",
+    "built_sha": {
+     "json_sha256": "1e581bdb375bf7fd004b69a4f9c8b0604534b9cf502bc2f6489a6608b73d8ee8",
+     "bin_sha256": "e7c8e5967c90e101f77f1d573009976ad0aad7c5fb7b4994b8551b3739c3fe63"
+    },
+    "built_on": "c90cf4f4ca7f92db",
+    "gated": "2026-12-20T05:50:38",
     "gate": {
      "warn": []
     },
-    "shipped": "2026-11-06T07:12:09",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "1e581bdb375bf7fd004b69a4f9c8b0604534b9cf502bc2f6489a6608b73d8ee8",
+     "bin_sha256": "e7c8e5967c90e101f77f1d573009976ad0aad7c5fb7b4994b8551b3739c3fe63"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -324959,7 +325028,6 @@
     "built": "2026-12-20T04:52:02",
     "shipped": "2026-11-07T17:39:43",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 415.6,
      "stations": 8.5,
@@ -325363,7 +325431,7 @@
    "id": "sbn",
    "name": "Sinop",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -325429,30 +325497,38 @@
      "União do Sul",
      "Santa Rita do Trivelato"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:45:09",
+    "shipped": "2026-11-06T07:12:14",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 70.9,
-     "stations": 1.3,
-     "places": 1.8,
-     "routes": 78.4,
-     "merge": 9.6,
-     "nocar": 3.0,
+     "build": 493.8,
+     "stations": 19.5,
+     "places": 4.9,
+     "routes": 70.5,
+     "merge": 4.8,
      "everyday": 1.6
     },
-    "built": "2026-11-06T02:00:11",
-    "gated": "2026-11-06T02:30:37",
-    "parked": "2026-11-06T02:46:14",
+    "built_sha": {
+     "json_sha256": "0af4679dd2f26cd19d289bc4a4869ff7a7293a09a020e4ea000067a907a1a602",
+     "bin_sha256": "83a2915655e0969b60dd048232c1639f98f44897fd656bbb4ae98403a5dbdef4"
+    },
+    "built_on": "d1205a2472cd5664",
+    "gated": "2026-12-20T06:00:27",
     "gate": {
      "warn": [
-      "area_km2 110579.76766627586",
+      "area_km2 110579.74725010435",
       "fleet_range 1"
      ]
     },
-    "shipped": "2026-11-06T07:12:14",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "0af4679dd2f26cd19d289bc4a4869ff7a7293a09a020e4ea000067a907a1a602",
+     "bin_sha256": "83a2915655e0969b60dd048232c1639f98f44897fd656bbb4ae98403a5dbdef4"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -325695,7 +325771,7 @@
    "id": "lzi",
    "name": "Luziânia",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -325733,29 +325809,37 @@
      "Valparaíso de Goiás",
      "Novo Gama"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:44:27",
+    "shipped": "2026-11-06T07:12:15",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 53.0,
-     "stations": 1.2,
-     "places": 1.9,
-     "routes": 28.7,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 0.9
+     "build": 441.8,
+     "stations": 18.0,
+     "places": 5.5,
+     "routes": 28.0,
+     "merge": 1.4,
+     "everyday": 1.8
     },
-    "built": "2026-11-06T02:01:25",
-    "gated": "2026-11-06T02:30:38",
-    "parked": "2026-11-06T02:46:15",
+    "built_sha": {
+     "json_sha256": "543b6ab7f7f3f69e625835af1e0b617a0b764b546449dfa5ad0b44525b23fa9e",
+     "bin_sha256": "cd50502c63ab446cb96a344faf2c22c82a1840155534607f007db392dd6c7676"
+    },
+    "built_on": "9cd1156826c08577",
+    "gated": "2026-12-20T06:00:27",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11471419006941497"
+      "top_cell_jobs_share_other 0.032413447171508514"
      ]
     },
-    "shipped": "2026-11-06T07:12:15",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "543b6ab7f7f3f69e625835af1e0b617a0b764b546449dfa5ad0b44525b23fa9e",
+     "bin_sha256": "cd50502c63ab446cb96a344faf2c22c82a1840155534607f007db392dd6c7676"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -325899,7 +325983,6 @@
     "built": "2026-12-20T05:01:01",
     "shipped": "2026-11-06T03:00:09",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 438.2,
      "stations": 9.1,
@@ -326035,7 +326118,7 @@
    "id": "cla",
    "name": "Catalão",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -326127,27 +326210,37 @@
      "Água Limpa",
      "Anhanguera"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
-    "steps": {
-     "build": 84.7,
-     "stations": 0.9,
-     "places": 1.6,
-     "routes": 104.3,
-     "merge": 4.9,
-     "nocar": 1.8,
-     "everyday": 1.0
-    },
-    "built": "2026-11-06T02:04:46",
-    "gated": "2026-11-06T02:30:42",
-    "parked": "2026-11-06T02:46:18",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:47:45",
     "shipped": "2026-11-06T07:12:17",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
+    "steps": {
+     "build": 480.1,
+     "stations": 36.1,
+     "places": 4.8,
+     "routes": 98.1,
+     "merge": 4.4,
+     "everyday": 1.5
+    },
+    "built_sha": {
+     "json_sha256": "e50f1f069a93e0d31981ee1a723105ca268ae3a3868ca6890cc9289f6a0b1a6f",
+     "bin_sha256": "41d3ac3a567a6c3e82e2cd9f39f6d315a59e9f6e7f9431b4afb13b2b19eaba42"
+    },
+    "built_on": "d451552daf07e190",
+    "gated": "2026-12-20T06:00:27",
+    "gate": {
+     "warn": [
+      "top_cell_jobs_share_other 0.05114146615708186"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "e50f1f069a93e0d31981ee1a723105ca268ae3a3868ca6890cc9289f6a0b1a6f",
+     "bin_sha256": "41d3ac3a567a6c3e82e2cd9f39f6d315a59e9f6e7f9431b4afb13b2b19eaba42"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -326217,7 +326310,6 @@
     "built": "2026-12-20T05:03:58",
     "shipped": "2026-11-06T07:12:17",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 542.0,
      "stations": 50.8,
@@ -326439,7 +326531,6 @@
     "built": "2026-12-20T05:01:26",
     "shipped": "2026-11-06T07:12:18",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 566.5,
      "stations": 20.0,
@@ -326478,7 +326569,7 @@
    "id": "alt",
    "name": "Alta Floresta",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -326558,31 +326649,39 @@
      "Novo Horizonte do Norte",
      "Itaúba"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:49:24",
+    "shipped": "2026-11-06T07:12:18",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 284.0,
-     "stations": 1.2,
-     "places": 3.0,
-     "routes": 128.9,
-     "merge": 14.4,
-     "nocar": 1.9,
-     "everyday": 0.9
+     "build": 541.6,
+     "stations": 42.0,
+     "places": 4.7,
+     "routes": 109.0,
+     "merge": 15.6,
+     "everyday": 1.9
     },
-    "built": "2026-11-06T02:11:13",
-    "gated": "2026-11-06T02:30:43",
-    "parked": "2026-11-06T02:46:19",
+    "built_sha": {
+     "json_sha256": "78e9bf7e11fd8f316463cf1663b17d7ed87c94ce9bb7cae46fff145d7a24806a",
+     "bin_sha256": "0a0bab88401d75366318a17f82f766ee0fed514c7f64d2bd76b1aa982b1f0e2c"
+    },
+    "built_on": "31b5239b56478052",
+    "gated": "2026-12-20T06:00:27",
     "gate": {
      "warn": [
-      "area_km2 175796.42544034682",
-      "road_snap_median_m 394.3",
+      "area_km2 176014.43322363647",
+      "road_snap_median_m 389.3",
       "fleet_range 2"
      ]
     },
-    "shipped": "2026-11-06T07:12:18",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "78e9bf7e11fd8f316463cf1663b17d7ed87c94ce9bb7cae46fff145d7a24806a",
+     "bin_sha256": "0a0bab88401d75366318a17f82f766ee0fed514c7f64d2bd76b1aa982b1f0e2c"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -326673,7 +326772,7 @@
    "id": "cmb",
    "name": "Corumbá",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -326729,33 +326828,42 @@
      "Guia Lopes da Laguna",
      "Bodoquena"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:51:57",
+    "shipped": "2026-11-06T07:12:19",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 140.0,
-     "stations": 1.0,
-     "places": 1.8,
-     "routes": 54.2,
-     "merge": 10.0,
-     "nocar": 2.3,
-     "everyday": 1.4
+     "build": 484.7,
+     "stations": 24.9,
+     "places": 4.4,
+     "routes": 48.1,
+     "merge": 5.1,
+     "everyday": 1.6
     },
-    "built": "2026-11-06T02:09:09",
-    "gated": "2026-11-06T02:30:44",
-    "parked": "2026-11-06T02:46:20",
+    "built_sha": {
+     "json_sha256": "3b7f78d8b37a7f6b510b0e3cb7f2df5d5f70cbef6ee3f0577bf35e417ba1a0d9",
+     "bin_sha256": "8427d0b4364c9912105b3fcc763e1e06f3bebe275d509b203a5175940ba21b0d"
+    },
+    "built_on": "f03dc9061659bdec",
+    "gated": "2026-12-20T06:00:27",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8490967705525139",
-      "area_km2 126102.08616160351",
+      "pop_vs_plan 0.849096770415159",
+      "area_km2 126101.88784959675",
+      "top_cell_jobs_share_other 0.11764787886033648",
       "drive_factor_median 2.0518667734879767",
       "road_snap_median_m 454.0",
-      "fleet_range 2"
+      "fleet_range 3"
      ]
     },
-    "shipped": "2026-11-06T07:12:19",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "3b7f78d8b37a7f6b510b0e3cb7f2df5d5f70cbef6ee3f0577bf35e417ba1a0d9",
+     "bin_sha256": "8427d0b4364c9912105b3fcc763e1e06f3bebe275d509b203a5175940ba21b0d"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -326825,7 +326933,6 @@
     "built": "2026-12-20T04:59:25",
     "shipped": "2026-11-06T07:12:20",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 472.6,
      "stations": 22.1,
@@ -326866,7 +326973,7 @@
    "id": "itm",
    "name": "Itumbiara",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -326938,30 +327045,38 @@
      "Aparecida do Rio Doce",
      "Lagoa Santa"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:57:38",
+    "shipped": "2026-11-06T07:12:20",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 61.3,
-     "stations": 1.5,
-     "places": 3.4,
-     "routes": 77.2,
-     "merge": 5.4,
-     "nocar": 2.3,
-     "everyday": 1.0
+     "build": 426.3,
+     "stations": 8.0,
+     "places": 4.1,
+     "routes": 50.0,
+     "merge": 2.3,
+     "everyday": 1.2
     },
-    "built": "2026-11-06T02:10:08",
-    "gated": "2026-11-06T02:30:45",
-    "parked": "2026-11-06T02:46:21",
+    "built_sha": {
+     "json_sha256": "b772dc2c1af5ff5811192df0170ca2387ae6a2c1a6467240ac4f45ecdb5f4d26",
+     "bin_sha256": "6d660d5639812d3f89a9c11f6b2f8b6f4d7bf3512941f54f683f2af11f405b9d"
+    },
+    "built_on": "8104df9155a4bb07",
+    "gated": "2026-12-20T06:00:27",
     "gate": {
      "warn": [
-      "road_snap_median_m 341.5",
+      "road_snap_median_m 340.3",
       "fleet_range 1"
      ]
     },
-    "shipped": "2026-11-06T07:12:20",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "b772dc2c1af5ff5811192df0170ca2387ae6a2c1a6467240ac4f45ecdb5f4d26",
+     "bin_sha256": "6d660d5639812d3f89a9c11f6b2f8b6f4d7bf3512941f54f683f2af11f405b9d"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -327054,7 +327169,7 @@
    "id": "fom",
    "name": "Formosa",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BRA"
@@ -327124,32 +327239,39 @@
      "Buritinópolis",
      "Sítio d'Abadia"
     ],
-    "rebuilt_for": "T-3747"
+    "rebuilt_for": "T-6996"
    },
    "run": {
-    "run_batch": "20261105-234843",
+    "run_batch": "20261220-051014",
+    "built": "2026-12-20T05:57:00",
+    "shipped": "2026-11-06T07:12:21",
+    "rebuilt_from": "shipped",
+    "claim": "20261220-051014",
     "steps": {
-     "build": 80.3,
-     "stations": 0.8,
-     "places": 3.6,
-     "routes": 73.2,
-     "merge": 3.3,
-     "nocar": 2.3,
-     "everyday": 1.5
+     "build": 460.3,
+     "stations": 17.6,
+     "places": 6.1,
+     "routes": 63.8,
+     "merge": 2.9,
+     "everyday": 1.6
     },
-    "built": "2026-11-06T02:12:44",
-    "gated": "2026-11-06T02:30:46",
-    "parked": "2026-11-06T02:46:22",
+    "built_sha": {
+     "json_sha256": "c83f77dabe65a018077784b1e2958ed1de2ad7014a4ce11b268afc8853ba7c16",
+     "bin_sha256": "61fb16284feead7d100d86c0f7030acbce363d0cdaf15d29136ede35f16041a5"
+    },
+    "built_on": "c11e67ffb9c0de80",
+    "gated": "2026-12-20T06:00:27",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.19247977338753372",
       "drive_factor_median 2.0518667734879767",
-      "road_snap_median_m 383.0",
+      "road_snap_median_m 382.7",
       "fleet_range 1"
      ]
     },
-    "shipped": "2026-11-06T07:12:21",
-    "rebuilt_from": "shipped"
+    "gate_sha": {
+     "json_sha256": "c83f77dabe65a018077784b1e2958ed1de2ad7014a4ce11b268afc8853ba7c16",
+     "bin_sha256": "61fb16284feead7d100d86c0f7030acbce363d0cdaf15d29136ede35f16041a5"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -327354,7 +327476,6 @@
     "built": "2026-12-20T05:00:30",
     "shipped": "2026-11-06T07:12:22",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 438.8,
      "stations": 23.4,
@@ -327524,7 +327645,6 @@
     "built": "2026-12-20T05:07:41",
     "shipped": "2026-11-06T07:12:23",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 441.6,
      "stations": 7.1,
@@ -327688,7 +327808,6 @@
     "built": "2026-12-20T05:08:31",
     "shipped": "2026-11-06T07:12:24",
     "rebuilt_from": "shipped",
-    "claim": "20261220-041537",
     "steps": {
      "build": 439.1,
      "stations": 12.7,
