@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-20 08:03 (orchestrator, answering t6479's question 1):** NYC is open again on :6184 (play.mjs start nyc --port 6184, ready in 26 s). Run your sweep with play.mjs do/reload --port 6184 as directed. Question: "The :6184 NYC host was ready before wasm but play.mjs reload nyc --port 6184 now says no game open and status says no games open. Rust test and check, WASM, typecheck and ghostLocal.test.ts pass. Can you reopen the hosted NYC game for my required sweep and tell me the port? I will use play.mjs do only as directed."
 
+**Call made mid-build, 12-20 08:10 (orchestrator, to t6479):** Neon code review: FIX, two findings in artifacts/trainworld/review/t6479-code-review.md (return an empty ghost in ghost_tangent when moved_left fails; keep a non-empty route_express off-line, without start_rows). Check each against the code; fix the real ones, rerun the Rust tests of the modules you touched, typecheck, ghostLocal.test.ts and gates (no new game sweep unless the fix changes what the page draws), and report with Fate. Ask (question.py) before changing a test's expected result.
+
 Read-only plan, 12-20, on master 511ab549c. Nothing was run. Paths are under `trainworld/sim/src/track/` unless they
 start with `app/` (`trainworld/app/src/`). Her words 12-14: "the track ghost is slightly slow to respond when
 extending from a station loose end ... we should def try to get this faster"; after 0.5.0.2: "still pretty laggy".
