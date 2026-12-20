@@ -73,6 +73,7 @@ no invented maps). Add each new one with what it shows. Under `artifacts/trainwo
 
 | Save | What it shows | Tasks |
 |---|---|---|
+| `feedback/discord/bug-reports/1581766209769054360-1-trainsworld-singapore-day-292_1.save` | Community save (weik, Discord 12-13): 0.4 Singapore/Malaysia save (level 41) with `LOS1` one-way marks on three balloon lines: 84 Laluan Utara-Selatan (5 player one-way stops: 7597, 7695, 7816, 7817, 7818) and 108/109 Laluan Canning-Pasir Putih CCW/CW (4 leg-stop stations on single-track loop ends) (`mend_tests.rs` `t7181_weik_one_way_marks_survive_play`, override with `T7181_SAVE`) | T-7181, T-6428 |
 | `scratch/d-stops/tashkent-1126.save` | Her 12-19 11:26 Tashkent: Line 2's runs came apart after a turn-stop removal (`mend_tests.rs` `t7155_her_tashkent_line2_loads_joined`) | T-7155 |
 | `scratch/cityload/na640.save` | North America, 12-14. On Auto the pool dropped from three workers to one just after loading and spent 131 seconds reopening packs and calculating trips again. | T-6595 |
 | `scratch/orchestrator/berlin/trainsworld-berlin-day-2.save` | Her 12-14, Berlin Central: node 1 stored guessed fan pairs (6-vs-4) after deleting two tracks and drawing a double from the loose pair, creating diagonal fake crossovers and forcing Line 2 over automatic crossover 50 (`mend_tests.rs` `t6551_her_berlin_save_node1`) | T-6551 |

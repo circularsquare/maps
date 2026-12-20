@@ -229,6 +229,12 @@ fn t6419_old_one_way_mark_on_a_ring_keeps_it_in_one_lap() {
         vec![(a, false), (b, true), (d, false), (a, false)],
         vec![(a, false), (d, false), (c, true), (a, false)],
     ]);
+    let mut one_stops: Vec<u32> = net.line_ones(l).iter().map(|&(st, _)| st).collect();
+    one_stops.sort_unstable();
+    let mut want = vec![b, c];
+    want.sort_unstable();
+    assert_eq!(one_stops, want, "closed ring line_ones names both marked stops");
+    assert!(t.line_one_stops(l).is_empty(), "hover feed stays empty on closed loops");
     assert!(!net.runs_off_path(runs, [net.line_path(l), &net.back_path(l).unwrap()], net.line_balloon(l)));
 }
 

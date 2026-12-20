@@ -913,11 +913,17 @@ fn has_open_return(runs: &Runs) -> bool {
     !runs[1].is_empty() && !exact_closed(&runs[0])
 }
 
-/// The `ones` view of a line's runs: each station stopped at in one run only that a player can make one-way, with its
-/// side. A station one-way by its track (a leg's, or by its platforms) is no one-way stop.
+/// The `ones` view of a line's runs: on a closed line, every stop carrying the player's `one` mark (from either lap);
+/// on an open line, each station stopped at in one run only that a player can make one-way, with its side.
 pub fn ones_of(net: &Network, runs: &Runs) -> Vec<(u32, u8)> {
     let mut ones: Vec<(u32, u8)> = vec![];
-    if has_open_return(runs) {
+    if exact_closed(&runs[0]) {
+        for s in runs[0].iter().chain(runs[1].iter()) {
+            if s.one && s.side < 2 && !ones.iter().any(|x| x.0 == s.serves) {
+                ones.push((s.serves, s.side));
+            }
+        }
+    } else if has_open_return(runs) {
         for (r, s) in runs[0].iter().map(|s| (0, s)).chain(runs[1].iter().map(|s| (1, s))) {
             let one = !runs[1 - r].iter().any(|x| x.serves == s.serves) && net.can_one_stop(s.serves);
             if one && !ones.iter().any(|x| x.0 == s.serves) {

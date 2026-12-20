@@ -408,8 +408,13 @@ impl TrackApi {
         self.record_stop_click(id, station, |a| a.one_way_stop_in(id, station))
     }
     /// T-3711: the stations of a line's one-way stops the player set.
+    /// Empty on closed loops: shift-click on loops isn't offered in the UI, so the hover keeps no hint there.
     pub fn line_one_stops(&self, id: u32) -> Vec<u32> {
-        crate::track::runs::ones_of(&self.w.net, self.w.net.line_runs(id)).into_iter().map(|x| x.0).collect()
+        let runs = self.w.net.line_runs(id);
+        if crate::track::runs::exact_closed(&runs[0]) {
+            return vec![];
+        }
+        crate::track::runs::ones_of(&self.w.net, runs).into_iter().map(|x| x.0).collect()
     }
     /// T-4013, T-4333: set per-direction boarding-only / disembarking-only on a rail or bus line's stop `station`
     /// (`kind` is `pack_only(run0, run1)`, each 2-bit half 0 both, 1 `BOARD_ONLY`, 2 `ALIGHT_ONLY`; 0 clears both),

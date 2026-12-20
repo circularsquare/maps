@@ -1493,3 +1493,214 @@ fn t7209_her_legionowo_split_joins_on_load() {
     assert_eq!(healed.add_stop(line3, 756), 0, "adding Legionowo east to Line 3: {}", healed.issues());
     assert!(!healed.line_broken(line3), "Line 3 runs with Legionowo east added");
 }
+
+#[test]
+#[ignore]
+fn t7181_weik_one_way_marks_survive_play() {
+    let path = std::env::var("T7181_SAVE").unwrap_or_else(|_| {
+        let in_tree = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../artifacts/trainworld/feedback/discord/bug-reports/1581766209769054360-1-trainsworld-singapore-day-292_1.save"
+        );
+        if std::path::Path::new(in_tree).exists() {
+            in_tree.to_string()
+        } else {
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../../artifacts/trainworld/feedback/discord/bug-reports/1581766209769054360-1-trainsworld-singapore-day-292_1.save"
+            )
+            .to_string()
+        }
+    });
+    let lines = [84u32, 108, 109];
+
+    #[derive(Clone, PartialEq, Eq, Debug)]
+    struct LineSnap {
+        runs: [Vec<(u32, u8, bool)>; 2],
+        ones: Vec<(u32, u8)>,
+        one_way: bool,
+        kind: crate::track::net::LoopKind,
+        svc_laps: Vec<(u32, Vec<usize>, Vec<usize>)>,
+        ways: Vec<(u32, Vec<u8>)>,
+    }
+
+    let snap = |a: &TrackApi, l: u32, marked: &[u32]| -> LineSnap {
+        let net = &a.w.net;
+        let r = net.line_runs(l);
+        let runs = [
+            r[0].iter().map(|s| (s.serves, s.side, s.one)).collect(),
+            r[1].iter().map(|s| (s.serves, s.side, s.one)).collect(),
+        ];
+        let ones = net.line_ones(l).to_vec();
+        let one_way = a.line_one_way(l);
+        let kind = net.line_kind[l as usize];
+        let ls = &a.w.svc.lines[l as usize];
+        let svc_laps = marked
+            .iter()
+            .map(|&st| {
+                let mut stopped = vec![];
+                let mut away = vec![];
+                for (ri, run) in ls.runs.iter().enumerate() {
+                    if run.stop_idx.iter().any(|&k| {
+                        let nd = run.nodes[k as usize];
+                        nd == st || net.station_of(nd).map(|s| s.0) == Some(st)
+                    }) {
+                        stopped.push(ri);
+                    }
+                    if run.away.iter().any(|&(_, s)| s == st) {
+                        away.push(ri);
+                    }
+                }
+                (st, stopped, away)
+            })
+            .collect();
+        let ways = marked
+            .iter()
+            .map(|&st| {
+                let mut w: Vec<u8> = if net.node_ok(st) {
+                    net.node_ports[st as usize]
+                        .ends()
+                        .iter()
+                        .map(|&c| net.oneway_of(c >> 1))
+                        .collect()
+                } else {
+                    vec![]
+                };
+                w.sort_unstable();
+                (st, w)
+            })
+            .collect();
+        LineSnap { runs, ones, one_way, kind, svc_laps, ways }
+    };
+
+    let marked_of = |a: &TrackApi, l: u32| -> Vec<u32> {
+        let r = a.w.net.line_runs(l);
+        let mut out: Vec<u32> = r[0]
+            .iter()
+            .chain(r[1].iter())
+            .filter(|s| s.one)
+            .map(|s| s.serves)
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    };
+
+    let mut a = load_real(&path).unwrap_or_else(|| panic!("weik save missing at {path}"));
+    let watched: Vec<Vec<u32>> = lines
+        .iter()
+        .map(|&l| {
+            let stops = a.w.net.line_stops(l);
+            let idxs: &[usize] = if l == 84 { &[5, 6, 7, 13, 14] } else { &[14, 15, 32, 33] };
+            let mut out: Vec<u32> = idxs.iter().filter_map(|&idx| stops.get(idx).copied()).collect();
+            out.sort_unstable();
+            out.dedup();
+            out
+        })
+        .collect();
+    let marked: Vec<Vec<u32>> = lines.iter().map(|&l| marked_of(&a, l)).collect();
+    let base: Vec<LineSnap> = lines.iter().enumerate().map(|(i, &l)| snap(&a, l, &watched[i])).collect();
+
+    for (i, &l) in lines.iter().enumerate() {
+        eprintln!("=== base line {l} ({}) marked={:?} ones={:?} ===", a.line_name(l), marked[i], base[i].ones);
+    }
+
+    let check = |tag: &str, a: &TrackApi, prev: &mut Vec<LineSnap>, first_diff: &mut Option<String>| {
+        for (i, &l) in lines.iter().enumerate() {
+            let cur = snap(a, l, &watched[i]);
+            if cur != prev[i] {
+                if first_diff.is_none() {
+                    *first_diff = Some(format!("{tag} line {l}"));
+                }
+                eprintln!("DIFF at {tag} line {l}:");
+                if cur.runs != prev[i].runs {
+                    eprintln!("  runs[0] marked: {:?} -> {:?}",
+                        prev[i].runs[0].iter().filter(|x| x.2).collect::<Vec<_>>(),
+                        cur.runs[0].iter().filter(|x| x.2).collect::<Vec<_>>());
+                    eprintln!("  runs[1] marked: {:?} -> {:?}",
+                        prev[i].runs[1].iter().filter(|x| x.2).collect::<Vec<_>>(),
+                        cur.runs[1].iter().filter(|x| x.2).collect::<Vec<_>>());
+                }
+                if cur.ones != prev[i].ones {
+                    eprintln!("  ones: {:?} -> {:?}", prev[i].ones, cur.ones);
+                }
+                if cur.one_way != prev[i].one_way || cur.kind != prev[i].kind {
+                    eprintln!("  one_way/kind: ({},{:?}) -> ({},{:?})", prev[i].one_way, prev[i].kind, cur.one_way, cur.kind);
+                }
+                if cur.svc_laps != prev[i].svc_laps {
+                    eprintln!("  svc_laps: {:?} -> {:?}", prev[i].svc_laps, cur.svc_laps);
+                }
+                if cur.ways != prev[i].ways {
+                    eprintln!("  ways: {:?} -> {:?}", prev[i].ways, cur.ways);
+                }
+                prev[i] = cur;
+            }
+        }
+    };
+
+    let mut prev = base.clone();
+    let mut first_diff: Option<String> = None;
+
+    // 2. Keep legacy (no edit)
+    check("2_keep_legacy", &a, &mut prev, &mut first_diff);
+
+    // 3. Redraw all
+    a.upgrade_all_legacy_stations();
+    check("3_redraw_all", &a, &mut prev, &mut first_diff);
+
+    // 4. finalize_line_crossovers on each of the three lines
+    for &l in &lines {
+        a.finalize_line_crossovers(l);
+    }
+    check("4_finalize_crossovers", &a, &mut prev, &mut first_diff);
+
+    // 5. save round trip at save::LEVEL
+    let bytes = a.save();
+    let mut rt = TrackApi::new(-73.985, 40.758, true);
+    rt.set_load_level(crate::track::save::LEVEL);
+    assert!(rt.load(&bytes), "round-trip save loads");
+    a = rt;
+    check("5_save_round_trip", &a, &mut prev, &mut first_diff);
+
+    // 6. w.reload()
+    a.w.reload();
+    check("6_world_reload", &a, &mut prev, &mut first_diff);
+
+    // 7. allocate_unallocated and rebuild_service
+    a.w.allocate_unallocated();
+    a.w.rebuild_service();
+    check("7_alloc_and_rebuild_service", &a, &mut prev, &mut first_diff);
+
+    assert_eq!(first_diff, None, "no event changed one-way marks, service laps, or track ways");
+
+    // Line 84: 5 player one-way stops stay marked in line_runs and line_ones, pinned as nodes (not merged),
+    // hover feed stays empty on closed loops, and service run 0 visits each once.
+    assert_eq!(marked[0], watched[0], "line 84 kept all 5 RunStop::one marks on load");
+    assert_eq!(marked_of(&a, 84), marked[0], "line 84 kept all 5 RunStop::one marks after play");
+    let mut l84_ones: Vec<u32> = a.w.net.line_ones(84).iter().map(|&(st, _)| st).collect();
+    l84_ones.sort_unstable();
+    assert_eq!(l84_ones, marked[0], "line 84 line_ones matches RunStop::one marks");
+    assert!(a.line_one_stops(84).is_empty(), "line 84 hover feed stays empty on closed loop");
+    for &st in &marked[0] {
+        assert!(a.w.net.anchor_of(st).is_none(), "line 84 marked stop {st} pinned by line_pins (not merged)");
+    }
+
+    // Lines 108 and 109: their 4 LOS1 stops are one-way by track (leg_stop), so they carry no RunStop::one mark
+    // and stay leg stops served once per lap across all events.
+    for (i, &l) in lines.iter().enumerate() {
+        for &st in &watched[i] {
+            if l != 84 {
+                assert!(a.w.net.leg_stop(st), "line {l} stop {st} stays a one-way leg stop");
+            }
+            let hits = a.w.svc.lines[l as usize].runs[0]
+                .stop_idx
+                .iter()
+                .filter(|&&k| {
+                    let nd = a.w.svc.lines[l as usize].runs[0].nodes[k as usize];
+                    nd == st || a.w.net.station_of(nd).map(|s| s.0) == Some(st)
+                })
+                .count();
+            assert_eq!(hits, 1, "line {l} stops at {st} once per lap");
+        }
+    }
+}
