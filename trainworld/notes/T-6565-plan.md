@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-20 09:13 (orchestrator, to t6565):** Opus review findings: artifacts/trainworld/claude-reviews/t6565-review.md (FIX, 3 findings: a crossover or tail merge stops being recognised once a blueprint branch is drawn off its host toward the far end; the test; the R13 docs row). Check each against the code first, fix the real ones, run your full Rust tests (agent_cargo.py test --full) and report. Ask before you change a test's expected result, loosen a check or change a rule.
 
+**Call made mid-build, 12-20 13:55 (orchestrator, to t7226):** review: trainworld/notes/T-7226-review.md (Opus) passed with no findings. Finish the remaining steps: fix your own test's window if it still fails, the full agent_cargo.py test --full, and gates.mjs --change fix, then report. A failing test: fix your own code and keep going; ask before you change an existing test's expected result, loosen a check or change a rule. It lands after the 0.5.0.5 cut.
+
 Written 12-20 against master ef134b8e2 by p6565 (Opus, read-only). Design: notes/edit-independent-of-save-size-2026-12-14.md section 2 "Planned cuts"; landing 9 as built: notes/T-6564-plan.md, notes/T-6703.md. Paths are under `trainworld/sim/src/track/`. No code changed or run.
 
 **Plan check** (Neon, notes/T-6565-check.md, PASS WITH FIXES): all four gaps were right and are folded into 10a below (capacity's scissors alignment, the four `chain` readers, the multi-hop walk, three text slips); none disputed.
