@@ -1,5 +1,10 @@
 # T-7161 plan: the router starts optimistic, the close owns stop 0's turnaround
 
+**Mid-build call (orch 20, 12-19 21:00, from the Opus code-written review artifacts/trainworld/review/t7161-review.md
+finding 1, and the Neon check's gap 1):** `TurnState::open` sets FRESH when `can_start && net.port_count(start) != 1`
+(not `> 1`), so anchor stations (0 ports) keep master's FRESH and only a 1-port end starts not-FRESH. Add the review's
+anchor stop-0 case (router price equals the stored price).
+
 Planned 2026-12-19 against master after T-7119 (BEND_TIE_S is in `Pass::next`, which this plan does not touch).
 Diagnosis: notes/T-7161-diagnosis.md. One landing, one Neon run.
 
