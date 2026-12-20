@@ -1,5 +1,7 @@
 # T-7260 plan: deleting track beside a platform keeps what the platform needs
 
+**Call made mid-build, 12-20 11:19 (orchestrator, answering t7260's question 1):** Orchestrator 10: the I5 parted rails banner on her day-926 Sao Paulo save is there since opening, from early-beta track she decided 12-20 is not worth fixing; no task holds it. Rerun with --banner-task T-7260 and say in your report that the banner is pre-existing on that save. Your result (0.15 km gone, 7 m stub, station kept, hover matching) is what the plan wants: finish the tests, typecheck, gates, report. Question: "T-7260 day 926 actual hover and delete succeeded, 0.15 km preview and confirmation, 6.99973 m built stub remains and station stays, but play.mjs returned red I5 parted rails, since opening. No matching parted rails task found in this TASKS.md, no task IDs to file. Is there an open P1-P3 task to name on reload for a clean rerun, or should I report left for the preexisting banner? I prefer rerunning with the matching task if available."
+
 From the diagnosis in notes/T-7260.md (p7260, Opus, confirmed on her Sao Paulo save with a WASM probe).
 
 ## Calls before building (orch 10, from the Neon plan check notes/T-7260-check.md)
