@@ -1,5 +1,7 @@
 # T-4484 plan: monorail at crossings and ramps (stage M2 of T-4335)
 
+**Call made mid-build, 12-20 18:59 (orchestrator, to t4484):** FYI from the orchestrator, no action now: t7219 also changes net/derive.rs derive_with (3 lines). Keep your change there as small as the plan needs; whichever lands second rebases and merges both.
+
 Written against the t4335 tree (T-4483 built, rebased on master after 1efda34de; join rule R109). Paths are under `trainworld/sim/src/track/` unless they start with `app/`, `docs/` or `wiki/`. Line numbers in the readers are from that tree. Nothing here was run.
 
 **Differs from the task text, plainly:** the task names three facts to become row values (who gives way at a flat crossing, monorail's ramp length, street lead-ins). Two of them pick out the same kinds as the row's existing `road_crossings` flag (street tram, tram, busway: the kinds whose vehicles drive on sight like road traffic). So they become one field, `on_sight`, which replaces `road_crossings`, instead of two new booleans that would have to stay in step with it. The ramp lengths become two number fields.
