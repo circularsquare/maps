@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-20 08:48 (orchestrator, to t6565):** Heads-up: tree t7232 (T-7232, deleting dead outer-parting code) also changes sim/src/track/wasm/route.rs bundle_ends. It will likely land before you. When I tell you it has landed, rebase with node trainworld/checks/agent-tree.mjs rebase t6565 (resolve, then agent-tree.mjs continue t6565). Keep going meanwhile.
 
+**Call made mid-build, 12-20 09:13 (orchestrator, to t6565):** Opus review findings: artifacts/trainworld/claude-reviews/t6565-review.md (FIX, 3 findings: a crossover or tail merge stops being recognised once a blueprint branch is drawn off its host toward the far end; the test; the R13 docs row). Check each against the code first, fix the real ones, run your full Rust tests (agent_cargo.py test --full) and report. Ask before you change a test's expected result, loosen a check or change a rule.
+
 Written 12-20 against master ef134b8e2 by p6565 (Opus, read-only). Design: notes/edit-independent-of-save-size-2026-12-14.md section 2 "Planned cuts"; landing 9 as built: notes/T-6564-plan.md, notes/T-6703.md. Paths are under `trainworld/sim/src/track/`. No code changed or run.
 
 **Plan check** (Neon, notes/T-6565-check.md, PASS WITH FIXES): all four gaps were right and are folded into 10a below (capacity's scissors alignment, the four `chain` readers, the multi-hop walk, three text slips); none disputed.
