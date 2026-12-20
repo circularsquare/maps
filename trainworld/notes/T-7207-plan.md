@@ -1,5 +1,7 @@
 # T-7207 plan: a platform on a parallel track beside a station builds again
 
+**Call made mid-build, 12-20 01:21 (orchestrator, to t7207):** Review findings: artifacts/trainworld/review/t7207-review.md. Mid-build call on its PLAN CHANGE (test expectation only, no rule): in t6578, keep rails only outside the deleted station's own room and pin push s to the remaining span, as the review sets out; the 1.1 m west-end move is the deleted station's room going away, which is right. Block 4 of t7207's test: the short passing loop now builds, so assert it (rc 0, no issues) rather than only record it. Fix the rest of the findings, rebase onto master (agent-tree.mjs rebase t7207), run your full tests (agent_cargo.py test --full) and report. Ask before changing any other expected result.
+
 Written 12-20 against master 368f66eb0 by a read-only planner. Paths are under `trainworld/sim/src/track/` unless they
 start with `trainworld/`. Nothing here was run.
 
