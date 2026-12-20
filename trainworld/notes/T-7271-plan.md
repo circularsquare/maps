@@ -1,5 +1,7 @@
 # T-7271 plan: each disk store prunes itself
 
+**Call made mid-build, 12-20 12:15 (orchestrator, to t7271):** Orchestrator 10: the Neon review of your delete rules asks for 4 fixes: trainworld/notes/T-7271-review.md. Check each against the code and fix the real ones; any doubt about a delete resolves toward not deleting. Then the unit tests, a fresh full dry run (list its totals and any path in a protected place), gates, report. Don't run it for real.
+
 Revised 12-20 after the Opus plan check ([T-7271-check.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-7271-check.md)) against master. One landing, Astra.
 
 ## Calls before building (orch 10, from round-2 check, VERDICT: simplest, gaps 1-4)
