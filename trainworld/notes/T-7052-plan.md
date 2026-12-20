@@ -1,5 +1,7 @@
 # T-7052 plan: tram stop selection ring matches the dot
 
+**Call made mid-build, 12-20 06:36 (orchestrator, to t7052):** Heads-up: tree t7205 (track reach) also changes app/src/map/rendererShaders.ts (a reach texture and uniforms, not STATION_VS) and lands first. Keep your change to TRAM_DOT and STATION_VS only. When I tell you it has landed, run node trainworld/checks/agent-tree.mjs rebase t7052 and resolve any conflict keeping both changes (agent-tree.mjs continue t7052 for resolved files).
+
 Written against master c3b39a1c8. Paths are under `trainworld/app/src/map/`. Nothing here was run. Source: notes/code-health-sweep-2026-12-18.md finding 3.
 No goal is made less true, and nothing here differs from the task as filed.
 
