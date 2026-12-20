@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 16:13 (orchestrator, to t7252):** Neon review: PASS (artifacts/trainworld/review/t7252-review.md), no findings to fix. Finish the plan's remaining checks: the one game run on resaved-nyc.save (own Vite, ?demandWorkers=3) with its two savedCosts reads, t5453-split-balance.mjs, held-saves.mjs (load path) and the gates, then report. The bench (perf_bench compare) is mine; ask for it in your report, don't run it.
 
+**Call made mid-build, 12-20 16:22 (orchestrator, to t7252):** t5453-split-balance.mjs is broken on master the same way (the demandCache.ts import is unchanged since 12-18; your tree doesn't touch it), filed as T-7298: skip it, it is not yours. Run held-saves.mjs (load path) and report; I run the bench.
+
 Written 12-20 against master e93998527 from the diagnosis (notes/T-7252.md, run records
 `artifacts/trainworld/perfbench/runs/t7252-costs-*.json`). Paths are under `trainworld/app/src/` unless they start with
 `trainworld/`. Nothing here was run. Serves P2 ("Loading and editing are within 20% of 0.4.7, on players' big saves as
