@@ -4,8 +4,51 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { playStates } from './lib/play-state.mjs';
 import { SEE, STATE, formatInvariant, uncoveredBanners } from './lib/reads.mjs';
 import { openTask } from './twpaths.mjs';
+
+test('game discovery keeps unreadable processes and removes only confirmed stale files', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'play-state-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  let result;
+  const { games, game, statePath, readState } = playStates(dir, () => result);
+  const state = { port: 6199, pid: process.pid, phase: 'ready' };
+  writeFileSync(statePath(state.port), JSON.stringify(state));
+  for (result of [
+    { status: 0, stdout: '  \r\n' },
+    { status: 1, stdout: 'access denied' },
+    { status: null, error: new Error('spawn failed') },
+  ]) {
+    assert.deepEqual(games(), [{ ...state, owner: 'unknown' }]);
+    assert.equal(game(state.port).owner, 'unknown');
+    assert.deepEqual(readState(state.port), state);
+  }
+  result = { status: 0, stdout: 'node "checks/play.mjs" serve {}' };
+  assert.equal(game(state.port).owner, 'game');
+  result = { status: 0, stdout: 'node other.mjs' };
+  assert.deepEqual(games(), []);
+  assert.equal(readState(state.port), null);
+});
+
+test('discovery preserves a newer game on the port and treats only ESRCH as absent', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'play-state-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const port = 6142;
+  const { games, statePath, readState } = playStates(dir, () => {
+    writeFileSync(statePath(port), JSON.stringify({ port, pid: 2 }));
+    return { status: 0, stdout: 'another command' };
+  });
+  writeFileSync(statePath(port), JSON.stringify({ port, pid: 1 }));
+  const kill = t.mock.method(process, 'kill', () => true);
+  assert.deepEqual(games(), []);
+  assert.equal(readState(port).pid, 2);
+  for (const code of ['EPERM', 'EACCES', 'ESRCH']) {
+    kill.mock.mockImplementation(() => { throw Object.assign(new Error(), { code }); });
+    assert.equal(games()[0]?.owner, code === 'ESRCH' ? undefined : 'unknown');
+  }
+  assert.equal(readState(port), null);
+});
 
 test('file loads report a fresh refusal in place or on return to the menu', (t) => {
   const tw = { client: { lastLoad: { from: 'file' } }, world: { value: { save: { lines: [] } } }, tools: {}, noticeLog: [] };

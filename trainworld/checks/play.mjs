@@ -58,7 +58,8 @@
 // Snapshot and restore were tried and not kept (trainworld/notes/T-3666.md).
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { alive, gameProcess, playStates } from './lib/play-state.mjs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -72,7 +73,7 @@ import { openTask } from './twpaths.mjs';
 const ME = fileURLToPath(import.meta.url);
 const TREE = fileURLToPath(new URL('../../', import.meta.url)).replace(/[\\/]$/, '');
 const DIR = join(tmpdir(), 'tw-play');
-const statePath = (port) => join(DIR, `${port}.json`);
+const { statePath, readState, removeState, game, games } = playStates(DIR);
 const logPath = (port) => join(DIR, `${port}.log`);
 const OUT_CAP = 3000;
 /** T-4375: `--phone`, an Android phone as the game sees one: its user agent (so `mobileDevice()` and the phone defaults
@@ -80,8 +81,6 @@ const OUT_CAP = 3000;
 const PHONE = { deviceScaleFactor: 3, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' };
 const MAX_S = 170; // a tool call still running at 180 s is moved to the background
 
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
-const readState = (port) => { try { return JSON.parse(readFileSync(statePath(port), 'utf8')); } catch { return null; } };
 // (Windows refuses the rename while `start` has the file open to read it: try again a moment later)
 const writeState = (s) => {
   mkdirSync(DIR, { recursive: true });
@@ -92,19 +91,6 @@ const writeState = (s) => {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
   }
 };
-/** the pid is alive and still a game process (pids are reused, and a state file outlives a crash or a reboot) */
-const ours = (pid) => {
-  if (!alive(pid)) return false;
-  if (process.platform !== 'win32') return true;
-  const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}").CommandLine`], { encoding: 'utf8', windowsHide: true });
-  return /play\.mjs"?\s+serve\b/.test(r.stdout ?? '');
-};
-/** the open games, a stale state file removed */
-const games = () => (existsSync(DIR) ? readdirSync(DIR) : []).filter((f) => /^\d+\.json$/.test(f)).map((f) => readState(f.slice(0, -5))).filter((s) => {
-  if (s && ours(s.pid)) return true;
-  if (s) rmSync(statePath(s.port), { force: true });
-  return false;
-});
 
 function parseArgs(argv) {
   const pos = [], opt = {};
@@ -124,8 +110,8 @@ function fail(msg, code = 1) { console.log(JSON.stringify({ ok: false, error: ms
 /** this tree's one open game, or the one on --port */
 function pick(opt) {
   if (opt.port) {
-    const s = readState(opt.port);
-    if (!s || !ours(s.pid)) fail(`no game open on :${opt.port}; node trainworld/checks/play.mjs start <city|save> --port ${opt.port}`);
+    const s = game(opt.port);
+    if (!s) fail(`no game open on :${opt.port}; node trainworld/checks/play.mjs start <city|save> --port ${opt.port}`);
     return s;
   }
   const mine = games().filter((s) => s.tree === TREE);
@@ -180,8 +166,8 @@ async function start({ pos, opt }) {
   const save = /\.save$/i.test(what) || existsSync(what) ? resolve(what) : null;
   if (save && !existsSync(save)) fail(`no such save: ${save}`);
   const bannerTask = checkBannerTask(opt);
-  const old = readState(port);
-  if (old && ours(old.pid)) {
+  const old = game(port);
+  if (old) {
     if (old.tree !== TREE) fail(`:${port} has a game from another tree (${old.tree}); pick your own Vite port`);
     fail(`a game is already open on :${port} (${old.what}); play.mjs stop, or play.mjs reload <city|save>`);
   }
@@ -193,7 +179,6 @@ async function start({ pos, opt }) {
   if (base && port !== 8800) fail(`--base is for 8800's build; a Vite on :${port} serves the game at its root`);
   try { await fetch(url, { signal: AbortSignal.timeout(5000) }); } catch { fail(`no Vite on :${port}: node trainworld/checks/dev-nowatch.mjs ${port}`); }
   mkdirSync(DIR, { recursive: true });
-  rmSync(statePath(port), { force: true });
   const fd = openSync(logPath(port), 'w');
   const conf = { port, url, what, save, mode: opt.mode ?? null, run: !!opt.run, query: opt.query ?? '', size: opt.size ?? (opt.phone ? '412x915' : null), touch: !!opt.touch || !!opt.phone, phone: !!opt.phone, via: opt.via ?? 'post', idle: Number(opt.idle ?? 30), bannerTask };
   if (opt.cores) env.TW_CORES_WANT = String(opt.cores);
@@ -203,7 +188,7 @@ async function start({ pos, opt }) {
   const t0 = Date.now(), limit = secs(opt, 100) * 1000;
   for (;;) {
     const s = readState(port);
-    if (s?.phase === 'ready' || s?.phase === 'failed') {
+    if (s && s.pid === child.pid && (s.phase === 'ready' || s.phase === 'failed')) {
       if (s.phase === 'failed') {
         console.log(`failed: ${s.error}\n${tail(logPath(port))}`);
         await call(s, 'stop', {}, 20);
@@ -233,23 +218,29 @@ async function start({ pos, opt }) {
 
 function tail(file, n = 12) { try { return readFileSync(file, 'utf8').trimEnd().split('\n').slice(-n).join('\n'); } catch { return ''; } }
 
+function canStop(s, owner) {
+  if (owner === 'unknown') fail(`cannot verify game process ${s.pid} on :${s.port}`);
+  return owner === 'game';
+}
+
 async function client(cmd, { pos, opt }) {
   if (cmd === 'status') {
     const all = games();
-    for (const g of all) console.log(`:${g.port} ${g.what} ${g.phase}, pid ${g.pid}, ${g.cores} cores, since ${new Date(g.startedAt).toLocaleTimeString()}, tree ${g.tree}`);
+    for (const g of all) console.log(`:${g.port} ${g.what} ${g.owner === 'unknown' ? 'unknown' : g.phase}, pid ${g.pid}, ${g.cores} cores, since ${new Date(g.startedAt).toLocaleTimeString()}, tree ${g.tree}`);
     if (!all.length) console.log('no games open');
     return;
   }
   const s = pick(opt);
   const full = !!opt.full;
   if (cmd === 'stop') {
+    canStop(s, s.owner);
     const r = await call(s, 'stop', {}, 20);
     for (let i = 0; i < 80 && alive(s.pid); i++) await new Promise((res) => setTimeout(res, 250));
-    if (ours(s.pid)) {
+    if (canStop(s, gameProcess(s.pid))) {
       // the game process did not end: stop it (only that pid) and its Chrome by profile path
-      try { process.kill(s.pid); } catch {}
+      try { process.kill(s.pid); } catch (e) { if (e.code !== 'ESRCH') fail(e.message); }
       killChrome(s.profile);
-      rmSync(statePath(s.port), { force: true });
+      if (!alive(s.pid)) removeState(s);
       console.log(JSON.stringify({ ok: true, forced: true, note: r.error ?? null }));
     } else console.log(JSON.stringify({ ok: true, stopped: `:${s.port} ${s.what}` }));
     return;
@@ -323,7 +314,7 @@ async function serve(conf) {
     stopping = true;
     log('stopping');
     await closeBrowser();
-    rmSync(statePath(conf.port), { force: true });
+    removeState(state);
     process.exit(code);
   }
 
