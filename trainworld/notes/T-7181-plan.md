@@ -1,5 +1,7 @@
 # T-7181 plan: one-way stops stay one-way while the game runs
 
+**Call made mid-build, 12-20 09:52 (orchestrator, to t7181):** You've run agent_cargo.py test t7181 3 times without a pass. Don't run it again yet. Write 3-5 lines in notes/T-7181.md: which of the plan's outcomes (A-D) the reproduction showed, what the test expects and gets, and the premise your next change tests. If the reproduction matched none of A-D, that's the plan's stop: report Fate: left with the failure output and your read.
+
 Written 12-20 against master 3e01d776d, read only (no cargo, no game run). Paths under `trainworld/sim/src/track/` unless
 they start otherwise. The save reads are two scripts in `artifacts/trainworld/scratch/p7181/` (`peek.py`, `lines.py`).
 
