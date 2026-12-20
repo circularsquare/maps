@@ -1,0 +1,28 @@
+VERDICT: simplest
+Grouping by `(peer_e, peer_w)` in `continues_across` ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1638-L1693)) and storing `own` alongside `keys` on `PlatformHop`/`PlatformCover`/`PlatformStop` keeps the 1-group fast path on ordinary track and preserves the per-piece `junction_moves` check ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1669-L1691)) without walking each track separately and re-grouping afterward. `together(n)` cleanly isolates anchor-move callers that must stay on one piece.
+
+2. edit time ok
+Where tracks do not part there is still one group per joint, so walk work is unchanged on existing track; where tracks part, the work list adds one `continues_across` per branch within platform reach, with no whole-world scan and `platform_index` ([stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1404-L1420)) still doing one walk per anchor.
+
+3. derived state: none
+Walks, covers and `own` lists are computed on demand from stored pieces and anchor records; nothing new is stored or kept in sync.
+
+4. visible: as asked
+Stations can be placed or lengthened over tracks that part/meet and track edits that part under a platform are no longer refused; hover ghosts stop cleanly at a split (`-4`) and let the worker decide on click.
+
+4b. limits: ok
+No fixed speed or memory stop rules; no penalty, rule or test limit removed; 0 track rule rows added or rewritten (only R42's Check column in [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L85) gains the new test).
+
+5. gaps: six concrete fixes needed in the plan before building:
+- **Missed `continues_across` caller:** [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1148) (`check_node`) calls `self.continues_across(e, 1 - which, &keys).err().unwrap_or(Meets::Joint)` and is missing from both the Readers table and Changes.
+- **`built_past` omitted from Changes:** listed in Production files, and [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1375-L1383) is actually by-value (not by-position), but its `if hop.covered >= half { break; }` and early `return Some(hop.covered)` assume a single monotonic chain; with branching hops it must `continue` (not `break`) and return the minimum `hop.covered` across branches.
+- **`addtrack.rs:388` misread:** the plan says "`addtrack.rs:388` and `:526-535` take spans per hop", but `station_stretch` ([addtrack.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/addtrack.rs#L388), [addtrack.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/addtrack.rs#L439-L440)) consumes `hops.next()` sequentially as a single chain; on a split it will pop the second leg's hop at the far end of the first leg. `addtrack.rs:388` should read `together(n)` instead of raw branching `hops`.
+- **Rejoining branches in `platforms_on`:** the plan explicitly supports two legs that split and rejoin (`seen` per branch, and the fixture rejoins), which emits two hops for the rejoined piece `e` with disjoint `own`/`keys`. [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1513-L1519) breaks after the first matching hop (`break;`), silently dropping the second track on `e`; remove `break;` (or merge same-piece hops).
+- **`room_issue` stop selection:** `PlatformSide::stop()` as "nearest stop" by `covered` alone can pick the wrong stop when one branch hits a `Meets::Station` (with `platform_reach`) further away than a `Meets::End` on another branch; [stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1324-L1335) ranks by `clear + reach - s.covered`, so `room_issue` should pick across `s.stops` by shortfall (`at(st).2`), not raw `covered`.
+- **`joinThrough` at `-4`:** in [stationSnap.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stationSnap.ts#L144), [stationSnap.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stationSnap.ts#L160-L165), and [stationSnap.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stationSnap.ts#L225-L240), `layoutIssues` checks `short > 0` before looking at `ahead.issue`; at `next === -4`, `joinThrough` must return `gap: Infinity` (not just `issue: ""`) so no empty refusal string is pushed.
+- Island platforms across a split: `station_plats_with` ([spread.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread.rs#L870-L910)) with `key_on`, `lanes_around_in`/`lane_corridors`/`strips_clear` ([lanes.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread/lanes.rs#L210-L344)), and per-anchor-track `covered_shift_ends` ([way.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/spread/way.rs#L328-L375), deduplicated by `owed` in [ends.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/ends.rs#L409-L411)) all hold up cleanly once the above fixes are included. Done command, fixture, and unchanged-test expectations are complete; no new off-by-default mode or pricing step is added.
+
+6. goal T4 still untrue: a stop spanning street tram and tram track (and other non-listed track refusals) still refuses; held by T-6497 ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L878)). (Both T4 and T9 get truer: parting tracks under a platform and stations over parting tracks are no longer refused.)
+goals: none further away
+
+CHECK: PASS WITH FIXES
