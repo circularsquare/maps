@@ -1,5 +1,7 @@
 # T-7209 plan: hand-linked rail ends that meet are joined too (R9)
 
+**Call made mid-build, 12-19 22:22 (orchestrator, answering t7209's question 1):** Copied her save to C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7209/fetched/t7209-warsaw-day-378.save (inside maps, so worker_copy.py can copy it into your tree as checks/fixtures/t7209-warsaw-day-378.save). Use it for the fixture, the load test and the Vite run; don't skip the fixture. Question: "The plan asks for checks/fixtures/t7209-warsaw-day-378.save as a copy of C:/Users/anita/Downloads/trainsworld-trainsworld-warsaw-day-356-day-378.save, and also a Vite game run on her save. worker_copy.py only allows copying from maps or temp (Downloads is outside). Can you copy that save into my worktree fixtures (or temp/scratch) for me, or should I skip the fixture file until landing? I would prefer you place a copy in temp or my tree fixtures so I can run t7209_her_legionowo_split_joins_on_load and the Vite check."
+
 Written 12-19 against master bd4d8edfe. Paths are under `trainworld/sim/src/track/` unless they start otherwise. Nothing
 was built; the cause was read from the code and confirmed on her save by decoding it and loading it into master's WASM in
 Node (no Vite run was needed). Same approach as her ask, no visible extras, no refusal or rollback added.
