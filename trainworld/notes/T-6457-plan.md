@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 09:06 (orchestrator, answering t6457's question 1):** Yes to both: the DOM copy with PlainStops loop cap markup beside the screenshot is fine. Changelog: use the closest existing area for the line panel (a lines area if changelog.py has one, else scheduling) with --fix. Question: "T-6457: NYC has no lineStats.loop lines and loop caps are off while editing. For the one plain last-hidden screenshot I would include a DOM copy with the PlainStops loop cap markup alongside to check shared CSS, unless you prefer another fixture. Changelog has no line panel area, I would use scheduling --fix. OK?"
 
+**Call made mid-build, 12-20 09:07 (orchestrator, answering t6457's question 2):** Open it again yourself: node trainworld/checks/play.mjs (how-to at its top) starts a hosted game on your port the same way you did for the pre-edit repro; a game closing after idle is normal. If play.mjs refuses to open one, report the exact command and its output. Question: "T-6457 hosted game on 6189 disappeared after pre-edit repro and typecheck. play.mjs status --port 6189 says no games open. Please restore the game so I can run the required post-edit probe and screenshot. Pre-edit confirmed 67.56 viewport px overrun for three 22.5px rows."
+
 Written 12-20 against master 8d6678300; revised after Neon's check (notes/T-6457-check.md, two build hazards folded in
 below). Read only; nothing was run. The code shows a path that gives exactly the report (dots at 25 px steps below the
 list, over Schedule, while Edit stops is on), so no save is needed.
