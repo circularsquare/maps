@@ -435,6 +435,15 @@ class BuilderGuardTests(unittest.TestCase):
             self.assertIn("(T-1) reported: r-", msg)
             self.assertNotIn("secret old report body", msg)
 
+    def test_close_ends_open_builder_session(self):
+        builder.write_log(self.run, "Read allow")
+        self.assertTrue(builder.session_open(self.run))
+        with mock.patch.object(sys, "argv", ["builder.py", "close", self.run.name, "--why", "report received"]), \
+                mock.patch.object(sys, "stdout"):
+            self.assertEqual(builder.main(), 0)
+        self.assertFalse(builder.session_open(self.run))
+        self.assertIn("report received", (self.run / builder.LOG).read_text(encoding="utf-8"))
+
     def test_time_limit_enforces_wrapup_and_resets_after_handback(self):
         def fmt(epoch):
             return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(epoch))

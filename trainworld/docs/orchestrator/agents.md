@@ -141,6 +141,7 @@ when you start it, `helpers.py end <name>` when it reports.
   the session that started it, so that session stays until its builders land. A worker with a tree stays on the board until its tree
   is landed, removed or released.
 - TaskStop leftover background work once a report is in.
+- Once a builder without SubagentHandback has reported and stopped, run `venv\Scripts\python.exe trainworld/tools/builder.py close <run> --why "<one line>"` before landing its tree.
 
 ## Trainworld orchestrator only
 

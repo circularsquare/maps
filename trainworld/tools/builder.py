@@ -9,6 +9,7 @@ functions (claude_agent's worker rules, tree_guard.py --worker, worker_allowlist
         for any agent.
     builder.py hook     the PreToolUse hook of tw-builder.md, on each of a builder's tool calls (stdin JSON)
     builder.py run <run> -- '<command>'     one Bash call approved by the builder hook
+    builder.py close <run> --why "<one line>"     orchestrator records a finished session without SubagentHandback
 
 The hook ties a builder to its run by the "Builder run: <run>" line of the prompt it was started with (read from the top
 of its own transcript), and the run to that one agent (agent.txt, written once). Then:
@@ -462,12 +463,13 @@ def judge(data, log):
     return verdict
 
 
-def write_log(run, text):
+def write_log(run, text, *, required=False):
     try:
         with open(run / LOG, "a", encoding="utf-8") as f:
             f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time()))} {text}\n")
     except OSError:
-        pass
+        if required:
+            raise
 
 
 def _summary(data, run):
@@ -570,10 +572,19 @@ def main():
     r = sub.add_parser("run")
     r.add_argument("run")
     r.add_argument("command")
+    c = sub.add_parser("close")
+    c.add_argument("run")
+    c.add_argument("--why", required=True)
     a = ap.parse_args()
     try:
         if a.cmd == "run":
             return launch(a.run, a.command)
+        if a.cmd == "close":
+            run, _, _ = run_paths(a.run)
+            if not a.why.strip() or a.why.splitlines() != [a.why]:
+                ap.error("--why must be one nonempty line")
+            write_log(run, f"SubagentHandback allow orchestrator close: {a.why.strip()}", required=True)
+            return 0
         a.tree = a.tree or a.name
         if not valid_name(a.name):
             ap.error("invalid builder name")
