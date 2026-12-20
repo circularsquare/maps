@@ -625,6 +625,8 @@
   "colourPicker.hue": "Screen-reader label of the colour picker's hue strip.",
   "colourPicker.hex": "Screen-reader label of the colour picker's text box holding a colour as a hex code such as #3366cc.",
   "colourPicker.add": "Screen-reader label of the + square in the line colour picker's swatch grid that adds the current colour to the palette.",
+  "colourPicker.addTip": "Tooltip for + in the colour picker. It saves the selected colour as a swatch.",
+  "colourPicker.removeTip": "Tooltip for × in the colour picker. The player then chooses a swatch to remove.",
   "colourPicker.remove": "Screen-reader label of the × square in the line colour picker's swatch grid that arms removing a colour from the palette: a title line, then a tip telling the player to click a colour next.",
   "common.aboutGame": "Link at the foot of the start menu and of Settings that opens the game's about page on Anita's site in a new tab (what the game is, who made it, its data sources).",
   "common.shiftSkip": "Grey last line of the hover on a delete or remove button or tool (delete tool, Delete line, Remove station, Remove building, Remove fare area, Remove in the selection bar). Shift is the key; holding it while clicking skips the are-you-sure question.",

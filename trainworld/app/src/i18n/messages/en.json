@@ -624,6 +624,8 @@
   "colourPicker.hue": "Hue",
   "colourPicker.hex": "Color as hex",
   "colourPicker.add": "Add color to palette",
+  "colourPicker.addTip": "Add current color to palette",
+  "colourPicker.removeTip": "Remove a color from palette",
   "colourPicker.remove": "Remove color from palette\nThen click a color",
   "common.aboutGame": "About this game",
   "common.shiftSkip": "Shift+click to skip confirmation",
