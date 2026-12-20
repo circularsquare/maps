@@ -88,38 +88,56 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
   const ul = useRef<HTMLUListElement>(null);
   useTightTimes(ul);
   // the rows' centres in the list, and the room kept above and below it for ends past the rows
-  const [geo, setGeo] = useState<{ ys: number[]; width: number; pad: [number, number] }>({ ys: [], width: 340, pad: [0, 0] });
+  const [geo, setGeo] = useState<{ rows: { y: number; shown: boolean }[]; width: number; pad: [number, number] }>({ rows: [], width: 340, pad: [0, 0] });
   const byNum = linesByNum(w), names = stationNames(w);
   const stopName = (line: number, stop: number) => names.get(byNum.get(line)?.stops[line === l.num && turnRows ? turnRows[stop]?.i ?? -1 : stop] ?? "") ?? "";
   const addAt = (line: number, stop: number) => { const s = byNum.get(line)?.stops[stop]; return s && adder ? adder(s) : null; };
   const lay = tracePhase("stop-diagram-layout", () => relatedLayout(groups, {
     line: l.num, stopS: turnRows ? turnRows.map((r) => stopS[r.i] - (r.lead ? lap : 0)) : stopS, width: geo.width, loop, flip, sideStop: (line, stop) => addAt(line, stop) !== null,
-    rowY: (i) => geo.ys[i] ?? i * 25 + 12.5,
+    rowY: geo.rows.length ? (i) => (geo.rows[i] ?? geo.rows[geo.rows.length - 1]).y : undefined,
     lineName: (n) => byNum.get(n)?.name ?? "",
     stopName,
   }));
-  const listH = geo.ys.length ? geo.ys[geo.ys.length - 1] + 13 : lay.rows.length ? lay.rows[lay.rows.length - 1].y + 13 : 0;
-  const pad: [number, number] = [Math.ceil(Math.max(0, -lay.extent[0])), Math.ceil(Math.max(0, lay.extent[1] - listH))];
-  // the rows' centres as laid out, for the drawing (a row is 25 px, 24 on a phone); rows that are
-  // not the drawing's (stations passed, while stops are edited) are skipped
-  useLayoutEffect(() => tracePhase("stop-diagram-measure", () => {
+  const listH = geo.rows.some((r) => r.shown) ? geo.rows[geo.rows.length - 1].y + 13 : 0;
+  const padding = useRef<[number, number]>([0, 0]);
+  padding.current = listH ? [Math.ceil(Math.max(0, -lay.extent[0])), Math.ceil(Math.max(0, lay.extent[1] - listH))] : [0, 0];
+  const measure = () => tracePhase("stop-diagram-measure", () => {
     const el = ul.current;
     if (!el) return;
-    // An optimistic stop removal hides its row until the worker answers. Hidden rows have
-    // offsetTop 0: subtracting the list's padded top feeds negative positions back into padding.
-    const ys = Array.from(el.querySelectorAll<HTMLElement>(":scope > li[data-r]"), (c, i) =>
-      c.offsetHeight ? c.offsetTop - el.offsetTop + c.offsetHeight / 2 : geo.ys[i] ?? i * 25 + 12.5);
+    // Keep layout indices stable while a removal is pending. Hidden rows collapse onto
+    // the displayed row above, or the first displayed row for a hidden start.
+    let y = 0;
+    const rows = Array.from(el.querySelectorAll<HTMLElement>(":scope > li[data-r]"), (c) => {
+      const h = c.offsetHeight;
+      if (h) y = c.offsetTop - el.offsetTop + h / 2;
+      return { y, shown: h > 0 };
+    });
+    const first = rows.findIndex((r) => r.shown);
+    for (let i = 0; i < first; i++) rows[i].y = rows[first].y;
     const width = el.parentElement?.clientWidth ?? 340;
-    const same = width === geo.width && ys.length === geo.ys.length && ys.every((y, i) => Math.abs(y - geo.ys[i]) <= 0.5) && pad[0] === geo.pad[0] && pad[1] === geo.pad[1];
-    if (!same) setGeo({ ys, width, pad });
-  }));
+    const pad = padding.current;
+    setGeo((prev) => {
+      const same = width === prev.width && pad[0] === prev.pad[0] && pad[1] === prev.pad[1] &&
+        rows.length === prev.rows.length && rows.every((r, i) => r.shown === prev.rows[i].shown && Math.abs(r.y - prev.rows[i].y) <= 0.5);
+      return same ? prev : { rows, width, pad };
+    });
+  });
+  useLayoutEffect(measure);
+  useEffect(() => {
+    const el = ul.current;
+    if (!el) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const pick = (n: number) => { const o = byNum.get(n); if (o) selection.value = { kind: "line", line: o.id }; };
   const stats = w.lineStats[l.id], stopOnly = stats?.stopOnly ?? {};
   const halfId = `rs-half-${l.num}`, halfRightId = `rs-half-r-${l.num}`;
 
   // crossing bars: the bullets after a row's name (all of them, up to TALL_MAX, where more than two
   // stretch the row's mark, T-1786), or the first two lines crossing a side line's row
-  const bars = lay.rows.map((r) => {
+  const bars = lay.rows.map((r, i) => {
+    if (!geo.rows[i]?.shown) return [];
     const drawn = new Set(r.drawn);
     const lines = r.lStop >= 0 ? transfers(r.lStop, drawn).map((o) => o.num) : r.cross.slice(0, ROUND_MAX);
     return lines.slice(0, lines.length > ROUND_MAX ? TALL_MAX : ROUND_MAX);
@@ -145,7 +163,7 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
   });
   return (
     <div class="related" style={{ "--c": colour, "--gw": W + "px", "--spine": lay.spineX + "px", paddingTop: geo.pad[0] + "px", paddingBottom: geo.pad[1] + "px" }}>
-      <svg class="related-draw" width={W} height={listH + geo.pad[0] + geo.pad[1]}>
+      {listH > 0 && <svg class="related-draw" width={W} height={listH + geo.pad[0] + geo.pad[1]}>
         <defs>
           <linearGradient id={halfId}><stop offset="50%" stop-color={colour} /><stop offset="50%" stop-color="#fff" /></linearGradient>
           <linearGradient id={halfRightId} x1="1" x2="0"><stop offset="50%" stop-color={colour} /><stop offset="50%" stop-color="#fff" /></linearGradient>
@@ -168,6 +186,7 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
         {lay.rows.length > 0 && <line x1={lay.spineX} x2={lay.spineX} y1={lay.rows[lay.spine[0]].y} y2={lay.rows[lay.spine[1]].y} stroke={colour} stroke-width={BAR} />}
         {lay.loopEnds.map((d) => <path d={d} fill="none" stroke={colour} stroke-width={BAR} />)}
         {lay.pills.map((p) => {
+          if (!geo.rows[p.row]?.shown) return null;
           const r = lay.rows[p.row], n = bars[p.row].length, h = pillHeight(n, p.big), w = Math.min(h, 10);
           const stopId = r.lStop >= 0 ? l.stops[turnRows ? turnRows[r.lStop]?.i ?? -1 : r.lStop] ?? "" : "";
           // T-4333: single-column spine dot yields to the split semicircle/arrow control when restricted
@@ -177,7 +196,7 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
           return <rect class={p.passed ? "pill passed" : "pill"} style={side ? { fill: `url(#${side === "right" ? halfRightId : halfId})` } : undefined} x={p.x0 - w / 2 - 1} y={r.y - h / 2 - 1} width={p.x1 - p.x0 + w + 2} height={h + 2} rx={w / 2 + 1} data-tip={side && stats ? oneWayTip(stats, side) + "\n" + p.tip : p.tip} />;
         })}
         </g>
-      </svg>
+      </svg>}
       <ul class="stops related-rows" ref={ul}>
         {rows}
       </ul>

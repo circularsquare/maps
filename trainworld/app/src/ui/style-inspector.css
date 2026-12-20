@@ -299,8 +299,8 @@ rect.now { fill-opacity: .45; }
 .stops { list-style: none; margin: 0; padding: 0; --soft: 0.5px; }
 .stops li { position: relative; display: flex; align-items: center; gap: 6px; min-height: 25px; padding-left: 28px; }
 .stops li::before { content: ""; position: absolute; left: 7px; width: 6px; top: 0; bottom: 0; background: var(--c); transform: translateX(var(--soft)); }
-.stops li:first-child::before { top: 50%; }
-.stops li:last-child::before { bottom: 50%; }
+.stops li:nth-child(1 of :where(:not(.guess-out)))::before { top: 50%; }
+.stops li:nth-last-child(1 of :where(:not(.guess-out)))::before { bottom: 50%; }
 /* T-1886: the dot centred on the bar's middle (10px) by a transform, since a scaled border is
    floored to whole pixels and an offset worked out from its width lands left of the bar */
 .stops li::after { content: ""; position: absolute; left: 10px; top: 50%; transform: translate(calc(-50% + var(--soft)), -50%); box-sizing: content-box;
