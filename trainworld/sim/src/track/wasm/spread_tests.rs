@@ -3014,3 +3014,204 @@ fn t7207_a_platform_facing_a_beside_track_moves_nothing() {
         assert!(a.issues().is_empty(), "block 4 issues: {}", a.issues());
     }
 }
+
+#[test]
+fn t7197_a_blueprint_platform_between_new_tracks_pushes_the_outer_one() {
+    use super::draw::TEMPLATE_SINGLE;
+    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
+    use crate::track::params::{PLATFORM_STRIP_M, TRACK_PITCH_M};
+
+    let picture_rows = |a: &TrackApi, n: u32| -> (f64, Vec<(u8, f64, u8)>) {
+        let v = a.station_picture(n);
+        let mut k = 7;
+        let mut out = vec![];
+        for _ in 0..v[6] as usize {
+            out.push((v[k + 1] as u8, v[k + 3], v[k + 8] as u8));
+            k += PICTURE_ROW + v[k + 7] as usize;
+        }
+        (v[0], out)
+    };
+    let built_rails = |a: &TrackApi| -> Vec<(u32, u8, Vec<[f64; 2]>)> {
+        snapshot_rails(&a.w.net, 10.0)
+            .into_iter()
+            .filter(|&(pe, key, _)| {
+                a.w.net.edge_built[pe as usize] && a.w.net.edge_recs[pe as usize].recs().iter().any(|r| r.key == key && !r.planned)
+            })
+            .collect()
+    };
+    let setup = || -> (TrackApi, u32, u32) {
+        let mut a = api();
+        let e = route(&mut a, 2);
+        assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let m = station(&a);
+        add_quoted(&mut a, e, -1);
+        add_quoted(&mut a, e, -1);
+        (a, e, m)
+    };
+
+    const MASTER_QUOTE: f64 = 146.925914633230;
+
+    // 1. Both new tracks blueprint: platform between them pushes the outer one out at once.
+    {
+        let (mut a, e, m) = setup();
+        let (right, rows) = picture_rows(&a, m);
+        assert_eq!(rows.len(), 4);
+        let (k_inner, k_outer) = (rows[2].0, rows[3].0);
+        let before_save = a.save();
+        let cash_before = a.cash();
+        let built_before = built_rails(&a);
+
+        assert_eq!(a.add_station_platform(m, k_inner, right, 0, 1), 0, "{}", a.issues());
+        assert!((a.cash() - cash_before).abs() < 1e-9, "adding blueprint platform charges nothing");
+        assert_rails_kept("block 1 built tracks", &a.w.net, &built_before, 1.0);
+        let quote = a.blueprint_cost();
+        assert!((quote - MASTER_QUOTE).abs() < 1e-6, "block 1 quote {quote} vs master {MASTER_QUOTE}");
+        for s in [1910.0, 2000.0, 2090.0] {
+            let gap = (a.w.net.rail(e, k_inner).off_at(s) - a.w.net.rail(e, k_outer).off_at(s)).abs();
+            assert!((gap - (TRACK_PITCH_M + PLATFORM_STRIP_M)).abs() < 1e-3, "block 1 gap at {s}: {gap}");
+        }
+        assert!(a.w.net.station_planned(m) && a.w.net.has_blueprint_platforms(m));
+        assert_eq!(a.station_planned_slots(m), vec![2]);
+        let (_, rows_after) = picture_rows(&a, m);
+        assert_ne!(rows_after[2].2 >> 4, 0, "picture must still mark laid blueprint platform held");
+
+        let after_save = a.save();
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.save(), before_save);
+        assert_eq!(a.redo(), 0);
+        assert_eq!(a.save(), after_save);
+
+        let all_before_construct = snapshot_rails(&a.w.net, 10.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let charged = cash_before - a.cash();
+        assert!((charged - quote).abs() < 1e-6, "charged {charged} vs quote {quote}");
+        assert_rails_kept("block 1 across construct", &a.w.net, &all_before_construct, 1.0);
+    }
+
+    // 2. Built track would move: stays held until Construct.
+    {
+        let (mut a, _e, m) = setup();
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let (right, rows) = picture_rows(&a, m);
+        let k_inner = rows[2].0;
+        let spread_before = a.w.net.station_spread(m).unwrap();
+        let rails_before = snapshot_rails(&a.w.net, 10.0);
+
+        assert_eq!(a.add_station_platform(m, k_inner, right, 0, 1), 0, "{}", a.issues());
+        assert_eq!(a.w.net.station_spread(m).unwrap(), spread_before, "built track must stay unmoved until Construct");
+        assert_rails_kept("block 2 built track", &a.w.net, &rails_before, 1.0);
+    }
+
+    // 3. Station tool click joining the station on the inner new track.
+    {
+        let (mut a, e, m) = setup();
+        let k = a.w.net.k_at(0.0);
+        let (_, rows) = picture_rows(&a, m);
+        let (k_inner, k_outer) = (rows[2].0, rows[3].0);
+        let before_save = a.save();
+        let cash_before = a.cash();
+        let built_before = built_rails(&a);
+
+        let es = a.w.net.project(e, 2000.0, 0.0).0;
+        let (_, iy, _) = a.w.net.track_pos_at(e, k_inner, es);
+        assert_eq!(a.add_station_as(3, e, 2000.0, iy, 200, "S2".into(), TEMPLATE_SINGLE, 1, 2000.0, iy - 1.0 * k), 0, "{}", a.issues());
+        let station_count = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some()).count();
+        assert_eq!(station_count, 1, "station tool click must join existing station");
+        assert!((a.cash() - cash_before).abs() < 1e-9, "joining blueprint platform charges nothing");
+        assert_rails_kept("block 3 built tracks", &a.w.net, &built_before, 1.0);
+        let quote = a.blueprint_cost();
+        assert!((quote - MASTER_QUOTE).abs() < 1e-6, "block 3 quote {quote} vs master {MASTER_QUOTE}");
+        for s in [1910.0, 2000.0, 2090.0] {
+            let gap = (a.w.net.rail(e, k_inner).off_at(s) - a.w.net.rail(e, k_outer).off_at(s)).abs();
+            assert!((gap - (TRACK_PITCH_M + PLATFORM_STRIP_M)).abs() < 1e-3, "block 3 gap at {s}: {gap}");
+        }
+        assert!(a.w.net.station_planned(m) && a.w.net.has_blueprint_platforms(m));
+        assert_eq!(a.station_planned_slots(m), vec![2]);
+        let (_, rows_after) = picture_rows(&a, m);
+        assert_ne!(rows_after[2].2 >> 4, 0, "picture must still mark joined laid blueprint platform held");
+
+        let after_save = a.save();
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.save(), before_save);
+        assert_eq!(a.redo(), 0);
+        assert_eq!(a.save(), after_save);
+
+        let all_before_construct = snapshot_rails(&a.w.net, 10.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let charged = cash_before - a.cash();
+        assert!((charged - quote).abs() < 1e-6, "charged {charged} vs quote {quote}");
+        assert_rails_kept("block 3 across construct", &a.w.net, &all_before_construct, 1.0);
+    }
+
+    // 4. Editing a laid blueprint platform: use-only edit, no-op check, piece-only Construct, and failed re-lay.
+    {
+        use crate::track::net::{face_blueprint, face_plan, face_use, BOARD_ONLY, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+        let (mut a, e, m) = setup();
+        let (right, rows) = picture_rows(&a, m);
+        let k_inner = rows[2].0;
+        let cash_before = a.cash();
+        assert_eq!(a.add_station_platform(m, k_inner, right, 0, 1), 0, "{}", a.issues());
+        let quote_all = a.blueprint_cost();
+        assert!((quote_all - MASTER_QUOTE).abs() < 1e-6);
+
+        let (_, rows_added) = picture_rows(&a, m);
+        let pid = rows_added[2].1 as u32;
+        let face_of = |a: &TrackApi| -> u16 {
+            match a.w.net.platform(crate::track::net::PlatformId(pid)).unwrap().at().unwrap() {
+                crate::track::net::PlatformAt::On { face, .. } => face,
+            }
+        };
+        assert!(face_blueprint(face_of(&a)));
+        assert_eq!(face_of(&a) & FACE_SIDES, FACE_RIGHT);
+        assert_eq!(face_plan(face_of(&a)), FACE_RIGHT);
+
+        // Use-only edit on a laid blueprint: keeps laid sides and rails, updates use, free.
+        let before_use = a.save();
+        let rails_before_use = snapshot_rails(&a.w.net, 10.0);
+        assert_eq!(a.set_platform_edges(m, pid, right, 0, 2), 0, "{}", a.issues());
+        assert!((a.cash() - cash_before).abs() < 1e-9);
+        assert_eq!(face_of(&a) & FACE_SIDES, FACE_RIGHT);
+        assert_eq!(face_plan(face_of(&a)), FACE_RIGHT);
+        assert_eq!(face_use(face_of(&a), true), BOARD_ONLY);
+        assert_rails_kept("block 4 use-only edit", &a.w.net, &rails_before_use, 1.0);
+        let after_use = a.save();
+
+        // No-op edit on a laid blueprint pushes nothing to the undo stack.
+        assert_eq!(a.set_platform_edges(m, pid, right, 0, 2), 0, "{}", a.issues());
+        assert_eq!(a.save(), after_use);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.save(), before_use, "no-op must not have pushed an undo entry");
+        assert_eq!(a.redo(), 0);
+        assert_eq!(a.save(), after_use);
+
+        // Piece-only Construct while the laid blueprint holds a push: rails stay put; the push's price is charged
+        // with the piece because the outer track is now built with its stored push, leaving 0 for the platform later.
+        let rails_before_piece = snapshot_rails(&a.w.net, 10.0);
+        assert_eq!(a.construct(&[e], &[]), 0, "{}", a.issues());
+        let piece_charged = cash_before - a.cash();
+        assert_rails_kept("block 4 piece-only construct", &a.w.net, &rails_before_piece, 1.0);
+        assert!(a.w.net.station_planned(m) && a.w.net.has_blueprint_platforms(m));
+        assert!((piece_charged - quote_all).abs() < 1e-6, "piece_charged {piece_charged} vs quote_all {quote_all}");
+        assert!(a.blueprint_cost() < 1e-9, "remaining blueprint cost after piece construct: {}", a.blueprint_cost());
+
+        // Failed re-lay after piece Construct: flipping the blueprint platform's edge toward the built track is held,
+        // keeps the old laid sides (FACE_RIGHT) while updating face_plan (FACE_LEFT), and moves no now-built rail.
+        let cash_after_piece = a.cash();
+        let rails_before_flip = snapshot_rails(&a.w.net, 10.0);
+        assert_eq!(a.set_platform_edges(m, pid, right, 1, 0), 0, "{}", a.issues());
+        assert!((a.cash() - cash_after_piece).abs() < 1e-9);
+        assert!(face_blueprint(face_of(&a)));
+        assert_eq!(face_of(&a) & FACE_SIDES, FACE_RIGHT, "held edit must keep old laid sides");
+        assert_eq!(face_plan(face_of(&a)), FACE_LEFT, "held edit updates plan");
+        assert_rails_kept("block 4 failed re-lay", &a.w.net, &rails_before_flip, 1.0);
+        let (_, rows_flipped) = picture_rows(&a, m);
+        assert_ne!(rows_flipped[2].2 >> 4, 0, "picture must mark held planned edge");
+
+        // Constructing the station afterwards builds the platform with its new plan.
+        assert_eq!(a.construct(&[], &[m]), 0, "{}", a.issues());
+        assert!(!face_blueprint(face_of(&a)));
+        assert_eq!(face_of(&a) & FACE_SIDES, FACE_LEFT);
+        assert_eq!(face_plan(face_of(&a)), 0);
+    }
+}

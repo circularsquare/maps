@@ -879,7 +879,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   track count (T-5034), snaps and appends platforms to it on the tracks it lacks (`join_op`), at its middle (a
   one-track station so becomes a two-way one), refused where it has them all (`PlatformsThere`); further offset stays a
   separate station (disjoint tracks of the same piece may overlap lengthwise, `check_anchor`). On a constructed station
-  (T-5066) those added platforms land as blueprint (`face_blueprint`: planned sides in `face_plan` with no sides laid yet),
+  (T-5066) those added platforms land as blueprint (`face_blueprint`: planned sides in `face_plan`, with laid sides
+  set equal to `face_plan` at once when taking their room moves no built track and left at 0 otherwise),
   undoable and free to place, drawn as blueprint boxes beside the built station (`station_planned_slots`), quoted and
   charged at Construct for the added tracks and any spread; trains on them wait for Construct too. The ghost previews the
   tracks along the platform, each with a chevron its way (`station_pick`), snapped to the existing station's
@@ -975,7 +976,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   and the quote reach it), priced once per side-by-side group (`held_group`, with the first built held station carrying what
   the group adds over its partners' stored prices and never below its own laid price, whose tracks still in
   the blueprint, beside it, Construct no longer spreads), so Construct charges the spread it adds and taking a spread away
-  charges and refunds nothing, whatever else the same Construct builds. The room check reads both. On a station still in the blueprint a change is made at once.
+  charges and refunds nothing, whatever else the same Construct builds. The room check reads both. On a station still in the blueprint a change is made at once. A blueprint platform added to a constructed station whose room moves no built track has its sides laid at once and its room taken then, while still being built and charged at Construct.
 - **One-track stations** (T-3332, notes/T-3332.md; `StationData::one`, `wasm/onetrack.rs`): a station's
   platform on one track only (a **one way station**; both tracks is a **two way station**), placed with the station
   bar's Single platform (T-3963) and switched in the station panel's platform picture (a platform block removed or a dashed box added, ui-inspectors.md "Station view"; T-3964). On double track (each pair of quad) the platform is on

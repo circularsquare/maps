@@ -358,7 +358,7 @@ impl StationEdit {
                     })
                 };
                 let track = StationTrack { piece, key, follow };
-                if !face_blueprint(face) && !matches(|f| (!face_blueprint(f)).then_some(f & FACE_SIDES)) {
+                if face_laid(face) && !matches(|f| face_laid(f).then_some(f & FACE_SIDES)) {
                     laid.push(track);
                 }
                 if !matches(|f| Some(face_plan(f) | (f & FACE_BLUEPRINT))) {
@@ -643,6 +643,66 @@ impl Network {
         self.planned_spread_with(n, None, &[], None)
     }
 
+    /// On a constructed station, lay the planned sides of blueprint platforms in `indices` when doing so in the
+    /// committed laid spread moves no built track.
+    pub(crate) fn lay_blueprint_platforms(&self, node: u32, at: &mut PlatformsAt, indices: std::ops::Range<usize>) {
+        if !self.station_built(node) {
+            return;
+        }
+        let mut candidate = at.clone();
+        let mut changed = false;
+        for i in indices {
+            if let Some(PlatformAt::On { face, .. }) = candidate.0.get_mut(i) {
+                if face_blueprint(*face) {
+                    let next = (*face & !FACE_SIDES) | face_plan(*face);
+                    if next != *face {
+                        *face = next;
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if !changed {
+            return;
+        }
+        let sn = self.spread_node(node);
+        let (owner, _) = self.stored_spread_group(sn);
+        let before = self.spread_before(sn, owner);
+        let ask = SpreadAsk { node: sn, planned: false, before: Some(&before), relaid: Some((node, &candidate)), ..Default::default() };
+        let (_, Ok(pushes), _) = self.compute_station_spread(sn, ask) else { return };
+        let built_track = |piece: u32, key: u8| {
+            let i = piece as usize;
+            self.edge_ok(piece)
+                && self.edge_built[i]
+                && self.edge_recs[i].recs().iter().any(|r| r.key == key && !r.planned)
+        };
+        let mut old_built: Vec<Push> = before.pushes.iter().copied().filter(|p| built_track(p.piece, p.key)).collect();
+        let mut new_built: Vec<Push> = pushes.iter().copied().filter(|p| built_track(p.piece, p.key)).collect();
+        if old_built.len() != new_built.len() {
+            return;
+        }
+        let by_span = |a: &Push, b: &Push| {
+            (a.piece, a.key)
+                .cmp(&(b.piece, b.key))
+                .then_with(|| a.s[0].total_cmp(&b.s[0]))
+                .then_with(|| a.s[1].total_cmp(&b.s[1]))
+        };
+        old_built.sort_unstable_by(by_span);
+        new_built.sort_unstable_by(by_span);
+        let same = old_built.iter().zip(&new_built).all(|(a, b)| {
+            a.piece == b.piece
+                && a.key == b.key
+                && (a.d - b.d).abs() <= 1e-3
+                && (a.s[0] - b.s[0]).abs() <= 1e-3
+                && (a.s[1] - b.s[1]).abs() <= 1e-3
+                && (a.l[0] - b.l[0]).abs() <= 1e-3
+                && (a.l[1] - b.l[1]).abs() <= 1e-3
+        });
+        if same {
+            *at = candidate;
+        }
+    }
+
     fn planned_spread_with(&self, n: u32, active: Option<&[u32]>, off: &[u32], widen: Option<(u32, u8)>)
         -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>)
     {
@@ -710,7 +770,7 @@ impl Network {
             let h = self.platform_len(m) as f64 / 2.0;
             for (_, p) in self.node_platforms(m) {
                 if let Some(PlatformAt::On { piece, key, along: Where::Mid(s), face }) = p.at() {
-                    if self.edge_ok(piece) && (held || !face_blueprint(face)) {
+                    if self.edge_ok(piece) && (held || face_laid(face)) {
                         spans.push((piece, key, s - h, s + h));
                     }
                 }
@@ -821,7 +881,7 @@ impl Network {
             let own = covers.first().map_or(&[][..], |c| c.keys.as_slice());
             for p in self.platform_places(m, at) {
                 if let PlatformAt::On { piece, key, along: Where::Mid(m_s), face } = p {
-                    if self.edge_ok(piece) && (planned || !face_blueprint(face)) {
+                    if self.edge_ok(piece) && (planned || face_laid(face)) {
                         let f = if planned { face_planned(face) } else { face };
                         let mut sides = (f & FACE_SIDES) as u8;
                         if anchor_piece == Some(piece) {
@@ -1110,7 +1170,7 @@ impl Network {
                     let ap = self.anchor_of(po.node).map(|(ae, _)| ae);
                     for (_, plat) in self.node_platforms(po.node) {
                         if let Some(PlatformAt::On { piece: pp, key: pk, face, .. }) = plat.at() {
-                            if ap == Some(pp) && po.key_on(pk) == Some(l.key) && (planned || !face_blueprint(face)) && po.mid - hm < span[1] - 1e-6 && po.mid + hm > span[0] + 1e-6 {
+                            if ap == Some(pp) && po.key_on(pk) == Some(l.key) && (planned || face_laid(face)) && po.mid - hm < span[1] - 1e-6 && po.mid + hm > span[0] + 1e-6 {
                                 span[0] = span[0].min(po.mid - hm);
                                 span[1] = span[1].max(po.mid + hm);
                             }
@@ -1507,7 +1567,7 @@ impl Network {
                 }
                 let ap = self.anchor_of(po.node).map(|(ae, _)| ae);
                 let has_plat = self.node_platforms(po.node).into_iter().any(|(_, p)| {
-                    matches!(p.at(), Some(PlatformAt::On { piece: pp, key: k, face, .. }) if ap == Some(pp) && po.key_on(k) == Some(key) && (planned || !face_blueprint(face)))
+                    matches!(p.at(), Some(PlatformAt::On { piece: pp, key: k, face, .. }) if ap == Some(pp) && po.key_on(k) == Some(key) && (planned || face_laid(face)))
                 });
                 let (owner, dp_g) = (self.spread_node(po.node), g.signed(shift.0, shift.1));
                 let has_push = ask.beside.and_then(|b| b.shifts.get(&(owner, g.piece, key))).is_some_and(|d| (d - dp_g).abs() < parting::EVEN_M)

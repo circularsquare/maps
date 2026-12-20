@@ -198,6 +198,10 @@ impl TrackApi {
             };
             let mut at = old.at.clone();
             at.push(PlatformAt::On { piece, key, along: w, face });
+            if old.built {
+                let i = at.len() - 1;
+                net.lay_blueprint_platforms(node, &mut at, i..i + 1);
+            }
             let op = Op::Station { node, data: Some(StationData { at, one: 0, ..old }) };
             return if matches!(w, Where::End(_)) && old.built { self.commit(op, EditMode::charged()) } else { self.run(op) };
         }
@@ -283,7 +287,7 @@ impl TrackApi {
         // (free, moves no track, even beside another piece or on a blueprint) and while held on a built station so built track
         // never shifts before Construct; back to its drawn side drops any plan.
         let new = if face_blueprint(face) {
-            hold(FACE_BLUEPRINT)
+            hold(FACE_BLUEPRINT | if moved_track { 0 } else { face & FACE_SIDES })
         } else if moved_track {
             new
         } else {
@@ -304,12 +308,15 @@ impl TrackApi {
                 new
             }
         };
-        if !moved_track && new == face {
-            return 0;
-        }
-        let Some(d) = with_face(&old, next_key, new) else {
+        let (Some(i), Some(mut d)) = (idx, with_face(&old, next_key, new)) else {
             return self.refuse(Issue::NoSuchNode { node });
         };
+        if face_blueprint(face) {
+            net.lay_blueprint_platforms(node, &mut d.at, i..i + 1);
+        }
+        if !moved_track && d.at == old.at {
+            return 0;
+        }
         if moved_track {
             let laid = |f: u16| !face_blueprint(f);
             let laid_there = there.is_some_and(|j| matches!(old.at.0.get(j), Some(PlatformAt::On { face: f, .. }) if laid(*f)));
@@ -551,7 +558,10 @@ impl TrackApi {
                     _ => None,
                 });
                 if let Some((piece, key, mid, face)) = at {
-                    let laid = if face & FACE_SIDES != 0 || face_blueprint(face) {
+                    // Blueprint platforms are never built yet, even when their sides are laid for blueprint track spread.
+                    let laid = if face_blueprint(face) {
+                        0
+                    } else if face & FACE_SIDES != 0 {
                         face
                     } else {
                         let Some(d) = drawn_face(net, piece, key, mid, right) else { continue };

@@ -8,7 +8,7 @@ use super::super::*;
 use super::{Part, PlannedPiece};
 use crate::track::building;
 use crate::track::frame::wrap_dx;
-use crate::track::net::{face_planned, PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+use crate::track::net::{face_blueprint, face_planned, PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use crate::track::tracks::MAX_TRACKS;
 
 /// Minimum clear platform width between facing tracks of a joined island or Y wedge, ground m (strictly > 5 m).
@@ -810,7 +810,7 @@ impl TrackApi {
                 let mut sf: Vec<(usize, u16)> = vec![];
                 for (_, p) in net.node_platforms(m) {
                     let Some(PlatformAt::On { piece, key, face, .. }) = p.at() else { continue };
-                    if piece != e {
+                    if piece != e || face_blueprint(face) {
                         continue;
                     }
                     let Some(slot) = recs.slot_of(key) else { continue };

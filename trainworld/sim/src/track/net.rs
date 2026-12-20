@@ -436,15 +436,15 @@ pub fn with_face_use(face: u16, right: bool, u: u8) -> u16 {
 /// T-3977: whether `face` is one `PlatformAt::On` may hold: uses only on the sides it has or is to have
 /// (`face_plan`), each `BOARD_ONLY` or `ALIGHT_ONLY` or 0. T-5024: a platform from before faces may hold a plan
 /// with no laid sides (`face & FACE_SIDES == 0`), or a use on its drawn side with neither laid nor planned sides.
-/// T-5066: a blueprint platform (`FACE_BLUEPRINT`) has no laid sides yet, only planned sides (`face_plan`).
+/// T-5066: a blueprint platform (`FACE_BLUEPRINT`) has planned sides (`face_plan`); it may also hold laid sides
+/// (`FACE_SIDES`) when taking their room moved no built track (which stay put if a later edit is held).
 pub fn face_valid(face: u16) -> bool {
     if face & !0x1ff != 0 {
         return false;
     }
     if face_blueprint(face) {
         let sides = face_plan(face);
-        return face & FACE_SIDES == 0
-            && sides != 0
+        return sides != 0
             && [false, true].iter().all(|&r| face_use(face, r) < 3 && (face_use(face, r) == 0 || sides & if r { FACE_RIGHT } else { FACE_LEFT } != 0));
     }
     let sides = (face & FACE_SIDES) | face_plan(face);
@@ -455,6 +455,10 @@ pub fn face_valid(face: u16) -> bool {
 /// T-5066: whether `face` is a platform still in the blueprint on a constructed station: laid and charged at Construct.
 pub fn face_blueprint(face: u16) -> bool {
     face & FACE_BLUEPRINT != 0
+}
+/// Whether `face` takes room in the station's laid spread now (not a blueprint, or a blueprint whose sides are laid).
+pub fn face_laid(face: u16) -> bool {
+    !face_blueprint(face) || (face & FACE_SIDES) != 0
 }
 /// T-4829: the sides a constructed station's platform is to have once Construct runs, bits 6 and 7 of `face` as
 /// `FACE_SIDES`, 0 for none. A change of sides there moves built track, so the station panel holds it until Construct

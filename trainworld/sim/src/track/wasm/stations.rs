@@ -1180,7 +1180,12 @@ impl TrackApi {
             }
         }
         let mut at = old.at.clone();
+        let start = at.len();
         at.extend(new);
+        let end = at.len();
+        if old.built {
+            net.lay_blueprint_platforms(m, &mut at, start..end);
+        }
         Ok(Op::Station { node: m, data: Some(StationData { at, one: 0, ..old }) })
     }
 
