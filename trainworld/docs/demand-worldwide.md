@@ -308,7 +308,9 @@ Tier 0 with census tracts and a household travel survey; notes/T-458.md has the 
   with none at its dwellings), else at its CEP prefix's (five digits) in its municipio, else at the municipio's.
   Public bodies' jobs (natureza 1xxx, empresas publicas, economia mista) and those of firms working at clients' sites
   (CNAE 78, 8011, 8111, 8121) are spread over their municipio by the proxy, public ones scaled to PNAD Continua's
-  public employees by state (Brasilia's RAIS holds 2.9 times its own). Then jobs by the proxy bring the row up to
+  public employees by state (Brasilia's RAIS holds 2.9 times its own). Each CEP, prefix or municipio shares
+  jobs across addresses on both sides of the outline. The row keeps only the inside share, calculated over
+  all municipio addresses for public and clients' site jobs. Then jobs by the proxy bring the row up to
   its people at work, PNAD's rate by state (0.38 Maranhao to 0.54 Santa Catarina) x its people: informal work,
   own-account work and employers. A row whose formal jobs pass that keeps them.
 - **Everyday rates** (T-509) are Brazil's from the OD 2017 microdata, raised to the 0.4 floor (T-7217) ("Everyday trip rates"

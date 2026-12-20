@@ -266,7 +266,7 @@ def job_entries(job, launch=None):
         opts, selected = named_job(args)
         if launch is not None:
             pos = next(i for i in range(len(cmd) - len(args) + 1, len(cmd))
-                       if cmd[i] == opts["names"] and cmd[i - 1] not in ("--root", "--jobs", "--why"))
+                       if cmd[i] == opts["names"] and cmd[i - 1] not in ("--root", "--jobs", "--why", "--fresh"))
             launch[pos] = ",".join(selected)
         return [job, *selected.values()]
     return [job]

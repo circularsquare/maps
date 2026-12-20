@@ -120,6 +120,9 @@ neighbours (`tools/country/backup.py T123 <batch>`). No reset means no backup. O
 claims the rows, stamps `source.rebuilt_for` and sets rows needing a fresh build to `planned`.
 Retries of the same task skip rows already shipped for it. Built and gated rows keep their status.
 An intact parked pack can go straight to the gate once the failure has been addressed.
+For a build-code fix, `build` and `rebuild` accept `--fresh "reason"` (at least 40 characters) to
+back up and reset shipped, built, gated and parked rows unless already rebuilt for this task.
+The reason also allows unchanged retries and is recorded unless supplied separately with `--why`.
 The newest freeze carries the old shipped pack until its replacement passes. Only use the printed
 `restore.py` command while nothing else has written since the backup.
 

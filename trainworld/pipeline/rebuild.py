@@ -34,12 +34,15 @@ def parse_kind(kind, argv):
     parser.add_argument("--jobs", default="2")
     if kind != "solve":
         parser.add_argument("--why", dest="retry_unchanged")
+        parser.add_argument("--fresh")
     opts = vars(parser.parse_args(argv))
     if not re.fullmatch(r"T-\d+", opts["task"]):
         parser.error("expected a task id such as T-6646")
     if opts["jobs"] != "{cores}" and not re.fullmatch(r"[1-9]\d*", opts["jobs"]):
         parser.error("--jobs takes a positive number")
     simbin.why_given(opts.get("retry_unchanged"), "--why")
+    if simbin.why_given(opts.get("fresh"), "--fresh"):
+        opts["retry_unchanged"] = opts["retry_unchanged"] or opts["fresh"]
     return dict(opts, kind=kind)
 
 
@@ -83,7 +86,7 @@ def places(kind, names, root=REAL, rows=None):
 
 
 class Rebuild:
-    REBUILD_FROM = ("shipped", "parked", "planned", "built")
+    REBUILD_FROM = ("shipped", "parked", "built", "gated")
 
     def select(self):
         rows = sorted(self.rows(), key=lambda r: r["order"])
@@ -94,7 +97,7 @@ class Rebuild:
 
     def skip_unchanged(self, rows):
         """T-5719: parked or failed rows unchanged since their failure (simbin.ran_on) are left out, not counted
-        against the run, unless --why "<why>"."""
+        against the run, unless --why or --fresh supplies a reason."""
         if simbin.why_given(self.o.get("retry_unchanged"), "--why"):
             return rows
         sb, same, code = simbin, {}, None
@@ -123,8 +126,11 @@ class Rebuild:
             and (r["status"] in ("built", "gated", "shipped") or (r["status"] == "parked" and not self.needs_build(r)))
 
     def resets(self, r):
-        return (self.o["kind"] != "solve" and not self.rebuilt_already(r)
-                and (r["status"] == "shipped" or r["status"] == "parked" and self.needs_build(r)))
+        if self.o["kind"] == "solve" or self.rebuilt_already(r):
+            return False
+        if self.o.get("fresh"):
+            return r["status"] in self.REBUILD_FROM
+        return r["status"] == "shipped" or r["status"] == "parked" and self.needs_build(r)
 
     def rebuild_rows(self, rows, busy):
         want = self.places
@@ -137,7 +143,7 @@ class Rebuild:
                 continue
             if w in busy:
                 bad.append(f"{w}: claimed by live run {busy[w]}")
-            elif self.rebuilt_already(r) or r["status"] == "gated":
+            elif self.rebuilt_already(r) or r["status"] == "planned":
                 continue
             elif r["status"] not in self.REBUILD_FROM:
                 bad.append(f"{w}: {r['status']}")

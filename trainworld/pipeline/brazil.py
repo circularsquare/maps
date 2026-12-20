@@ -11,7 +11,8 @@
 
 - **Jobs of a planned row** (T-3747): RAIS's active jobs by establishment; a private one's at its CEP's work
   addresses in CNEFE 2022 (else its CEP prefix's, else its municipio's), a public body's spread over its municipio by the
-  jobs proxy, then jobs by the proxy up to the row's people at work (PNAD's rate by state).
+  jobs proxy, then jobs by the proxy up to the row's people at work (PNAD's rate by state). Each row keeps only
+  the share of a key's jobs at addresses inside its outline.
 
     python pipeline/brazil.py sao                (writes the units and survey caches and prints what they hold)
     python pipeline/brazil.py check [ids]        plan_jobs on built rows' res-9 cells against their jobs now; reads only
@@ -379,10 +380,10 @@ def _cell_index(sig, boundary, h):
 
 
 def _share(keys, w, cell, want):
-    """For each wanted key, its cells (sig index) and their shares of the key by w; keys with no cell left out."""
+    """Shares of each wanted key by weight, including cell -1 so an outside match still uses up the key."""
     import pandas as pd
     t = pd.DataFrame({"k": keys, "w": w, "c": cell})
-    t = t[(t.c >= 0) & (t.w > 0) & t.k.isin(want)]
+    t = t[(t.w > 0) & t.k.isin(want)]
     t = t.groupby(["k", "c"], as_index=False).w.sum()
     t["w"] /= t.groupby("k").w.transform("sum")
     return t
@@ -393,7 +394,8 @@ def plan_jobs(city, boundary, sig, weight, ufs):
     CEP's work addresses (CNEFE; a CEP with none, at its addresses), else at the work addresses of the CEP's first five
     digits in its municipio, else the municipio's; public bodies' jobs over their municipio by weight; then, by
     weight over the whole row, the jobs that bring it up to its people at work (PNAD's rate by state x its people):
-    informal work, own-account work and employers, none in RAIS. A row whose formal jobs pass that keeps them all."""
+    informal work, own-account work and employers, none in RAIS. Only the share of each key's formal jobs at
+    addresses inside the row counts. A row whose formal jobs pass its people at work keeps them all."""
     import pandas as pd
     df = plan_setores(city, boundary, ufs)
     units = [(c, g) for c, g in zip(df.CD_SETOR, df.geometry.values)]
@@ -427,6 +429,7 @@ def plan_jobs(city, boundary, sig, weight, ufs):
     cell = _cell_index(sig, boundary, c["h3"])
     cep, mun = c["cep"].astype(np.int64), c["mun"].astype(np.int64)
     own = np.where(pd.Series(c["work"]).groupby(cep).transform("sum").to_numpy() > 0, c["work"], c["all"])
+    before = float(left.jobs.sum())
     steps = {}
     for name, kc, wc, kr in (("CEP", cep, own, lambda t: t.cep.to_numpy()),
                              ("CEP prefix", mun * 100000 + cep // 1000, c["work"], lambda t: (t.mun * 100000 + t.cep // 1000).to_numpy()),
@@ -434,9 +437,11 @@ def plan_jobs(city, boundary, sig, weight, ufs):
         k = kr(left)
         sh = _share(kc, wc, cell, k)
         got = left.assign(k=k).merge(sh, on="k")
-        np.add.at(out, got.c.to_numpy(), got.jobs.to_numpy() * got.w.to_numpy())
+        got = got[got.c >= 0]
+        jobs = got.jobs.to_numpy() * got.w.to_numpy()
+        np.add.at(out, got.c.to_numpy(), jobs)
         hit = np.isin(k, sh.k.unique())
-        steps[name] = float(left.jobs[hit].sum())
+        steps[name] = float(jobs.sum())
         left = left[~hit]
     steps["by weight"] = float(left.jobs.sum())
     for m, j in left.groupby("mun").jobs.sum().items():
@@ -447,6 +452,11 @@ def plan_jobs(city, boundary, sig, weight, ufs):
     pub *= np.array([rates[m // 10000]["public"] for m in pub.index])
     sel = mine & (r["kind"] == KIND_AWAY)
     away = pd.Series(r["jobs"][sel]).groupby(r["mun"][sel]).sum()
+    before += pub.sum() + away.sum()
+    sh = _share(mun, c["all"], cell, muns)
+    inside = sh.w.where(sh.c >= 0, 0).groupby(sh.k).sum()
+    for counts in (pub, away):
+        counts *= inside.reindex(counts.index, fill_value=1.0)
     for m, j in list(pub.items()) + list(away.items()):
         by_weight(cell_mun == m, j)
     formal = out.sum()
@@ -458,7 +468,8 @@ def plan_jobs(city, boundary, sig, weight, ufs):
     J = sum(steps.values())
     print(f"  RAIS {RAIS_YEAR}: {formal:,.0f} formal jobs in {len(muns)} municipios ({pub.sum():,.0f} public, scaled to "
           f"PNAD's public employees, and {away.sum():,.0f} at clients' sites, by weight; the rest by " + ", ".join(f"{k} {v / max(J, 1):.1%}" for k, v in steps.items()) + f"); plus {extra:,.0f} "
-          f"more up to the row's people at work ({workers:,.0f}, PNAD's rate by state); {out.sum():,.0f} jobs, "
+          f"more up to the row's people at work ({workers:,.0f}, PNAD's rate by state); "
+          f"{before - formal:,.0f} jobs at addresses outside the row dropped; {out.sum():,.0f} jobs, "
           f"{out.sum() / P:.3f} a resident", flush=True)
     return out, (f"RAIS {RAIS_YEAR} (MTE/PDET), active jobs by establishment at their CEP's addresses in IBGE CNEFE "
                  f"2022, public bodies' (scaled to PNAD Continua {RAIS_YEAR}'s public employees by state) and those of "

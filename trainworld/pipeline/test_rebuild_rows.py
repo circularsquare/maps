@@ -159,6 +159,36 @@ class RebuildRows(unittest.TestCase):
         self.assertIn("mad: claimed by live run 20261207-1", str(e.exception))
         self.assertEqual([r["id"] for r in self.take("sev")], ["sev"])
 
+    def test_fresh_resets_existing_packs_once(self):
+        reason = "T-7221: jobs of a municipio counted once"
+        ids = "mad,bar,vlc,sev,gra"
+        with self.run.held("plan", "test"):
+            doc = self.run.plan_doc()
+            doc["metros"].append(row("gra", "planned", 5))
+            world_run.shared().write_atomic(self.run.plan_path, json.dumps(doc))
+        with mock.patch.object(self.run, "needs_build", return_value=False):
+            self.assertFalse(any(self.run.resets(r) for r in self.take("bar,sev")))
+            self.run.o.update(world_run.parse_kind("build", ["T-5711", ids, "--fresh", reason]))
+            self.assertEqual(self.run.o["retry_unchanged"], reason)
+            rows = self.take(ids)
+            self.assertEqual([r["id"] for r in rows if self.run.resets(r)], ["mad", "bar", "vlc", "sev"])
+            claimed = self.run.claim(rows)
+            self.assertEqual([r["status"] for r in claimed], ["planned"] * 5)
+            self.assertNotIn("rebuilt_from", claimed[-1]["run"])
+            for r in self.rows:
+                self.run.set_row(r["id"], r["status"])
+            self.assertFalse(any(self.run.resets(r) for r in self.take(ids)))
+
+    def test_fresh_requires_a_reason_and_refuses_held_rows(self):
+        args = ["T-5711", "mad", "--fresh"]
+        with self.assertRaisesRegex(SystemExit, "--fresh"):
+            world_run.parse_kind("rebuild", args + ["short"])
+        self.run.o.update(world_run.parse_kind("rebuild", args + ["T-7221: jobs of a municipio counted once"]))
+        for status in ("held", "unknown"):
+            self.run.set_row("mad", status)
+            with self.assertRaisesRegex(SystemExit, f"mad: {status}"):
+                self.take("mad")
+
     def test_a_retry_keeps_rows_already_rebuilt_for_the_task(self):
         """T-5889: the 12-08 retry of rebuild T-5657 set 174 rows planned again, 5 h of builds."""
         with self.run.held("plan", "test"):
