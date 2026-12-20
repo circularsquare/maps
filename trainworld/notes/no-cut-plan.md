@@ -114,5 +114,4 @@ priority (docs/orchestrator-world.md). Done countries leave the table.
 |---|---|---|---|---|---|
 | Canada | T-6995 | t1375-ca-replan, t5059-ca-*, t4876-tor-ca | 15 km first, 18-20 km likely: census 2016 flows ~2.2 per 100 between our packs (2021, a lockdown month: 1.60), live 1.74. Stage 2: Montreal-Ottawa-Quebec set (mon sij sre shb gat ota kio que) at 15 km against ~2.4, then the line through 0.4; Golden Horseshoe the check (~2.4, live 1.35) (scratch/nocut-reach-a/findings.md) | with cut 12-18, between 1.74 | no |
 | Brazil | T-6996 | t3747-br (failed 12-09) | 5 km, census 2010 centre-west (T-6293); not in borders.json | at 10 km (T-6732 rule) | no |
-| Haiti | T-6997 | t3754-relax, t3754-run | 5 km by analogy: none open (scratch/nocut-reach-b/findings.md) | with cut 12-18, between 3.84 | no |
 | (all zones) | T-4722 | t4722-spikes, t4722-outlines | outlines only, no solve: not a no-cut job | | |

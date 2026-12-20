@@ -34,10 +34,11 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    2.47 -> 2.33, far 0.150 -> 0.122, between 4.20 -> 2.28, as its scratch. Its World Bank rural share was cached from
    the bulk CSV (the API 502s for PK). T-6993, T-6055, T-5571 closed; docs T-7178; pre-T6993 deleted. The world gate
    broke 11:19 on a check fault (T-7154, fixed 13:00). **Saudi Arabia DONE 17:39** (t6994-sa, freeze 20261219-173800): trips 2.82 ->
-   2.86, far 0.187 -> 0.174, between 1.41 -> 1.34, unheld; T-6994 closed, docs folded into T-7178, pre-T6994 deleted. **Haiti QUEUED** after SA (t6997-ht,
-   scratch/t6997prep; HT 5 and HT 0.5 in borders.json 5bf5d28ff; t3754 jobs dropped; ase relaxed, built, then solve
-   cpe-ht, about 1 h; scratch 2.45/0.159/3.84 -> 2.22/0.126/1.88, expect held; T-3754's after-steps listed in the
-   job note, mine to run). Brazil (T-6996): planned (5 waves by region, one solve, kit drafted in scratch/t6996prep),
+   2.86, far 0.187 -> 0.174, between 1.41 -> 1.34, unheld; T-6994 closed, docs folded into T-7178, pre-T6994 deleted. **Haiti DONE 18:55** (t6997-ht, freeze 20261219-185414; approved
+   20261219-185611): trips 2.45 -> 2.22, far 0.159 -> 0.126, between 3.84 -> 1.87, La Gonave (ase) joined; T-6997
+   closed, docs folded into T-7178, pre-T6997 deleted, register row updated. T-3754's checks: stale 0, build_inputs
+   0 flags, zone_origins clean for ase; `start_difficulty.py --fresh --jobs 2` running (bg b54np2v1u, log
+   scratch/orchestrator/startdiff.log): when done, commit app/src/game/start-difficulty.json and close T-3754. Brazil (T-6996): planned (5 waves by region, one solve, kit drafted in scratch/t6996prep),
    scratch fit running in the helper; trips already 1.39 under range. Then CA; Indonesia
    (207 zones, still with the cut, reach 5) has no task in the held-fixes table yet.
    No-cut changelog item c853 lists every country shipped so far (Pakistan added); widen as more ship.

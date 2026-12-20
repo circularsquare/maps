@@ -3,6 +3,54 @@
   "line": "",
   "items": [
     {
+      "id": "c877",
+      "text": "Construct no longer fails on a very large blueprint or a very long line while the roads under it are still loading",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7122",
+      "by": "t7122",
+      "at": "2026-12-19T23:29:06Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c876",
+      "text": "Arrows on a platform edge set to disembarking only went away only at Construct.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7120",
+      "by": "agent",
+      "at": "2026-12-19T23:17:18Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c875",
+      "text": "Long line bullets wrap in map and diagram hovers, so the line name stays readable.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7141",
+      "by": "trainworld orchestrator 17",
+      "at": "2026-12-19T23:08:08Z",
+      "rev": 1,
+      "area": "other",
+      "fix": true
+    },
+    {
+      "id": "c874",
+      "text": "The crowding and upgrades panel fits every station on a narrow screen.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7170",
+      "by": "trainworld orchestrator 17",
+      "at": "2026-12-19T23:08:08Z",
+      "rev": 1,
+      "area": "other",
+      "fix": true
+    },
+    {
       "id": "c873",
       "text": "A train moved in the schedule window can go as far as it waits at the ends, hours on a line with few trains, up from 30 min.",
       "edited": null,
@@ -255,12 +303,12 @@
       "task": "T-5548",
       "by": "world data orch 0",
       "at": "2026-12-19T14:31:58Z",
-      "rev": 4,
+      "rev": 5,
       "area": "demand",
       "fix": false,
       "note": "missed in 0.5.0.4 (her 12-19: leave out, add later); most of these countries shipped no-cut in 0.5.0.4, India after; widen when the rest of the US (T-6814) and more countries ship",
-      "reworded": "commutes are no longer cut off at zone and state lines in China, India, Europe, the US, Pakistan, Saudi Arabia, Korea, Mexico, the Philippines, Turkey, Ukraine, Thailand, Myanmar, Cambodia and Bolivia, so more people commute between neighbouring cities there",
-      "changed": "2026-12-19T22:40:34Z"
+      "reworded": "commutes are no longer cut off at zone and state lines in China, India, Europe, the US, Pakistan, Saudi Arabia, Korea, Mexico, the Philippines, Turkey, Ukraine, Thailand, Myanmar, Cambodia, Haiti and Bolivia, so more people commute between neighbouring cities there",
+      "changed": "2026-12-20T00:01:58Z"
     },
     {
       "id": "c852",
