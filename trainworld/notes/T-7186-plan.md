@@ -1,5 +1,11 @@
 # T-7186 plan: passing tracks at one-way single-track stations
 
+**Mid-build call (orch 20, 12-19 20:55, from the Opus code-written review artifacts/trainworld/review/t7186-review.md):**
+for a single-track station, `passing_cost` quotes the blueprint change from `TrackWorld::trial` (as `flyover_cost` and
+`platform_cost` do): `(cost_after - built_after) - (cost_before - built_before)`, fresh ids released, NaN on refusal. The
+sketch-plus-base-price arithmetic goes for that branch. The two-track quote stays as it is (a follow-up, after an
+edit_bench run shows the cost). No player rule changes (R36: the preview is a dry run of the edit).
+
 Written 12-19 against master 47202a9f7, while T-7119 builds. Paths are under `trainworld/sim/src/track/` unless they
 start with `trainworld/`. Nothing was run. Her answer (ask a-2026-12-19-60): "allow passing tracks at one way".
 
