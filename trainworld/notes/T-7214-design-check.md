@@ -1,0 +1,25 @@
+VERDICT: simplest
+- Both `move_range` rule 1 ([move_train.rs:120-135](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/move_train.rs#L120-L135)) and `floor` ([timing.rs:729-757](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/timing.rs#L729-L757)) test the same fact, and `floor`'s second approximate model (`at_end - excess - lost_at`) is what disagreed with rule 1. Computing the real stand once on drawn trips (`LineSvc::stand_left` + `Service::ref_trips`) and calling it from both places removes the duplicate model; the alternatives (trial retime on every range query, sharing floor's wrong model, or deleting floor's check) are rightly rejected.
+
+2. edit time ok
+- `floor` only enters the moved-train block for lines with `redo[l]` and non-empty `built.moves[l]` ([timing.rs:717](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/timing.rs#L717), [timing.rs:729](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/timing.rs#L729)); `retime` skips unchanged clusters ([timing.rs:453-455](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/timing.rs#L453-L455)), so there is no whole-save work.
+- One `ref_trips` call (two `run_deps_with` scans + one `hand_over`, which is O(N log N) over one line's trips at [service.rs:1125-1225](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service.rs#L1125-L1225)) replaces ~8 `lattice_deps_local` scans across `day_deps`, `train_lost`, and `moved_places` for both runs ([timing.rs:730-732](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/timing.rs#L730-L732), [timing.rs:793-833](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/timing.rs#L793-L833)). Skipping `ref_trips` when the line has no variants after `passing_waits` is a cheap extra gate.
+
+3. derived state: none
+- `ref_trips` is built and dropped inside `floor`; variants remain owned by `retime` (`Service` / `install`).
+
+4. visible: as asked
+- Moving a slow train stops where its own waits fit its real stand before its next departure so the express keeps passing it; existing hover strings (`trainMove.leaves`, `trainMove.arrives`) are reused with no new player text.
+
+4b. limits: ok
+- No fixed speed or memory stop rule, no penalty/rule/test limit removed, and 0 rows added or rewritten in `docs/track-rules.md`.
+
+5. gaps: two small fixes needed
+- **Live `self.shifts` in `ref_trips`:** `run_deps_with` applies `self.shifts[l]` whenever `!plain` ([service.rs:1059](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service.rs#L1059), [service.rs:1086](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service.rs#L1086)). Because `DAY_REF = 10` ([timing.rs:53](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/timing.rs#L53)), an edit on game day 10 with in-flight trains could leak live `self.shifts` into `ref_trips` and `floor`. `ref_trips` should ignore `self.shifts` just as it passes `eras = &[]`.
+- **Trips change beyond lines with moves:** `floor` runs *before* `following` and `tail_follow` in `fit` ([timing.rs:302-321](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/timing.rs#L302-L321)). When a slower line's moved train switches between own and average waits in `floor`, an **unmoved** faster line in the same timing cluster can get different `following`/`tail_follow` variants (and, on a headway line, a different `end_wait`). Update the plan's "Trips change" note to mention unmoved faster partners in the same cluster (the NYC figure diff at landing already covers them).
+- **Verified ok:** every reader of `train_lost`/`Built::lost` ([timing.rs:96](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/timing.rs#L96), `:731`, `:1147`, `:1276`, `:1398`), `Built::days` (`:731`, `:1011`, `:1146`, `:1275`, `:1397`), `moved_places` (`:621`, `:732`, [timing/tests.rs:576](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/timing/tests.rs#L576)), `lost_at` (`:741`, `:745`, `:1196`, `:1204`, `:1321`, `:1327`, `:1452`), and `move_range` matches the plan's readers table. `stand_left` algebra for both `hi` and `lo` matches [move_train.rs:121-135](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/move_train.rs#L121-L135), `timing_key` ignores the calendar ([service/lattice.rs:47-49](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/lattice.rs#L47-L49)), and `spaced_pairs` swaps `svc.moves` to `player_moves` before calling `fit` ([timing.rs:376](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/timing.rs#L376)). (Implementation note: when checking "or one whose next departure is moved", collect moved `draw` times before trimming `buf` to `[t0, t1)` so a trip near `t1` still sees its next departure's `moved` flag.)
+
+6. goals: none further away
+- `T-7214` carries no `GOALS.md` tag in its head line ([TASKS.md:983](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L983)). No track/station refusal is added (T4/T9 untouched), edit cost stays per-cluster (P1/P2 hold), and L4 ("Trains are always drawn on the track they run on") gets slightly truer.
+
+CHECK: PASS WITH FIXES
