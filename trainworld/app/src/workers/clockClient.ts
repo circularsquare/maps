@@ -172,6 +172,8 @@ export interface EditAnswer {
   crossoverOffer?: CrossoverOffer;
   /** T-5223: why turning auto-space on moved no trains */
   autoSpaceWhy?: string;
+  /** T-7163: `[tier, node]` of the committed stop click (`TrackApi.last_click_tier`) */
+  clickTier?: [number, number];
 }
 
 /** T-5054: discard any pending manual crossover offer in the track model. */
@@ -1346,7 +1348,7 @@ export class ClockClient {
         // the world before and after this edit (patched click world or full state) say where its money went
         const sh = this.shares.onEdited(msg, msg.upTo, this.worldBefore, world.value);
         if (sh) this.post({ kind: "chargeShares", seq: sh.seq, ...chargeShares(sh.before, sh.after, sh.line, sh.paid) });
-        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, stations: msg.stations, skipped: msg.skipped, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy });
+        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, stations: msg.stations, skipped: msg.skipped, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy, clickTier: msg.clickTier });
         break;
       }
       case "preview": {

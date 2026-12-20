@@ -18,7 +18,7 @@ impl TrackApi {
 
     pub fn via_path(&mut self, line: u32, edge: u32, slot: u32, at: f64) -> Vec<f64> {
         let Some(_) = self.preview_rail_line(line) else { return vec![] };
-        let click = self.dry_click(line, true, |a| a.add_line_via(line, edge, slot, at), |_, _| (-1.0, -1.0));
+        let click = self.dry_click(line, true, |a| a.add_line_via(line, edge, slot, at), |_| (-1.0, -1.0));
         super::lines::pack_path(&click)
     }
 

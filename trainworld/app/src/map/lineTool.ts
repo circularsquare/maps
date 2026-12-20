@@ -317,7 +317,7 @@ export function platformStop(tk: Tools, station: number, side: number, place: nu
     const op: EditOp = { op: "platformStop", line: id, station, side, place, autoFast: tk.autoFast(id) };
     const a = await edit(op, true, false, "rows", game);
     if (game !== gameStamp.peek()) return;
-    if (a.ok) stopEdited(tk, id);
+    if (a.ok) stopEdited(tk, id, a.clickTier, station);
     else if (!a.crossoverOffer) {
       tk.stops?.clearHot();
       say(a.issues.length ? refusalText(op, a.issues) : tr("tools.stopFailed"), true);
@@ -329,10 +329,11 @@ export function platformStop(tk: Tools, station: number, side: number, place: nu
 }
 
 /** A stop edit of line `id` is in the world: the line tool's stops follow, and a new line's type and colour. */
-function stopEdited(tk: Tools, id: number) {
+function stopEdited(tk: Tools, id: number, clickTier?: [number, number], station?: number) {
   if (tool.peek() === "line" && lineDraft.peek().line === id) {
     const latest = clickWorld()?.save.lines.find((l) => Number(l.id) === id);
     if (latest) lineDraft.value = { line: id, stops: latest.stops.map(Number) };
+    if (clickTier?.[0] === 4 && station !== undefined) tk.stops?.noteReversal(station, clickTier[1]);
   }
   tk.noteFast(id);
   void settleNewLineColour(id);
@@ -374,7 +375,7 @@ async function toggle(tk: Tools, station: number, id: number, game: number, refu
   // T-2766: answered once the world holds it, its network once the clicks stop
   const a = await edit(change, false, false, "rows", game);
   if (game !== gameStamp.peek()) return;
-  if (a.ok) stopEdited(tk, id);
+  if (a.ok) stopEdited(tk, id, a.clickTier, station);
   else {
     if (!a.crossoverOffer) {
       tk.stops?.clearHot();

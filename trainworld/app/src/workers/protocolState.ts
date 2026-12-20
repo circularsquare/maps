@@ -800,6 +800,8 @@ export type FromClock =
       crossoverOffer?: CrossoverOffer;
       /** T-5223: why turning auto-space on moved no trains (`TrackApi.autospace_noop_reason`) */
       autoSpaceWhy?: string;
+      /** T-7163: `[tier, node]` of the committed stop click (`TrackApi.last_click_tier`) */
+      clickTier?: [number, number];
     }
   | {
       kind: "preview";

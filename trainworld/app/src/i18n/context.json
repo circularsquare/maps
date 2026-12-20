@@ -2546,6 +2546,7 @@
   "stopMarkers.platformTrack": "Hover tag row over a platform button naming its track number and direction. num: 1-based canonical track number (1, 2, 3...). bound: east, west, north, or south.",
   "stopMarkers.reverseEnd": "Hover tag row over a station that adds a stop where trains would turn back at the end of the track. tram: true for a tram stop or tram track, otherwise a train's.",
   "stopMarkers.reverseAt": "Hover tag row over a station that adds a stop where trains would turn back at another station. name: \"Canal St\". tram: true for a tram stop or tram track, otherwise a train's.",
+  "stopMarkers.reversedAt": "Tag shown for four seconds after a stop click that makes trains reverse somewhere new. name: \"Canal St\". tram: true for a tram line, otherwise a train line.",
   "stopMarkers.reverseSome": "Hover tag row, as stopMarkers.reverseAt when that station's name is not known. tram: true for a tram stop or tram track, otherwise a train's.",
   "stopMarkers.wrongWay": "Hover tag row over a station joined by track that one-way direction prevents this line from reaching, or on a red ring marking that track.",
   "stopMarkers.thatStation": "Stands for a station with no name in stopMarkers.oneWayBlocked.",

@@ -434,16 +434,21 @@ impl TrackApi {
     /// Edits only one run on Add, removes from whichever run(s) have it on Off, moves place on Move.
     pub fn platform_stop(&mut self, id: u32, station: u32, side: u32, place: u32) -> u32 {
         let side = side.min(ONLY as u32) as u8;
+        self.last_click_tier = (-1.0, -1.0);
         match self.plan_click(id, station, side, place) {
             Ok((runs, kind)) => {
+                let snap = (self.dry.is_none() && kind != EditKind::Removal)
+                    .then(|| self.click_snapshot(id)).flatten();
                 let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
                 d.runs = runs;
                 let res = self.commit_line(id, d.clone(), vec![], kind, false);
-                if kind == EditKind::Removal {
+                let r = if kind == EditKind::Removal {
                     res.unwrap_or_else(|why| self.refuse_reach(id, why))
                 } else {
                     self.finish_stop_click(id, d, station, false, res)
-                }
+                };
+                self.record_click_tier(id, r, snap, |_, _| true);
+                r
             }
             Err(why) => self.refuse_reach(id, why),
         }
@@ -1393,7 +1398,7 @@ impl TrackApi {
     }
 
     fn dry_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32, with_rows: bool) -> (PlatReach, super::lines::DryClick) {
-        let click = self.dry_click(id, with_rows, |a| a.platform_stop(id, station, side as u32, place), |_, _| (-1.0, -1.0));
+        let click = self.dry_click(id, with_rows, |a| a.platform_stop(id, station, side as u32, place), |_| (-1.0, -1.0));
         let reach = if click.code == 0 || click.offer {
             PlatReach::Ok
         } else {

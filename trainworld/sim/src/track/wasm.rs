@@ -240,6 +240,8 @@ pub struct TrackApi {
     station_cost: f64,
     /// T-4214: the station nodes the last station edit placed (`last_stations`).
     last_stations: Vec<u32>,
+    /// Tier and reversal node `(tier, node)` of the last stop click (`last_click_tier`), `(-1.0, -1.0)` if none.
+    last_click_tier: (f64, f64),
     /// The building the last `add_building` made (`u32::MAX` if none) and what the last add or
     /// reshape paid, US$M (T-2217).
     building_last: (u32, f64),
@@ -467,6 +469,7 @@ impl TrackApi {
             pending_splits: vec![],
             station_cost: 0.0,
             last_stations: vec![],
+            last_click_tier: (-1.0, -1.0),
             building_last: (u32::MAX, 0.0),
             rasters: vec![],
             world_water: None,

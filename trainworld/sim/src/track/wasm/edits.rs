@@ -1244,13 +1244,14 @@ impl TrackApi {
             std::mem::take(&mut self.removal_done),
             self.placed_turnbacks.clone(),
             self.w.net.line_broken.clone(),
+            self.last_click_tier,
         );
         self.dry = Some(DryRun { mend, tried: false, undo: vec![], ops: vec![] });
         let value = f(self);
         let (out_issues, rows, offer) = (std::mem::take(&mut self.issues), std::mem::take(&mut self.impact), self.crossover_offer.is_some());
         self.w.roll_back(self.dry.take().unwrap().undo.into_iter().rev(), &saved.6);
-        (self.issues, self.impact, self.money_short, self.crossover_offer, self.removal_done, self.placed_turnbacks) =
-            (saved.0, saved.1, saved.2, saved.3, saved.4, saved.5);
+        (self.issues, self.impact, self.money_short, self.crossover_offer, self.removal_done, self.placed_turnbacks, self.last_click_tier) =
+            (saved.0, saved.1, saved.2, saved.3, saved.4, saved.5, saved.7);
         DryOut { value, issues: out_issues, rows, offer }
     }
 

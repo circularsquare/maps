@@ -671,3 +671,52 @@ fn t6966_ghost_rows_are_the_clicks_rows() {
         a.settle_owed();
     }
 }
+
+/// T-7163: `toggle_stop` and `platform_stop` record `insert_tier`'s `(tier, node)` in `last_click_tier`,
+/// matching `click_path` on a new reversal, resetting on removal, and untouched by dry runs.
+#[test]
+fn t7163_stop_click_reports_new_reversal_tier() {
+    let mut a = TrackApi::new(0.0, 0.0, true);
+    let main = [0.0, 0.0, 0.0, 6000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&[0.0, 0.0, main[0], main[1], main[2], 0.0, 0.0, main[3], main[4], main[5]], &[], 1, false), 0, "{}", a.issues());
+    let main_e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    // Facing-back single-track branch off the main line east of A, requiring a reversal at B to reach Z.
+    assert_eq!(a.add_route(&[2.0, main_e as f64, 4200.0, 0.0, 0.0, 0.0, 0.0, 2600.0, -1200.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+    let place_st = |a: &mut TrackApi, x: f64, y: f64, name: &str| {
+        let e = super::test_util::scenes::piece_near(a, x, y);
+        assert_eq!(a.add_station(2, e, x, y, 200, name.into()), 0, "{name}: {}", a.issues());
+        a.last_stations()[0]
+    };
+    let st_a = place_st(&mut a, 1000.0, 0.0, "A");
+    let st_b = place_st(&mut a, 5200.0, 0.0, "B");
+    let st_z = place_st(&mut a, 3100.0, -825.0, "Z");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[st_a, st_b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+
+    // Dry run (`click_path`) reports tier 4 at B and leaves `last_click_tier` untouched.
+    let hover = a.click_path(l, st_z);
+    assert_eq!(hover[0], 4.0, "expected tier 4 from click_path, got {hover:?}");
+    assert_eq!(hover[1], st_b as f64, "expected reversal at B from click_path");
+    assert_eq!(a.last_click_tier(), vec![-1.0, -1.0]);
+
+    // Real `toggle_stop` records the same `(4, B)` pair.
+    assert_eq!(a.toggle_stop(l, st_z), 0, "{}", a.issues());
+    assert_eq!(a.last_click_tier(), vec![4.0, st_b as f64]);
+
+    // A dry run after the click does not clobber `last_click_tier`.
+    let _ = a.click_path(l, st_z);
+    assert_eq!(a.last_click_tier(), vec![4.0, st_b as f64]);
+
+    // Removing the stop via `toggle_stop` resets `last_click_tier`.
+    assert_eq!(a.toggle_stop(l, st_z), 0, "{}", a.issues());
+    assert_eq!(a.last_click_tier(), vec![-1.0, -1.0]);
+
+    // Adding the stop via `platform_stop` also records `(4, B)`.
+    let plat = a.line_platforms(l).chunks_exact(7)
+        .find(|r| r[0] as u32 == st_z && r[4] as u32 != super::platforms::ANY_PLACE)
+        .map(|r| (r[1] as u32, r[4] as u32))
+        .expect("platform at Z");
+    assert_eq!(a.platform_stop(l, st_z, plat.0, plat.1), 0, "{}", a.issues());
+    assert_eq!(a.last_click_tier(), vec![4.0, st_b as f64]);
+}

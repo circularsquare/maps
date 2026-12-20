@@ -54,7 +54,13 @@ function hsrShare(a: TrackApi, line: number): number {
   return all > 0 ? fast / all : 0;
 }
 
-export type Applied = { r: number; noop?: boolean; dirty?: boolean; line?: number; node?: number; stations?: number[]; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string };
+export type Applied = { r: number; noop?: boolean; dirty?: boolean; line?: number; node?: number; stations?: number[]; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string; /** T-7163 */ clickTier?: [number, number] };
+
+function withClickTier(a: TrackApi, out: Applied): Applied {
+  if (out.r !== 0) return out;
+  const t = a.last_click_tier();
+  return t.length >= 2 && t[0] >= 0 ? { ...out, clickTier: [t[0], t[1]] } : out;
+}
 
 /** T-3321, T-5439: a picked blueprint change (level, type, track count) and why the pieces it left out stayed, for
  * the notice (`sayPicked` in game/blueprintPick.ts). */
@@ -460,11 +466,11 @@ function applyInner(op: EditOp): Applied {
       const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
       if (op.op === "toggleStops" && out.r === FOLD_SPLIT) return out;
       if (op.op === "toggleStops" && out.r === STOP_NOOP) return { r: 0, noop: true };
-      return out;
+      return withClickTier(a, out);
     }
     case "platformStop": {
       const set = () => a.platform_stop(op.line, op.station, op.side, op.place);
-      return op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
+      return withClickTier(a, op.autoFast ? withAutoFast(a, op.line, set) : { r: set() });
     }
     case "dropStop":
       return { r: a.drop_stop(op.line, op.index) === 0 ? 0 : DROP_REFUSED };

@@ -1036,15 +1036,31 @@ export class StopMarkers {
     this.hideTag();
   }
 
-  /** T-5237: a refused waypoint click's reason at the pointer, as a refused stop click's is, in place of the tag that
-   * offered it ("Add waypoint"); it stays until the pointer reaches a marker or `REASON_MS` passes */
-  refuseAt(text: string) {
+  private flashTag(text: string, bad: boolean, id = "") {
     const p = this.pointer;
     if (!p) return;
     this.hideTag();
-    this.reasonFor = "";
-    this.showTag([text], p.px, p.py, true);
+    this.reasonFor = id;
+    this.showTag([text], p.px, p.py, bad);
     this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
+  }
+
+  /** T-5237: a refused waypoint click's reason at the pointer, as a refused stop click's is, in place of the tag that
+   * offered it ("Add waypoint"); it stays until the pointer reaches a marker or `REASON_MS` passes */
+  refuseAt(text: string) {
+    this.flashTag(text, true);
+  }
+
+  /** T-7163: plain 4 s tag at the click naming where trains newly reverse. */
+  noteReversal(station: number, node: number) {
+    const at = this.byNum.get(node) ?? "";
+    const name = at ? this.names.get(at) : undefined;
+    const text = at === ""
+      ? t("stopMarkers.reverseEnd", { tram: this.tram })
+      : name
+        ? t("stopMarkers.reversedAt", { name, tram: this.tram })
+        : t("stopMarkers.reverseSome", { tram: this.tram });
+    this.flashTag(text, false, String(station));
   }
 
   /** T-4929: the waypoints as the world holds them again, after a click that took one out was refused */
@@ -1318,6 +1334,7 @@ export class StopMarkers {
    * served one way, or a stop made one way or both ways again. */
   activate(id: string, px: number, py: number, shift = false) {
     if (this.swallow) return void (this.swallow = false);
+    this.pointer = { px, py };
     const h = this.hit(px, py);
     const platHit = h?.id === id && h.side !== null;
     // The read behind this click describes the next click, not the one the player is waiting for.
