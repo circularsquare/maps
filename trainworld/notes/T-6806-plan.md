@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-20 07:05 (orchestrator, answering t6806's question 4):** The hold lock is free now (I just opened it; pid 24292 is gone and the name in the file was stale text from an old hold). Retry the identical bench_hold command once. If it again waits 30 minutes or the mask is 0x0 with no cores given, stop and report the hold's full output. Question: "The 30-minute hold wait expired with another bench hold is running pid 24292 since 19:27:39 b7187. No game or measurement started. Can you verify the holder is live and the zero mask issue and advise whether to retry the identical hold or hand off? I recommend retrying only once the lock is available."
 
+**Call made mid-build, 12-20 08:42 (orchestrator, to t6806):** The bench is done (a Sonnet bench builder, results in your notes/T-6806.md under "## Production comparison (b6806b)"): NYC, one session, station built live 78 ms, tree 84 ms (+8%; first tree run 72 ms), master 115 ms; station shows live 16, tree 17. The goal (within 20% of live) is met. Step 2b is skipped, as the 06:31 call allows when there's no evidence the name lands mid-build: say so in your notes. Update notes/T-6806.md with that, make sure the DEV timing fields you added stay or go as the plan says, run the gates again, and report with Fate: done if nothing else is left. No new benchmark runs.
+
 Rewritten 12-20 against master 6526d3297 and live 0.4.7.4 (tag v0.4.7.4, a hotfix branch off 0.4.7.1 of 11-26; bench
 build bench/v0.4.7.4, 882d5358c). Read only: code, git, the edit ledger and the 12-17 split. Nothing was built or run.
 Paths are under `trainworld/` unless they start with `app/` (= `trainworld/app/`).
