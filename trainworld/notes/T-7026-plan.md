@@ -1,0 +1,4 @@
+# T-7026 plan
+
+**Call made mid-build, 12-20 01:45 (orchestrator, answering t7026's question 1):** Export the precise bit: one flag in line_run_rows set by end_turn when the end would spread but its scissors crossover is missing, read by the hover; no guessing from spreads in the UI. Keep it minimal: that flag, one Rust test that sets it for a missing scissors leg and not for a picked platform, agent_cargo.py wasm for your tree, typecheck, one screenshot. Name the Rust files you touched in your report (none of them are held by another tree right now). Question: "The UI sees runRows.spreads false for missing scissors but also for a picked platform and other ineligible ends. I recommend exporting a precise missing crossover bit from Rust end_turn via line_run_rows flags to avoid false warnings, with wasm and Rust tests as needed beyond UI budget. Alternative is conditional wording for all non-spreading turns. Which do you prefer?"
+
