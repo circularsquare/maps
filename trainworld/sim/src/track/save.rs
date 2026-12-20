@@ -472,6 +472,10 @@ const _: () = assert!(LEVEL >= MEETING_JOINS_LEVEL);
 /// (`Network::pair_met_ends`, no new bytes).
 pub const MET_PAIRS_LEVEL: u32 = 103;
 const _: () = assert!(LEVEL >= MET_PAIRS_LEVEL);
+/// First level where lines through passing tracks already keep the straight through track; saves below it route rail
+/// lines that take a passing stretch's side track without stopping there again once on load (no new bytes).
+pub const THROUGH_TRACK_LEVEL: u32 = 104;
+const _: () = assert!(LEVEL >= THROUGH_TRACK_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.

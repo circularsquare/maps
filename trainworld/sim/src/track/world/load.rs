@@ -141,7 +141,7 @@ impl TrackWorld {
         self.settle_net();
     }
 
-    fn derive_pending(&mut self) {
+    pub(crate) fn derive_pending(&mut self) {
         let t = self.net.take_touch();
         if !t.is_empty() {
             self.net.derive(&t);

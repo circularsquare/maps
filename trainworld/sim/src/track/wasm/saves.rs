@@ -76,6 +76,74 @@ fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
     }
 }
 
+fn piece_dir_seq(path: &[crate::track::net::PathEntry]) -> Vec<(u32, u32)> {
+    let mut out = Vec::new();
+    for &p in path {
+        let pd = (crate::track::net::path_edge(p), crate::track::net::path_dir(p));
+        if out.last() != Some(&pd) {
+            out.push(pd);
+        }
+    }
+    out
+}
+
+fn enters_passing_side(net: &Network, l: u32, path: &[crate::track::net::PathEntry]) -> bool {
+    for w in path.windows(2) {
+        let (e0, e1) = (crate::track::net::path_edge(w[0]), crate::track::net::path_edge(w[1]));
+        if e1 == e0 || !net.edge_ok(e1) || net.edge_tracks[e1 as usize] < 2 {
+            continue;
+        }
+        if net.line_stops(l).iter().any(|&st| net.anchor_of(st).is_some_and(|(pe, _)| pe == e1)) {
+            continue;
+        }
+        let (mut took_bent, mut has_straight) = (false, false);
+        for (q, _, bent) in net.moves_from_bent(w[0]) {
+            if q == w[1] && bent {
+                took_bent = true;
+            }
+            if crate::track::net::path_edge(q) == e1 && !bent {
+                has_straight = true;
+            }
+        }
+        if took_bent && has_straight && net.entry_track(w[1]).is_some_and(|t| net.passes_beside_track(e1, t, crate::track::net::path_dir(w[1]), false)) {
+            return true;
+        }
+    }
+    false
+}
+
+/// T-7194: route rail lines in older saves again once on load when a stored path takes a passing
+/// stretch's side track without stopping on that piece, keeping the new route only where it visits
+/// the same pieces in the same order and directions.
+fn reroute_off_passing_sides(net: &mut Network, changed: &mut Vec<u32>) {
+    for l in 0..net.line_count() as u32 {
+        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_exact[l as usize] {
+            continue;
+        }
+        let takes_side = enters_passing_side(net, l, net.line_path(l))
+            || net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| enters_passing_side(net, l, &b.path));
+        if !takes_side {
+            continue;
+        }
+        let old = net.line_data(l).unwrap();
+        let mut d = old.clone();
+        if !crate::track::net::CycleInput::on_track(net, l, &mut d) {
+            continue;
+        }
+        let old_back = old.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
+        let new_back = d.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
+        if d.path == old.path && new_back == old_back {
+            continue;
+        }
+        if piece_dir_seq(&d.path) != piece_dir_seq(&old.path) || piece_dir_seq(new_back) != piece_dir_seq(old_back) {
+            continue;
+        }
+        if net.set_line(l, Some(d)).is_ok() {
+            changed.push(l);
+        }
+    }
+}
+
 /// T-6111 / T-6146 / T-6150: whether `path` steps between two opposite pieces at an unconverted node (2+ ports) on an
 /// Auto move that `connector(.., false)` now refuses (a hidden cross-rank, branch-single, or off-fan switch).
 pub(super) fn has_auto_off_track_step(net: &Network, path: &[crate::track::net::PathEntry]) -> bool {
@@ -262,6 +330,18 @@ impl TrackApi {
                 }
                 if level < save::MET_PAIRS_LEVEL {
                     self.w.net.pair_met_ends();
+                }
+                if level < save::THROUGH_TRACK_LEVEL {
+                    let was = self.lines_before_repairs();
+                    let mut moved = vec![];
+                    reroute_off_passing_sides(&mut self.w.net, &mut moved);
+                    if !moved.is_empty() {
+                        // Derive only (not `settle_net`), so neither moved nor unmoved lines re-route past the guard.
+                        self.w.derive_pending();
+                        if !self.undo_worse(&was, &moved).is_empty() {
+                            self.w.derive_pending();
+                        }
+                    }
                 }
                 self.w.rebuild_service();
                 crate::progress::step("trains and stops");

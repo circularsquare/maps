@@ -1065,7 +1065,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     T-7185): where the runs part onto tracks of one piece, or hand-drawn separate passing sidings and two-piece quad
     detours up to 8 segments / 5 km where the slower run stops inside and rejoins the same track (T-4858). A move that
     lands farther across a node than the straightest one costs the router 1e-8 s, so where routes tie, trains keep the
-    straight track, `outer_plat_ops` (reading `Network::passes_beside`: another track the same way, parting before and
+    straight track (a save from before this routes each rail line that takes a passing stretch's side track without
+    stopping there again once on load), `outer_plat_ops` (reading `Network::passes_beside`: another track the same way, parting before and
     meeting after, up to 4 nodes each way) separates strictly slower stopping lines onto outer platforms at shared-stop
     passing stations as a step of the edit that lays or builds the passing tracks, once it has settled the lines' stops,
     and the map's `trainGuard` keys occupancy by track so trains on separate tracks of the same piece pass freely. Old saves' `PASSING` bit is
