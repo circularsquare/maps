@@ -1,5 +1,7 @@
 # T-6566 plan: an unbuilt station leaves built rails alone (landing 11 of 12)
 
+**Call made mid-build, 12-20 08:21 (orchestrator, to t7230):** Heads-up: tree t6806 (T-6806, done, waiting on a bench) also changed app/src/workers/clockMain.ts in stateSteps and buildStateSteps. t6806 lands first. Keep your clockMain.ts change small and inside buildStateSteps; when I tell you t6806 has landed, rebase with node trainworld/checks/agent-tree.mjs rebase t7230 (resolve, then agent-tree.mjs continue t7230).
+
 Written 12-20 against master ef134b8e2 by p6566 (Opus, read-only). Paths are under `trainworld/sim/src/track/` unless they
 start with `app/`. Design: notes/edit-independent-of-save-size-2026-12-14.md section 2. Her answer: a-2026-12-14-69. Nothing run.
 
