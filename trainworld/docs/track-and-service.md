@@ -219,7 +219,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   25 m: 19 km/h, 50 m: 27, 100 m: 38, 300 m: 65, 1,000 m: 119, 1,800 m: 160, 7,183 m: 320. **Minimum radius
   25 m** on rail (`MIN_RADIUS`, T-3082; the Chicago Loop's corners are about 27 m) and **50 m** on high-speed
   track (`HSR_MIN_RADIUS`; a real line takes nothing near 25 m); a route snapped to a real line keeps its curves
-  at 100 m or wider (`TRACE_MIN_RADIUS`). A curve turning less than **0.017°** (`MIN_TURN`, T-3883) limits
+  at 100 m or wider (`TRACE_MIN_RADIUS`). A track more than 2 m inside its piece's centre line keeps that radius
+  itself; one nearer is measured at the centre line, so a standard double's inside track runs at 23 m. A curve turning less than **0.017°** (`MIN_TURN`, T-3883) limits
   nothing: it is a vertex a tool laid on a straight (a ramp's end at a bridge or a crossing), a hair off it on the
   millimetre grid.
   Each piece of track runs at the **lowest of its curve speed, its track's cap and the line's
@@ -429,8 +430,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **Quad track** (T-255): the other setting. **One piece** (T-4776, T-4758 stage F): the 4 button lays one piece of 4
   tracks, priced as two double tracks. At the default 4 m spacing the outer two lie 6 m from the centre line.
   For routes of 3 or more tracks, `route_min_radius` adds the outer offset at the route's spacing (`outer_offset_at`)
-  to the kind's least radius so the inner track keeps that radius. A tighter curve is refused (`RadiusTooSmall`) when the route is planned, never
-  by the network's check, so tight pieces of 3 or more an older save got from Add a track still load and edit. A station
+  to the kind's least radius so the inner track keeps that radius. The network's check (`Network::check_edge`) refuses
+  any edit that leaves such a track tighter, and Construct never builds a blueprint that breaks it; tight pieces in
+  older saves load and run as before. A station
   on it has a platform on the tracks its template and count pick (ui-building.md); one on open ground, on every track.
   A line's return run on it is the lookup of 6.3 where that stops on a platform wherever one serves its way, else routed
   to the platforms (`platform_misses`; a track's partner need not be beside a platform where the track is).

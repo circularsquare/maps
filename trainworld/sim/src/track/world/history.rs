@@ -1513,13 +1513,15 @@ impl TrackWorld {
         if issues.is_empty() && (!checked || edit_issues.is_empty()) {
             return Ok((inv, t, der, rows));
         }
+        let after_built: Vec<(u32, u8)> = der.edges.iter().map(|&e| (e, self.net.built_tracks(e))).collect();
         let _ = self.apply_raw(inv);
         let t2 = self.net.take_touch();
         let watch = !trial || mend;
         let der2 = if watch { self.net.derive(&t2) } else { self.net.derive_trial(&t2) };
         if !trial { self.note_lines_with(&t2, &der2, watch); }
         let before = self.check(&t, &der, op_lines.as_deref(), &der2.checked);
-        issues.retain(|i| !before.iter().any(|b| same_issue(i, b)));
+        let built_up: Vec<u32> = after_built.into_iter().filter(|&(e, n)| n > self.net.built_tracks(e)).map(|(e, _)| e).collect();
+        issues.retain(|i| matches!(i, Issue::Geom { edge, .. } if built_up.contains(edge)) || !before.iter().any(|b| same_issue(i, b)));
         for issue in edit_issues {
             // R42: a platform stopped at a joint cannot use the span the spread tried to clear.
             if let Issue::NoRoomToSpread { node, .. } = issue {

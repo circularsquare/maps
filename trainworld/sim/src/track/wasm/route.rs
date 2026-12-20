@@ -1337,12 +1337,6 @@ impl TrackApi {
         let (shape, clicks) = (bridged.as_deref().unwrap_or(&verts), cut(&bridged, verts.len(), pis.len()));
         // T-3027: a route whose ramps a shorter length might fit (`route_op`)
         self.route_levels |= self.bridge_refused || shape.iter().any(|p| p.level != shape[0].level);
-        // T-4776, T-4865: no curve of a piece wider than a standard double puts its inner track under the kind's least radius
-        let tight_inner = |v: &[Pi]| (outer_m > TRACK_PITCH_M / 2.0 + 1e-6).then(|| geom::fit_min(v, scaled, R_CAP, r_min).issues.into_iter().find_map(|g| if let GeomIssue::RadiusTooSmall(j) = g { Some(j) } else { None })).flatten();
-        if let Some(j) = tight_inner(shape) {
-            self.release(&new_nodes, &new_edges);
-            return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::RadiusTooSmall(j) });
-        }
         // T-2927: street tram track's curves that leave the street are tram track
         let pieces = if kind == TrackKind::StreetTram {
             street_over_water(&self.w.net, street_pieces(shape, first_click, clicks, scaled, &self.route_street))
@@ -1413,10 +1407,6 @@ impl TrackApi {
             let ex_lift = [lift[0] && beside_a.is_none(), lift[1] && beside_b.is_none()];
             let ex_bridged = self.shaped(&ex, ex_lift);
             let got = ex_bridged.as_deref().unwrap_or(&ex);
-            if let Some(j) = tight_inner(got) {
-                self.release(&new_nodes, &new_edges);
-                return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::RadiusTooSmall(j) });
-            }
             let ex_ends = [got[0].level, got[got.len() - 1].level];
             for (k, own, r) in [(0, own_a, &ra), (1, own_b, &rb)] {
                 match own {

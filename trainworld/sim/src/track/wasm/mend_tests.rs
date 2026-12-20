@@ -1704,3 +1704,61 @@ fn t7181_weik_one_way_marks_survive_play() {
         }
     }
 }
+
+#[test]
+#[ignore]
+fn t7261_her_sao_paulo_hairpin() {
+    use crate::track::geom::{self, GeomIssue};
+    use crate::track::net::Issue;
+    use crate::track::params::R_CAP;
+    let sp_path = std::env::var("T7261_SAVE").unwrap_or_else(|_| {
+        let in_tree = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/t7261/fetched/sao-paulo-day-926.save");
+        if std::path::Path::new(in_tree).exists() {
+            in_tree.to_string()
+        } else {
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../artifacts/trainworld/scratch/t7261/fetched/sao-paulo-day-926.save").to_string()
+        }
+    });
+    let a = load_real(&sp_path).unwrap_or_else(|| panic!("Sao Paulo save missing at {sp_path}"));
+    let net = &a.w.net;
+    let st = super::test_util::scenes::station_named(&a, "Palmeiras-Barra Funda");
+    let (sx, sy) = (net.node_x[st as usize], net.node_y[st as usize]);
+    let k_st = net.k_at(sy);
+    let mut near_flagged = Vec::new();
+    for e in 0..net.edge_count() as u32 {
+        if !net.edge_ok(e) || net.project(e, sx, sy).1 / k_st > 300.0 {
+            continue;
+        }
+        let issues = net.validate_only(&[e], &[], &[]);
+        if issues.iter().any(|i| matches!(i, Issue::Geom { issue: GeomIssue::RadiusTooSmall(_), .. })) {
+            near_flagged.push(e);
+            eprintln!("flagged near Palmeiras-Barra Funda: e={e} built={}/{} issues={issues:?}", net.built_tracks(e), net.edge_recs[e as usize].recs().len());
+        }
+    }
+    assert!(near_flagged.contains(&535) && near_flagged.contains(&2008), "expected her tight pieces flagged: {near_flagged:?}");
+
+    let count_new = |api: &TrackApi| -> usize {
+        let n = &api.w.net;
+        (0..n.edge_count() as u32)
+            .filter(|&e| {
+                if !n.edge_ok(e) {
+                    return false;
+                }
+                let verts = n.edge_vertices(e);
+                let min_r = n.edge_kind[e as usize].spec().min_radius;
+                let f = geom::with_ramps(n.edge_ramps(e), || geom::fit_min(&verts, n.frame().scaled(), R_CAP, min_r));
+                let centre_tight = f.issues.iter().any(|g| matches!(g, GeomIssue::RadiusTooSmall(_)));
+                let all_tight = n.validate_only(&[e], &[], &[]).iter().any(|i| matches!(i, Issue::Geom { issue: GeomIssue::RadiusTooSmall(_), .. }));
+                all_tight && !centre_tight
+            })
+            .count()
+    };
+    eprintln!("Sao Paulo new-check-only count: {}", count_new(&a));
+    for (name, path) in city_saves() {
+        let Some(c) = load_real(&path) else {
+            eprintln!("{name}: missing {path}");
+            continue;
+        };
+        eprintln!("{name} new-check-only count: {}", count_new(&c));
+    }
+}

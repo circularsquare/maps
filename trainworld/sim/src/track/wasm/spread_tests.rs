@@ -3486,3 +3486,57 @@ fn t7197_a_blueprint_platform_between_new_tracks_pushes_the_outer_one() {
         assert_eq!(face_plan(face_of(&a)), 0);
     }
 }
+
+#[test]
+fn t7261_inside_track_curve_is_refused() {
+    let (mut a, e, j, _st, len, _keys) = quad_end(TEMPLATE_SIDE);
+    let (x, y) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
+    let k = a.w.net.k_at(y);
+    let dx = 30.0 * k;
+    let ends_in = [1.0, j as f64, x, y, 0.0, 0.0, 0.0, x + dx, y + 80.0 * k, 0.0];
+    let pis = [x + dx, y, 0.0, 0.0];
+    a.set_route_pick(&[e as f64, 0.0, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    let pv = a.preview_route(&ends_in, &pis, 1, false);
+    assert_eq!(pv[0], 0.0, "preview should refuse tight inside track");
+    assert!(a.issue_kinds().contains("Geom:RadiusTooSmall"), "{}", a.issue_kinds());
+
+    a.set_route_pick(&[e as f64, 0.0, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    assert_ne!(a.add_route(&ends_in, &pis, 1, false), 0, "add_route should refuse tight inside track");
+    assert!(a.issue_kinds().contains("Geom:RadiusTooSmall"), "{}", a.issue_kinds());
+
+    // Turning outward with rail radius >= 31 m keeps both rail and shifted centre line >= 25 m and is laid.
+    let dx_out = 120.0 * k;
+    let ends_out = [1.0, j as f64, x, y, 0.0, 0.0, 0.0, x + dx_out, y - 120.0 * k, 0.0];
+    let pis_out = [x + dx_out, y, 36.0, 0.0];
+    a.set_route_pick(&[e as f64, 0.0, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    assert_eq!(a.add_route(&ends_out, &pis_out, 1, false), 0, "{}", a.issues());
+
+    // A standard double at 25 m is still laid.
+    let mut b = api();
+    let kb = b.w.net.k_at(0.0);
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 80.0 * kb, 120.0 * kb, 0.0], &[80.0 * kb, 0.0, 25.0, 0.0], 2, false), 0, "{}", b.issues());
+}
+
+#[test]
+fn t7261_construct_refuses_a_tight_blueprint() {
+    let (mut a, e, j, _st, len, _keys) = quad_end(TEMPLATE_SIDE);
+    let (x, y) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
+    let k = a.w.net.k_at(y);
+    let dx = 30.0 * k;
+    let ends_in = [1.0, j as f64, x, y, 0.0, 0.0, 0.0, x + dx, y + 80.0 * k, 0.0];
+    let pis_in = [x + dx, y, 0.0, 0.0];
+    a.set_route_pick(&[e as f64, 0.0, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    let (op, _, _, _) = a.route_op(&ends_in, &pis_in, 1, false).unwrap();
+    let tight = a.route_pieces[0];
+    assert!(a.w.sketch(op, false).is_ok());
+    assert_eq!(a.w.net.built_tracks(tight), 0);
+
+    let before_save = a.save();
+    assert_ne!(a.construct(&[tight], &[]), 0, "construct must refuse tight blueprint");
+    assert!(a.issue_kinds().contains("Geom:RadiusTooSmall"), "{}", a.issue_kinds());
+    assert_eq!(a.w.net.built_tracks(tight), 0);
+    assert_eq!(a.save(), before_save, "refused construct must change nothing");
+
+    // An unrelated edit beside it is still accepted.
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 300.0, 0.0, 0.0, 0.0, 400.0, 300.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+}
