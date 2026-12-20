@@ -224,6 +224,43 @@ class NightlyBackupTest(unittest.TestCase):
         self.assertIn("FAILED at the disk (freeze) step", line)
         self.assertIn("FileNotFoundError", line)
 
+    def test_drive_purge_warning_preserves_copy_result(self):
+        (self.remote / "old").mkdir(parents=True)
+        listing = "".join(f"202612{day:02}-040000/\n" for day in range(1, nightly_backup.KEEP + 2))
+
+        def rclone(args, log_fh=None):
+            if args[0] == "lsf":
+                return subprocess.CompletedProcess(args, 0, listing, "")
+            if args[0] == "purge":
+                return subprocess.CompletedProcess(args, 1, "", "403 appNotAuthorizedToChild")
+            if args[2] == str(self.remote / "current") and fail_upload:
+                return subprocess.CompletedProcess(args, 1, "", "upload failed")
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        for fail_upload in (False, True):
+            with self.subTest(fail_upload=fail_upload), mock.patch.object(nightly_backup, "_run_rclone", rclone):
+                res = nightly_backup.run(self.root, self.dest, str(self.remote))
+                self.assertEqual(res["ok"], not fail_upload)
+                self.assertEqual(res["drive"], "failed" if fail_upload else "ok")
+                self.assertEqual(res["step"], "Drive" if fail_upload else "done")
+                self.assertEqual(res["errors"], ["current: upload failed"] if fail_upload else [])
+                self.assertEqual(res["warnings"], ["purge remote old/20261201-040000: 403 appNotAuthorizedToChild"])
+                line = nightly_backup.status_line(self.dest)
+                self.assertEqual(line, nightly_backup.status_line(self.dest, wake=True))
+                self.assertIn("FAILED at the Drive step: current: upload failed" if fail_upload else "Drive ok", line)
+                self.assertIn("cleanup warning: " + res["warnings"][0], line)
+
+    def test_local_cleanup_errors_do_not_interrupt_backup(self):
+        with mock.patch.object(nightly_backup, "_prune_disk_old", side_effect=PermissionError("locked")), \
+                mock.patch.object(nightly_backup, "_prune_logs", side_effect=PermissionError("busy")):
+            res = nightly_backup.run(self.root, self.dest, str(self.remote))
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["drive"], "ok")
+        self.assertTrue((self.remote / "current/freeze/manifest.json").is_file())
+        self.assertEqual(len(res["warnings"]), 2)
+        self.assertIn("locked", res["warnings"][0])
+        self.assertIn("busy", res["warnings"][1])
+
     def test_unsigned_in_remote_runs_disk_only(self):
         res = nightly_backup.run(self.root, self.dest, "gdrive:trainworld-backup", stamp="20261211-040000")
         self.assertTrue(res["ok"], res)

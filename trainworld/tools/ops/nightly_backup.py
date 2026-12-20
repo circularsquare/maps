@@ -233,7 +233,7 @@ def run(root=None, dest=None, remote=DEFAULT_REMOTE, *, stamp=None):
     with shared_lock.held("backup", f"nightly_backup {stamp}", root=root):
         current_step = "freeze"
         newest = None
-        errors, failed_step, moved = [], None, {}
+        errors, warnings, failed_step, moved = [], [], None, {}
         drive_state = "skipped"
         try:
             fs = freeze.freezes(root)
@@ -255,6 +255,12 @@ def run(root=None, dest=None, remote=DEFAULT_REMOTE, *, stamp=None):
                     failed_step = step
                 errors.append(msg)
 
+            def prune(label, cleanup, *args, **kwargs):
+                try:
+                    warnings.extend(cleanup(*args, **kwargs) or [])
+                except (OSError, subprocess.SubprocessError) as e:
+                    warnings.append(f"prune {label}: {e!r}")
+
             with open(log_path, "w", encoding="utf-8", errors="replace") as log_fh:
                 log_fh.write(f"nightly_backup {stamp} root={root} dest={dest} remote={remote} freeze={newest.name}\n\n")
                 for src in SOURCES:
@@ -275,21 +281,18 @@ def run(root=None, dest=None, remote=DEFAULT_REMOTE, *, stamp=None):
                         record_fail(current_step, f"{src.name}: {_first_error(r)}")
                     moved[src.name] = _count_files(bdir)
 
-                current_step = "prune disk"
-                for err in _prune_disk_old(dest, KEEP):
-                    record_fail(current_step, err)
+                prune("disk", _prune_disk_old, dest)
 
                 current_step = "Drive"
                 drive_state = "not signed in"
                 if remote and _drive_signed_in(remote, log_fh=log_fh):
-                    drive_ok = True
+                    before_drive = len(errors)
                     drive_only = [s for s in SOURCES if not s.disk]
                     cur_excludes = [a for s in drive_only for a in ("--exclude", f"/{s.target}/**")]
                     r = _run_rclone(["sync", str(dest / "current"), _remote_join(remote, "current"),
                                      "--backup-dir", _remote_join(remote, "old", stamp),
                                      "--fast-list", "--stats", "0", *cur_excludes], log_fh=log_fh)
                     if r.returncode != 0:
-                        drive_ok = False
                         record_fail("Drive", f"current: {_first_error(r)}")
                     for src in drive_only:
                         src_path = root / src.src
@@ -300,29 +303,25 @@ def run(root=None, dest=None, remote=DEFAULT_REMOTE, *, stamp=None):
                                          "--fast-list", "--local-no-check-updated", "--stats", "0", *_filter_args(src)],
                                         log_fh=log_fh)
                         if r.returncode != 0:
-                            drive_ok = False
                             record_fail("Drive", f"{src.name}: {_first_error(r)}")
-                    for err in _prune_remote_old(remote, KEEP, log_fh=log_fh):
-                        drive_ok = False
-                        record_fail("Drive", err)
-                    drive_state = "ok" if drive_ok else "failed"
+                    drive_state = "ok" if len(errors) == before_drive else "failed"
+                    prune("Drive", _prune_remote_old, remote, log_fh=log_fh)
 
-            current_step = "prune logs"
-            _prune_logs(dest, KEEP)
+            prune("logs", _prune_logs, dest)
             status = {"when": when, "ok": not errors, "step": failed_step or "done", "errors": errors[:5],
-                      "freeze": newest.name, "moved": moved, "free_gb": _free_gb(dest), "drive": drive_state}
+                      "warnings": warnings, "freeze": newest.name, "moved": moved, "free_gb": _free_gb(dest), "drive": drive_state}
             _write_status(dest, status)
             return status
         except Exception as e:  # noqa: BLE001 (under pythonw, any crash must reach status.json for handoff.py)
             status = {"when": when, "ok": False, "step": failed_step or current_step, "errors": [*errors, repr(e)][:5],
-                      "freeze": newest.name if newest is not None else None, "moved": moved,
+                      "warnings": warnings, "freeze": newest.name if newest is not None else None, "moved": moved,
                       "free_gb": _free_gb(dest), "drive": drive_state}
             _write_status(dest, status)
             return status
 
 
 def status_line(dest=None, wake=False, now=None):
-    """One-line summary for handoff.py; None in --wake mode when the last run succeeded within 30 hours."""
+    """In --wake mode omit only fresh successes without cleanup warnings."""
     path = (Path(dest) if dest is not None else default_dest()) / "status.json"
     if not path.exists():
         return "backup: no run yet"
@@ -333,10 +332,12 @@ def status_line(dest=None, wake=False, now=None):
     except (OSError, ValueError):
         return "backup: status unreadable"
 
+    warnings = st.get("warnings") or []
+    warning = f" (cleanup warning: {warnings[0]})" if warnings else ""
     if not st.get("ok"):
         step = st.get("step") or "unknown"
         err = (st.get("errors") or ["unknown error"])[0]
-        return f"backup: FAILED at the {step} step: {err}"
+        return f"backup: FAILED at the {step} step: {err}{warning}"
 
     now_ts = time.time() if now is None else now
     now_dt = datetime.fromtimestamp(now_ts)
@@ -351,14 +352,14 @@ def status_line(dest=None, wake=False, now=None):
         pass
 
     stale = age_s is None or age_s > STALE_S
-    if wake and not stale:
+    if wake and not stale and not warnings:
         return None
 
     drive = st.get("drive") or "unknown"
     drive_str = "Drive ok" if drive == "ok" else f"Drive: {drive}"
     moved_n = sum(st.get("moved", {}).values()) if isinstance(st.get("moved"), dict) else 0
     stale_note = f" (STALE, {int(age_s // 3600)}h ago)" if stale and age_s is not None else ""
-    return f"backup: last good {when_label}{stale_note}, {drive_str}, moved {moved_n} out"
+    return f"backup: last good {when_label}{stale_note}, {drive_str}, moved {moved_n} out{warning}"
 
 
 def main(argv=None):
@@ -367,7 +368,7 @@ def main(argv=None):
     ap.add_argument("--root", help="trainworld/ folder (default: main tree)")
     ap.add_argument("--dest", help="local backup folder (default: %%USERPROFILE%%\\backups\\trainworld)")
     ap.add_argument("--remote", default=DEFAULT_REMOTE, help="rclone remote or local folder (default: gdrive:trainworld-backup)")
-    ap.add_argument("--wake", action="store_true", help="with status: print only when failed or stale (>30h)")
+    ap.add_argument("--wake", action="store_true", help="with status: omit fresh successes without warnings")
     a = ap.parse_args(argv)
     if a.cmd == "status":
         line = status_line(a.dest, wake=a.wake)
