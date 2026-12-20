@@ -70,11 +70,13 @@ const lineEdgeIds = new WeakMap<object, number[]>();
 let lastEdgeLineRows: readonly ClockState["lines"][number][] = [];
 let lastEdgeLines = new Map<number, string[]>();
 
-function sameRunPath(x: { path: number[]; runRows?: ClockState["lines"][number]["runRows"] }, y: { path: number[]; runRows?: ClockState["lines"][number]["runRows"] }): boolean {
+function sameRunPath(x: { path: number[]; runRows?: ClockState["lines"][number]["runRows"]; bus?: ClockState["lines"][number]["bus"] }, y: { path: number[]; runRows?: ClockState["lines"][number]["runRows"]; bus?: ClockState["lines"][number]["bus"] }): boolean {
   const xb = backPathOf(x.runRows), yb = backPathOf(y.runRows);
-  if (x.path.length !== y.path.length || xb.length !== yb.length) return false;
+  const xw = x.bus?.busways, yw = y.bus?.busways;
+  if (x.path.length !== y.path.length || xb.length !== yb.length || (xw?.length ?? 0) !== (yw?.length ?? 0)) return false;
   for (let k = 0; k < x.path.length; k++) if (x.path[k] !== y.path[k]) return false;
   for (let k = 0; k < xb.length; k++) if (xb[k] !== yb[k]) return false;
+  if (xw && yw) for (let k = 0; k < xw.length; k++) if (xw[k] !== yw[k]) return false;
   return true;
 }
 
@@ -115,7 +117,9 @@ function lineEdgesOf(l: ClockState["lines"][number]): number[] {
   // T-3101: a way back that takes other track counts too
   if (!ids) {
     const all = l.path.concat(backPathOf(l.runRows));
-    lineEdgeIds.set(l, ids = [...new Set(all.map((p) => p >> 1))]);
+    const edges = all.map((p) => p >> 1);
+    if (l.bus?.busways?.length) edges.push(...l.bus.busways);
+    lineEdgeIds.set(l, ids = [...new Set(edges)]);
   }
   return ids;
 }

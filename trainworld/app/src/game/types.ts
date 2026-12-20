@@ -169,7 +169,7 @@ export interface TrackEdge {
   slot?: number;
   levelMin: Level;
   levelMax: Level;
-  /** lines whose path uses it */
+  /** lines whose rail path or way back uses it, or bus lines routed along it */
   lines: LineId[];
 }
 

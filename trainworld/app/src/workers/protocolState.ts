@@ -467,6 +467,8 @@ export interface ClockBus {
   streetLL: number[];
   /** T-5565: its bus size (game/buses.ts); absent for Standard */
   size?: 1;
+  /** piece ids of the busways its route is marked along (`TrackApi.bus_busways`); absent for none and on ferries */
+  busways?: number[];
   /** T-2194: a ferry line, which has a bus line's row so that everything treating a bus as no rail
    * treats a ferry so too: `kinds` are then `ferry::K_*` (0 route, 1 a port's berth, 2 a waypoint),
    * `roadM` its route's ground metres, `stops` its ports and `street` empty */

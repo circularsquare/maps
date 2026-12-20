@@ -3305,7 +3305,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   takes every busway, constructed or planned, as a street, each end joined to both ends of the nearest road piece
   within 60 m (`BusRoads::withBusways`, fed from the drawn network by `busDraw.ts`). The router marks each stretch it takes on a busway
   with `K_BUSWAY` (8), keeping both ends through thinning. Construct on the line prices and builds the live
-  busway pieces along those stretches, including disabled pieces. Until then the line stays planned, including
+  busway pieces along those stretches, including disabled pieces. The track panel lists a busway's bus lines, those
+  whose marked stretches it holds (`Network::bus_busways`); its upkeep is still shared by no line. Until then the line stays planned, including
   after a redraw onto a planned busway. Construct blueprints skips disabled pieces. The sim samples only marked
   stretches at intervals of at most 10 m with the distance and angle test below. Each sample counts toward
   the nearest matching piece, preferring a built one on a tie, so an extension beyond the route is left out. A busway planned alongside

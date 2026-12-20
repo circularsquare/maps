@@ -284,6 +284,11 @@ impl TrackApi {
         out.extend(r.points.iter().zip(&r.kinds).flat_map(|(p, &k)| [p[0], p[1], k as f64]));
         out
     }
+    /// Busway piece ids whose marked stretches `line` runs along (`Network::bus_busways`), sorted;
+    /// empty for a rail line, a ferry, or a route with no marks.
+    pub fn bus_busways(&self, line: u32) -> Vec<u32> {
+        self.w.net.bus_busways(line, || self.w.net.busways())
+    }
     /// A bus line's stops as its service has them, run 0's order, 8 numbers each: id (the station's
     /// node, or `bus::STOP_ID_BASE` and up), x, y, road m from the start, kind (`bus::KIND_*`),
     /// station node or -1, and the stretch of route it serves, road m from the start (NaN, NaN
