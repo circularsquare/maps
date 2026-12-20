@@ -37,8 +37,7 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    2.86, far 0.187 -> 0.174, between 1.41 -> 1.34, unheld; T-6994 closed, docs folded into T-7178, pre-T6994 deleted. **Haiti DONE 18:55** (t6997-ht, freeze 20261219-185414; approved
    20261219-185611): trips 2.45 -> 2.22, far 0.159 -> 0.126, between 3.84 -> 1.87, La Gonave (ase) joined; T-6997
    closed, docs folded into T-7178, pre-T6997 deleted, register row updated. T-3754's checks: stale 0, build_inputs
-   0 flags, zone_origins clean for ase; `start_difficulty.py --fresh --jobs 2` running (bg b54np2v1u, log
-   scratch/orchestrator/startdiff.log): when done, commit app/src/game/start-difficulty.json and close T-3754. Brazil (T-6996): planned (5 waves by region, one solve, kit drafted in scratch/t6996prep),
+   0 flags, zone_origins clean for ase; start difficulty measured again (a70a1a91e: 31 starts change label); T-3754 closed. Brazil (T-6996): planned (5 waves by region, one solve, kit drafted in scratch/t6996prep),
    scratch fit running in the helper; trips already 1.39 under range. Then CA; Indonesia
    (207 zones, still with the cut, reach 5) has no task in the held-fixes table yet.
    No-cut changelog item c853 lists every country shipped so far (Pakistan added); widen as more ship.
