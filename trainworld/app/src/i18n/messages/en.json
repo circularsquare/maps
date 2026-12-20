@@ -2699,7 +2699,7 @@
   "toolNotes.saveOutline": "Save outline",
   "toolNotes.saveRoute": "Save route",
   "toolNotes.addPoint": "{touch, select, true {Tap a track to add a point} other {Click a track to add a point}}",
-  "toolNotes.reach": "Checking how far trains can go",
+  "toolNotes.reach": "Coloring track by distance",
   "toolNotes.calculatingReach": "Calculating",
   "toolNotes.reachHint": "{touch, select, true {Tap track to pin a point} other {Click track to pin a point}}",
   "toolNotes.unreachable": "No train can get here",
