@@ -1,0 +1,22 @@
+VERDICT: simplest
+Edge use is already stored once on `PlatformAt::On.face` ([net.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net.rs#L415-L423)), and rider stop restrictions already flow through one derived vector `LineSvc::only` ([service.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service.rs#L252)) and one reader `LineSvc::stop_only_at` ([service.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service.rs#L442-L449)). Adding `face_only`, folding it into `ls.only` in `rail_line` ([service/build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L512-L568)), and handling value `3` (`BOARD_ONLY | ALIGHT_ONLY`) in the three readers avoids any second stored copy or post-edit repair.
+
+2. edit time ok
+`rail_line` does one `stop_platform` (`stop_point_as`) and face read per stop of each rebuilt line, matching `Run::platform_span` ([service.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service.rs#L148-L172)), with no whole-world scan. `lines_touched_with` ([world/history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L1672-L1678)) already scans lines when `!t.stations.is_empty()`; matching `line_runs` nodes inside that loop only adds stand-in lines at touched stations.
+
+3. derived state: none
+`LineSvc::only` is already derived on line rebuild and load; `Service::update_from` already checks `now.only != old_only` to wake demand ([service/build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L874-L876)), `span_key` hashes `ls.only` ([span.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/span.rs#L327-L329)), and `gap_pass` hashes `stop_only_at` ([gap_pass.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/gap_pass.rs#L556-L557)). Edge-use edits run `Op::Station` ([wasm/platpic.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platpic.rs#L319)), populating `t.stations` so stopping lines (including stand-ins) rebuild automatically.
+
+4. visible: as asked
+Matches Anita's answered ask `a-2026-12-19-59` ("yes riders should obey", [asks-log.jsonl](file:///C:/Users/anita/projects/maps/trainworld/notes/asks-log.jsonl#L2465-L2469)): riders obey boarding-only and disembarking-only platform edges as shown in the station panel (`face_planned`), Spanish platforms still allow both, and no unasked UI, train movement, or player-text changes are added.
+
+4b. limits: ok
+No fixed speed or memory stop rules; no penalty, rule, or test limit removed (decision 22 is reversed per `a-2026-12-19-59`); 0 track rule rows added or rewritten ([checks/track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L151) leaves `service`, `span`, and `gap_pass` unkeyed).
+
+5. gaps: none
+Independent `git grep` confirms every reader of `stop_only_at` ([span.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/span.rs#L282-L289), [span/gaps.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/span/gaps.rs#L81-L82), [gap_pass.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/gap_pass.rs#L556-L557), [gap_pass.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/gap_pass.rs#L692-L707)), `face_use`, `.only`, and `decision 22` matches the plan's tables; `double_line()` ([wasm/tests/scenes.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/tests/scenes.rs#L131-L143)) and `t7120_an_edge_going_away_drops_its_use` ([wasm/platpic_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/platpic_tests.rs#L186-L243)) exist as cited; done commands match the sim budget row (`--full`); no off-by-default setting and no edit pricing change. (Minor pre-existing note: on an asymmetric exact line, a return-only stop not in `ls.stops` gets `None` from `stop_index` at [service.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service.rs#L366-L374), sharing `LineData::only`'s existing limitation.)
+
+6. goals: none further away
+T-7180 carries no goal tag in its head ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L974-L976)). The plan adds no track geometry changes, no new refusals or rollbacks (Track 1-9), no drawing changes (Lines 1-4), no edit-time or loading regressions (Performance 1-3), and no demand-data regressions (Demand 1-5).
+
+CHECK: PASS
