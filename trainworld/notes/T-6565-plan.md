@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 08:37 (orchestrator, to t6565):** The watch saw t6565_blueprint_crossover_reads_as_its_split_twin fail three runs in a row. Before the next run, write in notes/T-6565.md under a new "## Before rerun N" heading which assertion fails, what it expected and got, and what you change. If it fails the same way after that change, stop and report it with your read of whether the test setup or the code is wrong; no further variations. Never change the test's expected result without asking (question.py).
 
+**Call made mid-build, 12-20 08:48 (orchestrator, to t6565):** Heads-up: tree t7232 (T-7232, deleting dead outer-parting code) also changes sim/src/track/wasm/route.rs bundle_ends. It will likely land before you. When I tell you it has landed, rebase with node trainworld/checks/agent-tree.mjs rebase t6565 (resolve, then agent-tree.mjs continue t6565). Keep going meanwhile.
+
 Written 12-20 against master ef134b8e2 by p6565 (Opus, read-only). Design: notes/edit-independent-of-save-size-2026-12-14.md section 2 "Planned cuts"; landing 9 as built: notes/T-6564-plan.md, notes/T-6703.md. Paths are under `trainworld/sim/src/track/`. No code changed or run.
 
 **Plan check** (Neon, notes/T-6565-check.md, PASS WITH FIXES): all four gaps were right and are folded into 10a below (capacity's scissors alignment, the four `chain` readers, the multi-hop walk, three text slips); none disputed.
