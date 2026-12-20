@@ -1,5 +1,7 @@
 # T-7264 plan: walking transfer dots only join stations a transfer really links
 
+**Call made mid-build, 12-20 12:36 (orchestrator, to t7264):** The Sao Paulo save failed for a reason outside your change: Brazil's packs were rebuilt and wait for a joint solve (world data, freeze expected 14:30-15:30), so the market rows on master point at places the new packs lack. Brazil saves won't load until then. Check your fix on a non-Brazil save instead: the real NYC save (T-007-real-nyc.save) or another save with a line whose two directions have different stop counts. Show one thing: no transfer dot walks in from a far station, and a valid return-run dot still shows. One game run, one screenshot. The Sao Paulo check happens at landing after the Brazil sync. Then report with Fate: done if it holds.
+
 From the Neon diagnosis in notes/T-7264.md (code reading, her Sao Paulo save day 926).
 
 **Call before building (orch 10):** the Opus plan check (notes/T-7264-check.md, VERDICT: simplest, PASS with fixes) confirmed the cause against master and asks for four fixes; build them as part of this plan: one shared mapping of layout rows to (line, run) instead of a second copy; the reversed station order on the return run; the two existing tests it names updated for the new pair; and the cousin readers it lists. It also found Line 0's crowd timing got the fake feeders: the fix removes that too.
