@@ -1,5 +1,7 @@
 # T-7106 plan: spare time stands where no other line turns (the Y terminus holds)
 
+**Call made mid-build, 12-20 06:53 (orchestrator, to t7106):** Review findings: artifacts/trainworld/review/t7106-code-review.md. Call made mid-build (orchestrator 6) on its PLAN CHANGE: the seed is final only where that unshared end can hold it, close stand plus spare within turn_places(end) x headway; where it can't, the line's share is searched as on master. So the invariant reads: a headway line with exactly one unshared end stands its spare there when that end's turning places can hold it. Finding 1: rebuild the test on the uneven t2980 scene the review describes (M a through station with a Terminal and track on to X, Br a dead end without one, T with a Terminal, trains from the round trip at 300 s as set_auto_headway does), and show it FAILS on master first (the 4-train line's split not 1.0, or more trains standing at T than turn_places(T)); also assert trains standing at the far end stay within its turn_places. If no Rust scene fails on master in 2 runs, stop and report the scene and its figures. Then the fix, the full agent_cargo.py test (trains_take_even_turns_at_a_merge must pass unchanged), wasm, the t2980 check, gates --change fix, changelog item, and report.
+
 **Call made before build, Orchestrator 6, 12-20:** delete t2980's kind-14 turning-dot and M-siding expectations (features
 removed by T-3107/T-3053); old saves are not re-seeded on load (they pick the fix up at the line's next edit).
 
