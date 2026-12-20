@@ -1,46 +1,47 @@
-# Plan: beta 0.5.0.5, the Berlin turnback and the player bugs
+# Plan: beta 0.5.0.5, the last update before the beta merges into the main game
 
-Kept by the trainworld orchestrator; rewritten in place as things land. First draft 2026-12-19, right after 0.5.0.4 went out;
-rewritten 2026-12-20 06:20 by orchestrator 6. The live game is still 0.4.7.4. No date is set. Publishing waits for her yes, as always.
+Kept by the trainworld orchestrator; rewritten in place as things land. First draft 2026-12-19; rewritten 2026-12-20 17:30.
+The live game is still 0.4.7.4. Publishing waits for her yes, as always.
 
 ## The aim
 
-The next beta, still not 0.5 replacing live (her 12-17: not until the beta has been out a while with few complaints).
-Fix the Berlin turnback, the P1 bugs players reported on 0.5.0.3 and 0.5.0.4, and ship what landed after 0.5.0.4's cut.
-Track and speed stay first in GOALS.md.
+Her call (12-20): 0.5.0.5 is the last update before the beta merges into the main game, game-breaking fixes only.
+She plays it on 8800 tomorrow morning (12-21); publish after that. The merge follows a few days later as 0.5.1, with the
+held tasks and more changes. Everything else waits for 0.5.1.
 
 ## What goes in
 
-Every task of the first draft has landed: T-7112 (Berlin turnback, her "nice!! friesnstrasse works"), T-7118 (wider track
-keeps its outer joins), T-7121 (saves that went back to the menu), T-6311 (stop edits, closed on her feel test), T-7129 (money
-history), T-7117, T-7114, T-7120 (rest T-7180, T-7181), T-6477, T-7113, T-7110, and T-7128 stage 1 (12-20, save level 105).
-Also landed 12-20: T-7026, T-7212, T-7194, T-7197, T-7213, T-7208, T-7215, T-7214, T-7163.
-
 | Task | What it does for players | Where it stands |
 |---|---|---|
-| T-6492 | A platform follows each of its tracks on its own | Astra building; Niigata run passed, report next |
-| T-7205 | A track reach tool for checks (no player change) | Astra building, after a diagnosis |
-| T-7211 | The move arrows' hover says how far a train can move | Planned and checked; starts when T-7205 frees en.json |
-| T-6513 | A hovered ghost can't use up the crash repairs | Planned and checked; after T-7205 and T-6492 |
-| T-6479 | Extending from a station's loose end responds at once | Planned and checked; after T-6492 |
-| T-7106 | Y terminus holds on five-minute service | Opus planner diagnosing |
-| T-6806 | Building a station as quick as on live | Opus planner looking for the added step |
-| T-7219 | T-7128 stage 2: single track ways read the stored branch marks | Waits on her OK to the R55 wording (a-2026-12-20-4) |
+| T-7258 | Lines in a bundle stop flip-flopping width and order | On master |
+| T-7260 | Deleting track just past a station is allowed | On master |
+| T-6566 | An unbuilt station leaves built rails alone | On master |
+| T-7263 | Waiting room box keeps one size | On master |
+| T-7264 | Walking transfer dots no longer come from 2 km away | On master |
+| T-7283 | Reach tool gets a skinnier eyedropper | On master |
+| T-7261 | Impossibly tight curves can't be placed or built | On master |
+| T-7245 | Train lines drop their stops at BRT stations on load | On master |
+| T-7253 | Sao Paulo Line 2 no longer turns 3 km late | Done in tree t7253; lands when world data's Indonesia run ends (about 19:15; refused while it runs) |
 
-Not in my hands, P1 on the world-data side: T-6700, T-5959 and the borders tasks T-5548, T-6263, T-6386. They reach the game
-only when a data freeze is cut.
+Brazil's rebuild is synced to master (09036bcb7), so her Sao Paulo saves load again.
 
 ## Must before publishing
 
-- 8800 rebuilt at master (started 12-20 06:17) and her playtest; tell her a save made there may not load if T-7128 is reverted.
-- A changelog pass over the 59 unpublished items (2 hidden) by Neon, then her review on the board.
-- NYC figure diffs owed for T-7005, T-6488, T-7076, T-7078, T-6545 once the US packs are back.
-- Release prep as in docs/orchestrator/publish.md: Gemini review by area and a fix round, text and translation sweep, smoke and
-  perf_bench on the three saves, a release branch on its freeze, her OK on new strings, her yes.
-- Release findings since 0.5.0.4: T-7131 to T-7133 (all P3, none blocks).
+1. Land T-7253 once the Indonesia run is over (`agent-tree.mjs finish t7253`, no pin).
+2. Release checks from docs/orchestrator/publish.md "Release prep":
+   - one Gemini adversarial pass over everything since the last publish, then one fix round;
+   - text and translation sweep across all locales, and her OK on any new strings;
+   - `agent_cargo.py test --full` and `held-saves.mjs` on all 40 saves;
+   - smoke and perf_bench on the three saves;
+   - a release branch on the tested commit's freeze, merged back after the deploy.
+3. The 0.4-conversion count on the held 0.4 saves: lines not running, and lines more than 5% longer.
+4. Her Sao Paulo saves: T-7264 (no long walking dots) and T-7253 (Line 2 turns at the right place). If the 40-save check flags
+   held save trainsworld-sao-paulo-day-925 line 17, pin it with the reason.
+5. Rebuild 8800 with the cut for her playtest, then the publish waits for her yes.
+6. Release findings since 0.5.0.4 (T-7131 to T-7133, all P3) don't block. Changelog pass and her board review as usual.
 
-## After 0.5.0.5
+## After 0.5.0.5 (lands into 0.5.1)
 
-T-7219 (stage 2 of T-7128), T-7192 and its followers T-7202, T-7203 (wait on her a-2026-12-20-1), T-7198 (her a-2026-12-20-3),
-the edit-speed landings T-6558 to T-6567, the loading tasks T-6260, T-6596, T-7065, T-7080. Then the beta exit list plus memory
-before 0.5 replaces live.
+Done and held: T-6532, T-7226, T-7198, T-7255, T-7254, T-7250, T-4483 (tree t4335), T-7286, T-7287, T-7289 (fixing a review
+finding), T-7252 (timing compare running). Then T-7288, T-7292, T-7295, T-7192 and followers, T-7265, T-6558, T-7219, the
+loading tasks, and the beta exit list plus memory before the merge.
