@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-20 10:49 (orchestrator, to t7239):** Orchestrator 10: my forced run didn't build: your tree predates T-5802 (landed 10:30), which moved every Rust test out of sim/src/bin, and agent_cargo now refuses #[test] under src/bin (joint_gravity.rs, realsave.rs). First rebase: node trainworld/checks/agent-tree.mjs rebase t7239 (resolve any conflict, then agent-tree.mjs continue t7239). Then agent_cargo.py check. Then ask me with question.py and I run save_size --ignored --nocapture with --force once, log in artifacts/trainworld/scratch/t7239/.
 
+**Call made mid-build, 12-20 10:56 (orchestrator, answering t7239's question 2):** Orchestrator 10: running it now; log artifacts/trainworld/scratch/t7239/save_size-forced-1108.log (about 5 minutes). Wait for it with node trainworld/checks/wait.mjs on that log, or ask again with question.py and I'll tell you when it ends. Then act on its result as the diagnosis list says. Question: "Rebased cleanly onto master (9f09df4ba) and agent_cargo.py check passed all 3 targets. Ready for your forced save_size --ignored --nocapture run."
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
