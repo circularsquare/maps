@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-20 16:30 (orchestrator, to t7287):** Stop rerunning t7287_junction_old_station_homes_and_keeps_line: three runs without a pass. Don't change the code again. Write in notes/T-7287.md what it asserts, what it got on each run, what you changed between runs, and your read of whether the test or the code is wrong; then report with Fate: left. A diagnosis on another model comes next.
 
+**Call made mid-build, 12-20 16:41 (orchestrator, to t7287):** Diagnosis (Opus, notes/T-7287-diagnosis.md in your tree): the game already refuses a node station at 3+ ports (Issue::StationJunction, since T-1870), which is why your probe found none on 41 saves. Orchestrator's call, replacing the design round's Finding 2: drop the 3+ arm of home_pick (keep master's 1-2 port rule) and delete t7287_junction_old_station_homes_and_keeps_line. An old junction station, if one ever loads, stays by axis and is already flagged. The plan's invariant reads: by axis only where no rail piece reaches the node, or at an old junction station. Keep everything else. Then agent_cargo.py wasm, the named passing tests unchanged, the full Rust suite, held-saves.mjs --landing --new trainworld/app/src/wasm/track, npm run check and gates.mjs --change delete, and report. Stop and report on any failure; don't rerun a failing test more than twice.
+
 Written 12-20 against master 3bf06d38f. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing here was run.
 
 ## Design round 12-20 (orch 14 helper)
