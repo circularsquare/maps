@@ -5,7 +5,8 @@ import sys
 sys.stdout.reconfigure(encoding="utf-8")
 PLAN = r"C:\Users\anita\projects\maps\trainworld\pipeline\world_plan.json"
 ids = sys.argv[1].split(",")
-rows = {r["id"]: r for r in json.load(open(PLAN, encoding="utf-8"))["metros"] if r.get("units")}
+# every metro, hand-built ones too (they carry no units: Sao Paulo in Brazil's job read as missing, 12-20)
+rows = {r["id"]: r for r in json.load(open(PLAN, encoding="utf-8"))["metros"]}
 bad = 0
 for i in ids:
     r = rows.get(i)
