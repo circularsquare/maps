@@ -1,5 +1,7 @@
 # T-7265 plan: on Auto, a save's own measurements let the first load share its biggest zone
 
+**Call made mid-build, 12-20 16:04 (orchestrator, answering t7265's question 1):** Stop here, before step 0: I launched this too early. It needs T-7252's code on master first. Report now with what you verified (header: nyc 97 MB, market 128 MB) and Fate: left: waits for T-7252 to land. I'll resume you on a rebased tree then; the step-0 bench goes to a builder at that point. Question: "T-7265 step 0 header verified nyc 97 MB market 128 MB. No T-7265 baseline record found. CLAUDE assigns the bench to a builder and the plan requires it before edits. Also T-7252 is absent here (seed accepts zero periods and solveDone calls noteWork unconditionally within the unitMs block). Should I stop for a builder baseline and T-7252 landing, or run step 0 myself and wait for an updated tree? I recommend builder first and resuming on T-7252 as the approved plan requires."
+
 Written 12-20 against master e93998527, from the code and d7252's notes (notes/T-7252.md). Nothing here was run.
 Paths are under `trainworld/app/src/workers/` unless they start otherwise.
 
