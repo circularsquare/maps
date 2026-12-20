@@ -751,7 +751,9 @@ vec3 reachRgb() {
   float v = ratio <= 1.0 ? ratio : 1.0 + log(ratio);
   vec3 c;
   ${rampBlend(REACH_STOPS.map(([m, colour]) => [m ? 1 + Math.log(m / REACH_STOPS[1][0]) : 0, colour]), "v", "c")}
-  return c;
+  // Give pale track a contrasting rim on light land without changing the ramp at its centre.
+  float rim = smoothstep(0.35, 0.9, abs(v_cap.z) / v_cap.w);
+  return mix(c, u_track, rim * (1.0 - smoothstep(0.0, 1.0, ratio)));
 }
 void main() {
   // (a centre line as near both tracks of a double piece, one picked, is drawn picked: the two are drawn as one)

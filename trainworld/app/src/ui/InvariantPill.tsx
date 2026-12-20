@@ -7,8 +7,8 @@ import { useState } from "preact/hooks";
 import { dismissInvariants, invariantBreaks, invariantsReport } from "../game/runtimeInvariants";
 
 // (inline: dev-only, and style.css is past the line limit)
-const PILL = { position: "absolute", left: "8px", bottom: "60px", zIndex: 9, zoom: "var(--ui, 1)", display: "flex", alignItems: "center", gap: "6px",
-  maxWidth: "calc(100% - 16px)", padding: "4px 4px 4px 10px", borderRadius: "10px", background: "#d0021b", color: "#fff", fontSize: "12px" } as const;
+const PILL = { display: "flex", alignItems: "center", gap: "6px", marginBottom: "10px",
+  width: "max-content", maxWidth: "100%", padding: "4px 4px 4px 10px", borderRadius: "10px", background: "#d0021b", color: "#fff", fontSize: "12px" } as const;
 const WHERE = { display: "block", textAlign: "left", width: "100%", border: 0, padding: 0, background: "transparent", color: "inherit", font: "inherit", lineHeight: "20px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
 const BTN = { flex: "none", padding: "1px 8px" } as const;
 

@@ -122,8 +122,7 @@ import { NewVersion } from "./ui/NewVersion";
 import { FiguresStopped } from "./ui/FiguresStopped";
 import { figuresPeaks, figuresStopped, figuresWhy, watchFigures } from "./game/figuresStopped";
 import { ModelStopped } from "./ui/ModelStopped";
-import { InvariantPill } from "./ui/InvariantPill";
-import { INVARIANTS_ON, invariantRows } from "./game/runtimeInvariants";
+import { invariantRows } from "./game/runtimeInvariants";
 import { DeviceNote, deviceNoteApplies } from "./ui/DeviceNote";
 import { RetryNote } from "./ui/RetryNote";
 import { BasemapNote } from "./ui/BasemapNote";
@@ -275,12 +274,6 @@ render(h(Fragment, null,
     h(ModelStopped, null),
   ),
 ), topCenterRoot);
-// T-5477: a runtime invariant of the track model broken (dev builds and 8800 only)
-if (INVARIANTS_ON) {
-  const invariantRoot = document.createElement("div");
-  map.getContainer().appendChild(invariantRoot);
-  render(h(InvariantPill, null), invariantRoot);
-}
 // T-2802, T-2839: a phone has no trips between cities, and a device reporting 4 GB or less may not run well; said once per game load
 if (deviceNoteApplies()) {
   const noMarketRoot = document.createElement("div");

@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ask, type AskRow, stopRowAdd, legacyPromptPending, lineDraft, loadChanges, loopTap, platformButtons, selection, tool, trackGhostRefusal, viaTap, VIDEO } from "../game/ui";
 import { edit, linesByNum, notice, say, stationNames, stationsById, stationsByNum, stopLabel, world } from "../game/world";
 import { choosing, startup } from "../game/loading";
+import { INVARIANTS_ON } from "../game/runtimeInvariants";
+import { InvariantPill } from "./InvariantPill";
 import { savesOpen } from "./SavesPanel";
 import { cancelLink, fromBusStop, joining, linking } from "../game/links";
 import { live } from "../map/live";
@@ -291,6 +293,7 @@ export function ToolNotes() {
   return (
     <div id="tools">
       <AchievementToasts />
+      {INVARIANTS_ON && <InvariantPill />}
       {ask.value ? <Ask /> : <Notice />}
     </div>
   );
