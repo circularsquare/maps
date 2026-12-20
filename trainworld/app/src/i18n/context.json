@@ -1266,6 +1266,7 @@
   "issues.tracks": "Refusal of a track edit.",
   "issues.stationFamily": "Refusal when an edit would leave a station where tram track joins train track (drawing on from a station, placing one on the joint, or changing the track type on one side of it). A station is a tram stop or a train station by its track.",
   "issues.portStop":"Refusal, and the hover on a ferry port's marker, when a train or tram line's stops are edited and the port would be added.",
+  "issues.brtStop": "Refusal, and the hover on a BRT station's marker, when a train or tram line's stops are edited and the BRT station would be added.",
   "issues.tramTrack":"Refusal when a train line (one with no tram stop) would need to run on tram track to reach a station. A line with a tram stop among its stops is a tram line and may run on any track.",
   "issues.outsideWorld": "Refusal of a track edit.",
   "issues.singleOneWay": "Why double track can't be rebuilt as single track: a one-way single track (a flyover's leg) joins one of its two tracks. \"its\": the selected track's.",

@@ -1732,3 +1732,70 @@ fn t6512_set_stops_refuses_bus_ferry_and_non_station() {
     assert_ne!(a.set_stops(rail, &[s0, plain]), 0);
     assert!(matches!(a.issues.as_slice(), [Issue::LinePath { line }] if *line == rail), "{:?}", a.issues);
 }
+
+#[test]
+fn a_train_line_refuses_a_brt_station_as_a_stop() {
+    let mut a = api();
+    let (l, st) = rail(&mut a, 4, 2000.0);
+    let b = a.new_line_id();
+    assert_eq!(a.set_bus_line(b, &[0.0, 200.0, 1.0, 4000.0, 200.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_brt(b, true), 0, "{}", a.issues());
+    assert_eq!(a.add_brt_station(2000.0, 220.0, 0.0, "Mid".into()), 0, "{}", a.issues());
+    let brt = a.last_brt_station();
+
+    let fresh = a.new_line_id();
+    assert_ne!(a.set_line_with_trains(fresh, &[brt], 2, 1, 0, 30.0, 180.0, 0, 0, "T".into()), 0);
+    assert!(a.issue_kinds().contains("BrtStop"), "{}", a.issue_kinds());
+    assert!(!a.w.net.line_ok(fresh));
+
+    assert_ne!(a.add_stop(l, brt), 0);
+    assert!(a.issue_kinds().contains("BrtStop"), "{}", a.issue_kinds());
+    assert_eq!(a.line_stops(l), st);
+
+    assert_ne!(a.one_way_stop(l, brt), 0);
+    assert!(a.issue_kinds().contains("BrtStop"), "{}", a.issue_kinds());
+    assert_eq!(a.line_stops(l), st);
+
+    let with_brt: Vec<u32> = st.iter().copied().chain([brt]).collect();
+    assert_ne!(a.set_stops(l, &with_brt), 0);
+    assert!(a.issue_kinds().contains("BrtStop"), "{}", a.issue_kinds());
+    assert_eq!(a.line_stops(l), st);
+
+    assert_ne!(a.add_exact_stop_after(l, 0, 0, brt, 2, 255, Some(0)), 0);
+    assert!(a.issue_kinds().contains("BrtStop"), "{}", a.issue_kinds());
+    assert_eq!(a.line_stops(l), st);
+
+    let tiers = a.stop_tiers(l);
+    let brt_tier = tiers.chunks_exact(3).find(|c| c[0] == brt as f64).map(|c| c[1]);
+    assert_eq!(brt_tier, Some(10.0), "BRT station should be tier 10: {tiers:?}");
+}
+
+#[test]
+fn a_saved_train_line_with_a_brt_stop_loads_and_can_drop_it() {
+    let mut a = api();
+    let (l, st) = rail(&mut a, 2, 2000.0);
+    let b = a.new_line_id();
+    assert_eq!(a.set_bus_line(b, &[0.0, 200.0, 1.0, 2000.0, 200.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_brt(b, true), 0, "{}", a.issues());
+    assert_eq!(a.add_brt_station(1000.0, 220.0, 0.0, "Mid".into()), 0, "{}", a.issues());
+    let brt = a.last_brt_station();
+
+    let mut d = a.w.net.line_data(l).unwrap();
+    (d.stops, d.path, d.runs) = (vec![brt], vec![], [vec![], vec![]]);
+    let saved_l = a.w.net.alloc_line();
+    a.w.net.set_line(saved_l, Some(d)).unwrap();
+
+    let bytes = crate::track::save::encode(&a.w.net);
+    let w = crate::track::world::TrackWorld::new(crate::track::save::decode(&bytes).unwrap());
+    assert!(w.net.line_ok(saved_l) && w.net.line_stops(saved_l) == [brt] && !w.net.line_broken[saved_l as usize], "kept, not broken");
+    assert!(w.net.check_line(saved_l).is_ok());
+
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    b.w = w;
+    assert_ne!(b.set_stops(saved_l, &[brt]), 0);
+    assert!(b.issue_kinds().contains("BrtStop"), "{}", b.issue_kinds());
+    assert_eq!(b.line_stops(saved_l), vec![brt]);
+
+    assert_eq!(b.set_stops(saved_l, &st), 0, "{}", b.issues());
+    assert_eq!(b.line_stops(saved_l), st);
+}

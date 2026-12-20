@@ -98,6 +98,7 @@ const TEXT: Record<string, () => string> = {
   OneTrackJoined: () => t("issues.oneTrackJoined"),
   TramTrack: () => t("issues.tramTrack"), // T-3889
   PortStop: () => t("issues.portStop"), // T-3911
+  BrtStop: () => t("issues.brtStop"),
   StationFamily: () => t("issues.stationFamily"),
   BuswayJoin: () => t("issues.buswayJoin"), // T-3378
   BuswayStation: () => t("issues.buswayStation"),

@@ -447,11 +447,15 @@ impl TrackWorld {
             lines.dedup();
         }
         for &l in &lines {
-            // T-3911: an edit of a rail line with a port among its stops is refused; loading such a save
+            // An edit of a rail line with a port or BRT station among its stops is refused; loading such a save
             // (`derive`) keeps the line as it is
-            if self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l) && self.net.line_stops(l).iter().any(|&s| self.net.is_port(s)) {
-                issues.push(Issue::PortStop { line: l });
-            } else if self.net.line_ok(l) && !self.net.line_path(l).is_empty() {
+            if self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l) {
+                if let Some(&node) = self.net.line_stops(l).iter().find(|&&s| self.net.trackless(s)) {
+                    issues.push(Issue::NoTrackStop { line: l, node });
+                    continue;
+                }
+            }
+            if self.net.line_ok(l) && !self.net.line_path(l).is_empty() {
                 if let Some(i) = self.net.line_issue_in(l, fresh) {
                     issues.push(i);
                 }

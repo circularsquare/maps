@@ -505,7 +505,7 @@ impl TrackWorld {
                 | Issue::NoLapBack { line }
                 | Issue::OneTrackStop { line, .. }
                 | Issue::TramTrack { line }
-                | Issue::PortStop { line } => lines.push(line),
+                | Issue::NoTrackStop { line, .. } => lines.push(line),
                 _ => {}
             }
         }

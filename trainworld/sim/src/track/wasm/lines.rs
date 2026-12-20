@@ -113,8 +113,8 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         let Some(d) = set_stops_data(net, id, stops) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if self.port_clash(&d, stops) {
-            return self.refuse(Issue::PortStop { line: id });
+        if let Some(node) = self.no_track_stop(&d, stops) {
+            return self.refuse(Issue::NoTrackStop { line: id, node });
         }
         self.commit_stop_edit(id, d, stops, crossovers::EditKind::Add)
     }
@@ -392,7 +392,7 @@ impl TrackApi {
         self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true).unwrap_or(0)
     }
     /// A node tap moves each visit served by its platforms in one undo step.
-    /// Refused only for `TramTrack`, `PortStop`, `OneWayReach`, or same stop twice; otherwise commits unrouted if no route closes.
+    /// Refused only for `TramTrack`, `NoTrackStop`, `OneWayReach`, or same stop twice; otherwise commits unrouted if no route closes.
     pub fn add_stop(&mut self, id: u32, station: u32) -> u32 {
         let Some(d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         if d.bus.is_some() || d.ferry.is_some() {
@@ -431,15 +431,15 @@ impl TrackApi {
     /// (`line_stop_ways`), it does nothing. A station with its platform on one track is one way already: it goes in
     /// as `add_stop` puts it. A one-way station (T-3960) goes in via `add_stop` with no stand-in pick, served
     /// one way (T-5684); on the line, its pick is dropped (one way) or made again (both ways), where there is one
-    /// to make. Refused only for `TramTrack`, `PortStop`, `OneWayReach`, `OneTrackStop`, or same stop twice; otherwise commits unrouted.
+    /// to make. Refused only for `TramTrack`, `NoTrackStop`, `OneWayReach`, `OneTrackStop`, or same stop twice; otherwise commits unrouted.
     pub fn one_way_stop(&mut self, id: u32, station: u32) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let net = &self.w.net;
         if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) {
             return self.refuse(Issue::LinePath { line: id });
         }
-        if net.is_port(station) {
-            return self.refuse(Issue::PortStop { line: id });
+        if let Some(node) = self.no_track_stop(&d, &[station]) {
+            return self.refuse(Issue::NoTrackStop { line: id, node });
         }
         let in0 = d.runs[0].iter().position(|s| s.serves == station || s.node == station);
         let in1 = d.runs[1].iter().position(|s| s.serves == station || s.node == station);
@@ -755,7 +755,7 @@ impl TrackApi {
     /// than two stops, passed by the stored path at a usable platform, past an open end without turning
     /// back, or a stand-in pick), 2 joined by track (or a stand-in swap), 3 unreachable, 5 first or last
     /// stop that closes a circle (T-3203), 6 a loop's first stop that opens it (T-798), 7 stop before an
-    /// end loop (`turn_end`), 8 that stop on a turned line (`open_loop`, T-3021), 10 a ferry port (T-3911).
+    /// end loop (`turn_end`), 8 that stop on a turned line (`open_loop`, T-3021), 10 a port or BRT station.
     /// Tiers 4 (reversal), 9 (tram track, T-3889), 11 (one-way track, T-5193) and 12 (no room for
     /// crossovers, T-6932) come from `click_path` on hover. Empty if the line is not there.
     /// Invariant (T-5794, R36): `stop_tiers(n)` == `loop_tiers(n)` where `loop_tiers` lists `n`, else
@@ -803,14 +803,14 @@ impl TrackApi {
         out
     }
 
-    /// Head of the `tiers_in` precedence chain (port clash through `unturn_at`), shared by
+    /// Head of the `tiers_in` precedence chain (no-track stop through `unturn_at`), shared by
     /// `tiers_in` and `loop_tiers` so `stop_tiers` == `marker_tiers` overlaid with `loop_tiers`.
     fn tier_head(&self, line_d: &LineData, stops: &[u32], n: u32, loops: Option<&LoopOffers>) -> Option<f64> {
         let (turn_at, unturn_at, can_close) = match loops {
             Some(l) => (l.turn_at.as_slice(), l.unturn_at, l.can_close),
             None => (&[][..], None, false),
         };
-        if self.port_clash(line_d, &[n]) {
+        if self.no_track_stop(line_d, &[n]).is_some() {
             Some(10.0)
         } else if turn_at.contains(&n) && ((stops.first() != Some(&n) && stops.last() != Some(&n)) || closed(stops)) {
             Some(7.0)
@@ -1150,7 +1150,7 @@ impl TrackApi {
     /// on failure, caches the nearest straight-line candidate so a click after hover does not re-search.
     fn best_runs(&mut self, id: u32, d: &LineData, station: u32, no_pick: bool, cx: &ComplexesOnce) -> Result<Runs, Option<Runs>> {
         let net = &self.w.net;
-        if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) || net.is_port(station)
+        if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) || net.trackless(station)
             || d.stops.contains(&station) || tapped_stop(net, d.runs.iter().flatten(), station, cx).is_some() {
             return Err(None);
         }
@@ -1221,8 +1221,8 @@ impl TrackApi {
     /// `add_stop`: picks the winning runs via `best_runs` and commits through `commit_line`.
     fn add_stop_with(&mut self, id: u32, station: u32, no_pick: bool, cx: &ComplexesOnce) -> u32 {
         let Some(before) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if self.port_clash(&before, &[station]) {
-            return self.refuse(Issue::PortStop { line: id });
+        if let Some(node) = self.no_track_stop(&before, &[station]) {
+            return self.refuse(Issue::NoTrackStop { line: id, node });
         }
         let runs = match self.best_runs(id, &before, station, no_pick, cx) {
             Ok(runs) => runs,
@@ -1462,13 +1462,12 @@ impl TrackApi {
         HopWay::None
     }
 
-    /// T-3889: `station` would join a train line with `stops` (neither has a tram stop) only over
-    /// tram track.
-    /// T-3911: a ferry port among `stops` of a train or tram line `d`.
-    fn port_clash(&self, d: &LineData, stops: &[u32]) -> bool {
-        d.bus.is_none() && d.ferry.is_none() && stops.iter().any(|&s| self.w.net.is_port(s))
+    /// First station with no track (port or BRT station) among `stops` of a train or tram line `d`.
+    pub(super) fn no_track_stop(&self, d: &LineData, stops: &[u32]) -> Option<u32> {
+        (d.bus.is_none() && d.ferry.is_none()).then(|| stops.iter().copied().find(|&s| self.w.net.trackless(s)))?
     }
 
+    /// T-3889: `station` would join a train line with `stops` (neither has a tram stop) only over tram track.
     pub(super) fn train_kept_off(&self, stops: &[u32], station: u32) -> bool {
         let net = &self.w.net;
         !net.stops_tram(stops) && !net.tram_stop(station) && stops.first().is_some_and(|&a| net.node_ok(a) && net.node_ok(station) && !net.joined_by(a, station, false) && net.joined(a, station))

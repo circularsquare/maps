@@ -60,8 +60,8 @@ export type StopTier =
   | "cut"
   /** a train line reaches it only over tram track (T-3889) */
   | "tram"
-  /** a ferry port, which only ferry lines stop at (T-3911) */
-  | "port"
+  /** a ferry port or BRT station, which has no track */
+  | "noTrack"
   /** track joins it to the line, but one-way track direction blocks it (T-5193) */
   | "oneWay"
   /** adding it makes the line's trains reverse at a station where they did not (T-797) */
@@ -91,7 +91,7 @@ const REASON_MS = 4000;
 const LONG_PRESS_MS = 500;
 const PRESS_SLOP_PX = 8;
 /** the tiers a plain click refuses */
-const NO_CLICK_TIERS: ReadonlySet<StopTier> = new Set(["tram", "port", "oneWay"]);
+const NO_CLICK_TIERS: ReadonlySet<StopTier> = new Set(["tram", "noTrack", "oneWay"]);
 /** the tiers whose right click does something */
 const LOOP_TIERS: ReadonlySet<StopTier> = new Set(["close", "open", "turn", "unturn"]);
 
@@ -106,11 +106,11 @@ export function sizeAt(zoom: number): number {
   return SIZE[SIZE.length - 1][1];
 }
 
-const TIER_NAMES: StopTier[] = ["on", "route", "reroute", "cut", "reverse", "close", "open", "turn", "unturn", "tram", "port", "oneWay"];
+const TIER_NAMES: StopTier[] = ["on", "route", "reroute", "cut", "reverse", "close", "open", "turn", "unturn", "tram", "noTrack", "oneWay"];
 
 /**
  * Bulk tiers from the clock worker (`TrackApi::marker_tiers` + `TrackApi::loop_tiers`, T-237, T-5794): per station node
- * `[node, tier, -1]`, tier 0 on, 1 route, 2 reroute, 3 cut, 5 close, 6 open, 7 turn, 8 unturn, 10 port (4 reverse, 9 tram,
+ * `[node, tier, -1]`, tier 0 on, 1 route, 2 reroute, 3 cut, 5 close, 6 open, 7 turn, 8 unturn, 10 noTrack (4 reverse, 9 tram,
  * 11 oneWay and 12 room come from `clickPath` on hover). Passing `into` overlays `loop_tiers` onto an existing map.
  */
 function tiersFrom(d: Float64Array, w: WorldView, into?: Map<string, StopTier>): Map<string, StopTier> {
@@ -186,7 +186,7 @@ function platUsersFrom(d: Float64Array, w: WorldView): Map<string, number[]> {
 }
 
 /** In the order a click prefers when markers overlap: the stops, then the ones that can be added. */
-const RANK: Record<StopTier, number> = { on: 3, close: 3, open: 3, turn: 3, unturn: 3, route: 2, reroute: 1, reverse: 1, cut: 0, tram: 0, port: 0, oneWay: 0 };
+const RANK: Record<StopTier, number> = { on: 3, close: 3, open: 3, turn: 3, unturn: 3, route: 2, reroute: 1, reverse: 1, cut: 0, tram: 0, noTrack: 0, oneWay: 0 };
 
 export class StopMarkers {
   private box: HTMLDivElement;
@@ -1026,7 +1026,7 @@ export class StopMarkers {
     return this.platStations.has(id);
   }
 
-  /** T-5143: whether station `id` cannot be added as a stop (cut off, tram track, ferry port) */
+  /** T-5143: whether station `id` cannot be added as a stop (cut off, tram track, port or BRT station) */
   isRefused(id: string): boolean {
     return NO_CLICK_TIERS.has(this.tierOf(id));
   }
@@ -1188,10 +1188,14 @@ export class StopMarkers {
         return [name, at === "" ? t("stopMarkers.reverseEnd", { tram: this.tram }) : this.names.get(at ?? "") ? t("stopMarkers.reverseAt", { name: this.names.get(at ?? ""), tram: this.tram }) : t("stopMarkers.reverseSome", { tram: this.tram }), ...shiftAdd];
       }
       case "tram": return [name, t("issues.tramTrack")];
-      case "port": return [name, t("issues.portStop")];
+      case "noTrack": return [name, this.noTrackText(id)];
       case "oneWay": return [name, t("stopMarkers.wrongWay")];
       default: return [name, t("stopMarkers.add"), ...shiftAdd];
     }
+  }
+
+  private noTrackText(id: string): string {
+    return t(world.peek()?.nodes.get(Number(id))?.brtStation ? "issues.brtStop" : "issues.portStop");
   }
 
   private showTag(lines: string[], px: number, py: number, bad = false) {
@@ -1328,8 +1332,8 @@ export class StopMarkers {
     const hvTier = hv?.[0];
     const bulk = this.tierOf(id);
     const refused: StopTier = hvTier === 9 ? "tram" : hvTier === 11 ? "oneWay" : bulk;
-    if (refused === "tram" || refused === "port") {
-      this.refuseMark(id, [t(refused === "port" ? "issues.portStop" : "issues.tramTrack")], px, py);
+    if (refused === "tram" || refused === "noTrack") {
+      this.refuseMark(id, [refused === "noTrack" ? this.noTrackText(id) : t("issues.tramTrack")], px, py);
       return;
     }
     if (refused === "oneWay") {

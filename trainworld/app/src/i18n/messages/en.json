@@ -1268,6 +1268,7 @@
   "issues.tracks": "That track layout isn't valid here.",
   "issues.tramTrack": "Trains can't run on tram track.",
   "issues.portStop": "Ferry ports are for ferry lines.",
+  "issues.brtStop": "BRT stations are for BRT lines.",
   "issues.stationFamily": "A station can't be where tram track and train track meet.",
   "issues.buswayJoin": "Busways can only join other busways.",
   "issues.buswayStation": "Stations can't go on busways. Place a BRT station beside one.",

@@ -49,7 +49,7 @@ fn only_heading(net: &Network, s: u32) -> Option<f64> {
 /// The sides of station `s` with a button each: a through station's two (`can_one_stop`; the port side its trains
 /// arrive by), else a station's only platform where it serves one way.
 pub(super) fn platform_sides(net: &Network, s: u32) -> &'static [u8] {
-    if !net.node_ok(s) || !net.is_station(s) || net.is_port(s) || net.trackless(s) {
+    if !net.node_ok(s) || !net.is_station(s) || net.trackless(s) {
         &[]
     } else if net.can_one_stop(s) {
         &[0, 1]
@@ -80,7 +80,7 @@ fn platform_sides_for(net: &Network, s: u32, exact: bool) -> &'static [u8] {
     if !exact {
         return platform_sides(net, s);
     }
-    if !net.node_ok(s) || !net.is_station(s) || net.is_port(s) || net.trackless(s) {
+    if !net.node_ok(s) || !net.is_station(s) || net.trackless(s) {
         return &[];
     }
     if exact_both_sides(net, s) { &[0, 1] } else { platform_sides(net, s) }
@@ -471,8 +471,8 @@ impl TrackApi {
         if !self.w.net.node_ok(station) || self.w.net.platform_len(station) == 0 {
             return self.refuse(Issue::StopNotStation { line: id, node: station });
         }
-        if self.w.net.is_port(station) {
-            return self.refuse(Issue::PortStop { line: id });
+        if let Some(node) = self.no_track_stop(&d, &[station]) {
+            return self.refuse(Issue::NoTrackStop { line: id, node });
         }
         let side_u8 = side.min(ONLY as u32) as u8;
         let place_opt = (place < NO_PLACE as u32).then_some(place as u8);
@@ -1093,7 +1093,7 @@ impl TrackApi {
         })
     }
 
-    /// Finish a player stop click after `commit_line` / `commit_order`: keep offers, money, tram, port, one-way and
+    /// Finish a player stop click after `commit_line` / `commit_order`: keep offers, money, tram, port or BRT, one-way and
     /// duplicate-stop refusals; anything else with no route commits unrouted so the stop stays and the line shows broken.
     pub(super) fn finish_stop_click(&mut self, id: u32, mut d: LineData, station: u32, allow_dup: bool, res: Result<u32, PlatReach>) -> u32 {
         match res {
@@ -1103,7 +1103,7 @@ impl TrackApi {
                 i,
                 Issue::NoSuchLine { .. }
                     | Issue::StopNotStation { .. }
-                    | Issue::PortStop { .. }
+                    | Issue::NoTrackStop { .. }
                     | Issue::TramTrack { .. }
                     | Issue::StopTwice { .. }
                     | Issue::OneWayReach { .. }
@@ -1414,7 +1414,7 @@ impl TrackApi {
         if d.bus.is_some() || d.ferry.is_some() {
             return Err(PlatReach::NoRoute);
         }
-        if !self.w.net.node_ok(station) || self.w.net.platform_len(station) == 0 || self.w.net.is_port(station) {
+        if !self.w.net.node_ok(station) || self.w.net.platform_len(station) == 0 || self.w.net.trackless(station) {
             return Err(PlatReach::NoRoute);
         }
         let all_nodes: Vec<u32> = d.runs[0].iter().chain(&d.runs[1]).map(|s| s.node).collect();

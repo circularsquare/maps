@@ -589,7 +589,7 @@ pub(super) mod platforms;
 mod vias;
 mod polylines;
 
-fn issue_kind(_net: &Network, i: &Issue) -> String {
+fn issue_kind(net: &Network, i: &Issue) -> String {
     match i {
         Issue::Geom { issue, .. } => match issue {
             GeomIssue::ZeroLeg(_) => "Geom:ZeroLeg".into(),
@@ -612,6 +612,7 @@ fn issue_kind(_net: &Network, i: &Issue) -> String {
         Issue::PlatformRoom { meets, at, room, .. } => {
             format!("PlatformRoom:{meets:?}:{}:{room:.1}", if *at == u32::MAX { -1 } else { *at as i64 })
         }
+        Issue::NoTrackStop { node, .. } => if net.is_brt_station(*node) { "BrtStop" } else { "PortStop" }.into(),
         other => {
             let d = format!("{other:?}");
             d.split(|c: char| c == ' ' || c == '{' || c == '(').next().unwrap_or("").to_string()
