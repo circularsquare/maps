@@ -75,13 +75,26 @@ def world():
             for p in PURPOSES}
 
 
+# A country's outings a resident a weekday, all purposes, are held to this band, every purpose scaled alike (T-7217,
+# her 12-19: "floor everything at 0.4 and ceiling at 1.2"): one city's survey (Sao Paulo's 0.21) is not a country's.
+BAND = (0.4, 1.2)
+
+
+def banded(rate):
+    total = sum(rate.values())
+    k = min(max(total, BAND[0]), BAND[1]) / total
+    return rate if k == 1 else {p: round(v * k, 3) for p, v in rate.items()}
+
+
 def block(iso2):
     w = world()
     s = SURVEYS.get(iso2)
     if s is None:
-        return {"task": "T-509", "country": iso2, "rate": w,
+        return {"task": "T-509", "country": iso2, "rate": banded(w),
                 "source": f"worldwide default: the median of the {', '.join(SURVEYS)} surveys"}
-    return {"task": "T-509", "country": iso2, "rate": {**w, **s["rate"]}, "source": s["source"]}
+    rate = banded({**w, **s["rate"]})
+    held = "" if rate == {**w, **s["rate"]} else f"; held to {BAND[0]}-{BAND[1]} outings a day in all (T-7217)"
+    return {"task": "T-509", "country": iso2, "rate": rate, "source": s["source"] + held}
 
 
 def country_of(cid, header):
@@ -119,8 +132,9 @@ def patch(cid, dry=False):
 
 def show():
     print(f"{'':6s} " + "  ".join(f"{p:>8s}" for p in PURPOSES))
-    for k, r in [(k, s["rate"]) for k, s in SURVEYS.items()] + [("world", world())]:
-        print(f"{k:6s} " + "  ".join(f"{r.get(p, float('nan')):8.3f}" for p in PURPOSES))
+    for k in [*SURVEYS, "world"]:
+        r = block(k if k != "world" else "")["rate"]
+        print(f"{k:6s} " + "  ".join(f"{r.get(p, float('nan')):8.3f}" for p in PURPOSES) + f"  {sum(r.values()):6.3f}")
 
 
 if __name__ == "__main__":

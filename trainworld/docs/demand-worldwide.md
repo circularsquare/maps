@@ -311,7 +311,7 @@ Tier 0 with census tracts and a household travel survey; notes/T-458.md has the 
   public employees by state (Brasilia's RAIS holds 2.9 times its own). Then jobs by the proxy bring the row up to
   its people at work, PNAD's rate by state (0.38 Maranhao to 0.54 Santa Catarina) x its people: informal work,
   own-account work and employers. A row whose formal jobs pass that keeps them.
-- **Everyday rates** (T-509) are Brazil's from the OD 2017 microdata ("Everyday trip rates"
+- **Everyday rates** (T-509) are Brazil's from the OD 2017 microdata, raised to the 0.4 floor (T-7217) ("Everyday trip rates"
   below): errands 0.106, social 0.057, medical 0.044 outings a resident; the decay lengths are the
   worldwide set (T-637).
 - **Names**: OSM `name` is Portuguese; no `latin_names`.
@@ -894,7 +894,8 @@ notes/T-420.md has the tables.
   England (NTS) 0.554 / 0.291, France (EMP 2019) 0.497 / 0.375, Germany (MiD 2017) 0.518 / 0.365,
   Japan (Tokyo PT 2018) 0.273 / 0.122 / 0.037, Korea (KTDB 2016) 0.189 / 0.110, Brazil (Sao
   Paulo OD 2017) 0.106 / 0.057 / 0.044; elsewhere (Canada, China, India, Nigeria) the median,
-  0.497 / 0.291 / 0.044. The distance scales are one worldwide set (T-637, each `purpose.rs` row's `decay_m`;
+  0.497 / 0.291 / 0.044. Every country's total is held to 0.4-1.2 outings a day, all purposes scaled alike
+  (T-7217, her 12-19): Brazil 0.207 and Korea 0.343 rise to 0.4 (0.205 / 0.110 / 0.085 and 0.220 / 0.128 / 0.051). The distance scales are one worldwide set (T-637, each `purpose.rs` row's `decay_m`;
   a pack's block carries none; the values in demand-sources.md 4.1), set for the share of trips
   under 2 km, not the mean, since surveys agree on that share (about half of everyday trips in New
   York and London alike; notes/T-637.md). Why the rates may not carry over: surveys
