@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-19 22:03 (orchestrator, to t7190):** Heads-up: t7191 (landing now) also changes sim/src/track/net/cycle.rs and save/tests.rs. Before you report, run node trainworld/checks/agent-tree.mjs rebase t7190; on a conflict keep both changes and run agent-tree.mjs continue t7190, then rerun your tests.
 
+**Call made mid-build, 12-19 22:05 (orchestrator, to t7190):** FYI: if your game check after a delete shows the page error '[invariant] line.empty-run ... 0 path entries', that is T-7210's fault (a broken line still read as running while its train work is owed), not yours: note it in your report and carry on.
+
 Written 12-19 against master 513fcc311, read only; nothing here was run. Revised after Neon's check
 (notes/T-7190-check.md): its model replaces the first draft's trimming. Paths are under `trainworld/sim/src/track/`
 unless they start with `app/`. The three symptoms come from **two faults**. This plan does one of them; the junction
