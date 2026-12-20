@@ -532,11 +532,17 @@ fn own_end_slot(net: &Network, svc: &Service, l: usize, lev: usize) -> bool {
 }
 
 /// The stand run `r`'s trains have at its far end before their next departure on slot `lev`'s
+/// timetable (s), without `end_wait`: the line's close stand and `share` (the share at the last
+/// stop) of a headway line's spare time (`Service::lattice`).
+pub(super) fn stand_at(net: &Network, svc: &Service, l: usize, r: usize, lev: usize, share: f64) -> f64 {
+    svc.lines[l].close_stand(net, l as u32, r) + if r == 0 { share } else { 1.0 - share } * svc.spare(net, l, lev)
+}
+
+/// The stand run `r`'s trains have at its far end before their next departure on slot `lev`'s
 /// timetable (s), without `end_wait`: the line's close stand and the share of a headway line's
 /// spare time the spacing put at that end (`Service::lattice`).
 fn slot_stand(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) -> f64 {
-    let split = net.line_split_of(l as u32)[lev] as f64;
-    svc.lines[l].close_stand(net, l as u32, r) + if r == 0 { split } else { 1.0 - split } * svc.spare(net, l, lev)
+    stand_at(net, svc, l, r, lev, net.line_split_of(l as u32)[lev] as f64)
 }
 
 /// What a faster train of run `r` may lose on the way over the slot's timetable and still make its

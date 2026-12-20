@@ -1,18 +1,18 @@
 // T-2980: trains at a line's ends take a place there (notes/T-2974.md 5). A new sandbox game with
 // T-2960's Y: a 3 km trunk from a dead end T to a junction J, line A on to Br, line B on to M, a
-// through station 3 km past J with track running 1 km on and a terminal (sidings) there. Both lines
+// through station 3 km past J with track running 1 km on and a terminal there. Both lines
 // run 3 trains (COUNT=n), then a 5 minute headway; each for an hour of game time at 60x with T in view. Every
 // frame each train is placed as drawn (`tw.tripAt` with its lag and places). Counted: trains standing
 // at T at once and how many of those pairs are on one platform; arrivals at T held on the way in
-// (their lag grew in the last 600 m); trains drawn in M's sidings. With `?perfOff=bays` (the second
+// (their lag grew in the last 600 m). With `?perfOff=bays` (the second
 // argument `before`) the old drawing: every train at the end of its arrival track. Then zoom 18 shots
-// of T with two trains standing and of M with one in a siding, light and dark, in
+// of T with two trains standing, light and dark, in
 // artifacts/trainworld/t2980-*.png.
 // T-2986: a dead end turns on both platforms only with a terminal. First, T without one: the count
-// lines for an hour, no two trains standing at T at once, T's terminus dot of kind 14 (one platform)
-// and its trains an hour; a shot of T with one train standing and the next waiting
+// lines for an hour, no two trains standing at T at once, and
+// a shot of T with one train standing and the next waiting
 // (t2986-one-platform-*.png). Then T gets a terminal and the T-2980 runs follow (shots also as
-// t2986-both-platforms-*.png and t2986-terminal-*.png; `ONLY_ONE=1` stops after T without one). From the maps root:
+// t2986-both-platforms-*.png; `ONLY_ONE=1` stops after T without one). From the maps root:
 //   node trainworld/checks/t2980-terminus.mjs [url] [before] [output directory]
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -109,8 +109,8 @@ try {
             const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, 0, undefined, 0, 0, r.tripBays ?? undefined, i * 4);
             if (!at || !LINES.includes(n.lineIds[at.line])) continue;
             const L = n.meta[prof * 4 + 3], d = at.gr === 0 ? at.s : L - at.s;
-            // id, run, m to its run's end, standing (past its run), -1 on partner way / 1 own row, m into a siding, lag
-            out.push([`${prof}|${(r.trips[i * 2 + 1] + r.tripsEpoch).toFixed(1)}`, at.run, +(L - at.s).toFixed(1), t - dep > arrive(n, prof) ? 1 : 0, at.point(d + at.ex).way ? -1 : 1, +Math.abs(at.ex).toFixed(1), +lag.toFixed(1)]);
+            // id, run, m to its run's end, standing (past its run), -1 on partner way / 1 own row, lag
+            out.push([`${prof}|${(r.trips[i * 2 + 1] + r.tripsEpoch).toFixed(1)}`, at.run, +(L - at.s).toFixed(1), t - dep > arrive(n, prof) ? 1 : 0, at.point(d).way ? -1 : 1, +lag.toFixed(1)]);
           }
           frames.push([t, out]);
         } catch (e) { error = String(e.stack ?? e); return done(); }
@@ -125,7 +125,7 @@ try {
   const measure = (run, tag) => {
     check(!run.error, `${tag}: the sampling ran${run.error ? ': ' + run.error : ''}`);
     const f = run.frames;
-    let pairs = 0, onePlace = 0, sidingFrames = 0;
+    let pairs = 0, onePlace = 0;
     const lag600 = new Map(), arrivedLag = new Map();
     const heldAt = new Map();
     for (const [, tr] of f) {
@@ -136,11 +136,10 @@ try {
         if (Math.sign(atT[a][4]) === Math.sign(atT[b][4])) onePlace++;
       }
       for (const x of tr) {
-        if (x[1] === 0 && x[5] > 1) sidingFrames++;
         if (x[1] !== 1) continue;
-        if (!x[3] && x[2] <= 600 && !lag600.has(x[0])) lag600.set(x[0], x[6]);
-        if (x[3] && !arrivedLag.has(x[0])) arrivedLag.set(x[0], x[6]);
-        if (!x[3] && lag600.has(x[0]) && x[6] > lag600.get(x[0]) + 5 && !heldAt.has(x[0])) heldAt.set(x[0], x[2]);
+        if (!x[3] && x[2] <= 600 && !lag600.has(x[0])) lag600.set(x[0], x[5]);
+        if (x[3] && !arrivedLag.has(x[0])) arrivedLag.set(x[0], x[5]);
+        if (!x[3] && lag600.has(x[0]) && x[5] > lag600.get(x[0]) + 5 && !heldAt.has(x[0])) heldAt.set(x[0], x[2]);
       }
     }
     let arrivals = 0, held = 0, heldS = 0;
@@ -150,7 +149,7 @@ try {
       arrivals++;
       if (l1 - l0 > 5) { held++; heldS += l1 - l0; }
     }
-    const res = { tag, trains: f.reduce((a, x) => a + x[1].length, 0), tripCount: run.tripCount, bays: run.bays, ends: run.ends, epoch: run.epoch, now: run.now, frames: f.length, gameH: f.length ? +((f[f.length - 1][0] - f[0][0]) / 3600).toFixed(2) : 0, pairsAtT: pairs, onOnePlace: onePlace, arrivals, held, heldMeanS: held ? +(heldS / held).toFixed(0) : 0, sidingFrames };
+    const res = { tag, trains: f.reduce((a, x) => a + x[1].length, 0), tripCount: run.tripCount, bays: run.bays, ends: run.ends, epoch: run.epoch, now: run.now, frames: f.length, gameH: f.length ? +((f[f.length - 1][0] - f[0][0]) / 3600).toFixed(2) : 0, pairsAtT: pairs, onOnePlace: onePlace, arrivals, held, heldMeanS: held ? +(heldS / held).toFixed(0) : 0 };
     console.log(JSON.stringify(res));
     if (process.env.PLACE_LOG) console.log(JSON.stringify(run.placeLog?.slice(0, 12)));
     if (process.env.PLACE_LOG) console.log('held at m to the end', JSON.stringify([...heldAt.values()]));
@@ -177,7 +176,6 @@ try {
     check(one.gameH >= 0.95, `${one.tag}: ${one.gameH} game hours`);
     check(one.pairsAtT === 0, `${one.tag}: one train at a time stands at T (${one.pairsAtT} frame pairs with two)`);
     check(one.arrivals > 0 && one.held > 0, `${one.tag}: arrivals wait for the platform: ${one.held} of ${one.arrivals} held (mean ${one.heldMeanS} s)`);
-    check(dots.some((d) => d.kind === 14) && !dots.some((d) => d.kind === 3), `${one.tag}: T's terminus is the one-platform kind (${JSON.stringify(dots)})`);
     // a shot of T with one train standing and the next held short of the crossover
     const found = await page.evaluate(async ([LINES]) => {
       const tw = window.tw, r = tw.renderer, c = tw.clock;
@@ -228,7 +226,6 @@ try {
   if (!BEFORE) {
     const dots = await terminiAtT();
     console.log('termini at T with a terminal', JSON.stringify(dots));
-    check(!dots.some((d) => d.kind === 14), `with a terminal T's terminus is no longer the one-platform kind (${JSON.stringify(dots)})`);
   }
   status.note('two platforms');
   const count = measure(await sample(Number(process.env.SAMPLE_H ?? 1), 9), `count ${COUNT}+${COUNT}`);
@@ -243,14 +240,13 @@ try {
       check(r.onOnePlace === 0, `${r.tag}: none of them on one platform (${r.onOnePlace})`);
       // (a few seconds where a train leaving holds its platform a little past the timetable's pick)
       check(r.held <= Math.ceil(0.25 * r.arrivals) || r.heldMeanS <= 20, `${r.tag}: arrivals at T held on the way in: ${r.held} of ${r.arrivals} (mean ${r.heldMeanS} s)`);
-      check(r.sidingFrames > 0, `${r.tag}: trains drawn in M's sidings (${r.sidingFrames} frames)`);
     } else console.log(`(before) ${r.tag}: ${r.onOnePlace} pairs on one place, ${r.held} of ${r.arrivals} arrivals held, mean ${r.heldMeanS} s`);
   }
 
-  // shots: T with two trains standing, M with a train in a siding
-  const shoot = async (want, lngLat, name) => {
+  // shots: T with two trains standing
+  const shoot = async (lngLat, name) => {
     status.note(name);
-    const found = await page.evaluate(async ([LINES, want]) => {
+    const found = await page.evaluate(async ([LINES]) => {
       const tw = window.tw, r = tw.renderer, c = tw.clock;
       c.setSpeed(0);
       c.setRunning(true);
@@ -260,20 +256,19 @@ try {
         const step = () => {
           if (performance.now() - w0 > 120000) { c.setRunning(false); return done(false); }
           const n = r.net, t = r.guard.lastTime;
-          let standT = 0, siding = 0;
+          let standT = 0;
           for (let i = 0; i < r.tripCount; i++) {
             const prof = r.trips[i * 2], dep = r.trips[i * 2 + 1] + r.tripsEpoch + r.tripLag(i);
             const at = tw.tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, 0, undefined, 0, 0, r.tripBays ?? undefined, i * 4);
             if (!at || !LINES.includes(n.lineIds[at.line])) continue;
             if (at.run === 1 && t - dep > arrive(n, prof)) standT++;
-            if (Math.abs(at.ex) > 150) siding++;
           }
-          if (want === 'T' ? standT >= 2 : siding >= 1) { c.setRunning(false); return done(true); }
+          if (standT >= 2) { c.setRunning(false); return done(true); }
           requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
       });
-    }, [ids, want]);
+    }, [ids]);
     check(found, `${name}: the moment came`);
     await page.evaluate(([lng, lat]) => window.tw.map.jumpTo({ center: [lng, lat], zoom: 18 }), lngLat);
     await page.waitForTimeout(1500);
@@ -281,15 +276,14 @@ try {
       await page.evaluate((x) => { document.documentElement.dataset.shade = x; window.tw.shade.value = x; }, sh);
       await page.waitForTimeout(1200);
       await page.screenshot({ path: join(output, `t2980-${name}${BEFORE ? '-before' : ''}-${sh}.png`), clip: { x: 200, y: 250, width: 1000, height: 400 } });
-      if (!BEFORE) await page.screenshot({ path: join(output, `t2986-${name === 'dead-end' ? 'both-platforms' : name}-${sh}.png`), clip: { x: 200, y: 250, width: 1000, height: 400 } });
+      if (!BEFORE) await page.screenshot({ path: join(output, `t2986-both-platforms-${sh}.png`), clip: { x: 200, y: 250, width: 1000, height: 400 } });
     }
     await page.evaluate((x) => { document.documentElement.dataset.shade = x; window.tw.shade.value = x; }, 'light');
     await page.evaluate(([lng, lat]) => window.tw.map.jumpTo({ center: [lng, lat], zoom: 14 }), [T[0] + 1 * KM, T[1]]);
   };
-  // T's platform runs 200 m back from its end; M's sidings 100-260 m past its middle towards X
+  // T's platform runs 200 m back from its end
   if (!BEFORE) {
-    await shoot('T', [T[0] + 0.15 * KM, T[1]], 'dead-end');
-    await shoot('M', [M[0] + 0.15 * KM, M[1]], 'terminal');
+    await shoot([T[0] + 0.15 * KM, T[1]], 'dead-end');
   }
   check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
 } finally {

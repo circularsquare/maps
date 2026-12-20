@@ -1618,7 +1618,10 @@ the ones a rescheduled line uses, with the same result as rebuilding everything 
 in notes/T-050.md). Each delay is baked into the line's run-time profile per demand level as a hold
 at the resource's entry: a slower approach when the delay is shorter than what braking to a stop
 and starting again there would cost, otherwise a stop in front of it. So trains visibly crawl or
-queue at a tangle.
+queue at a tangle. Exception (T-7106): a delay on a directed double-track section out of a turning
+line end that would otherwise stand at the run's first stop is run off as slower running over that
+section (from clear of the platform to the section's end, as a following loss), so a train holds
+its turning place only for its stand there.
 
 **Shown** on the map as a round dot on every resource at 75% and up, for the demand period in
 force (T-3542: its slot's); nothing shows below 75%. It is a gauge (T-1893; before it a clock face whose hand was the
@@ -2195,13 +2198,21 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   junction move the trains need only the crossing's own time apart (120 s), not half a headway. A
   merge comes first (T-2960): it counts 25 times any other meeting (`MERGE_FIRST`), so lines joining
   one track take even turns there and the other meetings choose only among phases nearly as good at
-  the merge. **Where the spare time stands** (T-2972): a headway line's share of its spare time at its
-  last stop sets its reverse departures without a train more or less, so it is placed with the phase:
-  9 shares from none to all for each of the 24 phases. It starts at the end the line does not share
-  (all of it at the far end of a branch whose first stop's track another line runs on, none where only
-  its last stop's is shared), since there two branches into one terminus leave it in the order they
-  come back. After an edit's lines are placed, the lines they meet that have spare time move only their
-  share against them, and the edit's lines are placed once more. So both directions take even turns
+  the merge. **Where the spare time stands** (T-2972, T-7106): a headway line's share of its spare time at its
+  last stop sets its reverse departures without a train more or less. Each end has room for
+  `(end_places - others) * headway - (close_stand + end_wait + 60 s)` of spare per train (at least 0,
+  `others` counting whole places `ceil((stand + 60 s) / headway)` for each other running rail line turning
+  at that station from the same end track, `TERMINUS_MARGIN_S = 60 s`). The share stays inside the range
+  `[min(lo, hi), max(lo, hi)]` (`hi = min(1, room(last) / spare)`, `lo = max(0, 1 - room(first) / spare)`)
+  that leaves the least spare beyond those rooms. Where only one end's track is shared with another running
+  rail line (`spacing::seed_share`), the line keeps the share in that range nearest its unshared end (all
+  at its own end when it has room; otherwise filling the shared end to its room and keeping the least
+  overflow at its own end so only its own trains wait). Where both ends or neither are shared, the share
+  starts clamped to that range from where it stood and is placed with the phase over the 9 grid shares
+  inside the range (plus its current share). Meeting lines with spare time are seeded before the edit's
+  lines are placed (re-seeding the edit's lines if any meeting line moved); after that pass, meeting lines
+  without a fixed share move only their share against them, and the edit's lines are placed once more if
+  any moved. So both directions take even turns
   through a merge; a flat junction's crossing still weighs against the direction leaving it (up to
   about 1.4:1). A fleet set by count has no spare time and one phase serves both its runs. A pair
 timetabled together (6.2, "Behind slower trains", T-2419) is placed the other way: each of the

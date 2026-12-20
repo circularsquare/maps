@@ -399,8 +399,9 @@ fn an_express_passing_two_locals_moves_only_with_the_one_moved() {
 /// earlier, and undoes to the bit.
 #[test]
 fn a_train_with_hours_of_slack_moves_hours() {
-    let (mut w, h, c) = corridor(3);
-    w.apply(Op::Line { id: c as u32, data: None }).unwrap();
+    let (mut w, ns) = super::super::tests::corridor(6);
+    terminals_at_dead_ends(&mut w);
+    let h = super::super::tests::new_line(&mut w, &ns, [8, 4, 2]) as usize;
     set_headway(&mut w, h as u32, [0.25, 0.25, 0.25]);
     let v: Vec<Trip> = trips(&w, h, 2.0 * DAY + 4.0 * 3600.0, 2.0 * DAY + 20.0 * 3600.0).into_iter().filter(|t| t.run == 0).collect();
     assert!(v.len() >= 3, "{} departures", v.len());

@@ -5,17 +5,18 @@
 //! an edit changed are placed, against every other line as it runs, so the rest keep their times.
 //! Waits are by headway, so demand does not move. A merge, where trains queue in sight, comes
 //! first (T-2960). A headway line's reverse departures also move with where it stands its spare
-//! time, which is placed with the phase, so both directions can take even turns (T-2972).
+//! time (T-2972, T-7106): clamped to the shares that leave the least spare beyond its ends' turning
+//! room, nearest the unshared end when only one end shares track, and placed with the phase over
+//! the grid shares in that range otherwise, so both directions can take even turns.
 
 use std::sync::Arc;
 
 use super::capacity::ResKind;
 use super::net::{path_edge, Network};
 use super::overtake::Outcome;
-use super::params::SLOTS;
+use super::params::{SLOTS, TERMINUS_MARGIN_S, TURN_MIN_S};
 use super::profile;
 use super::service::Service;
-use super::params::TURN_MIN_S;
 
 /// Phases tried per headway.
 const STEPS: usize = 24;
@@ -124,17 +125,20 @@ fn crowding(meets: &[Meet], h: f64, phase: f64, shift: f64, share: f64) -> f64 {
 
 /// Place the departures of `lines` (any order; placed in id order, each against the phases as
 /// they then stand) into `phase` and where their spare time stands into `split` (by line id, grown
-/// as needed). The lines they meet with spare time then move only where theirs stands, against them,
-/// and `lines` are placed once more (T-2972: two branches into one terminus both stand theirs at
-/// the far ends, which neither reaches alone). Returns the lines whose phase or split moved.
+/// as needed). Each headway line's spare stands within its ends' turning room (`share_range`),
+/// nearest the unshared end when only one end shares track (`seed_share`); meeting lines with spare
+/// time are seeded before `lines` are placed (and `lines` re-seeded if any moved), then those
+/// without a fixed share move only where theirs stands against `lines`, and `lines` are placed once
+/// more if any moved. Returns the lines whose phase or split moved.
 pub fn place(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32; SLOTS]>, split: &mut Vec<[f32; SLOTS]>) -> Vec<u32> {
     phase.resize(phase.len().max(net.line_count()), [0.0; SLOTS]);
     split.resize(split.len().max(net.line_count()), [0.5; SLOTS]);
-    // where its spare time would stand with nothing else known: at the end it does not share
+    let mut moved = vec![];
     for &l in lines {
-        seed_split(net, svc, l, split);
+        if seed_split(net, svc, l, split) {
+            moved.push(l);
+        }
     }
-    let mut moved = place_pass(net, svc, lines, phase, split, false);
     let cap = &svc.cap;
     let mut mine = vec![false; net.line_count()];
     for &l in lines {
@@ -154,11 +158,21 @@ pub fn place(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32; 
     }
     others.sort_unstable();
     others.dedup();
+    let mut others_seeded = false;
     for &o in &others {
         if seed_split(net, svc, o, split) {
             moved.push(o);
+            others_seeded = true;
         }
     }
+    if others_seeded {
+        for &l in lines {
+            if seed_split(net, svc, l, split) {
+                moved.push(l);
+            }
+        }
+    }
+    moved.extend(place_pass(net, svc, lines, phase, split, false));
     if !others.is_empty() {
         let o = place_pass(net, svc, &others, phase, split, true);
         if !o.is_empty() {
@@ -177,24 +191,87 @@ fn move_holds(net: &Network, svc: &Service, l: u32) -> [bool; SLOTS] {
     if net.placing_rest { [false; SLOTS] } else { svc.move_holds(net, l as usize) }
 }
 
-/// T-2972: a line with spare time whose track is shared at one end only stands it at the other (a
-/// branch into a shared terminus waits out at its own far end, so the order its trains leave the
-/// terminus in is the order they come back in). True when its split moved.
-fn seed_split(net: &Network, svc: &Service, l: u32, split: &mut [[f32; SLOTS]]) -> bool {
+/// Other running rail lines sharing the track at the end of line `l`'s run `r` (`r == 0` last stop, `r == 1` first stop).
+fn other_lines_on_end<'a>(net: &'a Network, svc: &'a Service, l: u32, r: usize) -> impl Iterator<Item = u32> + 'a {
     let path = net.line_path(l);
-    let (Some(&a), Some(&b)) = (path.first(), path.last()) else { return false };
-    let shared = |e: u32| net.lines_on_edge(e).iter().any(|&o| o != l && svc.lines.get(o as usize).is_some_and(|x| x.running && !x.is_bus()));
-    let want = match (shared(path_edge(a)), shared(path_edge(b))) {
-        (true, false) => 1.0,
-        (false, true) => 0.0,
-        _ => return false,
-    };
+    let edge = if r == 0 { path.last() } else { path.first() }.map(|&p| path_edge(p));
+    edge.into_iter().flat_map(move |e| {
+        net.lines_on_edge(e).iter().copied().filter(move |&o| o != l && svc.lines.get(o as usize).is_some_and(|x| x.running && !x.is_bus()))
+    })
+}
+
+/// T-2972, T-7106: the preferred share of a headway line's spare time stood at its last stop when
+/// only one end shares track with another running rail line (all at the unshared end), or `None`
+/// when both ends or neither are shared.
+fn seed_share(net: &Network, svc: &Service, l: u32) -> Option<f32> {
+    if net.line_path(l).is_empty() { return None; }
+    let shared_first = other_lines_on_end(net, svc, l, 1).next().is_some();
+    let shared_last = other_lines_on_end(net, svc, l, 0).next().is_some();
+    match (shared_first, shared_last) {
+        (true, false) => Some(1.0),
+        (false, true) => Some(0.0),
+        _ => None,
+    }
+}
+
+/// T-7106: spare time (s) per train that the end of line `l`'s run `r` can hold in slot `lev`
+/// without exceeding its turning places (`end_places`, less whole places taken by other lines
+/// turning there from the same track), using the working `split` vector.
+fn end_room(net: &Network, svc: &Service, split: &[[f32; SLOTS]], l: u32, r: usize, lev: usize) -> f64 {
+    let Some(ls) = svc.lines.get(l as usize) else { return 0.0 };
+    let Some(&end_node) = ls.runs[r].nodes.last() else { return 0.0 };
+    let tph = net.line_tph[l as usize][lev] as f64;
+    if tph <= 0.0 { return 0.0; }
+    let h = 3600.0 / tph;
+    let places = ls.end_places(net, l as usize)[r] as f64;
+    let mut others = 0.0;
+    for o in other_lines_on_end(net, svc, l, r) {
+        let otph = net.line_tph[o as usize][lev] as f64;
+        if otph <= 0.0 { continue; }
+        let oh = 3600.0 / otph;
+        let ols = &svc.lines[o as usize];
+        for or in 0..ols.live_runs() {
+            if !ols.carries_on[or] && ols.runs[or].nodes.last() == Some(&end_node) {
+                let oshare = split.get(o as usize).map_or(0.5, |s| s[lev] as f64);
+                let ostand = super::timing::stand_at(net, svc, o as usize, or, lev, oshare) + ols.end_wait[lev][or];
+                others += ((ostand + TERMINUS_MARGIN_S) / oh - 1e-6).ceil().max(0.0);
+            }
+        }
+    }
+    ((places - others) * h - (ls.close_stand(net, l, r) + ls.end_wait[lev][r] + TERMINUS_MARGIN_S)).max(0.0)
+}
+
+/// T-7106: the range `[a, b]` of shares at the last stop that leave the least spare beyond both
+/// ends' turning rooms (all shares that fit both ends when any does, else the least-overflow ones).
+fn share_range(net: &Network, svc: &Service, split: &[[f32; SLOTS]], l: u32, lev: usize, spare: f64) -> (f64, f64) {
+    let r_last = end_room(net, svc, split, l, 0, lev);
+    let r_first = end_room(net, svc, split, l, 1, lev);
+    let hi = (r_last / spare).min(1.0);
+    let lo = (1.0 - r_first / spare).max(0.0);
+    (lo.min(hi), lo.max(hi))
+}
+
+/// T-2972, T-7106: clamp a headway line's share in each unheld slot to `share_range`, nearest its
+/// preferred share (`seed_share` when only one end is shared, else where it stands now). True when
+/// any slot moved.
+fn seed_split(net: &Network, svc: &Service, l: u32, split: &mut [[f32; SLOTS]]) -> bool {
+    if !svc.lines.get(l as usize).is_some_and(|x| x.running && !x.is_bus()) || net.daily_of(l as usize).is_some() {
+        return false;
+    }
+    let pref_seed = seed_share(net, svc, l);
     let mut moved = false;
     // T-4545: and a slot with a train the player moved
     let held = move_holds(net, svc, l);
     for lev in net.slots() {
         // T-3742: a slot the player nudged keeps where it stands
-        if svc.spare(net, l as usize, lev) >= 1.0 && split[l as usize][lev] != want && net.offset_at(l, lev).is_none() && !held[lev] {
+        let spare = svc.spare(net, l as usize, lev);
+        if spare < 1.0 || net.offset_at(l, lev).is_some() || held[lev] {
+            continue;
+        }
+        let (a, b) = share_range(net, svc, split, l, lev, spare);
+        let pref = pref_seed.map_or(split[l as usize][lev] as f64, |w| w as f64);
+        let want = pref.clamp(a, b) as f32;
+        if (split[l as usize][lev] - want).abs() > 1e-6 {
             split[l as usize][lev] = want;
             moved = true;
         }
@@ -278,6 +355,7 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
         let mut p = phase[l as usize];
         let mut x = split[l as usize];
         let held = move_holds(net, svc, l);
+        let has_seed = seed_share(net, svc, l).is_some();
         for lev in net.slots() {
             let tph = lat.tph[lev] as f64;
             // T-3742: a slot the player nudged is held: the others are placed around its times (T-4545: a moved train's too)
@@ -352,7 +430,14 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
             // T-2972: with spare time, the share stood at the last stop is tried too: run 1 leaves
             // (share - its share now) x spare later
             let (spare, xs) = (svc.spare(net, l as usize, lev), x[lev] as f64);
-            let shares: Vec<f64> = if spare >= 1.0 { (0..=SPLITS).map(|j| j as f64 / SPLITS as f64).collect() } else { vec![xs] };
+            let shares: Vec<f64> = if spare >= 1.0 && !has_seed {
+                let (a, b) = share_range(net, svc, split, l, lev, spare);
+                let mut s: Vec<f64> = (0..=SPLITS).map(|j| j as f64 / SPLITS as f64).filter(|&sh| sh >= a - 1e-9 && sh <= b + 1e-9).collect();
+                if !s.iter().any(|&sh| (sh - xs).abs() < 1e-6) { s.push(xs); }
+                s
+            } else {
+                vec![xs]
+            };
             let now = crowding(&meets, h, cur, 0.0, xs);
             let (mut best, mut at, mut share) = (now, cur, xs);
             for k in 0..if split_only { 1 } else { STEPS } {
@@ -716,5 +801,149 @@ mod tests {
         }
         assert!(!w.net.rest_solved && w.net.line_phase_rest.is_empty());
         assert!(!super::super::save::encode(&w.net).windows(4).any(|x| x == b"LWP1"));
+    }
+
+    #[test]
+    fn t7106_spare_stands_where_its_ends_have_room() {
+        use super::super::capacity::ResKind;
+        use super::super::params::{HIGH, TERMINUS_MARGIN_S};
+        use super::super::profile;
+        use super::super::upgrades::TERMINAL;
+        use crate::track::world::auto_trains;
+        const CLEAR_OUT_M: f64 = 200.0;
+        let t0 = 86400.0 + 9.0 * 3600.0;
+        let peak_standing = |w: &TrackWorld, run_idx: u8, only_line: Option<u32>, clear_out: bool| {
+            let mut events: Vec<(f64, i32)> = vec![];
+            for tr in w.svc.trips(&w.net, t0 - 3600.0, t0 + 3600.0).into_iter().filter(|tr| tr.run == run_idx && only_line.is_none_or(|l| tr.line == l)) {
+                let ls_ = &w.svc.lines[tr.line as usize];
+                let prof = &ls_.prof_of(run_idx as usize, tr.level as usize, tr.var);
+                let arr = tr.draw + prof.duration - 0.5 * TERMINUS_MARGIN_S;
+                let next = tr.next.expect("train turns around");
+                let dep = if clear_out {
+                    let next_run = 1 - run_idx as usize;
+                    let nr = &ls_.runs[next_run];
+                    let plat_end = nr.platform_span(&w.net, 0, true).map_or(nr.stop_s[0], |(_, b)| b);
+                    let throat_end = ls_.ends[run_idx as usize].alt.as_ref()
+                        .map_or(plat_end, |alt| alt.branch().iter().map(|st| w.net.edge_len[st.edge as usize]).sum());
+                    let clear_s = (plat_end.max(throat_end) + CLEAR_OUT_M).min(nr.len);
+                    next + profile::time_at(&ls_.prof_of(next_run, HIGH, 0).phases, clear_s)
+                } else {
+                    next + 0.5 * TERMINUS_MARGIN_S
+                };
+                if dep > t0 && arr < t0 + 3600.0 {
+                    // shrink 1 s each side (2 s touch tolerance) for the ~1.2 s gap between app 200 m throat clearance and sim TERMINUS_MARGIN_S = 60 s
+                    events.push((arr.max(t0) + 1.0, 1));
+                    events.push((dep.min(t0 + 3600.0) - 1.0, -1));
+                }
+            }
+            events.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let (mut cur, mut peak) = (0i32, 0i32);
+            for (_, d) in events {
+                cur += d;
+                peak = peak.max(cur);
+            }
+            peak
+        };
+        let mean_stand = |w: &TrackWorld, l: u32, run_idx: u8| {
+            let ls_ = &w.svc.lines[l as usize];
+            let stands: Vec<f64> = w.svc.trips(&w.net, t0, t0 + 3600.0).into_iter()
+                .filter(|tr| tr.line == l && tr.run == run_idx && tr.dep >= t0 && tr.dep < t0 + 3000.0)
+                .map(|tr| tr.next.expect("turns around") - (tr.draw + ls_.prof_of(run_idx as usize, HIGH, tr.var).duration))
+                .collect();
+            assert!(!stands.is_empty(), "line {l} run {run_idx} has trips");
+            stands.iter().sum::<f64>() / stands.len() as f64
+        };
+
+        // Scene A: t2980 geometry (T and M have Terminals, M through to X, Br dead end without one)
+        let mut w = world();
+        let t = node(&mut w, 0.0, 0.0, 0);
+        let j = node(&mut w, 3000.0, 0.0, 0);
+        let m = node(&mut w, 4150.0, 0.0, 0);
+        let x = node(&mut w, 5150.0, 0.0, 0);
+        let br = node(&mut w, 5000.0, 1500.0, 0);
+        edge(&mut w, t, j, &[], 0).unwrap();
+        edge(&mut w, j, m, &[], 0).unwrap();
+        edge(&mut w, m, x, &[], 0).unwrap();
+        edge(&mut w, j, br, &[(3400.0, 0.0)], 0).unwrap();
+        for s in [t, m, br] { station(&mut w, s, 200); }
+        {
+            let mut a = crate::track::wasm::TrackApi::of_world(std::mem::replace(&mut w, world()));
+            assert_eq!(a.set_station_upgrade(&[t, m], TERMINAL, true), 0, "{}", a.issue_text());
+            w = a.into_world();
+        }
+        let a_line = line(&mut w, &[t, br], [0.0; 3]);
+        let b_line = line(&mut w, &[t, m], [0.0; 3]);
+        for l in [a_line, b_line] {
+            let rt = w.svc.lines[l as usize].round_trip[HIGH];
+            let n = auto_trains(rt, 300);
+            w.apply(Op::AutoTrains { id: l, auto: Some([300, 300, 300]), trains: Some([n, n, n]) }).unwrap();
+        }
+        let hw: Vec<f64> = [a_line, b_line].iter().map(|&l| 3600.0 / w.net.line_tph[l as usize][HIGH] as f64).collect();
+        let spares: Vec<f64> = [a_line, b_line].iter().map(|&l| w.svc.spare(&w.net, l as usize, HIGH)).collect();
+        let splits: Vec<f32> = [a_line, b_line].iter().map(|&l| w.net.line_split_of(l)[HIGH]).collect();
+        let ep_a = w.svc.lines[a_line as usize].end_places(&w.net, a_line as usize);
+        let ep_b = w.svc.lines[b_line as usize].end_places(&w.net, b_line as usize);
+        let dep0: Vec<f64> = [a_line, b_line].iter().map(|&l| w.svc.lines[l as usize].runs[0].prof[HIGH].dep[0]).collect();
+        let dur0: Vec<f64> = [a_line, b_line].iter().map(|&l| w.svc.lines[l as usize].runs[0].prof[HIGH].duration).collect();
+        let out_sec = (0..w.svc.cap.res.len()).find(|&r| {
+            w.svc.cap.res[r].kind == ResKind::Section
+                && w.svc.cap.users_of(r).iter().any(|u| u.line == a_line && u.run == 0)
+                && w.svc.cap.users_of(r).iter().any(|u| u.line == b_line && u.run == 0)
+        });
+        let (sec_rho, sec_delay) = out_sec.map_or((0.0, 0.0), |r| (w.svc.cap.rho[r][HIGH], w.svc.cap.delay[r][HIGH]));
+        let peak_t = peak_standing(&w, 1, None, true);
+        eprintln!(
+            "Scene A: hw={hw:.1?} spares={spares:.1?} splits={splits:?} dep0={dep0:.1?} dur0={dur0:.1?} out_sec=(rho={sec_rho:.3}, delay={sec_delay:.1}) end_places A={ep_a:?} B={ep_b:?} peak_T={peak_t}"
+        );
+        assert!(hw.iter().all(|&h| (h - 300.0).abs() < 0.01), "both at 300 s: {hw:?}");
+        assert!(spares[0] >= 150.0 && spares[1] < 30.0, "precondition A>=150, B<30: {spares:.1?}");
+        assert_eq!(ep_a, [1, 2], "Br=1, T=2");
+        assert_eq!(ep_b[1], 2, "T=2");
+        // (a) never more of A's and B's trains on T's places (including departure clearance) than end_places(T)
+        assert!(peak_t <= ep_a[1] as i32, "(a) peak standing at T = {peak_t}, end_places(T) = {}, splits={splits:?} dep0={dep0:.1?}", ep_a[1]);
+        // (e) outbound T-J delay runs off over the section: dep[0] is 0 and arrival at Br/M stays within 1 s of pre-fix (458.4, 375.6)
+        assert!(dep0.iter().all(|&d| d == 0.0), "(e) run-0 dep[0] at T should be 0, got {dep0:.1?}");
+        assert!((dur0[0] - 458.4).abs() < 1.0 && (dur0[1] - 375.6).abs() < 1.0, "(e) run-0 arrival moved: {dur0:.1?} vs [458.4, 375.6]");
+        // (b) A holds T for a whole headway (240 s stand + 60 s margin) within 1 s, leaving S - 60 s at Br
+        let stand_t = mean_stand(&w, a_line, 1);
+        let stand_br = mean_stand(&w, a_line, 0);
+        let turn_t = w.svc.lines[a_line as usize].close_stand(&w.net, a_line, 1);
+        let turn_br = w.svc.lines[a_line as usize].close_stand(&w.net, a_line, 0);
+        assert!((stand_t + TERMINUS_MARGIN_S - 300.0).abs() < 1.0, "(b) A at T: stand {stand_t:.1} + margin != 300 (split={})", splits[0]);
+        assert!(((stand_br - turn_br) - (spares[0] - 60.0)).abs() < 1.0, "(b) A spare at Br: {:.1} != {:.1}", stand_br - turn_br, spares[0] - 60.0);
+
+        // Add Terminal at Br: (c) A stands only turnaround at T, neither T nor Br overflows
+        {
+            let mut a = crate::track::wasm::TrackApi::of_world(std::mem::replace(&mut w, world()));
+            assert_eq!(a.set_station_upgrade(&[br], TERMINAL, true), 0, "{}", a.issue_text());
+            w = a.into_world();
+        }
+        let ep_a2 = w.svc.lines[a_line as usize].end_places(&w.net, a_line as usize);
+        let stand_t2 = mean_stand(&w, a_line, 1);
+        assert!((stand_t2 - turn_t).abs() < 1.0, "(c) after Terminal at Br, A at T stands {stand_t2:.1}, want {turn_t:.1} (split={})", w.net.line_split_of(a_line)[HIGH]);
+        assert!(peak_standing(&w, 1, None, true) <= ep_a2[1] as i32, "(c) peak at T <= {}", ep_a2[1]);
+        assert!(peak_standing(&w, 0, Some(a_line), false) <= ep_a2[0] as i32, "(c) peak at Br <= {}", ep_a2[0]);
+
+        // Scene B: line alone, Terminal at one end, dead end without one at the other, 300 s, spare > 120 s
+        let mut w2 = world();
+        let e0 = node(&mut w2, 0.0, 0.0, 0);
+        let e1 = node(&mut w2, 6000.0, 0.0, 0);
+        edge(&mut w2, e0, e1, &[], 0).unwrap();
+        for s in [e0, e1] { station(&mut w2, s, 200); }
+        {
+            let mut a = crate::track::wasm::TrackApi::of_world(std::mem::replace(&mut w2, world()));
+            assert_eq!(a.set_station_upgrade(&[e0], TERMINAL, true), 0, "{}", a.issue_text());
+            w2 = a.into_world();
+        }
+        let solo = line(&mut w2, &[e0, e1], [0.0; 3]);
+        let n = auto_trains(w2.svc.lines[solo as usize].round_trip[HIGH], 300);
+        w2.apply(Op::AutoTrains { id: solo, auto: Some([300, 300, 300]), trains: Some([n, n, n]) }).unwrap();
+        let spare_solo = w2.svc.spare(&w2.net, solo as usize, HIGH);
+        let ep_solo = w2.svc.lines[solo as usize].end_places(&w2.net, solo as usize);
+        let peak_dead = peak_standing(&w2, 0, Some(solo), false);
+        eprintln!("Scene B: spare={spare_solo:.1} split={} end_places={ep_solo:?} peak_dead={peak_dead}", w2.net.line_split_of(solo)[HIGH]);
+        assert!(spare_solo > 120.0, "Scene B precondition spare > 120: {spare_solo:.1}");
+        assert_eq!(ep_solo, [1, 2], "dead end=1, Terminal=2");
+        assert!(peak_dead <= 1, "(d) never two trains standing at the dead end: peak={peak_dead}, split={}", w2.net.line_split_of(solo)[HIGH]);
     }
 }

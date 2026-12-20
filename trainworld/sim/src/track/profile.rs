@@ -656,6 +656,19 @@ pub struct HoldPlan {
     laid: Vec<Option<std::rc::Rc<(Vec<Phase>, f64)>>>,
 }
 
+/// Stop index where a point hold at `s` stands instead of slowing on the hop (within
+/// `HOLD_NEAR_STOP_M` of leaving it, or at the next stop), or `None` when it sits mid-hop or
+/// there are fewer than two stops.
+pub(super) fn hold_stop(stops: &[f64], jump: &[f64], s: f64) -> Option<usize> {
+    let n = stops.len();
+    if n < 2 {
+        return None;
+    }
+    let i = stops.partition_point(|&x| x <= s).saturating_sub(1).min(n - 2);
+    let leave_i = stops[i] + jump.get(i).copied().unwrap_or(0.0);
+    (s - leave_i < HOLD_NEAR_STOP_M || s >= stops[i + 1] - 1.0).then_some(i)
+}
+
 /// `HoldPlan` of `holds` over these stops (at least two).
 pub fn plan_holds(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], holds: &[Hold], br: f64, memo: &mut PlanMemo) -> HoldPlan {
     let n = stops.len();
@@ -735,12 +748,12 @@ pub fn plan_holds(limits: &[[f64; 2]], stops: &[f64], jump: &[f64], holds: &[Hol
         if h.delay < HOLD_MIN_S || h.span > 0.0 {
             continue;
         }
-        let i = stops.partition_point(|&s| s <= h.s).saturating_sub(1).min(n - 2);
-        if h.s - leave(i) < HOLD_NEAR_STOP_M || h.s >= stops[i + 1] - 1.0 {
+        if let Some(i) = hold_stop(stops, jump, h.s) {
             // At or by a stop: wait there (at the stop it is leaving).
             plan.waits.push((i, h.delay));
             plan.hold += h.delay;
         } else {
+            let i = stops.partition_point(|&s| s <= h.s).saturating_sub(1).min(n - 2);
             per_hop[i].push(*h);
         }
     }

@@ -770,8 +770,8 @@ fn following_loss_formula() {
     w.net.line_tph[f as usize] = rows_to_slots([6.0, 6.0, 0.0], 0.0);
     w.net.line_tph[s as usize] = rows_to_slots([10.0, 1.0, 10.0], 0.0);
     let us = [
-        User { line: f, run: 0, owner: true, occ: 0.0, at: 100.0, stop: -1 },
-        User { line: s, run: 0, owner: false, occ: 990.0, at: 107.0, stop: -1 },
+        User { line: f, run: 0, owner: true, occ: 0.0, at: 100.0, stop: -1, end: 0.0 },
+        User { line: s, run: 0, owner: false, occ: 990.0, at: 107.0, stop: -1, end: 0.0 },
     ];
     let (high, who) = follow_loss(&us, &w.net, 0, &[]);
     assert!((high - (990.0 - (360.0 - 107.0) / 2.0)).abs() < 1e-9, "{high}");
@@ -835,7 +835,10 @@ fn express_behind_local_takes_about_its_time() {
     // of it at the first stop
     let run = &w.svc.lines[express as usize].runs[0];
     eprintln!("holds {:?}", run.holds[0].iter().map(|h| (h.s.round(), h.delay.round(), h.span.round())).collect::<Vec<_>>());
-    assert_eq!(run.holds[0].iter().filter(|h| h.span > 0.0).count(), 1, "one spread hold");
+    let spreads: Vec<_> = run.holds[0].iter().filter(|h| h.span > 0.0).collect();
+    assert_eq!(spreads.len(), 2, "following loss + outbound section delay: {spreads:?}");
+    assert!((spreads[0].s - 163.0).abs() < 1.0 && (spreads[0].span - 18837.0).abs() < 1.0 && spreads[0].delay > 1000.0, "following loss hold: {:?}", spreads[0]);
+    assert!(spreads[1].s > spreads[0].s && (spreads[1].s + spreads[1].span - 19000.0).abs() < 1.0 && spreads[1].delay < 20.0, "outbound section spread hold: {:?}", spreads[1]);
     assert_eq!(run.stop_holds[0][0], 0.0);
     never_stands_between_stops(run, 0);
     // at medium the locals run every 15 minutes: some trips get through first, so it loses less
