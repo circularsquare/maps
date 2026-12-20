@@ -1065,8 +1065,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     `overtake::passing_at`: another constructed track of the station's piece runs the stopping train's way, parting from its own before the station and meeting it again after, through
     joints up to 4 nodes each way including branch/crossover joints; `capacity::stretches` and `overtake::plan` also
     bridge hand-drawn separate passing sidings and two-piece quad detours up to 8 segments / 5 km where the slower run
-    stops inside and rejoins the same track, T-4858). Straightest-first move ordering within each port keeps through
-    trains on the inner track in both directions, `outer_plat_ops` separates strictly slower stopping lines onto outer
+    stops inside and rejoins the same track, T-4858). A move that lands farther across a node than the straightest one
+    costs the router 1e-8 s, so where routes tie, trains keep the straight track, `outer_plat_ops` separates strictly slower stopping lines onto outer
     platforms at shared-stop passing stations as a step of the edit that lays or builds the passing tracks, once it has
     settled the lines' stops, and the map's `trainGuard` keys occupancy by track so trains on separate
     tracks of the same piece pass freely. Old saves' `PASSING` bit is

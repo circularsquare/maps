@@ -408,6 +408,8 @@ pub fn quicker(a: (f64, usize), b: (f64, usize)) -> bool {
 const AUTO_MOVE_TIE_S: f64 = 0.05;
 const UNAIMED_S: f64 = 1.5;
 const STAND_IN_TIE_S: f64 = 0.01;
+/// A turnout's branch side is slower, though a piece has one running time.
+const BEND_TIE_S: f64 = 1e-8;
 
 impl CycleRuns<'_> {
     fn slot_ties(&self) -> f64 {
@@ -506,7 +508,7 @@ type Exit = (PathEntry, f64);
 
 #[derive(Default)]
 struct Successors {
-    moves: Part<Exit>,
+    moves: Part<(Exit, bool)>,
     turns: Part<Exit>,
     ways_out: Part<Exit>,
     stubs: Part<(Exit, f64, bool, bool)>,
@@ -789,8 +791,10 @@ impl<'a> Pass<'a> {
     fn next(&self, parts: &mut Successors, st: PathEntry, turn_s: Option<f64>, with: Option<(bool, &Candidates)>, shunt: Option<(usize, f64)>, from_shunt: bool) -> Vec<(Exit, f64, Option<Candidate>, bool, bool)> {
         let net = self.net;
         let exit = |q| (!self.barred(q) && net.entry_d(q).is_some()).then(|| (q, net.entry_time(q)));
-        let moves = parts.moves.get_or_insert_with(|| net.moves_from(st).filter_map(|(q, _)| exit(q)).collect());
-        let mut out: Vec<_> = moves.iter().map(|&q| (q, 0.0, None, false, false)).collect();
+        let moves = parts.moves.get_or_insert_with(|| {
+            net.moves_from_bent(st).filter_map(|(q, _, bent)| Some((exit(q)?, bent))).collect()
+        });
+        let mut out: Vec<_> = moves.iter().map(|&(q, bent)| (q, if bent { BEND_TIE_S } else { 0.0 }, None, false, false)).collect();
         if let Some(tc) = turn_s {
             let turns = parts.turns.get_or_insert_with(|| net.turns_from(st).filter_map(|(q, _)| exit(q)).collect());
             out.extend(turns.iter().map(|&q| (q, tc, None, true, false)));

@@ -715,7 +715,7 @@ fn t4858_rush_hour_overtakes_pass_at_tight_headways() {
 
 /// T-4858 (Row 22: "up trains not passed while down trains are" / "a passing track gone unused"):
 /// when passing tracks are built first and an express is drawn in either direction (including `b -> a` over the
-/// station piece), straightest-first move ordering keeps the through express on the inner track in both directions
+/// station piece), the router's branch-side tie keeps the through express on the inner track in both directions
 /// while the stopping local uses the outer passing platform.
 #[test]
 fn t4858_reverse_drawn_express_uses_inner_through_track() {

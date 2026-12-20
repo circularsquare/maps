@@ -749,9 +749,8 @@ impl Network {
                         nt.turns.push((a as u16, b as u16));
                     }
                 }
-                // T-4858: straightest leaving track first within each leaving port (preserving port order
-                // for junction tables) so through trains take the inner through track in either direction
-                // (not the slot-0 outer passing track when running b -> a).
+                // Straightest leaving track first within each leaving port, preserving port order
+                // for junction tables and node rows.
                 if nt.moves.len() - first > 1 {
                     nt.moves[first..].sort_by(|m1, m2| {
                         let e1 = &nt.ends[m1.1 as usize];
@@ -1051,6 +1050,16 @@ impl Network {
         self.table_d(p).into_iter().flat_map(move |d| self.table_from(p, d, false).chain(self.cut_from(p, d, false))).map(|(q, k, _)| (q, k))
     }
 
+    /// Like `moves_from`, with whether the move takes a branch side (another move from `p`'s arriving end at that
+    /// node has a smaller `|pos|` change in the compiled node table; cut moves are never bent).
+    pub fn moves_from_bent(&self, p: PathEntry) -> impl Iterator<Item = (PathEntry, usize, bool)> + '_ {
+        self.table_d(p).into_iter().flat_map(move |d| {
+            self.table_from_bent(p, d, false, true)
+                .map(|(q, k, _, bent)| (q, k, bent))
+                .chain(self.cut_from(p, d, false).into_iter().map(|(q, k, _)| (q, k, false)))
+        })
+    }
+
     /// T-3972: the tracks a train on track `t` of piece `e`, running a to b (`dir` 0) or back, runs on to at the node
     /// ahead (`ahead`) or comes from at the node behind (the node's moves), each with its piece and the way it runs there.
     fn track_moves(&self, e: u32, t: TrackId, dir: u32, ahead: bool) -> Vec<(TrackId, u32, u32)> {
@@ -1178,15 +1187,27 @@ impl Network {
     /// compiled moves, with each entry's derived edge and the index of the piece end it leaves by (nothing at a cut:
     /// `cut_from`).
     pub(super) fn table_from(&self, p: PathEntry, d: u32, turns: bool) -> impl Iterator<Item = (PathEntry, usize, u32)> + '_ {
+        self.table_from_bent(p, d, turns, false).map(|(q, k, d, _)| (q, k, d))
+    }
+
+    fn table_from_bent(&self, p: PathEntry, d: u32, turns: bool, mark_bent: bool) -> impl Iterator<Item = (PathEntry, usize, u32, bool)> + '_ {
         let t = self.d_track(d);
         let (node, port) = self.arrive_at(p);
         let nt = self.node_compiled(node);
         let from = port.and_then(|port| nt.ends.iter().position(|x| x.track == t && x.port.0 as usize == port));
         let table = if turns { &nt.turns } else { &nt.moves };
+        let straight = (mark_bent && !turns).then_some(from).flatten().and_then(|a| {
+            let x = nt.ends[a].pos;
+            table.iter().filter(|m| m.0 as usize == a)
+                .map(|&(_, b)| (x - nt.ends[b as usize].pos).abs())
+                .min_by(f32::total_cmp)
+                .map(|min| (x, min))
+        });
         table.iter().filter(move |m| Some(m.0 as usize) == from).flat_map(move |&(_, b)| {
             let y = &nt.ends[b as usize];
+            let bent = straight.is_some_and(|(x, min)| (x - y.pos).abs() > min);
             self.windows_ahead(self.end_entry(node, y, true)).filter_map(move |q| {
-                Some((q, y.port.0 as usize, self.d_of(y.track, part_field(q))?))
+                Some((q, y.port.0 as usize, self.d_of(y.track, part_field(q))?, bent))
             })
         })
     }

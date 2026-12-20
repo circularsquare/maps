@@ -82,6 +82,7 @@ fn t4035_station_on_home_piece_on_three_tracks() {
 
     let (past, n) = set_line(&mut a, &ends, ps[0], 0);
     assert_eq!(n, 0, "{}", a.issues());
+    a.settle_owed();
     assert!(a.w.svc.lines[past as usize].ok);
     assert_eq!(platforms_at(&a, m, past), (0, vec![false, false]), "the two-way track has no platform at M");
     let (via_stop, n) = set_line(&mut a, &[ends[0], m, ends[1]], ps[0], 0);
@@ -130,6 +131,7 @@ fn t4035_anchor_on_three_tracks() {
     build(&mut a, ends);
     let (past, n) = set_line(&mut a, &ends, ps[0], 0);
     assert_eq!(n, 0, "{}", a.issues());
+    a.settle_owed();
     assert!(a.w.svc.lines[past as usize].runs[0].nodes.contains(&s), "it runs through the cut");
     assert_eq!(platforms_at(&a, s, past), (0, vec![false, false]), "and past: the two-way track has no platform");
     let (via_stop, n) = set_line(&mut a, &[ends[0], s, ends[1]], ps[0], 0);
