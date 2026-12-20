@@ -1,5 +1,7 @@
 # T-7197 plan: a blueprint platform between new tracks pushes the outer track out at once
 
+**Call made mid-build, 12-20 02:50 (orchestrator, to t7197):** Review findings: C:/Users/anita/projects/maps/trainworld/notes/T-7197-review.md (Opus, FAIL with two PLAN CHANGEs). Mid-build calls, decided by the orchestrator: (1) a blueprint face may keep laid sides that differ from its plan, the way a built face does (face_valid changes accordingly), so a held edit keeps the old laid sides and re-lays only when the check passes; an edit never drops a laid blueprint's room. (2) The laying check tests exactly what the edit commits: the laid solve (planned: false) with only the platform being added or edited laid, compared with the stored spread on built tracks; not the station-wide planned solve. Also cover finding 3's gaps: a use-only edit on a laid blueprint, the no-op check, a failed re-lay, and Construct of the piece alone while the blueprint holds a push (say where its price is charged). Then run your full tests (agent_cargo.py test), gates.mjs --change fix, and report. As always: ask before changing any test's expected result, loosening a check or changing a rule beyond these calls.
+
 Written 12-20 by a read-only planner against master 4dab25106. **T-7207 is not on master yet**, so this plans against
 notes/T-7207-plan.md (a station edit solves its spread around the stored spread's own middle) and launches only after
 T-7207 lands. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing here was run, and
