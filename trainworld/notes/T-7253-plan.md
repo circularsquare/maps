@@ -1,5 +1,7 @@
 # T-7253 plan: Sao Paulo Line 2 turns back 3 km late
 
+**Call before launch (orch 12, 12-20), replacing the probe's fix below:** build the simpler model from the Opus check (notes/T-7253-check.md, VERDICT line). In `crossover_through` (ways.rs), a crossover or branch is skipped by a run only when its stored way is automatic or set both ways; one the player set one way ends the run and counts toward the single's direction. No `crossover_shape`, no neighbour test, `mark_old_branches` untouched. Her yes (a-2026-12-20-38): "ok. yes." R55's wording stays. Held save: line 17 of trainsworld-sao-paulo-day-925.save gets a new pin at landing (pins are append-only), not a removed one. The new test folds into an existing R55 test (R55 is at its 5-test cap). Also show, in that test, that working out the ways a second time changes nothing (no back-and-forth).
+
 From the Neon probe of 12-20 (report r-08f01720), copied below unchanged. Cause (B): crossover_across in sim/src/track/ways.rs takes Y-fork chords at a station throat for crossovers, so T-7112's automatic single-track ways strand both western approaches to the stop.
 
 ## Production files
