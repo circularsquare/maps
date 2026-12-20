@@ -56,6 +56,8 @@ the bus panel's Stops heading (Auto and Manual), and a line in the Manual stop t
 - **wasm/bus.rs**
   - `bus_reach`: every entry, 6 numbers: node, station x, y, the route's point for that pass x, y (`at_road(s)`), why.
     Its doc says so.
+  - wasm/bus_tests.rs `stops_by_hand_clear_the_automatic_ones_and_keep_through_undo_a_redraw_and_a_save`: its
+    `bus_reach(b).len() / 3` becomes `/ 6` (row width only; the claim, one entry per station, is unchanged).
   - `bus_stop_edit`: the `first_off` start check takes the entry's own `s` (why 0 only) in place of projecting the
     station again.
 - **app/src/workers/protocolState.ts `ClockBus.reach`**: each entry is a pass: node, the route point (x, y, lng, lat) and
@@ -67,6 +69,10 @@ the bus panel's Stops heading (Auto and Manual), and a line in the Manual stop t
     and `why`, with no snap (the click still adds a plain stop where clicked, which becomes the station's once built).
     "Already a stop" compares by place: a stop at that station within 200 m of this pass's point, not any stop at it.
   - `hover`: a `why` adds the `stopMarkers.busSkip` line after the name.
+  - `load`'s `lastOne` (a loop's last stop between, shown as an unremovable end): today `place` keys a station stop by
+    node, so a closed Manual loop whose two inner stops are two passes of one station reads as one stop and marks both
+    unremovable. Key a station stop by its own point on the route (as plain stops are), so two passes are two places,
+    the same rule as `hand_stops`.
 - **app/src/ui/inspector/BusInspector.tsx**: new `SkippedStations` under `StopsHead` (not on a ferry): the skipped
   stations once each, as up to two `note muted` lines, one per bit (a station with both counts in both). With more than one
   station the line's hover lists their names.
@@ -96,6 +102,8 @@ the bus panel's Stops heading (Auto and Manual), and a line in the Manual stop t
 | `hand_stops` | bus.rs:666 (def), :836 | bus.rs |
 | built filter in `lines_touched` | bus.rs:498-501 | bus.rs |
 | `nearestOnRoute` | busStops.ts:67 (def), :145, :153 | busStops.ts |
+| `bus_reach` row width (3 -> 6) in tests | wasm/bus_tests.rs:404 (`len() / 3 == st.len()`, becomes `/ 6`) | wasm/bus.rs |
+| station stop "same place" by node | busStops.ts:167-168 (`place`, `lastOne`) | busStops.ts, by pass after |
 
 ## What the player will see
 A constructed bus line that passes within 200 m of a BRT station it can't stop at yet has a short note under its Stops
@@ -133,10 +141,10 @@ New player text (for review), all new:
 - trainworld/sim/src/track/bus.rs#REPASS_M#Reach#Plan#Poly::passes_within#Poly::near_passes#lines_touched#reach#hand_stops#plan_by
 - trainworld/sim/src/track/bus/tests.rs#a_brt_station_between_two_close_train_stations_does_not_stop_them_merging
 - trainworld/sim/src/track/wasm/bus.rs#bus_stop_edit#bus_reach
-- trainworld/sim/src/track/wasm/bus_tests.rs#a_built_bus_line_says_which_brt_stations_it_skips#a_manual_bus_line_stops_at_a_station_on_each_pass
+- trainworld/sim/src/track/wasm/bus_tests.rs#a_built_bus_line_says_which_brt_stations_it_skips#a_manual_bus_line_stops_at_a_station_on_each_pass#stops_by_hand_clear_the_automatic_ones_and_keep_through_undo_a_redraw_and_a_save
 - trainworld/app/src/workers/protocolState.ts#ClockBus
 - trainworld/app/src/workers/clockDemand.ts#busRow
-- trainworld/app/src/map/busStops.ts#Hit#BusStopMarkers.load#BusStopMarkers.pick#BusStopMarkers.hover
+- trainworld/app/src/map/busStops.ts#Hit#BusStopMarkers.load#BusStopMarkers.pick#BusStopMarkers.hover (load includes `place` and `lastOne`)
 - trainworld/app/src/ui/inspector/BusInspector.tsx#BusInspector#SkippedStations
 - trainworld/app/src/i18n/messages/en.json, trainworld/app/src/i18n/context.json
 - trainworld/docs/track-and-service.md, trainworld/docs/ui-building.md
@@ -157,7 +165,8 @@ New player text (for review), all new:
   `a_route_that_loops_back_stops_both_ways_on_its_way_out`, wasm/bus_tests.rs
   `stops_by_hand_clear_the_automatic_ones_and_keep_through_undo_a_redraw_and_a_save`,
   `a_brt_line_stops_at_each_of_two_close_brt_stations` or `bus_circle_and_loopback_street_stop_only_applies_to_all_visits`,
-  stop and report (CLAUDE.md "A failing test").
+  stop and report (CLAUDE.md "A failing test"). Exempt: the `/ 3` to `/ 6` divisor in
+  `stops_by_hand_clear_the_automatic_ones...` (planned above); its count must still match.
 - **Done:**
   - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`
   - `npm run check --prefix trainworld/app`
