@@ -3,6 +3,7 @@
 #   e.g. ... bench_hold.ps1 -Run "node trainworld/tools/perf_bench.mjs run <dist> --label x --saves nyc"
 #   ... bench_hold.ps1 -Restore      put every affinity back from the state files (after a hold that was killed hard)
 # One hold at a time, from any tree: a second one waits for the first, naming it, and after -Timeout s exits 2.
+# Worker calls must pass the shared allowlist first. Missing CPU topology and lock errors other than contention fail immediately.
 # What it does, in order:
 #  0. opens benchhold/hold.lock for itself until it ends (Windows closes it if the hold is killed), then puts back what
 #     a killed hold left moved.
@@ -24,6 +25,20 @@
 param([int]$Cores = 4, [int]$Timeout = 1800, [int]$Interval = 3, [string]$Name = 'benchhold', [switch]$Restore, [string]$Run = '')
 $ErrorActionPreference = 'SilentlyContinue'
 $maps = Split-Path (Split-Path (Split-Path $PSScriptRoot))
+if ($env:TW_WORKER_RUN) {
+  $tree = [IO.Path]::GetFileName($env:TW_WORKER_TREE)
+  if (-not $tree -or $Run -match '["\r\n]') { Write-Output 'hold: missing worker tree or invalid -Run'; exit 2 }
+  # Codex grants a prefix. Check the whole invocation, including any non-benchmark parameters.
+  $line = 'powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1'
+  foreach ($key in ($PSBoundParameters.Keys | Sort-Object)) {
+    if ($key -ne 'Run') { $line += " -$key $($PSBoundParameters[$key])" }
+  }
+  if ($PSBoundParameters.ContainsKey('Run')) { $line += ' -Run "' + $Run + '"' }
+  # Windows PowerShell strips unescaped inner quotes in a native argument.
+  $global:LASTEXITCODE = 2
+  $verdict = & python (Join-Path $maps 'trainworld/tools/worker_allowlist.py') ($line.Replace('"', '\"')) --tree $tree 2>&1
+  if ($LASTEXITCODE -ne 0) { Write-Output "hold: $verdict"; exit 2 }
+}
 $outDir = Join-Path $maps 'artifacts/trainworld/benchhold'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $stateFile = Join-Path $outDir "state-$PID.json"
@@ -35,7 +50,11 @@ function Lock-Hold([int]$seconds) {
   $until = (Get-Date).AddSeconds($seconds)
   $said = $false
   while ($true) {
-    try { return [IO.File]::Open($lockFile, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::Read) } catch {}
+    try { return [IO.File]::Open($lockFile, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::Read) }
+    catch {
+      $cause = $_.Exception.GetBaseException()
+      if (($cause.HResult -band 0xffff) -ne 32) { [Console]::WriteLine("cannot open $lockFile : $($cause.Message)"); exit 2 }
+    }
     $who = ([string](Get-Content -Raw $lockFile)).Trim()
     if ((Get-Date) -ge $until) { [Console]::WriteLine("another bench hold is running ($who): nothing done"); return $null }
     if (-not $said) { [Console]::WriteLine("waiting for the bench hold that is running ($who)"); $said = $true }
@@ -79,6 +98,7 @@ $Cmd = @($Run)
 
 # topology: logical processors per physical core (Windows lists SMT siblings next to each other)
 $phys = 0; foreach ($c in (Get-CimInstance Win32_Processor)) { $phys += [int]$c.NumberOfCores }
+if ($phys -lt 2) { Write-Output "hold: found $phys physical cores, need at least two"; exit 2 }
 $n = [Environment]::ProcessorCount
 $tpc = [Math]::Max(1, [int]($n / [Math]::Max(1, $phys)))
 $k = [Math]::Ceiling($Cores / $tpc)

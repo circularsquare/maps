@@ -18,6 +18,7 @@
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--dry-run] [--skip-checks]   land only (no changelog, tasks, removal)
 //   node trainworld/checks/agent-tree.mjs rebase <name> [--dry-run]   rebase onto master (commits dirty work as WIP, auto-settles safe conflicts; does not touch master)
 //   node trainworld/checks/agent-tree.mjs continue <name>   after resolving the conflict a landing, rebase or merge stopped on
+//   node trainworld/checks/agent-tree.mjs restore <name> trainworld/<file> ...   put tracked files back to HEAD
 //   node trainworld/checks/agent-tree.mjs hold <name> "<why>" [--minutes 120]   merge window: other trees' landings wait until <name> lands
 //   node trainworld/checks/agent-tree.mjs release   ends a merge window early
 //   node trainworld/checks/agent-tree.mjs wasm   rebuilds the main tree's WASM for master's sim/, in turn with landings' (after a failed rebuild)
@@ -60,8 +61,7 @@ import { parseDeletes } from './deletes.mjs';
 import { parkTrees, parkVerdict, targetUse } from './park.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
-const gitRaw = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, maxBuffer: 64 << 20 });
-const git = (...args) => gitRaw(...args).trim();
+import { checkoutFiles, git, gitRaw, isLink } from './lib/tree-files.mjs';
 // The main tree, also when this copy of the script sits in an agent's tree.
 const here = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const maps = path.dirname(path.resolve(here, git(here, 'rev-parse', '--git-common-dir')));
@@ -110,7 +110,6 @@ const gitLoud = (cwd, ...args) => run('git', ['-C', cwd, ...args]);
 // GIT_EDITOR takes precedence over `-c core.editor`, so callers with GIT_EDITOR=false would otherwise fail rebase/merge continues.
 const noEditorEnv = () => ({ ...process.env, GIT_EDITOR: 'true', GIT_SEQUENCE_EDITOR: 'true' });
 const fail = (msg) => { if (LOG) throw new Error(msg); console.error(msg); process.exit(1); };
-const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
 
 // T-4121: a tree's first Rust build starts from a warm copy of an earlier tree's trainworld/sim/target (agent profile, native and
 // wasm32), so it recompiles only the sim crate, incrementally. T-4672: the copy is made by agent_cargo.py when a tree first builds
@@ -369,6 +368,14 @@ export function copyGameJson(dir, root = maps) {
   fs.writeFileSync(copiedFile(dir), JSON.stringify(record, null, 2));
   if (dirty.length) console.log(`copied the main tree's uncommitted game json into the tree (land puts them back):\n  ${dirty.join('\n  ')}`);
   return dirty;
+}
+export function restoreFiles(dir, rels) {
+  const file = copiedFile(dir);
+  const record = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  const files = checkoutFiles(dir, rels);
+  if (!files.some(rel => Object.hasOwn(record, rel))) return;
+  for (const rel of files) delete record[rel];
+  fs.writeFileSync(file, JSON.stringify(record, null, 2));
 }
 export function restoreGameJson(dir) {
   let record = {};
@@ -1808,12 +1815,13 @@ function liveTreeNames(since = null) {
   } catch { return null; }
 }
 
-// A worker run may only rebase its own tree, whatever a runner's rules allow (agy's global grants allow every form).
+// agy's global grants allow every form, so the worker boundary lives here.
 export function workerRefusal(env, cmd, name, rest) {
   if (!env.TW_WORKER_RUN) return null;
   const own = path.basename(env.TW_WORKER_TREE || '');
-  return ['rebase', 'continue'].includes(cmd) && own && name === own && rest.length === 0 ? null
-    : `agent-tree.mjs: a worker runs only rebase or continue on its own tree (node trainworld/checks/agent-tree.mjs rebase ${own || '<your tree>'})`;
+  const allowed = cmd === 'restore' ? rest.length > 0 : ['rebase', 'continue'].includes(cmd) && rest.length === 0;
+  return allowed && own && name === own ? null
+    : 'agent-tree.mjs: a worker runs only rebase, continue or restore on its own tree';
 }
 
 function main() {
@@ -1822,7 +1830,9 @@ const refused = workerRefusal(process.env, cmd, name, rest);
 if (refused) { console.error(refused); process.exit(2); }
 pinSelf();
 
-if (cmd === 'new') {
+if (cmd === 'restore') {
+  restoreFiles(treeOf(name).dir, rest);
+} else if (cmd === 'new') {
   const { dir, branch } = treeOf(name);
   if (fs.existsSync(dir)) fail(`${dir} exists already`);
   const from = rest[0] ?? 'master';

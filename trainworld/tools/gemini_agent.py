@@ -61,8 +61,8 @@ What the agent can do (agy 1.5 on Windows 10, which has no terminal sandbox):
   shared with claude_agent.py), one per call, no chaining or redirection. Anything else is refused by agy, and deny
   rules (worker_allowlist.agy_deny_rules: git commit, push, stash, reset, checkout and the like, aws, taskkill, tools/ops
   but bench_hold.ps1, tools/aws, smoke, 8800) also beat the global grants in ~/.gemini/config/config.json. agent-tree.mjs is not denied
-  there (a worker rebases its own tree), and a global grant allows it whole, so agent-tree.mjs itself refuses every
-  form but rebase|continue <own tree> in a worker run (workerRefusal, TW_WORKER_RUN). Refused in the git
+  there, and a global grant allows it whole, so agent-tree.mjs itself checks worker commands
+  (workerRefusal, TW_WORKER_RUN). Refused in the git
   reads too (T-4404, also as abbreviations and with quotes inside): -O / --open-files-in-pager (runs a program),
   --output (writes a file), --ext-diff and --textconv (run a configured driver), --no-index (reads anywhere), and any
   option before the subcommand (-c, --config-env, -C, --exec-path, --git-dir, --work-tree, -p).

@@ -8,6 +8,7 @@ one tested.
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_twpaths.py
 """
 import _winapi
+import io
 import json
 import os
 import subprocess
@@ -15,6 +16,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import twpaths  # noqa: E402
@@ -92,6 +94,24 @@ class WriteGuard(unittest.TestCase):
                            creationflags=subprocess.CREATE_NO_WINDOW, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
+
+    def test_worker_can_write_wasm_locks_only_under_store_in_snap_target(self):
+        with mock.patch.dict(os.environ, TW_WORKER_RUN="worker", TW_WORKER_TREE=str(self.base / "tree")), \
+                mock.patch.object(twpaths, "_tempdir", return_value=self.base / "temp"), \
+                mock.patch.object(twpaths, "maps", return_value=self.base), mock.patch.object(twpaths, "in_test", return_value=False):
+            os.environ.pop(twpaths.OVERRIDE, None)
+            roots = twpaths.writable()
+            store = twpaths.wasm_store()
+            self.assertIsNone(twpaths.refusal("open", (store / "index.lock", "w", os.O_WRONLY), roots))
+            self.assertTrue(twpaths.refusal("open", (store.parent / "index.lock", "w", os.O_WRONLY), roots))
+
+    def test_safe_output_escapes_unencodable_log_text(self):
+        buf = io.BytesIO()
+        with io.TextIOWrapper(buf, encoding="cp1252") as stream:
+            twpaths.safe_output(stream)
+            stream.write("\U0001f680")
+            stream.flush()
+            self.assertEqual(buf.getvalue(), b"\\U0001f680")
 
     def test_a_worker_run_changes_only_its_tree_and_temp(self):
         (self.base / "temp" / "src.txt").write_text("x", encoding="utf-8")

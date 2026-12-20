@@ -326,7 +326,7 @@ class SharedRules(Rooted):
             self.assertIsNone(wl.claude_refusal(cmd, deny, "mine"), cmd)
 
     def test_agent_tree_rebase_and_continue_only_on_the_workers_own_tree(self):
-        """Gemini's allow rules name the two own-tree forms; agent-tree.mjs refuses the rest itself in any worker run
+        """Gemini's allow rules name the own-tree forms; agent-tree.mjs refuses the rest itself in any worker run
         (workerRefusal, landings.test.mjs)."""
         at = "node trainworld/checks/agent-tree.mjs"
         for sub in ("rebase", "continue"):
@@ -441,6 +441,19 @@ class SharedRules(Rooted):
                     "timeout 60s python -S trainworld/tools/x.py", "cd .."):   # wrapper words Claude Code may drop
             self.assertIsNotNone(wl.claude_refusal(cmd, deny, "mine"), cmd)
         self.assertIsNone(wl.claude_refusal(f"timeout 60 git apply -3 {patch}", deny, "mine"))
+
+    def test_worker_hold_and_restore_across_runners(self):
+        hold = 'powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Timeout 0'
+        edit = 'node trainworld/tools/edit_bench.mjs --save nyc'
+        restore = 'node trainworld/checks/agent-tree.mjs restore mine'
+        rules = wl.codex_rules("mine")
+        prefixes = [json.loads(p) for p in re.findall(r'pattern=(\[.*?\]), decision="allow"', rules)]
+        for cmd in (f'{hold} -Run "{edit}"', f"{restore} trainworld/app/src/game/movePlan.ts trainworld/tools/test.py"):
+            self.assertEqual(wl.verdict(cmd, "mine"), {"gemini": True, "claude": True})
+            self.assertTrue(any(cmd.split()[:len(p)] == p for p in prefixes), cmd)
+        self.assertFalse(any(wl.verdict(f'{hold} -Run "{edit} --baseline"', "mine").values()))
+        for suffix in ("", " trainworld/../other", " C:/trainworld/x"):
+            self.assertFalse(wl.verdict(restore + suffix, "mine")["gemini"])
 
     def test_benchmarks_run_under_the_hold_from_the_own_tree(self):
         both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
@@ -874,6 +887,7 @@ class Grants1207(Rooted):
         excluded = {
             twpaths._prefix(twpaths._tempdir()),
             twpaths._prefix(maps / ".tw-trees" / "_seed" / "readers"),
+            twpaths._prefix(twpaths.wasm_store()),
             twpaths._prefix(tree),
         }
         with mock.patch.object(twpaths, "worker_run", return_value="run1"), \

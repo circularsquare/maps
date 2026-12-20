@@ -88,13 +88,9 @@ def built_full(app_dir, source):
         return False
 
 
-def store():
-    return twpaths.maps() / ".tw-snap-target" / "wasm-store"
-
-
 @contextmanager
 def build_lock(key, wait=True):
-    root = store()
+    root = twpaths.wasm_store()
     lock = root / (key + ".lock")
     # Serialize stale-owner takeover with pruning. A runner can live across many landings.
     with Progress(f"waiting for WASM {key}") as progress:
@@ -126,7 +122,7 @@ def copy_build(src, dest):
 
 
 def take(app, key):
-    entry = store() / key
+    entry = twpaths.wasm_store() / key
     if not built_full(entry, key):
         return False
     copy_build(entry, app)
@@ -134,7 +130,7 @@ def take(app, key):
 
 
 def put(app, key):
-    root = store()
+    root = twpaths.wasm_store()
     entry = root / key
     if built_full(entry, key):
         return
@@ -230,7 +226,7 @@ def seed_target(src, dest):
     if dest.exists() or not src or not os.path.isdir(src):
         return
     try:
-        shutil.copytree(src, dest, ignore=shutil.ignore_patterns("prebuild", "wasm-store"))
+        shutil.copytree(src, dest, ignore=shutil.ignore_patterns("prebuild", twpaths.wasm_store().name))
     except FileExistsError:
         return
     except OSError as e:
@@ -292,7 +288,7 @@ def verify(app, key):
 
 
 def prebuild():
-    work = store().parent / "prebuild"
+    work = twpaths.wasm_store().parent / "prebuild"
     src = work / "src"
     with build_lock("runner", wait=False) as owner:
         if not owner:
@@ -314,7 +310,7 @@ def prebuild():
                     files.extractall(src)
             key = build_key(src / "sim")
             with build_lock(key):
-                if built_full(store() / key, key):
+                if built_full(twpaths.wasm_store() / key, key):
                     continue
                 if not build(src / "app", work / "track", work / "demand", key, spare=True):
                     return

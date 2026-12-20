@@ -124,6 +124,10 @@ def maps():
     return _root("maps root", worker_ok=True)
 
 
+def wasm_store():
+    return maps() / ".tw-snap-target" / "wasm-store"
+
+
 def main():
     return _root("trainworld folder", worker_ok=False) / "trainworld"
 
@@ -218,7 +222,7 @@ def writable():
     file's does not, so the .tmp and .lock beside it pass too. None for anywhere.
       - a test process (in_test(), or a test root set, which children inherit): the temp folder only;
       - a worker run: the temp folder, its tree and agent_cargo's files in the tree's git dir, its scratch folder, the runner's flag files, the
-        cores ledger and the warm seed's lock and reader marks (agent_cargo.py);
+        cores ledger, WASM store and the warm seed's lock and reader marks (agent_cargo.py);
       - anything else (the orchestrator, the pipeline, the board): None."""
     if os.environ.get(OVERRIDE) or in_test():
         return [_prefix(_tempdir())]
@@ -227,7 +231,7 @@ def writable():
     temp = [_prefix(_tempdir())]
     seed = maps() / ".tw-trees" / "_seed"
     files = [*ledgers().values(), seed / "seed.lock", *filter(None, map(os.environ.get, WORKER_FLAGS))]
-    out = temp + [_prefix(f, folder=False) for f in files] + [_prefix(seed / "readers")]
+    out = temp + [_prefix(f, folder=False) for f in files] + [_prefix(seed / "readers"), _prefix(wasm_store())]
     tree = worker_tree()
     if tree:
         out += [_prefix(tree), _prefix(scratch(tree))] + [_prefix(git_dir(Path(tree)) / f, folder=False) for f in GIT_DIR_FILES]
@@ -270,9 +274,16 @@ def refusal(event, args, roots):
     return None
 
 
+def safe_output(stream):
+    # Redirected Windows logs can be cp1252 even when wasm-pack prints emoji.
+    if getattr(stream, "errors", None) == "strict" and hasattr(stream, "reconfigure"):
+        stream.reconfigure(errors="backslashreplace")
+
+
 def guard():
     """Installs the audit hook; it asks writable() again only when the test or worker state changes. The hook imports
     nothing and takes no lock (it can run inside an import or inside tempfile), so writable() must not either."""
+    safe_output(sys.stdout)
     seen = {"key": None, "roots": None, "busy": set()}   # busy: threads inside writable(), whose own writes pass
 
     def hook(event, args):

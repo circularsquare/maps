@@ -19,8 +19,8 @@ These rules guard against a worker's accidents, not malice (Anita 12-07). A work
     tools/ops (but bench_hold.ps1 in those forms) and tools/aws, cores.py but list, or claim or release under the own tree's name, agent_cargo.py's shared-seed and other-tree forms, and pipeline scripts but their
     tests and PIPELINE_READS (the rest start world builds, whose native programs write packs outside the write guard).
     AWS, raw cargo, 8800, smoke, commits and pushes are rendered from one deny-data source here (agy_deny_rules,
-    claude_deny_rules); agent-tree.mjs refuses all but rebase|continue <own tree> itself (workerRefusal), and
-    Gemini's allow rules name those two forms only.
+    claude_deny_rules). agent-tree.mjs checks its own worker commands (workerRefusal): rebase, continue and
+    restore <own tree> trainworld/<file> ...
 """
 import json
 import re
@@ -32,9 +32,10 @@ import twpaths   # the maps root the rules name, asked at each use
 
 TW = Path(__file__).resolve().parent.parent
 CHECKS = TW / "checks"
-# agent-tree.mjs makes and lands trees; a worker runs only these two, on its own tree (CLAUDE.md "Git worktrees").
+# Only restore takes arguments after the worker's tree name.
 AGENT_TREE = "agent-tree.mjs"
 TREE_SUBCOMMANDS = ("rebase", "continue")
+TREE_RESTORE = "restore"
 CORES = "cores.py"   # the cores ledger; the runner releases a worker's claim when its session ends
 # agent_cargo.py warm-seed and --tree refresh the shared seed or build another tree (agent_cargo.py refuses both too).
 AGENT_CARGO_REFUSED = ("warm-seed", "--tree")
@@ -71,6 +72,7 @@ DIAGNOSIS_OTHER_TESTS = (
 # A worker times its own tree with these, under the core hold (T-5809); every other form of them is refused (bench_forms).
 BENCHES = ("edit_bench.mjs", "perf_bench.mjs", "fps_bench.mjs")
 BENCH_HOLD = "bench_hold.ps1"
+HOLD_WORDS = ("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f"trainworld/tools/ops/{BENCH_HOLD}")
 _BENCH_WORD = r"[A-Za-z0-9_.,:=/\\+@-]+"   # nothing that cmd /c, which runs bench_hold's -Run, reads as more than text
 # What no bench run takes: --baseline and --published set the numbers every tree is judged against, --shots writes into
 # any folder, and ".." in a label would put a run's files elsewhere.
@@ -304,10 +306,12 @@ def agy_checks(sep, safe, tree):
 
 
 def agy_tree_allow(sep, tree):
-    """rebase and continue on the worker's own tree, nothing after the name."""
+    """Own-tree operations, with at least one relative file for restore."""
     if not tree:
         return []
-    return [r"command(regex:node trainworld%schecks%s%s (%s) %s)" % (sep, sep, _lit(AGENT_TREE), "|".join(TREE_SUBCOMMANDS), _lit(tree))]
+    script = _path_lit(f"trainworld/checks/{AGENT_TREE}", sep)
+    return [rf"command(regex:node {script} ({'|'.join(TREE_SUBCOMMANDS)}) {_lit(tree)})",
+            rf"command(regex:node {script} {TREE_RESTORE} {_lit(tree)}( trainworld({sep}{_SEG_CI})+)+)"]
 
 
 def _agy_py(sep):
@@ -348,7 +352,7 @@ def bench_forms(sep, tree):
     py = "|".join(_path_lit(s, win) for s in py_spellings() if not s.startswith(("/", "'")))
     scratch = rf"(node {script}\.mjs|({py})( -I)? {script}\.py)( {_BENCH_WORD})*"
     run = rf"({bench}|{scratch})"
-    hold = r"powershell -NoProfile -ExecutionPolicy Bypass -File %sops%s%s" % (tools, sep, _lit(BENCH_HOLD))
+    hold = _path_lit(" ".join(HOLD_WORDS), sep)
     return ['%s( -(Cores [1-8]|Timeout [0-9]+))* -Run "%s"' % (hold, run),
             r"node %sedit_bench\.mjs --show( [A-Za-z0-9_.@+-]+)?" % tools]
 
@@ -495,7 +499,9 @@ def codex_rules(tree=None):
         for script in _slash_variants(check):
             lines.append(_codex_rule(["node", script], "allow"))
     if tree_name:
-        for sub in TREE_SUBCOMMANDS:
+        for script in _slash_variants(HOLD_WORDS[-1]):
+            lines.append(_codex_rule([*HOLD_WORDS[:-1], script], "allow"))
+        for sub in (*TREE_SUBCOMMANDS, TREE_RESTORE):
             for script in _slash_variants(f"trainworld/checks/{AGENT_TREE}"):
                 lines.append(_codex_rule(["node", script, sub, tree_name], "allow"))
 
@@ -563,7 +569,7 @@ def claude_allow(tree=None):
     if tree:
         d = scratch_dir(tree)
         out += [f"Edit(/{_bash_path(d)}/**)", f"Write(/{_bash_path(d)}/**)"]   # //c/... is an absolute path in a rule
-        out.append(f"Bash(powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/{BENCH_HOLD}:*)")
+        out.append(f"Bash({' '.join(HOLD_WORDS)}:*)")
     return out
 
 
@@ -595,7 +601,8 @@ def prompt_lines(tree=None):
                    f"{twpaths.maps().as_posix()}/{VENV_PY} [-I] {scratch_dir(tree)}/<name>.py [args] or node "
                    f"{scratch_dir(tree)}/<name>.mjs [args] runs a script you wrote in it, for a read-only "
                    "reproduction of a failing build step on real data")
-        hold = f"powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/{BENCH_HOLD}"
+        out.append(f"node trainworld/checks/{AGENT_TREE} {TREE_RESTORE} {tree} trainworld/<file> ...   (restore tracked files to HEAD)")
+        hold = " ".join(HOLD_WORDS)
         out += [f'{hold} [-Cores 4] -Run "node trainworld/tools/edit_bench.mjs ..." (or perf_bench.mjs run | compare ..., '
                 f"perf_bench.mjs build . --label {tree}[-name], fps_bench.mjs <absolute dist from that build> --save <save> ..., "
                 "or either read-only scratch command above "
@@ -671,8 +678,7 @@ def _ts_test_refusal(part):
 
 def _node_refusal(part, tree):
     """Why a node part (shell form) is refused, or None: it runs a file in the worker's own tree (a relative path) or
-    its scratch folder, not code inline, and names no ".." path. agent-tree.mjs refuses all but rebase|continue <own tree>
-    itself in a worker run (its workerRefusal)."""
+    its scratch folder, not code inline, and names no ".." path. agent-tree.mjs checks worker commands in workerRefusal."""
     words = part.split()
     if any(_UP.search(w) for w in words):
         return "'..' in a node command; name paths from your tree root"

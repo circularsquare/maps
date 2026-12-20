@@ -199,9 +199,12 @@ test('agent-tree.mjs finish refuses, before anything changes, an unknown --chang
   assert.match(r.stderr, /--change takes fix\|feature\|delete\|refactor\|docs\|tooling/);
 });
 
-test('in a worker run agent-tree.mjs runs only rebase or continue on the own tree', () => {
+test('in a worker run agent-tree.mjs runs only rebase, continue or restore on the own tree', () => {
   const env = { TW_WORKER_RUN: 'run-a', TW_WORKER_TREE: 'C:/m/.tw-trees/mine' };
   for (const sub of ['rebase', 'continue']) assert.equal(workerRefusal(env, sub, 'mine', []), null);
+  assert.equal(workerRefusal(env, 'restore', 'mine', ['trainworld/x']), null);
+  assert.ok(workerRefusal(env, 'restore', 'mine', []));
+  assert.ok(workerRefusal(env, 'restore', 'other', ['trainworld/x']));
   for (const [cmd, name, rest] of [['finish', 'mine', []], ['remove', 'other', []], ['new', 'x', []], ['rebase', 'other', []],
     ['rebase', 'mine', ['--force']], ['park', undefined, []]]) assert.ok(workerRefusal(env, cmd, name, rest), cmd);
   assert.ok(workerRefusal({ TW_WORKER_RUN: 'run-a' }, 'rebase', '', []));
@@ -209,7 +212,7 @@ test('in a worker run agent-tree.mjs runs only rebase or continue on the own tre
   const script = fileURLToPath(new URL('./agent-tree.mjs', import.meta.url));
   const r = spawnSync(process.execPath, [script, 'remove', 'other'], { encoding: 'utf8', windowsHide: true, env: { ...process.env, ...env } });
   assert.equal(r.status, 2, r.stderr);
-  assert.match(r.stderr, /a worker runs only rebase or continue/);
+  assert.match(r.stderr, /a worker runs only rebase, continue or restore/);
 });
 
 test('the ledger appends rows and skips a torn line', () => {

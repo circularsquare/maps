@@ -5,8 +5,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { busyRefusal, copyGameJson, removeRefusal } from './agent-tree.mjs';
-import { treeFiles } from './overlap.mjs';
+import { busyRefusal, copyGameJson, removeRefusal, restoreFiles } from './agent-tree.mjs';
+import { copiedFile, treeFiles } from './overlap.mjs';
 
 const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 // board/watch.py's question: which named trees hold work a landing would take
@@ -36,6 +36,21 @@ function fake(t) {
   const refusal = () => removeRefusal('tree', tree, main);
   return { main, tree, put, refusal };
 }
+
+test('restore checks the entire batch before checkout and forgets only restored copies', (t) => {
+  const { main, tree, put } = fake(t);
+  put(tree, NOTE, 'edited');
+  fs.symlinkSync(main, path.join(tree, 'trainworld/link'), 'junction');
+  for (const bad of ['../x', 'trainworld/../x', path.join(tree, NOTE), 'trainworld/link', 'trainworld/link/' + FLAGS,
+    'trainworld/notes', 'trainworld/notes/*.md']) {
+    assert.throws(() => restoreFiles(tree, [NOTE, bad]), /relative file|through a link|not a tracked file/);
+    assert.equal(fs.readFileSync(path.join(tree, NOTE), 'utf8'), 'edited');
+  }
+  restoreFiles(tree, [NOTE, FLAGS.replaceAll('/', '\\')]);
+  assert.equal(fs.readFileSync(path.join(tree, NOTE), 'utf8').trim(), 'base');
+  assert.equal(fs.readFileSync(path.join(tree, FLAGS), 'utf8').trim(), '{"a":1}');
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(copiedFile(tree), 'utf8'))), [FARES]);
+});
 
 test('a tree holding only copies identical to the main tree is removable and has nothing to land', (t) => {
   const { main, tree, refusal } = fake(t);
