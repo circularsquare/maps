@@ -1,5 +1,7 @@
 # T-7128 plan: a branch laid on a single changes no track's way
 
+**Call made mid-build, 12-20 02:24 (orchestrator, to t7128):** Orchestrator: t7194 (T-7194) also edits sim/src/track/save.rs (a THROUGH_TRACK_LEVEL constant and a save-levels file). You keep save.rs and land first; t7194 rebases after you. Nothing to change on your side; just keep your save.rs edits to the constants and functions your plan names.
+
 Revised 12-20 by p7128 (read-only) against master 2f45ab049 (T-7112, T-7117, T-7176, T-7118, T-7209, T-7206 landed),
 folding in her a-2026-12-19-48 answers. First written by p7117 on 12-19. Paths are under `trainworld/sim/src/track/`
 unless they start with `app/` or `docs/`. Nothing here was run. **Two landings** (split below).
