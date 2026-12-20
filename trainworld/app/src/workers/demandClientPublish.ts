@@ -464,12 +464,16 @@ export class DemandClientPublish {
         // T-5142: defer re-deal past publish(s, ROUNDS)'s async daysOf; running applyRedeal before
         // publish checks covers(s, need) deletes moved units from opened, marking s stale and triggering a duplicate solve
         this.inOrder(() => {
-          if (s !== this.h.cur || this.h.failed || this.h.waiting || this.h.memCtrl.solving() || this.h.memCtrl.respawn.size || this.h.computeN <= 1 || !this.h.holding) return;
-          const { room, totalRoom } = this.h.memCtrl.planRoom(this.h.computeN);
-          const changes = this.h.holding.maybeRedeal(room, totalRoom, (w) => periodsOfWorker(w, this.h.computeN));
-          if (changes?.length) this.h.memCtrl.applyRedeal(changes, new Set(), s.version);
+          try {
+            if (s !== this.h.cur || this.h.failed || this.h.waiting || this.h.memCtrl.solving() || this.h.memCtrl.respawn.size || this.h.computeN <= 1 || !this.h.holding) return;
+            const { room, totalRoom } = this.h.memCtrl.planRoom(this.h.computeN);
+            const changes = this.h.holding.maybeRedeal(room, totalRoom, (w) => periodsOfWorker(w, this.h.computeN));
+            if (changes?.length) this.h.memCtrl.applyRedeal(changes, new Set(), s.version);
+          } finally {
+            this.h.packs.endKeeping();
+          }
         });
-      }
+      } else this.h.packs.endKeeping();
     }
   }
 

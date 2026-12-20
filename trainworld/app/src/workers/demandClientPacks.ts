@@ -29,7 +29,7 @@ import { patientFetch } from "./patientFetch";
 import { OpenHold } from "./openHold";
 import { periodsOfWorker } from "./demandPack";
 import { isMarket, lastLoad, marketItem, marketZone } from "./demandLoadModel";
-import { binGzOf, isGzip, unpackBin } from "./packZip";
+import { type BinGz, binGzOf, isGzip, unpackBin } from "./packZip";
 import type { DemandClient } from "./demandClient";
 import {
   BROKEN_RETRY_MS,
@@ -99,6 +99,8 @@ export class DemandClientPacks {
   /** T-2756: when each pack download in flight started (before its headers came), for the status tag's slow-connection line */
   private downloadsOpen = new Map<object, number>();
   private packsInFlight = new Map<CityId, Promise<[Uint8Array, Uint8Array]>>();
+  private keeping = false;
+  private kept = new Map<CityId, [Uint8Array, Uint8Array, BinGz | null]>();
   /** T-173: worker 0 opens a small synthetic everyday layer before it is ready, and the other
    * solving workers get no city pack until then. With five workers opening New York's everyday
    * layer at once from the browser's baseline WebAssembly code, the optimised code came seconds
@@ -228,6 +230,7 @@ export class DemandClientPacks {
    * the network turns out not to reach; a market it does not want is closed (`settleAhead`).
    */
   stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
+    this.endKeeping();
     // T-1223: a game loading: its fine set is made afresh, from the save's list if it has one
     this.h.levels.lodReset(fine, built);
     this.mktOpenMs = 0;
@@ -263,6 +266,7 @@ export class DemandClientPacks {
       const mktZones = marketOff() ? [] : [...new Set([...reached, ...this.nearOf(svc).markets])];
       // T-3373 B stage 8: plan the save's units (with copies of dominant cities / market) before packs open
       if (this.h.holding && this.h.computeN > 1 && zones.length) {
+        this.keeping = true;
         const specs: { id: string; trips?: number; mem?: number }[] = zones.map((id) => ({ id, trips: this.guessTrips(id, svc), mem: this.estUnitMem(id) }));
         if (mktZones.length) specs.push({ id: MARKET_UNIT, mem: this.estUnitMem(MARKET_UNIT) });
         const { room, totalRoom } = this.h.memCtrl.planRoom(this.h.computeN);
@@ -735,16 +739,26 @@ export class DemandClientPacks {
     }
   }
 
+  endKeeping() {
+    this.keeping = false;
+    this.kept.clear();
+  }
+
   /** Callers asking for a pack at once (the load, the focus and side pools) share its download, each with
    * its own .bin, since each hands it to a worker. The first caller's bytes too come a step after the download, so
    * every copy is made before any caller runs (and transfers its own). */
-  downloadPack(id: CityId): Promise<[Uint8Array, Uint8Array]> {
+  async downloadPack(id: CityId): Promise<[Uint8Array, Uint8Array]> {
     const shared = this.packsInFlight.get(id);
     if (shared) return shared.then(([header, bin]) => [header, bin.slice()]);
+    const kept = this.kept.get(id);
+    if (kept) {
+      const [header, packed, z] = kept;
+      return [header.slice(), z ? await unpackBin(packed, z) : packed.slice()];
+    }
     const p = this.fetchPack(id);
     this.packsInFlight.set(id, p);
     p.finally(() => this.packsInFlight.delete(id)).catch(() => {});
-    return p.then((got) => got);
+    return p;
   }
 
   /** A city pack's header and .bin from the same build of it: the header is read again after the
@@ -760,7 +774,10 @@ export class DemandClientPacks {
         const z = binGzOf(header);
         // a packed .bin under a header without the index (from another upload) would never open: a failed load instead
         if (!z && isGzip(bin)) throw new Error(`${id}.bin is packed but ${id}.json has no bin_gz`);
-        return [header, z ? await unpackBin(bin, z) : bin];
+        const raw = z ? await unpackBin(bin, z) : bin;
+        // The second header already matches. Only a raw bin would be detached by the first transfer.
+        if (this.keeping) this.kept.set(id, [again, z ? bin : bin.slice(), z]);
+        return [header, raw];
       }
       if (attempt >= RETRY_MS.length) throw new Error(`${id}.json kept changing while it loaded`);
       await new Promise((r) => setTimeout(r, RETRY_MS[attempt]));
@@ -868,8 +885,8 @@ export class DemandClientPacks {
   }
 
   /** `full`: to every worker; `bare` (T-325): to the aux worker alone; `undecided` (T-351): either,
-   * by the reach known once it has downloaded. A pack opened bare and reached later is fetched
-   * again for every worker (the page keeps no copy). */
+   * by the reach known once it has downloaded. A bare pack reached later needs another download
+   * unless the page still holds it for the load's first re-deal decision. */
   fetchCity(id: CityId, mode: "full" | "bare" | "undecided") {
     if (mode === "full") { this.fetching.add(id); this.h.solvingHolders(id); } // (T-3373 B: placed in the order asked)
     else if (mode === "bare") this.fetchingBare.add(id);

@@ -271,8 +271,8 @@ export class DemandClientMemory {
     }
   }
 
-  /** The replacement for worker `i` is ready: download again what the worker held (the page keeps no
-   * copy; the browser's cache has them) and open it there. */
+  /** A replacement needs to download its packs again unless the page still holds them for
+   * the load's first re-deal decision. */
   async reopen(i: number) {
     const r = this.respawn.get(i)!, aux = i === this.h.computeN;
     const items = aux ? [...this.h.packs.auxFetching] : [...this.h.packs.fetching].filter((x) => this.h.holds(i, x));
@@ -720,8 +720,9 @@ export class DemandClientMemory {
     this.periodsOf.forEach((periods, i) => this.h.workers[i].postMessage({ kind: "periods", periods, ...(i < n ? this.marketsMsg(i) : {}), ...(i === n ? { groups: this.auxGroups() } : {}) } satisfies ToDemand));
     this.h.queries.endQueries();
     this.refreshing = true;
-    // T-3373 B: what only the stopped workers held goes to a survivor, downloaded again (unless respawning); the next solve waits for it
+    // The survivor needs the stopped workers' packs before the load's copies can be released.
     if (this.h.holding) this.applyRedeal(this.h.holding.shrinkPlan(n), respawning);
+    if (n <= 1) this.h.packs.endKeeping();
     if (this.solvedHeld()) memoryResolve.value = true;
   }
 

@@ -108,8 +108,10 @@ solved with no station in it.
 - **The first station** (T-351): with no station in the game, picking the track, station or
   blueprint tool opens the bare viewed zone in every solving worker as well (`prefetchViewed`),
   with no solve started for it, so a first line's solve need not wait. Timings: notes/T-351.md.
-- A station built within reach downloads the pack again (the page keeps no copy) and opens it in
-  every worker; the solve waits for it and covers it from then on. Its bare figures serve until a
+- A station built within reach opens the pack in every worker. This needs another download unless
+  the page still holds the pack. On a save load with a plan across multiple workers, the page keeps
+  each header and packed .bin until the first re-deal decision so moved zones can open from those bytes.
+  The solve waits for the pack and covers it from then on. Its bare figures serve until a
   shown solve covers it. A zone with no figures shown yet (reached before any bare opening of it)
   opens bare in the auxiliary worker first, from the same download and ahead of its open in every
   worker there (T-4051, `bareFirst`), so the solve covering it finds its figures and runs as any

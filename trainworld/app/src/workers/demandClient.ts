@@ -274,6 +274,7 @@ export class DemandClient {
     effect(() => {
       if (gameLoadSeq.value === loadSeen) return;
       loadSeen = gameLoadSeq.peek();
+      this.packs.endKeeping(); // A game without stations sends no stationsAhead.
       if (this.packs.stateHold) return;
       this.packs.stateHold = true;
       this.packs.held ??= [];
@@ -557,6 +558,7 @@ export class DemandClient {
 
   /** Stop the pool; also called for a load that cannot finish for another reason (T-950). */
   fail(why: string, updated = false, report?: string) {
+    this.packs.endKeeping();
     if (!this.status.startsWith("failed")) this.statusBefore = this.status;
     this.status = "failed: " + why;
     demandUpdating.value = false;
