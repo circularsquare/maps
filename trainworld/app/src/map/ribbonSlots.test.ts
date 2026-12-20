@@ -87,10 +87,10 @@ const run = (n: Net, lines: BandLine[], strokes = new Map(lines.map((l) => [l.id
 const knotsOf = (o: LineSlots, k: number, pitch?: number) => {
   const p = o.prof[k];
   if (!p) return [];
-  const [x, c] = bandKnots(p, 0), rows: { n: number; f: number; v: number; q: number; rec: number; m: number; t: number }[] = [];
+  const [x, c] = bandKnots(p, 0), rows: { n: number; f: number; v: number; q: number; contact: number; bends: number; rec: number; m: number; t: number }[] = [];
   for (let i = 0; i < c; i++) {
     const at = x + i * KNOT, band = knotBand(p, at, pitch);
-    rows.push({ n: band.n, f: p[at], v: band.slot, q: band.widthLoss, rec: band.recipe, m: band.metres, t: o.base[k] + i });
+    rows.push({ n: band.n, f: p[at], v: band.slot, q: band.widthLoss, contact: band.contact, bends: band.bends, rec: band.recipe, m: band.metres, t: o.base[k] + i });
   }
   return rows;
 };
@@ -973,19 +973,46 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
 
 // Parallel rails on one piece let the ground order disagree with the line order.
 {
-  const parallel = (ys: number[], routes: number[][], cut = 1) => {
+  const parallel = (ys: number[], routes: number[][], cut = 1, sway = 0) => {
     const n = net([[1, 1, 2, [[0, 0], [900, 0]]]]);
-    const rails = new Map([[1, { pts: n.pts.get(1)!, rails: ys.map(y => Float32Array.of(0, -y, 0, 900, -y, 0)) }]]);
+    const tracks = ys.map(y => Float32Array.of(0, -y, 0, 900, -y, 0));
+    if (sway) tracks[0] = Float32Array.from([0, 0, 1, 0, 1, 1].flatMap((t, i) => [180 * i, -ys[0] - t * sway, 0]));
+    const rails = new Map([[1, { pts: n.pts.get(1)!, rails: tracks }]]);
     const lines = routes.map((route, id) => ({ id, ok: true, path: route.map(() => fwd(1)) }));
     const strokes = new Map(lines.map(l => [l.id, strokesOf(l).map((x, i) => ({ ...x, tracks: [routes[l.id][i]], w1: l.id ? cut : 1 }))]));
     const { ribbon } = lineBands(lines, n.edges, n.pts, { state: newBandState(), rails, pack: true });
     const out = ribbonSlots(strokes, ribbon, n.pts, n.ends, () => 900, newSlotState(), true).lines;
-    return (id: number, i: number, pitch: number) => knotsOf(out.get(id)!, i, pitch).map(k =>
-      ({ ...k, y: ys[routes[id][i]] + k.m + k.v * pitch / BAND_SHARE }));
+    return (id: number, i: number, pitch?: number) => knotsOf(out.get(id)!, i, pitch).map(k =>
+      ({ ...k, y: ys[routes[id][i]] + k.m + k.v * (pitch ?? FIT_UNITS) / BAND_SHARE }));
   };
   const east = parallel([0, 30], [[0, 1], [0, 1]]);
   const zig = parallel([0, 12], [[0], [1]]);
   const onsu = parallel([12, 0, -12], [[0, 2], [1]]);
+  const nested = parallel([11.96, 4, -4, -12], [[0, 3], [1, 2]], 1, 0.08);
+  const paired = parallel([2.96, 1, -1, -3], [[0, 3], [1, 2]], 1, 0.08);
+  const gap = FIT_UNITS * 0.9;
+  const parting = parallel([gap, 2, -2], [[0], [1, 2]], 1, gap / 2);
+  const touching = parallel([0, 0], [[0], [1]], 1, -2 * FIT_UNITS);
+  const shared = parallel([30, 0], [[1], [1], [0]], 1, -20);
+  const tied = parallel([15, 0], [[1], [1], [0]], 1, -6);
+  for (const pitch of [undefined, 8, 12, 24]) {
+    for (const id of [0, 1]) {
+      const ks = touching(id, 0, pitch);
+      assert(ks.length > 2 && ks.every(k => k.contact === 0 && Math.abs(k.q - (1 - BAND_SHARE)) < TOL),
+        "zero contact keeps the bundled width after the tracks part");
+    }
+    for (const id of [0, 1, 2]) {
+      const ks = shared(id, 0, pitch);
+      assert(ks.length && ks.every(k => Math.abs(k.n - 3) < TOL), "shared rails use the closest approach of the third line");
+    }
+  }
+  for (const id of [0, 1, 2]) {
+    const ks = tied(id, 0, 6);
+    assert(ks.length && ks.every(k => Math.abs(k.n - 3) < TOL), "equal fit counts use the earliest count gain");
+  }
+  const traffic = parting(0, 0), uniform = zig(0, 0);
+  assert(traffic.length && traffic.every(k => Math.abs(k.q - (1 - BAND_SHARE)) < TOL), "Traffic keeps the tightest width");
+  assert(uniform.length && uniform.every(k => k.bends === 1), "uniform samples keep one combined bend");
   for (const pitch of [8.8, 12, 18, 24, 36, 60]) {
     for (const id of [0, 1]) {
       const a = east(id, 0, pitch), b = east(id, 1, pitch);
@@ -996,6 +1023,17 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
     }
     const north = zig(1, 0, pitch), south = zig(0, 0, pitch);
     assert(north.length && south.length && north.every(k => k.y > south[0].y), "zigzag keeps ground order");
+    for (const id of [0, 1]) for (const i of [0, 1]) {
+      const ks = nested(id, i, pitch);
+      assert(ks.length && ks.every(k => k.rec === ks[0].rec && k.rec >= 0), "nested rails keep one ribbon and slot");
+      if (pitch >= 24) assert(ks.every(k => Math.abs(k.v - slotShift(2, id)) < TOL), "nested rails fold in network order");
+      const pair = paired(id, i, pitch);
+      assert(pair.length && pair.every(k => Math.abs(k.v - slotShift(2, id)) < TOL), "nested pairs break rail rank ties in network order");
+      checked++;
+    }
+    const single = parting(0, 0, pitch);
+    assert(single.length > 2 && single.every(k => k.contact === single[0].contact &&
+      Math.abs(k.n - single[0].n) < TOL && Math.abs(k.q - single[0].q) < TOL), "a changing gap keeps one width across fit changes");
     const a = onsu(0, 0, pitch)[0], b = onsu(1, 0, pitch)[0], c = onsu(0, 1, pitch)[0];
     if (pitch === 8.8) assert(a.y > b.y && b.y > c.y, "Onsu has three places");
     if (pitch >= 24) assert(a.n === 2 && Math.abs(a.y - c.y) < TOL && Math.abs(Math.abs(a.y - b.y) - pitch) < TOL, "Onsu folds into two");

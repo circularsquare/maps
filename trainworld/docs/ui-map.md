@@ -320,11 +320,13 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   wide enough for them (a held gap too) lines go back to their own tracks. A ribbon over 70 m across (a throat or yard,
   `SPAN_M`) or a place with over 32 tracks leaves each track as it is. In dev builds and on 8800 only (T-6163,
   `localExtras()` in `game/localExtras.ts`, off with `?published=1` and in published builds): a walk splits into ribbons at 70 m across.
-  Within each ribbon, strokes follow ground order to the nearest centimetre, with network order breaking ties.
+  Within each ribbon, strokes follow the ground order of the rails. Lines on the same or nested tracks
+  keep network order when their average ranks tie.
   A line's strokes less than the sim's pair limit apart (7 m) share a place. Otherwise each starts on its own track
   and moves only enough to leave one band pitch between neighbours. When groups touch, any repeated line slides
-  into one slot as pitch doubles, finishing sooner if the group meets another. Folded lines rank by the mean
-  of their places. A line meeting only itself keeps its full width. Empty tracks take no space. A shared
+  into one slot as pitch doubles, finishing sooner if the group meets another. The tightest place on a stretch
+  of the same lines and tracks sets each line's width for the whole stretch, even where the tracks spread apart.
+  A line meeting only itself keeps its full width. Empty tracks take no space. A shared
   node joins strokes only where their rails meet within 0.5 m. A pair can meet either rail. At a branch
   each stroke measures the same anchor from its own rail (T-6495). The stored bends cover the full
   line width slider range from 0.5 to 2. A lone line narrows gradually from the pitch where
