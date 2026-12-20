@@ -11720,8 +11720,7 @@
     "gate_sha": {
      "json_sha256": "c0cd775abdac6d791d2f3d6426d761e072e5b384fd3716ca80d86a53a800cb1b",
      "bin_sha256": "8c0da0f9dda37d0ee67254e1616bed1982f90bd8f02c2e7b4fa3b2fd23be4432"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -16922,8 +16921,7 @@
     "gate_sha": {
      "json_sha256": "699f452bbdc32fbe1ce66967f170e434e1af6fb0a640b6819bc8ec1543ef353f",
      "bin_sha256": "76f3a2e685ab2510c9415ac01526dedb3170db6637534d33397a7ca39004b211"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -21567,8 +21565,7 @@
     "gate_sha": {
      "json_sha256": "a8c288c44dd106bdaefcc326cd425c42d363939d493230ac752a4bde48204896",
      "bin_sha256": "08a08acd8d58fcbb5f31e48b5b73e9e96accf5e31ec5c938f49718911638da18"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -22341,8 +22338,7 @@
     "gate_sha": {
      "json_sha256": "4acad7e410a3ec9808820cae0534355643bc316a72c943726d7f4b77e4aae727",
      "bin_sha256": "f1b934fcde796e203ad104ec79a623cc6479bc09d78cf34e33474feb5fc8501f"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -23247,8 +23243,7 @@
     "gate_sha": {
      "json_sha256": "35824ab032af5945dd6e06913e3a8abc6b9c6508f452390bc92020eb3cdf8171",
      "bin_sha256": "84d2b54e17e1605fc7b0cf71cabf1d2cb25dd66206e6ec3faa6a79fb3e3a9e30"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "the row is the whole Federal District (one municipio, 5,760 km2) and five Goias municipios round it; GHS-FUA holds the built-up part only"
@@ -23466,8 +23461,7 @@
     "gate_sha": {
      "json_sha256": "539c4fddc8f298443bf850ace8b938237c575028ae137f1f8bf21eff2c349755",
      "bin_sha256": "8426e3fb4fc6d9076726411500dc5dbc91707fe38ed18c3d91eb7c5b4fdace44"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -25132,8 +25126,7 @@
     "gate_sha": {
      "json_sha256": "85773fa5a7977a660bbb0bdb286920c371602e678954fc0886d9dbb48b11e1c9",
      "bin_sha256": "4963a740d01b0377e7cf1f7b5b5d2384b5934d443dade8b7de6fec23b9f30f75"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -25325,8 +25318,7 @@
     "gate_sha": {
      "json_sha256": "391be987f480374260d38bdaa066cc764a8b020d713566c769393bfc84a59c3a",
      "bin_sha256": "09464e5e35b711d00c76477f1114159037d45b434728fdec7a9fdb84ae9f651d"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -27587,8 +27579,7 @@
     "gate_sha": {
      "json_sha256": "d911de7c089127c02b9f2a3e59a1c73ad5ff219bff4b65dfd4521135bdb1da7e",
      "bin_sha256": "192f9eb1d3e03adbad85d9a6c53892f5aeed03f9ebb549e35202b68dfe644da0"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -27685,8 +27676,7 @@
     "gate_sha": {
      "json_sha256": "d47b859213fa8af01dd4b5c7f948d91985727ca88d8996c7d25e8f08672aa89e",
      "bin_sha256": "d0fcd0b656d7adc820f502fc5dd9d3483a27359a9b079cf5bbf59ffcab6bcf2e"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -29556,8 +29546,7 @@
     "gate_sha": {
      "json_sha256": "87a597d0da46ac60cd9140cf3b77ed1e8e8f26f57be8d835b82e3a63bc2fa58b",
      "bin_sha256": "032f7eb9fbc7246a1301f7770e8b63371180c96b94ed6e990fb6c8cd1004ddc2"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -30264,8 +30253,7 @@
     "gate_sha": {
      "json_sha256": "8648e3ad42f23ee7d2db51ece97da96057cd5fea10f69fe9ab74fda6f305a52e",
      "bin_sha256": "c2b5d356e139e2ef7abb387731cdcb495b521267890e11968b3766866ab98b4f"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -32198,8 +32186,7 @@
     "gate_sha": {
      "json_sha256": "044124e99a3863ffd90a2293fb294a3f936bebf39eace76a26357f6787b404ad",
      "bin_sha256": "8487f769169565c2ce7a2c5e7e20e56b0ddfff3f5aea62bb537164dbe5602e28"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -32448,8 +32435,7 @@
     "gate_sha": {
      "json_sha256": "ea9f696dd551d2e47b4f0f9a65f69ff8116286a5cc0b77901162321a2b46e25a",
      "bin_sha256": "fc6c7f514751441c16d42cdf5ba837c2eb631f215e5e49db47297d97a22364ea"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -40188,8 +40174,7 @@
     "gate_sha": {
      "json_sha256": "b126c369d35992db665f5cceb07ba0e882b13c585da826eeb9605277203d6583",
      "bin_sha256": "7a3b9e298a2f23e9ec289df79e77e43dd4011ac3e96a4e0835000c312854cf20"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -41068,8 +41053,7 @@
     "gate_sha": {
      "json_sha256": "7121656c777076ff7bf09391c1509b7d2793e1f20bf0c490136b02a833706acd",
      "bin_sha256": "90df479baa6320a956509aac9e36499d0959f69e310786aeaa6da5b4fb8b012a"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -42757,8 +42741,7 @@
     "gate_sha": {
      "json_sha256": "b5b65a7bfc5b802dbec0c9acbd4ce9d3a8068de00fa73a9899d503e90feb19db",
      "bin_sha256": "33345b609878be1fb6f12e64d6e9b852a0316d9767afdddbda06885a649f7cbc"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -43600,8 +43583,7 @@
     "gate_sha": {
      "json_sha256": "aa98c4117effc0aa11734074d3fa123e93129730447e99edcad144247031f10b",
      "bin_sha256": "372860cb218be697f4183c4ad17ee7ad66084005ae56e281e96b7572b778c943"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -44080,8 +44062,7 @@
     "gate_sha": {
      "json_sha256": "6f96186d18cd110890c922ee09e53ade8ecfe761adf8b9d78120e7730dae8545",
      "bin_sha256": "95319207519c365a20f7a963671a4c94000532cced03d45b8cfd708f2a990f73"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -46083,7 +46064,6 @@
      "json_sha256": "83a0000baae356a4eaaea6839c4bed553d7025ebe5e4616ca92bf1f91b38162a",
      "bin_sha256": "35f7651e2f0306039ead354617271a4a09171d86029aa9f7d3253e56f9439b9d"
     },
-    "claim": "20261220-114846",
     "shipped": "2026-12-20T16:59:38"
    },
    "source": {
@@ -306363,8 +306343,7 @@
     "gate_sha": {
      "json_sha256": "d73c93ca250e6f8c76f91de9f3f8a7dada12dbe2956f3401dbe04faff6fe3522",
      "bin_sha256": "84a2267ff4edc068f94cf91dd236ddd59191ce431d46f35ba1dca4c76e2dcc21"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -306542,8 +306521,7 @@
     "gate_sha": {
      "json_sha256": "23d121936b4bfe850dde646bb3418142cae8f375d54fba5ceb53bbfdf5940248",
      "bin_sha256": "4829944725c6fb76ec9823a5a2c15149841db59aad44f39d0ee3c499f39f7048"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -306772,8 +306750,7 @@
     "gate_sha": {
      "json_sha256": "71736cf27c5ca341bceb3e9806901f50dd70c687f70ef407d67e32c55228f0d0",
      "bin_sha256": "122a6f072fc5bb941f7a289c802171d09fbdfecb1bd0e6ec4494b568e0cbbb2c"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -307165,8 +307142,7 @@
     "gate_sha": {
      "json_sha256": "2e3c60648657d31e19af4619160f929dd03ce7801425d34f98779143a08b1772",
      "bin_sha256": "88cec5e58180c05adee22acf1addf135a0788d3bf3152d3add0c1ee21df5b419"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -307292,8 +307268,7 @@
     "gate_sha": {
      "json_sha256": "91cdcb718a70d53392a6a80993334dd65f62facae762c1d7489b1a35697bb8db",
      "bin_sha256": "caa26e95e9c30e1f7bcdc9617abee0864be05b548f66f09a396b22c39bb41c36"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -307447,8 +307422,7 @@
     "gate_sha": {
      "json_sha256": "fec6b53de47779e61bc06e985bbd0b594a334d9134bca08954e5501611999f7b",
      "bin_sha256": "d4787771fb7d006711ea548d0b3920c8616f958a73e3f59381014186e8356763"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -307656,8 +307630,7 @@
     "gate_sha": {
      "json_sha256": "ce600c28b8e8356cd9eda80ba8d10f99ec1b48b45ba4b3b29a9301147e7fee27",
      "bin_sha256": "f0da273ba20706482addbe7e0e0ac5d2466480c1ff990b5be146bade7823e22d"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -307811,8 +307784,7 @@
     "gate_sha": {
      "json_sha256": "c86f27b9d8a295d7f7b0f2425f21902868acf59ebcca0fb0c82d9f7a888d17e5",
      "bin_sha256": "e2e53e95489b3fbbdc8e3841110d2ae51a4d2fa3a8e8c429015760243064c3d7"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -307934,8 +307906,7 @@
     "gate_sha": {
      "json_sha256": "c73f3057874b6c7d04c37ca8fb8e5052af9b7c109ef0f3018390ffd5bee4fc82",
      "bin_sha256": "e84a8df0104387238d02b650d29b9ece34e641d84fa7ea2d96b0b16a0c0506c3"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -308136,8 +308107,7 @@
     "gate_sha": {
      "json_sha256": "f24fee09f80ba9c405fb2837f5db17598efea4c2a961df6855bfd2ab5e08c012",
      "bin_sha256": "e4b6b1dd3edc57da4a45b4ab2a5b1c2e0d93c70d4914e26ff62ba63736c067bf"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -308333,8 +308303,7 @@
     "gate_sha": {
      "json_sha256": "68a86cad1ef8ce6e2b0bdada7479c34b544649e293591cafcf7092e2f0f169cd",
      "bin_sha256": "c9eac26710b6f9cf2650fd8423a63471eafbfd02232cb2aca89f15d19644ff3a"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -308526,8 +308495,7 @@
     "gate_sha": {
      "json_sha256": "94b22980179d59b2df506990ed151143f56f83741cefbd173eb5ba631cf9631b",
      "bin_sha256": "e5e8b7644a58c6a43b1cd67da0eebab7964a0310415cf5e8889f1b5b156c162c"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -308701,8 +308669,7 @@
     "gate_sha": {
      "json_sha256": "dfc4f2823c4f989727c9e5100f958fa6b4c1b576a9437c4485f8e2705b78bb25",
      "bin_sha256": "657b07ae4bfa1068856e1540866f8e04bbcabb72efb804b819cd2400eaa53d13"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -308802,8 +308769,7 @@
     "gate_sha": {
      "json_sha256": "a1f29d699f8a67bb359909983cd5c8ac4bd45d6dcfc02666f1c482fce483972e",
      "bin_sha256": "e909337f31c21905ac0924d09ae13d098211ac7721227455d8986deea47666a5"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -309141,8 +309107,7 @@
     "gate_sha": {
      "json_sha256": "9b44839f2e9b4aeef0af663fcc0f7feb1b460aec3f3d4783d00124b804b8bc75",
      "bin_sha256": "9a76fc9fb3610be6793fe1ba350850e913cf18ba3dfddb78d3c914413426f1a0"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -309296,8 +309261,7 @@
     "gate_sha": {
      "json_sha256": "f579e314e5713fb666955818075c818f9f8d048c235f8ed5ee3412c0de5041b0",
      "bin_sha256": "0c9c14500e80cec55a17bb6549ad826cee0a2b12c6c84582724f4c571c37f7fb"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -309392,8 +309356,7 @@
     "gate_sha": {
      "json_sha256": "c53d2eb20ec1c7536f26b38399a08da57df59a1e7557699d04c003a3ef3b6a0d",
      "bin_sha256": "b10a9d4857c9bb641f044a627fcecba2c18e4df420e8fd5369aea4dff1a4e329"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -309553,8 +309516,7 @@
     "gate_sha": {
      "json_sha256": "354c443eec96c4f387bf2d349652158dbfd5d0b1cf9646eb477b36f79d7fea75",
      "bin_sha256": "337522ee62638dcec2c9b44a7d981128766c037b19bf66734edf7644d1210971"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -309648,8 +309610,7 @@
     "gate_sha": {
      "json_sha256": "70413ae480d6e4e7c46559ea1505190966375a70326db5f5930fc54caa7c0a8b",
      "bin_sha256": "2127b5d7af748c9187e1b357350b716a1020b3d82910ff3a5effbb65cd0f4b7f"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -309878,8 +309839,7 @@
     "gate_sha": {
      "json_sha256": "5d1a3e9cf6a8a83eb38778d7189f01ab309d6e4f947eab37452ae0ad1cb866dc",
      "bin_sha256": "2f1e837ff9b3abbf9449a396f2135f7b753da5d4a35d757a1f401b85dfc813ce"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -309984,8 +309944,7 @@
     "gate_sha": {
      "json_sha256": "29881c1a1fcf4ae9fac5ec253d63a902e74a759066ffb7f68ee2ed667aecc26c",
      "bin_sha256": "1626a4bab935ca1b84e3c58691169d4b90d5ae7f8aee6a0db530c61e700167ed"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -310160,8 +310119,7 @@
     "gate_sha": {
      "json_sha256": "cd7bed761419ad2344533cb8489d09d28e91344c9c6d8b71d5b10080bcfa8fda",
      "bin_sha256": "1c387eef96e2c8e56432a23224297eef08edcf8244e5fcbafe8ba32855fafb69"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -310279,8 +310237,7 @@
     "gate_sha": {
      "json_sha256": "1b63c80bb0da96309a5e6a9b4efa8bf45dca43f991a9a116f0de18bd2add1629",
      "bin_sha256": "7681cd89b00b9266ed650b1222ef18d9655e4432a19b95318cf5288ef5df7b18"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -310435,8 +310392,7 @@
     "gate_sha": {
      "json_sha256": "d21b5e4089b0e0a2effdc4832dce95a473304a0c0ba7558d7f59a9672001a6b3",
      "bin_sha256": "3f1e775df39048cf527de895329664d826f89d2133635f542d13a4d33c80a93a"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -310546,8 +310502,7 @@
     "gate_sha": {
      "json_sha256": "d8becce01866c67b84b9575be1727e64b342a3be80b0570b1353e2a566148a80",
      "bin_sha256": "0ddc742224f44da51686f8ca0146b2079034b5551e1a6a813563038fadf6d003"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -310758,8 +310713,7 @@
     "gate_sha": {
      "json_sha256": "30f4236f5e5d380e97c4c72ad817e2500a39e88c4b0f2b41f89f28e50872fcd4",
      "bin_sha256": "53a700756b7d6bcd027851bf194d7735a680d23ece20a09541c8d75ec6950de2"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -310994,8 +310948,7 @@
     "gate_sha": {
      "json_sha256": "73650cb977c7a528c868738378ece0577972281edee9d8712be6d03857b6de96",
      "bin_sha256": "7c6b1a724a8506f8cab9ad93ccbbd8dde84dcbf4c1190e3bbbbb7145b0813d91"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -311113,8 +311066,7 @@
     "gate_sha": {
      "json_sha256": "0c147ed1eefe69fa0eafeb8a2612905944a7e1060137997f436eb92ceae868ae",
      "bin_sha256": "e2ec9b85c3f7ac7fa505769ca2835f4e30cf51e1ea4bbbd83c5c8d322ab10b57"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -311272,8 +311224,7 @@
     "gate_sha": {
      "json_sha256": "df82d703be88ba50b87ba3264394ba4590750b6690bf1d34c7eb536c0aaeaa07",
      "bin_sha256": "3283430c696383aa54e2b9aad0880c8fc3da86f1d487854e931459da8260a7ed"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -311430,8 +311381,7 @@
     "gate_sha": {
      "json_sha256": "95616caebad8e5ba46c03eed0576426ffe2ad846cbf76a23043cf7a529fb10ff",
      "bin_sha256": "eb4490de627b45bcf7fa5a9d17ed684e5c05302fa968780871a75a85c3aedbfc"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -311621,8 +311571,7 @@
     "gate_sha": {
      "json_sha256": "d22be2b0958cdb6d6798519463123d8a365103bfcc4ff39c5640b227592f45af",
      "bin_sha256": "9e26baff931f8e7bdff322ca03c5579556a7ebc7bc7a2755f0842a88d5d1709a"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -311793,8 +311742,7 @@
     "gate_sha": {
      "json_sha256": "53f8e1456d23dec546f9ee795573b95966d4dcf46aa5623b47f7d1d8428f7ba7",
      "bin_sha256": "c4e71eae9dfdd8822d4bcd8433cedbe8b9ced02d7956c3e63e374278e7f56aa9"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -311946,8 +311894,7 @@
     "gate_sha": {
      "json_sha256": "5a0743e33f23e791c40277007b5fb2e2acb5a43d44e3150b72b0572063a45d24",
      "bin_sha256": "f0c2739ee1a49b5be6d6654347e28e87c3c9502c725e646c5da27121c577ee52"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -312111,8 +312058,7 @@
     "gate_sha": {
      "json_sha256": "dc9ee1b0546686e75eab3c6e50581324cc6fd7aadbd010fd8358a7bd00f58073",
      "bin_sha256": "ba38211fbecfaf79f0fc3d2a23a13055b74cf007528f27ecb43a84259ffde43e"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -312238,8 +312184,7 @@
     "gate_sha": {
      "json_sha256": "e225be8e6d88c982e213530f118de3f98578c420a337dbef1dcb4c5dba722423",
      "bin_sha256": "4d6eae5bc3297e217fd6ea4fee6db1a56a2c020669cf72879dc4d24e292d8c90"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -312350,8 +312295,7 @@
     "gate_sha": {
      "json_sha256": "1dd1ab71b85e1327216d0b7a9f98e174fc30a427d91288c4ea9a8b65175da8ed",
      "bin_sha256": "26aac1e17042a1dabea62955b4e0ddbb453c525bb7f03918f73c714ad150d777"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -312538,8 +312482,7 @@
     "gate_sha": {
      "json_sha256": "cb99f55dbfb0fd59a664f8dae3d6beef272cd711000ddb44bb84b3573d5f3231",
      "bin_sha256": "1d6e9207e2005b1322dbefd8a1fcfe7a689119b5ec41eec3dd5514c342872884"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -312687,8 +312630,7 @@
     "gate_sha": {
      "json_sha256": "09e3f366e140e709e056b5ff46a662c48ec864df3a2a0e57eab6299f5c4eaa9e",
      "bin_sha256": "2cd80ab2c338fb6fdd1c62e478fa18dafc8d60214b6ba16a9a41ee3a95ca2bd5"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -312809,8 +312751,7 @@
     "gate_sha": {
      "json_sha256": "1189d155311d65353ff7f3a280f5d18d32b8f0274577c37826dbf0cbf7956ef9",
      "bin_sha256": "0ec0f3955690c0e7ea7652c131b753ecff6388dab85e9b1a080baf5b2b6260dc"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -312915,8 +312856,7 @@
     "gate_sha": {
      "json_sha256": "7568141ba7659d2759a1a9d7a951308a380caf1217350331ffaea4f29e62106c",
      "bin_sha256": "9dfe9cf0f51b7f0a52cb72b06b974721f4a130646929abd714b68c5752160942"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -313056,8 +312996,7 @@
     "gate_sha": {
      "json_sha256": "966fcd866c49d43f414ab603d0fc72ea04b65b833d57c720417ea108f9d9bda8",
      "bin_sha256": "7f9b796f742a6440fa5957c785eba10c4577537059d49143cef6b9952c7cffb9"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -313233,8 +313172,7 @@
     "gate_sha": {
      "json_sha256": "496db482c5394747e4cae84430c5a959991012404ca2bbacd76b9381c58fd28d",
      "bin_sha256": "75527be7d7aa0a56371a46ca73b6e6499dacbf522570ee02a8023eff93e1a0de"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -313422,8 +313360,7 @@
     "gate_sha": {
      "json_sha256": "b76e849ae2ad0d42b018b301e417087d4831cb81cf3ef4c3bf7c23c1e3977bae",
      "bin_sha256": "85bfdbb9586c80520939b47bbc52158e81356b63c23a76b7a0973564b3ab066b"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -313531,8 +313468,7 @@
     "gate_sha": {
      "json_sha256": "510a5b6be2bac5d213aeb0a5cb273630a4aa8cc4ced95c164ad007b5ac46fedf",
      "bin_sha256": "d2b6a2258530909bcd2a090f636f612d51836caa5ad80ba58c1fa828d7fdf5ab"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -313628,8 +313564,7 @@
     "gate_sha": {
      "json_sha256": "72532da95aa4badfebdfc790576e0d379c52ad7c21f13ca64197d36f6fd46249",
      "bin_sha256": "561edeea853202e94fa706a771d61d639a6a64508927e1a1b0264130aac54127"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -313861,8 +313796,7 @@
     "gate_sha": {
      "json_sha256": "3f412ffe5441faddac7371cd6c2381db90643978fb914bef7e92be30bbe9e852",
      "bin_sha256": "21cd1b2afb7a1fe21d03a2c10d12bf3aceb322a0dd5881bf18ee08ae6f6e682a"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -314012,8 +313946,7 @@
     "gate_sha": {
      "json_sha256": "46bc9a14c0e4021d6a8b31a70f5c5868829f580f2200b48c78eadfabb2cc1df1",
      "bin_sha256": "c302cc32fbfcde1647816b6d8aaf14e261c1f4521076e0fa0c7af3c8cd62ce1a"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -314141,8 +314074,7 @@
     "gate_sha": {
      "json_sha256": "85047fe0b29b016c4da9ba2184403743faa22c3ce0504284e78d6da30d802234",
      "bin_sha256": "3f2ee18a3b40ae05b6f9a3043fab56427a395957d5a43dd5433cbafa167cb619"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -314340,8 +314272,7 @@
     "gate_sha": {
      "json_sha256": "d96f07b3ac94b9a877c50edd5ba71cf9128c9668ffc774cb3bc73f9e63038ce0",
      "bin_sha256": "d278d2fca9f550f8967d45ebaa4ee4eb08bbd1e5da2264c0eb3028588222dfef"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -314544,8 +314475,7 @@
     "gate_sha": {
      "json_sha256": "6c211014bd9600fd5278388f743f7e0fcb67a63dc8ea18ebbe7a05409a7e3a96",
      "bin_sha256": "397fa72e58c1999374ced3cd7c2843ba4be5baaaaac0ca41b09788992208f53c"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -314631,8 +314561,7 @@
     "gate_sha": {
      "json_sha256": "4f681b3100b6aaddcde6fd8c47c3f9ca93eee231f1ad5f70b512498604a87c52",
      "bin_sha256": "8ff3ad704bcb01033c810738c13b98dd002d1c8b5312ff64cddf1a82f93328e9"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -314814,8 +314743,7 @@
     "gate_sha": {
      "json_sha256": "bac1e43d2bfd684c59f0e1592b6df70f2b5aaf306b8e0e6995be0f9f0d5c7a68",
      "bin_sha256": "a3cea4ac4869561c9bcebf33fdaa91ba1728ad3ffbd2fbd07d45cae46ab19a4b"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -314924,8 +314852,7 @@
     "gate_sha": {
      "json_sha256": "2e8115bede1125c9a567a9ce32b0bd164c80689337091d9c7ff7a2ee6547eb5b",
      "bin_sha256": "656505bafcf6a0058164816e31ab432035c46efbfc1ae73f8bbf3f0e86f84c26"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -315061,8 +314988,7 @@
     "gate_sha": {
      "json_sha256": "2a4078d3254b9a2048f9ddf4d6fceecf8e48434574702aa0a675a7011dbee7ee",
      "bin_sha256": "1f087221c07d14ae45586a0c7bc2ee210746802072923c765eb6aacb6c615478"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -315200,8 +315126,7 @@
     "gate_sha": {
      "json_sha256": "c795bb9f7debfb0fd0625417956bd120dd1ed63652e08bdfa4382102a158555b",
      "bin_sha256": "42c32f283610189b92c2713ef1467e7d7087f102e0b91296f5b99317750640f5"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -315383,8 +315308,7 @@
     "gate_sha": {
      "json_sha256": "8bac52f6bfe405bf8f6f84b556e2f6ebd7f04fb75bb7118aad2ad79e014d691d",
      "bin_sha256": "f5b8a60a519a9616b8002ab0f25fe1d5e06bddd59121cc4730f4876a41c527c6"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -315630,8 +315554,7 @@
     "gate_sha": {
      "json_sha256": "046edde4f107d39676dbc8f853d3708c8962d01de0bfc6662008a3e6522a3243",
      "bin_sha256": "2add2e17bf680562e4e22dac4a19e00e9ea3afc707cd8493d5751463097595d5"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -315814,8 +315737,7 @@
     "gate_sha": {
      "json_sha256": "eea4be4770a7d398f66322ab7e9b00b9330fb4162d9694b9162b3373dd861f6b",
      "bin_sha256": "a7ccadc1cd0a900d1224737346d605c3496c3e2be3774e752fa7468871b23385"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -315967,8 +315889,7 @@
     "gate_sha": {
      "json_sha256": "dd29ace1e73c87a7ccae414116210a384e05736ff9625373a05131ca0b893580",
      "bin_sha256": "d1f1aadfb3185a295244406085f4ec9dcb50fec8b9c6fb5b551e72ee34b90b2a"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "gate_relax": {
     "stations_on_land": "Espera station of the old Mogiana line, drowned by the Furnas reservoir (OSM keeps it in the water)"
@@ -316102,8 +316023,7 @@
     "gate_sha": {
      "json_sha256": "da257c85ac0a0a3b88ffeceda364bd9bf55198881fb73ff7eac19b92f37751c7",
      "bin_sha256": "7600f67eef7b9badb530cd9d094bb4db4b550819fb996423c7b6fa8a263afb49"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -316233,8 +316153,7 @@
     "gate_sha": {
      "json_sha256": "3cf48fbe32829ef6f0d1846149c98111dc1673ac262efc56a58ced9890748e50",
      "bin_sha256": "334a4e2852ca476349b0b3a3eaa518422e7b231016a379912a51b0f7c96d985d"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -316373,8 +316292,7 @@
     "gate_sha": {
      "json_sha256": "e9ccb3e3d0b11d62b30a5089775c3cb84adf167922b41b6b600268613b231176",
      "bin_sha256": "3932807668dffebfb7204bd0456e75fbe3276c46d86052f863ab3116943dddff"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -316564,8 +316482,7 @@
     "gate_sha": {
      "json_sha256": "4859a40aa3006bf8545a1dd6b9e10f52596687f64e0730f745e76d1268a0a273",
      "bin_sha256": "2e88ac15e700f5c6411e3417abe1726b688c4f247084b9fecabb1c6308cc5f2d"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -316670,8 +316587,7 @@
     "gate_sha": {
      "json_sha256": "c5ae17bd969c0cc48278dac6cd1e466738e9b1d6d80e459ec86b199b3b52fc0e",
      "bin_sha256": "4a5b5ccb4216d177124383834aeaa3555ef0a88dd77776a43465a0f15a45f8fd"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -316783,8 +316699,7 @@
     "gate_sha": {
      "json_sha256": "000a42733033239e47887f845fedc10b8c532f99343057e354aef1d5b0bd0ec0",
      "bin_sha256": "b946346ea08632aba76526b610e03e99a1cdab7a2f65673bea9570c5650a3ba3"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -316866,8 +316781,7 @@
     "gate_sha": {
      "json_sha256": "ecfcab0cb6441bee20f44116832d78174bb64bdb71cbc911213c13b6bf97fc1a",
      "bin_sha256": "86546cc98ad929d45331f13f630824102ecbfa37288097a47e1b55c41ff58eb5"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -317025,8 +316939,7 @@
     "gate_sha": {
      "json_sha256": "8d16e367839f9ae56c41af633e7bcf5df3d80a5242ed58bace5631e6c12ba4c7",
      "bin_sha256": "96be8ae6339e4c2550d48d82b81678e8246ec54114f2074d3dabf5fe61878317"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -317169,8 +317082,7 @@
     "gate_sha": {
      "json_sha256": "bf12a21bc573f0d7bc0c126aeac52dfcb7d5f7ecf305df77fca71f5fe44bc129",
      "bin_sha256": "b6c6f6339bf1de161ad38535ae67b7876e2a94efec24db7d1f5fd6a26b3a959e"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -317328,8 +317240,7 @@
     "gate_sha": {
      "json_sha256": "6c944392a5e030be542406bd39086d8a8d04a9aaf408fbbc7a475e8971b6b90b",
      "bin_sha256": "86da3edf104cbeb5df462b6c5d15ec7bc557d2e5140b96acb300f358035b4984"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -317522,8 +317433,7 @@
     "gate_sha": {
      "json_sha256": "dfa3cd5ac3972c9f2836e4c24507042dafd643cebe9c2fd19805145cb56a1545",
      "bin_sha256": "7620485cbd0caf42a2c8a27ee5aaf6174b68d09af4f59dbc1b57ae66ce8635db"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -317720,8 +317630,7 @@
     "gate_sha": {
      "json_sha256": "51805639c5908194f7e1b3d1096c6c878e3c6d64145857ec64714d725b58ab66",
      "bin_sha256": "7a5145569e8366906749536492d21548f1369af6db2e0f0fbe3fee7d4309d079"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -317839,8 +317748,7 @@
     "gate_sha": {
      "json_sha256": "19b09d63a95317e3eb39bc2fb2c5c13ab1d2378ca086e8533e9cea2a6319c87d",
      "bin_sha256": "57fe600fa5c0192aec1ceae54758e5d944215489625d01d1b34c11da595d60b6"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -317969,8 +317877,7 @@
     "gate_sha": {
      "json_sha256": "12c8f2ca25cdd90e29233073b680cfbfd6a3add8b3527776a732356285e8480c",
      "bin_sha256": "0bd6de5c9b3a7ac4a8fc398af66f9dd9d6e73847d4a6f96f6e83cf9133dcff87"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -318118,8 +318025,7 @@
     "gate_sha": {
      "json_sha256": "5a8119fdc5ed43cb578b72273d66de5cb3d3a153b361ab8a74694cecead4f351",
      "bin_sha256": "3605adde03afab39c786cc133b0affd2f18761f8f636f88f6d54658bcf840057"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -318222,8 +318128,7 @@
     "gate_sha": {
      "json_sha256": "72d8ec0770cb97c00d42f91fa438803add870a80f122750709dad2e6213abcee",
      "bin_sha256": "246acf61c1a75224ddf5b1b85faa20f51b9819ce9c6007e8a89928fe15f149ad"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -318439,8 +318344,7 @@
     "gate_sha": {
      "json_sha256": "c469c2f92fefa3378b7659639a53100fc18b67c048af3e1402848ab6057a5211",
      "bin_sha256": "6b88e0d65fb75d6b3ba26f957660c181e62f683bb816068602f916292569a66f"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -318537,8 +318441,7 @@
     "gate_sha": {
      "json_sha256": "07aaf6cf96f3bbb2e3cdd2ec4ef5a78c398b02d9a1b7962568b9539e8124d23b",
      "bin_sha256": "a8045f40373aa1b96ed3d3a1acce461ead8ac998ff14bee08df970fa59e634a0"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -318668,8 +318571,7 @@
     "gate_sha": {
      "json_sha256": "afd615b4d388f71207ddf0cb6e351a845fecbbfb0dbedb349c6219dba6424d51",
      "bin_sha256": "c010124e32efa7e2466050f5d7b0db6c0d89a47af549fa0c40d57e6c21e48f1b"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -318885,8 +318787,7 @@
     "gate_sha": {
      "json_sha256": "c44c67769be3228ef42e36f32685cd6740561a6c664a7816d2533eb9ba5ec2e6",
      "bin_sha256": "772484bc805d1afe79cd8caad82488adf5664b1c5fed6ee549c92f488836bfd5"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -319034,8 +318935,7 @@
     "gate_sha": {
      "json_sha256": "36f3ba7ac042ec6c074714f0bfcb387ca2164f11f53d400650a1e28053481cd8",
      "bin_sha256": "c5e12f4fc23e5c23970d9afec93e1d0ad0dc07118acd9f114bf6bd66828f87e9"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -319147,8 +319047,7 @@
     "gate_sha": {
      "json_sha256": "4b13c65f4aeabbd9f5fcc2c82c368a64859bf8acd7d1cb139cfa586da33aa8b2",
      "bin_sha256": "16139c423a9e74172480b017f5ec54a3a69fa8141cd02348e76dad3c269c8d99"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -319326,8 +319225,7 @@
     "gate_sha": {
      "json_sha256": "f185f23c5cb5f907ec5de7c02f01fb76116ab09a1343bf958b590c42fd4b44cd",
      "bin_sha256": "23136a0d44c0cf954fc3f170fb160af9fe723659df556f648373a66e3b651e12"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -319435,8 +319333,7 @@
     "gate_sha": {
      "json_sha256": "b5d0b26b8205f9c53ae399234990830b3910fe4348e36846920b6dd1124d1637",
      "bin_sha256": "a54ed27c3822a8ad356c904e5fe18c523c9b21b916a524f6e842430b621d8d8d"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -319559,8 +319456,7 @@
     "gate_sha": {
      "json_sha256": "9e6ac6554ed1ae62fb39913f3e9e36dc973985baf1fe038f7ac4561ba5065287",
      "bin_sha256": "f1ec4b58773429affcfb7b8a801da9350423a8b08a3e2d1d2a09717caeba4015"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -319772,8 +319668,7 @@
     "gate_sha": {
      "json_sha256": "138ced084c5cf1987b4cce220fab569fea69609a47c5289cd7994bc4ff3f2a78",
      "bin_sha256": "18e0084fcf9087d5a42d46411071b2910820b4aa5bd0155f575e96a90e61ac98"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -319927,8 +319822,7 @@
     "gate_sha": {
      "json_sha256": "ed4a5bc6abcfb7cc62672be799745385662afd72a74cab23b87e3a6bfd034c19",
      "bin_sha256": "8a0a4b4a769b5a4edad513f7178b3dd69407087f8153f594cc03ad30d67c3e12"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -320103,8 +319997,7 @@
     "gate_sha": {
      "json_sha256": "73533744e2c2dafda14c64b94f68b5f5f4dca91fc3b4210affd3f7903fe37bb5",
      "bin_sha256": "aa84f820e98c1659baff3162571865ffe48ea909e317993348f289576e70ed3f"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -320238,8 +320131,7 @@
     "gate_sha": {
      "json_sha256": "82f7dd2a3c325b51740150acc228eef25ad5e101d3e2311499bd2abfd829f8a1",
      "bin_sha256": "94fba98d09d05639bb1fa34807506f21c3810d2199ef9cb4e1318106526556dd"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -320374,8 +320266,7 @@
     "gate_sha": {
      "json_sha256": "a2a21c031454b53c1f6bc1a30a5998d97f84e05d373aa05c8994423dcd8a6fdc",
      "bin_sha256": "7f689daedd6071667796624ac0315901a82891ffa25e2379e5483c3363968b2a"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -320486,8 +320377,7 @@
     "gate_sha": {
      "json_sha256": "8f6c598ab7a0b5ffd5217ef6cd246e6a2bce78f9ecd0e013d5ae2581d5edd66b",
      "bin_sha256": "203c1483ecad03bca5ca6d09bd38645804f594a619e23fe05e161300114dc70a"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -320602,8 +320492,7 @@
     "gate_sha": {
      "json_sha256": "b6d608fde78179c3ff10308e339e7df3d0da9bdc5101d90f0429129e5f2593a3",
      "bin_sha256": "47b2ad0d321b8559d571cc21c56617b76371860ebc91fdd94e8eb6ad41035523"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -320704,8 +320593,7 @@
     "gate_sha": {
      "json_sha256": "11d970c2c19026ca0c77c3266e5526de41ff9d48901c289edce55bb161d8e0a9",
      "bin_sha256": "f872b71f1c20b4a44e2547ffd9b7135ff7d5983b64b2979e2c8d5e93823eb5a1"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -320844,8 +320732,7 @@
     "gate_sha": {
      "json_sha256": "23cdb26478be315150ebd3515bab34db784b505726ce460a1fa80fcf655999f4",
      "bin_sha256": "85e5a8e8f021ec3046b7198235c3bc3f5381092b79cb43e7d9c3ffad34d28ebc"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -320941,8 +320828,7 @@
     "gate_sha": {
      "json_sha256": "ff0a9363e8c4b4952bea4b9fc348de65ea81693a9b6fabb1134df01b3d205d94",
      "bin_sha256": "b52bb5ef9eba2790d779c079bf15ac97d3b19f8fe70239b101306792abfe1446"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -321130,8 +321016,7 @@
     "gate_sha": {
      "json_sha256": "5de95c8c09d21d2148daefacb23eb4b2d11ac169be0f7b2f04b731695c40a7a3",
      "bin_sha256": "96ad19493ad4fcc97b3d13d149eff1a3a14c1acbece107830771d645f2d51218"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -321294,8 +321179,7 @@
     "gate_sha": {
      "json_sha256": "58ac84ea57876aaae3f45b3aa1762850ee1854c42e5aca107009f45e7ceacf11",
      "bin_sha256": "d6b337d29305d34ffd909d3e93af028c76bc5ab43587efc3f72cf4c88e9c03a8"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -321439,8 +321323,7 @@
     "gate_sha": {
      "json_sha256": "ca39882f0b0e85aa0fbfb51cfe5bf72101fadbab1663dd12040a31cb0184016a",
      "bin_sha256": "9a2619861ad79cb02b7f4d1f122c2ab9266a893389356eef6792a4c953703da2"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -321526,8 +321409,7 @@
     "gate_sha": {
      "json_sha256": "323457fc70fe3acd661b59a5c00a9e5748a54d62e257b019b1a7d94c100d8fab",
      "bin_sha256": "889635ba5de989f92673bb1086bc8a34eab7d37cfd956924e0f4289dcfa26125"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -321647,8 +321529,7 @@
     "gate_sha": {
      "json_sha256": "11780bb910057aa4165b4091181092c915e8cc5dc8c10e69269ef1f9fea60a65",
      "bin_sha256": "aafb8a62ce36a0506dccfe93a461dda849b431150d987f09c6f9a01a8a89d25a"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -321774,8 +321655,7 @@
     "gate_sha": {
      "json_sha256": "31ac78627cb8371eb9a8e531f5f5ad436cb9633b975f3d76c5484cdbfd0d53cf",
      "bin_sha256": "f0b77fbf2b1d699a0d8527bcb6935c344aea959b7e7b56b804be7e8d9c186406"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -321869,8 +321749,7 @@
     "gate_sha": {
      "json_sha256": "911204e837e30e6d83c24f5408bbf50e6b2ccbd0ccb92163cd2f17a63205a7fd",
      "bin_sha256": "7d9c93c082330ec86cb31f27a38c730d7de679988f719ca8eb99b98df282ba28"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -322008,8 +321887,7 @@
     "gate_sha": {
      "json_sha256": "de837a10d73bf3c745c5e87867686afdc867291914f0fb64b0c682ce8118fd92",
      "bin_sha256": "27126e277a389275b399d1e58183a87ea189348bc204269f7deebf2325d88fd2"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -322134,8 +322012,7 @@
     "gate_sha": {
      "json_sha256": "b62c8caf99a46e540b4c63d87674e9bd58686f9c7913c0235cf8d16120e82c22",
      "bin_sha256": "2328917e70883656f4f3ed7ccdf112ce0a59aa6d9041b8258d8486c367aa0fbd"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -322229,8 +322106,7 @@
     "gate_sha": {
      "json_sha256": "0d5c98342dfaaa624c8fa36afbad22db719a2a7a40dafa8f4d0a6678fe054dc1",
      "bin_sha256": "6d54195b6ca59669b07b486ebfd4761c256dd47c6df0f8c3c98ff49b5f292e0f"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -322378,8 +322254,7 @@
     "gate_sha": {
      "json_sha256": "d267b52500df3ec2681c9d1e1cba47908e5cd5cdc4a25e3e8e397f6a132d6896",
      "bin_sha256": "b9c3215658ccdf136e785cbb8dc913c8b260d6e4a4a523cc3c91ba021d140571"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -322483,8 +322358,7 @@
     "gate_sha": {
      "json_sha256": "5a193cfeaa215f4e8891c03a624d91fbd79c06b1ac358f76d966f70cee8c33f3",
      "bin_sha256": "012ff805edc491103562c26068ec412913f2550eafedf21dfad4d6a240a6749d"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -322602,8 +322476,7 @@
     "gate_sha": {
      "json_sha256": "20e53dfeb0770c3309f2176f9274853fca1c33a6ac5ea23d2c07e6ade04f21f8",
      "bin_sha256": "aa4d03371cde9b5b3bdd5122db5d5db0598f4730a0dd31a9b33ce905b8dba929"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -322723,8 +322596,7 @@
     "gate_sha": {
      "json_sha256": "88ac89accda6b0156f093788d7b7821ced820d93bb0b3ede36406aa3c76b7d21",
      "bin_sha256": "57418523d16902067cceca4b0dcd7ec38d78fd5671c54a2f783a686c9ae9dae3"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -322826,8 +322698,7 @@
     "gate_sha": {
      "json_sha256": "149ac4e0ad59cf3a0ba190a34cd9ade83b6998ad814e31ed5dc2298f4b2b88ef",
      "bin_sha256": "6cdc25c3335e03521ceba38ad14b4e94619b820f24e8029c24982c271498afbb"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -322997,8 +322868,7 @@
     "gate_sha": {
      "json_sha256": "65746a621501db420eaf8ec5d106ec3e7c8dae9a8567660a4c21d87fc4988bc2",
      "bin_sha256": "76440ff90931596a85a402bba63c03b5c33e359e2a31b7d1b0984c25b1aba327"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -323090,8 +322960,7 @@
     "gate_sha": {
      "json_sha256": "59f6700080c8883f6990425007dbcc12af4091895b811fba8cc2e6fd40a18afa",
      "bin_sha256": "99b3a2b48d30950e55e6b4a2396fb74a631557c663ace7e6532ec313e507f757"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -323187,8 +323056,7 @@
     "gate_sha": {
      "json_sha256": "1ae41f2583ac6174ac9190f5e1aab9f318d5b56365d93e54473990ed37050477",
      "bin_sha256": "b31da366524f316c4e80e012e87d097618e97350ce9bc39885076a78652a3673"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -323274,8 +323142,7 @@
     "gate_sha": {
      "json_sha256": "7c5c132a6453f40b8776af92b10c57797226a852a4b63c1123009acb2a12572c",
      "bin_sha256": "557d29fc315b8f99a6a787ec0ea69b3afeff4fe300a7187d7afbf040c7ce23e7"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -323398,8 +323265,7 @@
     "gate_sha": {
      "json_sha256": "6ff833f57d848d2747f0e786aacc4c42d9e321ece31029225eec3baa3363a2b5",
      "bin_sha256": "d699699fbfd0eb353d2d269fca9235ddf344167d0d7dc06ad4394b34fec987cc"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -323549,8 +323415,7 @@
     "gate_sha": {
      "json_sha256": "e428f04240eb45094b8ee30225bdd8b9e3034b910b540a7c58459854e258f066",
      "bin_sha256": "1123b8009848703b5facebd101669649360a9e5a2e3df24324596cc78ef35a03"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -323698,8 +323563,7 @@
     "gate_sha": {
      "json_sha256": "34897a9d1973b78d4df2f760a61780ae3239cccb1dce40f7bc49fc7413b08e61",
      "bin_sha256": "06a0f6ef09aa5cb5f453a98031ed6eb627b598866af1887c44e8772478997a6f"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -323828,8 +323692,7 @@
     "gate_sha": {
      "json_sha256": "56e23686d4e5ef2af03182d753fbfbfb3a2d68bce4292c0441116eb7c286a7c5",
      "bin_sha256": "b717a899f8c51d36a5c8d6c40baf410d8a01c07f77028876ffdc4443e579158c"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -324010,8 +323873,7 @@
     "gate_sha": {
      "json_sha256": "e548265eb4939bae7b045e8441936374d405f586d8fd3d827555d7d51d6052ae",
      "bin_sha256": "182d60511f2f42e2ffbd1412b1aa20ff900d518ea3254a058883be1f07ca9fc2"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -324119,8 +323981,7 @@
     "gate_sha": {
      "json_sha256": "7e798e1d67d20ad33f060f9116ae3899dd4bc431887db1dddb2e1de5d0f51ace",
      "bin_sha256": "7fcdacbabea16444b40cebd1146cd4d71adf60f44aea8534b6dde72fb5c706ff"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -324202,8 +324063,7 @@
     "gate_sha": {
      "json_sha256": "512abb638c6d44c7a161bcf8c4582e11a58ba3dd706961136e1f30db9c5a465a",
      "bin_sha256": "711e18475f456a12ebc09d62b01d6c8df71ae9309000b1009585db8af6776bcc"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -324327,8 +324187,7 @@
     "gate_sha": {
      "json_sha256": "d805fc4b78ecfce2f1bf958c78399e49643448ac77d62cf59898c33b8cbb81d3",
      "bin_sha256": "98c5c5bc465171ac73d0258d1e37cea19d2bc855d85135b081d769971130b9b3"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -324446,8 +324305,7 @@
     "gate_sha": {
      "json_sha256": "f46388426516b4d5e6587e2c25f824af2f998ad4eb6f8796079d2386291e9bd7",
      "bin_sha256": "664cb348999fc5450c462a8109941e22976441c11dc0b58061d41c3b3eb8bbdb"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -324541,8 +324399,7 @@
     "gate_sha": {
      "json_sha256": "c2a08564bc668f0ad1df27a16119026750b6540c926eca01aa93811d93b3a6d9",
      "bin_sha256": "82fa9c5e48be2251b034c90c18fdbe53823e8ddf01bed36acdd703c2e70606fc"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -324700,8 +324557,7 @@
     "gate_sha": {
      "json_sha256": "df201aa95d1658a91c4338d971b77e0ef78643c197f25b013e05463d25f7518f",
      "bin_sha256": "af9727b952149ac64504a487aa827f094015f9538570d3ff3adc96439d0e72ca"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -324807,8 +324663,7 @@
     "gate_sha": {
      "json_sha256": "76e9586aa611e68901fc50c98436d13a4aefe6d2eadcee99683e2b6dc3677fd2",
      "bin_sha256": "4999b079bd26fe948a7b44c3ddbaa3421b6b7542460cea4ebbc1b081528d2ec4"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -324892,8 +324747,7 @@
     "gate_sha": {
      "json_sha256": "295998bd1350bc30055f8f479fc36cad8bb0a6a993adb20882ab2d7f5fb141dc",
      "bin_sha256": "2b0548be3b54bbb496e15e257f0860a8197ceb75d012aef4a4342b0b1f185302"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -324987,8 +324841,7 @@
     "gate_sha": {
      "json_sha256": "22b5fdadfbf855905f3d6ff6c026eec9edce60d683233849b284ed6033d5187a",
      "bin_sha256": "cf14acc00c0c16f6b21f51e914ccaeac1f3436f42ba6e29c0cc55543abe07201"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -325096,8 +324949,7 @@
     "gate_sha": {
      "json_sha256": "ffc834e7f6c63bf3dfaaa6fef21025cc7896be1cc1684a2dd5b8e9c65100fb32",
      "bin_sha256": "f0e22d30da1d64d59082ca6770a196ab1064a98fecb6efc2115a2cbe088cb78f"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -325206,8 +325058,7 @@
     "gate_sha": {
      "json_sha256": "6e82d26be00a55a01067bf25c863dc1ffa928f6e44f5933584e62bb1d7ae3bfa",
      "bin_sha256": "31543441486f45c418416df5ad6a07df0a456d1d5e4977cb62ab6575c096f0b3"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -325305,8 +325156,7 @@
     "gate_sha": {
      "json_sha256": "7d8762f38dc85b4c0eaa05f8574c079b3830ae905c2ad5a143cd143cf128077c",
      "bin_sha256": "fbcd7326244dbe7862c297bde016b8bdf69bde1315da58344472f6b8d2c57984"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -325388,8 +325238,7 @@
     "gate_sha": {
      "json_sha256": "5e42b3fb22ba6528436d877ffc801e90ee9b7c70af9af92255072ba932ad4fbb",
      "bin_sha256": "4a5a0b8b36594362412fd27e6fbf099532dc5789bc745bc5404f0bd62bb6107c"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -325473,8 +325322,7 @@
     "gate_sha": {
      "json_sha256": "3ee376a604191dd7dc5addf9e95c356d2bb04239437e9e16577efd3bb2c932aa",
      "bin_sha256": "64f59446063cdf7f3f83a289ea6013ecf3875cb147d9052f52ab4af9c6bce9d0"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -325580,8 +325428,7 @@
     "gate_sha": {
      "json_sha256": "f7dcf0bef4c4bf136f216f2648d0c2d68a741df376a050fe426617d10b63f999",
      "bin_sha256": "ccdcc51b7241125c86176ae5b26a89019e715aa72e0bab5be99a9b02fae3fba9"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -325687,8 +325534,7 @@
     "gate_sha": {
      "json_sha256": "bf58664ff52f73450ff306dd47ca3a05a0fc54d4371551fd840d8bbc412307ce",
      "bin_sha256": "6b9c6574b20f9a6c8e5463093d54d913c0acc4ad90e4921168f6af6c0ac0bc22"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -325796,8 +325642,7 @@
     "gate_sha": {
      "json_sha256": "a282fdc259f6f652684054a1118590e3241c531888f0c0a34fad4aabbbbae76f",
      "bin_sha256": "7c3c0c95f5a01e86aaf512c7cbc5104389962a70fef44a4c53a1eb718f1b68d2"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sul"
   },
@@ -325923,8 +325768,7 @@
     "gate_sha": {
      "json_sha256": "9be9ed4863a259385249d0ff244709154a827798772117ef2b4f100b46f1770e",
      "bin_sha256": "94a0eb03988852e75cc58a5a4a410636659dd7422c35162260869d4a6bd62488"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -326000,8 +325844,7 @@
     "gate_sha": {
      "json_sha256": "4078288890c40adf680caa8befc0644108e72f4de7aa09e3ace81247cebc16f5",
      "bin_sha256": "b7f9e98b59623240f2b31dfd2cedc676cf1334ed6e8e2ac279a36fc84b12d27e"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -326083,8 +325926,7 @@
     "gate_sha": {
      "json_sha256": "e80fd8e13f069a8b8b36b8442da129d0ad0752f8095e7c9105fe173ad9c81365",
      "bin_sha256": "931a11f456e49c37d87b0c40a19dca4ff22854c5bfb2ea940678370a6a89a6aa"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -326169,8 +326011,7 @@
     "gate_sha": {
      "json_sha256": "f331e79c55e00c073b675817a3299faf963bb054fdfdbb0d918d8c81d985f816",
      "bin_sha256": "5bd799dfbb3f5ec4ca415e98e1e2a472fd2d3dd8b939dd9b64f8dc07c5f11b6b"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "norte"
   },
@@ -326274,8 +326115,7 @@
     "gate_sha": {
      "json_sha256": "fc1b62124cb5d2ab5990fedd9eb02f11eaa69bb24b8515519b076cb53bc4b84d",
      "bin_sha256": "5a78962e8e64d4d8cbf0977b5e992bd4068df490e29b3a029a91fe04edc481d9"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -326405,8 +326245,7 @@
     "gate_sha": {
      "json_sha256": "52d2433beb26b1daa46b5d521cb12199b51fc4a871e20d02e41dea1b2faedbf4",
      "bin_sha256": "9764991f047b4639253f7eba9ef5fd9f4d77462c9a9ff3dc36d86c3fe1cdfebf"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -326505,8 +326344,7 @@
     "gate_sha": {
      "json_sha256": "662052ab178b9b47c00c97ef539614e140199c9923353f67bcbd7c09eca81b17",
      "bin_sha256": "52a73bf074650393570775319cfe90dcb29600a6fe1ec5c057379106a30355a2"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "Amazon river towns with no road between them (the Solimoes, the Madeira, Marajo's channels): drives go the long way round or by ferry"
@@ -326626,8 +326464,7 @@
     "gate_sha": {
      "json_sha256": "c6ccc97cbb53661e97f12d5d0a9393d19c209b67a2ab7748655b5413cc9ebad0",
      "bin_sha256": "032dc84a647f3d22483a821e4e37b5f09fe36e64aa34362031910b50402085d2"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "nordeste"
   },
@@ -326726,8 +326563,7 @@
     "gate_sha": {
      "json_sha256": "d9c7c00d6fd2bc32c9e709aaf2efefe545270c0bf0d151d6731ef0c722c0b855",
      "bin_sha256": "91343a6625da0f76054bee3e7de8640a960c027b4f92a72d13f83fe39b2b0882"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "Amazon river towns with no road between them (the Solimoes, the Madeira, Marajo's channels): drives go the long way round or by ferry"
@@ -326851,8 +326687,7 @@
     "gate_sha": {
      "json_sha256": "ddde9ca29077f70f82eb42d85b1ea643627371a8aaff434c3a474bdd5b462b53",
      "bin_sha256": "c966975633820143e296082711a0839fd4e9048000c643642715591827d74267"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -326934,8 +326769,7 @@
     "gate_sha": {
      "json_sha256": "f283cc4247b076b2cbd5ee3d401bce64e438e1a6cd6cb41729b958896f94abfe",
      "bin_sha256": "d17e551a97831bbda601e393d66f2dba23a049c0b1221b4b8972e635162b1925"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -327034,8 +326868,7 @@
     "gate_sha": {
      "json_sha256": "ee26b7827fc3a5a194e40cada5efb9454402ccd1fd8b4135179ba29ff0e3c896",
      "bin_sha256": "84619e94c0b6a6def4b1296f5d61385f3925d8ac80d92a76f71d229eb1eb3c99"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -327133,8 +326966,7 @@
     "gate_sha": {
      "json_sha256": "558e0c88a37d820a0e65a43840077d7aff949f244e7cba059eef886cf44e65be",
      "bin_sha256": "1802481adb396c1349356ab3fa95d301aa2018ce7aa0e07aa11d4a93600ed54f"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town's centre in a rural zone: Cruzeiro do Sul in Acre's Jurua valley, Sao Sebastiao on the Sao Paulo coast"
@@ -327248,8 +327080,7 @@
     "gate_sha": {
      "json_sha256": "2d7e8e25a87cf1c37ccb73b59c8cb3b0a34c3406c3125672f69b92790fd48ee3",
      "bin_sha256": "f2aee8fee2b942d1d763152e8d9a7e5f7f6983a50b3ec5d1a86d464f974356b0"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -327333,8 +327164,7 @@
     "gate_sha": {
      "json_sha256": "2b1975572253c93139aac141e4c707515c7d577c464fac9947e1f24989dc16f5",
      "bin_sha256": "7a0c7814ddf772164aed1f1b3f3b96ca4032371f2a4fe71a0184e8ee01eca636"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -327444,8 +327274,7 @@
     "gate_sha": {
      "json_sha256": "53fa7f7a36c6230e48d3db8355f6260c6f3c8443244b9f2d1a8baba323d493f0",
      "bin_sha256": "ce2e9b105cb368cc567d95a396d5404e37b53a0d2330fb554bd50e128d39c323"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "centro-oeste"
   },
@@ -327519,8 +327348,7 @@
     "gate_sha": {
      "json_sha256": "4637b943fa5c9f8b86fbfeced24eef869e2d830a7c2080c2bf55ca8b244d3c00",
      "bin_sha256": "93358d2228a92f9c30ab72bfad53a7a28bdbb972f642e7e846b3314782b6f753"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -327597,8 +327425,7 @@
     "gate_sha": {
      "json_sha256": "862e6a9bdebf1b98fbec7fb151023e37a915753a386e7d13d0a47446b90fedcf",
      "bin_sha256": "8a09e2885014f7671d8174a5a90d6fa3419c4c95b26f49d200c0a857bdf57c32"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -327679,8 +327506,7 @@
     "gate_sha": {
      "json_sha256": "88f1df3ef963dc4317e796803304887ef1e63fd099770802d26f3369f86201b3",
      "bin_sha256": "82c3419330aa57f419663c8f33ed2bf0fe17c105ca971607e7a1de691ca84283"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "census 2022 by tract (the brazil hook): Sao Felix do Xingu, Tucuma and Ourilandia do Norte about 139,000 against GHSL's 0.23M"
@@ -327760,8 +327586,7 @@
     "gate_sha": {
      "json_sha256": "a51e46a060d7175e19f4269dcabc55c8b1fc4f72f4b6a6e39f00b32661521ec7",
      "bin_sha256": "7937212a4a4b9eb4a9c0c76012c6ab18bb5bfe55147e424857fccd529f306cc7"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "solve_region": "sudeste"
   },
@@ -327850,8 +327675,7 @@
     "gate_sha": {
      "json_sha256": "a41f77316edce186e2af68733bf467db14b67d0c2170a42881998a1c972f3ac6",
      "bin_sha256": "fa91a7e474d09eff1d1ce3ae1181b8a0bd02532250e593a725acc987fb158889"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "Amazon river towns with no road between them (the Solimoes, the Madeira, Marajo's channels): drives go the long way round or by ferry"
@@ -327930,8 +327754,7 @@
     "gate_sha": {
      "json_sha256": "dc5e4a6b33c1991bec94d2421bf269cecd4688924fd96208ca7a182e8b35ddc5",
      "bin_sha256": "85634c871a79ac5959a97b92d9cb45d37eaf13c923c1abd439c93e633c4911f4"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town's centre in a rural zone: Cruzeiro do Sul in Acre's Jurua valley, Sao Sebastiao on the Sao Paulo coast"
@@ -328018,8 +327841,7 @@
     "gate_sha": {
      "json_sha256": "4df8d7d76578e2830951ac6654f8d9420585982ea187d85f69ecd76f822552f0",
      "bin_sha256": "4d6fd41c61673aa1977fa800a38b4df705e2ec6a9bb147c9568ebda700d069bd"
-    },
-    "claim": "20261220-114846"
+    }
    },
    "gate_relax": {
     "drive_factor_median": "Amazon river towns with no road between them (the Solimoes, the Madeira, Marajo's channels): drives go the long way round or by ferry"
