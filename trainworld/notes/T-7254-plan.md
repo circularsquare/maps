@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-20 15:05 (orchestrator, to t7254):** The extrapFn ReferenceError is test setup, not a result: strokeWidth.test.ts still calls a helper that no longer exists. Replace each obsolete helper call with the current equivalent and keep every assert and expected value. If an assert itself checks the old sheared corner (the very thing the plan removes), delete that assert and say so. Then run the five named tests, typecheck, the Warsaw zoom sweep (every 0.2 from 14 to 18, one sheet, judge it yourself) and the gates, and report. If any other expected result would have to change, stop and ask.
 
+**Call made mid-build, 12-20 15:08 (orchestrator, answering t7254's question 1):** Use T-7295 (filed now for that Warsaw I5 drawn gap: Line 1 piece 449, there on master since T-7258, not yours). Pass --banner-task T-7295, finish the sweep, and mention the banner in one line of your report. Question: "The prescribed Warsaw save loaded, but play.mjs do wait.final() returned red invariant banner (1) I5 drawn gap, since opening. The shader changes no endpoint positions. Which open P1-P3 task covers the banner for play.mjs reload --banner-task so I can finish the requested sweep? I propose using that task and reporting the banner."
+
 **Read first (9c): landing B changes the look of every bundle.** No constant width is possible without either bundles
 getting wider or lone lines getting thinner. Her own words pick wider bundles ("if theres one line it gets the width of
 one line", 12-19; "partly overlapping ... 1.0-2.0x as thick as one line. thats fine and more consistent", 12-19), and so
