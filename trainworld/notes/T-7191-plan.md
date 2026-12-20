@@ -1,5 +1,10 @@
 # T-7191 plan: bus lines share busway upkeep; + on a busway opens the bus tool
 
+**Mid-build call (orch 20, 12-19 21:05, her answers to the plan's "Not asked for"):**
+- N key: no change. Her words: "no N key opens train line tool. bus has its own key."
+- Busway upkeep hover says who pays: yes ("irdrc. sure."). Add the line "The bus lines here share it by their buses per day." to the busway's upkeep hover (new player text: list it old -> new in the report).
+- Road upkeep on busway km: yes ("bus road charge: yes it shoudl not double count"). A bus line pays road upkeep only on the km it runs off busways; on busway km it pays only its busway share.
+
 Written against master 513fcc311, after T-7169 landed (b314112fa). Paths are under `trainworld/`. Nothing here was run.
 
 **Two choices her words didn't name, needed by the yes itself (say so to her):**
