@@ -148,3 +148,156 @@ fn t4864_off_group_and_off_blueprint_station_not_constructed() {
     let paid_b = cash_b - b.cash();
     assert!((paid_b - quote).abs() < 1e-3, "paid {paid_b} must match quote {quote}");
 }
+
+#[test]
+fn t7230_held_rails_rows_are_constructs_rails() {
+    use std::collections::BTreeMap;
+    use crate::track::net::{with_face_plan, PlatformAt, FACE_SIDES};
+    use crate::track::wasm::tests::offset_tests::{assert_rails_kept, snapshot_rails};
+    use crate::track::wasm::polylines::{rail_polylines_in, PT_STRIDE, RAIL_STRIDE, RAIL_TRACK};
+    use crate::track::wasm::test_util::{edge_at, scenes::{station_named, straight, TEMPLATE_ISLAND}};
+
+    let s = straight(2, 3000.0, &[(300.0, "W 2nd St")]);
+    let mut a = s.a;
+    let w2 = s.stations[0];
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let e = edge_at(&a, 1500.0);
+    assert_eq!(a.add_station_as(3, e, 1500.0, 0.0, 120, "Av E".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", a.issues());
+    let av = station_named(&a, "Av E");
+
+    // Hold Av E's faces in `face_plan` (laid sides = 0) with one Op::Station.
+    let mut sd = a.w.net.station_data(av).unwrap();
+    for p in sd.at.all_mut() {
+        let PlatformAt::On { face, .. } = p;
+        let sides = *face & FACE_SIDES;
+        assert_ne!(sides, 0);
+        *face = with_face_plan(*face & !FACE_SIDES, sides);
+    }
+    assert_eq!(a.run(Op::Station { node: av, data: Some(sd) }), 0, "{}", a.issues());
+    assert!(!a.w.net.station_built(av));
+    assert!(a.w.net.station_planned(av));
+    assert!(a.w.net.stored_spread(av).is_empty());
+
+    let parse = |buf: &[f64]| -> (bool, BTreeMap<u32, Vec<f64>>) {
+        let mut out = BTreeMap::new();
+        if buf.is_empty() {
+            return (false, out);
+        }
+        let full = buf[0] != 0.0;
+        let mut k = 1;
+        while k + 1 < buf.len() {
+            let id = buf[k] as u32;
+            let len = buf[k + 1] as usize;
+            k += 2;
+            out.insert(id, buf[k..k + len].to_vec());
+            k += len;
+        }
+        assert_eq!(k, buf.len());
+        (full, out)
+    };
+
+    let rails_before = snapshot_rails(&a.w.net, 2.0);
+    let (full_node, by_node) = parse(&a.held_rails_rows(&[], &[av]));
+    let (full_edge, by_edge) = parse(&a.held_rails_rows(&[e], &[]));
+    let (full_all, by_all) = parse(&a.held_rails_rows(&[], &[]));
+    assert!(!full_node && !full_edge && full_all);
+    assert_rails_kept("held_rails_rows must not mutate live rails", &a.w.net, &rails_before, 0.001);
+
+    let held_av = by_node.get(&av).expect("held station present when queried by node");
+    assert!(!held_av.is_empty(), "held station must emit rail rows");
+    assert_eq!(by_edge.get(&av), Some(held_av), "held station found when only its own piece is in changed edges");
+    assert_eq!(by_all.get(&av), Some(held_av), "held station found on full pass");
+
+    // Unheld station gives empty rows.
+    let (_, by_unheld) = parse(&a.held_rails_rows(&[], &[w2]));
+    assert_eq!(by_unheld.get(&w2).map(Vec::as_slice), Some(&[][..]));
+
+    // Construct lays the spread; compare held_rails_rows against rail_polylines_in after construct_all (1 mm).
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let built_rails = rail_polylines_in(&a.w.net, &[e]);
+    let extract_tracks = |buf: &[f64]| -> Vec<(u32, u8, Vec<[f64; 2]>)> {
+        let n = buf[0] as usize;
+        let p0 = 1 + n * RAIL_STRIDE;
+        let mut tracks = vec![];
+        for k in 0..n {
+            let r = 1 + k * RAIL_STRIDE;
+            if buf[r + 5] != RAIL_TRACK {
+                continue;
+            }
+            let first = buf[r + 9] as usize;
+            let count = buf[r + 10] as usize;
+            let pts = (0..count).map(|i| [buf[p0 + (first + i) * PT_STRIDE], buf[p0 + (first + i) * PT_STRIDE + 1]]).collect();
+            tracks.push((buf[r] as u32, buf[r + 2] as u8, pts));
+        }
+        tracks
+    };
+    let held_tracks = extract_tracks(held_av);
+    let built_tracks = extract_tracks(&built_rails);
+    assert_eq!(held_tracks.len(), built_tracks.len());
+    assert!(!held_tracks.is_empty());
+    // Construct must actually move the rails (held rails differ from pre-Construct rails).
+    let net_a = &a.w.net;
+    let max_shift_m = held_tracks.iter().flat_map(|&(he, hk, ref hpts)| {
+        let before = rails_before.iter().find(|(be, bk, _)| *be == he && *bk == hk).unwrap();
+        hpts.iter().map(move |hp| {
+            before.2.iter().map(|bp| (hp[0] - bp[0]).hypot(hp[1] - bp[1])).fold(f64::INFINITY, f64::min) / net_a.k_at(hp[1])
+        })
+    }).fold(0.0f64, f64::max);
+    assert!(max_shift_m > 1.0, "expected Construct to move rails by > 1 m, got {max_shift_m:.3} m");
+    assert_rails_kept("held_rails_rows must equal Construct's rails (1 mm)", &a.w.net, &held_tracks, 1.0);
+    for ((he, hk, hpts), (be, bk, bpts)) in held_tracks.iter().zip(&built_tracks) {
+        assert_eq!((he, hk, hpts.len()), (be, bk, bpts.len()));
+        for (hp, bp) in hpts.iter().zip(bpts) {
+            let mm = (hp[0] - bp[0]).hypot(hp[1] - bp[1]) / a.w.net.k_at(bp[1]) * 1000.0;
+            assert!(mm <= 1.0, "piece {he} key {hk} point differs by {mm:.3} mm");
+        }
+    }
+
+    // After Construct, av is no longer held.
+    let (_, after_node) = parse(&a.held_rails_rows(&[], &[av]));
+    assert_eq!(after_node.get(&av).map(Vec::as_slice), Some(&[][..]));
+    assert!(a.held_rails_rows(&[e], &[]).is_empty());
+    let (after_full, after_all) = parse(&a.held_rails_rows(&[], &[]));
+    assert!(after_full && after_all.is_empty());
+
+    // Non-empty `before`: one platform laid (non-empty stored spread), the second held in `face_plan`.
+    let s2 = straight(2, 3000.0, &[(300.0, "W 2nd St")]);
+    let mut b = s2.a;
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let e2 = edge_at(&b, 1500.0);
+    assert_eq!(b.add_station_as(3, e2, 1500.0, 0.0, 120, "Av E".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", b.issues());
+    let av2 = station_named(&b, "Av E");
+    let mut sd2 = b.w.net.station_data(av2).unwrap();
+    let mut held_one = false;
+    for (i, p) in sd2.at.all_mut().enumerate() {
+        if i == 1 {
+            let PlatformAt::On { face, .. } = p;
+            let sides = *face & FACE_SIDES;
+            assert_ne!(sides, 0);
+            *face = with_face_plan(*face & !FACE_SIDES, sides);
+            held_one = true;
+        }
+    }
+    assert!(held_one);
+    assert_eq!(b.run(Op::Station { node: av2, data: Some(sd2) }), 0, "{}", b.issues());
+    assert!(!b.w.net.stored_spread(av2).is_empty(), "one laid platform must leave a non-empty stored spread (before)");
+    assert!(b.w.net.station_planned(av2));
+    let before2 = snapshot_rails(&b.w.net, 2.0);
+    let (_, by_node2) = parse(&b.held_rails_rows(&[], &[av2]));
+    let held_av2 = by_node2.get(&av2).expect("held station with non-empty before");
+    let held_tracks2 = extract_tracks(held_av2);
+    assert!(!held_tracks2.is_empty());
+    let net_b = &b.w.net;
+    let shift2_m = held_tracks2.iter().flat_map(|&(he, hk, ref hpts)| {
+        let bef = before2.iter().find(|(be, bk, _)| *be == he && *bk == hk).unwrap();
+        hpts.iter().map(move |hp| {
+            bef.2.iter().map(|bp| (hp[0] - bp[0]).hypot(hp[1] - bp[1])).fold(f64::INFINITY, f64::min) / net_b.k_at(hp[1])
+        })
+    }).fold(0.0f64, f64::max);
+    assert!(shift2_m > 0.1, "expected held platform with non-empty before to move rails, got {shift2_m:.3} m");
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let built_rails2 = rail_polylines_in(&b.w.net, &[e2]);
+    let built_tracks2 = extract_tracks(&built_rails2);
+    assert_eq!(held_tracks2.len(), built_tracks2.len());
+    assert_rails_kept("held_rails_rows with non-empty before must equal Construct's rails (1 mm)", &b.w.net, &held_tracks2, 1.0);
+}

@@ -502,7 +502,7 @@ impl TrackApi {
         }
 
         self.try_with_planned_view(true, |this| {
-            let (ops, mut drawn) = planned_spreads(&this.w.net, edge_group.keys().copied(), anchor_group.keys().chain(node_group.keys()).copied());
+            let (ops, mut drawn) = planned_spreads(&this.w.net, edge_group.keys().copied(), anchor_group.keys().chain(node_group.keys()).copied(), false);
             drawn.extend(edge_group.keys().copied());
             // (the plan's spreads stored for these rows alone, so every reader of `spread_all` sees them; nothing between
             // here and the unsketch can return, so the live spreads always come back)
@@ -596,17 +596,107 @@ impl TrackApi {
         .unwrap_or_default()
     }
 
+    /// Blueprint rail polylines of held unbuilt stations (`!station_built && station_planned`), as Construct lays them.
+    /// Empty `(edges, nodes)` does a full pass (at load); otherwise checks held stations on or near `edges` and touched `nodes`.
+    /// Layout: empty when nothing to update, else `[full (1/0), per station: node_id, rails_len, ...rail_polylines_in]`.
+    /// A station with `rails_len == 0` tells the page's per-station cache to drop it.
+    pub fn held_rails_rows(&mut self, edges: &[u32], nodes: &[u32]) -> Vec<f64> {
+        let is_held = |net: &Network, sn: u32| net.node_ok(sn) && !net.station_built(sn) && net.station_planned(sn);
+        let full = edges.is_empty() && nodes.is_empty();
+        let mut held: BTreeSet<u32> = BTreeSet::new();
+        let mut drop: BTreeSet<u32> = BTreeSet::new();
+        {
+            let net = &self.w.net;
+            if full {
+                for n in 0..net.node_count() as u32 {
+                    if net.node_ok(n) && !net.station_built(n) && net.station_planned(n) {
+                        held.insert(net.spread_node(n));
+                    }
+                }
+            } else {
+                let mut add_if_held = |m: u32| {
+                    let sn = net.spread_node(m);
+                    if is_held(net, sn) {
+                        held.insert(sn);
+                    }
+                };
+                for m in net.anchors_touching(edges) {
+                    add_if_held(m);
+                }
+                for &e in edges {
+                    if !net.edge_ok(e) {
+                        continue;
+                    }
+                    let ends = [net.edge_a[e as usize], net.edge_b[e as usize]];
+                    for m in net.platforms_on(e, 0.0).into_iter().map(|p| p.node).chain(ends) {
+                        add_if_held(m);
+                    }
+                }
+                for m in net.stations_near(edges) {
+                    add_if_held(m);
+                }
+                for m in net.spread_all().owners_on(edges) {
+                    add_if_held(m);
+                }
+                for &n in nodes {
+                    if net.node_ok(n) {
+                        let sn = net.spread_node(n);
+                        if sn != n {
+                            drop.insert(n);
+                        }
+                        if is_held(net, sn) {
+                            held.insert(sn);
+                        } else {
+                            drop.insert(sn);
+                        }
+                    } else {
+                        drop.insert(n);
+                    }
+                }
+                drop.retain(|n| !held.contains(n));
+            }
+        }
+        if !full && held.is_empty() && drop.is_empty() {
+            return vec![];
+        }
+        let mut out = vec![full as u8 as f64];
+        for sn in held {
+            let (ops, drawn) = planned_spreads(&self.w.net, std::iter::empty(), std::iter::once(sn), true);
+            if drawn.is_empty() {
+                if !full {
+                    out.extend([sn as f64, 0.0]);
+                }
+                continue;
+            }
+            let inv = if ops.is_empty() { None } else { self.w.sketch(Op::Batch(ops), false).ok() };
+            let rails = super::polylines::rail_polylines_in(&self.w.net, &drawn);
+            if let Some(inv) = inv {
+                self.w.unsketch(inv);
+            }
+            if !rails.is_empty() || !full {
+                out.extend([sn as f64, rails.len() as f64]);
+                out.extend(rails);
+            }
+        }
+        for n in drop {
+            out.extend([n as f64, 0.0]);
+        }
+        out
+    }
 }
 
 /// The `Op::Spread`s that store, on `net` as the plan lays it, the spreads Construct would store for the anchor stations
 /// a plan touches (`stations` it moves or anchors on its pieces, and those pushing one of its `pieces`); a cluster with
 /// no room keeps its stored spread, as Construct's lenient pass does. Also the pieces of those stations' pushes, stored
 /// and new, so a parting the plan takes away is drawn too.
-fn planned_spreads(net: &Network, pieces: impl Iterator<Item = u32>, stations: impl Iterator<Item = u32>) -> (Vec<Op>, Vec<u32>) {
-    let stored = net.spread_all();
+fn planned_spreads(net: &Network, pieces: impl Iterator<Item = u32>, stations: impl Iterator<Item = u32>, planned: bool) -> (Vec<Op>, Vec<u32>) {
     let mut roots: BTreeSet<u32> = stations.collect();
-    for e in pieces {
-        roots.extend(stored.on(e).iter().map(|&i| stored.pushes[i].0));
+    let mut pieces = pieces.peekable();
+    if pieces.peek().is_some() {
+        let stored = net.spread_all();
+        for e in pieces {
+            roots.extend(stored.on(e).iter().map(|&i| stored.pushes[i].0));
+        }
     }
     let (mut done, mut ops, mut drawn) = (BTreeSet::new(), vec![], vec![]);
     for n in roots.into_iter().map(|n| net.spread_node(n)) {
@@ -621,7 +711,11 @@ fn planned_spreads(net: &Network, pieces: impl Iterator<Item = u32>, stations: i
             }
             continue;
         }
-        let (cluster, res, _) = net.compute_station_spread_full(n, false);
+        let (cluster, res, _) = if planned {
+            net.planned_spread(n)
+        } else {
+            net.compute_station_spread_full(n, false)
+        };
         done.extend(cluster.iter().copied());
         if let Ok(pushes) = res {
             drawn.extend(pushes.iter().chain(cluster.iter().flat_map(|&m| net.stored_spread(m))).map(|p| p.piece));

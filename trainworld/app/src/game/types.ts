@@ -527,6 +527,8 @@ export interface WorldView {
   canRedo: boolean;
   /** T-4864: pending geometry moves for built track and stations; absent when empty */
   movePlan?: MovePlanView;
+  /** T-7230: held unbuilt stations' planned rails, keyed by station spread node then piece id (pack metres); absent when empty */
+  heldRails?: ReadonlyMap<NodeId, ReadonlyMap<EdgeId, PlaneRails>>;
 }
 
 // ---------- selection ----------

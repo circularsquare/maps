@@ -723,6 +723,12 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   cs.timing.sPhases = performance.now() - phasesAt; cs.timing.nPhaseLines = rowsOnly ? 0 : stateRows.phaseReads;
   if (postCfg.patchMode === "check" && !rowsOnly && !sameBytes(phases, a.phases())) console.error("T-1540 check: the phase tables read per line differ from a whole read");
   const movePlanRows = a.has_move_plan() ? a.move_plan_rows() : undefined;
+  const since = posted.read !== undefined ? stateRows.log.since(posted.read) : null;
+  const heldRailsRows = !since
+    ? a.held_rails_rows(new Uint32Array(0), new Uint32Array(0))
+    : since.ids[0].size || since.ids[1].size
+      ? a.held_rails_rows(new Uint32Array(since.ids[0]), new Uint32Array(since.ids[1]))
+      : undefined;
   const state: ClockState = {
     version: ++version,
     loads, markers: [], flatLoads: [],
@@ -762,6 +768,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     },
     moneyBody: moneyState(),
     ...(movePlanRows?.length ? { movePlanRows } : {}),
+    ...(heldRailsRows?.length ? { heldRailsRows } : {}),
     anchor: anchorSpec(),
     rowsRead: stateRows.lastRead,
     upTo,
