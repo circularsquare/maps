@@ -44,9 +44,10 @@ export interface Income {
 
 /** T-3907: a bus route's upkeep a day, real US$ (times the economy in the game): a BRT one's lanes at their own
  * rate, T-3378: its part of them (a lane two lines share, half each). */
-export const busUpkeepDay = (t: { upkeepBusKm?: number; upkeepBrtKm?: number }, b: { roadM: number; brt?: boolean; laneM?: number }) => {
-  const town = b.brt ? Math.min(b.roadM, b.laneM ?? 0) : 0;
-  return ((b.roadM - town) * (t.upkeepBusKm ?? 0) + town * (t.upkeepBrtKm ?? 0)) / 1000;
+export const busUpkeepDay = (t: { upkeepBusKm?: number; upkeepBrtKm?: number }, b: { roadM: number; brt?: boolean; laneM?: number; buswayM?: number; plannedBuswayM?: number }, planned = false) => {
+  const road = Math.max(0, b.roadM - (b.buswayM ?? 0) - (planned ? b.plannedBuswayM ?? 0 : 0));
+  const town = b.brt ? Math.min(road, b.laneM ?? 0) : 0;
+  return ((road - town) * (t.upkeepBusKm ?? 0) + town * (t.upkeepBrtKm ?? 0)) / 1000;
 };
 
 /** What the money, points and region figures read of `moneyState`: the same object while these are

@@ -259,7 +259,10 @@ impl Network {
         h.finish()
     }
     pub fn busways(&self) -> std::sync::Arc<super::bus::busway::Busways> {
-        let key = self.busway_key();
+        self.busways_for_key(self.busway_key())
+    }
+
+    pub(crate) fn busways_for_key(&self, key: u64) -> std::sync::Arc<super::bus::busway::Busways> {
         if let Some((k, b)) = self.busways.borrow().as_ref() {
             if *k == key {
                 return b.clone();

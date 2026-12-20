@@ -1285,6 +1285,93 @@ fn t6427_a_bus_line_needs_the_busway_it_was_drawn_along() {
     assert!(a.w.svc.lines[held as usize].running && off.iter().all(|&e| a.w.net.edge_built[e as usize]));
 }
 
+#[test]
+fn a_bus_line_pays_its_share_of_the_busway() {
+    use bus::{K_BUSWAY, K_CORNER, K_ROAD};
+    let mut a = api();
+    let hours = [4.0, 6.0, 4.0, 6.0, 4.0];
+    let share = |rows: &[f64], id: f64| rows.chunks_exact(2).find(|r| r[0] == id).map_or(0.0, |r| r[1]);
+    let check = |a: &mut TrackApi| {
+        let rows = a.line_upkeep_periods(&hours);
+        let diff = a.kept_check(&hours);
+        assert!(diff.is_empty(), "{diff}");
+        rows
+    };
+    let close = |x: f64, y: f64| assert!((x - y).abs() < 1e-9, "{x} vs {y}");
+    a.set_route_kind(TrackKind::Busway as u8);
+    let ends = [0.0, 0.0, -100.0, 50.0, 0.0, 0.0, 0.0, 3100.0, 50.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let e = a.w.net.blueprint_edges()[0];
+    assert_eq!(a.construct_all(), 0);
+    let cost = edge_upkeep(&a.w.net, e as usize).unwrap();
+    let empty = share(&check(&mut a), -1.0);
+    close(empty, cost);
+    let route = |y, mark| [0.0, y, K_CORNER as f64, 3000.0, y, (K_CORNER | K_ROAD | mark) as f64];
+    let pts = route(50.0, K_BUSWAY);
+    let add = |a: &mut TrackApi, gap| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_bus_line(l, &pts, gap, gap, gap, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+        l
+    };
+    let first = add(&mut a, 300);
+    let road = a.bus_road_m(first) * UPKEEP_BUS_KM / 1000.0 * ECONOMY / 1e6;
+    close(a.bus_busways(first)[0], a.bus_road_m(first));
+    let rows = check(&mut a);
+    close(share(&rows, first as f64), cost);
+    close(empty - share(&rows, -1.0), cost);
+    close(share(&a.line_upkeep(&hours), first as f64), cost);
+
+    let second = add(&mut a, 900);
+    let split = |a: &mut TrackApi| {
+        let rows = check(a);
+        let weight = |l: u32| a.w.net.period_slot().iter().zip(hours).map(|(&k, h)| a.w.net.line_tph[l as usize][k] as f64 * h).sum::<f64>();
+        let (x, y) = (weight(first), weight(second));
+        assert!(x > y && y > 0.0);
+        close(share(&rows, first as f64), cost * x / (x + y));
+        close(share(&rows, second as f64), cost * y / (x + y));
+    };
+    split(&mut a);
+    assert_eq!(a.set_bus_route(first, &route(500.0, 0)), 0);
+    let rows = check(&mut a);
+    close(share(&rows, first as f64), road);
+    close(share(&rows, second as f64), cost);
+    assert_eq!(a.set_bus_route(first, &pts), 0);
+    split(&mut a);
+
+    a.set_route_kind(TrackKind::Busway as u8);
+    let branch = [2.0, e as f64, 1500.0, 50.0, 0.0, 0.0, 0.0, 3500.0, 1050.0, 0.0];
+    assert_eq!(a.add_route(&branch, &[], 2, false), 0, "{}", a.issues());
+    // A blueprint junction leaves its built host intact until Construct.
+    assert_eq!(a.bus_busways(first)[2..], [e as f64]);
+    split(&mut a);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.bus_busways(first)[2..].len(), 2);
+    split(&mut a);
+    assert_eq!(a.remove_line(second), 0);
+    close(share(&check(&mut a), first as f64), cost);
+
+    let mixed = [0.0, 50.0, K_CORNER as f64, 3000.0, 50.0, (K_ROAD | K_BUSWAY) as f64, 4000.0, 50.0, (K_CORNER | K_ROAD) as f64];
+    assert_eq!(a.set_bus_route(first, &mixed), 0);
+    close(share(&check(&mut a), first as f64), cost + road / 3.0);
+
+    let remote = [0.0, 0.0, -100.0, 5000.0, 0.0, 0.0, 0.0, 3100.0, 5000.0, 0.0];
+    assert_eq!(a.add_route(&remote, &[], 2, false), 0, "{}", a.issues());
+    let planned = a.w.net.blueprint_edges();
+    assert_eq!(a.set_bus_route(first, &route(5000.0, K_BUSWAY)), 0);
+    let usage = a.bus_busways(first);
+    close(usage[0], 0.0);
+    close(usage[1], a.bus_road_m(first));
+    let rest = share(&check(&mut a), -1.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let built = check(&mut a);
+    close(rest - share(&built, -1.0), road);
+    close(share(&built, first as f64), edge_upkeep(&a.w.net, planned[0] as usize).unwrap());
+    assert_eq!(a.delete_pick(&planned, &[], &[]), 0, "{}", a.issues());
+    assert!(a.bus_busways(first).is_empty());
+    close(share(&check(&mut a), first as f64), road);
+}
+
 /// T-4069: Ctrl+click puts a by-hand stop where the pointer is, beside a station too; a plain click there is the station's.
 #[test]
 fn an_exact_stop_beside_a_station_stays_a_plain_stop_through_a_redraw_and_a_save() {

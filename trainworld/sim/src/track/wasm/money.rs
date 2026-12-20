@@ -248,6 +248,9 @@ impl TrackApi {
             ("guard platforms", k.platforms(), whole.platforms()),
             ("profile meta", k.meta().iter().map(|&x| x as f64).collect(), whole.meta().iter().map(|&x| x as f64).collect()),
         ];
+        if self.kept.bus_at != whole.bus_at {
+            out.push("busway lines differ".into());
+        }
         let flags = self.kept.flags_differ(&whole);
         if !flags.is_empty() {
             out.push(flags);
@@ -294,7 +297,7 @@ impl TrackApi {
 impl TrackApi {
     /// Each running line's share of the upkeep a game day, US$M, as `[line, share]` pairs, then
     /// `[-1, rest]` for the track and stations no running line uses (T-867). Each edge's upkeep is
-    /// split between the lines on it by their trains a day, each station's between the lines
+    /// split between the lines on it by their vehicles a day, each station's between the lines
     /// stopping there. `hours`: hours a day at each demand level.
     pub fn line_upkeep(&self, hours: &[f64]) -> Vec<f64> {
         let n = &self.w.net;
@@ -350,6 +353,21 @@ pub(super) fn running_cost_with(world: &TrackWorld, run_factor: &[f64], row: usi
     }
 }
 
+/// The rail index excludes buses because they never occupy rail capacity.
+pub(super) fn edge_shares(n: &Network, e: usize, bus_at: &std::collections::HashMap<u32, Vec<u32>>, weight: impl Fn(u32) -> f64, mut put: impl FnMut(u32, f64)) {
+    let Some(u) = edge_upkeep(n, e) else { return };
+    let e = e as u32;
+    let on = n.lines_on_edge(e).iter().chain(bus_at.get(&e).into_iter().flatten()).copied();
+    let total: f64 = on.clone().map(&weight).sum();
+    if total > 0.0 {
+        for l in on {
+            put(l, u * weight(l) / total);
+        }
+    } else {
+        put(super::kept::REST, u);
+    }
+}
+
 /// `TrackApi::upkeep_shares` of `world` (each line's weight in `w`).
 fn upkeep_shares_of(world: &TrackWorld, w: Vec<f64>) -> Vec<f64> {
     {
@@ -357,15 +375,22 @@ fn upkeep_shares_of(world: &TrackWorld, w: Vec<f64>) -> Vec<f64> {
         let weight = |l: u32| w.get(l as usize).copied().unwrap_or(0.0);
         let mut share = vec![0.0; w.len()];
         let mut rest = 0.0;
-        for e in 0..n.edge_alive.len() {
-            let Some(u) = edge_upkeep(n, e) else { continue };
-            let on = n.lines_on_edge(e as u32);
-            let total: f64 = on.iter().map(|&l| weight(l)).sum();
-            if total > 0.0 {
-                for &l in on { share[l as usize] += u * weight(l) / total; }
-            } else {
-                rest += u;
+        let lanes = n.brt_upkeep_m();
+        let mut bus_at = std::collections::HashMap::<u32, Vec<u32>>::new();
+        let grid = std::cell::OnceCell::new();
+        for l in n.bus_lines() {
+            let usage = n.bus_busways(l, || grid.get_or_init(|| n.busways()).clone());
+            if let Some(u) = bus_upkeep_with(n, l, n.bus_road_m(l), usage.built_m, &lanes) {
+                if weight(l) > 0.0 { share[l as usize] += u } else { rest += u }
             }
+            for e in usage.edges {
+                bus_at.entry(e).or_default().push(l);
+            }
+        }
+        for e in 0..n.edge_alive.len() {
+            edge_shares(n, e, &bus_at, weight, |l, part| {
+                if l == super::kept::REST { rest += part } else { share[l as usize] += part }
+            });
         }
         let mut stopping: std::collections::HashMap<u32, (f64, Vec<u32>)> = Default::default();
         for l in 0..w.len() as u32 {
@@ -394,12 +419,6 @@ fn upkeep_shares_of(world: &TrackWorld, w: Vec<f64>) -> Vec<f64> {
                 Some((total, lines)) => for &l in lines { share[l as usize] += u * weight(l) / total },
                 None => rest += u,
             }
-        }
-        // a bus route's upkeep is its own line's (T-1464)
-        let lanes = n.brt_upkeep_m();
-        for l in n.bus_lines() {
-            let Some(u) = bus_upkeep(n, l, &lanes) else { continue };
-            if weight(l) > 0.0 { share[l as usize] += u } else { rest += u }
         }
         let mut out: Vec<f64> = share.iter().enumerate().filter(|(_, &s)| s > 0.0).flat_map(|(l, &s)| [l as f64, s]).collect();
         out.extend([-1.0, rest]);
@@ -673,14 +692,11 @@ pub(super) fn port_upkeep() -> f64 {
 }
 /// A constructed bus route's upkeep a game day, US$M, a BRT one's lanes included (T-3907); None for a
 /// planned one (T-1464). `lanes`: each line's part of the lanes' upkeep, road metres (`Network::brt_upkeep_m`).
-pub(super) fn bus_upkeep(n: &Network, l: u32, lanes: &[f64]) -> Option<f64> {
-    bus_upkeep_with(n, l, n.bus_road_m(l), lanes)
-}
-/// `bus_upkeep` with the route's road metres `road` (`Network::bus_road_m`) known (T-4299).
-pub(super) fn bus_upkeep_with(n: &Network, l: u32, road: f64, lanes: &[f64]) -> Option<f64> {
+pub(super) fn bus_upkeep_with(n: &Network, l: u32, road: f64, busway_m: f64, lanes: &[f64]) -> Option<f64> {
     n.line_bus.get(l as usize)?.as_ref().filter(|r| r.built && n.line_ok(l)).map(|_| {
         // T-3907: a BRT route's road in town at street tram track's rate; T-3378: a lane two lines share, half each
-        let town = lanes.get(l as usize).copied().unwrap_or(0.0);
+        let road = (road - busway_m).max(0.0);
+        let town = lanes.get(l as usize).copied().unwrap_or(0.0).min(road);
         ((road - town) * UPKEEP_BUS_KM + town * UPKEEP_BRT_KM) / 1000.0 * ECONOMY / 1e6
     })
 }

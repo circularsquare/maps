@@ -704,9 +704,11 @@ export class BusLayer {
 
   private local(a: Anchor): Built {
     if (this.built && this.built.a === a) return this.built;
+    // A single straight segment can span several stops with different profit colours.
+    const cuts = (l: BusSource) => this.profit && l.built ? Math.max(0, l.marks.length / 2 - 2) : 0;
     let nSeg = this.linkSrc.length, nStop = 0;
     for (const l of this.lines) {
-      nSeg += l.route.length / 2 - 1 + l.spurs.length / 4 + l.transfers.length / 4;
+      nSeg += l.route.length / 2 - 1 + cuts(l) + l.spurs.length / 4 + l.transfers.length / 4;
       nStop += l.street.length / 2 + l.stops.length / 3;
       for (let k = 0; k + 1 < l.lanes.length; k += 2 + 2 * l.lanes[k + 1]) nSeg += Math.max(0, l.lanes[k + 1] - 1);
     }
@@ -717,24 +719,53 @@ export class BusLayer {
     const wRings: number[] = [], wEnds: number[] = [], wSRings: number[] = [], wSEnds: number[] = [];
     const k = new Map<number, number>();
     const cum = new Float64Array(nSeg), range = new Map<number, [number, number]>();
+    const stopAlong = new Map<number, number[]>();
     let at = 0;
     for (const l of this.lines) {
       const muted = l.id === this.muted;
       const col = pack(l.colour), flags = muted ? FLAG_MUTE | (l.ferry ? FLAG_FERRY : 0) : (l.built ? 0 : FLAG_BLUEPRINT) | (l.ferry ? FLAG_FERRY : 0), code = l.built ? 0 : 2;
       let px = NaN, py = NaN, sumY = 0, run = 0;
       const first = at;
+      // Leave space before the uncut route so the split segments never overwrite unread points.
+      at += cuts(l);
+      const start = at;
+      const segment = (x0: number, y0: number, x1: number, y1: number, from: number) => {
+        seg.set([x0, y0, x1, y1], at * 4);
+        info.set([l.id, flags, col, from], at * 4);
+        cum[at++] = from;
+      };
       for (let i = 0; i + 1 < l.route.length; i += 2) {
         const [x, y] = toLocal(l.route[i], l.route[i + 1], a);
         sumY += y;
         if (i > 0) {
-          seg.set([px, py, x, y], at * 4);
-          info.set([l.id, flags, col, run], at * 4);
-          cum[at] = run;
+          segment(px, py, x, y, run);
           run += Math.hypot(x - px, y - py);
-          at++;
         }
         px = x;
         py = y;
+      }
+      if (start > first && at > start) {
+        const end = at;
+        const stops = projectStops({ seg, cum, a }, l, start, end);
+        stopAlong.set(l.id, stops);
+        at = first;
+        let j = 1;
+        for (let i = start; i < end; i++) {
+          const x = seg[i * 4], y = seg[i * 4 + 1], u = seg[i * 4 + 2], v = seg[i * 4 + 3];
+          const s = cum[i], t = i + 1 < end ? cum[i + 1] : run;
+          let from = s, ax = x, ay = y;
+          while (j < stops.length - 1 && stops[j] < t) {
+            const cut = stops[j++];
+            if (cut <= from) continue;
+            const f = (cut - s) / (t - s);
+            const bx = x + f * (u - x), by = y + f * (v - y);
+            segment(ax, ay, bx, by, from);
+            ax = bx;
+            ay = by;
+            from = cut;
+          }
+          segment(ax, ay, u, v, from);
+        }
       }
       range.set(l.id, [first, at - first]);
       for (let i = 0; !muted && i + 3 < l.spurs.length; i += 4) {
@@ -831,7 +862,7 @@ export class BusLayer {
       stopId: Int32Array.from([...idRings, ...idEnds, ...idSRings, ...idSEnds]),
       stopWay: Float32Array.from([...wRings, ...wEnds, ...wSRings, ...wSEnds]),
       stopEnd: Uint8Array.from([...ringLine.map(() => 0), ...endLine.map(() => 1), ...sRingLine.map(() => 0), ...sEndLine.map(() => 1)]),
-      k, cum, range, stopAlong: new Map(), arrows: new Float32Array(arrows), linkStops, laneFirst,
+      k, cum, range, stopAlong, arrows: new Float32Array(arrows), linkStops, laneFirst,
     };
     return this.built;
   }
@@ -1114,11 +1145,15 @@ export class BusLayer {
   }
 
   /** The bus line under the pointer (CSS px), or -1. */
-  lineAt(ov: Overlay, px: number, py: number): number {
+  lineAt(ov: Overlay, px: number, py: number, buswayLines?: readonly string[]): number {
     if (!this.lines.length) return -1;
     const b = this.local(anchor());
     if (!b.pickCount) return -1;
-    const [i] = topSeg(ov, b.seg, b.pickCount, px, py, PICK_SLOP_PX * PICK_SLOP_PX + 1);
+    const accept = buswayLines && ((j: number) => {
+      const id = b.info[j * 4];
+      return !!this.profit?.has(id) && buswayLines.includes(String(id));
+    });
+    const [i] = topSeg(ov, b.seg, b.pickCount, px, py, PICK_SLOP_PX * PICK_SLOP_PX + 1, undefined, 0, accept);
     return i < 0 ? -1 : b.info[i * 4];
   }
 
@@ -1152,15 +1187,7 @@ export class BusLayer {
     if (!l || !r || !r[1]) return null;
     let stops = b.stopAlong.get(line);
     if (!stops) {
-      stops = [];
-      // each stop searched for from the one before, so a route passing a stop twice counts it where it stops
-      let from = r[0];
-      for (let i = 0; i + 1 < l.marks.length; i += 2) {
-        const [x, y] = toLocal(l.marks[i], l.marks[i + 1], b.a);
-        const [s, seg] = nearestAlong(b, from, r[0] + r[1], x, y);
-        stops.push(s);
-        from = seg;
-      }
+      stops = projectStops(b, l, r[0], r[0] + r[1]);
       b.stopAlong.set(line, stops);
     }
     return stops;
@@ -1207,6 +1234,7 @@ export class BusLayer {
    * (`stretchMoney`'s `buses`; `NO_PROFIT` where none); null outside the view. */
   setProfit(ratios: Map<number, { ratio: Float32Array }> | null) {
     if (ratios === this.profit) return;
+    if (!!ratios !== !!this.profit) this.built = null;
     this.profit = ratios;
     this.version++;
   }
@@ -1277,9 +1305,21 @@ export class BusLayer {
 }
 const SCRATCH = new Float64Array(2);
 
+function projectStops(b: Pick<Built, "seg" | "cum" | "a">, l: BusSource, from: number, end: number): number[] {
+  const stops: number[] = [];
+  // Search from the last stop so a route passing a stop twice counts it where it stops.
+  for (let i = 0; i + 1 < l.marks.length; i += 2) {
+    const [x, y] = toLocal(l.marks[i], l.marks[i + 1], b.a);
+    const [s, seg] = nearestAlong(b, from, end, x, y);
+    stops.push(s);
+    from = seg;
+  }
+  return stops;
+}
+
 /** The place along segments `from` to `to` (exclusive) nearest a local point, in `cum`'s units, and
  * that segment. */
-function nearestAlong(b: Built, from: number, to: number, x: number, y: number): [number, number] {
+function nearestAlong(b: Pick<Built, "seg" | "cum">, from: number, to: number, x: number, y: number): [number, number] {
   let best = Infinity, s = 0, at = from;
   for (let i = from; i < to; i++) {
     const x0 = b.seg[i * 4], y0 = b.seg[i * 4 + 1], dx = b.seg[i * 4 + 2] - x0, dy = b.seg[i * 4 + 3] - y0, len2 = dx * dx + dy * dy;

@@ -1164,7 +1164,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   then Slowest curve (on high-speed track counted up to 320), Cost to construct and
   Upkeep with its hover. Then the lines here (one track picked or traced has them too: the lines that run on it [T-5690]; a busway lists the bus lines routed along it [T-7169]),
   each opening its line, and with none a **+** for a new line from the
-  stations on it [T-1669]. It stays for what the bar cannot hold: the lines through the piece, its slowest curve, its
+  stations on it [T-1669]. On a busway **+** opens the bus tool. It stays for what the bar cannot hold: the lines through the piece, its slowest curve, its
   cost and upkeep. It has no corner list and no curve radius: corners are dragged on the map.
 - **One piece in the selection bar** [T-3746, T-2283; `PickOnePiece`, `PickOneWay`, `PickLimit` in
   `ui/Blueprint.tsx`]: the bar's controls work on a pick of one piece as on many: the levels, track type and count,

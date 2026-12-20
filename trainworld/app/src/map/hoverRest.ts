@@ -21,7 +21,7 @@ import { markAt } from "./gradeMarks";
 import { TAG_OFFSET_PX } from "./labelLayout";
 import { live } from "./live";
 import type { Overlay } from "./overlay";
-import { linesAt, pick, SLOP_PX } from "./pick";
+import { hoverPick, linesAt, SLOP_PX } from "./pick";
 import { lineBullet } from "./trackTagRows";
 import { sortByLine } from "../game/placeLineOrder";
 
@@ -83,7 +83,7 @@ export function startRestList(map: MlMap, ov: Overlay, bubbleSelect: (x: number,
     // with the select tool the bubbles are above the network, so the tag shows a bubble when there
     // is one, unless the selected station is drawn over it
     const bubbleOnTop = hoverAt(map, px, py);
-    const hit = bubbleOnTop ? null : pick(ov, px, py, display.peek().trains);
+    const hit = bubbleOnTop ? null : hoverPick(ov, px, py, display.peek().trains);
     const marked = hit?.kind === "line" && n.marks && markAt(ov, n.marks, px, py, map.getZoom()) >= 0;
     const out: Entry[] = [];
     const under = bubbleOnTop ? null : hoverAt(map, px, py, true);

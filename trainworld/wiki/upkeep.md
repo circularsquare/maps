@@ -21,7 +21,7 @@ What you buy on a station ([[station-upgrades]], passages and [[station-building
 
 A tunnel costs more to keep up as well as more to [[levels-and-tunnels|build]]. Upkeep is the same in every country. The cost of running trains changes with the country.
 
-Your lines share the bill by how many trains they run on each stretch, so a line's profit already has its share taken out. [[terrain|Terrain]] and [[water]] don't change upkeep.
+Your lines share the bill by how many trains they run on each stretch. On a [[brt|busway]], bus lines share it by how many buses they run each day. A line's profit already has its share taken out. [[terrain|Terrain]] and [[water]] don't change upkeep.
 
 Exact rule: `docs/track-and-service.md` "Blueprint, trains and running costs", the Upkeep item, which also has how it splits by line and region.
 In the code: **main** `sim/src/track/cost.rs` `track_upkeep_km`, `tracks_share`, also `station_upkeep` `sim/src/track/wasm/money.rs` `edge_upkeep_km`, `upkeep`, `line_upkeep` `sim/src/track/params.rs` `UPKEEP_GROUND_KM`, `ECONOMY`

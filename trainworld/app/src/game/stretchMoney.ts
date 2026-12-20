@@ -16,10 +16,9 @@
 // track too), junctions and track ends; it takes each amount placed on it by its share of the amount's
 // span, and is coloured by its fares over its costs (running trains and upkeep).
 //
-// T-2452: a running bus or ferry line has no track; its money goes onto its own stretches between
-// stops by the same rule (fares by paid passenger-km, its bus-km or boat-km cost by length, a bus route's
-// upkeep by length, a ferry's share of each port's upkeep half to each side; a bus takes no share of the
-// stations it stops at, as `line_upkeep`), so they sum to its fares and its upkeep share too.
+// Bus and ferry money belongs on the route between stops. Busway shares follow the route's
+// upkeep by length, so the busway itself carries no second charge. Ferries split port upkeep
+// between the adjacent stretches. Buses pay no share of station upkeep.
 
 import { run0Stop, runsFit, stretchIndex } from "./lineRuns";
 import { computed } from "@preact/signals";
@@ -114,7 +113,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
   /** T-3403: per rail line whose way back takes other track (a flyover's other leg), each stretch of run 1 */
   const placedBack = new Map<string, Span[][]>();
   /** per bus or ferry line placed, its stretches' figures */
-  const busFigs = new Map<string, StretchFigures[]>();
+  const busFigs = new Map<string, { figs: StretchFigures[]; running: number; upkeep: number }>();
   /** a line's riders for the stops it has now: the shown ones, or while demand solves an edit the old ones carried
    * onto the new stops (as the line's own displays do), so an edited line keeps its colour; undefined with none */
   const shapeLines = new Map(shape.save.lines.map(l => [l.id, l]));
@@ -136,13 +135,9 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       if (s0?.length !== n) continue;
       const wt = weight.get(l.id) ?? 0;
       figs = Array.from({ length: n - 1 }, (_, j) => ({ fares: 0, running: 0, upkeep: 0, km: Math.abs(s0[j + 1] - s0[j]) / 1000, bare: !(wt > 0), noFigures: !dm }));
-      busFigs.set(l.id, figs);
-      const runDay = (st.bus.ferry ? boatRunKm(m, boatOf(st.bus)) : busRunKm(m, busSizeOf(st.bus))) * E * wt * st.lapKm * lineRunFactor(l.num);
-      // the route's upkeep is its own line's (`line_upkeep`), there while vehicles run
-      const route = st.bus.built && !st.bus.ferry && wt > 0 ? busUpkeepDay(t, st.bus) * E : 0;
-      let km = 0;
-      for (const f of figs) km += f.km;
-      if (km > 0) for (const f of figs) { f.running += runDay * f.km / km; f.upkeep += route * f.km / km; }
+      const running = (st.bus.ferry ? boatRunKm(m, boatOf(st.bus)) : busRunKm(m, busSizeOf(st.bus))) * E * wt * st.lapKm * lineRunFactor(l.num);
+      const upkeep = st.bus.built && !st.bus.ferry && wt > 0 ? busUpkeepDay(t, st.bus) * E : 0;
+      busFigs.set(l.id, { figs, running, upkeep });
     } else {
       const rr = st.runRows;
       pieces = rr ? runSpans(l, rr.own, edgeById, spans) : null;
@@ -217,22 +212,33 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
     const own = new Set(st.path.map((p) => p >> 1));
     for (const e of new Set(st.back.map((p) => p >> 1))) if (!own.has(e)) backLines.set(e, [...(backLines.get(e) ?? []), l.id]);
   }
-  // a bus pays no share of a busway's upkeep, as `upkeep_shares_of` has it
-  const isBus = (id: string) => { const b = w.lineStats[id]?.bus; return !!b && !b.ferry; };
-  const linesOf = (e: WorldView["edges"][number]) => (backLines.has(e.id) ? [...e.lines, ...backLines.get(e.id)!.filter((id) => !e.lines.includes(id))] : e.lines).filter((id) => !isBus(id));
-  // upkeep: each built edge between the running lines on it by trains a day
+  const paidBusways = new Set<number>();
   const bareUpkeep = new Map<number, number>();
   for (const e of w.edges) {
     const u = edgeUpkeep(e, t);
     if (!(u > 0)) continue;
     let total = 0;
-    for (const id of linesOf(e)) total += weight.get(id) ?? 0;
+    const lines = backLines.has(e.id) ? [...e.lines, ...backLines.get(e.id)!.filter((id) => !e.lines.includes(id))] : e.lines;
+    for (const id of lines) total += weight.get(id) ?? 0;
     if (total > 0) {
-      for (const id of linesOf(e)) {
+      for (const id of lines) {
         const wt = weight.get(id) ?? 0;
-        if (wt > 0) whole(e.id, id).m.upkeep += u * wt / total;
+        if (!(wt > 0)) continue;
+        const part = u * wt / total;
+        if (e.kind === 4) {
+          paidBusways.add(e.id);
+          const bus = busFigs.get(id);
+          if (bus) bus.upkeep += part;
+        } else whole(e.id, id).m.upkeep += part;
       }
     } else bareUpkeep.set(e.id, u);
+  }
+  for (const { figs, running, upkeep } of busFigs.values()) {
+    const km = figs.reduce((sum, f) => sum + f.km, 0);
+    if (km > 0) for (const f of figs) {
+      f.running = running * f.km / km;
+      f.upkeep = upkeep * f.km / km;
+    }
   }
   // each built station between the running lines stopping there, a line's part beside it
   const stopping = new Map<string, { l: LineInput; k: number }[]>();
@@ -255,7 +261,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
     let total = 0;
     for (const { l } of on) total += weight.get(l.id)!;
     for (const { l, k } of on) {
-      const pieces = placed.get(l.id), figs = busFigs.get(l.id), count = pieces?.length ?? figs?.length ?? 0;
+      const pieces = placed.get(l.id), figs = busFigs.get(l.id)?.figs, count = pieces?.length ?? figs?.length ?? 0;
       if (!count) continue;
       const mine = u * weight.get(l.id)! / total;
       const sides = [k - 1, k].filter((x) => x >= 0 && x < count);
@@ -294,6 +300,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
         if ((weight.get(s.line) ?? 0) > 0) fig.bare = false;
         if (dark.has(s.line)) fig.noFigures = true;
       }
+      if (paidBusways.has(p.edge)) fig.bare = false;
       if (L > 0) fig.upkeep += (bareUpkeep.get(p.edge) ?? 0) * len / L;
       fig.km += len / 1000;
       let q = parted.get(p.edge);
@@ -324,7 +331,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
     return q.figs[k];
   };
   const buses: StretchMoney["buses"] = new Map();
-  for (const [id, figs] of busFigs) {
+  for (const [id, { figs }] of busFigs) {
     const r = new Float32Array(figs.length).fill(NO_PROFIT);
     figs.forEach((f, j) => (r[j] = ratioOf(f)));
     buses.set(Number(id), { stretches: figs, ratio: r });

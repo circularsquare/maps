@@ -284,10 +284,13 @@ impl TrackApi {
         out.extend(r.points.iter().zip(&r.kinds).flat_map(|(p, &k)| [p[0], p[1], k as f64]));
         out
     }
-    /// Busway piece ids whose marked stretches `line` runs along (`Network::bus_busways`), sorted;
-    /// empty for a rail line, a ferry, or a route with no marks.
-    pub fn bus_busways(&self, line: u32) -> Vec<u32> {
-        self.w.net.bus_busways(line, || self.w.net.busways())
+    /// Built and planned busway metres followed by sorted piece ids, empty with no matches.
+    pub fn bus_busways(&self, line: u32) -> Vec<f64> {
+        let usage = self.w.net.bus_busways(line, || self.w.net.busways());
+        if usage.edges.is_empty() { return vec![] }
+        let mut row = vec![usage.built_m, usage.planned_m];
+        row.extend(usage.edges.into_iter().map(f64::from));
+        row
     }
     /// A bus line's stops as its service has them, run 0's order, 8 numbers each: id (the station's
     /// node, or `bus::STOP_ID_BASE` and up), x, y, road m from the start, kind (`bus::KIND_*`),
@@ -342,7 +345,7 @@ impl TrackApi {
         let mut cost = road / 1000.0 * BUS_ROUTE_COST_PER_KM + town / 1000.0 * BRT_COST_PER_KM;
         // A built route pays for extra road on redraw. The busway waits for Construct.
         if !route.is_some_and(|r| r.built) {
-            for e in bus::route_busways(net, &ways, &pts, &kinds) {
+            for e in bus::route_busways(net, &ways, &pts, &kinds).edges {
                 if !net.edge_built[e as usize] {
                     cost += net.edge_cost[e as usize];
                 }

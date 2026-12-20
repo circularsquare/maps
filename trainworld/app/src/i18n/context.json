@@ -2831,6 +2831,7 @@
   "trackInspector.upkeep": "Row label in a track view: the yearly cost of keeping the track, shown per day.",
   "trackInspector.upkeepLead": "First word of the upkeep hover of constructed track; a sentence about the upkeep rates follows it in code (game/format.ts upkeepText).",
   "trackInspector.upkeepLeadPlanned": "Start of the upkeep hover of blueprint track; a sentence about the upkeep rates follows it in code (game/format.ts upkeepText).",
+  "trackInspector.buswayUpkeepTip": "Hover on Upkeep in a busway's track view. text: the upkeep rates. Each line pays in proportion to the number of buses it runs per day.",
   "trackInspector.upkeepTip": "Hover on the Upkeep figure in a track view. text: a sentence about upkeep rates starting with trackInspector.upkeepLead or upkeepLeadPlanned.",
   "trackPrice.cost": "Second line of the hover on a track level button (Viaduct, Tunnel...). mult: the price multiple, e.g. \"1.5x\"; price: written with its unit in the shown currency, e.g. \"$112.5M\", \"¥16.9B\"; unit: \"km\" or \"mi\".",
   "trackTagRows.level": "Accessible name of the elevation icon in a track tag.",

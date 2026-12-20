@@ -37,27 +37,49 @@ pub const K_TRUNK: u8 = 4;
 /// Only stretches routed along a busway can require its construction. A nearby road never does.
 pub const K_BUSWAY: u8 = 8;
 
-pub fn route_busways(net: &Network, ways: &busway::Busways, pts: &[[f64; 2]], kinds: &[u8]) -> Vec<u32> {
-    let mut edges = Vec::new();
+#[derive(Default)]
+pub struct BuswayUse {
+    pub edges: Vec<u32>,
+    pub built_m: f64,
+    pub planned_m: f64,
+}
+
+pub fn route_busways(net: &Network, ways: &busway::Busways, pts: &[[f64; 2]], kinds: &[u8]) -> BuswayUse {
+    let mut usage = BuswayUse::default();
     for (p, kind) in pts.windows(2).zip(kinds.iter().skip(1)) {
         if kind & K_BUSWAY == 0 {
             continue;
         }
         let (dx, dy) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
-        let n = (dx.hypot(dy) / net.k_at((p[0][1] + p[1][1]) * 0.5) / busway::SAMPLE_M).ceil() as usize;
+        let length = dx.hypot(dy) / net.k_at((p[0][1] + p[1][1]) * 0.5);
+        let n = (length / busway::SAMPLE_M).ceil() as usize;
+        if n == 0 { continue }
+        let (mut built, mut planned) = (0usize, 0usize);
         for j in 0..n {
             let t = (j as f64 + 0.5) / n as f64;
             let (x, y) = (p[0][0] + t * dx, p[0][1] + t * dy);
             if let Some(e) = ways.nearest(x, y, dx, dy, net.k_at(y)) {
-                if edges.last() != Some(&e) {
-                    edges.push(e);
+                if usage.edges.last() != Some(&e) {
+                    usage.edges.push(e);
+                }
+                if net.edge_built[e as usize] {
+                    built += 1;
+                } else if !net.edge_off[e as usize] {
+                    planned += 1;
                 }
             }
         }
+        let road = length * road_factor(*kind);
+        usage.built_m += road * (built as f64 / n as f64);
+        usage.planned_m += road * (planned as f64 / n as f64);
     }
-    edges.sort_unstable();
-    edges.dedup();
-    edges
+    usage.edges.sort_unstable();
+    usage.edges.dedup();
+    usage
+}
+
+fn road_factor(kind: u8) -> f64 {
+    if kind & K_ROAD != 0 { 1.0 } else { ROAD_FACTOR }
 }
 
 /// A train station this near the route (ground m) is a stop.
@@ -319,7 +341,7 @@ impl<'a> Poly<'a> {
                 let q = pts[i - 1];
                 let d = (p[0] - q[0]).hypot(p[1] - q[1]) / net.k_at(0.5 * (p[1] + q[1]));
                 g += d;
-                r += d * if kinds.get(i).is_some_and(|k| k & K_ROAD != 0) { 1.0 } else { ROAD_FACTOR };
+                r += d * road_factor(kinds.get(i).copied().unwrap_or(0));
             }
             cum.push(g);
             road.push(r);

@@ -91,8 +91,9 @@ float profitAt(int ei, float along) {
   return profitTexel(at + n + j);
 }
 bool profitParted(int ei) { return ei >= 0 && ei < u_profit_n && profitTexel(ei) < 0.0; }
+bool noProfit(float pv) { return pv > 1e29; }
 vec3 profitRgb(float pv) {
-  if (pv > 1e29) return u_track;
+  if (noProfit(pv)) return u_track;
   vec3 c;
   ${rampBlend(PROFIT_STOPS, "pv", "c")}
   return c;
@@ -140,7 +141,7 @@ export function setTrackPaint(gl: WebGL2RenderingContext, u: Record<string, WebG
 }
 /** a stroke's colour's last touches: blueprint lighter (T-311), hovered lighter (T-730), muted toward the casing (T-2058) */
 const TOUCHED_GLSL = `
-const int LIGHTER = 1, SWITCHED_OFF = 2, HOT = 4, MUTED = 8, SPLIT = 16, STRIPE_ONLY = 32, ROAD = 64, LINE_GAP = 128, MIDDLE = 256;
+const int LIGHTER = 1, SWITCHED_OFF = 2, HOT = 4, MUTED = 8, SPLIT = 16, STRIPE_ONLY = 32, ROAD = 64, LINE_GAP = 128, MIDDLE = 256, KERBS = 512;
 bool strokeFlag(int bit) { return (v_stroke_flags & bit) != 0; }
 vec3 touchedRgb(vec3 c) {
   if (strokeFlag(LIGHTER)) c = bpFadeRgb(c, strokeFlag(SWITCHED_OFF));
@@ -585,7 +586,12 @@ void main() {
       v_profit = ei;
       v_profit_at = a_full.x + (len > 1e-6 ? ua / len : 0.0) * length(a_seg.zw - a_seg.xy);
       v_color = u_track;
-    } else v_color = profitRgb(profitAt(ei, 0.0));
+    } else {
+      float pv = profitAt(ei, 0.0);
+      v_color = profitRgb(pv);
+      // A paid busway has no ratio of its own. Its fill and dashes would tint the route below.
+      if (road && noProfit(pv)) v_stroke_flags |= KERBS;
+    }
   }
   else if (dirLook != 0) {
     vec2 td = trackTangent(along);
@@ -803,7 +809,8 @@ void main() {
   if (strokeFlag(ROAD)) {
     float kerb = max(1.0, 0.15 * v_cap.w);
     float k = clamp(abs(v_cap.z) - (v_cap.w - kerb) + 0.5, 0.0, 1.0);
-    a *= max(max(0.3, k), wire);
+    // Zoomed out, fade the kerbs before they cover the bus line.
+    a *= strokeFlag(KERBS) ? k * smoothstep(kerb, 2.0 * kerb, v_cap.w) : max(max(0.3, k), wire);
   }
   o = vec4(c * a, a);
 }`;

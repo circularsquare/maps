@@ -236,7 +236,7 @@ impl TrackApi {
             let r = net.line_bus[line as usize].as_ref().unwrap();
             // A built route can still need BRT lanes or busways, but never stations added beside it.
             let stops = if r.built { vec![] } else { crate::track::bus::plan_route(net, line, r, false).stops.iter().filter_map(|s| s.station).collect() };
-            return Some((net.bus_busways(line, || net.busways()), stops, vec![line]));
+            return Some((net.bus_busways(line, || net.busways()).edges, stops, vec![line]));
         }
         // a ferry line: its route (free) and its ports (T-2193)
         if net.is_ferry(line) {

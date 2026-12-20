@@ -2658,7 +2658,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   `UPKEEP_BORED_KM`, `UPKEEP_STATION`, `UPKEEP_STATION_UNDER`, real US$350, 500, 1,000, 1,300, 500 and
   2,000 times `ECONOMY`; `cost::track_upkeep_km`, `cost::station_upkeep`, `TrackApi::upkeep`; the app
   reads the two levels from `edges_info` and a station's from its own level). A line's share (`TrackApi::line_upkeep`): each edge's
-  upkeep split between the running lines on it by their trains a weekday, each station's between
+  upkeep split between the running lines on it by vehicles a weekday (buses on a busway), each station's between
   the running lines stopping there; what no running line uses counts only for the network. Its
   profit (line panel, Lines tab) is fares less its running cost and that share. By region, each
   edge's upkeep counts where its midpoint is and each station's in its own region
@@ -3255,7 +3255,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   downloads whole for demand).
 - **Money**: US$0.1M a road-km (`BUS_ROUTE_COST_PER_KM`, a token since T-3856, was US$1M), paid on Construct with US$0.6M a bus, a fleet of its own with spares
   shared between bus lines (Articulated: US$0.9M a bus, US$8 a bus-km, `ART_BUS_PRICE`, `ART_RUN_COST_BUS_KM`, the
-  eighth fleet, `fleet_bus_art`, the save header's `fleetBusArt`); running US$6 a bus-km and upkeep US$30 a road-km a day (real figures,
+  eighth fleet, `fleet_bus_art`, the save header's `fleetBusArt`); running US$6 a bus-km and upkeep US$30 a road-km a day off busways (real figures,
   `ECONOMY` times in the game). BRT is paid and upkept only over its road **in town** (`streets::brt_in_town`: where a plain
   bus moves under BRT's floor, the car's local streets under about 41 km/h; trunk roads there too; `bus::Pace::town_m`
   at the pace's 100 m steps, none where no street grid reaches); out of town a BRT route costs what a plain one does
@@ -3307,7 +3307,9 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   within 60 m (`BusRoads::withBusways`, fed from the drawn network by `busDraw.ts`). The router marks each stretch it takes on a busway
   with `K_BUSWAY` (8), keeping both ends through thinning. Construct on the line prices and builds the live
   busway pieces along those stretches, including disabled pieces. The track panel lists a busway's bus lines, those
-  whose marked stretches it holds (`Network::bus_busways`); its upkeep is still shared by no line. Until then the line stays planned, including
+  whose marked stretches it holds (`Network::bus_busways`); running lines share its upkeep by buses a day.
+  Matched metres on constructed pieces pay no road upkeep. Removing a piece restores road upkeep there.
+  The blueprint upkeep quote also accounts for pieces to be constructed. Until construction the line stays planned, including
   after a redraw onto a planned busway. Construct blueprints skips disabled pieces. The sim samples only marked
   stretches at intervals of at most 10 m with the distance and angle test below. Each sample counts toward
   the nearest matching piece, preferring a built one on a tie, so an extension beyond the route is left out. A busway planned alongside

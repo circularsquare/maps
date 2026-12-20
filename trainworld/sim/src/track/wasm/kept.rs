@@ -48,7 +48,7 @@ impl std::ops::SubAssign for Fx {
 }
 
 /// a part of a share going to no line (`line_upkeep`'s `[-1, rest]`)
-const REST: u32 = u32::MAX;
+pub(super) const REST: u32 = u32::MAX;
 
 /// An edge's parts, as last worked out.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -104,10 +104,12 @@ struct LineMoney {
 /// A line's share units, as last worked out: the edges of its plan and the stations it is counted at.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct LineK {
+    bus: bool,
     edges: Vec<u32>,
     stops: Vec<u32>,
     /// a bus line's road metres (`Network::bus_road_m`), NaN for any other line
     road: f64,
+    busway_m: f64,
     /// the edges its trains run (`capacity::edges_in_use`: an ok rail line's live runs), ascending
     used: Vec<u32>,
     /// its moves through nodes (`capacity::move_conflicts`: node, arriving entry, leaving entry, each naming its part),
@@ -159,6 +161,7 @@ pub(super) struct Kept {
     unit_b: Vec<Vec<(u32, Fx)>>,
     /// the lines counted stopping at each station (`upkeep_shares`' stopping), ascending
     stop_at: HashMap<u32, Vec<u32>>,
+    pub(super) bus_at: HashMap<u32, Vec<u32>>,
     /// per edge, how many lines' trains run it (`LineK::used`)
     in_use: Vec<u32>,
     /// per node, the moves the lines take through it (`LineK::moves`: arriving and leaving entries, how many lines),
@@ -205,7 +208,7 @@ pub(super) struct Kept {
 
 impl Default for Kept {
     fn default() -> Self {
-        Kept { edges: vec![], nodes: vec![], lines: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, own: Fx::default(), at_ports: Fx::default(), cost: [Fx::default(); 2], gen: 0, spreads: Arc::default(), held: BTreeSet::new(), fleet: [0; FLEETS], running: [0.0; DAY_ROWS * 5], hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], plat_spans: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], empty: Fx::default() }
+        Kept { edges: vec![], nodes: vec![], lines: vec![], extras: false, all: true, unnamed: None, mask: 0, e: vec![], n: vec![], money: vec![], l: vec![], track: Fx::default(), km: Fx::default(), stations: Fx::default(), count: 0, port_count: 0, own: Fx::default(), at_ports: Fx::default(), cost: [Fx::default(); 2], gen: 0, spreads: Arc::default(), held: BTreeSet::new(), fleet: [0; FLEETS], running: [0.0; DAY_ROWS * 5], hours: vec![], share: vec![], rest: Fx::default(), unit_e: vec![], unit_n: vec![], unit_b: vec![], stop_at: HashMap::new(), bus_at: HashMap::new(), in_use: vec![], node_moves: HashMap::new(), pairs: BTreeMap::new(), pairs_dirty: vec![], plat_spans: vec![], weighed: vec![], meta_rows: vec![], meta_slots: vec![], meta: vec![], meta_from: Some(0), ef: vec![], nf: vec![], flag_edges: vec![], flag_nodes: vec![], flags_all: true, out_upkeep: None, out_costs: None, out_shares: None, lanes: vec![], up: BTreeMap::new(), up_of: vec![], extra: vec![], extra_key: 0, members: vec![], empty: Fx::default() }
     }
 }
 
@@ -290,14 +293,31 @@ fn line_money(w: &TrackWorld, run_factor: &[f64], slot_hours: &[f64; SLOTS], l: 
     }
 }
 
-/// line `l`'s share units: the edges of its plan (where `lines_on_edge` lists it) and, while it weighs, the stations it is
-/// counted at (`upkeep_shares`' stopping)
-fn line_units(w: &TrackWorld, l: usize, weight: f64) -> LineK {
+#[derive(Default)]
+struct Ways {
+    key: std::cell::OnceCell<u64>,
+    grid: std::cell::OnceCell<Arc<crate::track::bus::busway::Busways>>,
+}
+
+impl Ways {
+    fn key(&self, n: &Network) -> u64 {
+        *self.key.get_or_init(|| n.busway_key())
+    }
+}
+
+fn line_units(w: &TrackWorld, l: usize, weight: f64, key: u64, ways: &Ways) -> LineK {
     let (n, svc) = (&w.net, &w.svc.lines);
     let ok = l < n.line_count() && n.line_ok(l as u32);
-    let mut edges: Vec<u32> = if ok { n.line_path(l as u32).iter().map(|&p| crate::track::net::path_edge(p)).collect() } else { vec![] };
-    edges.sort_unstable();
-    edges.dedup();
+    let bus = ok && n.is_bus(l as u32);
+    let (edges, busway_m) = if bus {
+        let usage = n.bus_busways(l as u32, || ways.grid.get_or_init(|| n.busways_for_key(ways.key(n))).clone());
+        (usage.edges, usage.built_m)
+    } else {
+        let mut edges: Vec<u32> = if ok { n.line_path(l as u32).iter().map(|&p| crate::track::net::path_edge(p)).collect() } else { vec![] };
+        edges.sort_unstable();
+        edges.dedup();
+        (edges, 0.0)
+    };
     let mut stops = vec![];
     if weight > 0.0 && ok {
         stops = n.line_stops(l as u32).to_vec();
@@ -309,7 +329,7 @@ fn line_units(w: &TrackWorld, l: usize, weight: f64) -> LineK {
         stops.sort_unstable();
         stops.dedup();
     }
-    let road = if ok && n.is_bus(l as u32) { n.bus_road_m(l as u32) } else { f64::NAN };
+    let road = if bus { n.bus_road_m(l as u32) } else { f64::NAN };
     let s = &svc[l];
     let active = crate::track::capacity::line_active_rail(n, l, s);
     let mut used: Vec<u32> = if active { s.runs.iter().take(s.live_runs()).flat_map(|r| r.segs.iter().filter(|p| n.d_live(p.edge())).map(|&p| n.d_piece(p.edge()))).collect() } else { vec![] };
@@ -329,7 +349,7 @@ fn line_units(w: &TrackWorld, l: usize, weight: f64) -> LineK {
     }
     moves.sort_unstable();
     moves.dedup();
-    LineK { edges, stops, road, used, moves, key: units_key(w, l, weight) }
+    LineK { bus, edges, stops, road, busway_m, used, moves, key }
 }
 
 /// T-5801: a line's platform spans per run (`[run 0, run 1]`), empty when not an active running rail line.
@@ -364,6 +384,22 @@ pub(super) fn node_flags(n: &Network, v: u32) -> [u32; 7] {
     [(n.platform_len(v) > 0 && n.station_off(v)) as u32, (station && n.station_named(v)) as u32, (station && !n.station_own(v).is_empty()) as u32, n.station_one_code(v) as u32, n.one_platform(v) as u32, if station { n.station_fare(v) } else { 0 }, if station { n.station_upgrades(v) as u32 } else { 0 }]
 }
 
+fn update_index(index: &mut HashMap<u32, Vec<u32>>, l: u32, changed: &[u32], now: &[u32]) {
+    for &id in changed {
+        if now.binary_search(&id).is_ok() {
+            let v = index.entry(id).or_default();
+            if let Err(k) = v.binary_search(&l) {
+                v.insert(k, l);
+            }
+        } else if let Some(v) = index.get_mut(&id) {
+            v.retain(|&x| x != l);
+            if v.is_empty() {
+                index.remove(&id);
+            }
+        }
+    }
+}
+
 /// what is in one of two ascending lists and not the other, into `out`
 fn symdiff<T: Ord + Copy>(a: &[T], b: &[T], out: &mut Vec<T>) {
     let (mut i, mut j) = (0, 0);
@@ -395,7 +431,7 @@ fn symdiff<T: Ord + Copy>(a: &[T], b: &[T], out: &mut Vec<T>) {
 }
 
 /// what line `l`'s share units are made from, as one number: they are worked out again only when it moves
-fn units_key(w: &TrackWorld, l: usize, weight: f64) -> u64 {
+fn units_key(w: &TrackWorld, l: usize, weight: f64, ways: &Ways) -> u64 {
     let (n, s) = (&w.net, &w.svc.lines[l]);
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     let mut add = |x: u64| h = (h.rotate_left(5) ^ x).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
@@ -418,6 +454,10 @@ fn units_key(w: &TrackWorld, l: usize, weight: f64) -> u64 {
             for p in &r.points {
                 add(p[0].to_bits());
                 add(p[1].to_bits());
+            }
+            // A split changes the pieces under an unchanged route.
+            if r.kinds.iter().any(|k| k & crate::track::bus::K_BUSWAY != 0) {
+                add(ways.key(n));
             }
             for &k in &r.kinds {
                 add(k as u64);
@@ -716,10 +756,20 @@ impl Kept {
 
     /// every line's share units and the stations' stopping lines from nothing
     fn lines_all(&mut self, w: &TrackWorld) {
-        self.l = (0..w.svc.lines.len()).map(|l| line_units(w, l, self.weight(l as u32))).collect();
+        let ways = Ways::default();
+        self.l = (0..w.svc.lines.len()).map(|l| {
+            let weight = self.weight(l as u32);
+            line_units(w, l, weight, units_key(w, l, weight, &ways), &ways)
+        }).collect();
+        self.bus_at.clear();
         self.stop_at.clear();
         self.in_use = vec![0; w.net.edge_alive.len()];
         for (l, k) in self.l.iter().enumerate() {
+            if k.bus {
+                for &e in &k.edges {
+                    self.bus_at.entry(e).or_default().push(l as u32);
+                }
+            }
             for &s in &k.stops {
                 self.stop_at.entry(s).or_default().push(l as u32);
             }
@@ -1023,6 +1073,7 @@ impl Kept {
         if self.in_use.len() < w.net.edge_alive.len() {
             self.in_use.resize(w.net.edge_alive.len(), 0);
         }
+        let ways = Ways::default();
         for &l in noted {
             let i = l as usize;
             if i >= self.l.len() {
@@ -1030,10 +1081,11 @@ impl Kept {
             }
             let weight = self.money.get(i).map_or(0.0, |m| m.weight);
             // (what the units are made from as one number first: a noted line whose path, stops and runs stand is passed by)
-            if i < w.svc.lines.len() && units_key(w, i, weight) == self.l[i].key && self.l[i].key != 0 {
+            let key = (i < w.svc.lines.len()).then(|| units_key(w, i, weight, &ways));
+            if key == Some(self.l[i].key) && self.l[i].key != 0 {
                 continue;
             }
-            let now = if i < w.svc.lines.len() { line_units(w, i, weight) } else { LineK::default() };
+            let now = key.map(|k| line_units(w, i, weight, k, &ways)).unwrap_or_default();
             if now == self.l[i] {
                 continue;
             }
@@ -1063,25 +1115,16 @@ impl Kept {
                 }
                 self.pairs_dirty.push(v);
             }
+            let start = edges.len();
             symdiff(&was.edges, &now.edges, edges);
-            edges.extend(&used);
-            let mut stops = vec![];
-            symdiff(&was.stops, &now.stops, &mut stops);
-            for &s in &stops {
-                if now.stops.binary_search(&s).is_ok() {
-                    let v = self.stop_at.entry(s).or_default();
-                    if let Err(k) = v.binary_search(&l) {
-                        v.insert(k, l);
-                    }
-                } else if let Some(v) = self.stop_at.get_mut(&s) {
-                    v.retain(|&x| x != l);
-                    if v.is_empty() {
-                        self.stop_at.remove(&s);
-                    }
-                }
+            if was.bus || now.bus {
+                update_index(&mut self.bus_at, l, &edges[start..], if now.bus { &now.edges } else { &[] });
             }
-            nodes.extend(stops);
-            if was.road.to_bits() != now.road.to_bits() {
+            edges.extend(&used);
+            let start = nodes.len();
+            symdiff(&was.stops, &now.stops, nodes);
+            update_index(&mut self.stop_at, l, &nodes[start..], &now.stops);
+            if was.road.to_bits() != now.road.to_bits() || was.busway_m != now.busway_m {
                 self.weighed.push(l);
             }
         }
@@ -1187,10 +1230,9 @@ impl Kept {
         if e >= n.edge_alive.len() {
             return vec![];
         }
-        let Some(u) = edge_upkeep(n, e) else { return vec![] };
-        let on = n.lines_on_edge(e as u32);
-        let total: f64 = on.iter().map(|&l| self.weight(l)).sum();
-        if total > 0.0 { on.iter().map(|&l| (l, Fx::of(u * self.weight(l) / total))).collect() } else { vec![(REST, Fx::of(u))] }
+        let mut parts = vec![];
+        super::money::edge_shares(n, e, &self.bus_at, |l| self.weight(l), |l, part| parts.push((l, Fx::of(part))));
+        parts
     }
 
     fn node_unit(&self, w: &TrackWorld, i: usize) -> Vec<(u32, Fx)> {
@@ -1212,8 +1254,8 @@ impl Kept {
     }
 
     fn bus_unit(&self, w: &TrackWorld, l: usize) -> Vec<(u32, Fx)> {
-        let road = self.l.get(l).map_or(f64::NAN, |k| k.road);
-        let Some(u) = bus_upkeep_with(&w.net, l as u32, road, &self.lanes) else { return vec![] };
+        let Some(k) = self.l.get(l) else { return vec![] };
+        let Some(u) = bus_upkeep_with(&w.net, l as u32, k.road, k.busway_m, &self.lanes) else { return vec![] };
         if self.weight(l as u32) > 0.0 { vec![(l as u32, Fx::of(u))] } else { vec![(REST, Fx::of(u))] }
     }
 
@@ -1351,9 +1393,9 @@ impl Kept {
         let lanes = n.brt_upkeep_m();
         let (mut bus_km, mut buses) = (0.0, 0.0);
         for l in n.bus_lines() {
-            let road = self.l.get(l as usize).map_or(f64::NAN, |k| k.road);
-            if let Some(u) = bus_upkeep_with(n, l, road, &lanes) {
-                bus_km += road / 1000.0;
+            let k = &self.l[l as usize];
+            if let Some(u) = bus_upkeep_with(n, l, k.road, k.busway_m, &lanes) {
+                bus_km += k.road / 1000.0;
                 buses += u;
             }
         }

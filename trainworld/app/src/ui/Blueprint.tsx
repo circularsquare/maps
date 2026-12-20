@@ -161,7 +161,10 @@ export function BlueprintControls() {
     else if (e.plannedSlots) upkeep += edgeUpkeep({ ...e, plannedSlots: undefined }, m) - edgeUpkeep(e, m);
     // T-2194: a port's upkeep is its own, a fifth of a station's
     for (const s of w.save.stations) if (!s.built && !s.off) upkeep += nodeUpkeepOf(m, s);
-    for (const st of Object.values(w.lineStats)) if (st.bus && !st.bus.built && !st.bus.ferry) upkeep += busUpkeepDay(m, st.bus) * m.economy;
+    for (const { bus } of Object.values(w.lineStats)) {
+      if (!bus || bus.ferry || (bus.built && !bus.plannedBuswayM)) continue;
+      upkeep += (busUpkeepDay(m, bus, true) - (bus.built ? busUpkeepDay(m, bus) : 0)) * m.economy;
+    }
   }
   return (
     <div class="blueprint-controls">

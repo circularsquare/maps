@@ -10,6 +10,7 @@
 
 import { clock } from "../game/clock";
 import { world } from "../game/world";
+import { edgeOf } from "../game/worldDiff";
 import type { Selection } from "../game/types";
 import { profileS, trainCarAt, trainFrame, tripAt } from "./networkEval";
 import { LANE_ONE, vehicleLengthM, LANE_HALF_M, F_BLUEPRINT, F_TRAM, type NetworkBuffers } from "./networkTypes";
@@ -593,6 +594,16 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
   const member = floor && buildingMembersById.peek().get(floor.id)?.[0];
   if (member) return { kind: "station", station: member };
   return null;
+}
+
+/** Profit belongs to the bus route between stops. A click still opens the busway inspector. */
+export function hoverPick(ov: Overlay, px: number, py: number, trainsShown: boolean): Selection {
+  const hit = pick(ov, px, py, trainsShown);
+  if (hit?.kind !== "track" || !ov.renderer.profit || !ov.renderer.busesShown) return hit;
+  const w = world.peek(), e = w && edgeOf(w, hit.edge);
+  if (e?.kind !== 4 || !e.built || !e.lines.length) return hit;
+  const bus = ov.renderer.buses.lineAt(ov, px, py, e.lines);
+  return bus < 0 ? hit : { kind: "line", line: String(bus) };
 }
 
 /** T-6167: what a click on the small badge under the pointer (CSS px) selects, or null. A mark on a junction's node (a

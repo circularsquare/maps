@@ -7,7 +7,8 @@ import { t, tSeries } from "../../i18n";
 import { tipKeys } from "../tip";
 import { world } from "../../game/world";
 import { sortLines } from "../../game/placeLineOrder";
-import { createLine } from "../../game/lineActions";
+import { BUS_KEY } from "../toolKeys";
+import { newLineOn } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
 import { edgeUpkeep } from "../../game/regionMoney";
 import { trackBuilt } from "../../game/remove";
@@ -61,7 +62,7 @@ export function TrackInspector({ edge }: { edge: number }) {
         <Row label={t("trackInspector.cost")}>{money(cost)}</Row>
         {m && (
           <Row label={t("trackInspector.upkeep")}>
-            <span class="money-neg" data-tip={e.kind === 4 ? upkeepTip : t("trackInspector.upkeepTip", { text: upkeepTip })}>
+            <span class="money-neg" data-tip={t(e.kind === 4 ? "trackInspector.buswayUpkeepTip" : "trackInspector.upkeepTip", { text: upkeepTip })}>
               {t("inspector.perDay", { value: money(whole.reduce((s, x) => s + edgeUpkeep({ ...x, built: true }, m), 0)) })}
             </span>
           </Row>
@@ -94,7 +95,7 @@ function LinesHere({ e, lines }: { e?: TrackEdge; lines: readonly LineInput[] })
         {t("trackInspector.linesHere")}
         {e && lines.length === 0 && (
           <span class="right">
-            <button class="btn icon" data-tip={tipKeys(t("trackInspector.newLineTip"))} aria-label={t("trackInspector.newLine")} onClick={() => void createLine(e)}><Icon.plus /></button>
+            <button class="btn icon" data-tip={tipKeys(e.kind === 4 ? t("buildTab.busTip", { key: BUS_KEY.toUpperCase() }) : t("trackInspector.newLineTip"))} aria-label={t("trackInspector.newLine")} onClick={() => void newLineOn(e)}><Icon.plus /></button>
           </span>
         )}
       </div>

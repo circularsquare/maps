@@ -2860,6 +2860,7 @@
   "trackInspector.upkeep": "Upkeep",
   "trackInspector.upkeepLead": "Upkeep",
   "trackInspector.upkeepLeadPlanned": "Once constructed, upkeep",
+  "trackInspector.buswayUpkeepTip": "{text} The lines here share it by their buses per day.",
   "trackInspector.upkeepTip": "{text} The lines here share it by their trains per day.",
   "trackPrice.cost": "{mult} cost, {price} per {unit}",
   "trackTagRows.level": "Level",

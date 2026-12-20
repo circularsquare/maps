@@ -118,6 +118,10 @@ export async function createLine(on?: Pick<TrackEdge, "a" | "b">) {
   });
 }
 
+export function newLineOn(e: TrackEdge) {
+  return e.kind === 4 ? newBusLine() : createLine(e);
+}
+
 /** The N key: a new line, starting on the selected track when no line runs on it. */
 export function newLineKey() {
   const s = selection.peek();

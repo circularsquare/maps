@@ -29,7 +29,7 @@ import { circleTip, stationTip, trainTip, upgradeTip, type TipLine } from "./net
 import { busLineTip, busStopTip } from "./busLayer";
 import { busPlaceOf } from "../game/busLinks";
 import type { Overlay } from "./overlay";
-import { lineSlop2, pick, SLOP_PX, topSeg } from "./pick";
+import { hoverPick, lineSlop2, SLOP_PX, topSeg } from "./pick";
 import { tracksAt, trackUnder } from "./trackPick";
 import { nearestPoint } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
@@ -179,7 +179,7 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
   }
   // a build tool is about the track: no train under the pointer, a search through every train on
   // each pointer move (T-1394)
-  const hit = pick(ov, px, py, d.trains && !isBuildTool(tool.peek()));
+  const hit = hoverPick(ov, px, py, d.trains && !isBuildTool(tool.peek()));
   if (w && hit?.kind === "train") return trainTip(ov, w, hit.line, hit.profile, hit.dep);
   // T-2218: a station building's floor where no box or car park is (pick gives its complex)
   const floor = hit?.kind === "station" && floorAt(ov, px, py);
@@ -287,6 +287,7 @@ function profitRows(ov: Overlay, edge: number, px: number, py: number, vehicles:
   const s = sm.stretchAt(edge, e && pts && at ? fractionAlong(pts, at[0], at[1]) * e.lengthM : 0);
   if (!s) return [];
   if (s.bare) return [t("trackHover.noVehicles", { vehicles }), moneyRow("trackHover.upkeepDay", -s.upkeep)];
+  if (!s.fares && !s.running && !s.upkeep) return [];
   return stretchMoneyRows(s, vehicles);
 }
 

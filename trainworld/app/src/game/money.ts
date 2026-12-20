@@ -99,8 +99,8 @@ function sameShape(a: WorldView, b: WorldView): boolean {
  * size too (its fare multiple); T-3907: on BRT or not (its upkeep); T-5565: its bus size (its running cost). */
 function sameBus(a: LineStats["bus"], b: LineStats["bus"]): boolean {
   if (!a || !b) return a === b;
-  if (a.built !== b.built || a.roadM !== b.roadM || a.stops.length !== b.stops.length || a.ferry?.boat !== b.ferry?.boat || a.size !== b.size || a.brt !== b.brt || a.townM !== b.townM || a.laneM !== b.laneM || a.newM !== b.newM) return false;
-  return a.stops.every((s, i) => s.id === b.stops[i].id && s.lng === b.stops[i].lng && s.lat === b.stops[i].lat);
+  if (a.built !== b.built || a.roadM !== b.roadM || a.buswayM !== b.buswayM || a.plannedBuswayM !== b.plannedBuswayM || a.stops.length !== b.stops.length || a.ferry?.boat !== b.ferry?.boat || a.size !== b.size || a.brt !== b.brt || a.townM !== b.townM || a.laneM !== b.laneM || a.newM !== b.newM) return false;
+  return sameList(a.busways, b.busways) && a.stops.every((s, i) => s.id === b.stops[i].id && s.lng === b.stops[i].lng && s.lat === b.stops[i].lat);
 }
 let shaped: WorldView | null = null;
 /** `world` for the money, points and region figures: the last world while its network is the same
