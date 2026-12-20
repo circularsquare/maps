@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-20 06:10 (orchestrator, answering t6492's question 4):** Orchestrator: yes, replace it once, after the city data has loaded, keeping one file. Then report. Question: "Niigata check passed with 128.9 m west extension, island lengthened to 320 m over node 400. One screenshot saved but a loading city data overlay obscures the middle, leaving inspector and split end visible. OK to repeat only to replace that screenshot after load, keeping one file? I recommend replacing for clarity if the budget allows."
 
+**Call made mid-build, 12-20 06:23 (orchestrator, to t6492):** Visual review failed on the screenshot only (artifacts/trainworld/review/t6492-visual.md): at that zoom the split can't be judged, and the lengthened part is still a blueprint. Retake on the same Niigata save: construct the blueprint so the 320 m station is built, give it a line that runs through it, then two screenshots zoomed in on node 400 where the tracks part (about z17 and z18), so each platform edge shows against its own track and the gap between the two platforms where they part. Save them as artifacts/trainworld/scratch/t6492/niigata-split-z17.png and -z18.png. Judge them yourself first (overlap, wedge or blob where the tracks part, platform off its track); if one shows a fault, say so and fix it only if it is in this change. No code changes otherwise; report as before.
+
 Written 12-20 against master abb9373f1. Read only; nothing run. Paths under `trainworld/sim/src/track/` unless they start
 with `app/`, `checks/` or `docs/`. Landing 2 of notes/T-6362-plan.md. Her 12-12: "have a station blueprint sit above any
 pattern of track under it." Goals: T4 and T9 get truer; none less true. Does what she asked.
