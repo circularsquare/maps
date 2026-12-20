@@ -420,12 +420,14 @@ export function previewMarks(pts: ArrayLike<number> | readonly ArrayLike<number>
  * pitch, and how far a single-lead link runs along its double (`leadStrokes`). */
 export let HALF_GAP_M = 2;
 export let TAPER_M = 40;
+export let PAIR_COVER_M = 7;
 
 /** T-5171: sync the app's rail-drawing constants from WASM (`TrackApi.draw_params()`: pitch, ease, taper, ...). */
 export function setDrawParams(p: ArrayLike<number>) {
   if (p.length < 3) return;
   HALF_GAP_M = p[0] / 2;
   TAPER_M = p[2];
+  if (p.length >= 6) PAIR_COVER_M = p[5];
 }
 
 /** An edge's points as drawn, with their `Strokes.lane` values; `src`, when points were added: per

@@ -11,6 +11,8 @@ import { makeAnchor, setAnchor } from "./geo";
 import { lineBands, newBandState, setBandCheck, type BandLine } from "./lineBands";
 import { newSlotState, ribbonSlots, type LineSlots, type RibbonRead, type SlotState, type SlotStroke } from "./ribbonSlots";
 import fixedProfiles from "./ribbonSlots.z15.json";
+import { PAIR_COVER_M } from "./trackStrokes";
+import { SOLO_CONTACT } from "./bandConstants";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -730,15 +732,17 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
     const shape = r.read.at(e, i) >> 1, tracks = r.read.place(e, i);
     const ids = Array.from(r.read.ids(shape)), edges = r.read.edges(shape);
     const off = new Map(Array.from(tracks.edges, (edge, j) => [edge, tracks.off[j]] as const));
-    // Both halves of the split track can be present. Each line owns one slot
-    // in first-seen order, centred on the mean of its track positions.
+    // Both halves of the split track can be present.
     const positionsByLine = new Map<number, number[]>();
     ids.forEach((line, j) => {
       const positions = positionsByLine.get(line) ?? [];
       positions.push(off.get(edges[j])!);
       positionsByLine.set(line, positions);
     });
-    const pools = Array.from(positionsByLine, ([line, ys]) => [{ line, y: ys.reduce((sum, y) => sum + y, 0) / ys.length }]);
+    const pools = Array.from(positionsByLine, ([line, ys]) => {
+      const places = Math.max(...ys) - Math.min(...ys) < PAIR_COVER_M ? [ys.reduce((sum, y) => sum + y, 0) / ys.length] : ys;
+      return places.map(y => [{ line, y }]);
+    }).flat().sort((a, b) => Math.round(b[0].y * 100) - Math.round(a[0].y * 100));
     const mean = (pool: typeof pools[number]) => pool.reduce((sum, x) => sum + x.y, 0) / pool.length;
     for (;;) {
       let best = -1, overlap = 0;
@@ -967,6 +971,45 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
   }
 }
 
+// Parallel rails on one piece let the ground order disagree with the line order.
+{
+  const parallel = (ys: number[], routes: number[][], cut = 1) => {
+    const n = net([[1, 1, 2, [[0, 0], [900, 0]]]]);
+    const rails = new Map([[1, { pts: n.pts.get(1)!, rails: ys.map(y => Float32Array.of(0, -y, 0, 900, -y, 0)) }]]);
+    const lines = routes.map((route, id) => ({ id, ok: true, path: route.map(() => fwd(1)) }));
+    const strokes = new Map(lines.map(l => [l.id, strokesOf(l).map((x, i) => ({ ...x, tracks: [routes[l.id][i]], w1: l.id ? cut : 1 }))]));
+    const { ribbon } = lineBands(lines, n.edges, n.pts, { state: newBandState(), rails, pack: true });
+    const out = ribbonSlots(strokes, ribbon, n.pts, n.ends, () => 900, newSlotState(), true).lines;
+    return (id: number, i: number, pitch: number) => knotsOf(out.get(id)!, i, pitch).map(k =>
+      ({ ...k, y: ys[routes[id][i]] + k.m + k.v * pitch / BAND_SHARE }));
+  };
+  const east = parallel([0, 30], [[0, 1], [0, 1]]);
+  const zig = parallel([0, 12], [[0], [1]]);
+  const onsu = parallel([12, 0, -12], [[0, 2], [1]]);
+  for (const pitch of [8.8, 12, 18, 24, 36, 60]) {
+    for (const id of [0, 1]) {
+      const a = east(id, 0, pitch), b = east(id, 1, pitch);
+      assert(a.length && b.length, "east throat profiles");
+      if (pitch === 8.8) assert(a.every(k => Math.abs(Math.abs(k.y) - 4.4) < TOL) &&
+        b.every(k => Math.abs(Math.abs(k.y - 30) - 4.4) < TOL), "east throat stays beside each rail");
+      if (pitch >= 36) assert(a.every(k => k.n === 2 && Math.abs(k.y - b[0].y) < TOL), "east throat folds to two bands");
+    }
+    const north = zig(1, 0, pitch), south = zig(0, 0, pitch);
+    assert(north.length && south.length && north.every(k => k.y > south[0].y), "zigzag keeps ground order");
+    const a = onsu(0, 0, pitch)[0], b = onsu(1, 0, pitch)[0], c = onsu(0, 1, pitch)[0];
+    if (pitch === 8.8) assert(a.y > b.y && b.y > c.y, "Onsu has three places");
+    if (pitch >= 24) assert(a.n === 2 && Math.abs(a.y - c.y) < TOL && Math.abs(Math.abs(a.y - b.y) - pitch) < TOL, "Onsu folds into two");
+    for (const i of [0, 1]) assert(Math.abs(onsu(0, i, pitch + 0.001)[0].y - onsu(0, i, pitch - 0.001)[0].y) < 0.005, "Onsu stays continuous");
+    checked++;
+  }
+  const ks = parallel([0], [[0], [0]], 0.5)(0, 0, 12);
+  assert(ks.length && Math.abs(ks[0].y - ks[ks.length - 1].y) > 5.9, "neighbour ends mid-track");
+  for (let i = 1; i < ks.length; i++) {
+    assert(Math.abs(ks[i].y - ks[i - 1].y) <= 1.5 * 6 / 30 * 900 * (ks[i].f - ks[i - 1].f) + TOL, "neighbour departure eases");
+    checked++;
+  }
+}
+
 // Guro, piece 167. Each line runs out and back around an island.
 {
   const n = net([[167, 1, 2, [[0, 0], [900, 0]]]]);
@@ -982,11 +1025,11 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
   const out = pass(offsets);
   for (const l of lines) for (const i of [0, 1]) {
     const ks = knotsOf(out.get(l.id)!, i, 3);
-    assert(ks.length && ks.every((k) => Math.abs(offsets[l.id * 2 + i] + (i ? -k.m : k.m) - l.tracks[0]) < TOL && Math.abs(k.v) < TOL), "Guro rail mean");
+    assert(ks.length && ks.every((k) => Math.abs(k.m) < TOL && Math.abs(k.v) < TOL), "Guro on own rail");
     checked++;
   }
   const moved = pass([...offsets.slice(0, 5), -48]);
-  assert(moved.get(2) !== out.get(2) && Math.abs(knotsOf(moved.get(2)!, 0, 3)[0].m + 9) < TOL, "platform move with unchanged centre line");
+  assert(moved.get(2) !== out.get(2) && Math.abs(knotsOf(moved.get(2)!, 0, 3)[0].m) < TOL, "platform move with unchanged centre line");
   checked++;
 }
 
@@ -1005,6 +1048,13 @@ for (const [per, pitch] of [[1, undefined], [4, undefined], [1, 20]]) {
   for (const i of [0, 1]) {
     const ks = knotsOf(out, i);
     assert(ks.length && ks.every((k) => Math.abs(k.m + 7) < TOL), "both directions share the -37 m middle across pieces");
+    const p = out.prof[i]!, [first, count] = bandKnots(p, 0);
+    for (const pitch of [8.8, 14, 21, 28, 36]) for (let j = 0; j < count; j++) {
+      const b = knotBand(p, first + j * KNOT, pitch);
+      assert(b.contact === SOLO_CONTACT && b.n === 1, "a lone fold keeps full width");
+      const shift = b.metres + b.slot * pitch / BAND_SHARE;
+      assert(Math.abs(shift + Math.min(7, Math.max(0, (pitch - 14) / 2))) < TOL, "Guro slides to its middle");
+    }
     checked++;
   }
   const fresh = new Map(rails);

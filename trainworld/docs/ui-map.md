@@ -320,9 +320,11 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   wide enough for them (a held gap too) lines go back to their own tracks. A ribbon over 70 m across (a throat or yard,
   `SPAN_M`) or a place with over 32 tracks leaves each track as it is. In dev builds and on 8800 only (T-6163,
   `localExtras()` in `game/localExtras.ts`, off with `?published=1` and in published builds): a walk splits into ribbons at 70 m across.
-  Within each ribbon, lines keep their network order and move only as far from their tracks as needed to leave one
-  band pitch between neighbours at the zoom and line width in view (T-6238). Each occupied rail counts
-  once in its line's mean, even when the two directions use separate pieces. Empty tracks take no space. A shared
+  Within each ribbon, strokes follow ground order to the nearest centimetre, with network order breaking ties.
+  A line's strokes less than the sim's pair limit apart (7 m) share a place. Otherwise each starts on its own track
+  and moves only enough to leave one band pitch between neighbours. When groups touch, any repeated line slides
+  into one slot as pitch doubles, finishing sooner if the group meets another. Folded lines rank by the mean
+  of their places. A line meeting only itself keeps its full width. Empty tracks take no space. A shared
   node joins strokes only where their rails meet within 0.5 m. A pair can meet either rail. At a branch
   each stroke measures the same anchor from its own rail (T-6495). The stored bends cover the full
   line width slider range from 0.5 to 2. A lone line narrows gradually from the pitch where
@@ -340,15 +342,15 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   never beside each other directly takes its order on the ground there; the ribbon's order is by how
   many of the others each track's lowest numbered line is left of (T-6148: tracks sharing a lowest numbered line count
   once, a track's next piece near a joint or a line out on one track and back on another, and sit in their order on the
-  ground), so the order changes only where a track joins or leaves; each edge's own lines in its order. The ribbon is centred on one middle per
-  place at every zoom (T-6147): the mean of its lines' tracks (a line on two of its tracks: their mean), every track's
-  place read from the walk that set the ribbon there (`DepPool`, `RibbonRead.place`), so every line of the ribbon
+  ground). This network order changes only where a track joins or leaves. With packing on, groups merge at
+  the mean of their middles weighted by their band counts before the merge. Every track's
+  place comes from the walk that set the ribbon there (`DepPool`, `RibbonRead.place`), so every line of the ribbon
   reads the same middle; a band's shift is its slot in line widths plus the metres from its track to that middle,
   which the shaders draw at the zoom in view (T-2132). Within a walk the middle follows the tracks every 25 m.
   When a line joins or leaves, including at a 70 m split, the middle moves on the same S-curve as the slot.
   The published fit still moves its middle over a separate window of up to 250 m. **Along each line** (T-6077, `map/ribbonSlots.ts`) the slots side by side at a place
-  are the lines whose strokes are drawn there, on that track or one beside it, one slot per line (a line drawn both
-  ways, or on both tracks of a double, takes one), in the ribbon's order; nothing per run chooses a line's place. A
+  come from strokes drawn on that track or one beside it. With packing on, changes in the ordered list of
+  places ease along the line. With packing off, each line takes one slot in network order. A
   ribbon of one line is a line alone, which keeps its full width; a line alone on its track narrows to a band only
   where its track is beside others' (T-6066). A line's strokes joined end to end (at a node, or at one place on a
   piece) make chains (a circle line's chain has no ends: it eases across every joint alike); where three or more of its stroke ends meet (a split, as at Bastioni) each starts from its slot
