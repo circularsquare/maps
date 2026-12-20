@@ -1,5 +1,7 @@
 # T-7211 plan: the move arrows' hover shows the room left
 
+**Call made mid-build, 12-20 07:34 (orchestrator, to t7211):** Reviews of your T-7211 tree: code review PASS (artifacts/trainworld/review/t7211-code-review.md). Visual review FAIL (artifacts/trainworld/review/t7211-visual.md): the new hover line writes "Up to 15s later" right above the existing "Shift-click for 15 s, Ctrl-click for 10 min", so one tag spells the duration two ways. Write the new line's {by} the way trainworld/docs/text-style.md says durations are written, matching the Shift-click line ("Up to 15 s later", "Up to 45 s earlier"); change only the hover's formatting, not other strings that share offsetSize. The review's second point (hide the shortcut line when room is small) is out of scope: leave it. Then typecheck, one screenshot of the fixed tag (both directions if you can) to scratch/t7211/, the gates, and report with Fate.
+
 Written against master 4dab25106 (T-7151 landed as a4676e7bf). Paths are under `trainworld/sim/src/track/` unless they
 start with `trainworld/`. Nothing here was run. This does what she asked (a-2026-12-19-49 a: the move arrows' hover
 shows the room left, "up to 3 h 10 min later"). No goal in GOALS.md is touched: no new refusal, nothing undone.
