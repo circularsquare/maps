@@ -62,8 +62,13 @@ impl Lends {
 pub(super) struct TurnState(u8);
 
 impl TurnState {
+    /// Router start: the close decides stop 0's turnaround, except at a one-port node where every close reverses.
+    pub(super) fn open(net: &Network, start: u32, can_start: bool) -> Self {
+        Self(u8::from(can_start && net.port_count(start) != 1) * FRESH)
+    }
+
     pub(super) fn depart(net: &Network, start: u32, first: PathEntry, can_start: bool, came_in: Option<PathEntry>, lent: [bool; 2]) -> Self {
-        // Before the search closes, only a track end forces the arrival to reverse.
+        // Without a return path (`None`), only a track end is known to force a reversing arrival.
         let fresh = can_start && came_in.map_or_else(|| !net.turn_end(start), |p| !net.turns_back(p, first));
         Self((u8::from(fresh) * FRESH) | (u8::from(lent[0]) * START) | (u8::from(lent[1]) * END))
     }

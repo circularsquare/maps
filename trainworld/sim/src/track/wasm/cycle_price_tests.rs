@@ -67,3 +67,113 @@ fn t6348_reversal_at_own_stop_out_of_order() {
     let price = net.cycle_cost(&cr, &paths).unwrap();
     assert!((price - running - (5.0 * 180.0 - 30.0)).abs() < 1e-6, "{price} vs running {running}");
 }
+
+#[test]
+fn t7161_router_prices_a_blueprint_end_start_once() {
+    use super::test_util::{api_no_auto, draw_xo, lay_piece};
+    use crate::track::net::{EdgeData, Tracks};
+    use crate::track::params::TrackKind;
+    use crate::track::tests::{edge_with, node, station, world};
+    let mut w = world();
+    let a = node(&mut w, 0.0, 0.0, 0);
+    let b = node(&mut w, 3000.0, 0.0, 0);
+    let c = node(&mut w, 6000.0, 0.0, 0);
+    edge_with(&mut w, a, b, &[], 0, Tracks::new(1), true).unwrap();
+    for n in [a, b, c] {
+        station(&mut w, n, 200);
+    }
+    let blueprint = w.net.alloc_edge();
+    w.apply(lay_piece(&w.net, blueprint, EdgeData {
+        a: b, b: c, tracks: Tracks::new(2), pis: vec![], built: false, off: false, thru: vec![],
+        kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(),
+    })).unwrap();
+    let mut api = api_no_auto();
+    api.w = w;
+    let _xo = draw_xo(&mut api, 5400.0, -2.0, 5600.0, 2.0);
+    let cr = CycleRuns {
+        runs: [&[b, c], &[c, b]], exact: [&[], &[]], vias: [&[], &[]],
+        line: None, one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+    };
+    assert!(api.w.net.turn_end(b) && api.w.net.port_count(b) == 2 && api.w.net.built_ports(b) == 1);
+    let blueprint_cy = api.w.net.route_cycle(&cr).expect("cycle closes on existing track");
+    let blueprint_stored = api.w.net.cycle_cost(&cr, &blueprint_cy.runs).unwrap();
+    cr.assert_price(blueprint_cy.cost_s, blueprint_stored, None);
+
+    // Building B's blueprint port must not change the cycle's price.
+    api.construct_all();
+    assert!(!api.w.net.turn_end(b));
+    let built_cy = api.w.net.route_cycle(&cr).expect("cycle closes once built");
+    assert!((blueprint_cy.cost_s - built_cy.cost_s).abs() < 1e-6, "blueprint {} vs built {}", blueprint_cy.cost_s, built_cy.cost_s);
+}
+
+#[test]
+fn t7161_one_port_end_with_turnless_far_stop() {
+    use super::test_util::api_rich;
+    use crate::track::tests::{edge, node, single, station, world};
+    let mut w = world();
+    let a = node(&mut w, 0.0, 0.0, 0);
+    let j0 = node(&mut w, 1000.0, 0.0, 0);
+    let j1 = node(&mut w, 2000.0, 0.0, 0);
+    let j2 = node(&mut w, 3500.0, 0.0, 0);
+    let j3 = node(&mut w, 4500.0, 0.0, 0);
+    let tail = node(&mut w, 5500.0, 0.0, 0);
+    let b = node(&mut w, 2750.0, 400.0, 0);
+    single(&mut w, a, j0, &[], 0).unwrap();
+    for (u, v) in [(j0, j1), (j1, j2), (j2, j3)] {
+        edge(&mut w, u, v, &[], 0).unwrap();
+    }
+    single(&mut w, j3, tail, &[], 0).unwrap();
+    let lp0 = single(&mut w, j2, b, &[(3400.0, 0.0), (3000.0, 400.0)], 0).unwrap();
+    let lp1 = single(&mut w, b, j1, &[(2500.0, 400.0), (2100.0, 0.0)], 0).unwrap();
+    for s in [a, b] {
+        station(&mut w, s, 200);
+    }
+    let mut api = api_rich();
+    api.w = w;
+    for e in [lp0, lp1] {
+        assert_eq!(api.set_edge_oneway(e, 1), 0, "{}", api.issues());
+    }
+    let net = &api.w.net;
+    assert_eq!(net.port_count(a), 1);
+    assert!(net.turnless(b));
+    let cr = CycleRuns {
+        runs: [&[a, b], &[b, a]], exact: [&[], &[]], vias: [&[], &[]],
+        line: None, one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+    };
+    let cy = net.route_cycle(&cr).expect("cycle reverses at tail before B");
+    assert!(!net.path_reversals(&cy.runs[0]).is_empty(), "run 0 reverses before B");
+    let stored = net.cycle_cost(&cr, &cy.runs).unwrap();
+    cr.assert_price(cy.cost_s, stored, None);
+}
+
+#[test]
+fn t7161_anchor_stop0_turning_behind_prices_once() {
+    use super::stations::TEMPLATE_SIDE;
+    use super::test_util::{api_no_auto, draw_xo, edge_at, ends, free};
+    let mut a = api_no_auto();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let _xo_w = draw_xo(&mut a, 1200.0, 2.0, 1400.0, -2.0);
+    let _xo_e = draw_xo(&mut a, 4400.0, -2.0, 4600.0, 2.0);
+    let place = |a: &mut TrackApi, x: f64, name: &str| -> u32 {
+        let e = edge_at(a, x);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, name.into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "station {name}: {}", a.issue_text());
+        a.last_stations()[0]
+    };
+    let b = place(&mut a, 2000.0, "B");
+    let c = place(&mut a, 4000.0, "C");
+    a.construct_all();
+    let net = &a.w.net;
+    assert_eq!(net.port_count(b), 0, "B is an anchor station");
+    assert!(net.anchor_of(b).is_some());
+    let cr = CycleRuns {
+        runs: [&[b, c], &[c, b]], exact: [&[], &[]], vias: [&[], &[]],
+        line: None, one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+    };
+    let cy = net.route_cycle(&cr).expect("cycle turns behind anchor B");
+    assert!(!net.path_reversals(&cy.runs[0]).is_empty(), "run 0 reverses behind B before C");
+    let stored = net.cycle_cost(&cr, &cy.runs).unwrap();
+    cr.assert_price(cy.cost_s, stored, None);
+}

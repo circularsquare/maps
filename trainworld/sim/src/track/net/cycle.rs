@@ -886,7 +886,7 @@ impl<'a> Pass<'a> {
             labels.push(l);
         };
         for (start, &p) in starts.iter().enumerate().filter(|(_, p)| !self.barred(**p)) {
-            let lend = TurnState::depart(net, self.c.runs[0][0], p, !self.circle && net.track_of(p).is_some(), None, [false; 2]);
+            let lend = TurnState::open(net, self.c.runs[0][0], !self.circle && net.track_of(p).is_some());
             let st = State { start, p, k: past_vias(net, &self.layers, p, 0) as u16, lend };
             let cost = net.entry_time(p);
             push(&mut labels, &mut heap, &mut best_at, Label { cost, st, prev: None, cand: None, lays: false, shunt: false }, cost + self.rest(&st));
