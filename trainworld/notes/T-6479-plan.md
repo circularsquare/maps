@@ -1,5 +1,7 @@
 # T-6479 plan: the ghost from a station's loose end keeps up with the pointer
 
+**Call made mid-build, 12-20 07:45 (orchestrator, to t6479):** Neon's diagnosis is in notes/T-6479.md under "## Before rerun 1" (report r-d9284ade); the plan's model still holds. Two causes: (1) test setup: t6479_station_start's 4 -> 2 target turns right because preview_route shifts the start 7 m, and the test hard-coded a left-turn heading; compute the heading with ghostLocal.ts leaveOf's sign and assert the ghost is non-empty, naming the case, before indexing. (2) production: start_rows in wasm/draw.rs stores rail.own against the unshifted centre line while preview_route's verts are already shifted by route_shift, so every point lands 7 m off; take route_shift into start_rows and the drawn_off_line comparison as the diagnosis describes, or the simpler equivalent you find in the code. Then finish the plan's done list: agent_cargo.py check and test, wasm, typecheck, ghostLocal.test.ts, the NYC sweep, changelog item, gates. The general rule for the full run: fix your own code and test setup and carry on; ask (question.py) before you change any test's expected result, loosen or skip a check, or change a rule. Report with Fate.
+
 Read-only plan, 12-20, on master 511ab549c. Nothing was run. Paths are under `trainworld/sim/src/track/` unless they
 start with `app/` (`trainworld/app/src/`). Her words 12-14: "the track ghost is slightly slow to respond when
 extending from a station loose end ... we should def try to get this faster"; after 0.5.0.2: "still pretty laggy".
