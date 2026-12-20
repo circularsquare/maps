@@ -247,3 +247,169 @@ fn t3651_passing_tracks_click_order_never_matters() {
         }
     }
 }
+
+/// T-7186: a station on one-way single track takes passing tracks (one more track running its way, with a platform),
+/// quotes the blueprint price delta in both loop and non-loop cases, routes the stopping local onto the added track
+/// with a hold while the express keeps the straight through track, and still refuses a one-track station on double track.
+#[test]
+fn t7186_one_way_single_station_takes_passing_tracks() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::net::{path_edge, path_key};
+    use crate::track::upgrades::PASSING;
+
+    let east_leg = |net: &crate::track::net::Network| -> (u32, bool) {
+        let e = (0..net.edge_count() as u32)
+            .find(|&e| {
+                net.edge_ok(e)
+                    && net.edge_tracks[e as usize] == 1
+                    && ((net.node_x[net.edge_a[e as usize] as usize] < net.node_x[net.edge_b[e as usize] as usize])
+                        == (net.edge_way(e) == WAY_AB))
+            })
+            .expect("east-running one-way single leg");
+        let ab_east = net.node_x[net.edge_a[e as usize] as usize] < net.node_x[net.edge_b[e as usize] as usize];
+        (e, ab_east)
+    };
+
+    for rh in [true, false] {
+        let tag = format!("rh={rh}");
+        // Case 1 (mid-leg, passing loop): full behaviour + price check.
+        let mut a = pair_track(rh, 200.0);
+        let st_a = station_near(&mut a, 1200.0, 0.0);
+        let st_c = station_near(&mut a, 4800.0, 0.0);
+        let (leg, ab_east) = east_leg(&a.w.net);
+        let leg_way = a.w.net.edge_way(leg);
+        let (mx, my, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(leg), a.w.net.edge_len[leg as usize] * 0.5);
+        let st_b = station_near(&mut a, mx, my);
+        let local = new_line(&mut a, &[st_a, st_b, st_c]);
+        let express = new_line(&mut a, &[st_a, st_c]);
+        assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+
+        assert_ne!(a.w.net.station_one(st_b), 0, "{tag}: B starts one-track");
+        let (e_b_before, _) = a.w.net.anchor_of(st_b).unwrap();
+        let orig_keys: Vec<u8> = a.w.net.piece_tracks(e_b_before).map(|t| a.w.net.track(t).key).collect();
+
+        let quote = a.station_upgrade_cost(st_b, PASSING);
+        assert!(quote.is_finite() && quote > 0.0, "{tag}: B quotes finite positive price, got {quote}");
+        let bp0 = a.costs()[0] - a.costs()[1];
+        assert_eq!(a.set_station_upgrade(&[st_b], PASSING, true), 0, "{tag}: {}", a.issues());
+        assert!(crate::track::loops::on_loop(&a.w.net, st_b, false), "{tag}: mid-leg B is on a passing loop");
+        let bp1 = a.costs()[0] - a.costs()[1];
+        assert!((bp1 - bp0 - quote).abs() < 1e-6, "{tag} loop: quote {quote} vs blueprint delta {}", bp1 - bp0);
+        let cash0 = a.cash();
+        assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+        assert!(cash0 - a.cash() >= quote - 1e-6, "{tag} loop: Construct charged {} against quote {quote}", cash0 - a.cash());
+
+        let net = &a.w.net;
+        let (e_b, _) = net.anchor_of(st_b).unwrap();
+        let piece_ways: Vec<u8> = net.piece_tracks(e_b).map(|t| net.track(t).way).collect();
+        let want_way = if (net.node_x[net.edge_a[e_b as usize] as usize] < net.node_x[net.edge_b[e_b as usize] as usize]) == ab_east {
+            leg_way
+        } else {
+            if leg_way == WAY_AB { WAY_BA } else { WAY_AB }
+        };
+        assert_eq!(piece_ways.len(), 2, "{tag}: B's piece has two tracks: {piece_ways:?}");
+        assert!(piece_ways.iter().all(|&w| w == want_way), "{tag}: both tracks run the leg's way ({want_way}): {piece_ways:?}");
+        assert_eq!(net.station_data(st_b).unwrap().at.len(), 2, "{tag}: B has two platforms");
+        assert_eq!(net.station_one(st_b), 0, "{tag}: B is no longer one-track");
+        assert_eq!(a.station_passing_state(st_b), 2, "{tag}: B has built passing tracks");
+        assert!(a.station_upgrade_cost(st_b, PASSING).is_nan(), "{tag}: second quote is NaN");
+
+        let net = &a.w.net;
+        let passing_keys: Vec<u8> = net.piece_tracks(e_b).map(|t| net.track(t).key).filter(|k| !orig_keys.contains(k)).collect();
+        assert_eq!(passing_keys.len(), 1, "{tag}: one added track key: {passing_keys:?}");
+        let east_run = (0..2).find(|&r| a.w.svc.lines[local as usize].runs[r].nodes.contains(&st_b)).expect("local run stops at B");
+        let loc_run = &a.w.svc.lines[local as usize].runs[east_run];
+        let k = loc_run.nodes.iter().position(|&n| n == st_b).unwrap();
+        let loc_key = path_key(net.d_path_entry(loc_run.segs[k - 1]));
+        assert_eq!(loc_key, passing_keys[0], "{tag}: local stops at B on the added track");
+        let stop_idx = loc_run.stop_idx.iter().position(|&idx| idx as usize == k).expect("B is a stop of local");
+        let hold = loc_run.stop_holds[0][stop_idx];
+        assert!(hold > 0.0, "{tag}: local has a positive hold at B, got {hold}");
+
+        let ex_run = (0..2)
+            .find(|&r| a.w.svc.lines[express as usize].runs[r].segs.iter().any(|&x| path_edge(net.d_path_entry(x)) == e_b))
+            .expect("express passes through B's piece");
+        let ex_path: Vec<_> = a.w.svc.lines[express as usize].runs[ex_run].segs.iter().map(|&x| net.d_path_entry(x)).collect();
+        let mut saw_b = false;
+        for w in ex_path.windows(2) {
+            if path_edge(w[1]) == e_b && path_edge(w[0]) != e_b {
+                saw_b = true;
+                assert!(net.moves_from_bent(w[0]).any(|(q, _, b)| path_edge(q) == e_b && b), "{tag}: B's branch node distinguishes a bent passing track");
+                let bent = net.moves_from_bent(w[0]).find(|&(q, _, _)| q == w[1]).map(|(_, _, b)| b);
+                assert_eq!(bent, Some(false), "{tag}: express enters B on the straight through track");
+            }
+        }
+        assert!(saw_b, "{tag}: express enters B's piece {e_b}");
+
+        // A one-track station on double track still quotes NaN.
+        assert_eq!(a.set_station_tracks(st_a, true), 0, "{tag}: {}", a.issues());
+        assert_ne!(a.w.net.station_one(st_a), 0, "{tag}: A is now one-track on double");
+        assert!(a.station_upgrade_cost(st_a, PASSING).is_nan(), "{tag}: one-track station on double track quotes NaN");
+
+        // Case 2 (near the west joint with the double, no passing loop): base price change is in the quote.
+        let mut a2 = pair_track(rh, 200.0);
+        let (leg2, ab_east2) = east_leg(&a2.w.net);
+        let s_near = if ab_east2 { 100.0 } else { a2.w.net.edge_len[leg2 as usize] - 100.0 };
+        let (bx, by, _) = crate::track::geom::pos_at(a2.w.net.edge_pieces(leg2), s_near);
+        let st_b2 = station_near(&mut a2, bx, by);
+        assert_eq!(a2.construct_all(), 0, "{tag} non-loop: {}", a2.issues());
+        let quote2 = a2.station_upgrade_cost(st_b2, PASSING);
+        assert!(quote2.is_finite() && quote2 > 0.0, "{tag} non-loop: finite positive quote, got {quote2}");
+        let bp0 = a2.costs()[0] - a2.costs()[1];
+        assert_eq!(a2.set_station_upgrade(&[st_b2], PASSING, true), 0, "{tag} non-loop: {}", a2.issues());
+        assert!(!crate::track::loops::on_loop(&a2.w.net, st_b2, false), "{tag} non-loop: B2 near double joint is not a passing loop");
+        let bp1 = a2.costs()[0] - a2.costs()[1];
+        assert!((bp1 - bp0 - quote2).abs() < 1e-6, "{tag} non-loop: quote {quote2} vs blueprint delta {}", bp1 - bp0);
+        let cash0 = a2.cash();
+        assert_eq!(a2.construct_all(), 0, "{tag} non-loop: {}", a2.issues());
+        assert!(cash0 - a2.cash() >= quote2 - 1e-6, "{tag} non-loop: Construct charged {} against quote {quote2}", cash0 - a2.cash());
+
+        // Case 3 (node station at a plain joint on a one-way single leg): accepted like an anchor.
+        let mut a3 = api(rh);
+        assert_eq!(a3.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{tag} node: {}", a3.issues());
+        let mid = node_near(&a3, 2000.0, 0.0);
+        assert_eq!(a3.add_route(&ends(at_node(&a3, mid), free(4000.0, 0.0)), &[], 1, false), 0, "{tag} node: {}", a3.issues());
+        let leg_edges: Vec<u32> = (0..a3.w.net.edge_count() as u32).filter(|&e| a3.w.net.edge_ok(e)).collect();
+        for &e in &leg_edges {
+            let w = if a3.w.net.node_x[a3.w.net.edge_a[e as usize] as usize] < a3.w.net.node_x[a3.w.net.edge_b[e as usize] as usize] { WAY_AB } else { WAY_BA };
+            assert_eq!(a3.set_edge_oneway(e, w), 0, "{tag} node: {}", a3.issues());
+        }
+        let home_e = leg_edges[0];
+        let home_end = if a3.w.net.edge_a[home_e as usize] == mid { 0 } else { 1 };
+        let home_key = a3.w.net.edge_recs[home_e as usize].recs()[0].key;
+        let sd = crate::track::net::StationData {
+            platform: 120,
+            name: "N".into(),
+            named: false,
+            built: false,
+            off: false,
+            upgrades: 0,
+            berth: None,
+            day: 0,
+            one: 0,
+            fare: 0,
+            own: String::new(),
+            road: None,
+            at: crate::track::net::PlatformsAt(vec![crate::track::net::PlatformAt::On {
+                piece: home_e,
+                key: home_key,
+                along: crate::track::net::Where::End(home_end),
+                face: 0,
+            }]),
+            id: None,
+        };
+        assert_eq!(a3.run(Op::Station { node: mid, data: Some(sd) }), 0, "{tag} node: {}", a3.issues());
+        assert!(a3.w.net.is_station(mid) && a3.w.net.anchor_of(mid).is_none(), "{tag} node: station is on the joint node");
+        assert_ne!(a3.w.net.station_one(mid), 0, "{tag} node: starts one-track");
+        assert_eq!(a3.construct_all(), 0, "{tag} node: {}", a3.issues());
+        let quote3 = a3.station_upgrade_cost(mid, PASSING);
+        assert!(quote3.is_finite() && quote3 > 0.0, "{tag} node: finite positive quote, got {quote3}");
+        let bp0 = a3.costs()[0] - a3.costs()[1];
+        assert_eq!(a3.set_station_upgrade(&[mid], PASSING, true), 0, "{tag} node: {}", a3.issues());
+        let bp1 = a3.costs()[0] - a3.costs()[1];
+        assert!((bp1 - bp0 - quote3).abs() < 1e-6, "{tag} node: quote {quote3} vs blueprint delta {}", bp1 - bp0);
+        assert_eq!(a3.construct_all(), 0, "{tag} node: {}", a3.issues());
+        assert_eq!(a3.station_passing_state(mid), 2, "{tag} node: built passing tracks");
+        assert_eq!(a3.w.net.node_tracks(mid), 2, "{tag} node: two tracks at joint");
+    }
+}

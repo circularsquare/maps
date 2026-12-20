@@ -994,7 +994,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station naturally is (players, 2026-11-13). Placed only on track running through, the same tracks
   both sides, or at the end of single track (`OneTrackHere`; T-3411). Priced as a single-track station; switching a built one to both
   tracks pays the difference (the dashed box's hover says "Costs $X"), to one track is free with nothing back; a blueprint one switches free and
-  undoes; a built station's switch plays the upgrade sound. A one-track station has no terminal and no passing tracks (they go when it switches). Single
+  undoes; a built station's switch plays the upgrade sound. A one-track station has no terminal, and has passing tracks only on one-way single track (elsewhere they go when it switches). Single
   track rebuilt double makes it an ordinary station; double rebuilt single keeps it one-track (no
   passing). Demand: a pass boards,
   alights and changes nobody (`span` -1 for that route node, demand-kernel.md 4.3). A station of the
@@ -1042,7 +1042,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     map draws no sidings and no train past the platform (T-3053); it draws the box's two ends as thick dark bars
     reaching a little past its sides, like buffer stops (T-1416).
   - **Passing tracks** (T-2231, T-3972, T-4796; `track/passing.rs`, notes/T-3972.md): the button runs Add a track at the station
-    on each running direction’s side. At any station on two or more tracks (rail or off-street tram, up to 16 tracks; refused on single track,
+    on each running direction’s side. At any station on two or more tracks or on one-way single track (rail or off-street tram, up to 16 tracks; refused on two-way single track,
     a passing loop, a port, a BRT stop, a busway, street tram or a station joined across pieces), Add a track cuts the
     track past each platform end by the longest of the turnback distance (`loops::run_out`), the stored curve's reach
     plus `SPREAD_CLEAR_M` + 1 m and the distance needed to part by one track pitch (80 m for 4 m spacing)

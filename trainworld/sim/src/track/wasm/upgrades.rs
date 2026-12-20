@@ -139,10 +139,22 @@ impl TrackApi {
     }
 
     /// T-3972: read-only quote of what `add_passing_tracks` at `nodes` adds to the blueprint, US$M; NaN where refused.
-    pub fn passing_cost(&self, nodes: &[u32]) -> f64 {
+    pub fn passing_cost(&mut self, nodes: &[u32]) -> f64 {
         let (mut sum, mut any) = (0.0, false);
         for node in self.stop_nodes(nodes) {
-            let c = self.w.net.passing_quote(node);
+            let c = if self.w.net.node_tracks(node) == 1 {
+                // Single-track stations can change base station price (loop vs 2-track), so price via the edit's own dry run.
+                match self.w.passing_ops(node, false) {
+                    Ok((ops, fresh)) => {
+                        let c = self.w.trial(Op::Batch(ops)).map_or(f64::NAN, |r| (r.cost_after - r.built_after) - (r.cost_before - r.built_before));
+                        self.release(&fresh.0, &fresh.1);
+                        c
+                    }
+                    Err(_) => f64::NAN,
+                }
+            } else {
+                self.w.net.passing_quote(node)
+            };
             if c.is_finite() {
                 sum += c;
                 any = true;

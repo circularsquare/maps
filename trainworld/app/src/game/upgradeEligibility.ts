@@ -24,7 +24,7 @@ export function housedStationIds(): Set<string> {
   return new Set([...buildingMembersById.value.values()].flat());
 }
 
-/** T-3332, T-3964: a one-track stop node of the station: no terminal and no passing tracks for any (they are shared). */
+/** T-3332, T-3964: a one-track stop node of the station: no terminal for any (they are shared). */
 export function oneTrackAny(s: StationInput, w: WorldView | null | undefined): boolean {
   const nodes = stationNodes(s.id);
   if (nodes.length < 2 || !w) return !!s.one;

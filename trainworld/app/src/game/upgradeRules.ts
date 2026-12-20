@@ -121,7 +121,7 @@ export function upgradeCellState(s: StationInput, bit: number, ctx: UpgradeEligi
   }
   if (bit === UPGRADE.passing) {
     if (on || (ctx.passingState ?? 0) > 0) return "on";
-    return ctx.oneTrack || ctx.passingBarred ? "ineligible" : "available";
+    return ctx.passingBarred ? "ineligible" : "available";
   }
   return "ineligible";
 }

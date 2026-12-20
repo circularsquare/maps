@@ -34,7 +34,7 @@ fn passing_sides(tracks: &Tracks, right_hand: bool) -> Vec<(u8, bool)> {
 fn passing_candidate(net: &Network, n: u32) -> Result<(), Issue> {
     let here = Issue::PassingHere { node: n };
     let d = net.station_data(n).ok_or(Issue::NoSuchNode { node: n })?;
-    if d.one != 0 {
+    if d.one != 0 && !(net.node_tracks(n) == 1 && net.leg_stop(n)) {
         return Err(Issue::OneTrackHere { node: n });
     }
     if net.platform_len(n) == 0 || d.berth.is_some() || d.road.is_some() || super::loops::on_loop(net, n, false) || net.station_passing_state(n) > 0 {
@@ -117,7 +117,7 @@ impl TrackWorld {
             extra.push(PlatformAt::On { piece: e, key, along: w, face });
         }
         at.extend(extra);
-        ops.push(Op::Station { node: n, data: Some(StationData { at, ..sd }) });
+        ops.push(Op::Station { node: n, data: Some(StationData { at, one: 0, ..sd }) });
         Ok(())
     }
 
@@ -290,7 +290,8 @@ impl TrackWorld {
             let on: Vec<u32> = took.iter().filter(|x| x.1.iter().any(|l| broken.contains(l))).map(|x| x.0).collect();
             Err((all.clone(), if on.is_empty() { all } else { on }))
         };
-        let (mut laid, suspects) = match batch(self, &stations) {
+        let multi: Vec<u32> = stations.iter().copied().filter(|&n| self.net.node_tracks(n) > 1).collect();
+        let (mut laid, suspects) = match batch(self, &multi) {
             Ok(took) => (took, vec![]),
             Err((took, suspects)) => {
                 let rest: Vec<u32> = took.iter().copied().filter(|n| !suspects.contains(n)).collect();

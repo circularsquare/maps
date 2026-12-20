@@ -1274,7 +1274,7 @@
   "issues.joinKind": "Refusal of Join to station when either station is a ferry port or a BRT station.",
   "issues.oneTrackJoined": "Refusal when removing one platform of a station made of several joined ones: the station has a terminal, which every part of it shares, so each part keeps both its platforms.",
   "issues.oneTrackHere": "Why a station with its platform on one track can't go here: it needs plain track running through the station (not a track end, not a junction).",
-  "issues.passingHere": "Refusal when the player adds passing tracks at a station where they can't be laid as track: single track, a passing loop, a port, BRT or street tram stop, a station across pieces, at a junction or line end, another station's platforms too close, or more than 16 tracks.",
+  "issues.passingHere": "Refusal when the player adds passing tracks at a station where they can't be laid as track: two-way single track, a passing loop, a port, BRT or street tram stop, a station across pieces, at a junction or line end, another station's platforms too close, or more than 16 tracks.",
   "issues.singleFlyover": "Why double track at a flying junction can't be rebuilt as single track.",
   "issues.singlePassing": "Why double track next to a station with passing tracks can't be made single track: the station needs it double and the piece is too short to split.",
   "issues.nothingToConstruct": "Refusal of Construct.",

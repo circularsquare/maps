@@ -224,10 +224,10 @@ fn piece_reach(news: Sides, net: &Network, n: u32, e: u32, l: f64) -> (f64, f64)
     (base, base.max(station_parting(news, net, n, e)))
 }
 
-/// Piece `e` takes passing tracks: two tracks or more, room for two more, not a busway or street track.
+/// Piece `e` takes passing tracks: two tracks or more or one-way single, room for two more, not a busway or street track.
 fn fits(net: &Network, e: u32) -> bool {
     let k = net.edge_kind[e as usize];
-    net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 && (net.edge_recs[e as usize].n() as usize) + 2 <= MAX_TRACKS && !k.is_busway() && k != TrackKind::StreetTram
+    net.edge_ok(e) && (net.edge_recs[e as usize].n() >= 2 || net.one_way_single(e)) && (net.edge_recs[e as usize].n() as usize) + 2 <= MAX_TRACKS && !k.is_busway() && k != TrackKind::StreetTram
 }
 
 // Compare sides and running directions along the node's axis, but keep local slots for track_on.
@@ -352,7 +352,8 @@ impl Network {
     }
 
     pub(super) fn station_joint_pieces(&self, n: u32, news: Sides) -> Result<impl Iterator<Item = u32> + '_, Issue> {
-        if station_joint(news, self, n) && self.axis_platform_slots(n).iter().all(Option::is_some) {
+        let have = self.axis_platform_slots(n).iter().flatten().count();
+        if station_joint(news, self, n) && have >= self.node_tracks(n).min(2) as usize {
             Ok(self.node_ports[n as usize].ends().iter().map(|&c| c >> 1))
         } else {
             Err(Issue::PassingHere { node: n })
