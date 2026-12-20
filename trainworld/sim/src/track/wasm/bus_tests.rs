@@ -1771,7 +1771,7 @@ fn a_train_line_refuses_a_brt_station_as_a_stop() {
 }
 
 #[test]
-fn a_saved_train_line_with_a_brt_stop_loads_and_can_drop_it() {
+fn a_saved_train_lines_brt_stop_is_dropped_on_load() {
     let mut a = api();
     let (l, st) = rail(&mut a, 2, 2000.0);
     let b = a.new_line_id();
@@ -1780,24 +1780,46 @@ fn a_saved_train_line_with_a_brt_stop_loads_and_can_drop_it() {
     assert_eq!(a.add_brt_station(1000.0, 220.0, 0.0, "Mid".into()), 0, "{}", a.issues());
     let brt = a.last_brt_station();
 
+    // (a) A built rail line saved unrouted with a BRT stop between its real stops.
     let mut d = a.w.net.line_data(l).unwrap();
-    (d.stops, d.path, d.runs) = (vec![brt], vec![], [vec![], vec![]]);
-    let saved_l = a.w.net.alloc_line();
-    a.w.net.set_line(saved_l, Some(d)).unwrap();
+    let with_brt = vec![st[0], brt, st[1]];
+    d.stops = with_brt.clone();
+    d.path = vec![];
+    d.back = None;
+    d.only.push((brt, 1));
+    d.runs = [
+        with_brt.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect(),
+        with_brt.iter().rev().map(|&s| crate::track::runs::RunStop::auto(s)).collect(),
+    ];
+    a.w.net.set_line(l, Some(d.clone())).unwrap();
 
-    let bytes = crate::track::save::encode(&a.w.net);
-    let w = crate::track::world::TrackWorld::new(crate::track::save::decode(&bytes).unwrap());
-    assert!(w.net.line_ok(saved_l) && w.net.line_stops(saved_l) == [brt] && !w.net.line_broken[saved_l as usize], "kept, not broken");
-    assert!(w.net.check_line(saved_l).is_ok());
+    // (b) A rail line whose only stop is the BRT station.
+    (d.stops, d.path, d.back, d.runs, d.only) = (vec![brt], vec![], None, [vec![], vec![]], vec![]);
+    let only_brt = a.w.net.alloc_line();
+    a.w.net.set_line(only_brt, Some(d)).unwrap();
 
-    let mut b = TrackApi::new(-73.985, 40.758, true);
-    b.w = w;
-    assert_ne!(b.set_stops(saved_l, &[brt]), 0);
-    assert!(b.issue_kinds().contains("BrtStop"), "{}", b.issue_kinds());
-    assert_eq!(b.line_stops(saved_l), vec![brt]);
+    let saved = a.save();
+    assert!(a.load(&saved));
 
-    assert_eq!(b.set_stops(saved_l, &st), 0, "{}", b.issues());
-    assert_eq!(b.line_stops(saved_l), st);
+    assert_eq!(a.line_stops(l), st);
+    assert!(a.w.net.line_only(l).iter().all(|x| !a.w.net.trackless(x.0)), "dropped BRT stop's board/disembark mark cleared");
+    assert!(a.w.net.check_line(l).is_ok(), "{:?}", a.w.net.check_line(l));
+    assert!(a.w.svc.lines[l as usize].running, "dropped BRT stop should leave the train line running");
+
+    assert!(a.w.net.line_ok(only_brt) && a.line_stops(only_brt).is_empty() && !a.w.net.line_broken[only_brt as usize]);
+    assert!(a.w.net.check_line(only_brt).is_ok());
+
+    assert!(stops(&a, b).iter().any(|s| s[5] == brt as f64), "BRT bus line still stops at its BRT station: {:?}", stops(&a, b));
+
+    for id in 0..a.w.net.line_count() as u32 {
+        if a.w.net.line_ok(id) && !a.w.net.is_bus(id) && !a.w.net.is_ferry(id) {
+            assert!(a.w.net.line_stops(id).iter().all(|&s| !a.w.net.is_brt_station(s)), "line {id} kept a BRT stop");
+            assert!(
+                a.w.net.line_runs(id).iter().flatten().all(|s| !a.w.net.is_brt_station(s.serves) && !a.w.net.is_brt_station(s.node)),
+                "line {id} kept a BRT run stop"
+            );
+        }
+    }
 }
 
 #[test]

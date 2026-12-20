@@ -354,10 +354,9 @@ fn a_train_line_refuses_a_ferry_port_as_a_stop() {
     assert!(a.issue_kinds().contains("PortStop"), "{}", a.issue_kinds());
 }
 
-/// T-3911: a save made when a train line could stop at a port still loads that line as it was; only an edit of it
-/// is refused.
+/// T-7245: a save made when a train line could stop at a port drops that stop on load; adding it back is refused.
 #[test]
-fn a_saved_train_line_with_a_port_stop_loads_as_it_was() {
+fn a_saved_train_lines_port_stop_is_dropped_on_load() {
     let mut a = api();
     let (p, q) = (port(&mut a, 0.0, "Whitehall"), port(&mut a, 8000.0, "St George"));
     let f = ferry_line(&mut a, &[p, q], &straight(&[0.0, 8000.0], &[0, 1], 25.0));
@@ -367,8 +366,9 @@ fn a_saved_train_line_with_a_port_stop_loads_as_it_was() {
     a.w.net.set_line(l, Some(d)).unwrap();
     let bytes = crate::track::save::encode(&a.w.net);
     let w = crate::track::world::TrackWorld::new(crate::track::save::decode(&bytes).unwrap());
-    assert!(w.net.line_ok(l) && w.net.line_stops(l) == [p] && !w.net.line_broken[l as usize], "kept, not broken");
+    assert!(w.net.line_ok(l) && w.net.line_stops(l).is_empty() && !w.net.line_broken[l as usize], "dropped, not broken");
     assert!(w.net.check_line(l).is_ok());
+    assert_eq!(w.net.line_stops(f), &[p, q]);
     let mut b = TrackApi::new(-73.985, 40.758, true);
     b.w = w;
     assert_ne!(b.set_stops(l, &[p]), 0);

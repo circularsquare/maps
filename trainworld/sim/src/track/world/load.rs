@@ -61,7 +61,14 @@ impl TrackWorld {
         let mut fill_ops = self.net.migrate_runs();
         // keep_backs checks both runs, including stops omitted from both in older saves.
         for l in 0..self.net.line_count() as u32 {
-            if !self.net.line_ok(l) || self.net.is_bus(l) || self.net.is_ferry(l) || self.net.line_exact[l as usize] { continue; }
+            if !self.net.line_ok(l) || self.net.is_bus(l) || self.net.is_ferry(l) { continue; }
+            if load
+                && (self.net.line_stops(l).iter().any(|&s| self.net.trackless(s))
+                    || self.net.line_runs(l).iter().flatten().any(|s| self.net.trackless(s.serves) || self.net.trackless(s.node)))
+            {
+                fill_ops |= self.drop_no_track_stops(l);
+            }
+            if self.net.line_exact[l as usize] { continue; }
             if crate::track::runs::has_unserved(self.net.line_runs(l), self.net.line_stops(l)) {
                 let mut d = self.net.line_data(l).unwrap();
                 crate::track::runs::serve_unserved(&mut d.runs, &d.stops);
@@ -142,6 +149,54 @@ impl TrackWorld {
             }
         }
         self.settle_net();
+    }
+
+    /// T-7245: drop any trackless station (BRT station or ferry port) saved on a rail line,
+    /// and re-route an unrouted line once on its existing track when two or more stops remain.
+    fn drop_no_track_stops(&mut self, l: u32) -> bool {
+        let Some(mut d) = self.net.line_data(l) else { return false };
+        crate::track::runs::drop_station(&mut d.runs, d.exact, |s| {
+            !self.net.trackless(s.serves) && !self.net.trackless(s.node)
+        });
+        d.sync_stops(&self.net);
+        d.only.retain(|x| !self.net.trackless(x.0));
+        d.back = None;
+        if d.path.is_empty() && d.stops.len() >= 2 {
+            let needs_r1 = !d.one_way && !crate::track::runs::exact_closed(&d.runs[0]);
+            if (!d.exact && (d.runs[0].len() < 2 || (needs_r1 && d.runs[1].len() < 2)))
+                || (d.exact && d.runs[0].len() < 2)
+            {
+                d.runs = crate::track::runs::autofill(&self.net, &d.runs, &d.stops, d.one_way, None);
+            } else if d.exact && needs_r1 && d.runs[1].is_empty() {
+                crate::track::runs::seed_empty_lap1(
+                    &self.net,
+                    &mut d,
+                    &[],
+                    &crate::track::complexes::ComplexesOnce::new(),
+                );
+            }
+            let mut routed = d.clone();
+            if super::net::CycleInput::on_track(&self.net, l, &mut routed) {
+                let rr = routed.run_rules(&self.net);
+                let ok = self
+                    .net
+                    .check_route_with(
+                        l,
+                        &routed.stops,
+                        &routed.path,
+                        self.net.runs_once(l, &routed.stops, &routed.path),
+                        routed.back.as_ref(),
+                        routed.rules(&rr, l),
+                        &routed.runs,
+                    )
+                    .is_ok();
+                if ok {
+                    d = routed;
+                    self.load_routed.push(l);
+                }
+            }
+        }
+        self.net.set_line(l, Some(d)).is_ok()
     }
 
     pub(crate) fn derive_pending(&mut self) {
