@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-20 09:07 (orchestrator, answering t6457's question 2):** Open it again yourself: node trainworld/checks/play.mjs (how-to at its top) starts a hosted game on your port the same way you did for the pre-edit repro; a game closing after idle is normal. If play.mjs refuses to open one, report the exact command and its output. Question: "T-6457 hosted game on 6189 disappeared after pre-edit repro and typecheck. play.mjs status --port 6189 says no games open. Please restore the game so I can run the required post-edit probe and screenshot. Pre-edit confirmed 67.56 viewport px overrun for three 22.5px rows."
 
+**Call made mid-build, 12-20 09:08 (orchestrator, answering t6457's question 3):** Right, don't start one yourself. Finish your edit and typecheck, then report with Fate: left: post-edit probe and screenshot. I'll resume you at once, and the resume opens a fresh game on your port. Question: "Launch explicitly says do not run play.mjs start or serve, a process you start in a tool call ends with the call. Pre-edit I only used reload on the game you started. Please restart externally or confirm explicit override of that restriction and how to keep it running."
+
 Written 12-20 against master 8d6678300; revised after Neon's check (notes/T-6457-check.md, two build hazards folded in
 below). Read only; nothing was run. The code shows a path that gives exactly the report (dots at 25 px steps below the
 list, over Schedule, while Edit stops is on), so no save is needed.
