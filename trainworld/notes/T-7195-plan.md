@@ -41,7 +41,9 @@ here differs from Anita's ask, and no goal is made less true: no refusal, rollba
 ## Changes
 - **capacity.rs `line_active_rail`:** add the not-broken clause; its doc says "running" includes not broken.
 - **wasm/kept.rs**
-  - `line_money`: `flags` gains the network's broken bit for a line in the network. `LineMoney.flags` doc names it.
+  - `line_money`: `flags` gains the network's broken bit at bit 8 (`<< 8`), for a line in the network (0 otherwise).
+    Bits 0-3 are ok, running, bus, ferry and `live_runs` sits from bit 4 (at most 2, so bits 4-5); 8 leaves room.
+    `LineMoney.flags` doc names it.
   - `LineK.used` doc: "an ok rail line's live runs" becomes "an active rail line's (`line_active_rail`)".
 - **docs/architecture.md**, the sentence "The patch leaves out a line whose owed services could say otherwise of it
   (broken or mended, ...)": drop "broken or", and add that a line an edit breaks runs nothing from the click, its row,
@@ -89,9 +91,17 @@ None.
 ## Edit time and derived state
 - **Edit time ok.** One indexed read per `line_active_rail` call, inside passes over lines that exist already. The
   `LineMoney` bit rides `lines_moved`, already a pass over the lines at each refresh. No new scan, no skipped cache.
-- **Derived state:** the Kept's per-line `moves`, `used` and platform spans, and its `pairs` and `in_use`, now depend
-  on `line_broken`. Kept in sync by the `LineMoney` compare and `units_key`'s `active` bit; `kept_check` compares them
-  with a whole read.
+- **Derived state:** the Kept's cached `LineK.used`, `LineK.moves` and `plat_spans`, and from them `pairs` and
+  `in_use`, now also depend on `net.line_broken`. Where they are refreshed: `Kept::refresh` runs `lines_moved`, which
+  compares every line's `LineMoney` (now with the broken bit) and adds a line whose bit flipped to `noted`; then
+  `lines_noted` sees `units_key`'s `active` bit moved and works out `line_units` again (its `used` and `moves` symdiffed
+  into `in_use` and `node_moves`, the nodes into `pairs_dirty`, then `pairs_at`), and `platforms_noted` redoes
+  `plat_spans`. `kept_check` compares all of them with a whole read (`Kept::from_whole`).
+- **Why storing is not simpler:** these caches exist so a click reads a few lines, not every line (T-4299). Storing
+  "runs nothing" once in the service at the click (`LineSvc` reset in `commit_local`) would make every reader right
+  with no new input, but the owed work reads that service as the trains running before the click (`before_edit`,
+  `owed_from`, `put_back_run`, the first owed click's undo), so it moves far more than this landing. The broken flag is
+  already the one stored fact; the Kept just needs to name it as an input.
 - Sketches set `line_broken` too (`derive_trial`); a line a sketch breaks also counts nowhere while sketched, the same
   reading. Kept is noted only by applied edits, so no sketch reaches it.
 
@@ -106,8 +116,11 @@ Fixture: `scenes::y_junction` (wasm/tests/scenes.rs, as `test_util::scenes`): li
 Branch) through a flat double-track junction, where B's eastbound move crosses M's westbound one. The second break
 copies the isolated-station stop click of `t7210_broken_line_reads_no_service_while_owed` (wasm/exact_tests.rs).
 New test `t7195_broken_line_counts_at_no_junction_while_owed`, on a fresh scene for each of two breaks:
-1. **Delete:** `delete_parts` on the piece past an end station (past Main, `piece_near(4800, 0)`; past Branch if that
-   doesn't break M), leaving both junction pieces live.
+1. **Delete:** on `scenes::y_junction()` (lines from its struct: `main_line`, `branch_line`, `junction`),
+   `delete_parts(&[scenes::piece_near(&a, 4800.0, 0.0)], &[], &[])`, the piece past Main (Main's station node at
+   x 4400 splits the trunk route), as `t7190_delete_parts_clears_broken_line_path_and_undo_restores` calls it. If that
+   doesn't break M, the piece past Branch, `piece_near(&a, 4400.0, 1900.0)`. Both leave `trunk_piece`, `main_piece`
+   and `branch_piece` (the junction's pieces) live.
 2. **Routeless stop click** on B (an isolated station, as t7210).
 
 For each:
