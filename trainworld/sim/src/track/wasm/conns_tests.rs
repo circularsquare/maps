@@ -329,22 +329,27 @@ fn t6150_a_wider_end_meets_a_narrower_one_in_a_fan() {
         let pw = ends_p.iter().find(|e| b.w.net.edge_tracks[e.edge as usize] == wide).unwrap().edge;
         let pnr = ends_p.iter().find(|e| b.w.net.edge_tracks[e.edge as usize] == narrow).unwrap().edge;
         let pairs = b.w.net.conns_at(pn);
-        assert_eq!(pairs.len(), narrow as usize, "{wide}x{narrow}: settled 1-to-1 pairs has {narrow} pairs, got {pairs:?}");
+        if wide == 4 && narrow == 3 {
+            // R9 (T-7209): end eases make wide slot 2 meet hand-linked narrow slot 1, so all 4 fan pairs join.
+            assert_eq!(pairs, &[(1, 5), (2, 6), (3, 6), (4, 7)]);
+        } else {
+            assert_eq!(pairs.len(), narrow as usize, "{wide}x{narrow}: settled 1-to-1 pairs has {narrow} pairs, got {pairs:?}");
 
-        let rank_of = |id: u32| {
-            let me = ends_p.iter().find(|x| x.at.id == id).unwrap();
-            ends_p.iter().filter(|x| x.at.port == me.at.port && x.at.pos < me.at.pos).count()
-        };
-        let mut mapped = vec![];
-        for s in 0..narrow as usize {
-            let nid = id_of(&b, pnr, s, pn);
-            let ms: Vec<u32> = pairs.iter().filter_map(|&(x, y)| if x == nid { Some(y) } else if y == nid { Some(x) } else { None }).collect();
-            assert_eq!(ms.len(), 1, "{wide}x{narrow}: narrower slot {s} meets 1 wider track, got {ms:?}");
-            mapped.push((rank_of(ms[0]), rank_of(nid)));
-        }
-        mapped.sort_unstable();
-        for w in mapped.windows(2) {
-            assert!(w[0].1 < w[1].1, "{wide}x{narrow}: settled meetings cross: {mapped:?}");
+            let rank_of = |id: u32| {
+                let me = ends_p.iter().find(|x| x.at.id == id).unwrap();
+                ends_p.iter().filter(|x| x.at.port == me.at.port && x.at.pos < me.at.pos).count()
+            };
+            let mut mapped = vec![];
+            for s in 0..narrow as usize {
+                let nid = id_of(&b, pnr, s, pn);
+                let ms: Vec<u32> = pairs.iter().filter_map(|&(x, y)| if x == nid { Some(y) } else if y == nid { Some(x) } else { None }).collect();
+                assert_eq!(ms.len(), 1, "{wide}x{narrow}: narrower slot {s} meets 1 wider track, got {ms:?}");
+                mapped.push((rank_of(ms[0]), rank_of(nid)));
+            }
+            mapped.sort_unstable();
+            for w in mapped.windows(2) {
+                assert!(w[0].1 < w[1].1, "{wide}x{narrow}: settled meetings cross: {mapped:?}");
+            }
         }
         assert!(b.w.net.leads_at(&[pw, pnr]).iter().all(|l| l.node != pn), "{wide}x{narrow}: no diagonal lead at pn");
     }

@@ -614,8 +614,8 @@ impl Network {
         self.port_sign(n, end.at.port as usize) * self.track_off_at(end.edge, key, s)
     }
 
-    /// R9 / I6: missing pairs at `nodes` where an unpaired, non-linked end with an id on a 2+ track piece meets an
-    /// opposite-side, non-linked end with an id on another 2+ track piece within `LEAD_M` (nearest first, whether or
+    /// R9 / I6: missing pairs at `nodes` where an unpaired end with an id on a 2+ track piece meets an
+    /// opposite-side end with an id on another 2+ track piece within `LEAD_M` (nearest first, whether or
     /// not the rail across already has a pair, clearing `Join::Loose` to `Auto`), excluding any pair `off_track_in`
     /// would refuse once those ends are `Auto`.
     pub fn meet_pairs(&self, nodes: &[u32]) -> MeetPairs {
@@ -636,7 +636,7 @@ impl Network {
             let mut used: Vec<bool> =
                 ends.iter().map(|x| stored.iter().any(|&(u, v)| u == x.at.id || v == x.at.id)).collect();
             let ok = |x: &NodeEnd| {
-                if x.at.id == 0 || x.at.linked || self.edge_tracks[x.edge as usize] < 2 {
+                if x.at.id == 0 || self.edge_tracks[x.edge as usize] < 2 {
                     return false;
                 }
                 if x.at.loose {

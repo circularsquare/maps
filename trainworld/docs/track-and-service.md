@@ -1193,7 +1193,7 @@ of tracks. Joins stay in order across the node whatever ways the tracks run. Eve
 and pairs when track is laid. Edits and `mend_one` use `lay_joins` to store each new pair with its ramp.
 Each new pair between multi-track pieces is stored with the ramp it needs to meet within `LEAD_M` (0.5 m).
 If a rail cannot reach a second partner, only the pair it meets is kept.
-At the end of `lay_joins`, each end still without a pair takes the nearest rail across a touched node that meets it
+At the end of `lay_joins`, each end still without a pair, hand-linked ones included, takes the nearest rail across a touched node that meets it
 within `LEAD_M`, joined or not, clearing `Join::Loose` to `Auto` (`Network::meet_pairs`), skipping loose ends laid by
 the same edit and pairs `off_track_in` would refuse.
 On load or paste below `STORED_JOINS_LEVEL`, `settle_old_joins` stores Auto joins and keeps only saved pairs

@@ -71,3 +71,29 @@ fn t7118_a_merge_that_meets_is_joined() {
         "outer quad track has a move onto double: got {m:?}"
     );
 }
+
+#[test]
+fn t7209_a_hand_linked_end_that_meets_is_joined() {
+    use crate::track::tracks::Join;
+    let (mut a, n, wide, _narrow) = three_to_two();
+    let end_w = if a.w.net.edge_a[wide as usize] == n { 0 } else { 1 };
+    let before = a.w.net.conns_at(n).to_vec();
+    assert_eq!(before.len(), 2, "three_to_two starts with 2 pairs: {before:?}");
+    a.unchecked(|a| {
+        let d = a.w.net.edge_data(wide).unwrap();
+        let mut tracks = d.tracks.clone();
+        for r in tracks.recs_mut() {
+            r.join[end_w] = Join::Link;
+        }
+        a.w.apply(crate::track::wasm::test_util::from_old_save(wide, EdgeData { tracks, ..d })).unwrap();
+    });
+    assert_eq!(a.w.net.conns_at(n), &before[..]);
+    let mid = id_of(&a, wide, 1, n);
+    let cut: Vec<(u32, u32)> = before.iter().copied().filter(|&(u, v)| u == mid || v == mid).collect();
+    assert!(cut.len() < before.len(), "removing outer pairs leaves fewer pairs: {cut:?} vs {before:?}");
+    assert_eq!(a.run(Op::Conns { node: n, conns: cut }), 0, "{}", a.issues());
+    assert_eq!(a.w.net.conns_at(n), &before[..]);
+    for slot in 0..3 {
+        assert_eq!(a.w.net.edge_recs[wide as usize].recs()[slot].join[end_w], Join::Link, "slot {slot} stays Link");
+    }
+}

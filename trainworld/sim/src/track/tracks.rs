@@ -36,7 +36,8 @@ pub enum Join {
     Loose,
     /// T-4067: connected by hand (the track tool's connect: a single drawn from a loose end, `draw.rs` `link_pick`): its
     /// moves are only to the ends its node's pairs name (`Network::node_conns`), and its way comes from them
-    /// (`ways.rs`). Its turns stay, as a loose end's. An end with no pair connects to nothing (a deleted connection).
+    /// (`ways.rs`). Its turns stay, as a loose end's. An end with no pair connects to nothing, unless its rail on a
+    /// 2+ track piece meets a rail of another 2+ track piece across, which R9 joins (`meet_pairs`).
     Link,
 }
 

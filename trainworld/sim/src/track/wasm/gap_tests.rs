@@ -281,26 +281,26 @@ fn one_way_before_gap_reports_one_way() {
 
 #[test]
 fn seoul_joint_marks_crossover_gap() {
-    use crate::track::tracks::Join;
-    use crate::track::wasm::test_util::scenes;
+    use crate::track::wasm::test_util::tool_station;
 
-    let scenes::Chain { mut a, nodes, stations: [st_w, st_e], xm, my } = scenes::chain_with_tracks(api(), [2; 4], None);
-    let [w, x, m, y, e] = nodes;
-    let (wx, ye) = (piece(&a, w, x), piece(&a, y, e));
-    // Unjoin slot 1 at M on both pieces (linked with no pair so R9 leaves the cut open for the crossover-gap check).
-    a.unchecked(|a| {
-        let mut cut_ids = vec![];
-        for piece in [xm, my] {
-            let end_w = if a.w.net.edge_a[piece as usize] == m { 0 } else { 1 };
-            let d = a.w.net.edge_data(piece).unwrap();
-            let mut tracks = d.tracks.clone();
-            cut_ids.push(tracks.recs()[1].end[end_w]);
-            tracks.recs_mut()[1].join[end_w] = Join::Link;
-            a.w.apply(crate::track::wasm::test_util::from_old_save(piece, EdgeData { tracks, ..d })).unwrap();
-        }
-        let kept = a.w.net.conns_at(m).iter().copied().filter(|&(u, v)| !cut_ids.contains(&u) && !cut_ids.contains(&v)).collect();
-        a.w.apply(Op::Conns { node: m, conns: kept }).unwrap();
-    });
+    // Lay xm at 5 m spacing (+2.5 / -2.5) and my as a single off slot 0 (+2.5) with a second track added on its right
+    // (-1.5): slot 1 ends 1.0 m apart at M (> LEAD_M so R9 leaves the cut open, <= JOINT_SIDE_M for the gap mark).
+    let mut a = api();
+    a.set_track_spacing(5.0);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let (w, x) = (node_near(&a, 0.0, 0.0), node_near(&a, 1000.0, 0.0));
+    assert_eq!(a.add_route(&ends(at_node(&a, x), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let m = node_near(&a, 2000.0, 0.0);
+    a.set_track_spacing(4.0);
+    a.set_route_join(&[2000.0, 2.5, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, m), free(3000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let y = node_near(&a, 3000.0, 0.0);
+    let my = piece(&a, m, y);
+    assert_eq!(a.add_track(&[my], -1), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, y), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = node_near(&a, 4000.0, 0.0);
+    let (wx, xm, ye) = (piece(&a, w, x), piece(&a, x, m), piece(&a, y, e));
+    let (st_w, st_e) = (tool_station(&mut a, w, 200, "S"), tool_station(&mut a, e, 200, "S"));
     // Both tracks two-way on both sides of the cut at M so automatic crossovers can route around slot 1.
     assert_eq!(a.set_tracks_way(&[xm, xm, my], &[0, 1, 1], &[3, 3, 3]), 0, "{}", a.issues());
     // Compute M's track 1 end before laying the line (the laid crossover splits xm).

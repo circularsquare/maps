@@ -1456,3 +1456,40 @@ fn t7118_her_warsaw_joints_heal_on_load() {
         }
     }
 }
+
+#[test]
+fn t7209_her_legionowo_split_joins_on_load() {
+    let Some((level, raw)) = load_fixture_save("t7209-warsaw-day-378.save") else { return };
+    let mut healed = TrackApi::new(21.0, 52.23, true);
+    healed.set_load_level(level);
+    assert!(healed.load(&raw), "failed to load t7209-warsaw-day-378.save");
+    assert!(healed.unjoined_meets().is_empty(), "healed load has no unjoined meets");
+    let end_a = if healed.w.net.edge_a[836] == 730 { 0 } else { 1 };
+    for slot in [0usize, 2] {
+        let on = healed.w.net.track_on(836, end_a, slot);
+        assert!(matches!(on, Some((728, _, _))), "n730 e836 slot {slot} carries on onto e728: got {on:?}");
+    }
+
+    let mut skipped = TrackApi::new(21.0, 52.23, true);
+    skipped.set_load_level(crate::track::save::MET_PAIRS_LEVEL);
+    assert!(skipped.load(&raw), "failed to load t7209-warsaw-day-378.save at MET_PAIRS_LEVEL");
+    let all_nodes: Vec<u32> = (0..skipped.w.net.node_count() as u32)
+        .filter(|&n| skipped.w.net.node_ok(n) && skipped.w.net.port_count(n) >= 2)
+        .collect();
+    let missing = skipped.w.net.meet_pairs(&all_nodes);
+    let at_730: Vec<_> = missing.pairs.iter().copied().filter(|&(n, _)| n == 730).collect();
+    assert_eq!(at_730.len(), 2, "unhealed load finds both outer pairs at n730: {at_730:?}");
+
+    for l in 0..healed.w.net.line_count() as u32 {
+        if healed.w.net.line_ok(l) {
+            assert_eq!(healed.w.net.line_path(l), skipped.w.net.line_path(l), "line {l} path unchanged");
+            assert_eq!(healed.w.net.back_path(l), skipped.w.net.back_path(l), "line {l} back path unchanged");
+        }
+    }
+
+    let line3 = (0..healed.w.net.line_count() as u32)
+        .find(|&l| healed.w.net.line_ok(l) && healed.line_name(l) == "Line 3")
+        .expect("Line 3 present in Warsaw save");
+    assert_eq!(healed.add_stop(line3, 756), 0, "adding Legionowo east to Line 3: {}", healed.issues());
+    assert!(!healed.line_broken(line3), "Line 3 runs with Legionowo east added");
+}
