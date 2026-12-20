@@ -82,6 +82,8 @@ export class DemandClientPublish {
   netWorld = new WeakMap<Service, number>();
   /** T-2188: when the player's last edit reached the pool (`submitNetwork`), performance.now() */
   editAt = 0;
+  /** A refine or a cached local result starts a new quiet period without counting as a player edit. */
+  private localAt = 0;
   /** T-4220 (notes/T-4220.md, "Stage 7"): the figures every publish merges into and writes, the main pool's (with T-2045's
    * and T-2605's put in). What is shown is these with a side job's over them (`sideOver`), so a side job's figures never
    * become the main pool's and go the moment they stop being wanted. */
@@ -116,7 +118,7 @@ export class DemandClientPublish {
 
   noteCachedLocal() {
     this.localEdits = 1;
-    this.editAt = performance.now();
+    this.localAt = performance.now();
     this.refreshSoon();
   }
 
@@ -448,6 +450,7 @@ export class DemandClientPublish {
     if (!s.localHeld?.slice(0, this.h.computeN).some(Boolean)) this.localEdits = 0;
     else {
       if (s.endLocal || !this.localEdits) this.localEdits++;
+      if (s.local?.length) this.localAt = performance.now();
       // (T-4260: the final result may have been kept before this `done` said it holds local figures)
       if (!this.h.cache.cachedLocal && !this.h.waiting) void this.h.cache.writeCache(s);
     }
@@ -477,11 +480,12 @@ export class DemandClientPublish {
     }
   }
 
-  /** T-2188: the refresh's timer, from the last edit (`REFRESH_IDLE_MS`); any solve sent clears it */
+  /** Any solve sent clears the timer. A refine or cached local result can be newer than the last edit. */
   private refreshSoon() {
     clearTimeout(this.refreshTimer);
     if (!this.localEdits || perfOff("refresh")) return;
-    this.refreshTimer = setTimeout(() => this.refreshNow(), Math.max(0, this.editAt + REFRESH_IDLE_MS - performance.now()));
+    const idleFrom = Math.max(this.editAt, this.localAt);
+    this.refreshTimer = setTimeout(() => this.refreshNow(), Math.max(0, idleFrom + REFRESH_IDLE_MS - performance.now()));
   }
 
   /** T-2188: the network shown solved whole again, quietly, while nothing else waits; a game paused with "Recalculate

@@ -507,8 +507,9 @@ solves nothing locally makes it `whole` as before. So a city edit's "calculating
 the edit did not touch and the market keep the loads they last solved, so they do not react to the edit's crowding,
 and the market keeps its routes. A later local solve takes a period held from a local solve as it is when its inputs
 are unchanged (`keptOf`); the whole solve's period keeping (T-124) never does.
-**The idle refresh** (T-2188, `?perfOff=refresh` off): 2 minutes after the last edit (`REFRESH_IDLE_MS`), with a city
-edit's result shown since the last solve that left no local result anywhere, nothing waiting and the game running (or
+**The idle refresh** (T-2188) waits 2 minutes (`REFRESH_IDLE_MS`) after the last edit or completed level change,
+whichever came later. Showing a cached local result at load also starts that wait. With a local result still shown
+(a city edit's or a T-1609 refine's), nothing waiting, the refresh enabled (no `?perfOff=refresh`) and the game running (or
 "Recalculate trips while paused" on), the page solves the same network again (`refresh`): each cluster holding a
 period from a local solve (a city edit's, a T-1609 refine) is solved whole in those periods. It is quiet: no status, no
 clock cap, its figures replacing the shown ones when it lands. An edit during it goes as during an edit's whole solve
