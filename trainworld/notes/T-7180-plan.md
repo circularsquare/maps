@@ -1,5 +1,7 @@
 # T-7180 plan: riders obey a platform edge's boarding or disembarking use
 
+**Call made mid-build, 12-19 19:51 (orchestrator, to t7180):** review findings: artifacts/trainworld/claude-reviews/t7180-code-written.md (Opus, VERDICT: FAIL, one finding): on asymmetric lines, stops that only the return run makes ignore platform edge uses, because build.rs skips a run stop whose stop_index is None. Fix it as the review says, by keying LineSvc::only per run stop, so every stop a run makes folds its own platform's edges; add a test case with an asymmetric line whose return-only stop sits at a disembarking-only edge. Ask before adding a fallback or a different rule than the plan's. Then agent_cargo.py test --full, fix your own code if anything fails; stop and ask only before you change a test's expected result, loosen or skip a check, or change a rule. Then the gates, and report.
+
 Written 12-19 against master 47202a9f7, read only (no cargo, no game run). Paths under `trainworld/sim/src/track/` unless
 they start otherwise. Her answer: ask a-2026-12-19-59, "yes riders should obey" (12-19). One landing, Neon.
 
