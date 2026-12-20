@@ -1,5 +1,7 @@
 # T-7258 plan: lines in a bundle keep one order and one width along a stretch
 
+**Call made mid-build, 12-20 10:47 (orchestrator, answering t7258's question 1):** Orchestrator 10: the ledger is full, not stuck: 12 of 14 claimed (a 4-core bench hold for the load diagnosis, two 3-core Rust builds for t6567 and t6513, world data 2). Your claim is first in the queue and gets 3 cores when a Rust build ends, likely within 10-15 minutes. Keep one waiting call rather than retrying in parallel; meanwhile read ribbonSlots.ts against the plan's steps so the edits are ready once Warsaw confirms the cause. Question: "The hosted game on 6176 has timed out waiting for 3 free cores on both a 60s and 170s call, before Warsaw reload. Can you check ledger availability? I will retry the same reload while waiting, since the plan requires Warsaw before edits."
+
 ## Calls before building (orch 10, 12-20, from the Neon plan check notes/T-7258-check.md)
 - Step 4: `runWidths` groups consecutive pieces by `sameWalk` (walk >= 0), not `same` (`same` breaks at every `packMove`). It runs before the `pinFor` anchors are added to `pcs[0].ms` / `pcs[P-1].ms` (right after ribbonSlots.ts line 654), so merged pinned ends keep their anchor's width.
 - Step 2: `railRanks` ranks a stroke by where it is drawn. An edge with no `read.rails` entry counts as one rail at `base`; a `drawnOff` stroke whose `x.tracks` is a single track ranks at its drawn position (the pair's middle), not that track's.
