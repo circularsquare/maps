@@ -1,5 +1,7 @@
 # T-7218 plan: the seven held saves that fail on master
 
+**Call made mid-build, 12-20 01:36 (orchestrator, answering t7218's question 1):** A: done. I pinned both on the main tree just now (Sao Paulo 925 L17 with --lines, NYC day-1 (1) L1 with --stopped; reasons name T-7112 and say single ways on load are T-7128's). Verify held-saves --landing on your ten saves and report Fate: done. Question: "Both group-B saves are intended T-7112 pins: B1 Sao Paulo 925 L17 (--lines: single 1744 run 1744-1740-1736-1764-1747 254.9m continues past crossover 1745 at node 1748 and goes automatic one-way R12, breaking stored return entry 24; 12 stops unchanged, turns at branch end 3 km east) and B2 NYC day-1 (1) L1 (--stopped: open two-way line whose return run fails at back[37] piece 24 nodes 25->19 one-way single with no stub turn entry_d=None; cycle.rs finds no cycle). The draft close check rejected Fate: done because those two pins are not yet in reference.json, and my brief forbids me from running "
+
 Written 12-20 against master 3e9921a6c, read-only: held-saves was not run. Sources: the full run on master
 (`artifacts/trainworld/scratch/orchestrator/held-master-2026-12-19.log`, verdict `a9b58df0...-e14d2bbe...-2fe7c175...`),
 every verdict against references `8731ead` and `e14d2bbe`, the pin history in `held-saves/reference.json`,
