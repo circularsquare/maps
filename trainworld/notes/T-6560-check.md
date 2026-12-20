@@ -1,0 +1,24 @@
+VERDICT: simplest
+Storing `Rates::local` once at entry creation ([history.rs:703](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L703)) and replacing `Owed.first` with `OwedFrom` ([world.rs:230](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world.rs#L230)) reuses `settle_owed_step` and `restore_to` ([history.rs:836-881](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L836-L881), [history.rs:1436](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L1436)) across 3 Rust files, 1 test file, and 2 docs.
+
+2. edit time ok
+Blueprint undo/redo moves `before_edit`, phases copy, `line_rates_all`, `ahead`, `services_after`, `trains_to_buy`, `note_changes`, and `cars_needed` off the answer path ([edits.rs:1184-1189](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L1184-L1189), [history.rs:175-195](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L175-L195)) into the owed follow-up; `step_local` only runs the stored-mark check, `drop_done_steps`, unchecked `apply_checked(op, false)`, and `trains_read` ([history.rs:937-944](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L937-L944)).
+
+3. derived state: none
+`Rates::local` is stored once when the entry is created (`commit_local` / `step_local`) and finalized with the run's `Rates` in `owed_worked` (with the fix in #5 below); LIFO ordering plus whole-path fallback for off-history edits means it is never repaired after later edits, and the debug assert in `step_local` checks it against `trains_read`.
+
+4. visible: as asked
+Blueprint undo and redo answer sooner like the click; running-track undo/redo keeps the whole path including money refusals; no new player text.
+
+4b. limits: ok
+The stop rule compares tree vs. master and tree undo/redo vs. tree click in the same session ([T-6560-plan.md:140-144](file:///C:/Users/anita/projects/maps/trainworld/notes/T-6560-plan.md#L140-L144)); no penalty, rule, or test limit is removed; 0 track rule rows are added or rewritten (only R102's Check column in [track-rules.md:168](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L168)).
+
+5. gaps: two fixes needed (one real mixed-run bug, one reader/indexing note)
+- **Mixed-run `local` bug (`owed_worked`, [history.rs:885-891](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L885-L891)):** If a run starts with a blueprint click (`click1`: `trains = false`, `local = true`) and a running-track click (`click2`: `trains = true`, `local = false`) joins the same run before `settle_owed`, `owed_worked` writes the whole run's `Rates` and `out` (including running lines moved by `click2`) onto `undo[first]` (`click1`). Keeping `click1`'s `local: true` lets undoing `click1` (after `click2` is undone on the whole path) pass `step_local`'s `trains_read` check (`false` for the blueprint alone) and then restore running lines' rates/trains/phases via `found(back, &before)` -> `put_rates` / `trains_from_counts` / `put_phases` ([history.rs:1469-1478](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L1469-L1478), [history.rs:1552-1558](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L1552-L1558)) while `owes_trains()` is `false` (skipping `step_paid`'s cash check and leaving `settled_running` false). **Fix:** pass `o.trains` into `owed_worked` and set `local: b.step.1.local && !trains`.
+- **Missing reader + `clear_redo` note:** [clockEdits.ts:80](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockEdits.ts#L80) (`withAutoFast`) calls `a.take_back()` (missing from the plan's `take_back` callers list; harmless since it wraps a stop edit). Also in `take_back` ([edits.rs:1170-1171](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L1170-L1171)), `self.step(false)` is followed by `self.w.clear_redo()`, so `owed_worked` must use `self.redo.get_mut(at)` (never `self.redo[at]`) for `OwedFrom::Undo { at, .. }`.
+- Done command, fixture ([answer_tests.rs:20](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/tests/answer_tests.rs#L20)), `answer_first: true` default ([wasm.rs:495](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm.rs#L495)), and pricing are otherwise complete.
+
+6. goal P1 still untrue: remaining edit-speed landings (size guard, crossovers/flyovers/merges, unbuilt stations on built track, Construct/New line/Delete line, plus panning/quote tasks); held by T-6558, T-6565, T-6566, T-6567 (and T-6946..T-7103 in [TASKS.md:197-279](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L197-L279)).
+goals: none further away (no new refusal or user-visible rollback; `step_local`'s release fallback returns `Local::Whole` and executes on the whole path).
+
+CHECK: PASS WITH FIXES
