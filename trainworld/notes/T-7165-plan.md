@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-19 22:07 (orchestrator, to t7165):** The I5 drawn-gap banner in your game check is a drawing fault, not yours: T-7188 (landing soon) and T-7189 cover drawn gaps. Rerun the game check with play.mjs --banner-task T-7189 so it doesn't stop on that banner, show the fix (a chosen exact platform stays put after the edit that used to move it), take one screenshot to artifacts/trainworld/review/t7165-*.png, and report Fate: done if it passes.
 
+**Call made mid-build, 12-19 22:12 (orchestrator, answering t7165's question 1):** Merge in favour of the pinned stop, as you propose: when an Any or Auto end meets a chosen stop on the same platform (or blank), keep the chosen one with its shared arrival, comparing a ring departure against its closing arrival as slot_fits does. That matches the task's rule (a platform the player chose never moves; player act wins over automatic choices). Note it as a mid-build call in your report. Question: "T-7165 close check: plan says merge on one_platform_with but leaves survivor of Any plus pinned ambiguous. I would compare a ring departure against its closing arrival as slot_fits does, and when an Any or Auto end abuts a chosen stop matching the same platform or blank, merge in favor of the pinned stop including its shared arrival. Alternative is to keep both automatic and chosen visits even when matching. Which should apply?"
+
 Planner, 12-19, plan 3, read-only against master 44ce0832b (T-7152 and T-7155 landed; T-7162 building in tree t7162).
 Folds in notes/T-7165-check.md, both rounds (the second's four fixes: pair candidates, ring leave copy, `end_pin`
 tie-break, tests per row). Her words: "i dont want it to move the stop you already clicked when you click another
