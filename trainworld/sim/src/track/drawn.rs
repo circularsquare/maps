@@ -71,7 +71,9 @@ enum SharedMidBase<'a> {
 pub(crate) struct SharedMid<'a> {
     base: SharedMidBase<'a>,
     len: f64,
-    /// End-fade corrections `[delta_a, delta_b]` eased linearly over `SHARED_MID_FADE_M.min(len)`.
+    /// Sampled row window `[lo, hi]`, fade span `SHARED_MID_FADE_M.min(hi - lo)`, and end-fade corrections `[d0, d1]`.
+    window: [f64; 2],
+    fade: f64,
     end_deltas: [f64; 2],
 }
 
@@ -110,18 +112,23 @@ impl<'a> Rail<'a> {
         spaced(a, b, ss)
     }
 
+    /// Whether end `end` (0 lo, 1 hi) of `window` lies on this piece's own end (`SAME_S` tolerance).
+    fn at_piece_end(&self, window: [f64; 2], end: usize) -> bool {
+        if end == 0 { window[0] <= SAME_S } else { window[1] >= self.len() - SAME_S }
+    }
+
     /// Chainages for line sampling (`sample_into::<LINE_PT_STRIDE>` and `mid_chainages`): `chainages` plus the
-    /// 30 m fade knots wherever an end eases its shared-middle pull (kept out of `chainages` so `chords` stay unchanged).
-    pub(super) fn line_chainages(&self, a: f64, b: f64) -> Vec<f64> {
+    /// fade knots wherever an end eases its shared-middle pull (kept out of `chainages` so `chords` stay unchanged).
+    pub(super) fn line_chainages(&self, a: f64, b: f64, targeted: [bool; 2]) -> Vec<f64> {
         let mut ss = self.chainages(a, b);
-        let len = self.len();
+        let fade = SHARED_MID_FADE_M.min((b - a).max(0.0));
         let mut extra = false;
-        if self.has_end_fade(0) && SHARED_MID_FADE_M > a && SHARED_MID_FADE_M < b {
-            ss.push(SHARED_MID_FADE_M);
+        if (targeted[0] || (self.at_piece_end([a, b], 0) && self.has_end_fade(0))) && a + fade < b - SAME_S {
+            ss.push(a + fade);
             extra = true;
         }
-        if self.has_end_fade(1) && len - SHARED_MID_FADE_M > a && len - SHARED_MID_FADE_M < b {
-            ss.push(len - SHARED_MID_FADE_M);
+        if (targeted[1] || (self.at_piece_end([a, b], 1) && self.has_end_fade(1))) && b - fade > a + SAME_S {
+            ss.push(b - fade);
             extra = true;
         }
         if extra {
@@ -327,9 +334,13 @@ impl<'a> Rail<'a> {
         }
     }
 
-    /// Resolve partner rail, host rails, and joint end-fade deltas once before sampling a row (`shared_mid_with`).
-    pub(crate) fn shared_mid_ctx(&self) -> SharedMid<'a> {
+    /// Resolve partner rail, host rails, and end-fade deltas once before sampling a row (`shared_mid_with`).
+    /// Both ends anchor at `window` (`[lo, hi]`) and fade over `SHARED_MID_FADE_M.min(hi - lo)`: a targeted end
+    /// aims at its target point, an untargeted piece end keeps `has_end_fade`, and an interior untargeted end is 0.
+    pub(crate) fn shared_mid_ctx(&self, window: [f64; 2], targets: [Option<[f64; 2]>; 2]) -> SharedMid<'a> {
         let len = self.len();
+        let [lo, hi] = [window[0].clamp(0.0, len), window[1].clamp(0.0, len)];
+        let fade = SHARED_MID_FADE_M.min((hi - lo).max(0.0));
         let tracks = self.net.edge_tracks[self.e as usize];
         let base = if tracks == 2 {
             match self.net.edge_recs[self.e as usize].recs().iter().find(|t| t.key != self.key) {
@@ -358,10 +369,17 @@ impl<'a> Rail<'a> {
             SharedMidBase::Zero
         };
         let end_deltas = [0, 1].map(|end| {
-            if !self.has_end_fade(end) {
+            let s_end = if end == 0 { lo } else { hi };
+            if let Some(target) = targets[end] {
+                let p_end = self.point(s_end);
+                let [tx, ty] = self.tangent(s_end, 1.0);
+                let across = [-ty, tx];
+                return self.double_mid_from(p_end, across, target) - self.base_shared_mid(&base, s_end, len, p_end, across);
+            }
+            if !self.at_piece_end([lo, hi], end) || !self.has_end_fade(end) {
                 return 0.0;
             }
-            let s_end = if end == 0 { 0.0 } else { len };
+            let s_piece = if end == 0 { 0.0 } else { len };
             match &base {
                 SharedMidBase::Zero => {
                     let Some((d, dw)) = self.end_double(end) else { return 0.0 };
@@ -369,18 +387,18 @@ impl<'a> Rail<'a> {
                     let ds = if dw == 0 { 0.0 } else { self.net.edge_len[d as usize] };
                     let (x0, y0, _) = self.net.rail(d, r0.key).pos_at(ds);
                     let (x1, y1, _) = self.net.rail(d, r1.key).pos_at(ds);
-                    let p_end = self.point(s_end);
-                    let [tx, ty] = self.tangent(s_end, 1.0);
+                    let p_end = self.point(s_piece);
+                    let [tx, ty] = self.tangent(s_piece, 1.0);
                     self.double_mid_from(p_end, [-ty, tx], [0.5 * (x0 + x1), 0.5 * (y0 + y1)])
                 }
                 SharedMidBase::TwoTrack(_) | SharedMidBase::Crossover { .. } => {
-                    let p_end = self.point(s_end);
-                    let [tx, ty] = self.tangent(s_end, 1.0);
-                    -self.base_shared_mid(&base, s_end, len, p_end, [-ty, tx])
+                    let p_end = self.point(s_piece);
+                    let [tx, ty] = self.tangent(s_piece, 1.0);
+                    -self.base_shared_mid(&base, s_piece, len, p_end, [-ty, tx])
                 }
             }
         });
-        SharedMid { base, len, end_deltas }
+        SharedMid { base, len, window: [lo, hi], fade, end_deltas }
     }
 
     /// Metres left of this rail toward its double's two-rail middle at chainage `s`, given precomputed `ctx`,
@@ -392,12 +410,11 @@ impl<'a> Rail<'a> {
         if d0 == 0.0 && d1 == 0.0 {
             return base;
         }
-        let fade = SHARED_MID_FADE_M.min(ctx.len);
-        if fade <= 0.0 {
+        if ctx.fade <= 0.0 {
             return base + 0.5 * (d0 + d1);
         }
-        let w0 = (1.0 - sc / fade).clamp(0.0, 1.0);
-        let w1 = (1.0 - (ctx.len - sc) / fade).clamp(0.0, 1.0);
+        let w0 = (1.0 - (sc - ctx.window[0]) / ctx.fade).clamp(0.0, 1.0);
+        let w1 = (1.0 - (ctx.window[1] - sc) / ctx.fade).clamp(0.0, 1.0);
         base + w0 * d0 + w1 * d1
     }
 

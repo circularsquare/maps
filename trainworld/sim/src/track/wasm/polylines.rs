@@ -36,16 +36,17 @@ pub(super) const RAIL_LEAD: f64 = 1.0;
 impl Rail<'_> {
     /// The rail from chainage `a` to `b` (`b < a` runs backward) onto `out`, `PT_STRIDE` numbers a point; how many.
     pub(super) fn sample(&self, a: f64, b: f64, out: &mut Vec<f64>) -> usize {
-        self.sample_into::<PT_STRIDE>(a, b, out)
+        self.sample_into::<PT_STRIDE>(a, b, [None; 2], out)
     }
 
-    fn sample_into<const STRIDE: usize>(&self, a: f64, b: f64, out: &mut Vec<f64>) -> usize {
+    fn sample_into<const STRIDE: usize>(&self, a: f64, b: f64, targets: [Option<[f64; 2]>; 2], out: &mut Vec<f64>) -> usize {
         let (lo, hi) = (a.min(b), a.max(b));
-        let mut ss = if STRIDE == LINE_PT_STRIDE { self.line_chainages(lo, hi) } else { self.chainages(lo, hi) };
+        let targeted = [targets[0].is_some(), targets[1].is_some()];
+        let mut ss = if STRIDE == LINE_PT_STRIDE { self.line_chainages(lo, hi, targeted) } else { self.chainages(lo, hi) };
         if b < a {
             ss.reverse();
         }
-        let ctx = (STRIDE == LINE_PT_STRIDE).then(|| self.shared_mid_ctx());
+        let ctx = (STRIDE == LINE_PT_STRIDE).then(|| self.shared_mid_ctx([lo, hi], targets));
         for &s in &ss {
             let p = self.point(s);
             out.extend(p);
@@ -61,8 +62,8 @@ impl Rail<'_> {
 
 /// Chainages for the middle of rails `a` and `b` over `[lo, hi]`, ascending: both rails' chainages, `spaced`.
 pub(super) fn mid_chainages(a: &Rail, b: &Rail, lo: f64, hi: f64) -> Vec<f64> {
-    let mut ss = a.line_chainages(lo, hi);
-    ss.extend(b.line_chainages(lo, hi));
+    let mut ss = a.line_chainages(lo, hi, [false; 2]);
+    ss.extend(b.line_chainages(lo, hi, [false; 2]));
     spaced(lo, hi, ss)
 }
 
@@ -621,10 +622,10 @@ fn can_pair(net: &Network, e: u32, a: &LineRow, b: &LineRow, s: f64) -> bool {
 
 fn frame_chainages(r: &LineRow, lo: f64, hi: f64) -> Vec<f64> {
     match r.frame {
-        None => r.rail.line_chainages(lo, hi),
+        None => r.rail.line_chainages(lo, hi, [false; 2]),
         Some(f) => {
             let (a, b) = (f.to_single(lo), f.to_single(hi));
-            r.rail.line_chainages(a.min(b), a.max(b)).into_iter().map(|s| f.to_host(s)).collect()
+            r.rail.line_chainages(a.min(b), a.max(b), [false; 2]).into_iter().map(|s| f.to_host(s)).collect()
         }
     }
 }
@@ -924,6 +925,42 @@ fn stroke_groups(net: &Network, rows: &[LineRow]) -> Vec<StrokeGroup> {
     groups
 }
 
+fn consecutive_rows(p: &LineRow, q: &LineRow) -> bool {
+    p.run == q.run && p.branch == q.branch && (q.entry == p.entry + 1 || (q.entry == p.entry && q.rail.e == p.rail.e))
+}
+
+/// Pair middle point `[x, y]` that `sample_mid` writes at the end of `routed[nb]` where `nb_s` (own chainage) lies,
+/// or `None` if `routed[nb]` is not in a `LINE_PAIR` stroke group.
+fn pair_end_mid(routed: &[LineRow], drawn_by: &[i32], groups: &[StrokeGroup], nb: usize, nb_s: f64) -> Option<[f64; 2]> {
+    let g = usize::try_from(drawn_by[nb]).ok()?;
+    let (ai, bi, ss) = groups[g].pair.as_ref()?;
+    let (&s_lo, &s_hi) = (ss.first()?, ss.last()?);
+    let r = &routed[nb];
+    let fs = r.frame.map_or(nb_s, |f| f.to_host(nb_s));
+    let s = if (fs - s_lo).abs() <= (fs - s_hi).abs() { s_lo } else { s_hi };
+    let (pa, pb) = (routed[*ai].point_at_frame(s), routed[*bi].point_at_frame(s));
+    Some([0.5 * (pa[0] + pb[0]), 0.5 * (pa[1] + pb[1])])
+}
+
+/// Per-end `[lo, hi]` pair-middle targets for `routed[i]` from its chain neighbours.
+/// Pair members are drawn by `sample_mid` (whose chainages must match their routed members in `check_strokes`),
+/// so only non-pair rows take pair targets.
+fn row_pair_targets(routed: &[LineRow], drawn_by: &[i32], groups: &[StrokeGroup], i: usize) -> [Option<[f64; 2]>; 2] {
+    if usize::try_from(drawn_by[i]).ok().is_some_and(|g| groups[g].pair.is_some()) {
+        return [None; 2];
+    }
+    let q = &routed[i];
+    let (start_end, finish_end) = if q.dir == 0 { (0, 1) } else { (1, 0) };
+    let mut targets = [None; 2];
+    if i > 0 && consecutive_rows(&routed[i - 1], q) {
+        targets[start_end] = pair_end_mid(routed, drawn_by, groups, i - 1, routed[i - 1].ends().1);
+    }
+    if i + 1 < routed.len() && consecutive_rows(q, &routed[i + 1]) {
+        targets[finish_end] = pair_end_mid(routed, drawn_by, groups, i + 1, routed[i + 1].ends().0);
+    }
+    targets
+}
+
 /// The row a stroke takes its columns from: among host-piece rows when any exist (a pair stroke always
 /// carries its host piece, window and dir), its first spine row its trains run, else its first row
 /// they run, else its first (a spine row keeps the stroke in its band; a faded row only leads where every row is faded).
@@ -1116,14 +1153,18 @@ pub(super) fn line_polylines_by<'a>(
                 drawn_by[i] = s as i32;
             }
         }
-        for (q, &by) in routed.iter().zip(&drawn_by) {
+        let row_targets: Vec<[Option<[f64; 2]>; 2]> = (0..routed.len())
+            .map(|i| row_pair_targets(&routed, &drawn_by, &groups, i))
+            .collect();
+        for ((q, &by), &targets) in routed.iter().zip(&drawn_by).zip(&row_targets) {
             let first = pts.len() / LINE_PT_STRIDE;
             let (from, to) = q.ends();
-            let count = q.rail.sample_into::<LINE_PT_STRIDE>(from, to, &mut pts);
+            let count = q.rail.sample_into::<LINE_PT_STRIDE>(from, to, targets, &mut pts);
             q.put(l, q.flags, by, first, count, &mut rows);
         }
         for g in groups {
-            let q = &routed[stroke_lead(&routed, &g.members)];
+            let lead = stroke_lead(&routed, &g.members);
+            let q = &routed[lead];
             let first = pts.len() / LINE_PT_STRIDE;
             let (from, to) = q.ends();
             let (count, flags) = match g.pair {
@@ -1132,7 +1173,17 @@ pub(super) fn line_polylines_by<'a>(
                     let (a, b) = if q.rail.e == a.rail.e && q.rail.key == a.rail.key { (a, b) } else { (b, a) };
                     (sample_mid(net, a, b, ss, to < from, &mut pts), LINE_PAIR)
                 }
-                None => (q.rail.sample_into::<LINE_PT_STRIDE>(from, to, &mut pts), 0),
+                None => {
+                    let mut targets = row_targets[lead];
+                    for &m in &g.members {
+                        for k in 0..2 {
+                            if targets[k].is_none() {
+                                targets[k] = row_targets[m][k];
+                            }
+                        }
+                    }
+                    (q.rail.sample_into::<LINE_PT_STRIDE>(from, to, targets, &mut pts), 0)
+                }
             };
             let mut sflags = q.flags | LINE_STROKE | flags;
             if q.flags & LINE_FADED != 0 {
