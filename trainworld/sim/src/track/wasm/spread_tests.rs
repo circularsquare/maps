@@ -1901,8 +1901,8 @@ fn t6554_delete_track_at_station_keeps_old_rails_and_pushes() {
     let st = station(&a);
     let before = a.w.net.stored_spread(st).to_vec();
     let rows = edges_of(&a, st);
-    assert_eq!(a.set_platform_edges(st, rows[1].0, 0.0, 0, 0), 0, "{}", a.issues());
     assert_eq!(a.set_platform_edges(st, rows[2].0, 0.0, 0, 0), 0, "{}", a.issues());
+    assert_eq!(a.set_platform_edges(st, rows[1].0, 0.0, 0, 0), 0, "{}", a.issues());
     assert_ne!(a.w.net.stored_spread(st), before.as_slice(), "removing platforms on staying tracks must recompute spread");
 }
 
@@ -1955,8 +1955,10 @@ fn t6578_a_lost_curve_comes_back() {
     assert_eq!(a.w.net.stored_spread(st), full);
 }
 
+/// Deleting one side-by-side station takes off only the room its own platform needed; the room a remaining platform faces stays.
 #[test]
 fn t6578_side_by_side_delete_takes_off_only_its_push() {
+    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
     use crate::track::world::Op;
     for (holder, offset, wide) in [(true, false, false), (false, false, false), (true, true, false), (true, false, true)] {
         let mut a = api();
@@ -1975,16 +1977,29 @@ fn t6578_side_by_side_delete_takes_off_only_its_push() {
         let key = a.w.net.edge_recs[bottom as usize].recs()[1].key;
         if offset {
             let mut pushes = a.w.net.stored_spread(owner).to_vec();
-            pushes.iter_mut().find(|p| p.piece == bottom && p.key == key).unwrap().d -= 1.0;
+            let p = pushes.iter_mut().find(|p| p.piece == bottom && p.key == key).unwrap();
+            p.d -= 1.0;
+            p.l = [s160(p.d.abs()); 2];
             assert!(a.w.sketch(Op::Spread { node: owner, pushes }, false).is_ok());
         }
+        let (lo, hi) = if holder { (1930.0, 2130.0) } else { (1900.0, 2100.0) };
+        let mut rails = snapshot_rails(&a.w.net, 10.0);
+        for (_, _, points) in &mut rails {
+            points.retain(|p| if holder { p[0] >= lo } else { p[0] <= hi });
+            assert!(!points.is_empty());
+        }
         assert_eq!(a.remove_station(if holder { owner } else { member }), 0, "{}", a.issues());
+        assert_rails_kept("side-by-side delete", &a.w.net, &rails, 1.0);
         let pushes = a.w.net.stored_spread(if holder { member } else { owner });
-        let (piece, d) = if holder { (top, if wide { 2.0 } else { 6.0 }) } else { (bottom, -6.0) };
-        assert_eq!(pushes.iter().filter(|p| p.piece == piece && near(p.d, d)).count(), 2, "{pushes:?}");
-        assert_eq!(pushes.len(), 2 + usize::from(offset), "{pushes:?}");
+        let d = if wide { 1.0 } else { 3.0 };
+        assert_eq!(pushes.iter().filter(|p| p.piece == top && near(p.d, d)).count(), 2, "{pushes:?}");
+        assert_eq!(pushes.iter().filter(|p| p.piece == bottom && near(p.d, -d)).count(), 2 - usize::from(offset), "{pushes:?}");
+        assert_eq!(pushes.len(), 4, "{pushes:?}");
+        for p in pushes {
+            assert!((p.s[0] - lo).abs() <= 0.01 && (p.s[1] - hi).abs() <= 0.01, "{p:?} expected [{lo}, {hi}]");
+        }
         if offset {
-            assert!(pushes.iter().any(|p| p.piece == bottom && p.key == key && near(p.d, -1.0)), "{pushes:?}");
+            assert!(pushes.iter().any(|p| p.piece == bottom && p.key == key && near(p.d, -4.0)), "{pushes:?}");
         }
     }
 }
@@ -2838,5 +2853,164 @@ fn assert_short_piece_beside_long_no_duplicate_group() {
     for p in &pushes {
         assert!(!keys.contains(&(p.piece, p.key)), "duplicate push for ({}, {}) in {pushes:?}", p.piece, p.key);
         keys.push((p.piece, p.key));
+    }
+}
+
+#[test]
+fn t7207_a_platform_facing_a_beside_track_moves_nothing() {
+    use super::draw::TEMPLATE_SINGLE;
+    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
+    use crate::track::params::{PLATFORM_STRIP_M, TRACK_PITCH_M};
+    use crate::track::wasm::test_util::live;
+
+    // 1. Beside single, whole length (0 to 4000 at y = 4 m).
+    {
+        let mut a = api();
+        a.set_track_spacing(4.0);
+        let e = route(&mut a, 1);
+        assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SINGLE, 1, 2.0), 0, "{}", a.issues());
+        let st = station(&a);
+        let (st_e, _) = a.w.net.anchor_of(st).unwrap();
+        let k = a.w.net.k_at(0.0);
+        let before_edges = live(&a);
+        a.set_route_beside(st_e, st_e);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 4.0 * k, 0.0, 0.0, 0.0, 4000.0, 4.0 * k, 0.0], &[], 1, false), 0, "{}", a.issues());
+        a.set_route_beside(u32::MAX, u32::MAX);
+        let h = live(&a).into_iter().find(|id| !before_edges.contains(id)).unwrap();
+        let rails = snapshot_rails(&a.w.net, 10.0);
+        let before_save = a.save();
+
+        let h_key = a.w.net.edge_recs[h as usize].recs()[0].key;
+        let hs = a.w.net.project(h, 2000.0, 4.0 * k).0;
+        let (_, hy, _) = a.w.net.track_pos_at(h, h_key, hs);
+        let new = [crate::track::net::PlatformAt::On {
+            piece: h,
+            key: h_key,
+            along: crate::track::net::Where::Mid(hs),
+            face: 2,
+        }];
+        let (ghost_pushes, _) = a.pick_pushes(Some(st), &new, 200);
+        let (ghost_shifts, _) = a.pick_shifts(Some(st), &new, 200, true);
+
+        let pv = a.preview_station_pick(h, 2000.0, hy, 200, TEMPLATE_SINGLE, 1, 2000.0, hy - 2.0 * k);
+        assert_eq!(pv[0], 1.0, "block 1 preview: {}", a.issues());
+        assert_eq!(a.add_station_as(3, h, 2000.0, hy, 200, "S2".into(), TEMPLATE_SINGLE, 1, 2000.0, hy - 2.0 * k), 0, "block 1 click: {}", a.issues());
+
+        let st_h = station_on(&a, h);
+        assert_eq!(a.w.net.station_of(st), a.w.net.station_of(st_h), "one joined station");
+        assert!(a.w.net.node_platforms(st).next().is_some() && a.w.net.node_platforms(st_h).next().is_some(), "platforms on both tracks");
+        assert_rails_kept("block 1 beside single", &a.w.net, &rails, 1.0);
+
+        let e_key = a.w.net.edge_recs[st_e as usize].recs()[0].key;
+        let gap_at = |x: f64| {
+            let (se, _) = a.w.net.project(st_e, x, 0.0);
+            let (_, py, _) = a.w.net.track_pos_at(st_e, e_key, se);
+            let (sh, _) = a.w.net.project(h, x, 4.0 * k);
+            let (_, hy, _) = a.w.net.track_pos_at(h, h_key, sh);
+            (hy - py).abs() / k
+        };
+        for x in (1900..=2100).step_by(10) {
+            let gap = gap_at(x as f64);
+            assert!((gap - (TRACK_PITCH_M + PLATFORM_STRIP_M)).abs() <= 0.05, "x={x}: gap={gap:.3}");
+        }
+        for x in [1500.0, 2500.0] {
+            let gap = gap_at(x);
+            assert!((gap - 4.0).abs() <= 0.05, "x={x}: gap={gap:.3}");
+        }
+
+        let placed_pushes = a.w.net.station_spread(st).unwrap();
+        assert_eq!(ghost_pushes.len(), placed_pushes.len(), "ghost {ghost_pushes:?} != placed {placed_pushes:?}");
+        for (g, p) in ghost_pushes.iter().zip(&placed_pushes) {
+            assert_eq!((g.piece, g.key), (p.piece, p.key));
+            assert!((g.d - p.d).abs() < 1e-6 && (g.s[0] - p.s[0]).abs() < 1e-6 && (g.s[1] - p.s[1]).abs() < 1e-6, "ghost {g:?} != placed {p:?}");
+        }
+        assert_eq!(ghost_shifts.len(), placed_pushes.len(), "fast ghost {ghost_shifts:?} != placed {placed_pushes:?}");
+        for (&(gp, gk, gd), p) in ghost_shifts.iter().zip(&placed_pushes) {
+            assert_eq!((gp, gk), (p.piece, p.key));
+            assert!((gd - p.d).abs() < 1e-6, "fast ghost ({gp}, {gk}, {gd}) != placed {p:?}");
+        }
+
+        let after_save = a.save();
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.save(), before_save);
+        assert_eq!(a.redo(), 0);
+        assert_eq!(a.save(), after_save);
+    }
+
+    // 2. Same with a junction on the station track about 10 m past the platform's end.
+    {
+        let mut a = api();
+        a.set_track_spacing(4.0);
+        let k = a.w.net.k_at(0.0);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2110.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+        let e1 = a.route_pieces[0];
+        let j = a.w.net.edge_b[e1 as usize];
+        assert_eq!(a.add_route(&[1.0, j as f64, 2110.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&[1.0, j as f64, 2110.0, 0.0, 0.0, 0.0, 0.0, 2600.0, -200.0 * k, 0.0], &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(place(&mut a, e1, 2000.0, TEMPLATE_SINGLE, 1, 2.0), 0, "{}", a.issues());
+        let st = station(&a);
+        let (st_e, _) = a.w.net.anchor_of(st).unwrap();
+        let before_edges = live(&a);
+        a.set_route_beside(st_e, st_e);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 4.0 * k, 0.0, 0.0, 0.0, 4000.0, 4.0 * k, 0.0], &[], 1, false), 0, "{}", a.issues());
+        a.set_route_beside(u32::MAX, u32::MAX);
+        let h = live(&a).into_iter().find(|id| !before_edges.contains(id)).unwrap();
+        let rails = snapshot_rails(&a.w.net, 10.0);
+        let h_key = a.w.net.edge_recs[h as usize].recs()[0].key;
+        let hs = a.w.net.project(h, 2000.0, 4.0 * k).0;
+        let (_, hy, _) = a.w.net.track_pos_at(h, h_key, hs);
+        let pv = a.preview_station_pick(h, 2000.0, hy, 200, TEMPLATE_SINGLE, 1, 2000.0, hy - 2.0 * k);
+        assert_eq!(pv[0], 1.0, "block 2 preview: {}", a.issues());
+        assert_eq!(a.add_station_as(3, h, 2000.0, hy, 200, "S2".into(), TEMPLATE_SINGLE, 1, 2000.0, hy - 2.0 * k), 0, "block 2 click: {}", a.issues());
+        assert_rails_kept("block 2 near junction", &a.w.net, &rails, 1.0);
+    }
+
+    // 3. Add a track order: add_quoted beside the single side station, then platform on the added track facing the station.
+    {
+        let mut a = api();
+        a.set_track_spacing(4.0);
+        let k = a.w.net.k_at(0.0);
+        let e = route(&mut a, 1);
+        assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SINGLE, 1, 2.0), 0, "{}", a.issues());
+        add_quoted(&mut a, e, 1);
+        let rails = snapshot_rails(&a.w.net, 10.0);
+        let added_key = a.w.net.edge_recs[e as usize].recs()[0].key;
+        let es = a.w.net.project(e, 2000.0, 0.0).0;
+        let (_, ay, _) = a.w.net.track_pos_at(e, added_key, es);
+        let pv = a.preview_station_pick(e, 2000.0, ay, 200, TEMPLATE_SINGLE, 1, 2000.0, ay - 2.0 * k);
+        assert_eq!(pv[0], 1.0, "block 3 preview: {}", a.issues());
+        assert_eq!(a.add_station_as(3, e, 2000.0, ay, 200, "S2".into(), TEMPLATE_SINGLE, 1, 2000.0, ay - 2.0 * k), 0, "block 3 click: {}", a.issues());
+        assert_rails_kept("block 3 add_track", &a.w.net, &rails, 1.0);
+    }
+
+    // 4. Short passing loop: beside track joined back to the station track ~40 m past each platform end.
+    {
+        let mut a = api();
+        a.set_track_spacing(4.0);
+        let k = a.w.net.k_at(0.0);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1860.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+        let e0 = a.route_pieces[0];
+        let na = a.w.net.edge_b[e0 as usize];
+        assert_eq!(a.add_route(&[1.0, na as f64, 1860.0, 0.0, 0.0, 0.0, 0.0, 2140.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+        let e_mid = a.route_pieces[0];
+        let nb = a.w.net.edge_b[e_mid as usize];
+        assert_eq!(a.add_route(&[1.0, nb as f64, 2140.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(place(&mut a, e_mid, 2000.0, TEMPLATE_SINGLE, 1, 2.0), 0, "{}", a.issues());
+        let before_edges = live(&a);
+        a.set_route_beside(e_mid, e_mid);
+        assert_eq!(a.add_route(&[0.0, 0.0, 1900.0, 4.0 * k, 0.0, 0.0, 0.0, 2100.0, 4.0 * k, 0.0], &[], 1, false), 0, "{}", a.issues());
+        a.set_route_beside(u32::MAX, u32::MAX);
+        let h = live(&a).into_iter().find(|id| !before_edges.contains(id)).unwrap();
+        let (ha, hb) = (a.w.net.edge_a[h as usize], a.w.net.edge_b[h as usize]);
+        let (hax, hay) = (a.w.net.node_x[ha as usize], a.w.net.node_y[ha as usize]);
+        let (hbx, hby) = (a.w.net.node_x[hb as usize], a.w.net.node_y[hb as usize]);
+        assert_eq!(a.add_route(&[1.0, na as f64, 1860.0, 0.0, 0.0, 1.0, ha as f64, hax, hay, 0.0], &[], 1, false), 0, "loop join a: {}", a.issues());
+        assert_eq!(a.add_route(&[1.0, hb as f64, hbx, hby, 0.0, 1.0, nb as f64, 2140.0, 0.0, 0.0], &[], 1, false), 0, "loop join b: {}", a.issues());
+        let h_key = a.w.net.edge_recs[h as usize].recs()[0].key;
+        let hs = a.w.net.project(h, 2000.0, 4.0 * k).0;
+        let (_, hy, _) = a.w.net.track_pos_at(h, h_key, hs);
+        let rc = a.add_station_as(3, h, 2000.0, hy, 200, "S2".into(), TEMPLATE_SINGLE, 1, 2000.0, hy - 2.0 * k);
+        assert_eq!(rc, 0, "block 4 short passing loop: {}", a.issues());
+        assert!(a.issues().is_empty(), "block 4 issues: {}", a.issues());
     }
 }

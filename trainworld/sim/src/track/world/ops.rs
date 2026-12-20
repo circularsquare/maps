@@ -1187,7 +1187,7 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
             SpreadBefore { owner, nodes, plats: net.platform_spans(sn, false), spread: net.spread_before(sn, owner), partners }
         };
         // A join can leave every platform at the destination untouched, with no Station op for it.
-        if matches!(edit, StationEdit::Reassign) {
+        if matches!(edit, StationEdit::Place | StationEdit::Reassign) {
             if let Some(&target) = data.as_ref().and_then(|d| d.id).and_then(|id| net.station_nodes(id).first()) {
                 if !plan.join_targets.iter().any(|w| w.nodes.contains(&target)) {
                     plan.join_targets.push(capture(target));

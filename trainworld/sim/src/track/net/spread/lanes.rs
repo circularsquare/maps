@@ -218,7 +218,7 @@ impl Network {
             rel = span;
         }
         let gaps = self.narrowest_gaps(&lanes, &corrs, rel, k);
-        let shift = Self::solve_shifts(&lanes, &faces, &gaps, k)?;
+        let shift = Self::solve_shifts(&lanes, &faces, &gaps, k, None)?;
         Some(LaneShifts { lanes, corrs, outside, faces, gaps, shift, k, rel })
     }
 
@@ -350,9 +350,13 @@ impl Network {
         if !strip && (0.0..QUANT).contains(&short) { 0.0 } else { short }
     }
 
-    fn solve_shifts(lanes: &[Lane], faces: &[Option<u8>], gaps: &[f64], k: f64) -> Option<Vec<f64>> {
+    fn faced_middle(lanes: &[Lane], faces: &[Option<u8>]) -> Option<f64> {
         let (i0, i1) = (faces.iter().position(Option::is_some)?, faces.iter().rposition(Option::is_some)?);
-        let middle = (lanes[i0].off + lanes[i1].off) / 2.0;
+        Some((lanes[i0].off + lanes[i1].off) / 2.0)
+    }
+
+    fn solve_shifts(lanes: &[Lane], faces: &[Option<u8>], gaps: &[f64], k: f64, middle: Option<f64>) -> Option<Vec<f64>> {
+        let middle = middle.or_else(|| Self::faced_middle(lanes, faces))?;
         let mut shift = vec![0.0f64; lanes.len()];
         // A negative deficit absorbs movement from the next track in, including room already made by a jog.
         let deficit = |g| Self::deficit(gaps, faces, g);
@@ -435,15 +439,19 @@ impl Network {
             || (added.is_some() && before.pushes.iter().any(|p| !self.edge_ok(p.piece))) {
             return false;
         }
-        let old = if added.is_none() {
+        let (old, target) = if added.is_none() {
             // The old faces can all be across a joint from the current anchor.
             let corrs = self.lane_corridors(&ls.lanes, &before.plats, ls.rel);
             let (faces, rel) = Self::lane_faces(&ls.lanes, &corrs, &before.plats);
             let gaps = self.narrowest_gaps(&ls.lanes, &corrs, rel, ls.k);
-            Self::solve_shifts(&ls.lanes, &faces, &gaps, ls.k)
+            let mid = Self::faced_middle(&ls.lanes, &faces);
+            let old = mid.and_then(|m| Self::solve_shifts(&ls.lanes, &faces, &gaps, ls.k, Some(m)));
+            let target = old.as_ref().and_then(|_| Self::solve_shifts(&ls.lanes, &ls.faces, &ls.gaps, ls.k, mid));
+            (old, target)
         } else {
-            None
+            (None, None)
         };
+        let new_shift = target.as_deref().unwrap_or(&ls.shift);
         let mut pinned = Vec::with_capacity(ls.lanes.len());
         for i in 0..ls.lanes.len() {
             let Some(j) = Self::nearest_kept(&ls.lanes, i, added.unwrap_or_default()) else { return false };
@@ -453,8 +461,8 @@ impl Network {
                 pushed_d(&before.pushes, piece, key, Self::lane_span(turned, chain, ls.rel))
                     .map(|d| if turned { -d } else { d })
             }).unwrap_or(0.0);
-            let base = if added.is_some() { ls.shift[j] } else { old.as_ref().map_or(0.0, |d| d[i]) };
-            pinned.push(stored + (ls.shift[i] - base));
+            let base = if added.is_some() { new_shift[j] } else { old.as_ref().map_or(0.0, |d| d[i]) };
+            pinned.push(stored + (new_shift[i] - base));
         }
         if pinned.windows(2).enumerate().any(|(g, d)| Self::deficit(&ls.gaps, &ls.faces, g) > d[0] - d[1] + 1e-6) {
             return false;

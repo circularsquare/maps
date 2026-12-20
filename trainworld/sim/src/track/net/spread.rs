@@ -979,21 +979,24 @@ impl Network {
 
     /// T-4941: `station_spread` for the platforms a ghost click would add, returning every stop node coordinated
     /// into the cluster so previews exclude those stations' existing stored pushes instead of double-counting them.
-    pub fn spread_of_with_nodes(&self, nodes: &[u32], plats: &[(u32, u8, f64, f64, u8)]) -> (Vec<u32>, Result<Vec<Push>, Issue>) {
+    pub(crate) fn spread_of_with_nodes(&self, nodes: &[u32], plats: &[(u32, u8, f64, f64, u8)], before: Option<&Before>) -> (Vec<u32>, Result<Vec<Push>, Issue>) {
         let (all_nodes, all_plats) = self.expand_ghost(nodes, plats);
-        let res = self.spread_groups(&all_nodes, &all_plats, SpreadAsk::default()).map(|(p, _)| p);
+        let res = self.spread_groups(&all_nodes, &all_plats, SpreadAsk { before, ..Default::default() }).map(|(p, _)| p);
         (all_nodes, res)
     }
 
     /// Track-shift offsets `(piece, key, d)` for a hover preview already validated by `trial_check`,
     /// skipping S-curve room searches and `spread_clear` while keeping identical per-track shifts.
-    pub fn spread_shifts_with_nodes(&self, nodes: &[u32], plats: &[(u32, u8, f64, f64, u8)]) -> (Vec<u32>, Vec<(u32, u8, f64)>) {
+    pub(crate) fn spread_shifts_with_nodes(&self, nodes: &[u32], plats: &[(u32, u8, f64, f64, u8)], before: Option<&Before>) -> (Vec<u32>, Vec<(u32, u8, f64)>) {
         if !plats.iter().any(|p| p.4 != 0) {
             return (nodes.to_vec(), vec![]);
         }
         let (all_nodes, all_plats) = self.expand_ghost(nodes, plats);
         let mut out: Vec<(u32, u8, f64)> = vec![];
-        let ok = self.for_each_group(&all_plats, None, None, |_, _, ls| {
+        let ok = self.for_each_group(&all_plats, None, None, |_, _, mut ls| {
+            if let Some(before) = before {
+                self.spread_delta(&mut ls, before, None);
+            }
             if hits_outside(&ls) {
                 return Err(());
             }
