@@ -1,7 +1,7 @@
 //! Stroke cutting, street tram splitting, quad/express offsets, lead-ins, tangent arcs and preview sampling.
 
 use super::*;
-use crate::track::drawn::spaced;
+use crate::track::drawn::{offset_chainages, spaced};
 use crate::track::geom::render_chainages;
 
 /// A radius the edit itself sets (`set(pi index, pi)`) that its legs have no room for is stored
@@ -868,13 +868,13 @@ pub(super) fn design_kmh(kmh: f64) -> f64 {
 /// end): from (x, y) at `level`, leaving on plane heading `dir` (rad), to (tx, ty) at the same level, laid as that
 /// route is (`tangent_arc`, `design_radii`, the fit) for the design speed `kmh`, track kind (`kind` as
 /// `set_route_kind`, `hsr` as `set_route_hsr`), track count `tracks` and spacing `pitch`, and drawn as its preview is.
-/// This reads no network, so the page keeps the worker's drawing when `preview_off_line` is true.
-/// Returns [end heading (plane rad), the curve's circle (x, y, ground radius; NaN for a straight), speeds count n, n
+/// The page reuses the worker's start ramps until another answer arrives, keeping its drawing when off line.
+/// Returns [end heading (plane rad), the curve's circle (x, y, ground radius; NaN for a straight), member, speeds count n, n
 /// speeds (km/h per drawn step, -1 between tracks), then `preview_route`'s layout with ok 1 and no cost (NaN)]; empty
 /// where the route is refused (behind the heading).
 #[allow(clippy::too_many_arguments)]
 #[wasm_bindgen]
-pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, scaled: bool, kmh: f64, kind: u8, hsr: bool, tracks: u8, pitch: f64) -> Vec<f64> {
+pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, scaled: bool, kmh: f64, kind: u8, hsr: bool, tracks: u8, pitch: f64, start_rows: &[f64]) -> Vec<f64> {
     let level = Lv::of_levels(level);
     let kind = TrackKind::from_u8(kind).filter(|k| k.spec().family != 0).unwrap_or_else(|| TrackKind::from_hsr(hsr));
     let cap = design_radius(design_kmh(kmh)).max(kind.spec().min_radius);
@@ -887,49 +887,69 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
     verts.push(to);
     let made: Vec<usize> = (1..verts.len() - 1).collect();
     design_radii(&mut verts, &made, cap, scaled);
-    let f = geom::fit_in(&verts, scaled);
+    use super::draw::{laid_tracks, moved_left, per_track, start_offset, start_per_track, START_ROW};
+    let (shift, start_rows) = start_rows.split_first().map_or((0.0, &[][..]), |(&d, rows)| (d, rows));
+    // Without an explicit rail pick the worker can carry on more tracks than the tool requests.
+    let eased = !start_rows.is_empty();
+    let tracks = if eased { (start_rows.len() / START_ROW) as u8 } else { tracks };
+    let tangent = geom::fit_in(&verts, scaled);
+    // As in route_op_as, sample the rails on the unshifted piece so the ramp grid follows its arc length.
+    let piece;
+    let f = if eased && shift != 0.0 {
+        let Some(v) = moved_left(&verts, [-shift; 2], scaled) else { return vec![] };
+        piece = geom::fit_in(&v, scaled);
+        &piece
+    } else {
+        &tangent
+    };
     let cap_v = kind.v_cap_on(&f.vert);
     let old = geom::ramps().old;
-    // Share `Rail::chainages`'s exact-end rule (`spaced`) so the local ghost matches `preview_route_pieces`.
-    let ss = spaced(0.0, f.len, render_chainages(&f.pieces, &f.vert));
-    let lims = geom::limits(&f.pieces, &f.vert, old, cap_v);
-    let base_speeds: Vec<f32> = ss.windows(2).map(|pair| {
-        let mid = (pair[0] + pair[1]) * 0.5;
-        let i = lims.partition_point(|l| l.s0 <= mid).saturating_sub(1);
-        (lims[i].v * 3.6) as f32
-    }).collect();
-    let per_track = !kind.is_busway() && (tracks > 2 || (tracks == 2 && (pitch - TRACK_PITCH_M).abs() > 1e-3));
-    let (speeds, pts) = if per_track {
-        let laid = super::draw::laid_tracks(tracks, pitch, &[]);
-        let mut all_speeds = Vec::with_capacity(tracks as usize * (base_speeds.len() + 1));
-        let mut all_pts = Vec::with_capacity(tracks as usize * ss.len() * 3);
-        for slot in 0..tracks as usize {
-            if slot > 0 {
-                all_speeds.push(-1.0f32);
-            }
-            all_speeds.extend_from_slice(&base_speeds);
-            let off = laid.slot_off_m(slot);
-            for &s in &ss {
-                let (px, py, th) = geom::pos_at(&f.pieces, s);
-                let (ox, oy) = left_of(px, py, th, off, scaled);
-                all_pts.extend([ox, oy, geom::height_at(&f.vert, s)]);
-            }
-        }
-        (all_speeds, all_pts)
+    let member = if eased {
+        start_per_track(tracks, start_rows)
     } else {
-        let mut pts = Vec::with_capacity(ss.len() * 3);
-        for &s in &ss {
-            let (px, py, _) = geom::pos_at(&f.pieces, s);
-            pts.extend([px, py, geom::height_at(&f.vert, s)]);
-        }
-        (base_speeds, pts)
+        per_track(tracks, kind.is_busway(), false, |slot| [slot as f64 * pitch; 3])
     };
-    let end = f.pieces.last().map_or(dir, |p| p.th0 + p.k * p.plen);
+    let laid = (member && !eased).then(|| laid_tracks(tracks, pitch, &[]));
+    let plain = spaced(0.0, f.len, render_chainages(&f.pieces, &f.vert));
+    let lims = geom::limits(&f.pieces, &f.vert, old, cap_v);
+    let count = if member { tracks as usize } else { 1 };
+    let mut speeds = Vec::with_capacity(count * plain.len());
+    let mut pts = Vec::with_capacity(count * plain.len() * 3);
+    for slot in 0..count {
+        if slot > 0 {
+            speeds.push(-1.0f32);
+        }
+        let row = (eased && member).then(|| &start_rows[slot * START_ROW..]);
+        let own = laid.as_ref().map_or(0.0, |t| t.slot_off_m(slot));
+        let off = |s| row.map_or(own, |r| start_offset(r, s));
+        let grid;
+        let ss = if row.is_some_and(|r| r[1] != 0.0) {
+            grid = offset_chainages(0.0, f.len, plain.clone(), off);
+            &grid
+        } else {
+            &plain
+        };
+        if !eased && slot > 0 {
+            speeds.extend_from_within(..ss.len() - 1);
+        } else {
+            speeds.extend(ss.windows(2).map(|pair| {
+                let mid = (pair[0] + pair[1]) * 0.5;
+                let i = lims.partition_point(|l| l.s0 <= mid).saturating_sub(1);
+                (lims[i].v * 3.6) as f32
+            }));
+        }
+        for &s in ss {
+            let (px, py, th) = geom::pos_at(&f.pieces, s);
+            let (ox, oy) = left_of(px, py, th, off(s), scaled);
+            pts.extend([ox, oy, geom::height_at(&f.vert, s)]);
+        }
+    }
+    let end = tangent.pieces.last().map_or(dir, |p| p.th0 + p.k * p.plen);
     let c = circle.unwrap_or([f64::NAN; 3]);
-    let mut out = vec![end, c[0], c[1], c[2], speeds.len() as f64];
+    let mut out = vec![end, c[0], c[1], c[2], member as u8 as f64, speeds.len() as f64];
     out.extend(speeds.iter().map(|&v| v as f64));
-    out.extend([1.0, f64::NAN, f.len, verts.len() as f64, f64::NAN]);
-    vertex_rows(&f, &verts, &mut out, cap_v, old);
+    out.extend([1.0, f64::NAN, tangent.len, verts.len() as f64, f64::NAN]);
+    vertex_rows(&tangent, &verts, &mut out, cap_v, old);
     out.extend(pts);
     out
 }

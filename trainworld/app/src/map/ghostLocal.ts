@@ -1,16 +1,15 @@
 // T-4210, T-5443: the track tool's ghost between the worker's answers, laid on the page by the track model's own code
 // (`ghost_tangent`, sim/src/track/wasm/stroke.rs: `tangent_arc` and its fit), so as the pointer moves the ghost is the
 // segment the worker will build for the pointer's spot, from every kind of start and for every kind and width of
-// track, never an older answer bent to the pointer. The worker still answers each ghost with its checks and price;
-// where its route is not the one laid here (an end on track or beside it, a real or street route, a route the network
-// changes, including a start moved by a station's push or an end ramp) the newest answer is shown as it came
-// until the next (map/trackDraw.ts `localAs`).
+// track. From rails spread by a station the page reuses the worker's start ramps. It keeps the worker's drawing
+// where those ramps reach the far end or the route differs (map/trackDraw.ts `localAs`). Checks and price always
+// come from the worker.
 
 import type { PreviewAnswer } from "../workers/clockClient";
 import { lngLatToPack, packToLngLat } from "../game/coords";
 import { getWorldFrame } from "../game/cities";
 import { toLngLat, toLocal } from "./geo";
-import { HALF_GAP_M, strokesFromPreview } from "./trackStrokes";
+import { strokesFromPreview } from "./trackStrokes";
 
 type Sim = typeof import("../wasm/track/sim");
 let sim: Sim | null = null;
@@ -57,7 +56,7 @@ function within(a: number[], b: number[], px: number): boolean {
 
 /** Where a ghost leaves its start: local units, the way it leaves (unit length; none from open ground with no heading,
  * whose segment is straight) and its height, m. */
-export interface Leave { lx: number; ly: number; dir?: [number, number]; z: number }
+export interface Leave { lx: number; ly: number; dir?: [number, number]; z: number; startRows?: Float64Array }
 
 /** How answer `a` (its route from the start) leaves: its first vertex (a start on wide track already moved onto its
  * line, T-5128) along the heading the worker chose there: the way to its next vertex, or where it curves the tangent
@@ -79,7 +78,7 @@ export function leaveOf(a: PreviewAnswer): Leave | null {
       [ux, uy] = [(-ry / r) * sg, (rx / r) * sg];
     }
   }
-  return { lx: v[0], ly: v[1], dir: [ux, uy], z: p[2] };
+  return { lx: v[0], ly: v[1], dir: [ux, uy], z: p[2], startRows: a.startRows };
 }
 
 /** T-5443: leave `o` from a start at (sx, sy) on track that runs both ways (mid-track, a through node or station),
@@ -89,7 +88,7 @@ export function facing(o: Leave, sx: number, sy: number, ex: number, ey: number)
   const d = o.dir;
   if (!d || d[0] * (ex - sx) + d[1] * (ey - sy) >= 0) return o;
   const dx = o.lx - sx, dy = o.ly - sy, along = dx * d[0] + dy * d[1];
-  return { ...o, lx: sx + 2 * along * d[0] - dx, ly: sy + 2 * along * d[1] - dy, dir: [-d[0], -d[1]] };
+  return { z: o.z, lx: sx + 2 * along * d[0] - dx, ly: sy + 2 * along * d[1] - dy, dir: [-d[0], -d[1]] };
 }
 
 /** What a laid ghost needs besides its ends: the drawing tool's settings as its route request gives them
@@ -115,12 +114,14 @@ let last: { plane: Plane; key: string; g: Laid } | null = null;
  * heading). */
 export function ghostTangent(o: Leave, ex: number, ey: number, ez: number, s: TangentSpec, plane: Plane = worldPlane): Laid {
   if (!sim) return null;
-  const key = JSON.stringify([o.lx, o.ly, o.dir, o.z, ex, ey, ez, s, plane.merc]);
+  const key = JSON.stringify([o.lx, o.ly, o.dir, o.z, o.startRows, ex, ey, ez, s, plane.merc]);
   if (last?.plane === plane && last.key === key) return last.g;
   const g = lay(sim, o, ex, ey, ez, s, plane);
   last = { plane, key, g };
   return g;
 }
+
+const noRows = new Float64Array();
 
 function lay(code: Sim, o: Leave, ex: number, ey: number, ez: number, s: TangentSpec, plane: Plane): Laid {
   const span = Math.hypot(ex - o.lx, ey - o.ly);
@@ -130,9 +131,9 @@ function lay(code: Sim, o: Leave, ex: number, ey: number, ez: number, s: Tangent
   // the heading in the track model's plane: a step along `dir` a thousandth of the way, carried over
   const q = plane.pack(o.lx + dir[0] * span * 1e-3, o.ly + dir[1] * span * 1e-3);
   const th = Math.atan2(q.y - p0.y, q.x - p0.x);
-  const out = code.ghost_tangent(p0.x, p0.y, th, p1.x, p1.y, s.level, plane.merc, s.design, s.kind, s.hsr, s.tracks, s.spacing);
-  if (out.length < 10) return null;
-  const n = out[4], b = 5 + n, nv = out[b + 3];
+  const out = code.ghost_tangent(p0.x, p0.y, th, p1.x, p1.y, s.level, plane.merc, s.design, s.kind, s.hsr, s.tracks, s.spacing, o.startRows ?? noRows);
+  if (out.length < 11) return null;
+  const member = !!out[4], b = 6 + out[5], nv = out[b + 3];
   const verts = new Float64Array(nv * 4);
   for (let i = 0; i < nv; i++) {
     const k = b + 5 + i * 4, [x, y] = plane.local(out[k], out[k + 1]);
@@ -143,7 +144,7 @@ function lay(code: Sim, o: Leave, ex: number, ey: number, ez: number, s: Tangent
     const [x, y] = plane.local(out[k], out[k + 1]);
     pts.set([x, y, 0], k - p);
   }
-  const speeds = Float32Array.from(out.subarray(5, b));
+  const speeds = Float32Array.from(out.subarray(6, b));
   // heights from the start's to the end's along each part (between -1 speed breaks), as the stand-in ghost has them
   const m = pts.length / 3;
   for (let start = 0; start < m; ) {
@@ -167,7 +168,6 @@ function lay(code: Sim, o: Leave, ex: number, ey: number, ez: number, s: Tangent
   const d = Math.max(1e-6, Math.hypot(p1.x - p0.x, p1.y - p0.y) * 1e-3);
   const [fx, fy] = plane.local(out[out.length - 3] + Math.cos(out[0]) * d, out[out.length - 2] + Math.sin(out[0]) * d);
   const ux = fx - lx, uy = fy - ly, l = Math.hypot(ux, uy) || 1;
-  const member = s.kind !== 4 && (s.tracks > 2 || (s.tracks === 2 && Math.abs(s.spacing - 2 * HALF_GAP_M) > 1e-3));
   const lanes = new Uint8Array(speeds.length).fill(member || s.tracks === 1 ? 0 : 255);
   const a: PreviewAnswer = { ok: true, cost: NaN, lengthM: out[b + 2], mult: NaN, issues: [], verts, pts, speeds, lanes, ...(member ? { member: true as const } : {}), arc };
   return { a, end: [ux / l, uy / l] };

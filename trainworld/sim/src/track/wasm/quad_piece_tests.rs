@@ -47,7 +47,11 @@ fn an_old_quad_carries_on_as_two_pairs() {
     assert!(bundle.is_some());
     let end = a.route_end();
     let (x0, y0) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
-    assert_eq!(a.add_route(&[1.0, end as f64, 0.0, 0.0, 0.0, 0.0, 0.0, x0 + 600.0, y0, 0.0], &[], 4, false), 0, "{}", a.issues());
+    let extension = [1.0, end as f64, 0.0, 0.0, 0.0, 0.0, 0.0, x0 + 600.0, y0, 0.0];
+    let preview = a.preview_route(&extension, &[], 4, false);
+    assert_eq!(preview[0], 1.0, "{}", a.issues());
+    assert!(a.preview_off_line() && a.preview_start_rows().is_empty());
+    assert_eq!(a.add_route(&extension, &[], 4, false), 0, "{}", a.issues());
     assert_eq!(a.route_tracks(), 2);
     let new: Vec<u32> = live(&a).into_iter().filter(|e| !old.contains(e)).collect();
     assert_eq!(new.len(), 2, "{new:?}");

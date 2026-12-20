@@ -201,6 +201,7 @@ pub struct TrackApi {
     /// T-5171: whether the last route preview drew individual tracks of a 3+ track or wide/spread double piece (`F_MEMBER`).
     preview_member: bool,
     preview_off_line: bool,
+    preview_start_rows: Vec<f64>,
     /// The route being laid out starts on the line beside track: its ends get no lead-ins.
     beside_on: bool,
     /// The way `route_op_as` tries: `Ramp::Flat`, or the preferred way or the other.
@@ -451,6 +452,7 @@ impl TrackApi {
             route_added_slot: None,
             preview_member: false,
             preview_off_line: false,
+            preview_start_rows: vec![],
             beside_on: false,
             ramp_try: Ramp::Flat,
             ramp_found: false,

@@ -203,6 +203,7 @@ impl TrackApi {
         self.preview_speeds.clear();
         self.preview_member = false;
         self.preview_off_line = false;
+        self.preview_start_rows.clear();
         self.preview_marks.clear();
         self.preview_ramps.clear();
         self.preview_corners.clear();
@@ -225,6 +226,10 @@ impl TrackApi {
         // edit, every junction it would make (T-5245: shown while placing track)
         let js: Vec<u32> = self.route_junctions.iter().map(|j| j.0).collect();
         let pieces = self.route_pieces.clone();
+        let shift = self.route_shift;
+        // The express pair is drawn separately and has no slots in the first piece's ramps.
+        let express = !self.route_express.is_empty();
+        let worker_only = express || (shift[0] - shift[1]).abs() > crate::track::ends::MEET_M;
         let ex_first = self.route_express_first;
         let added_slot = self.route_added_slot;
         let all_pieces: Vec<u32> = pieces.iter().chain(&self.route_flyover_edges).copied().collect();
@@ -257,7 +262,12 @@ impl TrackApi {
             },
             |net| {
                 let drawn = if all_pieces.is_empty() { Drawn::default() } else { preview_route_pieces(net, &all_pieces) };
-                (drawn, drawn_off_line(net, &pieces))
+                if worker_only {
+                    return (drawn, true, vec![]);
+                }
+                let rows = start_rows(net, &pieces, shift[0]);
+                let off = drawn_off_line(net, &pieces, &rows);
+                (drawn, off, rows)
             },
         );
         let crosses = r.as_ref().map_or_else(|_| vec![true; js.len()], |v| v.1 .0.clone());
@@ -278,14 +288,17 @@ impl TrackApi {
             (verts, shape)
         };
         let mut out = self.preview_out(r, &verts, &shape, tracks.min(2), kind);
-        if let Some((drawn, off_line)) = route_drawn {
+        if let Some((drawn, off_line, rows)) = route_drawn {
             self.preview_off_line = off_line;
+            self.preview_start_rows = rows;
             self.put_drawn(&mut out, 5 + 4 * verts.len(), Some(drawn));
+        } else {
+            self.preview_off_line = worker_only;
         }
         for (j, _) in self.route_junctions.iter().zip(&crosses).filter(|c| *c.1) {
             self.preview_marks.extend([j.1[0], j.1[1], 1.0, 0.0]);
         }
-        if !self.route_express.is_empty() && out.len() > 5 {
+        if express && out.len() > 5 {
             // T-711: the multiplier over both pairs' track, as the price is
             let kind = self.route_kind_of(tracks);
             let (fl, tl, _) = self.w.preview(if shape.is_empty() { &verts } else { &shape }, 2, kind);
@@ -779,12 +792,57 @@ pub(super) const BRANCH_CLEAR: f64 = 20.0;
 /// T-5173: turnout clearance past a track's own platform end (branches and crossovers), m.
 pub(super) use crate::track::throat::PLAT_TURNOUT_CLEAR;
 
-fn drawn_off_line(net: &Network, pieces: &[u32]) -> bool {
+/// A double within one pitch uses one stroke with varying lanes.
+pub(super) fn per_track(n: u8, busway: bool, spread: bool, offsets: impl Fn(usize) -> [f64; 3]) -> bool {
+    !busway && (n > 2 || spread || (n == 2 && offsets(0).into_iter().zip(offsets(1)).any(|(a, b)| (a - b).abs() > TRACK_PITCH_M + 1e-3)))
+}
+
+pub(super) const START_ROW: usize = 5;
+
+pub(super) fn start_offset(row: &[f64], s: f64) -> f64 {
+    use crate::track::lateral::{ease_value, Shape};
+    let shape = Shape::of_code(row[4] as u64).unwrap_or(Shape::Smooth);
+    row[0] + ease_value(shape, [row[1], 0.0], [row[2], 0.0], [row[3], 0.0], s)
+}
+
+fn start_rows(net: &Network, pieces: &[u32], shift: f64) -> Vec<f64> {
+    let Some(&e) = pieces.first().filter(|&&e| net.edge_ok(e)) else { return vec![] };
+    let i = e as usize;
+    let recs = &net.edge_recs[i];
+    if !recs.eases().iter().any(|r| r.d[0] != 0) || net.edge_kind[i].is_busway() {
+        return vec![];
+    }
+    // The tangent vertices follow the picked track, but offsets and ramp distances use the piece's centre line.
+    let mut rows = Vec::with_capacity(1 + net.edge_tracks[i] as usize * START_ROW);
+    rows.push(shift);
+    for t in net.piece_tracks(e) {
+        let rail = net.track_rail(t);
+        rows.push(rail.own);
+        let ramp = recs.eases().iter().find(|r| r.key == rail.key && r.d[0] != 0);
+        rows.extend(ramp.map_or([0.0; 4], |r| [r.d_m()[0], r.pos_m()[0], r.len_m()[0], r.shape.code() as f64]));
+    }
+    rows
+}
+
+pub(super) fn start_per_track(n: u8, rows: &[f64]) -> bool {
+    per_track(n, false, false, |i| {
+        let row = &rows[i * START_ROW..];
+        [row[0], start_offset(row, 0.0), row[0]]
+    })
+}
+
+fn drawn_off_line(net: &Network, pieces: &[u32], rows: &[f64]) -> bool {
     use crate::track::ends::MEET_M;
-    pieces.iter().any(|&e| {
-        net.edge_ok(e) && !net.edge_kind[e as usize].is_busway() && net.piece_tracks(e).any(|t| {
+    let rows = rows.get(1..).unwrap_or_default();
+    if !rows.is_empty() && (!start_per_track((rows.len() / START_ROW) as u8, rows)
+        || rows.chunks_exact(START_ROW).any(|r| r[2] + r[3] >= net.edge_len[pieces[0] as usize] - MEET_M)) {
+        return true;
+    }
+    pieces.iter().enumerate().any(|(i, &e)| {
+        net.edge_ok(e) && !net.edge_kind[e as usize].is_busway() && net.piece_tracks(e).enumerate().any(|(slot, t)| {
             let rail = net.track_rail(t);
-            [0.0, net.edge_len[e as usize]].into_iter().any(|s| (rail.off_at(s) - rail.own).abs() > MEET_M)
+            let start = if i == 0 && !rows.is_empty() { start_offset(&rows[slot * START_ROW..], 0.0) } else { rail.own };
+            (rail.off_at(0.0) - start).abs() > MEET_M || (rail.off_at(net.edge_len[e as usize]) - rail.own).abs() > MEET_M
         })
     })
 }
@@ -836,14 +894,9 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> Drawn {
         let cap = net.v_cap(e);
         let old = net.edge_ramp[ei] == 0;
         let lims = geom::limits(pcs, vert, old, cap);
-        let wide_double = n == 2
-            && trs.len() >= 2
-            && ((trs[0].0.own - trs[1].0.own).abs() > TRACK_PITCH_M + 1e-3 || (0..2).any(|w| (trs[0].1[w] - trs[1].1[w]).abs() > TRACK_PITCH_M + 1e-3));
-        let apart = !busway && (has_spread || wide_double);
-        if !busway && (n > 2 || apart) {
-            member = true;
-        }
-        let tracks_out: Vec<Option<usize>> = if busway || n == 1 || (n == 2 && !apart) { vec![None] } else { (0..trs.len()).map(Some).collect() };
+        let apart = per_track(n, busway, has_spread, |i| [trs[i].0.own, trs[i].1[0], trs[i].1[1]]);
+        member |= apart;
+        let tracks_out: Vec<Option<usize>> = if n > 1 && apart { (0..trs.len()).map(Some).collect() } else { vec![None] };
         let point_at = |only: Option<usize>, s: f64| -> [f64; 3] {
             if busway {
                 let (x, y, _) = geom::pos_at(pcs, s);

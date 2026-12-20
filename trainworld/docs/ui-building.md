@@ -437,10 +437,13 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   shows in full zoomed out [T-1038]. The same holds
   for every placement ghost: a dragged corner or node, a moved pick, a crossover, a station's own
   piece of track.
-- **Following the pointer** [T-5443, T-6417]. Between answers the page lays the segment for the pointer's current
+- **Following the pointer** [T-5443, T-6417, T-6479]. Between answers the page lays the segment for the pointer's current
   spot with the newest answer's figures. Where the worker draws a different route, the page keeps that answer as
   drawn until the next arrives. This includes an end on track, a real or street route, a route changed by water
-  and a start moved by a station's spread or an end ramp. A click takes only the answer for its own spot [T-830].
+  and a push or ramp elsewhere on the route. From a station's spread the page draws each rail with the start
+  ramp from the newest answer. It keeps the worker's drawing if the ramp reaches the far end, an eased double
+  uses one stroke, the centerline cannot be shifted back or a quad continues as two separate pairs.
+  A click takes only the answer for its own spot [T-830].
   Before the first answer the page draws a stand-in without figures [T-4143]. From track it draws an arc leaving
   along the track toward the pointer, otherwise a straight line, with heights from the start's level to the end's.
   The first answer replaces it.

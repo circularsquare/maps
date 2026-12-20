@@ -91,25 +91,27 @@ pub struct Rail<'a> {
     pub(crate) plain: bool,
 }
 
+pub(super) fn offset_chainages(a: f64, b: f64, mut ss: Vec<f64>, off: impl Fn(f64) -> f64) -> Vec<f64> {
+    let grid: Vec<(f64, f64)> = ((a / OFFSET_STEP_M).ceil() as i64..=(b / OFFSET_STEP_M).floor() as i64)
+        .map(|j| j as f64 * OFFSET_STEP_M)
+        .map(|s| (s, off(s)))
+        .collect();
+    for (j, &(s, o)) in grid.iter().enumerate() {
+        let moves = |k: Option<usize>| k.and_then(|k| grid.get(k)).is_some_and(|q| (q.1 - o).abs() > SAME_M);
+        if moves(j.checked_sub(1)) || moves(Some(j + 1)) {
+            ss.push(s);
+        }
+    }
+    spaced(a, b, ss)
+}
+
 impl<'a> Rail<'a> {
     /// Chainages to draw `[a, b]` at, ascending: the centre line's (`geom::render_chainages`) and, where the offset moves, every
     /// `OFFSET_STEP_M` of the piece's grid (so a line's slice of a rail lands on the rail's own points).
     pub(super) fn chainages(&self, a: f64, b: f64) -> Vec<f64> {
         let n = self.net;
-        let mut ss = geom::render_chainages(n.edge_pieces(self.e), n.edge_vert(self.e));
-        if !self.plain {
-            let grid: Vec<(f64, f64)> = ((a / OFFSET_STEP_M).ceil() as i64..=(b / OFFSET_STEP_M).floor() as i64)
-                .map(|j| j as f64 * OFFSET_STEP_M)
-                .map(|s| (s, self.off_at(s)))
-                .collect();
-            for (j, &(s, o)) in grid.iter().enumerate() {
-                let moves = |k: Option<usize>| k.and_then(|k| grid.get(k)).is_some_and(|q| (q.1 - o).abs() > SAME_M);
-                if moves(j.checked_sub(1)) || moves(Some(j + 1)) {
-                    ss.push(s);
-                }
-            }
-        }
-        spaced(a, b, ss)
+        let ss = geom::render_chainages(n.edge_pieces(self.e), n.edge_vert(self.e));
+        if self.plain { spaced(a, b, ss) } else { offset_chainages(a, b, ss, |s| self.off_at(s)) }
     }
 
     /// Whether end `end` (0 lo, 1 hi) of `window` lies on this piece's own end (`SAME_S` tolerance).

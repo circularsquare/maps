@@ -812,6 +812,77 @@ fn t5170_undo_and_redo_restore_stored_spreads_without_recalculating() {
 }
 
 #[test]
+fn t6479_station_start() {
+    use crate::track::ends::MEET_M;
+    fn points(block: &[f64]) -> &[f64] {
+        &block[5 + 4 * block[3] as usize..]
+    }
+    for n in [2, 4] {
+        let mut a = if n == 4 {
+            super::test_util::scenes::straight(4, 1000.0, &[(930.0, "East")]).a
+        } else {
+            let mut a = api();
+            let e = route(&mut a, 2) as usize;
+            assert_eq!(a.add_station_as(1, a.w.net.edge_b[e], 0.0, 0.0, 200, "East".into(), TEMPLATE_ISLAND, 2, a.w.net.edge_len[e], 0.0), 0, "{}", a.issues());
+            a
+        };
+        let net = &a.w.net;
+        let e = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).max_by_key(|&e| net.node_x[net.edge_b[e as usize] as usize] as i64).unwrap();
+        let nb = net.edge_b[e as usize];
+        let len = net.edge_len[e as usize];
+        let (x, y) = (net.node_x[nb as usize], net.node_y[nb as usize]);
+        assert!(net.piece_tracks(e).any(|t| {
+            let r = net.track_rail(t);
+            (r.off_at(len) - r.own).abs() > crate::track::ends::MEET_M
+        }));
+        for tracks in (2..=n).step_by(2) {
+            a.set_route_tangent(true);
+            a.set_design_speed(160.0);
+            let mut previous = vec![];
+            for (distance, angle) in [(600.0, 0.0_f64), (400.0, 0.0), (600.0, 30.0), (30.0, 0.0)] {
+                let (sin, cos) = angle.to_radians().sin_cos();
+                let (tx, ty) = (x + distance * cos, y + distance * sin);
+                a.set_route_pick(&[e as f64, 0.0, len, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+                let pv = a.preview_route(&[1.0, nb as f64, x, y, 0.0, 0.0, 0.0, tx, ty, 0.0], &[], tracks, false);
+                let case = format!("{n} -> {tracks}, {distance} m, {angle} degrees");
+                let rows = a.preview_start_rows();
+                let (&shift, slots) = rows.split_first().unwrap_or_else(|| panic!("{case}: {}", a.issues()));
+                assert_eq!(shift, a.route_shift[0], "{case}");
+                assert_eq!(slots.len(), tracks as usize * draw::START_ROW, "{case}");
+                if distance == 30.0 {
+                    assert!(a.preview_off_line(), "{case}");
+                    continue;
+                }
+                assert!(!a.preview_off_line(), "{case}: {rows:?}");
+                let v = &pv[5..];
+                let arc = a.route_arc();
+                let dir = if arc.is_empty() {
+                    (v[5] - v[1]).atan2(v[4] - v[0])
+                } else {
+                    let (rx, ry) = (v[0] - arc[0], v[1] - arc[1]);
+                    let sign = if -ry * (v[4] - v[0]) + rx * (v[5] - v[1]) < 0.0 { -1.0 } else { 1.0 };
+                    (sign * rx).atan2(-sign * ry)
+                };
+                let start = if distance == 400.0 { &previous } else { &rows };
+                let g = stroke::ghost_tangent(v[0], v[1], dir, tx, ty, 0.0, false, 160.0, 0, false, tracks, TRACK_PITCH_M, start);
+                assert!(!g.is_empty(), "{case}: heading {dir}, start {start:?}");
+                assert_eq!(g[4] != 0.0, a.preview_member(), "{case}");
+                let b = 6 + g[5] as usize;
+                let breaks = |s: &[f64]| s.iter().enumerate().filter_map(|(i, &v)| (v < 0.0).then_some(i)).collect::<Vec<_>>();
+                let speeds: Vec<_> = a.preview_render_speeds().into_iter().map(f64::from).collect();
+                assert_eq!(breaks(&g[6..b]), breaks(&speeds), "{case}");
+                let (p, q) = (points(&pv), points(&g[b..]));
+                assert_eq!(p.len(), q.len(), "{case}");
+                for (p, q) in p.chunks_exact(3).zip(q.chunks_exact(3)) {
+                    assert!((p[0] - q[0]).hypot(p[1] - q[1]) <= MEET_M, "{case}: {p:?} vs {q:?}");
+                }
+                previous = rows;
+            }
+        }
+    }
+}
+
+#[test]
 fn t6417_a_laid_ghost_from_a_spread_end_is_the_preview_or_is_not_shown() {
     use crate::track::ends::MEET_M;
     for spread in [false, true] {
@@ -831,13 +902,14 @@ fn t6417_a_laid_ghost_from_a_spread_end_is_the_preview_or_is_not_shown() {
         assert_eq!(pv[0], 1.0, "{}", a.issues());
         let v = &pv[5..];
         let dir = (v[5] - v[1]).atan2(v[4] - v[0]);
-        let g = stroke::ghost_tangent(v[0], v[1], dir, tx, y, 0.0, false, 160.0, 0, false, 1, TRACK_PITCH_M);
+        let g = stroke::ghost_tangent(v[0], v[1], dir, tx, y, 0.0, false, 160.0, 0, false, 1, TRACK_PITCH_M, &[]);
+        assert!(a.preview_start_rows().is_empty());
         let first = |block: &[f64]| {
             let i = 5 + 4 * block[3] as usize;
             (block[i], block[i + 1])
         };
         let (px, py) = first(&pv);
-        let (gx, gy) = first(&g[5 + g[4] as usize..]);
+        let (gx, gy) = first(&g[6 + g[5] as usize..]);
         let gap = (px - gx).hypot(py - gy);
         assert!(gap <= MEET_M, "spread={spread}, gap={gap} m");
         assert!(!a.preview_off_line());

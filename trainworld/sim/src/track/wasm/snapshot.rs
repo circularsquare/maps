@@ -268,9 +268,13 @@ impl TrackApi {
     pub fn preview_member(&self) -> bool {
         self.preview_member
     }
-    /// The network moved a rail end off its line, so the page's tangent ghost cannot match this route.
+    /// A rail end still differs after applying the start ramps the page can draw.
     pub fn preview_off_line(&self) -> bool {
         self.preview_off_line
+    }
+    /// For the page's tangent ghost, centre-line shift then each slot's own offset and ramp (amplitude, position, length in m, shape).
+    pub fn preview_start_rows(&self) -> Vec<f64> {
+        self.preview_start_rows.clone()
     }
     /// T-5171, T-7156: shared rail-drawing geometry constants from `params.rs`: `[TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M, PAIR_COVER_M]`.
     pub fn draw_params() -> Vec<f64> {

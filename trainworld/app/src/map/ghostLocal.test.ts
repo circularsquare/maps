@@ -177,7 +177,15 @@ assert(checked > 2000, "the sweep was checked");
 // track that runs both ways (mid-track, a through node or station): swept right round, the ghost leaves the way nearer
 // the pointer as the worker does, never a U-turn the wrong way, from the start moved aside to that way's side
 {
+  const startRows = new Float64Array([0, 2, 3, 0, 60, 0, -2, -3, 0, 60, 0]);
   const answer: Leave = { lx: 0, ly: 2, dir: [1, 0], z: 0 };
+  const plain = ghostTangent(answer, 400, 2, 0, rail, plane)!.a;
+  const eased = leaveOf({ ...plain, startRows })!;
+  const spread = ghostTangent(eased, 400, 2, 0, rail, plane)!.a;
+  assert(!plain.member && spread.member && spread.lanes?.every(x => x === 0), "spread double draws individual rails");
+  assert(!facing(eased, 0, 0, -400, 0).startRows, "ramps belong to the original direction");
+  const shifted = { ...answer, startRows: new Float64Array([7, 5, -3, 0, 80, 0, 9, 3, 0, 80, 0]) };
+  assert(!ghostTangent(shifted, 0.0001, 2, 0, rail, plane), "an end rounded onto the start has no centre line to shift");
   for (let deg = 0; deg < 360; deg += 3) {
     const [ux, uy] = unit(deg), ex = 400 * ux, ey = 400 * uy, o = facing(answer, 0, 0, ex, ey);
     const what = `both ways, pointer at ${deg} deg`;

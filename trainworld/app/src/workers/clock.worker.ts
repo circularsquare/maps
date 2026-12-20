@@ -884,6 +884,8 @@ async function handlePreviewTrack(msg: Extract<ToClock, { kind: "preview" | "pre
   const slotWays = msg.kind === "preview" ? Array.from(a.route_slot_ways()) : undefined;
   const member = a.preview_member();
   const offLine = msg.kind === "preview" && a.preview_off_line();
+  const rows = msg.kind === "preview" ? a.preview_start_rows() : undefined;
+  const startRows = rows?.length ? rows : undefined;
   // T-3168: each flyover leg's slowest curve, labelled on the map beside the route's own
   const legRows = msg.kind === "preview" ? a.preview_leg_curves() : new Float64Array(0);
   const legs = new Float64Array(legRows.length);
@@ -907,7 +909,7 @@ async function handlePreviewTrack(msg: Extract<ToClock, { kind: "preview" | "pre
   }
   // I-6028: the reshape squares as the trial draws them, pack metres like `edge_pis`' so both reach the map one way
   const corners = msg.kind === "preview" ? undefined : a.preview_corners();
-  send({ kind: "preview", seq: msg.seq, ok, cost: out[1], lengthM: out[2], mult: out[4], ground, issues: ok ? [] : issues(), verts, pts, speeds, lanes, arc, anchor: anchor().version, marks, ...(ways ? { ways } : {}), ...(slotWays?.length ? { slotWays } : {}), ...(member ? { member: true as const } : {}), ...(offLine ? { offLine: true as const } : {}), ...(flatJunctions > 0 ? { noFlyover: true } : {}), ...(legs.length ? { legs } : {}), ...(ramps.length ? { ramps } : {}), ...(dots.length ? { dots } : {}), ...(corners?.length ? { corners } : {}) }, [verts.buffer, pts.buffer, speeds.buffer, lanes.buffer, marks.buffer]);
+  send({ kind: "preview", seq: msg.seq, ok, cost: out[1], lengthM: out[2], mult: out[4], ground, issues: ok ? [] : issues(), verts, pts, speeds, lanes, startRows, arc, anchor: anchor().version, marks, ...(ways ? { ways } : {}), ...(slotWays?.length ? { slotWays } : {}), ...(member ? { member: true as const } : {}), ...(offLine ? { offLine: true as const } : {}), ...(flatJunctions > 0 ? { noFlyover: true } : {}), ...(legs.length ? { legs } : {}), ...(ramps.length ? { ramps } : {}), ...(dots.length ? { dots } : {}), ...(corners?.length ? { corners } : {}) }, [verts.buffer, pts.buffer, speeds.buffer, lanes.buffer, marks.buffer, ...(startRows ? [startRows.buffer] : [])]);
 }
 
 type MessageHandlers = {
