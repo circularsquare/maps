@@ -10,12 +10,14 @@ use crate::track::service::Run;
 pub const ROW: usize = 7;
 /// `line_run_rows`' flags: run 1 is run 0 backward on each track's partner (its rows are not sent), trains carry on
 /// forward into the next run at the end of run 0 / run 1 (else they reverse there), and the end of run 0 / run 1
-/// spreads its turn across its Terminal's platforms (`LineSvc::ends`).
+/// spreads its turn across its Terminal's platforms or lacks a crossover to do so (32/64 for run 0/1).
 pub const MIRROR: f64 = 1.0;
 pub const RUNS_ON_0: f64 = 2.0;
 pub const RUNS_ON_1: f64 = 4.0;
 pub const SPREADS_0: f64 = 8.0;
 pub const SPREADS_1: f64 = 16.0;
+pub const MISSING_CROSSOVER_0: f64 = 32.0;
+pub const MISSING_CROSSOVER_1: f64 = 64.0;
 
 /// The rows of `path`, one per track per stretch: the parts of a track a path runs in a row within one stretch are one row
 /// (a stretch is the way from a stop to the next, `stretch` per entry). `[piece, track, w0, w1, dir, stretch, pair]`:
@@ -157,8 +159,9 @@ impl TrackApi {
     /// T-4811: where each run of a rail line's trains runs, as `[flags, n0, rows of run 0, n1, rows of run 1, throat0,
     /// throat1, nWays, ways..., nWalks, walks...]`; `ROW` numbers a row (`rows`). `flags` is `MIRROR` (run 1's rows are
     /// then not sent, nor are they for a line run one way round), `RUNS_ON_0` and `RUNS_ON_1` (at the end of that run,
-    /// trains carry on forward into the other run; else they reverse), and `SPREADS_0` and `SPREADS_1` (the end of that
-    /// run turns across its Terminal's platforms, `LineSvc::ends`). Each way is `(run, end, s0, s1, n, pts...)`; each
+    /// trains carry on forward into the other run; else they reverse), `SPREADS_0` and `SPREADS_1` (the end of that
+    /// run turns across its Terminal's platforms, `LineSvc::ends`), and `MISSING_CROSSOVER_0` and `MISSING_CROSSOVER_1`
+    /// (32/64, a missing crossover prevents that turn from spreading). Each way is `(run, end, s0, s1, n, pts...)`; each
     /// walk is `(run, end, place, s0, s1, n, pts...)` (`place` 0 own, 1 other), the platform rail past a turning stop.
     /// Empty for a line with no track run: a bus, a ferry, one not running.
     pub fn line_run_rows(&self, id: u32) -> Vec<f64> {
@@ -171,6 +174,9 @@ impl TrackApi {
         let mut flags = 0.0;
         if ls.ends[0].spreads() {
             flags += SPREADS_0;
+        }
+        if ls.ends[0].missing_crossover {
+            flags += MISSING_CROSSOVER_0;
         }
         let mut back = vec![];
         if let Some(r1) = self.drawn_geom(id, 1) {
@@ -202,6 +208,9 @@ impl TrackApi {
             }
             if ls.ends[1].spreads() {
                 flags += SPREADS_1;
+            }
+            if ls.ends[1].missing_crossover {
+                flags += MISSING_CROSSOVER_1;
             }
         }
         let mut out = vec![flags];

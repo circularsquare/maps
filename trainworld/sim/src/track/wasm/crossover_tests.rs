@@ -775,8 +775,9 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     use crate::track::capacity::ResKind;
     use crate::track::params::TERMINUS_MARGIN_S;
     use crate::track::upgrades;
-    use crate::track::wasm::runrows::SPREADS_0;
+    use crate::track::wasm::runrows::{MISSING_CROSSOVER_0, SPREADS_0};
     let (mut a, _, es, l) = w_e_line(false);
+    let missing = |a: &TrackApi| (a.line_run_rows(l)[0] as u32) & (MISSING_CROSSOVER_0 as u32) != 0;
     assert_eq!(a.set_station_upgrade(&[es], upgrades::TERMINAL, true), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     a.w.settle_owed();
@@ -818,6 +819,15 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 1);
     assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
     assert!((max_term_occ(&a) - occ_1).abs() < 1e-9, "after delete: got {}, want {occ_1}", max_term_occ(&a));
+    assert!(missing(&a));
+
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert!(!missing(&a));
+    assert_eq!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert!(missing(&a));
 
     assert_eq!(a.undo(), 0, "{}", a.issues());
     a.w.settle_owed();
@@ -826,6 +836,7 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
     assert_ne!((a.line_run_rows(l)[0] as u32) & (SPREADS_0 as u32), 0);
     assert!((max_term_occ(&a) - occ_2).abs() < 1e-9, "after undo: got {}, want {occ_2}", max_term_occ(&a));
+    assert!(!missing(&a));
 }
 
 /// T-7006: arrival-side scissors on the outer tracks (slots 0 and 3) past a 2-to-4 widening fan are found by the

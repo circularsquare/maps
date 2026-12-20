@@ -101,6 +101,7 @@ pub struct EndTurn {
     pub arrival_key: Option<u8>,
     /// Alternate platform and its arrival-side scissors or branch, where this end turns across both platforms.
     pub alt: Option<EndAlt>,
+    pub missing_crossover: bool,
 }
 
 impl EndTurn {
@@ -386,6 +387,7 @@ impl Network {
         let e_stub = path_edge(arrive);
         let arrival_key = Some(path_key(arrive));
         let is_terminal = self.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0;
+        let mut missing_crossover = false;
         let alt = (|| {
             let tracks = if built_only { self.built_tracks(e_stub) } else { self.edge_tracks[e_stub as usize] };
             if !self.edge_ok(e_stub)
@@ -410,7 +412,10 @@ impl Network {
             let (legs, branch, branch_len) = if let Some((xo_trail, xo_face, branch, branch_len)) = self.throat_scissors(&need, Some(line)) {
                 (Some([xo_trail, xo_face]), branch, branch_len)
             } else {
-                let (branch, branch_len) = self.throat_branch(&need, Some(line))?;
+                let Some((branch, branch_len)) = self.throat_branch(&need, Some(line)) else {
+                    missing_crossover = true;
+                    return None;
+                };
                 (None, branch, branch_len)
             };
             let stub_out = with_key(depart, key_alt);
@@ -424,6 +429,6 @@ impl Network {
             }
             Some(EndAlt { piece: e_stub, slot_alt, alt_track, legs, branch, branch_len, way_in, way_out })
         })();
-        EndTurn { station: Some(station), arrival_key, alt }
+        EndTurn { station: Some(station), arrival_key, alt, missing_crossover }
     }
 }

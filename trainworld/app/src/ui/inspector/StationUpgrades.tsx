@@ -9,15 +9,16 @@ import { BUILDING_PER_M2, offeredRectangle } from "../../game/buildings";
 import { buildingDraft, buildingOf } from "../../game/buildingView";
 import { complexOf } from "../../game/complexView";
 import { groundScale } from "../../game/coords";
+import { runStops } from "../../game/lineRuns";
 import { tool } from "../../game/ui";
 import { t } from "../../i18n";
 import { live } from "../../map/live";
-import { cancelLink, linking, linksAmong, oneEach, startLink } from "../../game/links";
+import { cancelLink, linking, linksAmong, oneEach, startLink, stationNodes } from "../../game/links";
 import type { StationInput } from "../../game/types";
 import { inBuilding, oneTrackAny, upgradeCellState } from "../../game/upgradeEligibility";
 import { hasUpgrade, PASSAGE_BASE, PASSAGE_PER_KM, passingFromStationCost, UPGRADE, UPGRADE_BITS, UPGRADE_TEXT, upgradeUpkeep, type UpgradeText } from "../../game/upgrades";
 import { moneyState } from "../../game/money";
-import { edit, say, stationsById, world } from "../../game/world";
+import { edit, linesAt, say, stationsById, world } from "../../game/world";
 import { useClockQuery } from "../useClockQuery";
 import { ahead } from "../../game/pending";
 import { shownStation } from "../../map/stationAhead";
@@ -74,6 +75,14 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
   );
 }
 
+function missingCrossover(s: StationInput): boolean {
+  return stationNodes(s.id).some((id) => linesAt(id).some((line) => {
+    const stats = world.value?.lineStats[line.id];
+    return stats?.runRows?.missingCrossover?.some((missing, run) =>
+      missing && runStops(line.stops, stats.backRun, run).at(-1) === id);
+  }));
+}
+
 /** One station's own upgrade as a toggle: build or add it, or take it away. */
 export function UpgradeButton({ s, u, price, housed = false, passingState = 0 }: { s: StationInput; u: UpgradeText; price: number; housed?: boolean; passingState?: number }) {
   const track = u.bit === UPGRADE.passing;
@@ -109,9 +118,11 @@ ${t("stationUpgrades.brtBuiltIn")}`}>
       <Ic />
     </button>
   );
+  const description = on && u.bit === UPGRADE.terminal && missingCrossover(s)
+    ? t("upgrades.terminalMissingCrossover") : u.does(s.tram, !!s.port);
   return (
     <button class={"btn icon upgrade" + state} aria-label={u.name} aria-pressed={on}
-      data-tip={`${u.name}\n${u.does(s.tram, !!s.port)}\n${priceLines(price)}\n${act}`}
+      data-tip={`${u.name}\n${description}\n${priceLines(price)}\n${act}`}
       onClick={() => void toggle()}>
       <Ic />
     </button>

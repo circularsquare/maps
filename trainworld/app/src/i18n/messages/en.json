@@ -3881,6 +3881,7 @@
   "updates.v021Fixes": "various bug fixes",
   "upgrades.terminal": "Terminal",
   "upgrades.terminalDoes": "Trains turning here use both platforms. Turning capacity goes from 15 trains per hour to 30.",
+  "upgrades.terminalMissingCrossover": "A crossover is missing, so trains turn back on one platform.",
   "upgrades.parking": "Parking lot",
   "upgrades.parkingDoes": "Traveling to this station from far away feels 10 minutes shorter.",
   "upgrades.parkingDoesAll": "Traveling to any station in this complex from far away feels 10 minutes shorter.",

@@ -3852,6 +3852,7 @@
   "updates.v021Fixes": "Changelog item: bug fixes in general.",
   "upgrades.terminal": "Name of a station upgrade.",
   "upgrades.terminalDoes": "Hover of the Terminal station upgrade: trains ending at the station turn on both its platforms (without it, on one); trains per hour that can turn there, with and without it.",
+  "upgrades.terminalMissingCrossover": "Hover of the Terminal station upgrade when a missing track connection prevents trains from using the second platform to turn back.",
   "upgrades.parking": "Name of a station upgrade.",
   "upgrades.parkingDoes": "Hover of the Parking lot station upgrade.",
   "upgrades.parkingDoesAll": "Hover of the Parking lot upgrade applied to a whole complex.",
