@@ -17,10 +17,11 @@ impl Network {
     /// The branch still names the host's original end ids. Only connections to removed tracks expire.
     pub(super) fn pick_pairs(&self, node: u32, pieces: [u32; 2], tracks: [&mut Tracks; 2], next: &mut u32, passing: bool) -> Op {
         let [left, right] = tracks;
+        let host_e = self.blueprint_host(node).map(|(e, _, _)| e);
         let mut ids = |tracks: &mut Tracks, w: usize| {
             tracks.recs_mut().iter_mut().map(|r| {
-                if let Some((_, _, b)) = self.blueprint_host(node) {
-                    r.end[w] = b.end_id(r.key, w);
+                if let Some(e) = host_e {
+                    r.end[w] = self.end_id_at(node, e, r.key, w);
                 } else if r.end[w] == 0 {
                     r.end[w] = *next;
                     *next += 1;

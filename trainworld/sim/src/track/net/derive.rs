@@ -523,15 +523,15 @@ impl Network {
     /// or two such singles sharing a host piece, so centreline overlaps between them are skipped.
     fn crossover_pair_exempt(&self, e: u32, f: u32) -> bool {
         let ce = self.host_run(e);
-        if ce.as_ref().is_some_and(|r| r.chain.iter().any(|&(x, _)| x == f)) {
+        if ce.as_ref().is_some_and(|r| r.chain.iter().any(|h| h.piece == f)) {
             return true;
         }
         let cf = self.host_run(f);
-        if cf.as_ref().is_some_and(|r| r.chain.iter().any(|&(x, _)| x == e)) {
+        if cf.as_ref().is_some_and(|r| r.chain.iter().any(|h| h.piece == e)) {
             return true;
         }
         match (ce, cf) {
-            (Some(re), Some(rf)) => re.chain.iter().any(|&(x, _)| rf.chain.iter().any(|&(y, _)| x == y)),
+            (Some(re), Some(rf)) => re.chain.iter().any(|x| rf.chain.iter().any(|y| x.piece == y.piece)),
             _ => false,
         }
     }

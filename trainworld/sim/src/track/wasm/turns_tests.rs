@@ -402,7 +402,7 @@ fn t5415_terminal_scissors_with_tail() {
     let arrival = singles_in(&a, 3200.0 - crate::track::throat::THROAT_MAX_M, 3200.0);
     assert_eq!(arrival.len(), 2, "both scissors legs on E's arrival side: {:?}", singles(&a).iter().map(|&s| mid_x(&a, s)).collect::<Vec<_>>());
     let n = &a.w.net;
-    let first_on = |s: u32| n.edge_recs[n.crossover(s).unwrap().chain[0].0 as usize].n();
+    let first_on = |s: u32| n.edge_recs[n.crossover(s).unwrap().chain[0].piece as usize].n();
     assert!(arrival.iter().all(|&s| n.is_crossover_single(s) && first_on(s) == 2), "each a crossover of the double");
 }
 

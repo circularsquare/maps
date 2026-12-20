@@ -289,7 +289,7 @@ impl<'a> Rail<'a> {
         self.net.edge_tracks[self.e as usize] == 1
             && self.net.edge_recs[self.e as usize].is_crossover()
             && self.net.crossover(self.e).is_some_and(|run| {
-                !run.chain.is_empty() && run.chain.iter().all(|&(h, _)| self.net.edge_tracks[h as usize] == 2)
+                !run.chain.is_empty() && run.chain.iter().all(|h| self.net.edge_tracks[h.piece as usize] == 2)
             })
     }
 

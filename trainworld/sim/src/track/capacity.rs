@@ -926,17 +926,18 @@ pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
         }
     }
 
-    // 2. Scissors crossings between pairs of crossovers sharing at least one host piece
+    // 2. Scissors crossings between pairs of crossovers sharing at least one host piece window
     for i in 0..xovers.len() {
         let c1 = &xovers[i];
         for c2 in &xovers[i + 1..] {
-            let shared = c1.spans.iter().find_map(|h1| c2.spans.iter().find(|h2| h2.piece == h1.piece).map(|h2| (h1, h2)));
-            let Some((h1, h2)) = shared else { continue };
+            let Some((h1, h2)) = c1.spans.iter().find_map(|h1| {
+                c2.spans.iter().find(|h2| h2.piece == h1.piece && h1.lo < h2.hi && h2.lo < h1.hi).map(|h2| (h1, h2))
+            }) else { continue };
             let same_dir = h1.same_dir == h2.same_dir;
-            let c2_start = if same_dir { h1.s0 - h2.s0 } else { h1.s0 - (c2.chain_len - h2.s1) };
+            let shift = if h1.same_dir { h2.lo - h1.lo } else { h1.hi - h2.hi };
+            let c2_start = (if same_dir { h1.s0 - h2.s0 } else { h1.s0 - (c2.chain_len - h2.s1) }) + shift;
             let c2_end = c2_start + c2.chain_len;
-            let a = 0.0_f64.max(c2_start);
-            let b = c1.chain_len.min(c2_end);
+            let (a, b) = (0.0_f64.max(c2_start), c1.chain_len.min(c2_end));
             if b - a <= 1.0 {
                 continue;
             }
@@ -946,8 +947,7 @@ pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
                 let raw = c2.off_a + (c2.off_b - c2.off_a) * smooth_unit(s2_of(s) / c2.chain_len);
                 if same_dir { raw } else { -raw }
             };
-            let da = off1(a) - off2(a);
-            let db = off1(b) - off2(b);
+            let (da, db) = (off1(a) - off2(a), off1(b) - off2(b));
             if da * db >= -0.25 {
                 continue;
             }
@@ -958,10 +958,7 @@ pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
                 if (da > 0.0) == (dm > 0.0) { lo = mid; } else { hi = mid; }
             }
             let sc = 0.5 * (lo + hi);
-            let u1 = (sc / c1.chain_len).clamp(0.0, 1.0);
-            let u2 = (s2_of(sc) / c2.chain_len).clamp(0.0, 1.0);
-            let s1 = u1 * c1.e_len;
-            let s2 = u2 * c2.e_len;
+            let (s1, s2) = ((sc / c1.chain_len).clamp(0.0, 1.0) * c1.e_len, (s2_of(sc) / c2.chain_len).clamp(0.0, 1.0) * c2.e_len);
             let (x, y, level) = point_at(c1.e, s1, off1(sc));
             out.push(CrossoverDiamond { e1: c1.e, s1, track1: c1.track, e2: c2.e, s2, track2: c2.track, x, y, level });
         }

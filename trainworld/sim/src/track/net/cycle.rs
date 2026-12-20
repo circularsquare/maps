@@ -1353,7 +1353,7 @@ impl Network {
         for e in lap.iter().map(|&p| path_edge(p)) {
             if let Some(run) = self.crossover(e) {
                 shared.push(e);
-                shared.extend(run.chain.into_iter().map(|(h, _)| h));
+                shared.extend(run.chain.into_iter().map(|h| h.piece));
             }
         }
         let mut out = vec![];

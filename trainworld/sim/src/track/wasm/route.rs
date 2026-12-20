@@ -1971,7 +1971,7 @@ impl TrackApi {
                 let mut base = if stub.is_some() { vec![] } else { net.conns_at(node).to_vec() };
                 let mut target_ids: Vec<u32> = pick.slots.iter().map(|e| {
                     let t = &net.edge_recs[e.edge as usize].recs()[e.slot];
-                    net.host_at(node, e.edge).map_or(t.end[e.w], |b| b.end_id(t.key, e.w))
+                    net.end_id_at(node, e.edge, t.key, e.w)
                 }).collect();
                 if let Some(cv) = net.convert_node(node, ids) {
                     for (p, t) in &cv.edges {
@@ -2110,7 +2110,7 @@ impl TrackApi {
                 } else {
                     let mut base = net.conns_at(node).to_vec();
                     let mut their_ids: Vec<u32> = net.edge_recs[widen.edge as usize].recs().iter().map(|t| {
-                        net.host_at(node, widen.edge).map_or(t.end[widen.w], |b| b.end_id(t.key, widen.w))
+                        net.end_id_at(node, widen.edge, t.key, widen.w)
                     }).collect();
                     if let Some(cv) = net.convert_node(node, ids) {
                         for (p, t) in &cv.edges {
@@ -2261,7 +2261,7 @@ impl TrackApi {
                     };
                     let mut end_id = |edge: u32, slot: usize, w: usize| {
                         let rec = &net.edge_recs[edge as usize].recs()[slot];
-                        let id = host.map_or(rec.end[w], |b| b.end_id(rec.key, w));
+                        let id = net.end_id_at(node, edge, rec.key, w);
                         if id != 0 {
                             return id;
                         }

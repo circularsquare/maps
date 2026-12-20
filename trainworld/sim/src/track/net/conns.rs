@@ -290,7 +290,7 @@ impl Network {
             let recs = self.edge_recs[e as usize].recs();
             for (slot, t) in recs.iter().enumerate() {
                 let off = (recs.len() - 1 - slot) as f32 - (recs.len() - 1) as f32 / 2.0;
-                let id = host.map_or(t.end[w], |b| b.end_id(t.key, w));
+                let id = self.end_id_at(n, e, t.key, w);
                 let join = t.port_join(host, w);
                 let at = EndAt { port: j as u16, pos: sign * off, id, loose: join == Join::Loose, linked: join == Join::Link };
                 out.push(NodeEnd { at, edge: e, slot, w });

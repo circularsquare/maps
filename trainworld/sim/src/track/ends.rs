@@ -240,7 +240,7 @@ impl Network {
 
     /// Of ports `of` at node `n`, the one running most nearly straight on from port `j`.
     fn straightest(&self, n: u32, j: usize, of: impl Iterator<Item = usize>) -> Option<usize> {
-        let p = &self.node_ports[n as usize];
+        let p = self.ports_at(n);
         let heading = |i: usize| {
             let c = p.end[i];
             super::geom::pos_at(self.edge_pieces(c >> 1), self.port_s(n, c)).2 + (c & 1) as f64 * std::f64::consts::PI
@@ -346,7 +346,7 @@ impl Network {
 
     /// A track's offset at node `n`'s port `j` as seen along the node's heading is `sign * off` (as `compile_node`).
     pub(super) fn port_sign(&self, n: u32, j: usize) -> f64 {
-        let p = &self.node_ports[n as usize];
+        let p = self.ports_at(n);
         if (p.end[j] & 1 == 0) == (p.side[j] == 1) { 1.0 } else { -1.0 }
     }
 
@@ -354,7 +354,7 @@ impl Network {
     /// is linked, else its pairs (`pairs`, ways aside, for end placement) or its moves either way (`None`, for leads);
     /// as (port, track).
     fn reached(&self, n: u32, x: usize, pairs: Option<&super::bundle_ways::At>) -> Vec<(usize, TrackId)> {
-        let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
+        let (p, nt) = (self.ports_at(n), self.node_compiled(n));
         let end = self.end_at(n, &nt.ends[x]);
         let j = end.port as usize;
         let t = nt.ends[x].track;
@@ -399,7 +399,7 @@ impl Network {
 
     /// Where track end `x` of node `n` should meet across it (node heading), None where it stays.
     fn end_target(&self, n: u32, x: usize, pairs: &super::bundle_ways::At, ends: &HashSet<u32>, owed: &Owed) -> Option<f64> {
-        let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
+        let (p, nt) = (self.ports_at(n), self.node_compiled(n));
         let (j, t) = (self.end_at(n, &nt.ends[x]).port as usize, nt.ends[x].track);
         let (c, tr) = (p.end[j], self.track(t));
         let at = |q: usize, u: TrackId| self.port_sign(n, q) * self.end_off(n, u, (p.end[q] & 1) as usize, owed);
@@ -618,7 +618,7 @@ impl Network {
         nodes.dedup();
         let mut out = vec![];
         for n in nodes.into_iter().filter(|&n| self.node_ok(n)) {
-            let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
+            let (p, nt) = (self.ports_at(n), self.node_compiled(n));
             let count = |q: usize| self.edge_tracks[(p.end[q] >> 1) as usize];
             for (x, te) in nt.ends.iter().enumerate() {
                 let j = self.end_at(n, te).port as usize;

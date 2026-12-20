@@ -72,6 +72,13 @@ impl Network {
         self.blueprint_host(n).filter(|h| h.0 == e).map(|h| h.2)
     }
 
+    pub(crate) fn end_id_at(&self, n: u32, e: u32, key: u8, w: usize) -> u32 {
+        self.host_at(n, e).map_or_else(
+            || self.edge_recs.get(e as usize).and_then(|t| t.recs().iter().find(|r| r.key == key)).map_or(0, |r| r.end[w]),
+            |b| b.end_id(key, w),
+        )
+    }
+
     pub(crate) fn port_s(&self, n: u32, c: u32) -> f64 {
         let e = c >> 1;
         self.host_at(n, e).map_or_else(
