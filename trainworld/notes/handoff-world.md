@@ -37,8 +37,10 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    2.86, far 0.187 -> 0.174, between 1.41 -> 1.34, unheld; T-6994 closed, docs folded into T-7178, pre-T6994 deleted. **Haiti DONE 18:55** (t6997-ht, freeze 20261219-185414; approved
    20261219-185611): trips 2.45 -> 2.22, far 0.159 -> 0.126, between 3.84 -> 1.87, La Gonave (ase) joined; T-6997
    closed, docs folded into T-7178, pre-T6997 deleted, register row updated. T-3754's checks: stale 0, build_inputs
-   0 flags, zone_origins clean for ase; start difficulty measured again (a70a1a91e: 31 starts change label); T-3754 closed. **Brazil stopped 12-20 00:59** at wave 1 for trainworld's P1 T-7209, which landed ca21934d6; RESUMED
-   `-From build` (runner bj2y16du9, log scratch/orchestrator/rq-run-br2.log). **Brazil QUEUED ~20:10** (t6996-br, scratch/t6996prep; BR 5 and BR
+   0 flags, zone_origins clean for ase; start difficulty measured again (a70a1a91e: 31 starts change label); T-3754 closed. **Brazil stopped 12-20 00:59** at wave 1 for trainworld's P1 T-7209, which landed ca21934d6; resumed 01:03;
+   wave 1 built and gated (sudeste, 62 rows) but the kit's gated.py skipped hand-built rows (sao "missing"): fixed
+   d389316e4; need_gb 12 -> 8 (pre backup already made; 51 GB free); resumed again (runner bycbct92c, log
+   scratch/orchestrator/rq-run-br3.log), waiting for cores. **Brazil QUEUED ~20:10** (t6996-br, scratch/t6996prep; BR 5 and BR
    0.5 in borders.json 2fdf76aa2; t3747-br dropped, its RAIS rows ride along, so close T-3747 with T-6996; 5 build
    waves by region then one solve, est 11 h, need 12 GB; runner b7s08j57w, log scratch/orchestrator/rq-run-br.log).
    Scratch: 1.39/0.230/2.56 -> 1.25/0.166/1.38, expect held (between -46%); trips 7% above the 1.16 bar. Brazil's
