@@ -63,7 +63,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - twstats | Play stats | The twstats page: who is playing, where, and for how long. | done:2026-12-19
 - open-source | Open source and mods | The public trainsworld repo, contributors' pull requests, and mod support.
 - accounts-server | Accounts and server | Accounts, security, server backups and the website.
-- achievements | Achievements | Achievements and other marks of progress: sea crossings, named crossings, city stamps.
+- achievements | Achievements | Achievements and other marks of progress: sea crossings, named crossings, city stamps. | done:2026-12-19
 - steam | Steam | A free downloadable version on Steam: the store page first, then the standalone build.
 
 ## Interface {area:interface}

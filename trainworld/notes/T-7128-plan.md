@@ -1,161 +1,188 @@
-# T-7128 plan (design round): a branch laid on a single changes no track's way
+# T-7128 plan: a branch laid on a single changes no track's way
 
-**Her answer, 12-19 ~22:30 (a-2026-12-19-48 b):** "7128: ok fine lets let it change. i just dont want people manually setting things and then having it auto change back." So on load, only a single that a branch turned two-way automatically goes back to one-way; a direction the player set manually is never changed. Before launch the plan must show how the code tells the two apart (a stored fact, not a guess), and say so in its own text.
+Revised 12-20 by p7128 (read-only) against master 2f45ab049 (T-7112, T-7117, T-7176, T-7118, T-7209, T-7206 landed),
+folding in her a-2026-12-19-48 answers. First written by p7117 on 12-19. Paths are under `trainworld/sim/src/track/`
+unless they start with `app/` or `docs/`. Nothing here was run. **Two landings** (split below).
 
-Planner p7117, 12-19, read-only, against master 75807370b (T-7112 landed). Paths are under `trainworld/sim/src/track/`
-unless they start otherwise. **Two landings, not one** (split below). Separate from T-7117 (its own plan, small, can
-land first).
-
-**For her before anything is built (a big design: it changes how a single's automatic way is decided).** Goal T2 says
-"Laying or deleting a track only affects that track." Making it true has one visible cost, at a branch to a terminus
-off a one-way single: see "What the player will see" and the first question.
+## For Anita first
+- **Her answers (a-2026-12-19-48), folded in.** (a) "yeah no exception i think": a dead-end branch off a one-way
+  single leaves the single one way. (b) "ok fine lets let it change. i just dont want people manually setting things
+  and then having it auto change back." So old saves let automatic singles change on load, and a direction the player
+  set is never changed by anything automatic: not on load, not by a later edit.
+- **How the code tells set from automatic: a stored fact already.** A single's `TrackRec::way` is 0 for automatic,
+  1, 2 or 3 when set; the automatic way lives apart in `edge_infer` and is the only thing derive writes. Nothing
+  automatic overwrites a set single way (only her own running-side switch, `flip_right_hand`, turns set ones round).
+  This plan writes neither, and closes the one leak: making a single two-way stores 0 when its run is already two-way
+  by itself (blueprintPick.ts `oneWayPicked`), so a later change to the run's ends could turn it back one way. From
+  stage 1 it stores 3, as making a 2+ track two-way already does.
+- **Not fully hers on old saves.** A single she switched back to two-way while its run was two-way by itself was saved
+  as 0, so the save can't tell it from one never touched; it goes one way on load with the rest (needs a branch that
+  turned it two-way and a one-way-then-back toggle: rare). The only cure is pinning every such single, which (b) declined.
+- **Goal T2 ("Laying or deleting a track only affects that track.") is truer, still not fully true.** After this,
+  laying or deleting a branch, siding, bypass or crossover off a single changes no other track's way. Still left
+  (today's gap too, from R55's "singles follow their ends", kept): extending or joining a single at its end, deleting
+  what it ends at, or reversing the double it joins re-reads its automatic way. Her (b) approves automatic ways
+  changing on load, not this edit-time gap; the plan doesn't make T2 less true, so landing needs no yes. To close T2,
+  file a follow-up (storing every single's way, 4+ landings) or ask her if this gap matters.
+- **9c:** this does what she asked. (b) answered the old-saves question, so it is read as load-time; laying a branch
+  still changes no existing way, the task's goal.
 
 ## Why today's rule can't be patched
-A single's automatic way comes from the votes at its run's two ends (`run_way`, `end_vote`). A branch laid partway
-along a single cuts the run in two at a new junction. Runs meeting at a junction of singles are read together
-(`run_group`, `group_ways`, T-3672), but only when every far end is a join that agrees; otherwise each run is read alone
-and the junction end votes both ways. So a siding or a terminus branch off a one-way single turns that single two-way.
-
-Every rule that doesn't know which leg is the branch fails a common case (worked through by hand):
-- "a junction says both" (today): a one-way single gains a siding or terminus branch and turns two-way.
-- "a junction says nothing": a single from a double to a terminus (two-way) gains a branch; the half next to the
-  double turns one-way and the terminus line breaks.
-- "carry votes across the junction": fails one of the two above, depending on whether the branch's end counts.
-
-Geometry can't say it either: a branch leaves tangent (often on a transition curve), so at the node both legs have
-the main's heading and curvature. The missing fact is history: which two ends were there before the branch.
+A branch partway along a single cuts its run at a new junction, which votes both ways unless the T-3672 group rule
+(`run_group`, `group_ways`) applies, so a siding off a one-way single turns it two-way. Any rule blind to which leg is
+the branch fails a common case ("a junction says nothing" breaks a two-way single to a terminus), and geometry can't
+tell (a branch leaves tangent). The missing fact is history: which leg was laid as the branch.
 
 ## Simplest model and invariant
-- **Invariant:** a single's automatic way is read from the two ends of the track it is part of, carrying on past
-  every branch off it; a branch's end is never one of them. A branch's end at its junction votes the way the track it
-  leaves runs there.
-- **Store once:** each single-track end laid as a branch carries a stored mark (one bit per end, saved). The edit that
-  lays the branch writes it; nothing repairs it. The track it leaves carries on between the two unmarked ends.
-  `crossover_across` (T-7112) is the same idea found by shape: a crossover's two ends are branch ends. Both feed one
-  reader.
-- **No cycle:** a branch's vote reads the *base* way of the track it leaves (that track's own two ends, branch votes
-  ignored). Base ways never read branch votes, so a run's way doesn't depend on derive order, and an edit and a reload
-  agree (`t7112_ways_after_an_edit_match_a_reload` guards it).
-- **What it replaces:** `run_group`, `group_ways` and `single_junction` (the T-3672 group rule). A bypass leg off a
-  single (both ends branch ends) takes the single's way at both ends, so it runs the same way, as the group rule gave.
-  `merged_leg` (T-3956: two singles from a double's two tracks merging) stays: at that junction neither leg is through
-  and the trunk runs both ways, as today.
-- **Considered and rejected:** storing every single's automatic way, as 2+ tracks already do (R55's second half). T2
-  would hold by construction, but singles would stop following their ends: reversing a double, or joining a loose
-  single later, would leave the singles' ways behind. That is a bigger change to what she plays, 4+ landings.
+- **Invariant:** a single's automatic way is read from the two ends of the track it is part of, carrying on past every
+  branch off it; a branch end is never one of them, and votes the way the track it leaves runs there. A set way is
+  never written by anything automatic.
+- **Store once:** each single-track end laid as a branch carries a stored mark (one bit per end, saved), written by the
+  edit that lays it; nothing repairs it. `crossover_across` (T-7112) is the same fact found by shape; both feed one reader.
+- **No cycle:** a branch end reads the track it leaves at the junction piece: its set way if set, else that track's
+  *base* way (its own two ends, branch votes ignored). Base ways never read branch votes, so derive order doesn't
+  matter and an edit and a reload agree. Limit: a branch off a branch reads its parent's base way, which may be
+  two-way where the parent's only vote came from its own junction; only the newest track is affected.
+- **Replaces** `run_group`, `group_ways`, `single_junction` (the T-3672 group rule). A bypass leg (branch ends at both
+  ends) takes the single's way at both, as the group rule gave. `merged_leg` (T-3956, two singles from a double's two
+  tracks merging) stays: at that node neither leg carries on, so the reader gives no through pair there.
+- **Considered and rejected:** storing every single's way, as 2+ tracks do: T2 by construction, but singles stop
+  following their ends; a bigger change to what she plays, 4+ landings, her call.
 
 ## Cases (way of the existing single after laying the branch; today -> planned)
 | Layout | Today | Planned |
 |---|---|---|
 | One-way single, siding to a bare end | two-way | unchanged; siding one-way like the single |
-| One-way single, branch to a terminus station | two-way | unchanged; branch two-way (see question 1) |
-| Two-way single to a terminus, any branch | two-way | unchanged |
-| Bypass leg beside a side platform (T-3672) | one-way if all far ends joined, else two-way | unchanged single; leg takes its way |
+| One-way single, branch to a terminus station | two-way | unchanged; branch two-way, its line wrong-way until she sets the single two-way (her (a)) |
+| Bypass leg beside a side platform (T-3672) | group rule | unchanged single; leg takes its way |
 | Two singles merged from a double (T-3956) | legs keep their tracks' ways | unchanged (`merged_leg` kept) |
-| Crossover between two singles (T-7112) | unchanged, crossover two-way | unchanged; crossover between same-way singles one-way |
+| Crossover between two singles (T-7112) | unchanged, crossover two-way | unchanged; between same-way singles one-way |
+| Any of these with the single's way set | unchanged | unchanged |
 | Deleting a branch | can flip the single back | unchanged |
 
 ## Track rules (docs/track-rules.md): 0 added, 0 removed, 1 reworded
-- **R55** old: "Track direction is player-set or automatic: singles follow their ends, and 2+ tracks keep their laid
-  direction." New: "Track direction is player-set or automatic: a single follows the two ends of the track it is part
-  of, past any branch, and 2+ tracks keep their laid direction." (29 words.) Code column: the new mark and reader.
-- The T-3672 group rule lives only in docs/track-and-service.md (no row); its paragraph there is rewritten shorter.
+- **R55** old (17 words): "Track direction is player-set or automatic: singles follow their ends, and 2+ tracks keep
+  their laid direction." New (30 words, at the cap): "Track direction is player-set and kept, or automatic: a single follows the
+  two ends of the track it is part of, past any branch; 2+ tracks keep their laid direction." Differs from the
+  wording in a-48 by "and kept" (her (b)); goes to her before stage 2. Code column adds the mark, `branch_through`,
+  `base_way`, app/src/game/blueprintPick.ts `oneWayPicked`.
+- The T-3672 group rule has no row; its paragraph in docs/track-and-service.md is rewritten shorter.
 
-## Stage 1 (landing 1, about 80 min): store and write the mark; nothing reads it yet
-- **tracks.rs** `Tracks` (beside the crossover flag, T-6611): a per-end branch mark on single track; `mark_branch`,
-  `is_branch_end`. Kept by a record copy (splits, `built_view` in net/edit.rs), cleared where an end becomes a plain
-  joint.
-- **save.rs**, **save/decode.rs**: a new body level and join bit, the pattern of `SET_BODY_LEVEL`/`SET_BIT`.
-- **world/reroute.rs** `end_ops` (the lay-time owner, R68): each end of a newly laid single stroke (`LaidEnds::runs`)
-  that lands where single track now meets at 3+ ends is marked. Covers drawing from or into the middle of a single and
-  from a joint. The builder lists any other path that makes a single junction (auto crossovers in wasm/turns.rs,
-  wasm/crossings.rs) and says in the report whether it goes through `end_ops`; crossovers are also found by shape.
-- **Load, saves below the new level** (save/decode.rs, beside `store_old_votes`): at each single junction with no
-  mark, mark the leg least straight on from the lone end across (`ends.rs` `straightest`). Written once, then stored.
+## Stage 1 (landing 1, about 85 min): store and write the mark, the toggle stores 3; nothing reads the mark yet
+- **tracks.rs** `TrackRec`: a per-end branch mark beside `end` (single track only), living as `end` ids do: kept by a
+  record copy, cleared by `cleared_at` (a split's new plain node), swapped by `reversed`; `Tracks::mark_branch`,
+  `is_branch_end`. net/edit.rs `built_view` keeps it (it clears `end` ids, not this).
+- **save.rs**, **save/encode.rs**, **save/decode.rs**: a new body level (17 today, after `XO_BODY_LEVEL`) and a join
+  bit after the old OPEN bits, the pattern of `SET_BODY_LEVEL`/`SET_BIT`; the piece's `joined` test counts the mark.
+- **world/reroute.rs** `end_ops` (the lay-time owner, reached from `lay_joins`): each end of a newly laid single
+  stroke (`LaidEnds::runs`) at a node with 3+ ends is marked. Where that node had 2 ends before the lay (drawing from
+  a plain joint), the two ends already there carry on and their marks are cleared, so a mark left stale by an earlier
+  delete never survives. Drawing from or into the middle of a single splits it, giving fresh unmarked ends. The builder
+  lists other paths that make a single junction (auto crossovers in wasm/turns.rs, wasm/crossings.rs, node merges) and
+  says whether each goes through `end_ops`; crossovers are also found by shape.
+- **Load, saves below the new level** (decode.rs, after the load's derive, beside `store_old_votes`): at each node of
+  3+ single ends with none marked, mark the legs other than the straightest one on from the lone end across
+  (ends.rs `straightest`). Written once, then stored. Never touches `TrackRec::way`.
+- **app/src/game/blueprintPick.ts** `oneWayPicked`: making one-way singles two-way stores 3, never 0. "Use automatic
+  way" (and Alt-click) stays the only way to store 0. docs/track-and-service.md, the switch sentence.
 - Tests (wasm/oneway_tests.rs): a branch drawn off the middle of a single is marked at its junction end and only
-  there; a save and load keeps the marks; an old fixture loads with one mark per junction.
+  there; a branch drawn from a plain joint clears the two ends there; save and load keep the marks; an old fixture
+  loads with marks at its junctions.
 
-## Stage 2 (landing 2, about 90 min): ways read the mark
+## Stage 2 (landing 2, about 90 min): ways read the mark (filed as its own task when stage 1 lands)
 - **ways.rs**
-  - `crossover_through` becomes `branch_through(n)`: at a 3+-end node of singles, the two unmarked ends across from each
-    other when every other end is a branch end (marked, or a `crossover_across` piece's). `past_crossover`,
-    `run_through`, `flip_reversals` call it (T-7117's `single_step` too). T-7117's spread then still stops at forks:
-    `single_step` passes only crossover ends unless she says otherwise (question 3).
-  - `end_vote`: a branch end votes `Joined` the way the base way of the track it leaves carries trains there.
+  - `crossover_through` becomes `branch_through(n)`: at a 3+-end node of singles, the two unmarked ends across from
+    each other when every other end is a branch end (marked, or a `crossover_across` piece's), none where `merged_leg`'s
+    shape holds. Its shape test walks runs by 2-end nodes and crossovers only, so it can't recurse. `past_crossover`
+    (via `way_step`, so `run_through` and `track_trace`) and `flip_reversals` call it. A set way's spread (T-7117)
+    then carries past branches too unless `track_trace` keeps crossover-only steps: the builder keeps it crossover-only
+    (question 1 below).
+  - `end_vote`: a branch end votes `Joined` the way the track it leaves carries trains there (set way, else base way).
   - New `base_way(run)`: `run_way` with branch ends ignored.
-  - `derive_ways_ignoring`: T-7112's one-hop seed pass widens from crossovers to every branch end at a re-derived run's
-    nodes.
-  - Delete `run_group`, `group_ways`, `single_junction`; `merged_leg` reads `branch_through` in place of
-    `single_junction`. `pin_station_runs` and bundle_ways.rs's callers use the run and its branches.
-- **docs/track-and-service.md** ways paragraph; **docs/track-rules.md** R55; **wiki/tracks.md** if it states the rule.
-- Tests: on `split_singles_scene` (wasm/turns_tests.rs) and her fixtures (`load_t7112_fixture`): lay a siding, a
-  terminus branch and a bypass leg on a one-way single; every existing piece keeps its way; deleting each restores
-  nothing because nothing moved. `t7112_ways_after_an_edit_match_a_reload` extended with a branch. The T-3672 and
-  T-3956 tests keep their expected results.
+  - `derive_ways_ignoring`: T-7112's one-hop seed pass widens from crossovers to every branch end at a re-derived run's nodes.
+  - Delete `run_group`, `group_ways`, `single_junction`. `pin_station_runs` (saves at level 18 or below) and
+    bundle_ways.rs `store_old_votes` (body levels 11-13) take each run by itself (`run_through`).
+- **docs/track-and-service.md** ways paragraph; **docs/track-rules.md** R55; **wiki/** if a page states the rule.
+- Tests on `split_singles_scene` (wasm/turns_tests.rs) and her fixtures (`load_t7112_fixture`, mend_tests.rs): lay a
+  siding, a terminus branch and a bypass leg on a one-way single, and on one with its way set; every existing piece
+  keeps its way, and deleting each changes nothing. `t7112_ways_after_an_edit_match_a_reload` gains a branch. The
+  T-3672, T-3956, T-7112, T-7117 and T-7176 tests keep their expected results.
 
-## Readers, from a search (master)
+## Readers, from a search (master 2f45ab049)
 | Thing | Readers (file:line) | Owner |
 |---|---|---|
-| `end_vote` | ways.rs:580 (`run_way`), :599 (`end_joined_away`), :729, :732 (`group_ways`) | ways.rs |
-| `run_group` | ways.rs:255 (`pin_station_runs`), :510 (`derive_ways_ignoring`); bundle_ways.rs:213 | ways.rs |
-| `group_ways` | ways.rs:511 | ways.rs |
-| `single_junction` | ways.rs:612 (`merged_leg`), :648 (`run_group`), :691 (`group_ways`) | ways.rs |
-| `crossover_through` | ways.rs:155 (`flip_reversals`), :421 (`past_crossover`), :634 (`single_junction`) | ways.rs |
-| `crossover_across` | ways.rs:159, :402, :435, :452; wasm/oneway_tests.rs:266, :267, :296 | ways.rs |
-| `derive_ways(_ignoring)` | net/derive.rs:190; bundle_ways.rs:152, :206 | ways.rs |
-| crossover flag (`mark_crossover`) | compile.rs:951; net/edit.rs:16; save/decode.rs:578; wasm/crossovers.rs:56 | tracks.rs |
-| lay-time ways (`end_ops`) | world/ops.rs:320; world/reroute.rs:76 | world/reroute.rs |
+| `end_vote` | ways.rs:586 (`run_way`), :605 (`end_joined_away`), :735, :738 (`group_ways`) | ways.rs |
+| `run_group` | ways.rs:255 (`pin_station_runs`), :516 (`derive_ways_ignoring`); bundle_ways.rs:213 | ways.rs |
+| `group_ways` | ways.rs:517 | ways.rs |
+| `single_junction` | ways.rs:618 (`merged_leg`), :654 (`run_group`), :697 (`group_ways`) | ways.rs |
+| `crossover_through` | ways.rs:155 (`flip_reversals`), :423 (`past_crossover`), :640 (`single_junction`) | ways.rs |
+| `past_crossover` / `way_step` | ways.rs:439 (`way_step`); :288 (`track_trace`), :457 (`run_through`) | ways.rs |
+| `run_through` | ways.rs:628 (`merged_leg`), :646, :659 (`run_group`) (wasm/beside.rs:363 is its own) | ways.rs |
+| `crossover_across` | ways.rs:159, :277, :290, :404, :447, :458; wasm/oneway_tests.rs:266, :267, :296 | ways.rs |
+| `derive_ways(_ignoring)` | net/derive.rs:190; bundle_ways.rs:152, :206; ways.rs:487 | ways.rs |
+| crossover flag | writes compile.rs:950, net/edit.rs:16, save/decode.rs:587, wasm/crossovers.rs:56; reads save/encode.rs:334, drawn.rs:288, wasm/polylines.rs:445, wasm/rebuild.rs:489 | tracks.rs |
+| `end_ops` | world/reroute.rs:76 (`lay_joins`), world/ops.rs:321 (moves only, no strokes) | world/reroute.rs |
+| set single way (`TrackRec::way`) | writes wasm/oneway.rs:408 (`oneway_plan`), :452 (`set_way`, from wasm/draw.rs:721 and wasm/links.rs:1290), ways.rs:262, bundle_ways.rs:239, world/load.rs:792; reads ways.rs:20 (`edge_way`), :171, :250; app/src/workers/stateRowsParts.ts:539, app/src/game/blueprintPick.ts:331, :397 | tracks.rs |
+| `store_old_votes`, `pin_station_runs` calls | save/decode.rs:205; wasm/saves.rs:190 | bundle_ways.rs, ways.rs |
 
 ## Deletes
-- Stage 2: `run_group`, `group_ways`, `single_junction` (about 110 lines) and the T-3672 paragraph's group rule.
+- Stage 2: `run_group`, `group_ways`, `single_junction` (about 110 lines) and the T-3672 group rule's paragraph text.
 - Stage 2: `crossover_through` (renamed and widened, not kept beside the new one).
+- Stage 1: the `e.autoWay ? 3 : 0` choice in `oneWayPicked`.
 
 ## What the player will see
-Lay a siding, a branch, a bypass or a crossover on a single track, or delete one, and no other track changes its
-way. The new track takes the way of the track it leaves, unless its own far end says otherwise. One case plays
-differently: a branch to a terminus off a single that runs one way. Today the single turns two-way so trains can come
-back from the terminus. With this, it stays one way, so the branch's line comes back against it: a wrong-way turn,
-40 km/h once past 450 m, or "can't run" where that doesn't fit, until the player sets the single to run both ways.
-Old saves: where a branch had turned a single two-way, the single runs one way again on load (lines on it reroute, or
-show broken, through their same stops), unless she prefers them pinned (question 2). Changelog, one raw fix item:
-"Laying or deleting a branch no longer changes the direction of the track it leaves."
+Lay a siding, a branch, a bypass or a crossover on a single track, or delete one, and no other track changes its way.
+The new track takes the way of the track it leaves, unless its own far end says otherwise. A branch to a terminus off a
+one-way single leaves the single one way, so the branch's line comes back against it (a wrong-way turn, 40 km/h once
+past 450 m, or "can't run") until the player sets the single to run both ways; that setting then stays. Making a
+single two-way now always counts as set, so "Use automatic way" shows for it afterwards. Old saves: where a branch had
+turned a single two-way by itself, it runs one way again on load (lines on it reroute through their same stops, or
+show broken); singles whose way was set keep it. Changelog, one raw fix item: "Laying or deleting a branch no longer
+changes the direction of the track it leaves."
 
 ## Not asked for (each waits for her)
-1. A terminus branch off a one-way single keeps the single one way (above). OK, or should a terminus branch be the one
-   exception? I'd keep it: an exception is the old bug back, and setting the single two-way is one click.
-2. Old saves: let singles a branch turned two-way go back to one way on load (simpler, deletes code), or pin them
-   two-way so old saves load exactly as before (keeps the old group rule as a load-only step)? I'd let them change.
-3. Idea: with branches stored, a way set on a single could carry on past branches along the track it is part of
-   (T-7117 stops at forks). Worth a task?
+1. Idea: with branches stored, a way set on a single could carry on past branches along the track it is part of
+   (T-7117 stops at forks). Worth a task? I'd wait until someone asks.
 
 ## Edit time
-No whole-world scan in a loop. The mark is read at nodes runs already reach; `base_way` is `run_way` on the same run.
-The seed pass grows from crossover ends to branch ends at touched runs' nodes: a few runs per edit. The load step
-(stage 1) runs once per old save over its junctions.
+No whole-world scan in a loop. `end_ops` looks at each laid stroke's two end nodes; `base_way` walks the run a branch
+leaves, once per branch end of a touched run; the seed pass reaches branch ends at touched runs' nodes. The load step
+runs once per old save.
 
 ## Derived state
-None new: the mark is stored. Automatic single ways stay derived, as today.
+None new: the mark and set ways are stored; automatic single ways stay derived, as today.
 
 ## Production files
-- Stage 1: `trainworld/sim/src/track/tracks.rs#Tracks#mark_branch#is_branch_end`,
-  `trainworld/sim/src/track/save.rs#*` (level and bit constants, writer), `trainworld/sim/src/track/save/decode.rs#*`,
-  `trainworld/sim/src/track/world/reroute.rs#end_ops`, `trainworld/sim/src/track/net/edit.rs#built_view`,
-  `trainworld/sim/src/track/wasm/oneway_tests.rs#t7128_*`
-- Stage 2: `trainworld/sim/src/track/ways.rs#branch_through#past_crossover#run_through#flip_reversals#end_vote#base_way#derive_ways_ignoring#merged_leg#pin_station_runs#run_group#group_ways#single_junction`,
-  `trainworld/sim/src/track/bundle_ways.rs#*` (callers), tests in `wasm/turns_tests.rs`, `wasm/mend_tests.rs`,
+- Stage 1: `trainworld/sim/src/track/tracks.rs#TrackRec#Tracks::mark_branch#Tracks::is_branch_end#Tracks::cleared_at#Tracks::reversed`,
+  `trainworld/sim/src/track/save.rs#BODY_LEVEL` (new level and bit constants), `trainworld/sim/src/track/save/encode.rs#*`,
+  `trainworld/sim/src/track/save/decode.rs#*`, `trainworld/sim/src/track/world/reroute.rs#end_ops`,
+  `trainworld/sim/src/track/net/edit.rs#built_view`, `trainworld/app/src/game/blueprintPick.ts#oneWayPicked`,
+  tests `trainworld/sim/src/track/wasm/oneway_tests.rs#t7128_*`; `trainworld/docs/track-and-service.md`
+- Stage 2: `trainworld/sim/src/track/ways.rs#branch_through#past_crossover#way_step#flip_reversals#end_vote#base_way#run_way#derive_ways_ignoring#merged_leg#pin_station_runs#run_group#group_ways#single_junction`,
+  `trainworld/sim/src/track/bundle_ways.rs#store_old_votes`, tests in `wasm/turns_tests.rs`, `wasm/mend_tests.rs`,
   `wasm/oneway_tests.rs`; `trainworld/docs/track-rules.md` (R55), `trainworld/docs/track-and-service.md`
+- Overlap: T-7168's plan edits world/reroute.rs `lay_joins` (only if needed), next to `end_ops`; no shared function.
 
 ## Done command
-- Each stage: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (routes move), `agent_cargo.py
-  wasm`, then `node trainworld/checks/held-saves.mjs --new <tree>/trainworld/app/src/wasm/track` (load path changes),
-  `node trainworld/checks/gates.mjs --change fix`.
+- Each stage: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (routes move), `agent_cargo.py wasm`,
+  `node trainworld/checks/held-saves.mjs --new <tree>/trainworld/app/src/wasm/track` (load path changes),
+  `node trainworld/checks/gates.mjs --change fix`; stage 1 adds `npm run check --prefix trainworld/app`.
 - Stop rules: an existing test's expected result changes, or held-saves reports a change other than a single a branch
-  had turned two-way: stop and report the save, lines and pieces. No re-pin.
+  had turned two-way by itself (its 7 failures from before T-7218 aside): stop and report the save, lines and pieces.
+  No re-pin.
 
 ## Estimate and builder
-Stage 1 about 80 min (a save bit and its level have landed before: T-6611's crossover flag), stage 2 about 90 min
-(T-7112's ways round, same file, took about 90 with her saves). **About 170 minutes in two landings**, after her
-answers to questions 1 and 2. Builder: Gemini Neon (sim, track work).
+Stage 1 about 85 min (a save bit and its level landed before: T-6611's crossover flag, 54 min for its Astra
+builder; the app line is 5), stage 2 about 90 min (T-7112's ways round in the same file). **About 175 minutes in two
+landings.** Builder: Gemini Neon (sim, track work). Stage 2 starts after her OK on R55.
 
 VERDICT: simplest that keeps singles following their ends; simpler in rules (storing every single's way) exists but
-changes more of what she plays.
+changes more of what she plays and is hers to choose.
+
+## Plan check fixes (notes/T-7128-check.md, build these)
+Stage 1:
+- **pipeline/readsave.py**: add `BRANCH_BODY_LEVEL = 17` and raise `MAX_BODY_LEVEL`, or `pipeline_readsave_supports_the_written_body_level` fails.
+- **Old-save marking runs in `reload_with`, not decode.rs.** decode.rs does not derive for body levels 14-16, and deriving there would derive every save twice on load. decode.rs sets `net.unmarked_branches = level < BRANCH_BODY_LEVEL` (as `unmarked_crossovers`); `reload_with` (world/load.rs) marks once right after its `derive`.
+- **Store the marks as `[bool; 2]` on `Tracks`**, beside `is_crossover`, copied in `built_view` (net/edit.rs), not as a `TrackRec` field: that avoids touching eight files of `TrackRec` literals.
+Stage 2:
+- **`end_vote` at a fork where one through end is set and the other automatic** reads the through end on the opposite side of the node from the branch end (the stem trains run through to and from the branch).
