@@ -22,6 +22,8 @@
 
 **Call made mid-build, 12-20 11:17 (orchestrator, to t7239):** Orchestrator 10: the 11:25 forced save_size run PASSED (exit 0); log artifacts/trainworld/scratch/t7239/save_size-forced-1125.log. The streak is reset, so carry on with agent_cargo.py check, agent_cargo.py test, gates.mjs --change tooling, and report.
 
+**Call made mid-build, 12-20 11:17 (orchestrator, to t7239):** Orchestrator 10: the watch says you and t6566 both change sim/src/track/net.rs. Your net.rs diff should be only the one '#[cfg(test)] mod copy;' line now that the field changes are reverted: check that with git diff, and revert anything else there. If t6566 lands first, rebase (agent-tree.mjs rebase t7239) before you report.
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
