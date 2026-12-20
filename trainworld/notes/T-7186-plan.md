@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-19 20:28 (orchestrator, to t7186):** review findings: artifacts/trainworld/review/t7186-review.md. Its PLAN CHANGE is settled as a mid-build call at the top of notes/T-7186-plan.md on master: single-track quote from TrackWorld::trial; two-track quote unchanged. Fix every finding (lay_old_passing single-track filter, the one-way leg node station check, get test case 2 to run, the context.json translator note last), run your full tests and report. A failing test: fix your own code and keep going; ask (question.py) only before changing an expected result, loosening or skipping a check, or changing a rule.
 
+**Call made mid-build, 12-19 20:44 (orchestrator, to t7186):** Heads-up: t7162 also changes app/src/i18n/context.json and lands first (within the hour). Before you report, run node trainworld/checks/agent-tree.mjs rebase t7186; on a conflict keep both changes (its removed keys stay removed, your note change stays) and run agent-tree.mjs continue t7186.
+
 **Mid-build call (orch 20, 12-19 20:55, from the Opus code-written review artifacts/trainworld/review/t7186-review.md):**
 for a single-track station, `passing_cost` quotes the blueprint change from `TrackWorld::trial` (as `flyover_cost` and
 `platform_cost` do): `(cost_after - built_after) - (cost_before - built_before)`, fresh ids released, NaN on refusal. The
