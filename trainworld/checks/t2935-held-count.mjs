@@ -8,9 +8,11 @@ import { gunzipSync } from 'node:zlib';
 import init, { TrackApi } from '../app/src/wasm/track/sim.js';
 import { loadApp, REAL_SAVE } from './lib.mjs';
 
-const { heldTrains, HELD_STRIDE, HELD_COL, LINE_INFO_STRIDE, LINE_COL } = await loadApp(
-  "export { heldTrains } from '@app/src/game/capacityKinds.ts'; export { HELD_STRIDE, HELD_COL, LINE_INFO_STRIDE, LINE_COL } from '@app/src/workers/infoRows.ts';",
-);
+const { heldTrains, profileRow, HELD_STRIDE, HELD_COL, LINE_INFO_STRIDE, LINE_COL } = await loadApp(`
+  export { heldTrains } from '@app/src/game/capacityKinds.ts';
+  export { profileRow } from '@app/src/map/profiles.ts';
+  export { HELD_STRIDE, HELD_COL, LINE_INFO_STRIDE, LINE_COL } from '@app/src/workers/infoRows.ts';
+`);
 await init({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 const raw = gunzipSync(readFileSync(REAL_SAVE));
 const n = raw.readUInt32LE(4);
@@ -24,7 +26,7 @@ function drawn(a, id) {
   const most = [0, 0, 0];
   for (let t = DAY; t < DAY + 86400; t += STEP) {
     const trips = a.line_trips(id, t - 20000, t + 1), c = [0, 0, 0], stride = a.line_trip_stride();
-    for (let i = 0; i < trips.length; i += stride) if (trips[i + 1] <= t && t < trips[i + 2]) c[trips[i] % 3]++;
+    for (let i = 0; i < trips.length; i += stride) if (trips[i + 1] <= t && t < trips[i + 2]) c[profileRow(trips[i])]++;
     const all = c[0] + c[1] + c[2];
     c.forEach((x, lev) => { if (x === all) most[lev] = Math.max(most[lev], x); });
   }
