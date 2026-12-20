@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-19 20:38 (orchestrator, to t7191):** Anita answered the plan's extras (now a mid-build call at the top of notes/T-7191-plan.md on master): (1) N key stays as it is; (2) yes, the busway's upkeep hover adds 'The bus lines here share it by their buses per day.' (list it old -> new in your report); (3) yes, a bus line pays road upkeep only on km off busways, so busway km are not paid twice. Build (2) and (3) with the rest; keep it one landing.
 
+**Call made mid-build, 12-19 20:40 (orchestrator, answering t7191's question 1):** Yes, as you propose: exempt only the km matched to busway pieces by the same matching as Network::bus_busways; planned pieces count in construction quotes only; road upkeep comes back where a busway piece is removed, and a built route keeps paying road upkeep until its busway piece is built. Upkeep follows what is actually built and paid for. Question: "T-7191 road upkeep: when a marked busway is partly deleted or still planned, should only the live matched km be exempt, or all marked km? I would count the same matched samples as Network::bus_busways for live pieces including planned ones in construction quotes, restore road upkeep where removed, and keep charging a built route until the matching piece is built. This keeps upkeep tied to what is paid for."
+
 **Mid-build call (orch 20, 12-19 21:05, her answers to the plan's "Not asked for"):**
 - N key: no change. Her words: "no N key opens train line tool. bus has its own key."
 - Busway upkeep hover says who pays: yes ("irdrc. sure."). Add the line "The bus lines here share it by their buses per day." to the busway's upkeep hover (new player text: list it old -> new in the report).
