@@ -958,17 +958,22 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    /// A broken line runs nothing; while an answered edit owes its service, the stored one is from before the break.
+    pub(super) fn svc_any(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
+        (!self.line_broken(l)).then(|| self.w.svc.lines.get(l as usize)).flatten()
+    }
+
     /// A line's service as the readers answer it: none for a line not running, nor while it is owed by an answered
     /// edit or its runs name track an answered edit took away (T-4272, T-6460) until rebuilt: no reader pairs new
     /// stops with old times or looks up a piece under a dead entry.
     pub(super) fn svc_line(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
-        self.w.svc.lines.get(l as usize).filter(|s| self.svc_live(l, s))
+        self.svc_any(l).filter(|s| self.svc_live(l, s))
     }
 
     /// While the old track segments are live, keep phases, service figures, loop direction and
     /// drawing (`line_polylines_in`, `line_run_rows`) aligned with the trains still sampled by `run_samples`.
     pub(super) fn svc_geom(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
-        self.w.svc.lines.get(l as usize).filter(|s| s.ok && !(self.w.owes() && s.stale(&self.w.net)))
+        self.svc_any(l).filter(|s| s.ok && !(self.w.owes() && s.stale(&self.w.net)))
     }
 
     /// A line's service where run `run` is drawn: a one-way line's return run is not kept up to date (T-4116: its entries
@@ -984,7 +989,7 @@ impl TrackApi {
 
     /// `svc_line`'s test, for the readers going over every line's service.
     pub(super) fn svc_live(&self, l: u32, s: &crate::track::service::LineSvc) -> bool {
-        s.ok && !(self.w.owes() && (self.w.owed_line(l) || s.stale(&self.w.net)))
+        !self.line_broken(l) && s.ok && !(self.w.owes() && (self.w.owed_line(l) || s.stale(&self.w.net)))
     }
 
     /// T-3780: shared iterator over every scheduled departure of every running line (rail, tram,

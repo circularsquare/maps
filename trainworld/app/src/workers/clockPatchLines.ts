@@ -34,7 +34,8 @@ export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, Clock
   const li = api.lines_info();
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) index.set(li[i], i);
   // While answered edits owe their services, what those say of a line (ok and running,
-  // its return run's stops) is from before the edits; what the track says (its path, stops and broken flag) is now.
+  // its return run's stops) is from before the edits, except a broken line, which reads as not running at once;
+  // what the track says (its path, stops and broken flag) is now.
   const owed = api.owes();
   let stamped: Set<number> | undefined;
   for (const id of noted) {

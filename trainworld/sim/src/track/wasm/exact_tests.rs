@@ -1063,3 +1063,61 @@ fn t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way() {
     assert_ne!(s.a.add_exact_stop_after(l2, 0, 0, s.mid, wrong[1] as u32, wrong[4] as u32, None), 0);
     assert_eq!(s.a.issue_kinds(), "OneWayReach");
 }
+
+/// T-7210: a line broken by an answered stop click reads as not running with no service while owed,
+/// matching its settled row, while a routable answered stop click keeps running while owed.
+#[test]
+fn t7210_broken_line_reads_no_service_while_owed() {
+    use crate::track::wasm::snapshot::LINE_INFO_STRIDE;
+    use crate::track::wasm::test_util::{ends, free, scenes};
+
+    let mut s = scenes::double_line();
+    assert_eq!(s.a.add_route(&ends(free(0.0, 1000.0), free(1500.0, 1000.0)), &[], 2, false), 0, "{}", s.a.issues());
+    let iso_e = (0..s.a.w.net.edge_count() as u32)
+        .filter(|&e| s.a.w.net.edge_ok(e))
+        .min_by(|&p, &q| s.a.w.net.project(p, 300.0, 1000.0).1.total_cmp(&s.a.w.net.project(q, 300.0, 1000.0).1))
+        .unwrap();
+    assert_eq!(s.a.add_station_as(3, iso_e, 300.0, 1000.0, 120, "IsoA".into(), scenes::TEMPLATE_SIDE, 2, 300.0, 1000.0), 0, "{}", s.a.issues());
+    let iso_a = scenes::station_named(&s.a, "IsoA");
+    s.a.construct_all();
+
+    let l_brk = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l_brk, &[s.west, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "Break".into()), 0, "{}", s.a.issues());
+    let l_ctrl = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l_ctrl, &[s.west, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "Ctrl".into()), 0, "{}", s.a.issues());
+
+    let info_row = |a: &TrackApi, id: u32| -> Vec<f64> {
+        a.lines_info()
+            .chunks_exact(LINE_INFO_STRIDE)
+            .find(|c| c[0] as u32 == id)
+            .expect("line row")
+            .to_vec()
+    };
+
+    let before = info_row(&s.a, l_brk);
+    assert_eq!((before[2], before[3], before[4]), (1.0, 1.0, 0.0), "line starts running");
+
+    s.a.set_answer_first(true);
+
+    // 1. Routeless stop click on a running line while answered-first: owed, not running, broken, no run rows, empty path.
+    assert_eq!(s.a.toggle_stop(l_brk, iso_a), 0, "{}", s.a.issues());
+    assert!(s.a.owes(), "click leaves service work owed");
+    let owed = info_row(&s.a, l_brk);
+    assert_eq!(owed[2], 0.0, "broken line ok must be 0 while owed");
+    assert_eq!(owed[3], 0.0, "broken line running must be 0 while owed");
+    assert_eq!(owed[4], 1.0, "broken line broken flag must be 1 while owed");
+    assert!(s.a.line_run_rows(l_brk).is_empty(), "broken line has no run rows while owed");
+    assert!(s.a.line_path(l_brk).is_empty(), "broken line path is empty");
+    assert!(s.a.line_stops(l_brk).contains(&iso_a), "iso_a kept in stops");
+
+    // 2. Settled row is identical to the owed row.
+    assert!(s.a.settle_owed(), "settle_owed processes the owed work");
+    let settled = info_row(&s.a, l_brk);
+    assert_eq!(settled, owed, "owed lines_info row must equal settled row");
+
+    // 3. Control: routable stop click on another running line keeps ok 1, running 1 while owed.
+    assert_eq!(s.a.toggle_stop(l_ctrl, s.mid), 0, "{}", s.a.issues());
+    assert!(s.a.owes(), "control click leaves service work owed");
+    let ctrl = info_row(&s.a, l_ctrl);
+    assert_eq!((ctrl[2], ctrl[3], ctrl[4]), (1.0, 1.0, 0.0), "routable line stays running while owed");
+}

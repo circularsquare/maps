@@ -291,7 +291,7 @@ impl TrackApi {
             }
             let start = out.len();
             let i = l as usize;
-            let svc = self.w.svc.lines.get(i);
+            let svc = self.svc_any(l);
             let ok = svc.map_or(false, |s| s.ok);
             let running = svc.map_or(false, |s| s.running);
             out.extend([l as f64, n.line_colour[i] as f64, ok as u8 as f64, running as u8 as f64, n.line_broken[i] as u8 as f64]);
@@ -515,7 +515,7 @@ impl TrackApi {
     /// its own allocated trains rather than the mixed slot's max.
     pub(super) fn line_trains_now(&self, i: usize) -> [u32; 3] {
         let n = &self.w.net;
-        match self.w.svc.lines.get(i).filter(|s| s.ok) {
+        match self.svc_any(i as u32).filter(|s| s.ok) {
             Some(s) => std::array::from_fn(|r| {
                 let slot = n.row_slot(i, r);
                 match n.line_trains[i] {
@@ -535,7 +535,7 @@ impl TrackApi {
         if n.mix(i).is_none() {
             return n.rows_of(n.line_tph[i]);
         }
-        let svc = self.w.svc.lines.get(i).filter(|s| s.ok);
+        let svc = self.svc_any(i as u32).filter(|s| s.ok);
         std::array::from_fn(|r| {
             let mut best = f32::INFINITY;
             for s in n.slots().filter(|&s| n.place_in(i, s, r)) {
