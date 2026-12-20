@@ -1,5 +1,7 @@
 # T-7174 plan: lines on their own tracks in ground order, folding into one band far out (8800 and dev builds)
 
+**Call made mid-build, 12-19 23:00 (orchestrator, answering t7174's question 1):** Yes to the listed fixture changes only (Guro rail mean/platform move to zero at 3 m, Times Sq north, Bastioni/Kaupmehe z15), as the approved ground order and R39 fold imply; any other expected result that moves, ask first. Screens: this changes how lines are drawn, so instead of 1 shot do the zoom sweep on her Warsaw save, every 0.2 zoom from 14 to 18, on one sheet (her 12-17 rule for drawing changes), plus the plan's step 1 and all its listed unit tests. No other measuring. Question: "T-7174 and T-7204 plan lists approval for question.py at launch. Approve changing only listed Guro rail mean/platform move from mean shifts to zero at 3m, Times Sq north emulation and Bastioni/Kaupmehe z15 fixtures per approved ground-order and folding R39? I recommend yes. Also brief limits to 1 screenshot and no added measuring vs plan sweeps and diagnosis. I propose 1 Warsaw shot plus mandatory step 1 and all listed unit tests unless you want sweeps."
+
 Replaces the two-layout handover plan (its checks are archived history; its landing 1 landed as T-7179, bends carry counts).
 Basis: notes/warsaw-bundling-2026-12-19.md. Anita said yes to ground order (a-2026-12-19-70), then asked for two more things:
 "i dont want it to be sudden ... we have already solved this problem of like swapping back and forth too fast", and "i'd
