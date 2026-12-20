@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-20 09:10 (orchestrator, to t6457):** Fresh game opened by this resume. Run the post-edit probe and the screenshot from your plan (copy the screenshot to artifacts/trainworld/review/t6457-after.png), judge it yourself (gaps above and below the strip), then report Fate: done.
 
+**Call made mid-build, 12-20 09:12 (orchestrator, answering t6457's question 1):** Copied it to artifacts/trainworld/review/t6457-after.png myself; my note was wrong to ask you to. Nothing to verify there: report Fate: done. Question: "Post-edit checks and screenshot passed. The shared review directory is outside my writable roots and worker_copy.py explicitly rejects destinations outside tree, scratch or temp. Please copy artifacts/trainworld/scratch/t6457/plain.png to artifacts/trainworld/review/t6457-after.png from the orchestrator and confirm so I can verify it."
+
 Written 12-20 against master 8d6678300; revised after Neon's check (notes/T-6457-check.md, two build hazards folded in
 below). Read only; nothing was run. The code shows a path that gives exactly the report (dots at 25 px steps below the
 list, over Schedule, while Edit stops is on), so no save is needed.
