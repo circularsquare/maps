@@ -1,5 +1,7 @@
 # T-4335 plan: monorail as a mode; first landing T-4483, monorail track kind in the sim
 
+**Call made mid-build, 12-20 15:30 (orchestrator, to t4335):** Review findings: artifacts/trainworld/review/t4335-review.md (Neon, FAIL). Finding 1 (save level missing) is a false alarm: the review diff left out your untracked T-4483.level; keep it. Finding 2 is real: master's R108 is now T-7261's curve rule ('No track is drawn or built tighter than its kind's smallest radius'). Rebase onto master (agent-tree.mjs rebase t4335; resolve conflicts, then agent-tree.mjs continue t4335), keep master's R108 as it is, and give your join rule the next free id (R109) with its wording unchanged, renaming every reference to it in code, tests and docs. Then run agent_cargo.py test (the full suite, since joins and retyping changed), the gates, and report. The general rule still holds: ask before an expected result, a loosened check or a rule changes; fix everything else and carry on.
+
 Written against master 636670f87 (revised 12-20 with her answers; first draft b46d18a40). Design and her earlier answers: notes/T-4334.md section 2 (11-27). Paths are under `trainworld/sim/src/track/` unless they start with `app/`, `docs/` or `sim/`. Nothing here was run.
 
 ## Her 12-20 answers, built in
