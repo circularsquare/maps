@@ -1,5 +1,7 @@
 # T-7192 plan: lines set by train count overtake in both directions
 
+**Call made mid-build, 12-20 00:19 (orchestrator, to t7192):** You've run agent_cargo.py test t7192 3 times without a pass. Before the next run, write 3-5 lines in notes/T-7192.md: what the test expects, what it got, the premise your last change assumed, and what you change now. If the test itself might expect the wrong thing, stop and ask (question.py) with that read. If the next run still fails, stop and report Fate: left with that note.
+
 Written 12-19 against master 513fcc311, on top of the state notes/T-7185-plan.md leaves. Paths are under
 `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing was run.
 
