@@ -9,8 +9,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use super::capacity::{self, active_node_tracks, leave_at, reach_at};
-use super::derived::DEntry;
+use super::capacity::{self, leave_at, reach_at};
 use super::net::Network;
 use super::params::SLOTS;
 use super::service::Run;
@@ -36,13 +35,6 @@ const CROWDED: f64 = 0.9;
 /// Results kept per plan, by the two lines' rates: room for a settle's last rates on weekdays and on weekends,
 /// the weekend service sharing the weekdays' plans (T-4431).
 const MEMO: usize = 16;
-
-/// T-3972: a train arriving at station `n` on path entry `x` and stopping there can be passed (`Network::passes_beside`:
-/// another track its way parts from its own before the station and meets it after, so a train that does not stop takes
-/// it). Overtakes read the tracks; nothing is marked.
-pub fn passing_at(net: &Network, n: u32, x: DEntry) -> bool {
-    net.platform_len(n) > 0 && active_node_tracks(net, n) > 1 && net.passes_beside(x)
-}
 
 /// A place along a stretch where either run stops, or its end.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -155,7 +147,8 @@ pub(super) fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr
                 points.push(Point {
                     slow: times(sr, sr.node_s[j + 1], s0, ss.is_some()),
                     fast: times(fr, fr.node_s[k + 1], f0, fs.is_some()),
-                    passing: ss.is_some() && passing_at(net, node, sr.segs[j]),
+                    // both runs arrive on the same shared track here, so the faster one cannot pass
+                    passing: false,
                     stop: ss.map_or(-1, |x| x as i32),
                     node,
                     at: sr.node_s[j + 1],
@@ -244,7 +237,7 @@ pub(super) fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr
                 points.push(Point {
                     slow: times(sr, sr.node_s[d.s1], s0, ss.is_some()),
                     fast: times(fr, fr.node_s[d.f1], f0, fs.is_some()),
-                    passing: ss.is_some() && passing_at(net, node, sr.segs[d.s1 - 1]),
+                    passing: ss.is_some(),
                     stop: ss.map_or(-1, |x| x as i32),
                     node,
                     at: sr.node_s[d.s1],
@@ -266,7 +259,7 @@ pub(super) fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr
         points.push(Point {
             slow: times(sr, sr.node_s[j], s0, ss.is_some()),
             fast: times(fr, fr.node_s[k], f0, fs.is_some()),
-            passing: ss.is_some() && passing_at(net, node, sr.segs[j - 1]),
+            passing: false,
             stop: ss.map_or(-1, |x| x as i32),
             node,
             at: sr.node_s[j],

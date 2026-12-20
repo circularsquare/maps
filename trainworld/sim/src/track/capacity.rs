@@ -668,9 +668,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 let side_in = net.d_arrive_side(run.segs[k - 1]).unwrap_or(0);
                 // T-3332: the track beside a one-track station's platform is plain track
                 if let Some(sp) = net.stop_point_as(n, side_in, net.d_track(run.segs[k - 1].edge()), ls.running) {
-                    // T-3972: a stopping train holds its own platform track; one that does not stop runs past on
-                    // another track its way where one parts from its own and meets it again (passing tracks,
-                    // `overtake::passing_at`), else through the platform track
+                    // Each train holds the platform track it arrives on, for its stop or for PASSING_S passing.
                     let end_back = run.end_back.filter(|&(ek, _)| ek as usize == k);
                     let (stop, at, occ) = match run.stop_at(k) {
                         Some((j, offset)) => (j as i32, offset, dwell + net.node_margin_s(n as u32)),
@@ -679,9 +677,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                             None => (-1, hold_at(k), PASSING_S),
                         },
                     };
-                    if stop >= 0 || end_back.is_some() || !overtake::passing_at(net, n, run.segs[k - 1]) {
-                        plat.push((n, sp.key, l as u32, r as u8, stop, at, occ));
-                    }
+                    plat.push((n, sp.key, l as u32, r as u8, stop, at, occ));
                 }
                 if net.port_count(n) >= 3 && !net.node_flying[n as usize] {
                     let (pa, pb) = net.d_move_at(n, run.segs[k - 1], run.segs[k]);

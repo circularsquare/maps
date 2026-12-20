@@ -3,7 +3,7 @@ use crate::track::tracks::Tracks;
 use crate::track::lv::Lv;
 use super::super::capacity::ResKind;
 use super::super::net::{EdgeData, Where};
-use super::super::params::{HIGH, MEDIUM, PLATFORM_MARGIN_S, SLOTS};
+use super::super::params::{HIGH, MEDIUM, PASSING_S, PLATFORM_MARGIN_S, SLOTS};
 use super::super::service::Service;
 use super::super::tests::{headway_line, line, node, station, world};
 use super::super::upgrades::{self, PASSING};
@@ -37,8 +37,8 @@ pub(crate) fn shinkansen() -> (TrackWorld, Vec<u32>, u32, u32) {
     (w, n, local, express)
 }
 
-/// T-3972: passing tracks at `nodes` laid as real track, built (`TrackWorld::passing_ops`, as an old save's are), in one
-/// edit; `on` false takes them off again (`passing_off`).
+/// T-3972: passing tracks at `nodes` laid as real track, built (`TrackWorld::passing_ops`), in one forward edit so
+/// stopping lines move out (`Op::Outer`), as a v0.4 save's are; `on` false takes them off again (`passing_off`).
 pub(crate) fn set_passing(w: &mut TrackWorld, nodes: &[u32], on: bool) {
     let ops = if on { passing_on(w, nodes) } else { nodes.iter().flat_map(|&x| passing_off(w, x)).collect() };
     w.apply(Op::Batch(ops)).unwrap();
@@ -221,21 +221,31 @@ fn cap_waits(w: &TrackWorld, l: u32) -> f64 {
 }
 
 
-/// T-3972: a station with passing tracks gives each direction a platform track of its own and one more beside it: a
-/// stopping train holds its own platform track for its whole stop, and a train that does not stop holds none.
+/// T-3972 / T-7185: a station with passing tracks gives each direction a platform track of its own and one more beside
+/// it: a stopping train holds its own platform track for its whole stop, and a train that does not stop holds its own
+/// track's platform for `PASSING_S`.
 #[test]
 fn passing_tracks_free_the_platform() {
     let (mut w, n, local, express) = shinkansen();
     set_passing(&mut w, &[n[1]], true);
     let cap = &w.svc.cap;
     let plats: Vec<usize> = (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Platform && cap.res[r].node == n[1]).collect();
-    assert_eq!(plats.len(), 2, "one a direction");
+    assert_eq!(plats.len(), 4, "two platform tracks per direction");
+    let (mut local_plats, mut express_plats) = (0usize, 0usize);
     for r in plats {
         let us = cap.users_of(r);
-        assert!(us.iter().all(|u| u.line == local), "the express passes on another track: {us:?}");
-        assert_eq!(us[0].occ, 30.0 + PLATFORM_MARGIN_S);
+        assert_eq!(us.len(), 1, "local and express hold separate platform tracks: {us:?}");
+        if us[0].line == local {
+            assert_eq!(us[0].occ, 30.0 + PLATFORM_MARGIN_S);
+            local_plats += 1;
+        } else {
+            assert_eq!(us[0].line, express);
+            assert_eq!(us[0].stop, -1);
+            assert_eq!(us[0].occ, PASSING_S);
+            express_plats += 1;
+        }
     }
-    let _ = express;
+    assert_eq!((local_plats, express_plats), (2, 2), "local holds its two platforms, express its two");
 }
 
 /// T-3972: passing tracks are saved as track, with no mark on the station, and the loaded game runs the same.
@@ -847,5 +857,84 @@ fn t4858_passing_station_with_branch_at_joint_still_passes() {
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     let run = &a.w.svc.lines[local as usize].runs[0];
     let k = run.nodes.iter().position(|&x| x == n[2]).unwrap();
-    assert!(passing_at(&a.w.net, n[2], run.segs[k - 1]), "branch at adjacent cut joint must not break passes_beside");
+    assert!(a.w.net.passes_beside(run.segs[k - 1]), "branch at adjacent cut joint must not break passes_beside");
+}
+
+/// T-7185: when a local and an express arrive at a passing station on the same track (e.g. player picked
+/// the inner platform for the local), no overtake is planned there and the express holds PASSING_S on the
+/// local's platform resource.
+#[test]
+fn t7185_no_overtake_on_one_track() {
+    let (mut w, n, local, express) = shinkansen();
+    let c = n[2];
+    set_passing(&mut w, &[c], true);
+
+    // Control: before picking back to the inner track, both runs have a passing point at C and a stop hold > 0.
+    for r in 0..2 {
+        let cap = &w.svc.cap;
+        let has_pass = (0..cap.res.len())
+            .flat_map(|res| cap.plans_of(res))
+            .any(|p| p.slow == (local, r as u8) && p.points.iter().any(|pt| pt.passing && pt.node == c));
+        assert!(has_pass, "control run {r}: expected a passing point at C");
+        let lrun = &w.svc.lines[local as usize].runs[r];
+        let lk = lrun.nodes.iter().position(|&x| x == c).unwrap();
+        let stop_idx = lrun.stop_at(lk).unwrap().0;
+        assert!(lrun.stop_holds[HIGH][stop_idx] > 0.0, "control run {r}: expected local stop_holds at C > 0");
+    }
+
+    let mut a = crate::track::wasm::TrackApi::of_world(w);
+    for side in 0..2u8 {
+        let outer_place = crate::track::runs::runs_places(a.w.net.line_runs(local))
+            .iter()
+            .find(|x| x.0 == c && x.1 == side)
+            .unwrap()
+            .2;
+        let inner_place = a.w.net.side_places(c, side).into_iter().find(|&p| p != outer_place).unwrap();
+        assert_eq!(a.platform_stop(local, c, side as u32, inner_place as u32), 0, "{}", a.issue_text());
+    }
+    a.settle_owed();
+
+    let cap = &a.w.svc.cap;
+    for r in 0..2 {
+        let lrun = &a.w.svc.lines[local as usize].runs[r];
+        let erun = &a.w.svc.lines[express as usize].runs[r];
+        let lk = lrun.nodes.iter().position(|&x| x == c).unwrap();
+        let ek = erun.nodes.iter().position(|&x| x == c).unwrap();
+        let stop_idx = lrun.stop_at(lk).unwrap().0;
+        let same_track = lrun.segs[lk - 1] == erun.segs[ek - 1];
+        let has_pass = (0..cap.res.len())
+            .flat_map(|res| cap.plans_of(res))
+            .any(|p| p.slow == (local, r as u8) && p.points.iter().any(|pt| pt.passing && pt.node == c));
+        let has_wait = (0..cap.res.len()).any(|res| {
+            cap.wire_kind(res) == 13
+                && cap.res[res].node == c
+                && cap.users_of(res).iter().any(|u| u.line == local && u.run == r as u8)
+        });
+        let local_plat = (0..cap.res.len())
+            .find(|&res| {
+                cap.res[res].kind == ResKind::Platform
+                    && cap.res[res].node == c
+                    && cap.users_of(res).iter().any(|u| u.line == local && u.run == r as u8 && u.stop == stop_idx as i32)
+            })
+            .expect("local must hold a platform resource at C");
+        let express_on_plat = cap.users_of(local_plat)
+            .iter()
+            .any(|u| u.line == express && u.run == r as u8 && u.stop == -1 && (u.occ - PASSING_S).abs() < 1e-9);
+
+        assert!(same_track, "run {r}: local and express must arrive at C on the same track");
+        assert!(!has_pass, "run {r}: no plan may have a passing point at C when both arrive on one track");
+        assert!(!has_wait, "run {r}: no kind-13 wait at C when both arrive on one track");
+        for lev in a.w.net.slots() {
+            assert_eq!(
+                lrun.stop_holds[lev][stop_idx],
+                cap.delay[local_plat][lev],
+                "run {r} lev {lev}: local stop_holds at C must equal shared platform queue delay"
+            );
+        }
+        assert!(
+            express_on_plat,
+            "run {r}: express must hold PASSING_S on the local's platform at C: {:?}",
+            cap.users_of(local_plat)
+        );
+    }
 }

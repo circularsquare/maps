@@ -1060,15 +1060,15 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     lays one more track each way outside the outermost track running that way, with a platform on each (facing the old
     one where that faces out, else away; none where the station has no faces), meeting the tracks beyond by `Auto`'s
     rule. On constructed track the new tracks wait in the blueprint for Construct, priced as track and platforms
-    (`TrackApi::passing_cost`). Nothing is marked: overtakes read the tracks (`Network::passes_beside`,
-    `overtake::passing_at`: another constructed track of the station's piece runs the stopping train's way, parting from its own before the station and meeting it again after, through
-    joints up to 4 nodes each way including branch/crossover joints; `capacity::stretches` and `overtake::plan` also
-    bridge hand-drawn separate passing sidings and two-piece quad detours up to 8 segments / 5 km where the slower run
-    stops inside and rejoins the same track, T-4858). A move that lands farther across a node than the straightest one
-    costs the router 1e-8 s, so where routes tie, trains keep the straight track, `outer_plat_ops` separates strictly slower stopping lines onto outer
-    platforms at shared-stop passing stations as a step of the edit that lays or builds the passing tracks, once it has
-    settled the lines' stops, and the map's `trainGuard` keys occupancy by track so trains on separate
-    tracks of the same piece pass freely. Old saves' `PASSING` bit is
+    (`TrackApi::passing_cost`). Nothing is marked: overtakes read the tracks the lines take. A slower train's stop is a
+    passing point only where it arrives on another track from the faster train (`capacity::stretches`, `overtake::plan`,
+    T-7185): where the runs part onto tracks of one piece, or hand-drawn separate passing sidings and two-piece quad
+    detours up to 8 segments / 5 km where the slower run stops inside and rejoins the same track (T-4858). A move that
+    lands farther across a node than the straightest one costs the router 1e-8 s, so where routes tie, trains keep the
+    straight track, `outer_plat_ops` (reading `Network::passes_beside`: another track the same way, parting before and
+    meeting after, up to 4 nodes each way) separates strictly slower stopping lines onto outer platforms at shared-stop
+    passing stations as a step of the edit that lays or builds the passing tracks, once it has settled the lines' stops,
+    and the map's `trainGuard` keys occupancy by track so trains on separate tracks of the same piece pass freely. Old saves' `PASSING` bit is
     cleared on load and laid free as real track where it fits, keeping the original cuts to preserve routes
     (`TrackWorld::lay_old_passing`). The save update card names stations that lost their passing tracks.
     A tram stop has the
@@ -1350,12 +1350,10 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   about 6 minutes over 1 km, 8 over 2 km, 10 over 5 km, 16 over 10 km; single track that every
   running train uses one way (whatever its set way: her 12-10), or set one way, or one way by its
   run's joins (6.1) takes the track-section rule above, per direction (T-3094, T-3137)
-- platform track: dwell + 60 s per stopping train, 40 s per passing one, turnaround + 60 s
-  for a short-turn ending at a through station (15 an hour at the default 3 minutes). A
+- platform track: each train holds the platform track it arrives on, dwell + 60 s per stopping train, 40 s per passing
+  one, turnaround + 60 s for a short-turn ending at a through station (15 an hour at the default 3 minutes). A
   single-track platform shares both directions. A one-track station on double track (T-3332) has the
-  platform on its one track; trains on the other track hold nothing there. Where another constructed track runs the
-  same way beside a station, parting before it and meeting after (`overtake::passing_at`, T-3972), a stopping train
-  holds its own platform track for dwell + 60 s and a train that does not stop takes the free track and holds none.
+  platform on its one track; trains on the other track hold nothing there.
   A train held for a platform it does not stop at (or a junction move at a station) waits with its front 20 m short of the platform's near end (`Run::platform_span`, T-5801).
 - turning at a station (T-3107, Anita 2026-11-10: a dead end and a through station are the same to
   the game; no player text mentions a dead end): a train turning back there or reversing partway
