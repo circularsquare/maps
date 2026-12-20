@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-20 08:12 (orchestrator, to t7106):** The watch saw three agent_cargo.py test t7106 runs in a row without a pass. Before the next run, write in notes/T-7106.md under "## Before rerun 1" which test fails, what it expected and got, and what you change. If the same test fails for the same reason after that change, stop and report it with your read of whether the test or the code is wrong; don't try further variations.
 
+**Call made mid-build, 12-20 08:29 (orchestrator, answering t7106's question 1):** Option 1: stop now. Write the t2980 figures beside master's in notes/T-7106.md (17 of 21 held, mean 72 s, pairsAtT 1033 against 16 of 23, 40 s, 868) with the Rust scene figures, keep the tree as it is, and report with Fate: left: the t2980 headway check is worse than master under Design round 1. A diagnosis on another model takes it from there. Question: "Design round 1 + Check2 passed all 31 Rust tests (Scene A: hw=[300,300] spares=[224.5,4.9] splits=[0.733,1.0] end_places A=[1,2] B=[2,2] peak_T=2; Scene B: spare=155.2 split=0.387 peak_dead=1; trains_take_even_turns_at_a_merge unchanged), and wasm built. However t2980-terminus.mjs failed headway 5 min worse than master: 17 of 21 held, mean 72 s, pairsAtT 1033 (master: 16 of 23, mean 40 s, pairsAtT 868). Stop rule asks to rerun once with PLACE_LOG=1 and report, but PowerShell 5.1 cannot set PLACE_LOG=1 without command chaining (which is refused). Should I (1) stop now and report Fate: left with"
+
 **Call made before build, Orchestrator 6, 12-20:** delete t2980's kind-14 turning-dot and M-siding expectations (features
 removed by T-3107/T-3053); old saves are not re-seeded on load (they pick the fix up at the line's next edit).
 
