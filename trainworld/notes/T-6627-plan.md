@@ -1,5 +1,7 @@
 # T-6627 plan: Astra runs its own bench hold and puts files back; with T-7225 (bench builders' dev runs)
 
+**Call made mid-build, 12-20 08:45 (orchestrator, to t6627):** Your own reading is right: test_twpaths.py:105 expects a refusal outside the WASM store but builds its path under a temporary folder, which the guard already allows. Fix the test setup, not its expected result: pick a path the guard refuses (outside the tree, scratch, temp and the WASM store), then rerun the Python suites and gates and report with Fate. The Neon permission review was done in the plan check (notes/T-6627-check.md); the post-landing probe is mine.
+
 Written against master a3a11b762. Paths are under `trainworld/`. Nothing here was run. Tooling only: no sim/, no app/.
 
 ## Plan check
