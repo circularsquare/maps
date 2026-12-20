@@ -596,7 +596,7 @@ export type ToClock =
         | { what: "lineMoveCount"; line: number }
         | { what: "lineAutospace"; line: number }
         | { what: "lineDaily"; line: number; weekend?: boolean }
-        | { what: "trainPartners"; line: number; share?: number; run: number; dep: number }
+        | { what: "trainRoom"; line: number; share?: number; run: number; dep: number }
         | { what: "lineMarks"; line: number }
         | { what: "lineProfile"; line: number }
         | { what: "lineRelated"; line: number }

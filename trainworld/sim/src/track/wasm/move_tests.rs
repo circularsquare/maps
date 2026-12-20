@@ -47,7 +47,11 @@ fn a_moved_train_reads_its_move_and_a_step_past_its_end_says_why() {
     let base = rows(&a, c, t0, t1);
     assert!(base.iter().all(|r| r[5] == 0.0 && r[6] == 0.0 && r[4] == r[1]), "nothing moved, each drawn at its pattern's time");
     let t = pick(&a, c);
+    let room = a.train_room(c, 0, t[4]);
+    assert!(room.len() == 2 && (room[0] + 120.0).abs() < 1.0 && (room[1] - 120.0).abs() < 1.0, "{room:?}");
     assert_eq!(a.move_train(c, 0, t[4], 60.0), 0, "{}", a.issues());
+    let room = a.train_room(c, 0, t[4]);
+    assert!(room.len() == 2 && (room[0] + 180.0).abs() < 1.0 && (room[1] - 60.0).abs() < 1.0, "{room:?}");
     let now = rows(&a, c, t0, t1);
     assert_eq!(now.len(), base.len());
     let me = now.iter().find(|r| r[4] == t[4] && run_of(&a, r) == 0).unwrap();
@@ -244,15 +248,20 @@ fn close_refusal_names_partner_line_only_for_other_line() {
         .collect();
     let partner_idx = exp_rows
         .iter()
-        .position(|r| a.w.partner_lines(express, 0, r[4], a.w.move_range(express, 0, r[4]).unwrap()).contains(&local))
+        .position(|r| a.w.move_room(express, 0, r[4]).unwrap().partner_lines().contains(&local))
         .expect("partner express row");
     if let Some(next_exp) = exp_rows.get(partner_idx + 1) {
         let _ = a.move_train(express, 0, next_exp[4], -1800.0);
     }
+    let room = a.train_room(local, 0, t[4]);
+    assert!(room[2..].contains(&(express as f64)), "{room:?}");
+    let moved = a.w.move_range(local, 0, t[4]).unwrap().now;
     while a.move_train(local, 0, t[4], 60.0) == 0 {}
     let why = a.move_refusal(local, 0, t[4], 60.0);
     let f: Vec<&str> = why.split(':').collect();
     assert!(f.len() == 5 && f[0] == "TrainMove" && f[1] == "Close" && f[3] == express.to_string(), "expected Close on express ({express}): {why}");
+    let limit: f64 = f[2].parse().unwrap();
+    assert!((room[1] - (limit - moved)).abs() < 0.5, "{room:?} at {moved}, {why}");
     // Own-line Close refusal has an empty line slot (corridor's headway line `h`).
     let (w2, h, _) = crate::track::hours_tests::corridor(3);
     let mut a2 = api_on(w2);

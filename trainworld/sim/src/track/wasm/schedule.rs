@@ -171,16 +171,12 @@ impl TrackApi {
     pub fn line_move_count(&self, id: u32) -> u32 {
         self.w.moved_count(id) as u32
     }
-    /// T-4612: the lines whose trains move with the train of line `id` run `run` leaving at `dep` (`line_trips`' fifth number),
-    /// by line number: those `retime` timed directly with it on a weekday.
-    pub fn train_partners(&self, id: u32, run: u32, dep: f64) -> Vec<u32> {
-        let Ok(r) = self.w.move_range(id, u8::try_from(run).unwrap_or(u8::MAX), dep) else { return vec![] };
-        let mut out: Vec<u32> = self.w.partner_lines(id, u8::try_from(run).unwrap_or(u8::MAX), dep, r)
-            .into_iter()
-            .filter(|&l| l != id)
-            .collect();
-        out.sort_unstable();
-        out.dedup();
+    /// [lo <= 0, hi >= 0] in seconds from where the train is now, then the other timed lines in
+    /// line order. Empty for a train without a move range, including an exact departure.
+    pub fn train_room(&self, id: u32, run: u32, dep: f64) -> Vec<f64> {
+        let Ok(room) = self.w.move_room(id, u8::try_from(run).unwrap_or(u8::MAX), dep) else { return vec![] };
+        let mut out = vec![room.lo, room.hi];
+        out.extend(room.partner_lines().into_iter().filter(|&l| l != id).map(f64::from));
         out
     }
     /// T-4597: why `move_train` with these arguments is refused at a limit, as `issue_kinds` words a refusal, empty when it is

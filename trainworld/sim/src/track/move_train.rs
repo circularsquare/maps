@@ -71,6 +71,24 @@ pub struct Range {
     pub raw_hi: f64,
 }
 
+/// Seconds the whole group can still move from here. A step can be refused sooner by Why::Gap.
+pub struct Room {
+    group: Vec<(u32, u8, f64, Range)>,
+    pub lo: f64,
+    lo_why: Why,
+    pub hi: f64,
+    hi_why: Why,
+}
+
+impl Room {
+    pub fn partner_lines(&self) -> Vec<u32> {
+        let mut out: Vec<u32> = self.group.iter().skip(1).map(|g| g.0).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+}
+
 /// A move refused: the total it could go to that way instead (`limit`), and why it can't go further.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Refused {
@@ -212,12 +230,20 @@ impl TrackWorld {
         out
     }
 
-    /// T-4612: the lines of the trains timed with the one of `line` leaving at `dep`, in line order.
-    pub fn partner_lines(&self, line: u32, run: u8, dep: f64, own: Range) -> Vec<u32> {
-        let mut out: Vec<u32> = self.group(line, run, dep, own).into_iter().skip(1).map(|g| g.0).collect();
-        out.sort();
-        out.dedup();
-        out
+    pub fn move_room(&self, line: u32, run: u8, dep: f64) -> Result<Room, Refused> {
+        let r = self.move_range(line, run, dep)?;
+        let group = self.group(line, run, dep, r);
+        // the furthest every train of the group goes each way, as seconds more than it is moved now
+        let (mut lo, mut lo_why, mut hi, mut hi_why) = (f64::NEG_INFINITY, Why::Far, f64::INFINITY, Why::Far);
+        for g in &group {
+            if g.3.lo - g.3.now > lo {
+                (lo, lo_why) = (g.3.lo - g.3.now, g.3.lo_why);
+            }
+            if g.3.hi - g.3.now < hi {
+                (hi, hi_why) = (g.3.hi - g.3.now, g.3.hi_why);
+            }
+        }
+        Ok(Room { group, lo, lo_why, hi, hi_why })
     }
 
     /// The edit that moves that train `by` seconds later (earlier when negative) than it runs now, as far as its range
@@ -262,21 +288,11 @@ impl TrackWorld {
             next.normalize(ls.one_way);
             return Ok(Some(Op::DailySchedule { id: line, daily: Some(std::rc::Rc::new(next)) }));
         }
-        let r = self.move_range(line, run, dep)?;
+        let Room { group, lo, lo_why, hi, hi_why } = self.move_room(line, run, dep)?;
         if by.abs() < MIN_STEP_S {
             return Ok(None);
         }
-        let group = self.group(line, run, dep, r);
-        // the furthest every train of the group goes each way, as seconds more than it is moved now
-        let (mut lo, mut lo_why, mut hi, mut hi_why) = (f64::NEG_INFINITY, Why::Far, f64::INFINITY, Why::Far);
-        for g in &group {
-            if g.3.lo - g.3.now > lo {
-                (lo, lo_why) = (g.3.lo - g.3.now, g.3.lo_why);
-            }
-            if g.3.hi - g.3.now < hi {
-                (hi, hi_why) = (g.3.hi - g.3.now, g.3.hi_why);
-            }
-        }
+        let r = group[0].3;
         let delta = by.clamp(lo, hi);
         if delta.abs() < MIN_STEP_S {
             return Err(if by > 0.0 { Refused { limit: r.now + hi, why: hi_why } } else { Refused { limit: r.now + lo, why: lo_why } });

@@ -2275,7 +2275,7 @@ Greedy on
   the auto-space flags (save level 44). A line with a move is held as with an offset (`Service::move_holds`: `spacing::place`
   leaves its row). **Timed partners**: the trains `retime` timed directly with a moved train (`Service::pairs`, from
   `following` and `passing_waits`; one step, never through a partner) move by the same seconds as moves "with" it, the range
-  the tightest of the group's, reset together. **Weekends**: a move belongs to its kind of day (`Move::row`); the lattice carries
+  the tightest of the group's (`move_room`, which the arrows' hover reads), reset together. **Weekends**: a move belongs to its kind of day (`Move::row`); the lattice carries
   the line's calendar and never `rest_on`, so timed pairs stay timed; a weekend train moves alone. `retime` takes each train's
   moved stand off its room and checks it per train (`train_lost`, `floor`). **Lies**: capacity's queueing and the spacing see
   the even pattern (a line placed later can meet a moved train); an uneven pattern's mean wait is longer than by headway, up to

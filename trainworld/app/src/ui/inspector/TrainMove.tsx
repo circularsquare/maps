@@ -133,9 +133,18 @@ export function TrainMove({ m, moved, version, nameOf, shift, onExactMoved }: { 
   const w = world.value;
   const lineName = (num: number) => w?.save.lines.find((x) => x.num === num)?.name ?? "";
   const why = at && limitText(at, nameOf, lineName, shift);
-  // the other lines' trains timed with this one (on a weekday), named on the value's hover
-  const timed = useClockQuery({ what: "trainPartners", line: m.line, ...(m.share ? { share: m.share } : {}), run: m.run, dep: m.at }, [m.line, m.share ?? 0, m.run, m.at, w?.version], (d) => Array.from(d));
-  const names = (timed ?? []).map((n) => w?.save.lines.find((x) => x.num === n)?.name).filter((x): x is string => !!x);
+  const [lo, hi, ...timed] = useClockQuery({ what: "trainRoom", line: m.line, ...(m.share ? { share: m.share } : {}), run: m.run, dep: m.at }, [m.line, m.share ?? 0, m.run, m.at, w?.version], (d) => Array.from(d)) ?? [];
+  const names = timed.map(lineName).filter(Boolean);
+  const pending = now - moved;
+  const tip = (dir: -1 | 1) => {
+    if (at?.dir === dir && why) return why;
+    const bound = dir === 1 ? hi : lo;
+    const room = bound === undefined ? 0 : dir * (bound - pending);
+    // Match the unit spacing in the Shift-click hint below the duration.
+    return room >= 0.5
+      ? t(dir === 1 ? "trainMove.roomLater" : "trainMove.roomEarlier", { by: offsetSize(room).replace(/(\d)(?=[a-z])/g, "$1 ") })
+      : t(dir === 1 ? "schedule.offsetLater" : "schedule.offsetEarlier");
+  };
   const step = (d: number) => (at && Math.sign(d) === at.dir ? false : stepMove(m, now, now + d, onExactMoved));
   const set = (v: number) => {
     const to = Math.round(v);
@@ -146,7 +155,7 @@ export function TrainMove({ m, moved, version, nameOf, shift, onExactMoved }: { 
   const exactLabel = m.exact ? exactTimeText(m.at + now, shift) : null;
   return (
     <Stepper value={exactLabel ?? offsetText(now)} label={t("schedule.offsetLabel")} steps={{ by: NUDGE_STEPS, tip: t("schedule.offsetSteps") }}
-      tipDown={(at?.dir === -1 && why) || t("schedule.offsetEarlier")} tipUp={(at?.dir === 1 && why) || t("schedule.offsetLater")}
+      tipDown={tip(-1)} tipUp={tip(1)}
       type={{
         text: exactLabel ?? String(Math.round(now) || 0),
         parse: m.exact ? (raw) => parseExactInput(raw, m.at, shift) : parseOffset,

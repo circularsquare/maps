@@ -1642,12 +1642,14 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   track-and-service.md 6.3 "Moved trains"): a click (a press let go within 4 px, or a tap) on a train's column or bullet in the
   timetable, or on its line in the chart, picks it: its column is tinted in its line's ink, its chart line drawn lit as on a
   hover, and a 30 px band opens over the hour marks (the table steps down) with a stepper over its column ("−  +1m36s  +": 1 min a
-  click, Shift 15 s, Ctrl 10 min, or click the value to type in seconds, `m:ss`, or `1m30s`; the arrows' hovers are the Offset column's, "1 min later"). A click elsewhere in the table or
+  click, Shift 15 s, Ctrl 10 min, or click the value to type in seconds, `m:ss`, or `1m30s`; the arrows' hovers say how far it can still go,
+  "Up to 3 h 10 min later"). This is the tightest range of the train and those timed with it (`move_room`). Another line's
+  train can stop it sooner. On an exact line the hover still says "1 min later". A click elsewhere in the table or
   chart, a switch of direction or day, or Esc lets it go (Esc closes the window on the second press). A press on the arrows
   neither drags the table nor lets it go. The pick is kept by its line, run and departure in the line's pattern (`lineTrips`' `at`),
   else the nearest departure within half the gap to its neighbour, so a move of any size keeps it. Clicks while an edit is out go as
   the next. At a limit the arrow knocks and shakes, and its hover is the reason: "Its train has to leave {station} again at {time}",
-  "Its train gets to {station} at {time}", "Too close to the {time}", "Too close to the {time} on {line}" (another line's train under 90 s that can't move aside, or a timed partner's neighbour), "12 h at most", "Can't move past midnight", "Trains on a circle never stand at an end,
+  "Its train only gets to {station} at {time}, so it can't leave earlier", "Too close to the {time}", "Too close to the {time} on {line}" (another line's train under 90 s that can't move aside, or a timed partner's neighbour), "12 h at most", "Can't move past midnight", "Trains on a circle never stand at an end,
   so one can't move alone"; a step past a limit goes to the limit and the knock comes on the next click. The value's hover names the
   lines timed with the train ("Express is timed with this train and moves with it"). A train the player moved (or that moved
   with another) has a dot over its bullet, and every moved train's bullet hover adds "Moved 2 min later" or "Moved 1m15s earlier",

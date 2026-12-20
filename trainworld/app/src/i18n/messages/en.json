@@ -2924,6 +2924,8 @@
   "trainMove.movedEarlier": "Moved {by} earlier{why, select, gapLine { to stay 90 s from the {time} on {line}} gap { to stay 90 s from other lines' trains} auto { to even out gaps with other lines} other {}}",
   "trainMove.movedLater": "Moved {by} later{why, select, gapLine { to stay 90 s from the {time} on {line}} gap { to stay 90 s from other lines' trains} auto { to even out gaps with other lines} other {}}",
   "trainMove.reset": "{count, plural, one {Reset # moved train} other {Reset # moved trains}}",
+  "trainMove.roomEarlier": "Up to {by} earlier",
+  "trainMove.roomLater": "Up to {by} later",
   "trainMove.timed": "{count, plural, one {{lines} is timed with this train and moves with it} other {{lines} are timed with this train and move with it}}",
   "trainStops.aStation": "a station",
   "trainStops.arrives": "Arrives in {time}",

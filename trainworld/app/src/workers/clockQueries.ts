@@ -73,7 +73,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineMoveCount: (a, q) => Float64Array.of(a.line_move_count(q.line)),
   lineAutospace: (a, q) => Float64Array.of(a.line_autospace(q.line) ? 1 : 0),
   lineDaily: (a, q) => a.line_daily_deps(q.line, !!q.weekend),
-  trainPartners: (a, q) => Float64Array.from(a.train_partners(q.line, q.run, q.dep)),
+  trainRoom: (a, q) => a.train_room(q.line, q.run, q.dep),
   lineMarks: (a, q) => a.line_marks(q.line),
   lineRelated: (a, q) => a.line_related(q.line, complexOfNodes()),
   // T-2603: the line's timetable and chart, `TRIP_STRIDE` numbers a trip (`TrackApi.line_trips`, ui/inspector/lineTrips.ts)
