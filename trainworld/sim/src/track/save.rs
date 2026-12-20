@@ -19,7 +19,7 @@ mod tests;
 pub use decode::{decode, decode_at, decode_read};
 pub use encode::{encode, encode_with_auto};
 #[cfg(test)]
-pub(crate) use encode::encode_old;
+pub(crate) use encode::{encode_at_level, encode_old};
 pub use frame::convert_frame;
 
 #[cfg(test)]
@@ -257,7 +257,8 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// Level 15 (T-6119): level 15-16 saves may hold `OPEN_BIT..OPEN_BIT + 2` (dropped D5 openings), which a load
 /// promotes to the track's player-set way.
 /// Level 16 (T-6611): bit 10 of a piece's flags records that it was laid as a crossover.
-pub const BODY_LEVEL: u32 = XO_BODY_LEVEL as u32;
+/// Level 17 (T-7128): single-track ends laid as a branch set bits `BRANCH_BIT` and `BRANCH_BIT + 1` of their track's joins.
+pub const BODY_LEVEL: u32 = BRANCH_BODY_LEVEL as u32;
 /// T-4754: the first body level whose levels are in fifths. Its own number, so a landing at a body level another change
 /// took renumbers this one line (`BODY_LEVEL` follows).
 const FIFTHS_BODY: u32 = 10;
@@ -293,6 +294,10 @@ const OPEN_BIT: u32 = SET_BIT + 1;
 const _: () = assert!(BODY_LEVEL as u64 >= OPEN_BODY_LEVEL);
 const XO_BODY_LEVEL: u64 = 16;
 const _: () = assert!(BODY_LEVEL as u64 >= XO_BODY_LEVEL);
+/// Single-track branch-end marks (T-7128): bit `BRANCH_BIT` for end a, `BRANCH_BIT + 1` for end b.
+const BRANCH_BODY_LEVEL: u64 = 17;
+const BRANCH_BIT: u32 = OPEN_BIT + 2;
+const _: () = assert!(BODY_LEVEL as u64 >= BRANCH_BODY_LEVEL);
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.
 pub fn is_old_model(bytes: &[u8]) -> bool {

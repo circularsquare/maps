@@ -9,9 +9,10 @@ use super::super::net::{
 use super::super::params::*;
 use super::blocks::{self, DecodeCtx};
 use super::{
-    file_tracks, is_newer_magic, is_old_model, join_in, tracks_in, where_on, BLOCKS, R, BODY_LEVEL,
-    CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, LAID_BODY_LEVEL, LEVEL, MAGIC_TWT7, NEWER_FORMAT, OFFSET_BODY_LEVEL,
-    OLD_CROSSOVER_KMH, OPEN_BIT, OPEN_BODY_LEVEL, PART_STEP, PURPOSE_BODY_LEVEL, SET_BIT, SET_BODY_LEVEL, WAYS_BODY_LEVEL, XO_BODY_LEVEL,
+    file_tracks, is_newer_magic, is_old_model, join_in, tracks_in, where_on, BLOCKS, R, BODY_LEVEL, BRANCH_BIT,
+    BRANCH_BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, LAID_BODY_LEVEL, LEVEL, MAGIC_TWT7, NEWER_FORMAT,
+    OFFSET_BODY_LEVEL, OLD_CROSSOVER_KMH, OPEN_BIT, OPEN_BODY_LEVEL, PART_STEP, PURPOSE_BODY_LEVEL, SET_BIT,
+    SET_BODY_LEVEL, WAYS_BODY_LEVEL, XO_BODY_LEVEL,
 };
 
 /// Decode into a fresh network (dense ids). Derive with `TrackWorld::new`.
@@ -249,6 +250,7 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
         _ => FrameKind::Equirect,
     };
     let mut net = Network::new_in(kind, f(4), f(12), false);
+    net.unmarked_branches = true;
     net.right_hand = r.u()? == 1;
     let n_nodes = r.ux()?;
     let (mut px, mut py) = (0.0, 0.0);
@@ -350,6 +352,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
     let kind = FrameKind::from_u8(r.u()? as u8).ok_or("bad frame")?;
     let mut net = Network::new_in(kind, f(4), f(12), false);
     net.unmarked_crossovers = level < XO_BODY_LEVEL;
+    net.unmarked_branches = level < BRANCH_BODY_LEVEL;
     net.right_hand = r.u()? == 1;
     let n_nodes = r.ux()?;
     let (mut px, mut py) = (0.0, 0.0);
@@ -457,7 +460,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             *unknown += 1;
             TrackKind::Regular
         });
-        let (mut read, mut joins, mut planned, mut held, mut ids, mut sets, mut opens, mut offs) = (vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
+        let (mut read, mut joins, mut planned, mut held, mut ids, mut sets, mut opens, mut branches, mut offs) = (vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
         // body level 4 (T-4031): with the bundle's flag bit 8, each track's joins follow its varint; before, single
         // track's two were in the flags' bits 8-11. Body level 5 (T-4085): their bit 4, the track still in the blueprint;
         // body level 6 (T-4520): their bit 5, a constructed track held running both ways; body level 7 (T-4067): bits 6
@@ -503,7 +506,8 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             held.push(level >= 6 && j >> 5 & 1 != 0);
             sets.push(level >= SET_BODY_LEVEL && j >> SET_BIT & 1 != 0);
             opens.push(if level >= OPEN_BODY_LEVEL { ((j >> OPEN_BIT) & 3) as u8 } else { 0 });
-            if j >> match level { 0..=4 => 4, 5 => 5, 6 => 6, l if l < CONNS_BODY_LEVEL as u64 => CONNS_ID_BIT, l if l < SET_BODY_LEVEL => CONNS_ID_BIT + 2, l if l < OPEN_BODY_LEVEL => SET_BIT + 1, _ => OPEN_BIT + 2 } != 0 || p && !built {
+            branches.push(if level >= BRANCH_BODY_LEVEL { [(j >> BRANCH_BIT) & 1 != 0, (j >> (BRANCH_BIT + 1)) & 1 != 0] } else { [false; 2] });
+            if j >> match level { 0..=4 => 4, 5 => 5, 6 => 6, l if l < CONNS_BODY_LEVEL as u64 => CONNS_ID_BIT, l if l < SET_BODY_LEVEL => CONNS_ID_BIT + 2, l if l < OPEN_BODY_LEVEL => SET_BIT + 1, l if l < BRANCH_BODY_LEVEL => OPEN_BIT + 2, _ => BRANCH_BIT + 2 } != 0 || p && !built {
                 *unknown += 1;
             }
             if v >> 2 & 3 != 0 && !purpose {
@@ -585,6 +589,16 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         }
         if crossover {
             tracks.mark_crossover();
+        }
+        if let Some(&b) = branches.first() {
+            for end in 0..2 {
+                if b[end] {
+                    tracks.mark_branch(end, true);
+                }
+            }
+        }
+        if branches.iter().skip(1).any(|b| b[0] || b[1]) {
+            *unknown += 1;
         }
         if a < 0 || b < 0 || a as usize >= n_nodes || b as usize >= n_nodes {
             return Err("bad edge".into());

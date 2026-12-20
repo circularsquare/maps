@@ -15,6 +15,11 @@ impl EdgeData {
         if self.tracks.is_crossover() {
             laid.mark_crossover();
         }
+        for end in 0..2 {
+            if self.tracks.is_branch_end(end) {
+                laid.mark_branch(end, true);
+            }
+        }
         laid.set_eases(self.tracks.eases().iter().filter(|e| laid.recs().iter().any(|r| r.key == e.key)).cloned().collect());
         #[cfg(test)]
         assert!(laid.blueprint_nodes().is_empty());

@@ -350,7 +350,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   to tracks running opposite ways (each carried on one track of a double), that junction end says nothing, so each
   keeps its track's way and trains leave on one and come back on the other. A pre-0.4 save pins such a group whole when a station is
   on any of it. A line of a loaded save whose path runs against a way its track now takes is moved through its
-  same stops on load (`reroute_against_ways`), as an edit changing a way moves it. The selection bar's "Run trains one way" switch (a piece clicked is the pick, T-3746) shows the way the piece runs, taken by itself included (hover "Set by the track it joins" then). Switched on it stores the way (the run's own, else 1), off it stores 3 where the run gives a way (pinned both ways) and 0 where it does not; "Use automatic way", shown only where the stored way differs from the run's, stores 0 again; "Reverse direction" turns it
+  same stops on load (`reroute_against_ways`), as an edit changing a way moves it. The selection bar's "Run trains one way" switch (a piece clicked is the pick, T-3746) shows the way the piece runs, taken by itself included (hover "Set by the track it joins" then). Switched on it stores the way (the run's own, else 1), off it stores 3 (pinned both ways); "Use automatic way" (and Alt-click), shown whenever a way is set, stores 0 again; "Reverse direction" turns it
   round (`TrackApi::set_edge_oneway`, free, one undo step, 0 to 3; `edge_oneway` gives the set value,
   `edge_infer` the run's own way, `edge_way` and `oneway_edges` the way, `join_edges` the joins that count).
   A track's joins and pairs stay as laid. Where the joined track can't feed the set way, the junction shows the

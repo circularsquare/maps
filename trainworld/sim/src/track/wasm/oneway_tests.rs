@@ -324,6 +324,13 @@ fn t7112_ways_after_an_edit_match_a_reload() {
     let mut b = api();
     assert!(b.load(&raw));
     assert_eq!(all_ways(&a), all_ways(&b), "derived ways after edit match a fresh reload");
+    // T-7128 Stage 1 branch-mark checks (folded into R55's existing test; R55 is at MAX_TESTS = 5).
+    t7128_branch_off_middle_is_marked_at_junction_only();
+    t7128_branch_from_plain_joint_respects_existing_mark();
+    t7128_join_and_reverse_preserve_branch_marks();
+    t7128_branch_marks_round_trip_save_and_load();
+    t7128_old_save_marks_branch_and_crossover_not_main();
+    t7128_old_fixture_loads_with_branch_marks();
 }
 
 #[test]
@@ -480,4 +487,298 @@ fn t7176_double_track_way_carries_past_a_crossover_to_a_fork() {
     for &(e, ref before) in &east_before {
         assert_eq!(a.w.net.slot_ways(e), *before, "east double piece {e} still untouched");
     }
+}
+
+fn t7128_branch_off_middle_is_marked_at_junction_only() {
+    use crate::track::wasm::test_util::{ends, free, node_near, scenes};
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let host = scenes::piece_near(&a, 500.0, 0.0);
+    assert_eq!(
+        a.add_route(&ends([2.0, host as f64, 500.0, 0.0, 0.0], free(800.0, 120.0)), &[], 1, false),
+        0,
+        "{}",
+        a.issue_text()
+    );
+    let j = node_near(&a, 500.0, 0.0);
+    let branch = scenes::piece_near(&a, 650.0, 60.0);
+    let west = scenes::piece_near(&a, 250.0, 0.0);
+    let east = scenes::piece_near(&a, 750.0, 0.0);
+    let net = &a.w.net;
+    let b_end = if net.end_node(branch, 0) == j { 0 } else { 1 };
+    assert!(net.edge_recs[branch as usize].is_branch_end(b_end), "branch marked at junction end");
+    assert!(!net.edge_recs[branch as usize].is_branch_end(1 - b_end), "branch unmarked at bare end");
+    for through in [west, east] {
+        assert!(!net.edge_recs[through as usize].is_branch_end(0), "through {through} end 0 unmarked");
+        assert!(!net.edge_recs[through as usize].is_branch_end(1), "through {through} end 1 unmarked");
+    }
+
+    // Widening a branch to 2 tracks and narrowing back keeps its branch mark.
+    let widened = a.w.net.edge_recs[branch as usize].widened(0, 1, &a.w.net, branch);
+    assert_eq!(widened.n(), 2);
+    assert!(widened.is_branch_end(b_end), "widened branch keeps junction mark");
+    assert!(!widened.is_branch_end(1 - b_end), "widened branch keeps bare end unmarked");
+    let narrowed = widened.without(&[1], a.w.net.right_hand);
+    assert_eq!(narrowed.n(), 1);
+    assert!(narrowed.is_branch_end(b_end), "narrowed branch keeps junction mark");
+
+    // Also on a constructed single track (BlueprintNode host): marked before and after Construct.
+    let mut b = api();
+    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", b.issue_text());
+    let chost = scenes::piece_near(&b, 500.0, 0.0);
+    assert_eq!(b.construct(&[chost], &[]), 0, "{}", b.issue_text());
+    assert_eq!(
+        b.add_route(&ends([2.0, chost as f64, 500.0, 0.0, 0.0], free(800.0, 120.0)), &[], 1, false),
+        0,
+        "{}",
+        b.issue_text()
+    );
+    let cj = node_near(&b, 500.0, 0.0);
+    let cbranch = scenes::piece_near(&b, 650.0, 60.0);
+    let cb_end = if b.w.net.end_node(cbranch, 0) == cj { 0 } else { 1 };
+    assert!(b.w.net.edge_recs[cbranch as usize].is_branch_end(cb_end), "blueprint branch off constructed host marked");
+    assert!(!b.w.net.edge_recs[cbranch as usize].is_branch_end(1 - cb_end), "bare end unmarked");
+    assert_eq!(b.construct(&[cbranch], &[]), 0, "{}", b.issue_text());
+    let cbranch2 = scenes::piece_near(&b, 650.0, 60.0);
+    let cj2 = node_near(&b, 500.0, 0.0);
+    let cb_end2 = if b.w.net.end_node(cbranch2, 0) == cj2 { 0 } else { 1 };
+    assert!(b.w.net.edge_recs[cbranch2 as usize].is_branch_end(cb_end2), "branch mark survives Construct");
+}
+
+fn t7128_branch_from_plain_joint_respects_existing_mark() {
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near, scenes};
+    // Plain 2-end joint with both ends unmarked: new branch IS marked.
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(500.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let mid = node_near(&a, 500.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, mid), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends(at_node(&a, mid), free(800.0, 120.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let branch = scenes::piece_near(&a, 650.0, 60.0);
+    let b_end = if a.w.net.end_node(branch, 0) == mid { 0 } else { 1 };
+    assert!(a.w.net.edge_recs[branch as usize].is_branch_end(b_end), "new branch off unmarked plain joint marked");
+    assert!(!a.w.net.edge_recs[branch as usize].is_branch_end(1 - b_end), "bare end unmarked");
+
+    // Plain 2-end joint where one end already has a branch mark (e.g. main deleted and re-laid):
+    // existing mark is kept and the new stroke is left unmarked so the old branch stays the branch.
+    let mut b = api();
+    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(500.0, 0.0)), &[], 1, false), 0, "{}", b.issue_text());
+    let mid_b = node_near(&b, 500.0, 0.0);
+    assert_eq!(b.add_route(&ends(at_node(&b, mid_b), free(800.0, 120.0)), &[], 1, false), 0, "{}", b.issue_text());
+    let old_branch = scenes::piece_near(&b, 650.0, 60.0);
+    let ob_end = if b.w.net.end_node(old_branch, 0) == mid_b { 0 } else { 1 };
+    b.w.net.edge_recs[old_branch as usize].mark_branch(ob_end, true);
+    assert_eq!(b.add_route(&ends(at_node(&b, mid_b), free(1000.0, 0.0)), &[], 1, false), 0, "{}", b.issue_text());
+    let relaid = scenes::piece_near(&b, 750.0, 0.0);
+    let r_end = if b.w.net.end_node(relaid, 0) == mid_b { 0 } else { 1 };
+    assert!(b.w.net.edge_recs[old_branch as usize].is_branch_end(ob_end), "existing branch mark kept");
+    assert!(!b.w.net.edge_recs[relaid as usize].is_branch_end(r_end), "re-laid main leg left unmarked");
+    assert_eq!(b.undo(), 0);
+    assert!(b.w.net.edge_recs[old_branch as usize].is_branch_end(ob_end), "undo keeps prior mark");
+}
+
+fn t7128_join_and_reverse_preserve_branch_marks() {
+    use crate::track::tracks::Tracks;
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near, scenes};
+    // Tracks::reversed swaps end 0 and end 1 on both 1-track and 2-track pieces.
+    let mut t1 = Tracks::new(1);
+    t1.mark_branch(0, true);
+    let r1 = t1.reversed();
+    assert!(!r1.is_branch_end(0) && r1.is_branch_end(1), "reversed single swaps branch marks");
+    let mut t2 = Tracks::new(2);
+    t2.mark_branch(1, true);
+    let r2 = t2.reversed();
+    assert!(r2.is_branch_end(0) && !r2.is_branch_end(1), "reversed double swaps branch marks");
+
+    // Joining two single pieces across a plain joint preserves the outer piece's branch mark
+    // even when the outer piece is oriented opposite so `join_edge` calls `reversed()`.
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let host = scenes::piece_near(&a, 500.0, 0.0);
+    // Lay a 2-piece branch: first piece from (500, 0) to (700, 80), second drawn backwards from (900, 160) to (700, 80).
+    assert_eq!(
+        a.add_route(&ends([2.0, host as f64, 500.0, 0.0, 0.0], free(700.0, 80.0)), &[], 1, false),
+        0,
+        "{}",
+        a.issue_text()
+    );
+    let j = node_near(&a, 500.0, 0.0);
+    let mid = node_near(&a, 700.0, 80.0);
+    assert_eq!(a.add_route(&ends(free(900.0, 160.0), at_node(&a, mid)), &[], 1, false), 0, "{}", a.issue_text());
+    // Trigger `unjoin_near` on the second piece (oriented opposite to the first) so `join_within` reverses the outer piece.
+    let outer = scenes::piece_near(&a, 800.0, 120.0);
+    let len = a.w.net.edge_len[outer as usize];
+    let (ops, _) = a.w.unjoin_near(outer, len, 500.0).expect("joinable plain joint at mid");
+    a.w.apply(Op::Batch(ops)).unwrap();
+    let merged = scenes::piece_near(&a, 700.0, 80.0);
+    let j_end = if a.w.net.end_node(merged, 0) == j { 0 } else { 1 };
+    assert!(a.w.net.edge_recs[merged as usize].is_branch_end(j_end), "merged piece keeps outer branch mark at junction");
+    assert!(!a.w.net.edge_recs[merged as usize].is_branch_end(1 - j_end), "merged piece bare end unmarked");
+}
+
+fn t7128_branch_marks_round_trip_save_and_load() {
+    use crate::track::save::{decode_read, encode_at_level};
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near, scenes};
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let host = scenes::piece_near(&a, 500.0, 0.0);
+    assert_eq!(
+        a.add_route(&ends([2.0, host as f64, 500.0, 0.0, 0.0], free(800.0, 120.0)), &[], 1, false),
+        0,
+        "{}",
+        a.issue_text()
+    );
+    let n0 = node_near(&a, 500.0, 0.0);
+    let host_e = scenes::piece_near(&a, 1000.0, 0.0);
+    assert_eq!(
+        a.add_route(&ends(at_node(&a, n0), [2.0, host_e as f64, 1000.0, 0.0, 0.0]), &[750.0, -40.0, 0.0, 0.0], 1, false),
+        0,
+        "{}",
+        a.issue_text()
+    );
+    let bypass = scenes::piece_near(&a, 750.0, -40.0);
+    assert!(a.w.net.edge_recs[bypass as usize].is_branch_end(0) && a.w.net.edge_recs[bypass as usize].is_branch_end(1), "bypass marked at both ends");
+
+    let raw = a.save();
+    let (_, unread) = decode_read(&raw).unwrap();
+    assert_eq!(unread, 0, "level 17 save decodes with 0 unread");
+    let mut b = api();
+    assert!(b.load(&raw));
+    assert!(!b.w.net.unmarked_branches);
+    let marks = |x: &TrackApi| -> Vec<[bool; 2]> {
+        (0..x.w.net.edge_count() as u32)
+            .filter(|&e| x.w.net.edge_ok(e))
+            .map(|e| [x.w.net.edge_recs[e as usize].is_branch_end(0), x.w.net.edge_recs[e as usize].is_branch_end(1)])
+            .collect()
+    };
+    assert_eq!(marks(&b), marks(&a), "branch marks survive save and load");
+
+    // Old body level 16 save: loads with unmarked_branches, marks branches/bypass (not main), never touches TrackRec::way.
+    let old = encode_at_level(&a.w.net, 16);
+    let ways_before: Vec<u8> = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e))
+        .map(|e| a.w.net.edge_recs[e as usize].single_way())
+        .collect();
+    let mut c = api();
+    assert!(c.load(&old));
+    assert!(!c.w.net.unmarked_branches);
+    let ways_after: Vec<u8> = (0..c.w.net.edge_count() as u32)
+        .filter(|&e| c.w.net.edge_ok(e))
+        .map(|e| c.w.net.edge_recs[e as usize].single_way())
+        .collect();
+    assert_eq!(ways_after, ways_before, "old-save branch marking never touches TrackRec::way");
+    assert_eq!(marks(&c), marks(&a), "old body level 16 save gets exact matching branch marks on load");
+
+    // Widened 2-track piece also round-trips its stored branch mark at level 17 with 0 unread.
+    let branch = scenes::piece_near(&a, 650.0, 60.0);
+    let mut d = a.w.net.edge_data(branch).unwrap();
+    d.tracks = d.tracks.widened(0, 1, &a.w.net, branch);
+    a.w.apply(lay_piece(&a.w.net, branch, d)).unwrap();
+    let raw2 = a.save();
+    let (_, unread2) = decode_read(&raw2).unwrap();
+    assert_eq!(unread2, 0, "widened marked branch decodes with 0 unread");
+    let mut b2 = api();
+    assert!(b2.load(&raw2));
+    assert_eq!(marks(&b2), marks(&a), "widened 2-track branch mark survives save and load");
+}
+
+fn t7128_old_save_marks_branch_and_crossover_not_main() {
+    use crate::track::save::encode_at_level;
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near, scenes};
+    // Case A: branch off middle of a single saved at level 16 -> branch is marked, main halves stay unmarked.
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let host = scenes::piece_near(&a, 500.0, 0.0);
+    assert_eq!(
+        a.add_route(&ends([2.0, host as f64, 500.0, 0.0, 0.0], free(800.0, 120.0)), &[], 1, false),
+        0,
+        "{}",
+        a.issue_text()
+    );
+    let old_a = encode_at_level(&a.w.net, 16);
+    let mut a2 = api();
+    assert!(a2.load(&old_a));
+    let j = node_near(&a2, 500.0, 0.0);
+    let branch = scenes::piece_near(&a2, 650.0, 60.0);
+    let west = scenes::piece_near(&a2, 250.0, 0.0);
+    let east = scenes::piece_near(&a2, 750.0, 0.0);
+    let b_end = if a2.w.net.end_node(branch, 0) == j { 0 } else { 1 };
+    assert!(a2.w.net.edge_recs[branch as usize].is_branch_end(b_end), "old save marks branch leg");
+    assert!(!a2.w.net.edge_recs[west as usize].is_branch_end(0) && !a2.w.net.edge_recs[west as usize].is_branch_end(1), "main west unmarked");
+    assert!(!a2.w.net.edge_recs[east as usize].is_branch_end(0) && !a2.w.net.edge_recs[east as usize].is_branch_end(1), "main east unmarked");
+
+    // Case B: crossover between two parallel singles (Berlin layout) saved at level 16 -> crossover marked, mains unmarked.
+    let mut b = api();
+    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", b.issue_text());
+    assert_eq!(b.add_route(&ends(free(0.0, -20.0), free(1000.0, -20.0)), &[], 1, false), 0, "{}", b.issue_text());
+    let north = scenes::piece_near(&b, 400.0, 0.0);
+    let south = scenes::piece_near(&b, 600.0, -20.0);
+    assert_eq!(
+        b.add_route(&ends([2.0, north as f64, 400.0, 0.0, 0.0], [2.0, south as f64, 600.0, -20.0, 0.0]), &[], 1, false),
+        0,
+        "{}",
+        b.issue_text()
+    );
+    let old_b = encode_at_level(&b.w.net, 16);
+    let mut b2 = api();
+    assert!(b2.load(&old_b));
+    let xo = scenes::piece_near(&b2, 500.0, -10.0);
+    assert!(b2.w.net.crossover_across(xo), "premise: crossover_across holds");
+    assert!(b2.w.net.edge_recs[xo as usize].is_branch_end(0) && b2.w.net.edge_recs[xo as usize].is_branch_end(1), "old save marks crossover ends");
+    for (x, y) in [(200.0, 0.0), (700.0, 0.0), (300.0, -20.0), (800.0, -20.0)] {
+        let m = scenes::piece_near(&b2, x, y);
+        assert!(!b2.w.net.edge_recs[m as usize].is_branch_end(0) && !b2.w.net.edge_recs[m as usize].is_branch_end(1), "main single {m} at ({x},{y}) unmarked");
+    }
+
+    // Case C: symmetric Y saved at level 16 -> remaining tie marks nothing at the fork.
+    let mut y = api();
+    assert_eq!(y.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 1, false), 0, "{}", y.issue_text());
+    let yn = node_near(&y, 400.0, 0.0);
+    assert_eq!(y.add_route(&ends(at_node(&y, yn), free(800.0, 100.0)), &[], 1, false), 0, "{}", y.issue_text());
+    assert_eq!(y.add_route(&ends(at_node(&y, yn), free(800.0, -100.0)), &[], 1, false), 0, "{}", y.issue_text());
+    let old_y = encode_at_level(&y.w.net, 16);
+    let mut y2 = api();
+    assert!(y2.load(&old_y));
+    for e in 0..y2.w.net.edge_count() as u32 {
+        if y2.w.net.edge_ok(e) {
+            assert!(!y2.w.net.edge_recs[e as usize].is_branch_end(0) && !y2.w.net.edge_recs[e as usize].is_branch_end(1), "symmetric Y marks nothing");
+        }
+    }
+}
+
+fn t7128_old_fixture_loads_with_branch_marks() {
+    let (level, raw) = crate::track::wasm::mend::mend_tests::load_fixture_save("t7112-berlin-day-55.save")
+        .expect("t7112-berlin-day-55.save fixture missing");
+    let mut a = TrackApi::new(13.4, 52.52, true);
+    a.set_load_level(level);
+    assert!(a.load(&raw), "failed to load fixture");
+    assert!(!a.w.net.unmarked_branches);
+    let net = &a.w.net;
+    let mut marked_junctions = 0usize;
+    for n in 0..net.node_count() as u32 {
+        if !net.node_ok(n) || net.blueprint_host(n).is_some() {
+            continue;
+        }
+        let p = &net.node_ports[n as usize];
+        if p.n < 3 || (0..p.n as usize).any(|j| net.edge_tracks[(p.end[j] >> 1) as usize] != 1) {
+            continue;
+        }
+        let s0 = (0..p.n as usize).filter(|&j| p.side[j] == 0).count();
+        let s1 = p.n as usize - s0;
+        if !((s0 == 1 && s1 >= 2) || (s1 == 1 && s0 >= 2)) {
+            continue;
+        }
+        let marked = (0..p.n as usize).filter(|&j| net.edge_recs[(p.end[j] >> 1) as usize].is_branch_end((p.end[j] & 1) as usize)).count();
+        assert!(marked == 0 || marked == p.n as usize - 2, "node {n}: expected 0 (tie) or {} branch ends marked, got {marked}", p.n as usize - 2);
+        if marked > 0 {
+            marked_junctions += 1;
+        }
+        for j in 0..p.n as usize {
+            let e = p.end[j] >> 1;
+            let w = (p.end[j] & 1) as usize;
+            if net.crossover_across(e) && marked > 0 {
+                assert!(net.edge_recs[e as usize].is_branch_end(w), "fixture crossover {e} end {w} marked at node {n}");
+            }
+        }
+    }
+    assert!(marked_junctions > 0, "fixture has single-track junctions marked on load");
 }

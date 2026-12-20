@@ -171,9 +171,10 @@ impl BlueprintNode {
     }
 }
 
-/// A piece's tracks in slot order, plus their stored lateral records (`TrackEase`, T-5401, T-5418b: several per track).
+/// A piece's tracks in slot order, plus their stored lateral records (`TrackEase`, T-5401, T-5418b: several per track),
+/// crossover flag (single track), blueprint junctions, and per-end branch marks (single track, T-7128).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tracks(Vec<TrackRec>, Vec<TrackEase>, bool, Vec<BlueprintNode>);
+pub struct Tracks(Vec<TrackRec>, Vec<TrackEase>, bool, Vec<BlueprintNode>, [bool; 2]);
 
 impl Default for Tracks {
     fn default() -> Self {
@@ -208,6 +209,7 @@ impl Tracks {
             vec![],
             false,
             vec![],
+            [false; 2],
         );
         if n >= 2 {
             let ways = t.ways(true);
@@ -361,7 +363,7 @@ impl Tracks {
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
     pub fn single(way: u8, join: [Join; 2]) -> Tracks {
-        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, set: false, off: None }], vec![], false, vec![])
+        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, set: false, off: None }], vec![], false, vec![], [false; 2])
     }
 
     /// A crossover stays single even when its host narrows and the two look alike.
@@ -373,6 +375,15 @@ impl Tracks {
         self.2 = self.0.len() == 1;
     }
 
+    /// Whether end `end` (0 a, 1 b) was laid as a branch off another track (T-7128; kept across widening/narrowing).
+    pub(crate) fn is_branch_end(&self, end: usize) -> bool {
+        self.4[end]
+    }
+
+    pub(crate) fn mark_branch(&mut self, end: usize, on: bool) {
+        self.4[end] = on;
+    }
+
     /// T-4085: whether any track is still in the blueprint (`TrackRec::planned`).
     pub fn any_planned(&self) -> bool {
         self.0.iter().any(|t| t.planned)
@@ -380,7 +391,7 @@ impl Tracks {
 
     /// T-4085: the same tracks with none still in the blueprint (Construct built them), so none held either.
     pub fn all_built(&self) -> Tracks {
-        Tracks(self.0.iter().map(|t| TrackRec { planned: false, held: false, ..*t }).collect(), self.1.clone(), self.2, self.3.clone())
+        Tracks(self.0.iter().map(|t| TrackRec { planned: false, held: false, ..*t }).collect(), self.1.clone(), self.2, self.3.clone(), self.4)
     }
 
     /// T-4520: whether the track in `slot` runs both ways until Construct (`TrackRec::held`).
@@ -395,11 +406,11 @@ impl Tracks {
 
     /// T-4520: the same tracks with each held one running its own way now, as Construct leaves them.
     pub fn released(&self) -> Tracks {
-        Tracks(self.0.iter().map(|t| TrackRec { held: false, ..*t }).collect(), self.1.clone(), self.2, self.3.clone())
+        Tracks(self.0.iter().map(|t| TrackRec { held: false, ..*t }).collect(), self.1.clone(), self.2, self.3.clone(), self.4)
     }
 
     pub fn from_recs(recs: Vec<TrackRec>) -> Tracks {
-        Tracks(recs, vec![], false, vec![])
+        Tracks(recs, vec![], false, vec![], [false; 2])
     }
 
     /// T-5401: stored end-tapers/eases on this piece.
@@ -509,7 +520,7 @@ impl Tracks {
             r.off = off;
         }
         let crossover = self.2 && recs.len() == 1;
-        Tracks(recs, self.1.clone(), crossover, self.3.clone())
+        Tracks(recs, self.1.clone(), crossover, self.3.clone(), self.4)
     }
 
     /// Resolve directions before slot defaults change. A single can get its way from its neighbours,
@@ -608,14 +619,15 @@ impl Tracks {
         self.0.iter().flat_map(|t| t.end).chain(self.3.iter().flat_map(BlueprintNode::ids)).max().unwrap_or(0)
     }
 
-    /// The same tracks with every join and end id at `end` cleared: a piece split in two, whose halves meet at a new
-    /// plain node there, where slot i carries on as slot i.
+    /// The same tracks with every join, end id and branch mark at `end` cleared: a piece split in two, whose halves
+    /// meet at a new plain node there, where slot i carries on as slot i.
     pub fn cleared_at(&self, end: usize) -> Tracks {
         let mut t = self.clone();
         for r in &mut t.0 {
             r.join[end] = Join::Auto;
             r.end[end] = 0;
         }
+        t.4[end] = false;
         t
     }
 
@@ -639,6 +651,7 @@ impl Tracks {
             vec![],
             self.2,
             vec![],
+            [self.4[1], self.4[0]],
         )
     }
 
@@ -651,7 +664,7 @@ impl Tracks {
         let cm = (self.slot_off_m(slot) * 100.0).round() as i16;
         let off = (cm != 0).then_some(cm);
         let eases = self.1.iter().copied().filter(|e| e.key == key).collect();
-        Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, off, ..*t }], eases, self.2, self.nodes_for(|k| k == key)))
+        Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, off, ..*t }], eases, self.2, self.nodes_for(|k| k == key), self.4))
     }
 
     /// R3: the track in `slot` left alone as single track (a piece rebuilt single), where it lies (`keep_one`), its way
@@ -685,6 +698,7 @@ impl Tracks {
             eases,
             self.2 && m == 1,
             self.nodes_for(|k| kept.iter().any(|(_, r, _)| r.key == k)),
+            self.4,
         );
         t.repair(right_hand);
         t

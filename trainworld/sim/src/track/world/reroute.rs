@@ -525,6 +525,36 @@ impl TrackWorld {
                 }
             }
         }
+        let single_ends: Vec<(u32, usize)> = laid.runs.iter().flat_map(|run| {
+            let (Some(&first), Some(&last)) = (run.first(), run.last()) else { return vec![] };
+            let mut out = vec![];
+            for (e, w) in [(first, 0usize), (last, 1usize)] {
+                if net.edge_ok(e) && net.edge_recs[e as usize].n() == 1 {
+                    out.push((e, w));
+                }
+            }
+            out
+        }).collect();
+        for &(e, w) in &single_ends {
+            let n = net.end_node(e, w as u32);
+            if !net.node_ok(n) || net.port_count(n) < 3 {
+                continue;
+            }
+            // At a plain 2-end joint where one end already carries a branch mark (e.g. main deleted and re-laid),
+            // leave existing marks alone and leave the new stroke unmarked so the old branch stays the branch.
+            let mark = if net.dedges.bp_hosts.contains_key(&n) {
+                true
+            } else {
+                let c_laid = |c: u32| single_ends.contains(&(c >> 1, (c & 1) as usize));
+                let prior: Vec<u32> = net.node_ports[n as usize].ends().iter().copied().filter(|&c| !c_laid(c)).collect();
+                prior.len() != 2 || prior.iter().all(|&oc| !net.edge_recs[(oc >> 1) as usize].is_branch_end((oc & 1) as usize))
+            };
+            if mark && !net.edge_recs[e as usize].is_branch_end(w) {
+                if let Some(k) = get(&mut by_edge, e) {
+                    by_edge[k].1.tracks.mark_branch(w, true);
+                }
+            }
+        }
         for (run, way) in laid.added.iter().zip(self.added_ways(laid)) {
             if way == 0 { continue; }
             for &(e, rev, key) in run {

@@ -91,6 +91,7 @@ impl Network {
             auto_turnbacks: vec![],
             cycle_lenient: false,
             unmarked_crossovers: false,
+            unmarked_branches: false,
             edge_infer: vec![],
             edge_len: vec![],
             edge_pieces: vec![],

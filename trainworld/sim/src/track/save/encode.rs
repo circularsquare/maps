@@ -9,8 +9,9 @@ use super::blocks::EncodeCtx;
 #[cfg(test)]
 use super::{edge_kind_bits, MAGIC, MAGIC_TWT5, MAGIC_TWT6};
 use super::{
-    file_tracks, put_place, put_slot, saved_stops, OutPlace, BLOCKS, W, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT,
-    FIFTHS_BODY, MAGIC_TWT7, OFFSET_BODY_LEVEL, PART_STEP, SET_BIT, SET_BODY_LEVEL, WAYS_BODY_LEVEL, XO_BODY_LEVEL,
+    file_tracks, put_place, put_slot, saved_stops, OutPlace, BLOCKS, W, BODY_LEVEL, BRANCH_BIT, BRANCH_BODY_LEVEL,
+    CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, MAGIC_TWT7, OFFSET_BODY_LEVEL, PART_STEP, SET_BIT, SET_BODY_LEVEL,
+    WAYS_BODY_LEVEL, XO_BODY_LEVEL,
 };
 
 /// A line's path: its count, then per entry the piece as a delta from the last and its direction, and with `spans`
@@ -45,6 +46,11 @@ pub fn encode(net: &Network) -> Vec<u8> {
 /// via TWT7 bundle flag bit 9 so they survive save/reload.
 pub fn encode_with_auto(net: &Network, auto_xos: &[u32]) -> Vec<u8> {
     encode_as(net, BODY_LEVEL, auto_xos)
+}
+
+#[cfg(test)]
+pub(crate) fn encode_at_level(net: &Network, level: u32) -> Vec<u8> {
+    encode_as(net, level, &net.auto_turnbacks)
 }
 
 /// T-3953: the network as builds before the track rework wrote it (TWT4, TWT5 or TWT6 by its frame), for the tests of
@@ -328,7 +334,9 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         let player = |t: &TrackRec| t.set && (recs.len() >= 3 && level as u64 >= SET_BODY_LEVEL || recs.len() == 2 && level as u64 >= WAYS_BODY_LEVEL);
         // (T-4727, T-4865, T-5091: a track's base offset, its varint's bit 4; 0 is stored on 2+ tracks where a shifted track sits on the centre line)
         let offset = |t: &TrackRec| t.off.filter(|&c| (c != 0 || recs.len() >= 2) && level as u64 >= OFFSET_BODY_LEVEL);
-        let joined = recs.iter().any(|t| t.join != [Join::Auto; 2] || t.planned || ids && t.end != [0; 2] || player(t));
+        let branch = |end: usize| (level as u64 >= BRANCH_BODY_LEVEL && d.tracks.is_branch_end(end)) as u64;
+        let joined = recs.iter().any(|t| t.join != [Join::Auto; 2] || t.planned || ids && t.end != [0; 2] || player(t))
+            || branch(0) != 0 || branch(1) != 0;
         let held = |s: usize| d.tracks.holds(s);
         let auto_xo = level >= 4 && auto_xos.contains(&e);
         let crossover = level as u64 >= XO_BODY_LEVEL && d.tracks.is_crossover();
@@ -340,7 +348,8 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
             if joined {
                 let linked = |end: usize| t.join[end].is_link() as u64;
                 let id = |end: usize| (ids && t.end[end] != 0) as u64;
-                w.u(t.join[0].code() as u64 | (t.join[1].code() as u64) << 2 | (t.planned as u64) << 4 | (held(s) as u64) << 5 | linked(0) << 6 | linked(1) << 7 | id(0) << CONNS_ID_BIT | id(1) << (CONNS_ID_BIT + 1) | (player(t) as u64) << SET_BIT);
+                let br = |end: usize| if s == 0 { branch(end) } else { 0 };
+                w.u(t.join[0].code() as u64 | (t.join[1].code() as u64) << 2 | (t.planned as u64) << 4 | (held(s) as u64) << 5 | linked(0) << 6 | linked(1) << 7 | id(0) << CONNS_ID_BIT | id(1) << (CONNS_ID_BIT + 1) | (player(t) as u64) << SET_BIT | br(0) << BRANCH_BIT | br(1) << (BRANCH_BIT + 1));
                 for &i in t.end.iter().filter(|&&i| ids && i != 0) {
                     w.u(i as u64);
                 }

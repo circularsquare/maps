@@ -183,6 +183,7 @@ impl TrackWorld {
                     t.join[k] = o.join[k];
                     t.end[k] = o.end[k];
                 }
+                tracks.mark_branch(k, outer.is_branch_end(k));
             }
         }
         let joined = EdgeData { a, b, tracks, pis: pis[1..pis.len() - 1].to_vec(), built: d.built, off: d.off, thru: vec![], kind: d.kind, sep: d.sep, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.2.day)), bundle: d.bundle };

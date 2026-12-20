@@ -1470,6 +1470,8 @@ pub struct Network {
     pub move_plan: move_plan::MovePlan,
     /// Older saves need the restored joins to identify crossovers once on load. Never saved.
     pub(crate) unmarked_crossovers: bool,
+    /// Saves below `BRANCH_BODY_LEVEL` need single-track branch ends marked once on load. Never saved.
+    pub(crate) unmarked_branches: bool,
 }
 
 /// Only saves from before stored track ends need a first pass in the drawn frame.

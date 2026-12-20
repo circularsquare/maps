@@ -324,11 +324,10 @@ export function limitPieces(p: BpPicked): TrackEdge[] {
   return (world.peek()?.edges ?? []).filter((e) => picked.has(e.id));
 }
 
-/** T-3101, T-6135: the one-way switch for picked single-track pieces: all one way gives them back both ways
- * (or the way their run takes), else those not yet one way take the way their one-way neighbours agree on (R65).
- * One confirmation, one undo. */
+/** T-3101, T-6135, T-7128: the one-way switch for picked single-track pieces: all one way sets them both ways (3),
+ * else those not yet one way take the way their one-way neighbours agree on (R65). One confirmation, one undo. */
 export async function oneWayPicked(pieces: readonly TrackEdge[]) {
-  if (pieces.every((e) => e.oneWay)) return setOneWays(pieces.map((e) => ({ edge: e.id, dir: e.autoWay ? 3 : 0 })), false, true);
+  if (pieces.every((e) => e.oneWay)) return setOneWays(pieces.map((e) => ({ edge: e.id, dir: 3 })), false, true);
   const twoWay = pieces.filter((e) => !e.oneWay);
   if (!twoWay.length) return;
   const ways = await queryClock({ what: "agreedWays", edges: twoWay.map((e) => e.id), slots: twoWay.map(() => 0) });

@@ -249,6 +249,101 @@ impl Network {
         of.max_by(|&a, &b| (-(heading(a) - h).cos()).total_cmp(&-(heading(b) - h).cos()))
     }
 
+    /// T-7128: one-time load migration for saves below `BRANCH_BODY_LEVEL`. At each node of 3+ single ends with none
+    /// marked, excludes crossover legs (`is_crossover` or `crossover_across`), compares remaining legs on the multi-end
+    /// side a short way out (up to 25 m) against the lone end's extrapolated continuation, and marks every other leg on
+    /// that side; on a remaining tie (symmetric Y) marks nothing. Also marks real single ends leaving a single-track
+    /// blueprint host. Never touches `TrackRec::way`.
+    pub(crate) fn mark_old_branches(&mut self) {
+        const LOOK_M: f64 = 25.0;
+        const TIE_RAD: f64 = 1e-3;
+        let wrap = |a: f64| a.sin().atan2(a.cos());
+        let heading_out = |e: u32, w: usize, dist: f64| {
+            let len = self.edge_len[e as usize];
+            let s = if w == 0 { dist.min(len) } else { (len - dist).max(0.0) };
+            super::geom::pos_at(self.edge_pieces(e), s).2 + w as f64 * std::f64::consts::PI
+        };
+        let mut to_mark: Vec<(u32, usize)> = vec![];
+        for n in 0..self.node_count() as u32 {
+            if !self.node_ok(n) {
+                continue;
+            }
+            let p = &self.node_ports[n as usize];
+            if let Some((host, _, _)) = self.blueprint_host(n) {
+                if self.edge_tracks[host as usize] == 1
+                    && p.ends().iter().all(|&c| self.edge_tracks[(c >> 1) as usize] == 1)
+                    && !p.ends().iter().any(|&c| self.edge_recs[(c >> 1) as usize].is_branch_end((c & 1) as usize))
+                {
+                    for &c in p.ends() {
+                        to_mark.push((c >> 1, (c & 1) as usize));
+                    }
+                }
+                continue;
+            }
+            if p.n < 3 {
+                continue;
+            }
+            if (0..p.n as usize).any(|j| self.edge_tracks[(p.end[j] >> 1) as usize] != 1)
+                || (0..p.n as usize).any(|j| self.edge_recs[(p.end[j] >> 1) as usize].is_branch_end((p.end[j] & 1) as usize))
+            {
+                continue;
+            }
+            let (mut s0, mut s1) = (vec![], vec![]);
+            for j in 0..p.n as usize {
+                if p.side[j] == 0 { s0.push(j); } else { s1.push(j); }
+            }
+            let (lone, many) = match (s0.len(), s1.len()) {
+                (1, m) if m >= 2 => (s0[0], s1),
+                (m, 1) if m >= 2 => (s1[0], s0),
+                _ => continue,
+            };
+            let cands: Vec<usize> = many
+                .iter()
+                .copied()
+                .filter(|&j| {
+                    let e = p.end[j] >> 1;
+                    !self.edge_recs[e as usize].is_crossover() && !self.crossover_across(e)
+                })
+                .collect();
+            let through = match cands.as_slice() {
+                [] => continue,
+                &[only] => only,
+                _ => {
+                    let lc = p.end[lone];
+                    let (le, lw) = (lc >> 1, (lc & 1) as usize);
+                    let lone_len = self.edge_len[le as usize];
+                    let h_lone_0 = heading_out(le, lw, 0.0);
+                    let mut scored: Vec<(usize, f64)> = cands
+                        .iter()
+                        .map(|&j| {
+                            let c = p.end[j];
+                            let (ce, cw) = (c >> 1, (c & 1) as usize);
+                            let d = LOOK_M.min(self.edge_len[ce as usize]).min(lone_len);
+                            let h_lone_d = heading_out(le, lw, d);
+                            let expected = h_lone_0 + std::f64::consts::PI + wrap(h_lone_0 - h_lone_d);
+                            let err = wrap(heading_out(ce, cw, d) - expected).abs();
+                            (j, err)
+                        })
+                        .collect();
+                    scored.sort_by(|a, b| a.1.total_cmp(&b.1));
+                    if (scored[1].1 - scored[0].1).abs() < TIE_RAD {
+                        continue;
+                    }
+                    scored[0].0
+                }
+            };
+            for j in many {
+                if j != through {
+                    let c = p.end[j];
+                    to_mark.push((c >> 1, (c & 1) as usize));
+                }
+            }
+        }
+        for (e, w) in to_mark {
+            self.edge_recs[e as usize].mark_branch(w, true);
+        }
+    }
+
     /// A track's offset at node `n`'s port `j` as seen along the node's heading is `sign * off` (as `compile_node`).
     pub(super) fn port_sign(&self, n: u32, j: usize) -> f64 {
         let p = &self.node_ports[n as usize];

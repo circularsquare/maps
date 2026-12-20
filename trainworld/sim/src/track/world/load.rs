@@ -44,6 +44,9 @@ impl TrackWorld {
         self.net.touch_all();
         let t = self.net.take_touch();
         self.net.derive(&t);
+        if std::mem::take(&mut self.net.unmarked_branches) {
+            self.net.mark_old_branches();
+        }
         self.net.faces_onto_pieces();
         if load {
             super::remap::home_saved(&mut self.net);
