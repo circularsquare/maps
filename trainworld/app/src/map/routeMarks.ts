@@ -57,6 +57,7 @@ export class RouteMarks {
     if (f.reason === REASON.oneWay) return [t("stopMarkers.wrongWay")];
     const vehicle = world.peek()?.lineStats[String(f.line)]?.tram ? "tram" : "train";
     if (f.reason === REASON.noTurn) return [t("routeFault.noTurn", { vehicle })];
+    if (f.reason === REASON.noRoute) return [t("lineInspector.brokenNoRoute")];
     const head = f.metres > 50 ? t("routeFault.missing", { distance: distance(f.metres) }) : t("routeFault.disconnected");
     if (f.reason === REASON.byCrossover) return [head, t("routeFault.byCrossover", { vehicle })];
     if (f.reason === REASON.byReversal) return [head, t("routeFault.byReversal", { vehicle })];

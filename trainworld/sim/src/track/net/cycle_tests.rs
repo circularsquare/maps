@@ -264,3 +264,62 @@ fn t6021_exact_loops_keep_no_partway() {
         "normal circle reverses partway to skip the 20 km arc"
     );
 }
+
+#[test]
+fn t7199_last_stop_stays_in_bounds_on_loops_and_open_lines() {
+    let (w, n, _) = crate::track::tests::single_triangle();
+    let net = &w.net;
+    let turn_s = TurnCosts { terminus_s: 180.0, dwell_s: 30.0 };
+
+    let loop_stops = [n[0], n[1], n[2], n[0]];
+    let loop_cr = CycleRuns {
+        runs: [&loop_stops, &[]],
+        vias: [&[], &[]],
+        one_way: true,
+        tram: false,
+        line: None,
+        turn_s,
+        exact: [&[], &[]],
+        lap: LapMode::Circle,
+        no_partway: false,
+    };
+    HopBounds::with(net, |bounds| {
+        let pass = Pass::new(net, &loop_cr, CYCLE_SETTLE_MAX, 0.0, true, false, true, &[], &[], bounds)
+            .expect("loop pass");
+        for served in 0..=pass.layers.len() {
+            let (run, stop, next, turn) = pass.last_stop(served);
+            assert_eq!(run, 0, "loop served={served}");
+            assert!(stop < loop_stops.len() && next < loop_stops.len(), "loop served={served}: ({run}, {stop}, {next}, {turn})");
+            assert!(!turn, "loop never sets turn (served={served})");
+        }
+        assert_eq!(pass.last_stop(pass.layers.len()), (0, 0, 1, false));
+    });
+
+    let open_r0 = [n[0], n[1], n[2]];
+    let open_r1 = [n[2], n[1], n[0]];
+    let open_cr = CycleRuns {
+        runs: [&open_r0, &open_r1],
+        vias: [&[], &[]],
+        one_way: false,
+        tram: false,
+        line: None,
+        turn_s,
+        exact: [&[], &[]],
+        lap: LapMode::Either,
+        no_partway: false,
+    };
+    HopBounds::with(net, |bounds| {
+        let pass = Pass::new(net, &open_cr, CYCLE_SETTLE_MAX, 0.0, true, false, false, &[], &[], bounds)
+            .expect("open pass");
+        for served in 0..=pass.layers.len() {
+            let (run, stop, next, turn) = pass.last_stop(served);
+            assert!(run < 2 && stop < open_cr.runs[run].len() && next < open_cr.runs[run].len(),
+                "open served={served}: ({run}, {stop}, {next}, {turn})");
+            if turn {
+                assert_eq!(next, stop, "open turn sets next == stop (served={served})");
+            }
+        }
+        assert_eq!(pass.last_stop(pass.k0 + 1), (1, 0, 0, true));
+        assert_eq!(pass.last_stop(pass.layers.len()), (1, open_r1.len() - 1, open_r1.len() - 1, true));
+    });
+}

@@ -1,5 +1,6 @@
-//! Where a line's route fails or turns aside (`route_faults`, T-6515, T-6517, T-6516):
-//! missing track (1), one-way track (2), can't turn back (3), or a gap bypassed by an automatic crossover (4) or reversal (5).
+//! Where a line's route fails or turns aside (`route_faults`, T-6515, T-6517, T-6516, T-7199):
+//! missing track (1), one-way track (2), can't turn back (3), a gap bypassed by an automatic crossover (4) or
+//! reversal (5), or no route (6).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::f64::consts::PI;
@@ -8,7 +9,7 @@ use super::lines::HopWay;
 use super::*;
 use crate::track::compile::TrackId;
 use crate::track::complexes::ComplexesOnce;
-use crate::track::net::path_dir;
+use crate::track::net::{path_dir, CycleInput, Reach};
 use crate::track::params::LEVEL_H;
 use crate::track::runs::{autofill_in, departing, exact_closed, Runs};
 
@@ -17,6 +18,7 @@ const REASON_ONE_WAY: f64 = 2.0;
 const REASON_NO_TURN: f64 = 3.0;
 const REASON_BY_CROSSOVER: f64 = 4.0;
 const REASON_BY_REVERSAL: f64 = 5.0;
+const REASON_NO_ROUTE: f64 = 6.0;
 const TIE_M: f64 = 1.0;
 /// Lateral margin (m) subtracted from a piece's centre-line distance floor so offset rails are never skipped.
 const LATERAL_PAD_M: f64 = 50.0;
@@ -855,15 +857,15 @@ fn at_platform(net: &Network, e: u32, w: usize) -> bool {
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// T-6515, T-6517, T-6516: where each queried line's route fails or turns aside, as flat rows of 9:
+    /// T-6515, T-6517, T-6516, T-7199: where each queried line's route fails or turns aside, as flat rows of 9:
     /// `[line, reason, from, to, metres, lon a, lat a, lon b, lat b]`.
     /// - `stations[k]` is the refused station node id for `lines[k]`, or `u32::MAX` for the line as it stands.
     /// - `reason`: `1` = missing track (gap), `2` = one-way track running the wrong way, `3` = can't turn back,
-    ///   `4` = gap bypassed by an automatic crossover, `5` = gap bypassed by a reversal.
+    ///   `4` = gap bypassed by an automatic crossover, `5` = gap bypassed by a reversal, `6` = no route.
     /// - `from`, `to`: station node ids (`RunStop::serves`) in travel order (swapped on the return run; equal for reason 3).
-    /// - `metres`: straight-line ground metres between point a and point b (`k_at` at the gap); `0` for reasons 2 and 3.
-    /// - `lon a, lat a` is on `from`'s side (or the loose end for reasons 4-5); `lon b, lat b` is on `to`'s side
-    ///   (or the point it lines up with; equal for reasons 2 and 3).
+    /// - `metres`: straight-line ground metres between point a and point b (`k_at` at the gap); `0` for reasons 2, 3 and 6.
+    /// - `lon a, lat a` is on `from`'s side (or the loose end for reasons 4-5, or `from` for reason 6);
+    ///   `lon b, lat b` is on `to`'s side (or the point it lines up with, or `to` for reason 6; equal for reasons 2 and 3).
     /// - At most one row per line; no row means no named fault was found, or `line` is a bus, ferry, or dead line.
     ///   Match rows by `line`, not by index in the input slice.
     pub fn route_faults(&self, lines: &[u32], stations: &[u32]) -> Vec<f64> {
@@ -874,25 +876,18 @@ impl TrackApi {
         let cx = ComplexesOnce::new();
         let f = net.frame();
         let mut out = vec![];
+        let mut push = |line: u32, reason: f64, from: u32, to: u32, metres: f64, pt_a: [f64; 2], pt_b: [f64; 2]| {
+            let (lon_a, lat_a) = f.to_lonlat(pt_a[0], pt_a[1]);
+            let (lon_b, lat_b) = f.to_lonlat(pt_b[0], pt_b[1]);
+            out.extend([line as f64, reason, from as f64, to as f64, metres, lon_a, lat_a, lon_b, lat_b]);
+        };
         for (&line, &station) in lines.iter().zip(stations) {
             let Some((runs, tram)) = self.line_runs_for(line, station, &cx) else {
                 continue;
             };
             if station == u32::MAX && !self.line_broken(line) {
                 if let Some((reason, from, to, metres, pt_a, pt_b)) = self.aside_place(line, &runs, tram, &mut joins) {
-                    let (lon_a, lat_a) = f.to_lonlat(pt_a[0], pt_a[1]);
-                    let (lon_b, lat_b) = f.to_lonlat(pt_b[0], pt_b[1]);
-                    out.extend([
-                        line as f64,
-                        reason,
-                        from as f64,
-                        to as f64,
-                        metres,
-                        lon_a,
-                        lat_a,
-                        lon_b,
-                        lat_b,
-                    ]);
+                    push(line, reason, from, to, metres, pt_a, pt_b);
                 }
                 continue;
             }
@@ -905,19 +900,7 @@ impl TrackApi {
                 for i in 0..runs[r].len().saturating_sub(1) {
                     match self.pair_gap(joins, rail_parts, tram_parts, &runs, r, i, tram) {
                         PairGap::Gap(metres, pt_a, pt_b) => {
-                            let (lon_a, lat_a) = f.to_lonlat(pt_a[0], pt_a[1]);
-                            let (lon_b, lat_b) = f.to_lonlat(pt_b[0], pt_b[1]);
-                            out.extend([
-                                line as f64,
-                                REASON_GAP,
-                                runs[r][i].serves as f64,
-                                runs[r][i + 1].serves as f64,
-                                metres,
-                                lon_a,
-                                lat_a,
-                                lon_b,
-                                lat_b,
-                            ]);
+                            push(line, REASON_GAP, runs[r][i].serves, runs[r][i + 1].serves, metres, pt_a, pt_b);
                             found = true;
                             break 'line;
                         }
@@ -926,18 +909,8 @@ impl TrackApi {
                             if let HopWay::Against(tk) = self.hop_way(runs[r][i].node, runs[r][i + 1].node, tram, end_xo) {
                                 let tr = net.track(tk);
                                 let pt = net.rail(tr.piece, tr.key).point(0.5 * net.edge_len[tr.piece as usize]);
-                                let (lon, lat) = f.to_lonlat(pt[0], pt[1]);
-                                out.extend([
-                                    line as f64,
-                                    REASON_ONE_WAY,
-                                    runs[r][i].serves as f64,
-                                    runs[r][i + 1].serves as f64,
-                                    0.0,
-                                    lon,
-                                    lat,
-                                    lon,
-                                    lat,
-                                ]);
+                                let pt = [pt[0], pt[1]];
+                                push(line, REASON_ONE_WAY, runs[r][i].serves, runs[r][i + 1].serves, 0.0, pt, pt);
                                 found = true;
                                 break 'line;
                             }
@@ -948,18 +921,16 @@ impl TrackApi {
             }
             if !found && station == u32::MAX {
                 if let Some((stop, pt)) = self.turn_place(line, &runs) {
-                    let (lon, lat) = f.to_lonlat(pt[0], pt[1]);
-                    out.extend([
-                        line as f64,
-                        REASON_NO_TURN,
-                        stop as f64,
-                        stop as f64,
-                        0.0,
-                        lon,
-                        lat,
-                        lon,
-                        lat,
-                    ]);
+                    push(line, REASON_NO_TURN, stop, stop, 0.0, pt, pt);
+                } else if let Some(Reach::Fails { run, stop, next, turn }) = CycleInput::reach(net, line) {
+                    let a = runs[run][stop];
+                    let b = runs[run][next];
+                    if net.node_ok(a.node) && net.node_ok(b.node) {
+                        let pt_a = [net.node_x[a.node as usize], net.node_y[a.node as usize]];
+                        let pt_b = [net.node_x[b.node as usize], net.node_y[b.node as usize]];
+                        let reason = if turn { REASON_NO_TURN } else { REASON_NO_ROUTE };
+                        push(line, reason, a.serves, b.serves, 0.0, pt_a, pt_b);
+                    }
                 }
             }
         }

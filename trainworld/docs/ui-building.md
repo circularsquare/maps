@@ -1362,7 +1362,10 @@ running line's trains stop at then wins over one they do; then the nearest.
   such track on the way with the fewest of them (hover: "One-way track runs the wrong way"), including
   on a refused stop click. When every pair reaches on a broken line with a stored path
   and `line_gap` finds a broken step (other than a loop's return lap, reason 3), one red ring sits at
-  that entry's end node (hover: "Trains can't turn back here").
+  that entry's end node (hover: "Trains can't turn back here"). Otherwise, when the line's cycle search
+  finishes under its cap without closing (T-7199, `CycleInput::reach`), the last stop it reaches gives
+  reason 3 at an open line's turn-back end, or reason 6 (two red rings on that stop and the next joined
+  by the dotted line; hover: "No route between these stops"); a capped search gives no mark.
 - **Bypassed gaps** (T-6516, `map/routeMarks.ts`, `TrackApi::route_faults`). A running rail or tram line
   selected or being edited walks straight on along joined non-crossover tracks (up to 2 km, stopping at
   its next/previous stop) from each automatic crossover it crosses (forward along the track it left,

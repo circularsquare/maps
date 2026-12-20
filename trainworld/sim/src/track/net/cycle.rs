@@ -156,6 +156,12 @@ impl CycleInput {
         Self::of(net, l, &net.line_data(l)?, true)
     }
 
+    /// Where live line `l`'s cycle search reaches on existing track.
+    pub fn reach(net: &Network, l: u32) -> Option<Reach> {
+        let inp = Self::line(net, l)?;
+        net.route_reach(&inp.runs())
+    }
+
     pub fn runs(&self) -> CycleRuns<'_> {
         CycleRuns {
             runs: [&self.runs[0], &self.runs[1]],
@@ -381,6 +387,20 @@ pub enum LapMode {
     /// Of a circle lap and a balloon lap, the cheaper in real seconds: circle `cost_s + dwell_s` (it stands its dwell
     /// at stop 0) against balloon `cost_s` (its turnaround included), tie to the circle (T-6026).
     Either,
+}
+
+/// Outcome of probing how far a line's cycle search reaches on existing track.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    Closes,
+    Capped,
+    /// `stop` and `next` both index into `CycleRuns::runs[run]`; `next == stop` when `turn`.
+    Fails {
+        run: usize,
+        stop: usize,
+        next: usize,
+        turn: bool,
+    },
 }
 
 /// The cheapest cycle on existing track: each run's path, its true cost, and whether the settle cap cut the search short.
@@ -691,6 +711,8 @@ struct Pass<'a> {
     /// Each pass gets the full budget. A capped pass marks the whole search.
     cap: usize,
     settled: usize,
+    /// Most layers served by any settled state in the last `search`.
+    reached: usize,
     capped: bool,
     cut: bool,
     /// Mirrors `Candidates::any_room` so `cands` caching (`build_cands` with defaults) sees it.
@@ -759,6 +781,7 @@ impl<'a> Pass<'a> {
             successors: RefCell::default(),
             cap,
             settled: 0,
+            reached: 0,
             cut: false,
             capped: false,
             any_room,
@@ -864,10 +887,37 @@ impl<'a> Pass<'a> {
         }
     }
 
+    /// Maps a served-layer count (`0..=layers.len()`) to `(run, stop, next, turn)` in `c.runs`.
+    /// Every returned index lies inside `c.runs[run]`.
+    fn last_stop(&self, served: usize) -> (usize, usize, usize, bool) {
+        let mut run = 0;
+        let mut stop = 0;
+        for (k, layer) in self.layers[..served.min(self.layers.len())].iter().enumerate() {
+            if matches!(layer, Layer::Stop { .. }) {
+                let r = self.run(k);
+                if r != run {
+                    run = r;
+                    stop = 0;
+                }
+                stop += 1;
+            }
+        }
+        if run == 0 && stop + 1 == self.c.runs[0].len() {
+            if self.c.one_way {
+                return (0, 0, 1, false);
+            }
+            return (1, 0, 0, true);
+        }
+        let turn = !self.c.one_way && run == 1 && stop + 1 == self.c.runs[1].len();
+        let next = if turn { stop } else { stop + 1 };
+        (run, stop, next, turn)
+    }
+
     /// The cheapest cycle under `ub` s closing onto its own start, with the candidates of `with`, those
     /// `prepaid` free to cross.
     fn search(&mut self, starts: &[PathEntry], with: Option<&Candidates>, prepaid: &[Candidate], ub: f64) -> Option<Found> {
         self.settled = 0;
+        self.reached = 0;
         let net = self.net;
         let mut labels: Vec<Label> = vec![];
         let mut best_at: HashMap<State, usize> = HashMap::new();
@@ -908,6 +958,7 @@ impl<'a> Pass<'a> {
             let ku = st.k as usize;
             let stop_tie = self.stops(st.p, self.layers[ku]);
             let at_stop = stop_tie.is_some();
+            self.reached = self.reached.max(ku + usize::from(at_stop));
             // (a run's end: the train stands its turnaround there whether it reverses there or further on)
             let end = at_stop && !self.circle && (ku == self.k0 || ku == self.layers.len() - 1);
             let stand = stop_tie.unwrap_or(0.0) + if end { self.c.turn_s.terminus_s } else { 0.0 };
@@ -1109,6 +1160,46 @@ impl Network {
     /// 0.05 s (`AUTO_MOVE_TIE_S`) to the platform it has.
     pub fn route_cycle(&self, c: &CycleRuns) -> Option<Cycle> {
         self.route_cycle_in(c, None, CYCLE_SETTLE_MAX, f64::INFINITY).map(|p| p.cycle)
+    }
+
+    /// How far `c`'s unbounded cycle search reaches on existing track (T-7199). Loops search lap 0 only in each mode
+    /// `c.lap` allows, keeping the deeper failure; either closing gives `Reach::Closes`.
+    pub fn route_reach(&self, c: &CycleRuns) -> Option<Reach> {
+        let e = self.shunt_m(c.runs[0]);
+        let starts = self.cycle_starts(*c.runs[0].first()?);
+        HopBounds::with(self, |bounds| {
+            let mut probe = |cr: &CycleRuns, circle: bool| -> Option<(usize, Reach)> {
+                let mut pass = Pass::new(self, cr, CYCLE_SETTLE_MAX, e, true, false, circle, &[], &[], bounds)?;
+                if pass.search(&starts, None, &[], f64::INFINITY).is_some() {
+                    return Some((0, Reach::Closes));
+                }
+                if pass.capped {
+                    return Some((0, Reach::Capped));
+                }
+                let (run, stop, next, turn) = pass.last_stop(pass.reached);
+                Some((pass.reached, Reach::Fails { run, stop, next, turn }))
+            };
+            if !(c.one_way || stops_closed(c.runs[0])) {
+                return probe(c, false).map(|(_, r)| r);
+            }
+            let lap0 = CycleRuns { runs: [c.runs[0], &[]], vias: [c.vias[0], &[]], exact: [c.exact[0], &[]], one_way: true, ..*c };
+            let modes: &[bool] = match c.lap {
+                LapMode::Circle => &[true],
+                LapMode::Balloon => &[false],
+                LapMode::Either => &[true, false],
+            };
+            let mut capped = false;
+            let mut deepest: Option<(usize, Reach)> = None;
+            for &circle in modes {
+                match probe(&lap0, circle)? {
+                    (_, Reach::Closes) => return Some(Reach::Closes),
+                    (_, Reach::Capped) => capped = true,
+                    (reached, fail) if deepest.is_none_or(|(r, _)| reached > r) => deepest = Some((reached, fail)),
+                    _ => {}
+                }
+            }
+            if capped { Some(Reach::Capped) } else { deepest.map(|(_, f)| f) }
+        })
     }
 
     /// `route_cycle` bounded to cycles with `cost_s < ub` (router seconds, tie-breaks included): returns the same cycle

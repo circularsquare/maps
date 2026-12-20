@@ -437,3 +437,60 @@ fn reversal_past_branch_marks_ahead_gap_only() {
     assert!(near(fs[0].a, [2600.0, 0.0], 2.0) && near(fs[0].b, [2630.0, 0.0], 2.0), "{:?}", fs[0]);
     assert!((fs[0].metres - 30.0 / a.w.net.k_at(0.0)).abs() < 3.0, "{:?}", fs[0]);
 }
+
+#[test]
+fn t7199_deleted_end_crossover_names_turn_back() {
+    use crate::track::wasm::test_util::{draw_xo, scenes};
+
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (2000.0, "M"), (3200.0, "E")]);
+    a.set_auto_crossovers(false);
+    draw_xo(&mut a, 1080.0, 2.0, 1200.0, -2.0);
+    draw_xo(&mut a, 2800.0, 2.0, 2920.0, -2.0);
+    let [sw, sm, se] = [stations[0], stations[1], stations[2]];
+    let id = line(&mut a, &[sw, sm, se]);
+    assert!(!a.line_broken(id));
+
+    let xo_e = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1 && a.w.net.project(e, 2860.0, 0.0).1 < 10.0)
+        .expect("E's crossover");
+    assert_eq!(a.delete_edge(xo_e), 0, "{}", a.issues());
+    assert!(a.line_broken(id), "deleting E's crossover must break the line");
+    assert!(a.w.net.line_path(id).is_empty(), "broken line stores no path");
+
+    let fs = faults(&a, &[id], &[u32::MAX]);
+    assert_eq!(fs.len(), 1, "{fs:?}");
+    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 3, se, se));
+    assert_eq!(fs[0].metres, 0.0);
+    assert!(near(fs[0].a, [3200.0, 0.0], 10.0) && near(fs[0].b, [3200.0, 0.0], 10.0), "{:?}", fs[0]);
+}
+
+#[test]
+fn t7199_other_track_of_a_double_names_the_hop() {
+    use crate::track::wasm::test_util::scenes;
+
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    a.set_auto_crossovers(false);
+    let [sw, se] = [stations[0], stations[1]];
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
+
+    let plats = |a: &TrackApi, st: u32| -> Vec<(u32, u32)> {
+        a.line_platforms(id)
+            .chunks_exact(7)
+            .filter(|r| r[0] as u32 == st)
+            .map(|r| (r[1] as u32, r[4] as u32))
+            .collect()
+    };
+    let (w_side, w_place) = plats(&a, sw)[0];
+    let (e_side, e_place) = plats(&a, se).into_iter().find(|&(s, p)| (s, p) != (w_side, w_place)).expect("other track platform at E");
+    assert_eq!(a.platform_stop(id, sw, w_side, w_place), 0, "{}", a.issues());
+    assert_eq!(a.add_exact_stop_after(id, 0, 0, se, e_side, e_place, None), 0, "{}", a.issues());
+    assert!(a.line_broken(id), "stops on opposite tracks with no crossover must break the line");
+
+    let fs = faults(&a, &[id], &[u32::MAX]);
+    assert_eq!(fs.len(), 1, "{fs:?}");
+    assert_eq!((fs[0].line, fs[0].reason, fs[0].from, fs[0].to), (id, 6, sw, se));
+    assert_eq!(fs[0].metres, 0.0);
+    assert!(near(fs[0].a, [800.0, 0.0], 10.0) && near(fs[0].b, [3200.0, 0.0], 10.0), "{:?}", fs[0]);
+}

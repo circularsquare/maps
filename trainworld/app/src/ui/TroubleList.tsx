@@ -75,7 +75,7 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null
     if (st.status === "broken") {
       const fault = faults?.get(l.num);
       const text = fault ? faultText(w, fault) : brokenIssueText(st.issue, st.tram);
-      const showTry = fault ? fault.reason === REASON.gap : st.issue !== "NoWayBack" && st.issue !== "NoLapBack";
+      const showTry = fault ? fault.reason === REASON.gap || fault.reason === REASON.noRoute : st.issue !== "NoWayBack" && st.issue !== "NoLapBack";
       const tip = showTry ? text + "\n" + t("troubleList.fixBroken") : text;
       const go = fault ? () => {
         if (!selecting()) pickTool("select");

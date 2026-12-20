@@ -40,7 +40,7 @@ export function showFault(f: RouteFault) {
   locatePoints(f.ends, 15, STATIONS_ZOOM);
 }
 
-export const REASON = { gap: 1, oneWay: 2, noTurn: 3, byCrossover: 4, byReversal: 5 } as const;
+export const REASON = { gap: 1, oneWay: 2, noTurn: 3, byCrossover: 4, byReversal: 5, noRoute: 6 } as const;
 
 export function brokenIssueText(issue: string | undefined, tram?: boolean) {
   if (issue === "NoLapBack") return t("lineInspector.brokenNoLap");

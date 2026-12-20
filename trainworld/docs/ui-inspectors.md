@@ -445,7 +445,7 @@ shows an earlier edit's figures [T-1276]; each button's hover names the train
   line's alert is one too (non-broken lines with fewer than two stops, not yet constructed, or with
   no trains set show no alert row, only their faded bullet [T-7159]). With a marked fault
   (`route_faults`, T-6515, T-6517, ui-building.md, Stops),
-  the alert reads "No route near {station}" (gap), "One-way track runs the wrong way near {station}"
+  the alert reads "No route near {station}" (gap or no route), "One-way track runs the wrong way near {station}"
   (one-way), or "Trains can't turn back near {station}" (can't turn back), with the target icon
   ("Show on the map") to frame the place and restore a dismissed mark when Track issues is on; with no
   row it reads the line's issue (`NoLapBack` with the `LoopDirection` row, `NoWayBack` as "Trains can't
