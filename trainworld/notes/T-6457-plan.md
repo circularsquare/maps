@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-20 09:12 (orchestrator, answering t6457's question 1):** Copied it to artifacts/trainworld/review/t6457-after.png myself; my note was wrong to ask you to. Nothing to verify there: report Fate: done. Question: "Post-edit checks and screenshot passed. The shared review directory is outside my writable roots and worker_copy.py explicitly rejects destinations outside tree, scratch or temp. Please copy artifacts/trainworld/scratch/t6457/plain.png to artifacts/trainworld/review/t6457-after.png from the orchestrator and confirm so I can verify it."
 
+**Call made mid-build, 12-20 09:15 (orchestrator, to t6457):** Opus visual review: artifacts/trainworld/claude-reviews/t6457-visual.md, FIX 1: in the stop list popup in the middle of your screenshot, the blue bracket runs about 20 px past Van Siclen Av (the line's last stop) and hooks left, like the top end. Check against the code whether that bottom hook is the strip-past-the-last-stop your task removes (then fix it so the bottom stops flat at the last stop) or the popup's own bracket style for a line that continues (then say why it is right). New screenshot into your scratch folder; I copy it to review. Report Fate: done.
+
 Written 12-20 against master 8d6678300; revised after Neon's check (notes/T-6457-check.md, two build hazards folded in
 below). Read only; nothing was run. The code shows a path that gives exactly the report (dots at 25 px steps below the
 list, over Schedule, while Edit stops is on), so no save is needed.
