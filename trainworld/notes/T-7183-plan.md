@@ -1,5 +1,7 @@
 # T-7183 plan: drawn-gap banners on five held saves (and T-7156's Tashkent rest)
 
+**Call made mid-build, 12-19 19:43 (orchestrator, to t7183):** Your build failed its Opus review (artifacts/trainworld/claude-reviews/t7183-review.md): the plan's L1 was redone as a design round and checked (trainworld/notes/T-7183-plan.md L1 section on master, notes/T-7183-check2.md). Rebuild L1 to it: every row end is anchored at the row's own end and fades over min(30 m, row length); the end's delta is the pair's middle when it meets its line's pair, else has_end_fade's value only when that row end is the piece end, else 0; delete other_w and the piece-end anchors; one #[test] per new case plus the stop-near-a-joint test. Stop rule: no worse than your build's 134 -> 22 on the held saves, nothing new against master (rerun your probe). Then agent_cargo.py test --full, the gates, and report. Class B (T-7188) and class C (T-7189) places are other tasks: report Fate: done when L1 is complete.
+
 Planner p7183, 12-19, against master 743e10aed (no map, worker or sim drawing change since 39abcc373, where the probe ran).
 Paths under `trainworld/` unless they say otherwise. Probe: `artifacts/trainworld/scratch/plan-T-7183/parts-probe.mjs`
 (copied from plan-T-7149's; prints both stroke ends' parts at the worst view, `--pack` opens saves the way 8800 does,
