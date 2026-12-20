@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 02:24 (orchestrator, to t7194):** Orchestrator: t7128 (T-7128) also edits sim/src/track/save.rs (its BODY_LEVEL and maybe a save-levels file). t7128 keeps it and lands first; you land second. Carry on as planned. Before you report, if t7128 has landed, rebase (node trainworld/checks/agent-tree.mjs rebase t7194; resolved conflicts with agent-tree.mjs continue t7194), keep both changes, and take your save level as the next free one after master's at that point rather than a fixed 104.
 
+**Call made mid-build, 12-20 02:43 (orchestrator, to t7194):** Review findings: C:/Users/anita/projects/maps/trainworld/notes/T-7194-review.md (Opus, PASS with one should-fix). Fix the should-fix (saves.rs, the settle after your picker: check the guard again after settle_net, or derive instead of settling, so no line changes outside the guard), and any other findings it lists that you agree with after checking the code. Then: if t7128 has landed on master, rebase (node trainworld/checks/agent-tree.mjs rebase t7194) and take the next free save level; if not, stay at 104 and say so. Run your full tests (agent_cargo.py test), node trainworld/checks/held-saves.mjs per your plan, gates.mjs --change fix, and report. As always: ask before changing any test's expected result, loosening a check or changing a rule; fix everything else and carry on.
+
 Written 12-20 against master 2f45ab049, read-only. Paths are under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Nothing was run.
 
