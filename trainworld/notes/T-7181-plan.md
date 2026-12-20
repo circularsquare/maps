@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 09:52 (orchestrator, to t7181):** You've run agent_cargo.py test t7181 3 times without a pass. Don't run it again yet. Write 3-5 lines in notes/T-7181.md: which of the plan's outcomes (A-D) the reproduction showed, what the test expects and gets, and the premise your next change tests. If the reproduction matched none of A-D, that's the plan's stop: report Fate: left with the failure output and your read.
 
+**Call made mid-build, 12-20 11:13 (orchestrator, to t7181):** Opus review: artifacts/trainworld/claude-reviews/t7181-review.md. FIX 1 is a comment: fix it. Your tree predates T-5802 and T-6567 (Rust tests moved out of sim/src/bin; T-6567 touched wasm/lines.rs): first node trainworld/checks/agent-tree.mjs rebase t7181 (conflicts: resolve, then agent-tree.mjs continue t7181). Then agent_cargo.py test --full, node trainworld/checks/held-saves.mjs, a changelog item if a player would notice (tools/changelog.py add), gates.mjs, and report Fate: done. A failing test: fix your own code; ask (question.py) before changing an expected result, loosening a check or changing a rule.
+
 Written 12-20 against master 3e01d776d, read only (no cargo, no game run). Paths under `trainworld/sim/src/track/` unless
 they start otherwise. The save reads are two scripts in `artifacts/trainworld/scratch/p7181/` (`peek.py`, `lines.py`).
 
