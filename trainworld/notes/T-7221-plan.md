@@ -1,5 +1,7 @@
 # T-7221 plan: Brazil's jobs counted once per municipio
 
+**Call made mid-build, 12-20 06:14 (orchestrator, to t7221):** The one error is in your own new fixture (h3=None), so fix it yourself and carry on: give it a three-element h3 array, then rerun the named suite until it's green and report again. Asking first applies only before changing an existing test's expected result, loosening a check or changing a rule; your own new fixture isn't any of those. Leave the production rebuild, gate and solve to the orchestrator.
+
 Written 12-20 against master 02184f592, from the rod diagnosis (scratch: `rod-diag/`). Paths are under `trainworld/`.
 Nothing here was run except the read-only diagnosis. One landing, two parts. Part B could be its own task, but the
 orchestrator steps below need it, because without it no Brazilian row can be rebuilt (see "Open question, answered").
