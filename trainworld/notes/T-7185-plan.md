@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-19 20:43 (orchestrator, to t7185):** review findings: artifacts/trainworld/review/t7185-review.md. Settled as a mid-build call at the top of notes/T-7185-plan.md on master: in t7185_no_overtake_on_one_track the local's stop hold at C equals the shared platform's queue delay (cap.delay[local_plat][lev] on worked levels), not 0.0. Make that change and fix any other findings, then run your full tests (agent_cargo.py test --full) and report. A failing test: fix your own code and keep going; ask (question.py) only before changing any other expected result, loosening or skipping a check, or changing a rule.
 
+**Call made mid-build, 12-19 22:11 (orchestrator, to t7185):** Your tree is mid-rebase onto master (the landing stopped): a conflict in trainworld/wiki/station-upgrades.md, because t7186 (passing tracks at one-way single-track stations) just landed changes to the same page. Keep both changes' text (one-way single stations can take passing tracks, and overtakes read the trains' own tracks), run node trainworld/checks/agent-tree.mjs continue t7185, rebuild the wiki copy if the page has one, rerun agent_cargo.py check, and report Fate: done.
+
 **Mid-build call (orch 20, 12-19 21:25, from the Opus code-written review artifacts/trainworld/review/t7185-review.md):**
 in `t7185_no_overtake_on_one_track`, the local's stop hold at C is expected to equal the shared platform's queue delay
 (`cap.delay[local_plat][lev]` on worked levels), not 0.0: the plan's expectation was wrong, no rule changes. Then rerun
