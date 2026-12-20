@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-20 06:40 (orchestrator, answering t6806's question 3):** Keep waiting on the hold: it queues until 4 cores are free, and two Rust builds holding 6 cores (my landing's and t7106's) end within minutes. No fallback; the dev run stays yours. Wait with wait.mjs on its log if it helps, no sleep loops. Question: "The exact bench_hold.ps1 -Cores 4 invocation for node trainworld/tools/edit_bench.mjs --save nyc --runs 3 --only station --steps printed hold: -1 physical cores = logical (mask 0x0) and is waiting on another hold. If it cannot claim any cores I recommend handing the dev run to your builder too, with 2b pending. Is that the preferred fallback?"
 
+**Call made mid-build, 12-20 07:05 (orchestrator, answering t6806's question 4):** The hold lock is free now (I just opened it; pid 24292 is gone and the name in the file was stale text from an old hold). Retry the identical bench_hold command once. If it again waits 30 minutes or the mask is 0x0 with no cores given, stop and report the hold's full output. Question: "The 30-minute hold wait expired with another bench hold is running pid 24292 since 19:27:39 b7187. No game or measurement started. Can you verify the holder is live and the zero mask issue and advise whether to retry the identical hold or hand off? I recommend retrying only once the lock is available."
+
 Rewritten 12-20 against master 6526d3297 and live 0.4.7.4 (tag v0.4.7.4, a hotfix branch off 0.4.7.1 of 11-26; bench
 build bench/v0.4.7.4, 882d5358c). Read only: code, git, the edit ledger and the 12-17 split. Nothing was built or run.
 Paths are under `trainworld/` unless they start with `app/` (= `trainworld/app/`).
