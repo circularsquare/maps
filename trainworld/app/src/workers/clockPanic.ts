@@ -94,11 +94,14 @@ export function noteUnjournalled() { unjournalled = true; }
 export const panicState = {
   replayEdit: null as ((op: EditOp, at: number) => Promise<boolean>) | null,
   modelDown: false,
+  /** A preview can trigger only one repair per track version, outside both panic limits. */
+  previewsOffAt: -1,
   lastEdit: "",
   /** the page has been sent the stopped notice, so an edit after it is refused with nothing more said (T-4109) */
   downTold: false,
   /** `?debug=1` probes (dev server only): the next edit panics after it is applied */
   panicAfterEdit: false,
+  panicOnPreview: false,
   /** T-3773 probes (dev server only): the next game opened panics after its decode (`?debug=1&loadPanic=1`) */
   panicOnLoad: false,
 };
@@ -172,9 +175,8 @@ export function panicWhy(err: unknown): string {
   return (rust || (err instanceof Error ? err.message : String(err))).replace(/\s+/g, " ").trim();
 }
 
-/** Panic from a call that panics: an id no model has (a `&mut self` call, so the borrow stays held). */
 export function panicNow() {
-  cs.api!.set_node(0xffffffff, 0, 0, 0, false);
+  cs.api!.debug_panic();
 }
 
 /** A new track model over the same WASM instance, set up as the first one is (a panic leaves the
@@ -304,19 +306,22 @@ function takePanic(err: unknown, what: string) {
   return { old, detail };
 }
 
-export async function recover(err: unknown, what: string, notice: string, fromKept = false) {
+export async function recover(err: unknown, what: string, notice: string, fromKept = false, preview = false) {
   const panic = takePanic(err, what);
-  if (panic) await repair(panic, notice, fromKept);
+  if (panic) await repair(panic, notice, fromKept, preview);
 }
 
-async function repair({ old, detail }: { old: TrackApi; detail: string }, notice: string, fromKept = false) {
+async function repair({ old, detail }: { old: TrackApi; detail: string }, notice: string, fromKept = false, preview = false) {
   if (panicState.modelDown) return;
-  const now = Date.now();
-  panicTimes.push(now);
-  while (panicTimes[0] < now - 60_000) panicTimes.shift();
   try {
-    if (panicTimes.length > MAX_PANICS_PER_MINUTE || repairs >= MAX_PANICS) throw new Error("too many panics");
-    repairs++;
+    if (preview) panicState.previewsOffAt = cs.trackVersion;
+    else {
+      const now = Date.now();
+      panicTimes.push(now);
+      while (panicTimes[0] < now - 60_000) panicTimes.shift();
+      if (panicTimes.length > MAX_PANICS_PER_MINUTE || repairs >= MAX_PANICS) throw new Error("too many panics");
+      repairs++;
+    }
     const lost = await rebuildModel(old, fromKept);
     saves.dirty = !lost;
     send({ kind: "recovered", detail: lost ? `${detail}\n${lost} journalled edits not made again` : detail, notice: lost ? MODEL_RESTORED_LOST : notice }); // i18n-ignore

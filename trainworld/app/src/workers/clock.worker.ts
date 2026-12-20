@@ -242,8 +242,11 @@ function applyWorkerOutlines(p: Parameters<typeof readOutlinesForPlaces>[0] | nu
 }
 async function processMessage(msg: ToClock) {
   try { await dispatch(msg); } catch (err) {
-    if (isPanic(err)) await recover(err, msgLap(msg), msg.kind === "edit" ? EDIT_UNDONE : MODEL_RESTORED, msg.kind === "edit");
-    else send({ kind: "error", message: String(err) });
+    if (isPanic(err)) {
+      const edit = msg.kind === "edit", preview = jumpsAhead(msg);
+      await recover(err, msgLap(msg), edit ? EDIT_UNDONE : MODEL_RESTORED, edit, preview);
+      if (preview) return failAnswer(msg, []);
+    } else send({ kind: "error", message: String(err) });
     failAnswer(msg);
   }
 }
@@ -465,6 +468,7 @@ async function dispatch(msg: ToClock) {
     return;
   }
   if (isPreview(msg) && stale(msg.seq)) return sendStale(msg.seq);
+  if (panicState.previewsOffAt === cs.trackVersion && jumpsAhead(msg)) return failAnswer(msg, []);
   const changes = !isPreview(msg) && msg.kind !== "query";
   if (changes) todayState.todayGen++;
   try {
@@ -845,6 +849,7 @@ async function handlePreviewMove(msg: Extract<ToClock, { kind: "previewNode" | "
 }
 
 async function handlePreviewTrack(msg: Extract<ToClock, { kind: "preview" | "previewEdge" }>) {
+  if (import.meta.env.DEV && panicState.panicOnPreview) { panicState.panicOnPreview = false; panicNow(); }
   const a = cs.api!;
   // T-4214 stage D: a ghost from a run's end still to be answered, read as that end's node (none from a refused one)
   const m = msg.kind === "preview" ? runEnds(msg) : msg;
@@ -1071,6 +1076,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   debugPanic: (msg) => {
     if (!import.meta.env.DEV) return;
     if (msg.when === "afterEdit") panicState.panicAfterEdit = true;
+    else if (msg.when === "preview") panicState.panicOnPreview = true;
     else if (msg.when === "read") cs.api!.edge_polyline(0xffffffff, 0);
     else panicNow();
   },

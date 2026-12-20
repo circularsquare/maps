@@ -674,9 +674,9 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   handed out lowest first); otherwise, and for any other or paid edit, the edit takes a whole copy as it ends. An edit
   made again that is refused, waits over 20 s for a mask, or panics (the copy is then opened again alone) loses it and
   the ones after it: the notice says so and the slot is not written until the next edit. Then the main thread logs the panic and says so in the notice area. Undo
-  history and the draft in hand are gone, as after a load. A fourth panic in a minute, or a ninth in all, leaves it down
-  with a notice to reload (the autosave holds the game). `?debug=1` on the dev server has
-  `tw.client.debugPanic("now" | "read" | "afterEdit")`. The first panic's own message comes from
+  history and the draft are lost. Four panics in a minute or nine overall stop the model and prompt a reload from autosave.
+  A preview panic counts toward neither limit and disables previews until the next edit. On the dev server, `?debug=1` has
+  `tw.client.debugPanic("now" | "read" | "afterEdit" | "preview")`. The first panic's own message comes from
   `last_panic()` (T-2820), since "recursive use of an object" is only the next call on the stopped model. A panic while
   a game opens replaces the model before anything else runs: the player gets `clockWorker.savePanic` with
   that message, and the game they had, or a new one, goes on.

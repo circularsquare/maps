@@ -1639,7 +1639,7 @@ export class ClockClient {
   }
 
   /** T-1007, dev server only (`?debug=1`, `tw.client.debugPanic`): make the track model panic. */
-  debugPanic(when: "now" | "read" | "afterEdit") {
+  debugPanic(when: Extract<ToClock, { kind: "debugPanic" }>["when"]) {
     if (import.meta.env.DEV) this.post({ kind: "debugPanic", when });
   }
 

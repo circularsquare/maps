@@ -1,5 +1,5 @@
 // T-1007: forced panics in the clock worker (dev server only), recovery and state: a panicking edit
-// is undone, an idle or read panic keeps the state, the fourth in a minute leaves the model down.
+// is undone, an idle or read panic keeps the state, the fourth non-preview panic in a minute leaves the model down.
 //   BASE=http://localhost:6132/ node trainworld/checks/t1007-panic.mjs   (about 2 minutes)
 import { readFile } from 'node:fs/promises';
 import { GAME_NAVIGATION, launchChrome, importSave, demandFinal, REAL_SAVE } from './lib.mjs';
@@ -45,10 +45,11 @@ try {
   check('A3 track placed after the panic', a3.ok, JSON.stringify(a3.issues));
   const f3 = await fp();
   check('A3 changed the state', f3 !== f1);
-  const pv = await page.evaluate(() => new Promise((res) => {
+  const preview = () => page.evaluate(() => new Promise((res) => {
     const p = window.tw.lngLatToPack(-74.40, 40.60), q = window.tw.lngLatToPack(-74.35, 40.60);
     window.tw.client.preview({ from: { kind: 'free', x: p.x, y: p.y, level: 0 }, to: { kind: 'free', x: q.x, y: q.y, level: 0 }, pis: [], tracks: 2 }, (a) => res({ ok: a.ok, pts: a.pts.length, issues: a.issues }));
   }));
+  const pv = await preview();
   check('A4 ghost preview works', pv.ok && pv.pts > 0, JSON.stringify(pv));
   // a panic with nothing in flight (the model's borrow held): the state stays
   await page.evaluate(() => window.tw.client.debugPanic('now'));
@@ -62,7 +63,24 @@ try {
   // a query still answers
   const q = await page.evaluate(() => window.tw.client.query({ what: 'lineMarks', line: 0 }).then((d) => d.length >= 0));
   check('A7 queries answer', q === true);
-  // ---- the fourth panic in a minute leaves the model down, with a reload notice
+  // A2, A5 and A6 have already used all three counted repairs.
+  const panics = () => consoleErrors.filter(t => t.includes('Rust panic in')).length;
+  const start = Date.now();
+  for (let i = 0; i < 4; i++) {
+    const before = panics();
+    await page.evaluate(() => window.tw.client.debugPanic('preview'));
+    const failed = await preview();
+    check('D1 preview panic recovered', !failed.ok && panics() === before + 1, JSON.stringify(failed));
+    const refused = await preview();
+    check('D2 same network refuses another preview without a panic', !refused.ok && !refused.issues.length && panics() === before + 1, JSON.stringify(refused));
+    const lat = 40.66 + i * 0.01;
+    const placed = await route(-74.30, lat, -74.24, lat);
+    check('D1 track placed without a stopped banner', placed.ok && await page.locator('.demand-stopped-note').count() === 0, JSON.stringify(placed.issues));
+    const resumed = await preview();
+    check('D3 edit restores previews', resumed.ok && resumed.pts > 0, JSON.stringify(resumed));
+  }
+  check('D1 four preview panics within a minute', Date.now() - start < 60_000);
+  // ---- the fourth counted panic in a minute leaves the model down, with a reload notice
   await page.evaluate(() => window.tw.client.debugPanic('read'));
   await settle();
   // T-4109: the stopped notice is a banner with Reload, not a toast, and an edit after it adds no toast
@@ -91,25 +109,43 @@ try {
   await importSave(page, bytes);
   await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 0, undefined, { timeout: 120000 });
   await settle(3000);
+  // An edit sent before the rebuilt game's stamp arrives is dropped as belonging to the old game.
+  const forcePanic = (when) => page.evaluate(async when => {
+    if (!window.__t1007Stamp) {
+      const { gameStamp } = await import('/src/workers/clockClient.ts');
+      window.__t1007Stamp = () => gameStamp.peek();
+    }
+    const before = window.__t1007Stamp();
+    window.tw.client.debugPanic(when);
+    return before;
+  }, when);
+  const waitForRebuild = before => page.waitForFunction(stamp =>
+    window.__t1007Stamp() > stamp, before, { timeout: 120000 });
   const c0 = await fp();
-  await page.evaluate(() => window.tw.client.debugPanic('now'));
-  await settle(4000);
+  await waitForRebuild(await forcePanic('now'));
   const c1 = await fp();
   check('C1 real save: state after an idle panic equals before', c1 === c0, c0 === c1 ? '' : c0 + '\n' + c1);
-  const pick = await page.evaluate(() => {
-    const tw = window.tw, w = tw.world.value, net = tw.renderer.net;
-    const e = w.edges.find((e) => e.lines.length === 1 && e.lengthM > 800 && net.edgePts.get(e.id)?.length >= 6);
-    const p = net.edgePts.get(e.id), n = p.length / 3;
-    const [lng, lat] = tw.toLngLat((p[0] + p[(n - 1) * 3]) / 2, (p[1] + p[(n - 1) * 3 + 1]) / 2, net.anchor ?? tw.anchor());
-    return { edge: e.id, lng, lat };
-  });
-  const st = await page.evaluate(async (p) => { const q = window.tw.lngLatToPack(p.lng, p.lat); const a = await window.tw.client.edit({ op: 'addStation', at: { kind: 'edge', edge: p.edge, x: q.x, y: q.y }, platform: 320, name: '' }); return a; }, pick);
+  const platform = 320;
+  const at = await page.evaluate(async platform => {
+    const tw = window.tw, net = tw.renderer.net;
+    for (const e of tw.world.value.edges) {
+      if (e.lines.length !== 1 || e.lengthM <= 800) continue;
+      const pts = net.edgePts.get(e.id);
+      if (!pts || pts.length < 6) continue;
+      const [lng, lat] = tw.toLngLat(...tw.pointAlong(pts, 0.5), net.anchor ?? tw.anchor());
+      const { x, y } = tw.lngLatToPack(lng, lat);
+      const at = { kind: 'edge', edge: e.id, x, y };
+      if (await new Promise(resolve => tw.client.checkStation(at, platform, resolve))) return at;
+    }
+    throw new Error(`No single-line edge midpoint fits a ${platform} m station`);
+  }, platform);
+  const st = await edit({ op: 'addStation', at, platform, name: '' });
   check('C2 station added on the real save', st.ok, JSON.stringify(st.issues));
   const c2 = await fp();
-  await page.evaluate(() => window.tw.client.debugPanic('afterEdit'));
-  const st2 = await page.evaluate(async (p) => { const q = window.tw.lngLatToPack(p.lng, p.lat); return window.tw.client.edit({ op: 'constructAll' }); }, pick);
+  const beforeEdit = await forcePanic('afterEdit');
+  const st2 = await edit({ op: 'constructAll' });
   check('C3 panicking constructAll answers not ok', !st2.ok);
-  await settle(4000);
+  await waitForRebuild(beforeEdit);
   check('C3 real save: state equals the one before the panicking edit', (await fp()) === c2);
   const st3 = await page.evaluate(() => window.tw.client.edit({ op: 'constructAll' }));
   check('C4 constructAll works after the panic', st3.ok, JSON.stringify(st3.issues));

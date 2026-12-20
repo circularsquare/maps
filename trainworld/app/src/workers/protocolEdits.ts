@@ -509,8 +509,8 @@ export type ToClock =
    * worker to settle every slot again (after the sign-in question's Add) */
   | { kind: "account"; ctx: CloudContext | null; settle?: boolean }
   /** T-1007, dev server only: make the track model panic, now (`now` holds its borrow, `read`
-   * does not) or on the next edit once it is applied */
-  | { kind: "debugPanic"; when: "now" | "read" | "afterEdit" }
+   * does not), on the next track preview or on the next edit once it is applied */
+  | { kind: "debugPanic"; when: "now" | "read" | "afterEdit" | "preview" }
   /** T-2766, dev server only: set the cash, US$M, and with `fleet` own only the cars in use (a check's
    * refusal for want of money) */
   | { kind: "debugCash"; cash: number; fleet?: boolean }

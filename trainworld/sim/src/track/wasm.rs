@@ -370,6 +370,11 @@ struct Reshape {
 
 #[wasm_bindgen]
 impl TrackApi {
+    /// The dev probe needs a panic that leaves the mutable borrow held without exhausting WASM memory.
+    pub fn debug_panic(&mut self) {
+        panic!("a test panic (T-1007)");
+    }
+
     /// An empty network for a city: its origin and running side (right in the US).
     #[wasm_bindgen(constructor)]
     pub fn new(origin_lon: f64, origin_lat: f64, right_hand: bool) -> TrackApi {
