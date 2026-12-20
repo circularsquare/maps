@@ -1,5 +1,7 @@
 # T-7254 plan: every line keeps one width along a bundle, through splits and swaps
 
+**Call made mid-build, 12-20 15:01 (orchestrator, answering t7254's question 1):** Run the five named TS tests, typecheck and gates. For the picture: the house rule for any change to how lines are drawn is a zoom sweep, one frame every 0.2 zoom from 14 to 18, so a width jump can't hide between frames. Do that sweep in your tree on one Warsaw swap from swaps.txt (wait.final() first), on one sheet, and judge it yourself for width jumps and shearing. Skip the master comparison. That replaces the one-screenshot budget for this task. Question: "The launch budget specifies one screenshot and typecheck, while the approved plan names five TS tests and a master comparison zoom sweep. I recommend running the five named tests, typecheck and gates, and using the one allowed screenshot on a Warsaw swap from swaps.txt with wait.final(), skipping the sweep and master. OK or use a different scope?"
+
 **Read first (9c): landing B changes the look of every bundle.** No constant width is possible without either bundles
 getting wider or lone lines getting thinner. Her own words pick wider bundles ("if theres one line it gets the width of
 one line", 12-19; "partly overlapping ... 1.0-2.0x as thick as one line. thats fine and more consistent", 12-19), and so
