@@ -128,8 +128,9 @@ fn stop_tiers_follow_the_line_tool() {
     let raw = a.stop_tiers(id);
     let tiers: std::collections::HashMap<u32, f64> = raw.chunks(3).map(|c| (c[0] as u32, c[1])).collect();
     assert_eq!(tiers.len(), 9);
-    // Bulk markers read the stored route (E25): facing_back is tier 2 away from the pointer, tier 4 on hover.
-    let want = [(first, 0.0), (last, 0.0), (between, 1.0), (past_end, 1.0), (before_start, 1.0), (bypass, 2.0), (branch, 1.0), (facing_back, 2.0), (other, 3.0)];
+    // Bulk markers read the stored route (E25): facing_back is tier 2 away from the pointer, tier 4 on hover;
+    // disconnected station E is tier 2 (clickable, commits unrouted, T-7162).
+    let want = [(first, 0.0), (last, 0.0), (between, 1.0), (past_end, 1.0), (before_start, 1.0), (bypass, 2.0), (branch, 1.0), (facing_back, 2.0), (other, 2.0)];
     for (n, t) in want {
         assert_eq!(tiers[&n], t, "station {}", a.w.net.station_name(n));
     }
@@ -184,11 +185,11 @@ fn stop_tiers_follow_the_line_tool() {
         assert_eq!(a.undo(), 0);
         assert_eq!(a.undo(), 0);
     }
-    // with no route yet, every station joined to the one stop counts as on it
+    // with no route yet, every station counts as on-route (tier 1.0), including disconnected stations (T-7162)
     let lone = a.new_line_id();
     assert_eq!(a.set_line_with_trains(lone, &[first], 0, 0, 0, 30.0, 180.0, 0, 0, "One".into()), 0, "{}", a.issues());
     let tiers: std::collections::HashMap<u32, f64> = a.stop_tiers(lone).chunks(3).map(|c| (c[0] as u32, c[1])).collect();
-    assert_eq!((tiers[&past_end], tiers[&bypass], tiers[&other]), (1.0, 1.0, 3.0));
+    assert_eq!((tiers[&past_end], tiers[&bypass], tiers[&other]), (1.0, 1.0, 1.0));
 }
 
 /// T-4374: a loop whose first station is removed closes again on its new first stop (T-3050), as

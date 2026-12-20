@@ -17,25 +17,25 @@ pub(crate) const REACH_STRIDE: usize = 6;
 /// Numbers per row returned by `TrackApi::line_platform_visits`: `[node, side, place, run, run_idx]`.
 pub(crate) const PLAT_VISIT_STRIDE: usize = 5;
 
-/// T-5237, T-6144: what a click on one platform button would meet (`platform_reach_at`), so its hover and its refusal give
-/// the click's own reason: taken (a crossover offer counts), no route (`LinePath`, `InsertStop`), no room for the
-/// crossovers it needs between two stations (`NoRoomForCrossovers`), or only tram track joins it (`TramTrack`).
+/// What a click on one platform button would meet (`platform_reach_at`), so its hover and its refusal give
+/// the click's own reason: taken (a crossover offer or unrouted commit counts), no route, one-way track the wrong way
+/// (`OneWayReach`/`NoWayBack`), or only tram track joins it (`TramTrack`).
 /// Each `platform_reach_at` row appends `moves` (1 when unlit and `move_target` moves an existing stop, else 0).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum PlatReach {
     Ok,
     NoRoute,
-    NoRoom(u32, u32),
+    OneWay,
     Tram,
 }
 
 impl PlatReach {
-    /// `[why, from, to]`: why 1 taken, 0 no route, 2 no room between stations `from` and `to`, 3 tram track
+    /// `[why, from, to]`: why 1 taken, 0 no route, 2 one-way track the wrong way, 3 tram track
     fn row(self) -> [f64; 3] {
         match self {
             PlatReach::Ok => [1.0, 0.0, 0.0],
             PlatReach::NoRoute => [0.0, 0.0, 0.0],
-            PlatReach::NoRoom(from, to) => [2.0, from as f64, to as f64],
+            PlatReach::OneWay => [2.0, 0.0, 0.0],
             PlatReach::Tram => [3.0, 0.0, 0.0],
         }
     }
@@ -431,10 +431,16 @@ impl TrackApi {
     pub fn platform_stop(&mut self, id: u32, station: u32, side: u32, place: u32) -> u32 {
         let side = side.min(ONLY as u32) as u8;
         match self.plan_click(id, station, side, place) {
-            Ok((runs, kind)) => match self.commit_runs(id, runs, vec![], kind, false) {
-                Ok(code) => code,
-                Err(why) => self.refuse_reach(id, why),
-            },
+            Ok((runs, kind)) => {
+                let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+                d.runs = runs;
+                let res = self.commit_line(id, d.clone(), vec![], kind, false);
+                if kind == EditKind::Removal {
+                    res.unwrap_or_else(|why| self.refuse_reach(id, why))
+                } else {
+                    self.finish_stop_click(id, d, station, false, res)
+                }
+            }
             Err(why) => self.refuse_reach(id, why),
         }
     }
@@ -466,6 +472,9 @@ impl TrackApi {
         }
         let side_u8 = side.min(ONLY as u32) as u8;
         let place_opt = (place < NO_PLACE as u32).then_some(place as u8);
+        if wrong_way(&self.w.net, &d, station, side_u8, place) {
+            return self.refuse(Issue::OneWayReach { line: id });
+        }
         let r = (run as usize).min(1);
         let pos = if d.runs[r].is_empty() { 0 } else { (after_idx as usize + 1).min(d.runs[r].len()) };
         if d.exact && ((pos > 0 && d.runs[r][pos - 1].node == station) || (pos < d.runs[r].len() && d.runs[r][pos].node == station)) {
@@ -482,7 +491,11 @@ impl TrackApi {
             } else {
                 RunStop::pinned(station, side_u8, place_opt)
             };
+            let one_stop = d.runs[0].len() == 1 && d.runs[1].is_empty() && d.runs[0][0].node != station;
             d.runs[r].insert(pos, stop);
+            if one_stop && r == 0 {
+                d.runs[1] = d.runs[0].iter().rev().copied().collect();
+            }
         } else {
             if d.stops.contains(&station) {
                 return self.refuse(Issue::StopTwice { line: id, node: station });
@@ -493,10 +506,8 @@ impl TrackApi {
             d.runs = autofill(&self.w.net, &d.runs, &d.stops, d.one_way, None);
         }
         let allow_dup = d.exact;
-        match self.commit_order(id, d, vec![], EditKind::Add, allow_dup, false) {
-            Ok(code) => code,
-            Err(why) => self.refuse_reach(id, why),
-        }
+        let res = self.commit_order(id, d.clone(), vec![], EditKind::Add, allow_dup, false);
+        self.finish_stop_click(id, d, station, allow_dup, res)
     }
 }
 
@@ -563,10 +574,20 @@ pub(super) fn pin_with_twin(runs: &mut Runs, r: usize, idx: usize, station: u32,
 /// The platform reach a refused stop edit reports.
 fn reach_of(why: &Issue) -> PlatReach {
     match why {
-        Issue::NoRoomForCrossovers { from, to, .. } => PlatReach::NoRoom(*from, *to),
+        Issue::OneWayReach { .. } | Issue::NoWayBack { .. } | Issue::NoLapBack { .. } => PlatReach::OneWay,
         Issue::TramTrack { .. } => PlatReach::Tram,
         _ => PlatReach::NoRoute,
     }
+}
+
+/// Whether platform `(s, side, place)` is on a one-way track running against `side` and not available as a turn end.
+fn wrong_way(net: &Network, d: &LineData, s: u32, side: u8, place: u32) -> bool {
+    if side >= 2 || place >= NO_PLACE as u32 || place == ANY_PLACE || !exact_both_sides(net, s) {
+        return false;
+    }
+    let p = place as u8;
+    let (places, _) = open_end(net, d, s, side);
+    !places.contains(&p) && net.against_places(s, side).contains(&p)
 }
 
 /// A clone of `d` with no stored route, stops synced: what `lay_line` and not-running commits take.
@@ -1040,8 +1061,67 @@ impl TrackApi {
     pub(super) fn refuse_reach(&mut self, id: u32, why: PlatReach) -> u32 {
         match why {
             PlatReach::Tram => self.refuse(Issue::TramTrack { line: id }),
-            PlatReach::NoRoom(from, to) => self.refuse(Issue::NoRoomForCrossovers { line: id, from, to }),
+            PlatReach::OneWay => self.refuse(Issue::OneWayReach { line: id }),
             PlatReach::NoRoute | PlatReach::Ok => self.refuse(Issue::LinePath { line: id }),
+        }
+    }
+
+    /// Commit `d` with no stored route so removals and unroutable stop clicks still apply and mark the line broken.
+    pub(super) fn commit_unrouted(&mut self, id: u32, d: &LineData, mut pre_ops: Vec<Op>) -> u32 {
+        pre_ops.push(Op::Line { id, data: Some(unrouted(&self.w.net, d)) });
+        let op = if pre_ops.len() == 1 { pre_ops.pop().unwrap() } else { Op::Batch(pre_ops) };
+        self.run_answered(op)
+    }
+
+    /// Shortest straight-line candidate from `cands` that settles and adds no refused duplicate stop.
+    pub(super) fn nearest_runs(&self, id: u32, d: &LineData, cands: &[Runs]) -> Option<Runs> {
+        let net = &self.w.net;
+        let mut order: Vec<usize> = (0..cands.len()).collect();
+        if order.len() > 1 {
+            let lengths: Vec<f64> = cands.iter().map(|runs| {
+                runs.iter().flat_map(|r| r.windows(2)).map(|w| net.passage_m(w[0].serves, w[1].serves)).sum()
+            }).collect();
+            order.sort_by(|&a, &b| lengths[a].total_cmp(&lengths[b]));
+        }
+        order.into_iter().find_map(|i| {
+            let mut ld = d.clone();
+            ld.runs = cands[i].clone();
+            if !settle_edit(net, id, &mut ld, false) || net.new_dup_refused(id, &ld, false) {
+                return None;
+            }
+            Some(cands[i].clone())
+        })
+    }
+
+    /// Finish a player stop click after `commit_line` / `commit_order`: keep offers, money, tram, port, one-way and
+    /// duplicate-stop refusals; anything else with no route commits unrouted so the stop stays and the line shows broken.
+    pub(super) fn finish_stop_click(&mut self, id: u32, mut d: LineData, station: u32, allow_dup: bool, res: Result<u32, PlatReach>) -> u32 {
+        match res {
+            Ok(0) => 0,
+            Ok(code) if self.crossover_offer.is_some() || self.money_short.is_some() => code,
+            Ok(code) if self.issues.iter().any(|i| matches!(
+                i,
+                Issue::NoSuchLine { .. }
+                    | Issue::StopNotStation { .. }
+                    | Issue::PortStop { .. }
+                    | Issue::TramTrack { .. }
+                    | Issue::StopTwice { .. }
+                    | Issue::OneWayReach { .. }
+            )) => code,
+            Err(why @ (PlatReach::Tram | PlatReach::OneWay)) => self.refuse_reach(id, why),
+            Ok(_) | Err(_) => {
+                if self.train_kept_off(self.w.net.line_stops(id), station) {
+                    return self.refuse(Issue::TramTrack { line: id });
+                }
+                if !allow_dup && self.w.net.new_dup_refused(id, &d, false) {
+                    return self.refuse(Issue::LinePath { line: id });
+                }
+                if self.one_way_blocked(&d, station) {
+                    return self.refuse(Issue::OneWayReach { line: id });
+                }
+                settle_edit(&self.w.net, id, &mut d, false);
+                self.commit_unrouted(id, &d, vec![])
+            }
         }
     }
 
@@ -1115,10 +1195,7 @@ impl TrackApi {
                 }
             }
             // Fallback: commit not-running line so removal never refuses.
-            let mut all = pre_ops;
-            all.push(Op::Line { id, data: Some(unrouted(&self.w.net, &d)) });
-            let op = if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) };
-            return Ok(self.run_answered(op));
+            return Ok(self.commit_unrouted(id, &d, pre_ops));
         }
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
@@ -1306,7 +1383,6 @@ impl TrackApi {
                     .unwrap_or_else(|| self.refuse(Issue::LinePath { line: id }));
                 Ok(code)
             }
-            (PlacerOutcome::NoRoom { from, to }, _) => Err(PlatReach::NoRoom(from, to)),
             _ => Err(PlatReach::NoRoute),
         };
         // the stop-to-stop edit's own refusal where the planner finds nothing either
@@ -1401,6 +1477,10 @@ impl TrackApi {
             return Ok((runs_off, EditKind::Removal));
         }
 
+        if wrong_way(&self.w.net, &d, station, side, place) {
+            return Err(PlatReach::OneWay);
+        }
+
         let cx = ComplexesOnce::new();
         if let Some(at) = move_target(&self.w.net, id, &d, station, side, place, &cx) {
             let mut moved = d.runs.clone();
@@ -1464,7 +1544,7 @@ impl TrackApi {
             if let Some(best) = self.pick_best_runs(id, &d, cands.clone()) {
                 return Ok((best, EditKind::Add));
             }
-            return Err(self.short_room_for_insert(id, &d, &cands).map_or(PlatReach::NoRoute, |(a, b)| PlatReach::NoRoom(a, b)));
+            return self.nearest_runs(id, &d, &cands).map(|runs| (runs, EditKind::Add)).ok_or(PlatReach::NoRoute);
         }
 
         let new_stop = RunStop::pinned(station, side, place_opt);
@@ -1478,7 +1558,7 @@ impl TrackApi {
             if let Some(best) = self.pick_best_runs(id, &d, pair_cands.clone()) {
                 return Ok((best, EditKind::Add));
             }
-            return Err(self.short_room_for_insert(id, &d, &pair_cands).map_or(PlatReach::NoRoute, |(a, b)| PlatReach::NoRoom(a, b)));
+            return self.nearest_runs(id, &d, &pair_cands).map(|runs| (runs, EditKind::Add)).ok_or(PlatReach::NoRoute);
         }
 
         // 4. Add into ONE run (exact mode, or simple mode adding the opposite side to a one-way stop), every slot
@@ -1567,7 +1647,7 @@ impl TrackApi {
             return Ok((all.swap_remove(i), EditKind::Add));
         }
 
-        Err(self.short_room_for_insert(id, &d, &all).map_or(PlatReach::NoRoute, |(a, b)| PlatReach::NoRoom(a, b)))
+        self.nearest_runs(id, &d, &all).map(|runs| (runs, EditKind::Add)).ok_or(PlatReach::NoRoute)
     }
 
     /// Score candidate `Runs` on the one router (`choose_runs` + `beats_choice`).
@@ -1603,7 +1683,7 @@ fn station_platforms(
         let (places, end) = open_end(net, d, s, side);
         if let Some(dim) = against.as_deref_mut() {
             for p in net.against_places(s, side) {
-                if !places.contains(&p) {
+                if wrong_way(net, d, s, side, p as u32) {
                     dim.extend(row(false, p as f64, net.place_slot(s, p) as f64, -1.0));
                 }
             }

@@ -460,12 +460,11 @@ function applyInner(op: EditOp): Applied {
       const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
       if (op.op === "toggleStops" && out.r === FOLD_SPLIT) return out;
       if (op.op === "toggleStops" && out.r === STOP_NOOP) return { r: 0, noop: true };
-      return out.r === 2 || (out.r !== 0 && a.issue_kinds() === "LinePath") ? { ...out, r: INSERT_REFUSED } : out;
+      return out;
     }
     case "platformStop": {
       const set = () => a.platform_stop(op.line, op.station, op.side, op.place);
-      const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
-      return out.r === 2 ? { ...out, r: INSERT_REFUSED } : out;
+      return op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
     }
     case "dropStop":
       return { r: a.drop_stop(op.line, op.index) === 0 ? 0 : DROP_REFUSED };
@@ -509,7 +508,7 @@ function applyInner(op: EditOp): Applied {
     case "openLoop":
       return { r: a.open_loop(op.line) };
     case "stopPassed":
-      return { r: a.stop_passed(op.line, op.station) === 0 ? 0 : INSERT_REFUSED };
+      return { r: a.stop_passed(op.line, op.station) };
     case "setTrainCount":
       return { r: a.set_train_counts(op.line, ...op.trains) };
     case "setHeadway":
@@ -736,8 +735,6 @@ function stepPastedNames(a: TrackApi, pasted: number[]) {
   }
 }
 
-/** `apply`'s answer for an insertStop with nowhere to go (the track model's own codes are >= 0) */
-export const INSERT_REFUSED = -1;
 // Reserved by lines.rs so neither result can be mistaken for a placement refusal.
 export const FOLD_SPLIT = 0xffffffff;
 const STOP_NOOP = 0xfffffffe;

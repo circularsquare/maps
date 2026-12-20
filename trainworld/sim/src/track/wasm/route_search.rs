@@ -330,33 +330,8 @@ pub(super) fn turn_nodes(net: &Network, stops: &[u32], path: &[PathEntry]) -> Ve
         .collect()
 }
 
-/// Nodes a train can reach from any of `stops`, leaving it either way, over valid moves and
-/// turning back at bare track ends. Moves work both ways, so a node outside it has no route to or
-/// from a stop either.
-pub(super) fn reachable_from(net: &Network, stops: &[u32]) -> Vec<bool> {
-    let mut seeds = vec![];
-    for &s in stops {
-        if !net.node_ok(s) {
-            continue;
-        }
-        // an anchor leaves along its piece either way (T-4037)
-        match net.anchor_of(s) {
-            Some((e, _)) => seeds.extend([(e << 1, s), (e << 1 | 1, s)]),
-            None => seeds.extend(net.ports_at(s).ends().iter().map(|&c| (c, s))),
-        }
-    }
-    let (mut seen_node, _) = reach_from_ends(net, &seeds, true);
-    for &s in stops {
-        if net.node_ok(s) {
-            seen_node[s as usize] = true;
-        }
-    }
-    seen_node
-}
-
-/// Nodes and edge end codes reached from `seeds` (`edge << 1 | end` left by), over valid moves and
-/// turning back at bare track ends when `turn_ends` is set.
-pub(super) fn reach_from_ends(net: &Network, seeds: &[(u32, u32)], turn_ends: bool) -> (Vec<bool>, Vec<bool>) {
+/// Nodes and edge end codes reached from `seeds` (`edge << 1 | end` left by), over valid moves.
+pub(super) fn reach_from_ends(net: &Network, seeds: &[(u32, u32)]) -> (Vec<bool>, Vec<bool>) {
     let mut seen_node = vec![false; net.node_count()];
     let mut seen = vec![false; 2 * net.edge_count()];
     let mut queue = vec![];
@@ -378,9 +353,7 @@ pub(super) fn reach_from_ends(net: &Network, seeds: &[(u32, u32)], turn_ends: bo
             seen_node[node as usize] = true;
             let p = net.ports_at(node);
             let arr = p.find(e, 1 - (st & 1));
-            let turn = (turn_ends && net.turn_end(node)).then_some(arr.unwrap_or(0));
-            let links = arr.into_iter().flat_map(|i| net.port_links(node, i));
-            for k in links.chain(turn) {
+            for k in arr.into_iter().flat_map(|i| net.port_links(node, i)) {
                 let c = p.end[k];
                 if net.host_at(node, c >> 1).is_some() {
                     if c != st && from_cut.insert((node, c)) {

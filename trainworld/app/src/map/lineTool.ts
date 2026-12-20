@@ -261,7 +261,7 @@ function addExactStopAfter(tk: Tools, id: number, after: RailAddPosition, statio
     if (a.ok) stopEdited(tk, id);
     else if (!a.crossoverOffer) {
       tk.stops?.clearHot();
-      say(a.issues.length ? refusalText(op, a.issues) : tr("stopMarkers.platNoRoute"), true);
+      say(a.issues.length ? refusalText(op, a.issues) : tr("tools.stopFailed"), true);
     }
   };
   void queueStopEdit(go).catch(() => {
@@ -318,10 +318,9 @@ export function platformStop(tk: Tools, station: number, side: number, place: nu
     const a = await edit(op, true, false, "rows", game);
     if (game !== gameStamp.peek()) return;
     if (a.ok) stopEdited(tk, id);
-    // T-5237: in the platform's words, as its hover gives them (`StopMarkers.platWhy`): the station is on the line
     else if (!a.crossoverOffer) {
       tk.stops?.clearHot();
-      say(a.issues.every((k) => k === "LinePath" || k === "InsertStop") ? tr("stopMarkers.platNoRoute") : refusalText(op, a.issues), true); // i18n-ignore
+      say(a.issues.length ? refusalText(op, a.issues) : tr("tools.stopFailed"), true);
     }
   };
   void queueStopEdit(go).catch(() => {

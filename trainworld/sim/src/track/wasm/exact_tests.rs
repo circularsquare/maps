@@ -989,3 +989,77 @@ fn t7152_facing_stand_by_axis_and_side_set_kept() {
     let _ = crate::track::runs::fill_exact_blanks(&a.w.net, &mut runs, false);
     assert_eq!(runs[0][1], kept, "side-set pinned stop is never overwritten");
 }
+
+/// T-7162: stop clicks never refuse for no route — `+ after` on an unrouted exact line with no track between commits
+/// broken with the stop kept; a plain exact platform click with no route commits at the nearest slot; a normal line
+/// marker click with no route commits broken; a wrong-way platform click is refused `OneWayReach`; `+ after` the only
+/// stop on an exact line pairs both runs.
+#[test]
+fn t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way() {
+    use crate::track::wasm::test_util::{ends, free, scenes};
+
+    // Two disconnected double-track corridors: West--Mid--East (y=0) and IsoA--IsoB (y=1000).
+    let mut s = scenes::double_line();
+    assert_eq!(s.a.add_route(&ends(free(0.0, 1000.0), free(1500.0, 1000.0)), &[], 2, false), 0, "{}", s.a.issues());
+    let iso_e = (0..s.a.w.net.edge_count() as u32)
+        .filter(|&e| s.a.w.net.edge_ok(e))
+        .min_by(|&p, &q| s.a.w.net.project(p, 300.0, 1000.0).1.total_cmp(&s.a.w.net.project(q, 300.0, 1000.0).1))
+        .unwrap();
+    assert_eq!(s.a.add_station_as(3, iso_e, 300.0, 1000.0, 120, "IsoA".into(), scenes::TEMPLATE_SIDE, 2, 300.0, 1000.0), 0, "{}", s.a.issues());
+    let iso_e2 = (0..s.a.w.net.edge_count() as u32)
+        .filter(|&e| s.a.w.net.edge_ok(e))
+        .min_by(|&p, &q| s.a.w.net.project(p, 1200.0, 1000.0).1.total_cmp(&s.a.w.net.project(q, 1200.0, 1000.0).1))
+        .unwrap();
+    assert_eq!(s.a.add_station_as(3, iso_e2, 1200.0, 1000.0, 120, "IsoB".into(), scenes::TEMPLATE_SIDE, 2, 1200.0, 1000.0), 0, "{}", s.a.issues());
+    let iso_a = scenes::station_named(&s.a, "IsoA");
+    let iso_b = scenes::station_named(&s.a, "IsoB");
+    s.a.construct_all();
+
+    let first_plat = |a: &TrackApi, l: u32, st: u32| -> (u32, u32) {
+        let rows = a.line_platforms(l);
+        let row = rows.chunks_exact(7).find(|r| r[0] as u32 == st).expect("station has platform");
+        (row[1] as u32, row[4] as u32)
+    };
+
+    // 1. `+ after` on a 1-stop exact line pairs both runs `[A, B]` and `[B, A]`, and commits broken when unroutable.
+    let l1 = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l1, &[], 4, 2, 1, 30.0, 180.0, 0, 0, "Exact1".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_exact(l1, true), 0, "{}", s.a.issues());
+    let (w_side, w_place) = first_plat(&s.a, l1, s.west);
+    assert_eq!(s.a.platform_stop(l1, s.west, w_side, w_place), 0, "{}", s.a.issues());
+    let (ia_side, ia_place) = first_plat(&s.a, l1, iso_a);
+    assert_eq!(s.a.add_exact_stop_after(l1, 0, 0, iso_a, ia_side, ia_place, None), 0, "{}", s.a.issues());
+    assert!(s.a.line_broken(l1), "unroutable + after must leave line broken");
+    let r = s.a.w.net.line_runs(l1);
+    assert_eq!(r[0].iter().map(|x| x.node).collect::<Vec<_>>(), vec![s.west, iso_a]);
+    assert_eq!(r[1].iter().map(|x| x.node).collect::<Vec<_>>(), vec![iso_a, s.west]);
+
+    // 2. `+ after` on an unrouted exact line with no track between commits broken and keeps the stop.
+    let (ib_side, ib_place) = first_plat(&s.a, l1, iso_b);
+    assert_eq!(s.a.add_exact_stop_after(l1, 0, 1, iso_b, ib_side, ib_place, None), 0, "{}", s.a.issues());
+    assert!(s.a.line_broken(l1), "unroutable + after on broken line stays broken");
+    assert_eq!(s.a.w.net.line_runs(l1)[0].iter().map(|x| x.node).collect::<Vec<_>>(), vec![s.west, iso_a, iso_b]);
+
+    // 3. Plain exact platform click with no route commits at the nearest slot, line broken.
+    let l2 = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l2, &[s.west, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "Exact2".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_exact(l2, true), 0, "{}", s.a.issues());
+    assert_eq!(s.a.platform_stop(l2, iso_a, ia_side, ia_place), 0, "{}", s.a.issues());
+    assert!(s.a.line_broken(l2), "unroutable exact platform click commits broken");
+    assert!(s.a.w.net.line_runs(l2).iter().flatten().any(|x| x.node == iso_a), "iso_a kept");
+
+    // 4. Normal line marker click with no route commits broken.
+    let l3 = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l3, &[s.west, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "Normal".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.toggle_stop(l3, iso_a), 0, "{}", s.a.issues());
+    assert!(s.a.line_broken(l3), "unroutable normal click commits broken");
+    assert!(s.a.line_stops(l3).contains(&iso_a), "iso_a kept on normal line");
+
+    // 5. Wrong-way platform click is refused `OneWayReach`.
+    let against = s.a.line_platforms_against(l2);
+    let wrong = against.chunks_exact(7).find(|r| r[0] as u32 == s.mid).expect("Mid has against platform");
+    assert_ne!(s.a.platform_stop(l2, s.mid, wrong[1] as u32, wrong[4] as u32), 0);
+    assert_eq!(s.a.issue_kinds(), "OneWayReach");
+    assert_ne!(s.a.add_exact_stop_after(l2, 0, 0, s.mid, wrong[1] as u32, wrong[4] as u32, None), 0);
+    assert_eq!(s.a.issue_kinds(), "OneWayReach");
+}

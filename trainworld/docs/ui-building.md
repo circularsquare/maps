@@ -1318,11 +1318,10 @@ running line's trains stop at then wins over one they do; then the nearest.
   Below that zoom, one or two buttons stay visible. Stations with more buttons show the plain marker instead.
   Its tag reads "Add a
   stop at this platform", "Move the stop to this platform" (where `TrackApi::platform_reach_at` says the click moves), "Remove the stop at this platform", or, where the click
-  would be refused (dimmed as each answer arrives and refused on click with the same words, T-5237), the click's
-  own reason: no room for the crossovers it needs (as a stop click's refusal names the stations), "Trains can't run on
-  tram track", else "No route to this platform" (no route arrives there that way, even with new crossovers)
-  under the station's name, then the
-  marker's right-click row. A station the line can't reach and a station with neither (a dead end) keep the
+  would be refused (refused on click with the same words, T-5237), the click's
+  own reason: "One-way track runs the wrong way" (dimmed grey arrow, where the platform's track or the route to it runs against) or "Trains can't run on
+  tram track" (not dimmed) under the station's name, then the
+  marker's right-click row. A station with no platform buttons (such as a ferry port) keeps the
   plain marker; the right click works on a button as on the marker.
   A **right click** (or a finger held 500 ms on the marker, moving up to 8 px; the lift adds nothing) closes, opens
   or turns a loop where the marker offers one (the loop items below); anywhere else it changes nothing and the tag
@@ -1335,11 +1334,11 @@ running line's trains stop at then wins over one they do; then the nearest.
   a Loop button (T-3118; "Loop back" in the bus tool above): pressed, the next tap on a marker is a right click.
 - Hover says "Click to add a stop" even when the route changes, "Click to add a
   stop. Trains reverse at <station>" (over a hovered station, the tier and refusal come from running its click
-  in dry mode via `click_path`, including tier 4 reversals, tier 9 tram track, tier 11 one-way track and
-  tier 3 `LinePath`, falling back to the bulk tier when the click does not add or refuse; "at the end of the track"
+  in dry mode via `click_path`, including tier 4 reversals, tier 9 tram track and tier 11 one-way track,
+  falling back to the bulk tier when the click does not add or refuse; "at the end of the track"
   for a bare track end), "Click to remove
   the stop", "One-way track runs the wrong way" (tier 11 from hover, T-5193: a track's way is what blocks
-  the route, so a click names one-way track and does not flash a missing-track gap), or "No track joins it to this line", under the station's
+  the route, so a click names one-way track and does not flash a missing-track gap), under the station's
   name; a click on a bulk-unreachable (`cut`) or hovered `oneWay`/`tram` station says why in its own tag for four seconds, while a hovered `LinePath` refusal goes to the worker and reports the refusal notice without flashing a stop.
 - **Removing proposed crossovers** (T-6127 / T-5834; `droppableCrossovers`, `dropCrossover`, `TrackApi::droppable_crossovers`, `drop_auto_crossover`): hovering a blueprint auto-laid crossover used only by the line being edited draws it red with the "Remove crossover" tag (reusing `tools.removeWhat` and `trackInspector.kind` `crossover`); clicking it removes it (queued with stop edits, named by its spot) and records the spot on the line so the game never lays a crossover through that spot for that line again; if the line then has no way to turn back, it shows broken until fixed. Undo brings it back.
 - **The gap** (T-6515, `map/routeMarks.ts`, `TrackApi::route_faults`). A broken rail or tram line

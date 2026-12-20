@@ -336,9 +336,13 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
             continue;
         }
 
-        // On one-way tracks the opposite arrival needs a crossover.
-        assert_ne!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: unreachable without crossover must not snap back");
-        assert!(!a.w.net.line_stops(l).contains(&nc), "exact={exact}: C was not silently added on orig_side");
+        // On one-way tracks without a crossover, clicking C's opposite platform commits unrouted on opp_side (broken)
+        // instead of snapping back to orig_side (T-7162).
+        assert_eq!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: {}", a.issues());
+        assert!(a.line_broken(l), "exact={exact}: unreachable without crossover commits broken");
+        let added = a.w.net.line_runs(l).iter().flatten().find(|s| s.node == nc).copied().expect("C added");
+        assert_eq!(added.side, opp_side, "exact={exact}: C must keep clicked opp_side, not snap back to orig_side");
+        assert_eq!(a.undo(), 0);
         a.clear_crossover_offer();
 
         // With a crossover on the tail past C, clicking C's opposite platform succeeds and stays on opp_side.

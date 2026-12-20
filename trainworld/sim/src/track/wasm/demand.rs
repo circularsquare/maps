@@ -321,6 +321,7 @@ mod tests {
         let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
         assert_eq!(a.add_route(&ends, &[], 3, false), 0, "{}", a.issues());
         let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.set_tracks_way(&[e], &[0], &[3]), 0, "{}", a.issues());
         assert_eq!(a.add_station_as(2, e, 1000.0, 0.0, 200, "A".into(), TEMPLATE_ISLAND, 3, 1000.0, 0.0), 0, "{}", a.issues());
         let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.project(e, 2500.0, 0.0).1 < 10.0).unwrap();
         assert_eq!(a.add_station_as(2, e, 2500.0, 0.0, 200, "B".into(), TEMPLATE_ISLAND, 3, 2500.0, 0.0), 0, "{}", a.issues());
@@ -373,6 +374,7 @@ mod tests {
         q.set_cash(1e9);
         assert_eq!(q.add_route(&ends, &[], 4, false), 0, "{}", q.issues());
         let eq = (0..q.w.net.edge_count() as u32).find(|&e| q.w.net.edge_ok(e)).unwrap();
+        assert_eq!(q.set_tracks_way(&[eq, eq], &[0, 1], &[3, 3]), 0, "{}", q.issues());
         assert_eq!(q.add_station_as(2, eq, 1000.0, 0.0, 200, "QA".into(), TEMPLATE_ISLAND, 4, 1000.0, 0.0), 0, "{}", q.issues());
         let eq = (0..q.w.net.edge_count() as u32).find(|&e| q.w.net.edge_ok(e) && q.w.net.project(e, 2500.0, 0.0).1 < 10.0).unwrap();
         assert_eq!(q.add_station_as(2, eq, 2500.0, 0.0, 200, "QB".into(), TEMPLATE_ISLAND, 4, 2500.0, 0.0), 0, "{}", q.issues());

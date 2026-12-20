@@ -92,7 +92,7 @@ export function hoverPath(target: PathTarget | null = current) {
   overlay?.invalidate();
 }
 
-/** Dry-run `[tier, a, b]` for the hovered station (`a`: reversal node for tier 4, or `from`/`to` stations for tier 12), or null when unavailable or unused (-1). */
+/** Dry-run `[tier, a, b]` for the hovered station (`a`: reversal node for tier 4), or null when unavailable or unused (-1). */
 export function hoverTier(line: number, station: number): [number, number, number] | null {
   const data = readFor({ what: "clickPath", line, station })?.data;
   return data && data.length >= 3 && data[0] >= 0 ? [data[0], data[1], data[2]] : null;

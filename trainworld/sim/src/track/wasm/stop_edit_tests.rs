@@ -119,77 +119,67 @@ pub(super) fn detour_fixture() -> (TrackWorld, [u32; 4]) {
 #[test]
 fn t6972_refused_click_after_hover_reuses_its_answer() {
     use crate::track::net::{with_bound, Bound, Network};
-    use crate::track::wasm::test_util::scenes;
+    use crate::track::wasm::test_util::{at_node, ends, free, scenes};
 
-    let edge_at_mid = |a: &TrackApi| {
-        (0..a.w.net.edge_count() as u32)
-            .filter(|&e| a.w.net.edge_ok(e))
-            .min_by(|&p, &q| a.w.net.project(p, 333.0, 0.0).1.total_cmp(&a.w.net.project(q, 333.0, 0.0).1))
-            .unwrap()
-    };
-
-    // Fixture from reach_tests::t6932_short_crossover_room_refusal_names_stations.
-    let s = scenes::straight(3, 666.0, &[(10.0, "A"), (656.0, "C")]);
+    // Standard double-track line West--East plus a 2-track one-way spur off East's loose end to B.
+    let s = scenes::double_line();
     let mut a = s.a;
-    let [st_a, st_c] = [s.stations[0], s.stations[1]];
-    let e = edge_at_mid(&a);
-    assert_eq!(a.add_station_as(3, e, 333.0, 0.0, 120, "B".into(), scenes::TEMPLATE_SIDE, 2, 333.0, -10.0), 0, "{}", a.issues());
+    let [st_a, st_c] = [s.west, s.east];
+    let l = s.line;
+    assert_eq!(a.take_stop(l, s.mid), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, s.east_end), free(3800.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let spur = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e))
+        .min_by(|&p, &q| a.w.net.project(p, 3400.0, 0.0).1.total_cmp(&a.w.net.project(q, 3400.0, 0.0).1))
+        .unwrap();
+    assert_eq!(a.add_station_as(3, spur, 3400.0, 0.0, 120, "B".into(), scenes::TEMPLATE_SIDE, 2, 3400.0, 0.0), 0, "{}", a.issues());
     let st_b = scenes::station_named(&a, "B");
-    let e_mid = edge_at_mid(&a);
-    let express_slot = (0..3u8).find(|&slot| {
-        let key = a.w.net.edge_recs[e_mid as usize].recs()[slot as usize].key;
-        let t = a.w.net.track_of(crate::track::net::entry(e_mid, key, 0))
-            .or_else(|| a.w.net.track_of(crate::track::net::entry(e_mid, key, 1)))
-            .unwrap();
-        a.w.net.platform_on(st_b, t).is_none()
-    }).expect("one track has no platform at B");
-    assert_eq!(a.set_tracks_way(&[e_mid], &[express_slot], &[3]), 0, "{}", a.issues());
-    let key = a.w.net.edge_recs[e_mid as usize].recs()[express_slot as usize].key;
-    let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 1, 30.0, 180.0, 0, 0, "Express".into()), 0, "{}", a.issues());
-    assert_eq!(a.platform_stop(l, st_a, 1, key as u32), 0, "{}", a.issues());
-    assert_eq!(a.platform_stop(l, st_c, 0, key as u32), 0, "{}", a.issues());
-    assert_eq!(a.set_station_props(st_b, 400, "B".into()), 0, "{}", a.issues());
+    let spur_b = a.w.net.anchor_of(st_b).expect("B anchor").0;
+    assert_eq!(a.set_tracks_way(&[spur_b, spur_b], &[0, 1], &[1, 1]), 0, "{}", a.issues());
 
     with_bound(Bound::On, || {
-        // 1. Hover (`click_path`) then `toggle_stop` on the refused stop B.
+        // 1. Hover (`click_path`) then `toggle_stop` on the refused stop B (one-way blocked).
         let hover = a.click_path(l, st_b);
-        assert_eq!(hover.len(), 3, "expected [12, from, to], got {hover:?}");
-        assert_eq!(hover[0], 12.0, "expected NoRoomForCrossovers tier 12, got {hover:?}");
-        let (from, to) = (hover[1] as u32, hover[2] as u32);
-        let want = format!("NoRoomForCrossovers:{l}:{from}:{to}");
+        assert_eq!(hover, vec![11.0, -1.0, -1.0], "expected OneWayReach tier 11, got {hover:?}");
 
         Network::take_search_counts();
         assert_ne!(a.toggle_stop(l, st_b), 0);
-        assert_eq!(a.issue_kinds(), want);
+        assert_eq!(a.issue_kinds(), "OneWayReach");
         assert_eq!(Network::take_search_counts().0, 0, "refused toggle_stop after hover must settle no search states");
 
         // An edit between them clears the memo so the click searches again.
-        assert_eq!(a.set_station_props(st_b, 400, "B2".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_station_props(st_b, 120, "B2".into()), 0, "{}", a.issues());
         Network::take_search_counts();
         assert_ne!(a.toggle_stop(l, st_b), 0);
-        assert_eq!(a.issue_kinds(), want);
+        assert_eq!(a.issue_kinds(), "OneWayReach");
         assert!(Network::take_search_counts().0 > 0, "toggle_stop after an edit must search again");
 
-        // 2. Dry run directly through `commit_order` (`can_platform_stop`) then `platform_stop` hits `stop_memo.outcome`.
-        let ways = a.w.net.slot_ways(e_mid);
-        let recs = a.w.net.edge_recs[e_mid as usize].recs();
-        let two_way_key = (0..3usize).find(|&s| s != express_slot as usize && ways[s] == 3).map(|s| recs[s].key).unwrap();
-        let reach = a.can_platform_stop(l, st_a, 1, two_way_key as u32);
-        assert!(matches!(reach, super::platforms::PlatReach::NoRoom(_, _)), "expected NoRoom, got {reach:?}");
+        // 2. Dry run directly through `commit_order` (`can_platform_stop` moving B onto the other eastbound track
+        // on the 2-track one-way spur: `wrong_way` passes, `move_target` branch (a) hits with 0 search states,
+        // `commit_order` caches the refusal, `one_way_blocked` refuses OneWayReach) then `platform_stop` hits
+        // `stop_memo.outcome`.
+        assert_eq!(a.set_tracks_way(&[spur_b], &[0], &[3]), 0, "{}", a.issues());
+        let l_spur = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l_spur, &[st_c, st_b], 4, 2, 1, 30.0, 180.0, 0, 0, "Spur".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_tracks_way(&[spur_b], &[0], &[1]), 0, "{}", a.issues());
+        let b_side = a.w.net.line_runs(l_spur)[0].last().unwrap().side;
+        let cur_place = a.w.net.line_runs(l_spur)[0].last().unwrap().place;
+        let other_place = a.w.net.side_places(st_b, b_side).into_iter().find(|&p| Some(p) != cur_place).expect("B has second eastbound platform") as u32;
+        let reach = a.can_platform_stop(l_spur, st_b, b_side, other_place);
+        assert_eq!(reach, super::platforms::PlatReach::OneWay, "expected OneWay, got {reach:?}");
         assert!(matches!(a.w.stop_memo.outcome, Some((_, super::platforms::CommitOutcome::Refused { .. }))), "dry commit_order refusal must populate stop_memo.outcome");
 
         Network::take_search_counts();
-        assert_ne!(a.platform_stop(l, st_a, 1, two_way_key as u32), 0);
-        assert!(a.issue_kinds().starts_with(&format!("NoRoomForCrossovers:{l}:")), "got {}", a.issue_kinds());
+        assert_ne!(a.platform_stop(l_spur, st_b, b_side as u32, other_place), 0);
+        assert_eq!(a.issue_kinds(), "OneWayReach");
         assert_eq!(Network::take_search_counts().0, 0, "refused platform_stop after dry run must settle no search states");
 
         // An edit between them clears `stop_memo.outcome` so `platform_stop` searches again.
-        assert_eq!(a.set_station_props(st_b, 400, "B3".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_station_props(st_b, 120, "B3".into()), 0, "{}", a.issues());
         assert!(a.w.stop_memo.outcome.is_none());
         Network::take_search_counts();
-        assert_ne!(a.platform_stop(l, st_a, 1, two_way_key as u32), 0);
-        assert!(a.issue_kinds().starts_with(&format!("NoRoomForCrossovers:{l}:")), "got {}", a.issue_kinds());
+        assert_ne!(a.platform_stop(l_spur, st_b, b_side as u32, other_place), 0);
+        assert_eq!(a.issue_kinds(), "OneWayReach");
         assert!(Network::take_search_counts().0 > 0, "platform_stop after an edit must search again");
         assert!(a.w.stop_memo.outcome.is_none(), "real clicks do not populate stop_memo.outcome");
 

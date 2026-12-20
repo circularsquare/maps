@@ -25,7 +25,6 @@ import { compass } from "../game/oneTrack";
 import { inkOn, levelColour } from "../game/palette";
 import type { LineInput, LineVia, TrackEdge, WorldView } from "../game/types";
 import { stopRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing, viaTap } from "../game/ui";
-import { noRoomForCrossovers } from "../game/issues";
 import { afterStopEdits, say, stopsQueued, world } from "../game/world";
 import { bulletNode } from "../game/bullet";
 import { exactRows, platNumbers } from "../game/exactRows";
@@ -65,8 +64,6 @@ export type StopTier =
   | "port"
   /** track joins it to the line, but one-way track direction blocks it (T-5193) */
   | "oneWay"
-  /** no room for the crossovers needed to reach it (T-6932) */
-  | "room"
   /** adding it makes the line's trains reverse at a station where they did not (T-797) */
   | "reverse"
   /** the first stop, where a right click closes the line into a loop (T-798) */
@@ -94,7 +91,7 @@ const REASON_MS = 4000;
 const LONG_PRESS_MS = 500;
 const PRESS_SLOP_PX = 8;
 /** the tiers a plain click refuses */
-const NO_CLICK_TIERS: ReadonlySet<StopTier> = new Set(["cut", "tram", "port", "oneWay", "room"]);
+const NO_CLICK_TIERS: ReadonlySet<StopTier> = new Set(["tram", "port", "oneWay"]);
 /** the tiers whose right click does something */
 const LOOP_TIERS: ReadonlySet<StopTier> = new Set(["close", "open", "turn", "unturn"]);
 
@@ -109,7 +106,7 @@ export function sizeAt(zoom: number): number {
   return SIZE[SIZE.length - 1][1];
 }
 
-const TIER_NAMES: StopTier[] = ["on", "route", "reroute", "cut", "reverse", "close", "open", "turn", "unturn", "tram", "port", "oneWay", "room"];
+const TIER_NAMES: StopTier[] = ["on", "route", "reroute", "cut", "reverse", "close", "open", "turn", "unturn", "tram", "port", "oneWay"];
 
 /**
  * Bulk tiers from the clock worker (`TrackApi::marker_tiers` + `TrackApi::loop_tiers`, T-237, T-5794): per station node
@@ -189,7 +186,7 @@ function platUsersFrom(d: Float64Array, w: WorldView): Map<string, number[]> {
 }
 
 /** In the order a click prefers when markers overlap: the stops, then the ones that can be added. */
-const RANK: Record<StopTier, number> = { on: 3, close: 3, open: 3, turn: 3, unturn: 3, route: 2, reroute: 1, reverse: 1, cut: 0, tram: 0, port: 0, oneWay: 0, room: 0 };
+const RANK: Record<StopTier, number> = { on: 3, close: 3, open: 3, turn: 3, unturn: 3, route: 2, reroute: 1, reverse: 1, cut: 0, tram: 0, port: 0, oneWay: 0 };
 
 export class StopMarkers {
   private box: HTMLDivElement;
@@ -520,6 +517,13 @@ export class StopMarkers {
     return r && r[0] === 1;
   }
 
+  /** Whether this platform is drawn grey: its own track runs against, or a hovered click was refused for one-way. */
+  private platWrongWay(id: string, p: Plat): boolean {
+    if (p.against) return true;
+    this.syncPlatReach();
+    return this.platReach.get(`${id}/${p.side}/${p.place}`)?.[0] === 2;
+  }
+
   private platMoves(id: string, side: number, place: number): boolean {
     this.syncPlatReach();
     return this.platReach.get(`${id}/${side}/${place}`)?.[3] === 1;
@@ -528,9 +532,8 @@ export class StopMarkers {
   /** T-5237: a refused platform's hover gives the same reason as the click. */
   private platWhy(id: string, p: Plat): string {
     if (p.against) return t("stopMarkers.wrongWay");
-    const { side, place } = p;
-    const r = this.platReach.get(`${id}/${side}/${place}`);
-    return r?.[0] === 2 ? noRoomForCrossovers(r[1], r[2]) : r?.[0] === 3 ? t("issues.tramTrack") : t("stopMarkers.platNoRoute");
+    const r = this.platReach.get(`${id}/${p.side}/${p.place}`);
+    return r?.[0] === 2 ? t("stopMarkers.wrongWay") : r?.[0] === 3 ? t("issues.tramTrack") : t("issues.linePath");
   }
 
   private recordPlatReach(id: string, side: number, place: number, key: string, line: number, stamp: string, d: Float64Array | null | undefined) {
@@ -902,7 +905,7 @@ export class StopMarkers {
       const discouraged = this.exact && !picked && oppUsers.length > 0 && sameUsers.length === 0;
       // Highlight only the hovered circle when hovering on the map, or all circles of a station hovered from the list
       const isHot = this.hotPlat !== null ? this.hotPlat === item.key : lit.has(id);
-      const unreachable = !picked && this.platReachOf(id, p) === false;
+      const unreachable = !picked && this.platWrongWay(id, p);
       const tierCls = picked ? " on" : unreachable ? " cut" : tier === "reroute" || tier === "reverse" ? " " + tier : "";
       const auto = isOn && (any || p.pin === 0);
       const cls = "plat-btn" + tierCls + (via ? " via" : "") + (auto ? " auto" : "") + (discouraged && !unreachable ? " discouraged" : "") + (any ? " any" : label ? " numbered" : "") + (isHot ? " hot" : "");
@@ -1188,8 +1191,7 @@ export class StopMarkers {
       case "tram": return [name, t("issues.tramTrack")];
       case "port": return [name, t("issues.portStop")];
       case "oneWay": return [name, t("stopMarkers.wrongWay")];
-      case "room": return [name, noRoomForCrossovers(hv?.[1] ?? -1, hv?.[2] ?? -1)];
-      default: return [name, t("stopMarkers.noTrack")];
+      default: return [name, t("stopMarkers.add"), ...shiftAdd];
     }
   }
 
@@ -1326,7 +1328,7 @@ export class StopMarkers {
     const hv = !platHit && this.line ? hoverTier(this.line.num, Number(id)) : null;
     const hvTier = hv?.[0];
     const bulk = this.tierOf(id);
-    const refused: StopTier = hvTier === 9 ? "tram" : hvTier === 11 ? "oneWay" : !shift && hvTier === 12 ? "room" : bulk;
+    const refused: StopTier = hvTier === 9 ? "tram" : hvTier === 11 ? "oneWay" : bulk;
     if (refused === "tram" || refused === "port") {
       this.refuseMark(id, [t(refused === "port" ? "issues.portStop" : "issues.tramTrack")], px, py);
       return;
@@ -1337,22 +1339,11 @@ export class StopMarkers {
       if (this.line?.stops.length) refusedAt(this.line.num, Number(id));
       return;
     }
-    if (refused === "room") {
-      const msg = noRoomForCrossovers(hv![1], hv![2]);
-      this.refuseMark(id, [this.names.get(id) ?? t("stopMarkers.station"), msg], px, py, msg);
-      return;
-    }
-    if (refused === "cut") {
-      const name = this.names.get(id) ?? t("stopMarkers.thatStation");
-      this.refuseMark(id, [t("stopMarkers.cutOff", { name }), t("stopMarkers.drawFirst")], px, py);
-      if (this.line?.stops.length) refusedAt(this.line.num, Number(id));
-      return;
-    }
     this.hideTag();
     // T-4749: a platform button turns its platform alone
     if (h?.id === id && h.side !== null) {
       const p = this.plats.get(id)?.find((q) => q.side === h.side && q.place === h.place);
-      if (p && !this.platOn(id, p) && this.platReachOf(id, p) === false) {
+      if (p && !this.platOn(id, p) && (this.platWrongWay(id, p) || this.platReach.get(`${id}/${p.side}/${p.place}`)?.[0] === 3)) {
         const msg = this.platWhy(id, p);
         this.refuseMark(id, [this.names.get(id) ?? t("stopMarkers.station"), msg], px, py, msg);
         return;
