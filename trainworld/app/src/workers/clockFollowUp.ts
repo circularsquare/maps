@@ -7,7 +7,7 @@ import { forget, game, sendRows, sendState, stateSteps } from "./clockMain";
 import { isPanic, MODEL_RESTORED, panicLater, recover } from "./clockPanic";
 import { postCfg, postDiagram, posted } from "./clockPost";
 import { cs, gameNow, lapped, send } from "./clockState";
-import { editSteps, loadsOwed, scheduleSnapshot } from "./clockDemand";
+import { editSteps, loadsOwed, scheduleSnapshot, STEP_SLICE_MS } from "./clockDemand";
 import { bookTrains } from "./clockMoney";
 import { checkEditInvariants } from "./clockInvariants";
 
@@ -29,8 +29,8 @@ export function sendStale(seq: number) {
 // until the previews asked while it was applied are answered, so the ghost waits for the model's
 // change only. Nothing but the previews sees the model ahead of its state: questions, demand's
 // results and trips from a timer wait for it (T-4272, T-4281), any other message runs it first.
-// T-3803: its state is built a piece a task, and an edit that comes between the pieces goes ahead
-// (`goesAhead`), the two edits sharing one state.
+// Short pieces share a task to avoid nested timer delays. Between tasks an eligible edit
+// goes ahead (`goesAhead`), the two edits sharing one state.
 
 /** how long an `early` edit's state waits for the ghost the track tool asks on its answer, ms */
 export const EARLY_WAIT_MS = 30;
@@ -49,7 +49,7 @@ interface StateAsk { net: boolean; name: boolean; service: boolean; effectiveAt?
 export interface Waiting { shareRows: boolean; owes: () => boolean; worldSent: () => void }
 /** `after`: the edits' work after the state (each answers its edit once). `step`: work that can go ahead of the state
  * a few ms a task (the boarding account's lines), true while more is left; previews asked meanwhile are answered
- * between the steps. `job`: the state being built a piece a task (T-3803), `rows` the rows it has built. `carry`: an
+ * between the steps. `job`: the state being built in slices, `rows` the rows it has built. `carry`: an
  * edit came before the state went, so the next edit's follow-up takes this one in (one state for both). */
 interface FollowUp { ask: StateAsk; after: () => void; fail: () => void; waiting: Waiting[]; step?: () => boolean; job?: Generator<void, void, void>; rows?: ClockState; carry?: boolean }
 export let followUp: FollowUp | null = null;
@@ -89,7 +89,7 @@ function joined(a: FollowUp, b: FollowUp): FollowUp {
 const SETTLE_PIECES = ["settle: trains noted", "settle: services", "settle: weekend copy", "settle: rates and departures", "settle: timing"]; // i18n-ignore: diagnostics, not shown to players
 /** the follow-up's state, its trips, and its edits' work after it, a piece per `next` */
 function* followSteps(f: FollowUp): Generator<void, void, void> {
-  cs.timing = {};
+  cs.timing = import.meta.env.DEV ? { tasks: 1 } : {};
   // (from its first edit's apply to its state begun: the queue and the held wait)
   cs.timing.fromApply = performance.now() - f.ask.at;
   const model = cs.api!;
@@ -106,6 +106,7 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
     worldSent(f);
     yield;
   }
+  const settleAt = import.meta.env.DEV ? performance.now() : 0;
   cs.piece = "settle";
   if (model.owes()) {
     model.set_now(gameNow());
@@ -117,6 +118,7 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
     if (cs.api!.has_riders()) for (const step = editSteps(false); step();) yield;
     f.ask.board = false;
   }
+  if (import.meta.env.DEV) cs.timing.settleWall = performance.now() - settleAt;
   yield* state(a.trips);
   // the schematic reads its names off the world when a graph comes, so the same graph again
   if (light && a.name && postCfg.diagramOn) postDiagram();
@@ -155,8 +157,8 @@ function followPanic(err: unknown) {
   return true;
 }
 
-/** a follow-up's steps a task each, then its state a piece a task (T-3803), outside the message queue: a message
- * that reads the model runs what is left of it first, and an edit may come between the pieces (`standAside`) */
+/** A message that reads the model runs the remaining work first. An edit may come between
+ * slices outside the message queue (`standAside`). */
 export function stepThenRun(f: FollowUp) {
   if (followUp !== f) return;
   try {
@@ -166,17 +168,27 @@ export function stepThenRun(f: FollowUp) {
     send({ kind: "error", message: String(err) });
   }
   f.step = undefined;
-  f.job ??= followSteps(f);
   pump(f);
 }
-/** one piece of the follow-up's state, the next a task later */
+function jobForTask(f: FollowUp) {
+  if (import.meta.env.DEV && f.job) cs.timing.tasks++;
+  return f.job ??= followSteps(f);
+}
 function pump(f: FollowUp) {
-  if (followUp !== f || !f.job) return;
+  if (followUp !== f) return;
   // (so nothing in the piece runs it again: the trips at its end run a waiting follow-up first)
   followUp = null;
-  let done: boolean | undefined;
-  const job = f.job;
-  try { done = lapped(() => cs.piece, () => job.next().done); } catch (err) {
+  let done: boolean;
+  const job = jobForTask(f);
+  try {
+    done = lapped(() => cs.piece, () => {
+      const start = performance.now();
+      do {
+        if (job.next().done) return true;
+      } while (!followUp && performance.now() - start < STEP_SLICE_MS);
+      return false;
+    });
+  } catch (err) {
     if (followPanic(err)) return f.fail();
     f.job = undefined;
     if (!followUp) followUp = f;
@@ -276,7 +288,7 @@ export function runFollowUp(why: string) {
   if (!f) return;
   const t0 = performance.now();
   try {
-    const g = (f.job ??= followSteps(f));
+    const g = jobForTask(f);
     while (!g.next().done);
   } catch (err) { f.fail(); throw err; } finally {
     const k = "forced:" + why;

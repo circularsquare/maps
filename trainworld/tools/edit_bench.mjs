@@ -133,7 +133,7 @@ function INSTALL() {
   if (typeof c.post === 'function') {
     const post = c.post.bind(c);
     c.post = (msg, tr) => {
-      if (msg.kind !== 'epoch') push('post', { kind: msg.kind, op: msg.op?.op, seq: msg.seq, q: msg.q?.what, ticket: msg.op?.ticket, station: msg.op?.station });
+      if (msg.kind !== 'epoch') push('post', { kind: msg.kind, op: msg.op?.op, seq: msg.seq, q: msg.q?.what, ticket: msg.ticket ?? msg.op?.ticket, station: msg.op?.station });
       if (msg.kind === 'edit') {
         edits.set(msg.seq, { step: eb.step, seq: msg.seq, edit: msg.op });
         eb.requests.push(msg);
@@ -295,6 +295,7 @@ function stepDetail(ev, long, i, t0, netIn, netTake, built) {
   const trips = after(netIn, (e) => e.k === 'trips');
   const setNet = netIn < 0 ? -1 : after(netIn, (e) => e.k === 'r.setNetwork');
   const snap = after(i, (e) => e.k === 'snapshot');
+  const name = ev[i].ticket == null ? -1 : after(i, (e) => e.k === 'post' && e.kind === 'stationName' && e.ticket === ev[i].ticket);
   const end = t0 + (built ?? 0);
   const round = (o) => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 10) / 10 : v]));
   return {
@@ -302,6 +303,7 @@ function stepDetail(ev, long, i, t0, netIn, netTake, built) {
     tripsIn: trips >= 0 ? r0(ev[trips].t - t0) : null, tripsTiming: trips >= 0 ? round({ ...(ev[trips].timing ?? {}), boardMs: ev[trips].boardMs }) : null,
     takeMs: netTake >= 0 ? r0(ev[netTake].ms) : null, setNetMs: setNet >= 0 ? r0(ev[setNet].ms) : null,
     snapIn: snap >= 0 ? r0(ev[snap].t - t0) : null,
+    namePost: name >= 0 ? r0(ev[name].t - t0) : null,
     long: long.filter((x) => x.t + x.ms >= t0 && x.t <= end).map((x) => [r0(x.t - t0), r0(x.ms)]),
   };
 }

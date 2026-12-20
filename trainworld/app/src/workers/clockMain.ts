@@ -17,7 +17,7 @@ import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineR
 import { lineRailsOf, linesById, railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
-import { buildSnapshot, busRow, complexInputs, complexOfNodes, demandState, forgetKeeps, groundK, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, STEP_SLICE_MS, takeSnapWhy } from "./clockDemand";
+import { buildSnapshot, busRow, complexInputs, complexOfNodes, demandState, forgetKeeps, groundK, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
 import { forgetWorked } from "./clockWorked";
 import { moneyState } from "./clockMoney";
@@ -602,7 +602,6 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     if (pieces) {
       cs.piece = ROWS_PIECES.stamps;
       const start = performance.now();
-      let slice = start;
       while (true) {
         const before = performance.now();
         const step = a.stamp_ahead();
@@ -610,7 +609,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
         const end = performance.now();
         if (step === 1) cs.timing.sKeptAhead += end - before;
         else cs.timing.nAhead++;
-        if (end - slice >= STEP_SLICE_MS) slice = yield* resume(ROWS_PIECES.stamps, end);
+        yield* resume(ROWS_PIECES.stamps, end);
       }
       cs.timing.sAhead = performance.now() - start - rowsBetween;
     }
@@ -925,6 +924,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   const pieces = rowsCanGo();
   const started = performance.now();
   const { state: s, rowsBetween } = yield* buildStateSteps(false, pieces);
+  if (import.meta.env.DEV) cs.timing.gapRows = rowsBetween;
   const t0 = started + rowsBetween;
   const t1 = performance.now();
   freezeCheckpoint("build-state-end", { ms: t1 - t0 });
@@ -997,6 +997,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   const t2 = performance.now();
   const out = (s.net = netForPost(n, postCfg.patchMode === "check" ? networkFromState(ns) : undefined));
   s.ms = [t1 - t0 + tablesMs, t2 - t1 - between - tablesMs];
+  if (import.meta.env.DEV) cs.timing.gapNet = between;
   [cs.timing.state, cs.timing.buffers] = s.ms;
   for (const k in netLaps) cs.timing["n." + k] = netLaps[k];
   for (const [k, v] of Object.entries(netWork)) if (typeof v === "number") cs.timing["w." + k] = v;
