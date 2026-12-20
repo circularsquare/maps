@@ -2,57 +2,77 @@
 
 **Call before launch (orch 12, 12-20), replacing the probe's fix below:** build the simpler model from the Opus check (notes/T-7253-check.md, VERDICT line). In `crossover_through` (ways.rs), a crossover or branch is skipped by a run only when its stored way is automatic or set both ways; one the player set one way ends the run and counts toward the single's direction. No `crossover_shape`, no neighbour test, `mark_old_branches` untouched. Her yes (a-2026-12-20-38): "ok. yes." R55's wording stays. Held save: line 17 of trainsworld-sao-paulo-day-925.save gets a new pin at landing (pins are append-only), not a removed one. The new test folds into an existing R55 test (R55 is at its 5-test cap). Also show, in that test, that working out the ways a second time changes nothing (no back-and-forth).
 
-From the Neon probe of 12-20 (report r-08f01720), copied below unchanged. Cause (B): crossover_across in sim/src/track/ways.rs takes Y-fork chords at a station throat for crossovers, so T-7112's automatic single-track ways strand both western approaches to the stop.
+Rewritten 12-20 after the Opus re-check (notes/T-7253-check.md), against master 87cd3a70c. Nothing here was run.
 
-## Production files
+## Simplest model and invariant
+- **Invariant:** a run of automatic single track passes a crossover's end only when that crossover's stored way (`oneway_of`) is 0 or 3. A crossover the player set one way (1 or 2) is a junction like any other: the run ends there and the crossover's way votes at that end (`end_vote`, `join_away`).
+- It reads only stored state, so working out the ways again cannot change them. Nothing is derived and repaired.
+- **Cause on the save:** E1745 (way 2) and E1743 (way 1) are set one way, but `crossover_through` at N1748 and N1747 still sweeps E1744 and E1741 into the one-way side runs. That strands both west approaches to Teleferico da Providencia (N1764), so Line 2's return run detours 3 km to Santos Dumont.
+- **With the change** (traced by the check, to be confirmed on the save): N1748 and N1747 become all-single junctions; the group rule finds disagreeing outer ends at N1724 and returns None; E1744 and E1741 come out two-way; E1745 and E1743 can be reached again.
+- **Nothing simpler:** the probe's `crossover_shape` neighbour test guessed shape from geometry and also changed `mark_old_branches`. Automatic turnback crossovers are laid with way 3 (wasm/turns.rs:523), so they are still skipped.
+- **Track rules:** 0 rows added, 0 removed. R55's words stay; its code cell gains `crossover_through`.
+- **Goals:** no refusal, rollback or undo added; no goal made less true. Same approach she said yes to.
 
-- trainworld/sim/src/track/ways.rs#crossover_across#crossover_shape
-- trainworld/sim/src/track/wasm/mend_tests.rs (a test on the Sao Paulo day-925 save: Line 2 turns at its end stops; the existing T-7112 crossover tests still pass)
-- trainworld/checks/held-saves.mjs pin for trainsworld-sao-paulo-day-925.save line 17 removed
+## Changes
+- **ways.rs `crossover_through`:** the one `crossover_across` end at the node counts only when `oneway_of` of its piece is 0 or 3; otherwise return None. Update its doc comment to say so. No other function changes.
+- **checks/fixtures/t7253-sao-paulo-day-925.save:** byte copy of `C:\Users\anita\projects\maps\artifacts\trainworld\feedback\discord\bug-reports\1581360765879713963-1-trainsworld-sao-paulo-day-925.save` (131,127 bytes, SHA-256 1F54DF0C...6DF73, same as the held-saves copy).
+- **docs/test-scenes.md "Her saves":** one bullet under the fixtures list: the file, "Discord community save 12-20: Line 2 (line 17) serves Teleferico da Providencia from the west over one-way branch chords E1745/E1743", the test name, T-7253.
+- **docs/track-rules.md R55:** code cell adds `crossover_through` beside `run_through`.
+- **wasm/oneway_tests.rs:** a plain helper fn `t7253_sao_paulo_line2_reaches_its_middle_stop` (no `#[test]`), called from `t7112_ways_after_an_edit_match_a_reload` beside the T-7128 calls. It loads the fixture through `mend_tests::load_fixture_save` (returns early when absent), `TrackApi::new(-46.63, -23.55, true)` and `set_load_level`, like `load_t7112_fixture`. It must show:
+  1. Premise (true on master): E1745 runs N1743-N1748, E1743 runs N1743-N1747; `oneway_of` is 2 and 1. If ids differ, stop and report.
+  2. `edge_way` is 0 for E1744 and E1741 (master: 1). Fails on master.
+  3. Line 17 turns back only at its end stops: its `back_path` enters N1764 over E1745 or E1743, and has no reversal (two consecutive entries on one piece in opposite directions) at Santos Dumont or anywhere but its two end stops, Praca XV and Terminal Gentileza (find nodes with `scenes::station_named`). Fails on master (reverses at N1049, back[51..52], and at N1764, back[79..80]).
+  4. No back-and-forth: `all_ways` equals that of a save and reload.
+  5. The edit that can fail: `set_edge_oneway(E1745, 0)`, then back to 2; `all_ways` equals a reload of the edited save, and E1744 is two-way again.
+- **Order:** add the fixture and helper first and run it on master; it must fail on 2 and 3. Then change `crossover_through`.
+
+## Readers of `crossover_through` (one owner: ways.rs; the way it reads is owned by `TrackRec`, read through `oneway_of` ways.rs:29)
+- ways.rs:155 `flip_reversals` (called at world/load.rs:792)
+- ways.rs:423 `past_crossover` -> ways.rs:439 `way_step` -> ways.rs:288 `track_trace` (readers ways.rs:312 `agreed_way`, wasm/oneway.rs:230, :441) and ways.rs:457 `run_through` (readers ways.rs:628, :646, :659)
+- ways.rs:640 `single_junction` (readers ways.rs:618, :654, :697)
+- Not a reader: `track_on_past_crossover` (net/conns.rs:1724), a separate walk.
+
+## Tests that could move
+`t7117_set_way_carries_past_a_crossover_end`, `t7176_double_track_way_carries_past_a_crossover_to_a_fork`, `t7112_passing_loop_keeps_its_ways`, `t7112_bypass_keeps_its_ways`, turns_tests `t7112_crossover_keeps_automatic_leg_ways`, and the Berlin day-55/56 tests in mend_tests.rs. If one fails because its crossover is stored one way, stop and report test, expected, got; never change the expected value.
+
+## Deletes
+Nothing. The probe's `t7253_probe` was already removed.
 
 ## What the player will see
+On that save, Line 2 reaches Teleferico da Providencia from the west again and turns back only at its end stops, as in 0.5.0.4, without the 3 km trip to Santos Dumont. Anywhere a crossover or branch is set one way, the automatic single track it leaves from can come out two-way (her yes covers this). No new player text. Changelog: one `--fix` item, track area; while T-7112 is unpublished (the bug is new since 0.5.0.4), add `--note "fixes unreleased T-7112"`.
 
-On that save and any network with a Y-shaped station throat of short branch chords, the line reaches its stop from both sides again and turns back where 0.5.0.4 did. Real crossovers keep the one-way ways T-7112 gives them.
+## Not asked for
+None.
 
-## Probe
+## Edit time and derived state
+- Edit time ok: one O(1) `oneway_of` read per crossover candidate inside existing walks. No new scan or loop.
+- Derived state: none.
 
-Ran a temporary `#[ignore]` probe (`t7253_probe` in `wasm/mend_tests.rs`, restored after the run) on `1581360765879713963-1-trainsworld-sao-paulo-day-925.save` against `master`.
+## Production files
+- trainworld/sim/src/track/ways.rs#crossover_through
+- trainworld/sim/src/track/wasm/oneway_tests.rs#t7112_ways_after_an_edit_match_a_reload#t7253_sao_paulo_line2_reaches_its_middle_stop
+- trainworld/checks/fixtures/t7253-sao-paulo-day-925.save
+- trainworld/docs/track-rules.md (R55 code cell only)
+- trainworld/docs/test-scenes.md ("Her saves")
 
-### Verdict: **(B) `crossover_across` misclassified a Y-fork / station-throat branch chord as a crossover**
+Not the builder's: the held-saves pin. At landing the orchestrator runs `node trainworld/checks/held-saves.mjs` and adds `agent-tree.mjs finish <tree> --pin "trainsworld-sao-paulo-day-925.save:17" --why "T-7253: one-way branch chords end automatic runs"`. Another held line moving is reported, not pinned.
 
-- **(A) ruled out:** `1719 -> 1744 -> 1745` is **not** a turnback at an end stop. L17 ("Line 2", Rio VLT) runs between **Praça XV** (`N1756`, end stop) and **Terminal Gentileza** (`N1769`, end stop); both end stops already turn back cleanly at their platforms (`back[0]` `E1680 dir=1 stub_leg=true` at `N1769`, `back[102]` `E1712 dir=0 stub_leg=true` at `N1756`). `1719 -> 1744 -> 1745 -> 1720 -> N1764` is a **mid-run through move** on run 1 into stop `[1]` of 8, **Teleférico da Providência** (`N1764`). `stub_moves()` has zero moves on `1719`, `1744`, or `1745` (the only 6 stub moves in the neighbourhood are on `E1739`/`E1748`/`E1355`/`E1357` on the east side of `N1764`, which the detour uses to reverse at `N1764`).
-- **(C) ruled out:** `turnbacks_enabled() == true`; `route_cycle` and `propose_cycle` both return `Some((1563.687 s, [53, 103], laid = []))`. No turnback crossover at an end stop can fix a mid-run one-way single (`E1744`) blocking access to `E1745`, and `E1744` is not legitimately one-way (making it one-way westbound strands `E1745` as unreachable dead track).
-- **(B) confirmed:** `E1745` (`N1743 -> N1748`, `48.2 m`, `way=2` = `N1748 -> N1743`, `recs=[(0, 2, false)]`, `is_crossover_single=false`) and `E1743` (`N1743 -> N1747`, `51.5 m`, `way=1` = `N1743 -> N1747`, `recs=[(0, 1, false)]`, `is_crossover_single=false`) both return `stub_crossover == true` and `crossover_across == true`, even though they are the two arms of a **Y-fork / 2-to-3 station throat** feeding the middle platform `N1764` (`Teleférico da Providência`).
+## Done command
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (routes move)
+- `node trainworld/checks/gates.mjs --change fix`
+- Budget row "Trip figures, sim"; no benchmarks. The orchestrator's NYC figure diff at landing as usual.
 
-### Observed topology around `1719 -> 1744 -> 1745`
+## Estimate
+About 45-60 min, Gemini Neon. Similar: T-7117 (ways.rs, +37/-21) launch to landing 32 min; T-7176 (+13/-21) 76 min with queueing. Here about 10 lines of code plus a 40-line test helper, one fixture and two doc lines, with a full suite run.
 
-Double track `E1719` (`N1725 -> N1724`, `187.5 m`, `tr=2`, `slots=[2, 1]`) splits at `N1724` into a 3-track station throat for **Teleférico da Providência** (3 parallel single-track stations: north `N1765` westbound, middle `N1764` two-way west / double east, south `N1728` eastbound):
+## Appendix: the Neon probe of 12-20 (report r-08f01720)
+Ran a temporary `#[ignore]` probe on the save against master (since removed). Verdict (B): `crossover_across` treats the two arms of a Y-fork station throat as crossovers.
+- **(A) ruled out:** L17 ("Line 2", Rio VLT) runs Praca XV (N1756) to Terminal Gentileza (N1769); both end stops already turn cleanly (`back[0]` E1680 at N1769, `back[102]` E1712 at N1756). `1719 -> 1744 -> 1745 -> 1720 -> N1764` is a mid-run move into stop [1] of 8, Teleferico da Providencia (N1764).
+- **(C) ruled out:** turnbacks on; `route_cycle` and `propose_cycle` both give 1563.687 s, `[53, 103]`, nothing laid.
+- **(B) confirmed:** E1745 (N1743->N1748, 48.2 m, stored way 2) and E1743 (N1743->N1747, 51.5 m, stored way 1) both pass `crossover_across`.
+- **Topology:** double E1719 splits at N1724 into a 3-track throat. North leg: N1724 <- E1744 (stored 0, derived 1) <- N1748 <- E1740 (way 1) <- E1736 <- N1765. South leg: N1724 -> E1741 (stored 0, derived 1) -> N1747 -> E1742 (way 1) -> E1737 -> N1728. Middle: N1743 has E1720 (two-way, to N1764) on one side and E1745, E1743 on the other.
+- **Effect:** `crossover_through(1743)` is None (two crossovers), but at N1748 and N1747 each chord is the only one, so E1744 and E1741 join the one-way side runs and both chords become unreachable. L17's return run (103 entries, 12,922.7 m against forward 53, 5,535.6 m) passes N1764 on the south track, turns at Santos Dumont (N1049, back[51..52]), comes back to N1764 from the east (E1739, back[79]) and reverses there.
+- **Its fix (rejected by the call):** a `crossover_shape` neighbour test in `crossover_across`.
+- **For T-7219 (filing, not build):** its Context should say "a branch set one way ends the run"; `branch_through` does not exist on master. Check N1748 and N1747 there.
 
-- **North leg:** `N1724` ← `E1744` (`N1748->N1724`, `45.4 m`, `recs=[(0, 0, false)]`, derived `way=1` westbound) ← `N1748` ← `E1740` (`N1741->N1748`, `45.2 m`, `recs=[(0, 1, false)]`, `way=1` westbound) ← `N1741` ← `E1736` (`way=2`) ← `N1765`.
-- **South leg:** `N1724` → `E1741` (`N1724->N1747`, `40.9 m`, `recs=[(0, 0, false)]`, derived `way=1` eastbound) → `N1747` → `E1742` (`N1747->N1745`, `46.6 m`, `recs=[(0, 1, false)]`, `way=1` eastbound) → `N1745` → `E1737` (`way=1`) → `N1728`.
-- **Middle-platform Y-throat (`N1743`):**
-  - `N1743`: `side=1` has `E1720.w0` (`N1743->N1764`, `62.3 m`, `way=0` two-way); `side=0` has **both** `E1745.w0` (`N1743->N1748`, `way=2` eastbound) and `E1743.w0` (`N1743->N1747`, `way=1` westbound).
-  - `N1748`: `side=0` has `E1744.w0`; `side=1` has `E1740.w1` (westbound) and `E1745.w1` (eastbound).
-  - `N1747`: `side=0` has `E1741.w1`; `side=1` has `E1742.w0` (eastbound) and `E1743.w1` (westbound).
-
-Because `E1745` and `E1743` both pass `crossover_across`:
-1. At `N1743`, `crossover_through(1743)` returns `None` (two `crossover_across` singles meet there).
-2. Yet at `N1748`, `E1745` is the sole `crossover_across` single, so `crossover_through(1748)` returns `Some((E1744.w0, E1740.w1))`, sweeping `E1744` into the westbound run `[1744, 1740, 1736, 1764, 1747]` (`way=1`, `N1748->N1724`). That makes `E1745` (`N1748->N1743`) unreachable from any train.
-3. Symmetrically, at `N1747`, `crossover_through(1747)` sweeps `E1741` into the eastbound run (`way=1`, `N1724->N1747`), making `E1743` (`N1743->N1747`) unreachable as well.
-4. With both west approaches to `N1764` blocked, L17's return run (`len = 103`, `12,922.7 m` vs `fwd len = 53`, `5,535.6 m`) bypasses `N1764` via the south track (`E1741->E1742->E1737->N1728`), runs ~3 km east to **Santos Dumont** (`N1049`, `back[51..52]`), turns back there, returns westbound to `N1764` from the east (`E1739`, `back[79]`), reverses at `N1764` (`back[79..80]`), and then runs eastbound again to `Praça XV`.
-
-### General rule that should hold
-
-- **Turnbacks (`docs/track-rules.md` R27, R73, R80, D1, R100):** a line turns back at its end stop when the track there allows a turn (which L17 already does at `N1769` and `N1756`).
-- **Automatic single-track ways (`docs/track-rules.md` R12, R55):** a crossover does not flip its continuing host tracks two-way (R12), and automatic singles follow their ends (R55) — so only a genuine crossover joining two continuing tracks is skipped by `run_through`, never a Y-fork / throat chord whose other end is itself a Y-fork of chords (`crossover_through(other_n) == None`).
-
-### Simplest fix (without undoing T-7112)
-
-- **File & functions:** `trainworld/sim/src/track/ways.rs` — split the current `crossover_across` body into a private `crossover_shape(&self, s: u32) -> bool`, and narrow `crossover_across(&self, s: u32) -> bool` so it returns `true` only when `self.crossover_shape(s)` holds **and** at both ends `w in 0..2`, if `self.port_count(n) == 3`, no other end at `n` also satisfies `crossover_shape` (i.e. both ends of a crossover sit on continuing tracks, never on a Y-fork of two chords).
-- **Effect:**
-  - Rejects `E1745` and `E1743` (both meet at `N1743`, a 3-end Y-fork of two `crossover_shape` chords), so `run_through(1744)` stops at `N1748` (`E1744` derives two-way `way=0`) and `run_through(1741)` stops at `N1747` (`E1741` derives two-way `way=0`), restoring L17's stored return run (`len = 50`) and making both `E1745` and `E1743` usable again.
-  - Also prevents `mark_old_branches` (`trainworld/sim/src/track/ends.rs:305`) from treating Y-fork chords as crossovers.
-  - Preserves every T-7112 case (single or scissors crossovers between continuing automatic singles, or between double and single; Friesenstrasse day-55/56; passing loops and bypasses), since a real crossover's ends always meet continuing tracks rather than a Y-fork of chords.
-- **Follow-up notes:**
-  - When this fix lands, unpin `trainsworld-sao-paulo-day-925.save:17` from `trainworld/checks/held-saves.mjs` (pinned during T-7218 as an assumed T-7112 outcome).
-  - For **T-7219** (when single-track ways read stored branch marks instead of `crossover_through`): verify `N1748` (`E1744`/`E1740`/`E1745`) and `N1747` (`E1741`/`E1742`/`E1743`), because `mark_old_branches` may still mark `E1745`/`E1743` as geometric branches; T-7219 must not let a through-run skip past an opposing one-way branch and strand `E1745`/`E1743` again.
+VERDICT: simplest
