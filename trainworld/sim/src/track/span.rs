@@ -272,8 +272,9 @@ pub fn stop_deps(ls: &LineSvc, lat: &Lattice, mv: &[Move], r: usize) -> Vec<Vec<
 /// A line's `phi`, `[(period * 2 + run) * n + stop]` (or `period * (n0 + n1) + run_off + stop` for
 /// an asymmetric exact line, T-4897) with each run's stops in its travel order (the boarding account's
 /// layout), from its steady pattern `lat`, with demand's marks (`demand::network::stop_span`):
-/// `SPAN_PASS` at a stop the run passes on the other track (T-3332), where demand boards and alights
-/// nobody; at a stop of `LineSvc::only` (T-4013) `SPAN_NO_BOARD`, or `SPAN_NO_ALIGHT` plus the share.
+/// `SPAN_PASS` at a stop the run passes on the other track (T-3332) or where both boarding and alighting are
+/// barred (T-7180), where demand boards and alights nobody; at a stop of `LineSvc::only` (T-4013, T-7180)
+/// `SPAN_NO_BOARD`, or `SPAN_NO_ALIGHT` plus the share.
 pub fn line_span(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<f32> {
     use crate::track::net::{ALIGHT_ONLY, BOARD_ONLY};
     let mut out = vec![0.0f32; ls.span_len()];
@@ -282,7 +283,7 @@ pub fn line_span(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<f32> {
             let only = ls.stop_only_at(r, k);
             for (q, phi) in stop_phi(deps).into_iter().enumerate() {
                 out[ls.span_slot(q, r, k)] = match only {
-                    _ if ls.runs[r].passes(k) => SPAN_PASS,
+                    _ if ls.runs[r].passes(k) || only == (BOARD_ONLY | ALIGHT_ONLY) => SPAN_PASS,
                     ALIGHT_ONLY => SPAN_NO_BOARD,
                     BOARD_ONLY => SPAN_NO_ALIGHT + phi,
                     _ => phi,
@@ -323,9 +324,11 @@ pub fn span_key(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> u64 {
     }
     // T-4544: nothing for a line without moves
     for v in super::moves::words(mv) { add(v); }
-    // T-4013: nothing for a line without, so its key stays as it was
-    for (k, &o) in ls.only.iter().enumerate().filter(|x| *x.1 != 0) {
-        add(k as u64 | (o as u64) << 32 | 1 << 41);
+    // T-4013, T-7180: nothing for a line without, so its key stays as it was
+    for r in 0..2 {
+        for (k, &o) in ls.only[r].iter().enumerate().filter(|x| *x.1 != 0) {
+            add(k as u64 | (o as u64) << 32 | (r as u64) << 38 | 1 << 41);
+        }
     }
     for r in 0..2 {
         for (k, _) in ls.runs[r].pass.iter().enumerate().filter(|x| *x.1) {

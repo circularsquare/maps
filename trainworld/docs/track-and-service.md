@@ -966,8 +966,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   face is for boarding and disembarking, boarding only or disembarking only (bits 2 to 5 of the face, save level 57). A
   track with an edge on each side is the Spanish solution (one platform record, one stop point), usually one side to board
   and the other to disembark; the second edge is a face like any other, so it makes a strip and spreads the tracks beside
-  it, charged as above. The station panel's picture sets both (ui-inspectors.md "Station view"); a change of use alone costs nothing and is undoable even on a built station. No rule reads what an
-  edge is for yet (Anita's decision 22): no figure moves. Platforms from before faces on a piece (except single-track passing loops) start on their drawn side in the picture (T-5024, notes/T-5024.md), so they can be dragged, have edges added/removed and uses set like new ones; a use-only change keeps laid sides at 0 (free, moves no track), and on a constructed station a side change holds its plan with laid sides at 0 so built track stays unmoved until Construct.
+  it, charged as above. The station panel's picture sets both (ui-inspectors.md "Station view"); a change of use alone costs nothing and is undoable even on a built station. Riders follow the edges as the panel shows them: nobody boards at a platform whose edges are all disembarking only, nobody disembarks where they are all boarding only, on top of the line's own stop setting (`face_only`, folded into `LineSvc::only`). Platforms from before faces on a piece (except single-track passing loops) start on their drawn side in the picture (T-5024, notes/T-5024.md), so they can be dragged, have edges added/removed and uses set like new ones; a use-only change keeps laid sides at 0 (free, moves no track), and on a constructed station a side change holds its plan with laid sides at 0 so built track stays unmoved until Construct.
   **Held until Construct** (T-4829, notes/T-4829.md; `face_plan`): on a constructed station a change of which sides a platform's
   edges are on (an edge dragged across its track in the picture, added or taken away) moves built track, so it waits for
   Construct (her 11-29: "click construct to finalize and shift the tracks"): the face keeps the sides laid now, which trains run
@@ -1849,7 +1848,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   looping-back routes restrict all visits alike), one undoable edit, free; stop edits, station builds, BRT toggles and
   route redraws keep it on stops that remain (projecting bus points onto a redrawn route), removed stops lose it,
   and copies keep it. Demand reads each run's bits through
-  the service span (`LineSvc::only`, `LineSvc::stop_only_at`, `span::line_span`; docs/demand-kernel.md step 4), and a
+  the service span (`LineSvc::only`, `LineSvc::stop_only_at`, `span::line_span`; docs/demand-kernel.md step 4), where
+  the stopped platform's edges (`face_only`, T-7180) add to the line's own setting and a stop both rule out takes no
+  riders (`SPAN_PASS`); a
   change wakes demand as a stop edit does; `busmerge::places_ok` leaves restricted bus stops unmerged. The line panel's
   split stop circle sets it (ui-inspectors.md). Saved in `LBO2` (after `LFC1`, save-levels/T-4333.level: count, then per
   rail or bus line its index, count, and per stop its index in `line_stops` or `plan_route` and packed kind); legacy

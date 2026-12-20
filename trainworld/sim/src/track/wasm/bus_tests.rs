@@ -1391,7 +1391,8 @@ fn bus_stop_only_per_direction_remaps_and_round_trips() {
     let only_of = |a: &TrackApi, l: u32, s: u32| a.line_stop_only(l).chunks_exact(2).find(|c| c[0] == s).map_or(0, |c| c[1] as u8);
     assert_eq!(only_of(&a, b, new_street), k2, "street stop kept its only mark after insert");
     assert_eq!(only_of(&a, b, mid_station), k1);
-    assert_eq!(a.w.svc.lines[b as usize].only[3], k2);
+    let ls = &a.w.svc.lines[b as usize];
+    assert_eq!(pack_only(ls.stop_only_at(0, 3), ls.stop_only_at(1, st2.len() - 1 - 3)), k2);
 
     // save round-trip via LBO2
     let bytes = encode(&a.w.net);
@@ -1449,7 +1450,8 @@ fn bus_stop_only_survives_station_build_brt_redraw_and_copy() {
     for (idx, s) in st1.iter().enumerate() {
         let want = if (s[1] - 1600.0).abs() <= 25.0 && s[5] < 0.0 { k } else { 0 };
         assert_eq!(only_of(&a, b, s[0] as u32), want, "after station build, stop at x={} got wrong only", s[1]);
-        assert_eq!(a.w.svc.lines[b as usize].only[idx], want, "service only at idx={idx}");
+        let ls = &a.w.svc.lines[b as usize];
+        assert_eq!(pack_only(ls.stop_only_at(0, idx), ls.stop_only_at(1, st1.len() - 1 - idx)), want, "service only at idx={idx}");
     }
 
     // 3. Toggle BRT on and off (changes station reach): street stop at x = 1600 keeps its mark
@@ -1506,8 +1508,8 @@ fn bus_circle_and_loopback_street_stop_only_applies_to_all_visits() {
     assert_eq!(a.w.net.line_bus[b as usize].as_ref().unwrap().only.len(), 1);
 
     let ls = &a.w.svc.lines[b as usize];
-    assert_eq!(ls.only[0], k1);
-    assert_eq!(ls.only[n - 1], k1);
+    assert_eq!(pack_only(ls.stop_only_at(0, 0), ls.stop_only_at(1, n - 1)), k1);
+    assert_eq!(pack_only(ls.stop_only_at(0, n - 1), ls.stop_only_at(1, 0)), k1);
     let span = line_span(ls, &a.w.svc.lattice(&a.w.net, b as usize).unwrap(), &a.w.svc.moves_of(b as usize));
     let at = |r: usize, k: usize| stop_span(span[r * n + k]);
     assert!(at(0, 0).1 && !at(0, 0).2, "run 0 start: board only");

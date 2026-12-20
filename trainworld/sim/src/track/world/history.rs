@@ -1671,7 +1671,10 @@ impl TrackWorld {
         }
         if !t.stations.is_empty() {
             for l in 0..self.net.line_count() as u32 {
-                if self.net.line_ok(l) && self.net.line_stops(l).iter().any(|s| t.stations.binary_search(s).is_ok()) {
+                if self.net.line_ok(l)
+                    && (self.net.line_stops(l).iter().any(|s| t.stations.binary_search(s).is_ok())
+                        || self.net.line_runs(l).iter().any(|r| r.iter().any(|rs| t.stations.binary_search(&rs.node).is_ok())))
+                {
                     lines.push(l);
                 }
             }

@@ -509,9 +509,6 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
     let back_rows = d.back.as_ref().map(|_| d.return_rows(net).1).unwrap_or_default();
     let back = d.back.filter(|_| !cycle.one_way).map(|b| (b.stops, b.path));
     let (fwd_stops, fwd_rows) = service_rows(cycle.exact[0], stops, false);
-    if !net.line_only(l).is_empty() {
-        ls.only = stops.iter().map(|&s| net.stop_only(l, s)).collect();
-    }
     ls.kind = crate::track::net::stops_loop_kind(stops, net.line_balloon(l));
     ls.one_way = net.runs_once(l, stops, path);
     ls.asymmetric = !ls.one_way && net.exact_asymmetric(l);
@@ -535,6 +532,40 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
     match (first, second) {
         (Some((a, left_start)), Some((b, left_end))) => {
             ls.runs = [a, b];
+            let has_line_only = !net.line_only(l).is_empty();
+            for r in 0..ls.live_runs() {
+                let n = ls.run_stop_count(r);
+                for k in 0..n {
+                    let mut u = if has_line_only {
+                        let served = ls
+                            .stop_index(r, k)
+                            .and_then(|i| ls.stops.get(i).copied())
+                            .or_else(|| (r == 1 && ls.asymmetric).then(|| back.as_ref().and_then(|b| b.0.get(k).copied())).flatten())
+                            .or_else(|| ls.stop_node(r, k));
+                        served.map_or(0, |s| {
+                            let p = net.stop_only(l, s);
+                            if r == 0 { p & 3 } else { (p >> 2) & 3 }
+                        })
+                    } else {
+                        0
+                    };
+                    if !ls.runs[r].passes(k) && !ls.runs[r].away.iter().any(|x| x.0 as usize == k) {
+                        if let Some(&node_i) = ls.runs[r].stop_idx.get(k) {
+                            if let Some(pid) = ls.runs[r].stop_platform(net, node_i as usize, running) {
+                                if let Some(crate::track::net::PlatformAt::On { face, .. }) = net.platform(pid).and_then(|p| p.at()) {
+                                    u |= crate::track::net::face_only(face);
+                                }
+                            }
+                        }
+                    }
+                    if u != 0 {
+                        if ls.only[r].is_empty() {
+                            ls.only[r].resize(n, 0);
+                        }
+                        ls.only[r][k] = u;
+                    }
+                }
+            }
             // After the swap, lent is in return-run order. A departure can use its
             // turnaround beyond the platform even when the train runs forward there.
             ls.carries_on = match ls.kind {
@@ -634,7 +665,20 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
     if !net.line_only(l).is_empty() || !r.only.is_empty() {
         let resolved = crate::track::bus::resolve_only(net, &plan, net.line_only(l), &r.only);
         if !resolved.is_empty() {
-            ls.only = plan.stops.iter().map(|s| resolved.iter().find(|x| x.0 == s.id).map_or(0, |x| x.1)).collect();
+            let n = plan.stops.len();
+            for (r_idx, shift) in [(0, 0), (1, 2)] {
+                for k in 0..n {
+                    let s_idx = if r_idx == 0 { k } else { n - 1 - k };
+                    let packed = resolved.iter().find(|x| x.0 == plan.stops[s_idx].id).map_or(0, |x| x.1);
+                    let u = (packed >> shift) & 3;
+                    if u != 0 {
+                        if ls.only[r_idx].is_empty() {
+                            ls.only[r_idx].resize(n, 0);
+                        }
+                        ls.only[r_idx][k] = u;
+                    }
+                }
+            }
         }
     }
     // T-2899: a route that ends where it starts is a circle

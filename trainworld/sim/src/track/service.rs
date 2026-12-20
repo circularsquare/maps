@@ -10,7 +10,7 @@ use super::capacity::Capacity;
 use super::derived::DEntry;
 use super::geom;
 use super::moves::{self, Move, MoveKind, Moves, Pair, Train};
-use super::net::{path_dir, path_edge, LoopKind, Network};
+use super::net::{path_dir, path_edge, LoopKind, Network, PlatformId};
 use super::params::*;
 use super::profile::{self, Hold, Profile};
 
@@ -19,6 +19,8 @@ pub mod check;
 pub mod tripkey;
 
 mod build;
+#[cfg(test)]
+mod edge_use_tests;
 mod eras;
 #[cfg(test)]
 mod handover_tests;
@@ -143,24 +145,19 @@ impl Run {
         p.binary_search_by_key(&place, |x| x.0).map_or(0, |i| p[i].1)
     }
 
-    /// T-5801: where the platform at `self.nodes[k]` lies along this run (`(from, to)`, m from the run's start),
-    /// or `None` where this run's track has no platform there.
-    pub fn platform_span(&self, net: &Network, k: usize, running: bool) -> Option<(f64, f64)> {
+    /// T-7180: the platform a train stands at on `self.nodes[k]`, or `None` where this run's track has no platform there.
+    pub fn stop_platform(&self, net: &Network, k: usize, running: bool) -> Option<PlatformId> {
         if self.segs.is_empty() || k >= self.nodes.len() {
             return None;
         }
         let n = self.nodes[k];
-        let plen = net.platform_len(n) as f64;
-        if plen <= 0.0 {
-            return None;
-        }
-        if k > 0 {
+        let sp = if k > 0 {
             let p = self.segs[k - 1];
             if !net.d_live(p.edge()) || (net.d_inner_to(p) && net.anchor_of(n).is_none()) {
                 return None;
             }
             let side_in = net.d_arrive_side(p).unwrap_or(0);
-            net.stop_point_as(n, side_in, net.d_track(p.edge()), running)?;
+            net.stop_point_as(n, side_in, net.d_track(p.edge()), running)?
         } else {
             let q = self.segs[0];
             if !net.d_live(q.edge()) {
@@ -168,7 +165,19 @@ impl Run {
             }
             let pe = net.d_pentry(q);
             let side_in = net.port_side(path_edge(pe), path_dir(pe)).map_or(0, |s| 1 - s);
-            net.stop_point_as(n, side_in, net.d_track(q.edge()), running)?;
+            net.stop_point_as(n, side_in, net.d_track(q.edge()), running)?
+        };
+        Some(sp.platform)
+    }
+
+    /// T-5801: where the platform at `self.nodes[k]` lies along this run (`(from, to)`, m from the run's start),
+    /// or `None` where this run's track has no platform there.
+    pub fn platform_span(&self, net: &Network, k: usize, running: bool) -> Option<(f64, f64)> {
+        self.stop_platform(net, k, running)?;
+        let n = self.nodes[k];
+        let plen = net.platform_len(n) as f64;
+        if plen <= 0.0 {
+            return None;
         }
         let s = self.node_s[k];
         let ports = if running { net.built_ports(n) } else { net.port_count(n) as usize };
@@ -247,9 +256,10 @@ pub struct LineSvc {
     /// T-3346 stage 2: the pattern the runs' variants were worked out for (`timing::retime`, as
     /// `Lattice::timing_key`); a trip takes one only while the line still runs it.
     pub timed: Option<TimingKey>,
-    /// T-4013, T-4333: per stop (parallel to `stops`), `LineData::only`'s packed per-direction kind
-    /// (`pack_only(run0, run1)`, 0 both ways on and off); empty for a line with none. Demand reads it through `span::line_span`.
-    pub only: Vec<u8>,
+    /// T-4013, T-4333, T-7180: per run and stop in that run's travel order, what riders may not do
+    /// (0 both, `BOARD_ONLY` (1), `ALIGHT_ONLY` (2), or 3 neither), folded from `LineData::only` and the
+    /// stopped platform's edges (`face_only`); empty per run when unrestricted. Demand reads it through `span::line_span`.
+    pub only: [Vec<u8>; 2],
 }
 
 impl Run {
@@ -436,16 +446,12 @@ impl LineSvc {
         }
         mask
     }
-    /// T-4013, T-4333: what riders may do at run `r`'s `k`-th stop (in run `r`'s travel order):
-    /// 0 both, `BOARD_ONLY` (1), or `ALIGHT_ONLY` (2).
+    /// T-4013, T-4333, T-7180: what riders may not do at run `r`'s `k`-th stop (in run `r`'s travel order),
+    /// combining the line's setting and the platform's edges: 0 both, `BOARD_ONLY` (1) nobody disembarks,
+    /// `ALIGHT_ONLY` (2) nobody boards, or 3 neither.
     #[inline]
     pub fn stop_only_at(&self, r: usize, k: usize) -> u8 {
-        if self.only.is_empty() {
-            return 0;
-        }
-        let Some(idx) = self.stop_index(r, k) else { return 0 };
-        let packed = self.only.get(idx).copied().unwrap_or(0);
-        if r == 0 { packed & 3 } else { (packed >> 2) & 3 }
+        self.only[r].get(k).copied().unwrap_or(0)
     }
     /// Riders a train, bus or boat takes at crush.
     pub fn crush(&self) -> f64 {

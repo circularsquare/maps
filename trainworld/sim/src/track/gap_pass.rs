@@ -689,7 +689,7 @@ impl TrackWorld {
             // the stops each run leaves for a shared stretch, as (stop, hop)
             let ks: [Vec<(usize, u32)>; 2] = std::array::from_fn(|r| {
                 (0..n.saturating_sub(1))
-                    .filter(|&k| !ls.runs[r].passes(k) && ls.stop_only_at(r, k) != ALIGHT_ONLY)
+                    .filter(|&k| !ls.runs[r].passes(k) && ls.stop_only_at(r, k) & ALIGHT_ONLY == 0)
                     .filter_map(|k| {
                         let h = shared(r, k)?;
                         let next = hop_id.len() as u32;
@@ -704,7 +704,7 @@ impl TrackWorld {
             let spaced = !daily && net.autospace(l);
             let alone: [f64; 2] = std::array::from_fn(|r| {
                 (0..n.saturating_sub(1))
-                    .filter(|&k| !ls.runs[r].passes(k) && ls.stop_only_at(r, k) != ALIGHT_ONLY && shared(r, k).is_none())
+                    .filter(|&k| !ls.runs[r].passes(k) && ls.stop_only_at(r, k) & ALIGHT_ONLY == 0 && shared(r, k).is_none())
                     .count() as f64
             });
             let ofs = lat.shift + lat.lead;

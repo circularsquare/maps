@@ -198,7 +198,7 @@ fn boarding_only_stops_round_trip_and_undo() {
     assert!(r.dirty.service.demand.contains(&l), "demand is told");
     assert_eq!(w.net.line_only(l), &[(a, k_a), (b, k_b)], "a station no stop of the line is dropped");
     let ls = &w.svc.lines[l as usize];
-    assert_eq!(ls.only, vec![k_a, k_b]);
+    assert_eq!(ls.only, [vec![BOARD_ONLY, ALIGHT_ONLY], vec![0, ALIGHT_ONLY]]);
     let span = line_span(ls, &w.svc.lattice(&w.net, l as usize).unwrap(), &w.svc.moves_of(l as usize));
     // run 0 lists stop a then b, run 1 b then a
     for q in 0..PERIOD_HOURS.len() {
@@ -216,7 +216,7 @@ fn boarding_only_stops_round_trip_and_undo() {
     assert_eq!(encode(&back), with);
     let r = w.undo().unwrap().unwrap();
     assert!(r.dirty.service.demand.contains(&l), "demand is told of the undo");
-    assert!(w.net.line_only(l).is_empty() && w.svc.lines[l as usize].only.is_empty());
+    assert!(w.net.line_only(l).is_empty() && w.svc.lines[l as usize].only.iter().all(Vec::is_empty));
     assert_eq!(encode(&w.net), bytes);
 }
 

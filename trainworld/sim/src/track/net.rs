@@ -411,10 +411,22 @@ pub const FACE_SIDES: u16 = FACE_LEFT | FACE_RIGHT;
 pub const FACE_BLUEPRINT: u16 = 1 << 8;
 /// T-3977: what a platform edge is for, bits 2 and 3 of a `face` for the left edge, 4 and 5 for the right: 0 riders
 /// board and disembark, `BOARD_ONLY` they only board (the Spanish solution's side for getting on), `ALIGHT_ONLY` they only
-/// disembark. No rule reads it yet (decision 22: no effect on the figures); set only on a side the face has.
+/// disembark. Read by `face_only`; set only on a side the face has.
 pub fn face_use(face: u16, right: bool) -> u8 {
     let at = if right { 4 } else { 2 };
     ((face >> at) & 3) as u8
+}
+/// T-7180: what riders may not do at a platform as the station panel shows it (`face_planned`): 0 both, `BOARD_ONLY` (1)
+/// nobody disembarks, `ALIGHT_ONLY` (2) nobody boards. Edges combine by AND (a Spanish platform with one edge each way
+/// allows both); a pre-faces platform with no sides reads its single edge's use.
+pub fn face_only(face: u16) -> u8 {
+    let f = face_planned(face);
+    match f & FACE_SIDES {
+        FACE_LEFT => face_use(f, false),
+        FACE_RIGHT => face_use(f, true),
+        FACE_SIDES => face_use(f, false) & face_use(f, true),
+        _ => face_use(f, false).max(face_use(f, true)),
+    }
 }
 /// T-3977: `face` with one edge's use set (`face_use`); the edge's own bit is the caller's.
 pub fn with_face_use(face: u16, right: bool, u: u8) -> u16 {

@@ -79,7 +79,7 @@ pub fn stop_pats(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<Option<Pat>> {
             let m = p.dep.len().min(p.arr.len()).min(nr);
             for k in 0..m.saturating_sub(1) {
                 let only = ls.stop_only_at(r, k);
-                if run.passes(k) || only == ALIGHT_ONLY {
+                if run.passes(k) || only & ALIGHT_ONLY != 0 {
                     continue;
                 }
                 let want = mid - p.dep[k];

@@ -141,7 +141,7 @@ impl TrackApi {
     /// before gets one, which spreads the tracks beside as any face does (`station_spread`, refused where there is no room).
     /// T-4829: on a constructed station a change of sides moves built track, so it is held until Construct (`face_plan`),
     /// which lays it and charges its spread; sides set back to those laid drop the plan. Always an undoable edit, uncharged.
-    /// No rule reads what an edge is for yet (decision 22).
+    /// Riders follow it (`face_only`).
     pub fn set_platform_edges(&mut self, node: u32, platform: u32, right: f64, up: u8, down: u8) -> u32 {
         self.edit_platform_edges(node, platform, None, right, up, down)
     }
