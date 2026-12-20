@@ -1,4 +1,5 @@
 use super::*;
+use crate::track::wasm::test_util::{at_node, edge_at, ends, scenes::TEMPLATE_SIDE};
 
 impl TrackApi {
     fn blueprint_node_ops(&mut self, e: u32, s: f64, tip: (f64, f64)) -> (u32, Vec<Op>) {
@@ -93,4 +94,184 @@ fn t6710_planned_branch_matches_split() {
             assert_eq!((&run.node_s, &run.stop_s, &run.turn), (&other.node_s, &other.stop_s, &other.turn));
         }
     }
+}
+
+#[test]
+fn t6560_blueprint_undo_and_redo_are_answered() {
+    let (mut a, _) = line_and_blueprint();
+    let (mut b, _) = line_and_blueprint();
+    b.set_answer_first(false);
+
+    // 1. Open-ground blueprint click, undone and redone.
+    let before1 = a.save();
+    let open = ends(free(0.0, 5000.0), free(2000.0, 5000.0));
+    assert_eq!(a.add_route(&open, &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(b.add_route(&open, &[], 2, false), 0, "{}", b.issues());
+    a.settle_owed();
+    a.take_settled_running();
+
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    assert!(a.owes());
+    assert!(!a.owes_trains());
+    a.settle_owed();
+    assert!(!a.take_settled_running());
+    assert_eq!(a.save(), b.save());
+    assert_eq!(a.save(), before1);
+
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!(b.redo(), 0, "{}", b.issues());
+    assert!(a.owes());
+    assert!(!a.owes_trains());
+    a.settle_owed();
+    assert!(!a.take_settled_running());
+    assert_eq!(a.save(), b.save());
+
+    // 2. Blueprint click drawn on from the existing blueprint's end, undone and redone.
+    let before2 = a.save();
+    let tip_a = crate::track::wasm::test_util::node_near(&a, 6000.0, 3000.0);
+    let tip_b = crate::track::wasm::test_util::node_near(&b, 6000.0, 3000.0);
+    let ext_a = ends(at_node(&a, tip_a), free(8000.0, 3000.0));
+    let ext_b = ends(at_node(&b, tip_b), free(8000.0, 3000.0));
+    assert_eq!(a.add_route(&ext_a, &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(b.add_route(&ext_b, &[], 2, false), 0, "{}", b.issues());
+    a.settle_owed();
+    a.take_settled_running();
+
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    assert!(a.owes());
+    assert!(!a.owes_trains());
+    a.settle_owed();
+    assert!(!a.take_settled_running());
+    assert_eq!(a.save(), b.save());
+    assert_eq!(a.save(), before2);
+
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!(b.redo(), 0, "{}", b.issues());
+    assert!(a.owes());
+    assert!(!a.owes_trains());
+    a.settle_owed();
+    assert!(!a.take_settled_running());
+    assert_eq!(a.save(), b.save());
+
+    // 3. Station on the running line's track: undo takes the whole path.
+    let ea = edge_at(&a, 3000.0);
+    let eb = edge_at(&b, 3000.0);
+    assert_eq!(a.add_station_as(2, ea, 3000.0, 0.0, 200, "Mid".into(), TEMPLATE_SIDE, 2, 3000.0, 0.0), 0, "{}", a.issue_text());
+    assert_eq!(b.add_station_as(2, eb, 3000.0, 0.0, 200, "Mid".into(), TEMPLATE_SIDE, 2, 3000.0, 0.0), 0, "{}", b.issue_text());
+    a.settle_owed();
+
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    assert!(!a.owes());
+    assert_eq!(a.save(), b.save());
+}
+
+#[test]
+fn t6560_a_runs_clicks_undone_answered_put_back_the_run() {
+    let setup = || {
+        let (mut a, _) = line_and_blueprint();
+        let left = ends(free(0.0, 5000.0), free(2000.0, 5000.0));
+        assert_eq!(a.add_route(&left, &[], 2, false), 0, "{}", a.issues());
+        let n_l = crate::track::wasm::test_util::node_near(&a, 2000.0, 5000.0);
+        let mid = ends(at_node(&a, n_l), free(4000.0, 5000.0));
+        assert_eq!(a.add_route(&mid, &[], 2, false), 0, "{}", a.issues());
+        let mid_edge = a.route_pieces[0];
+        let n_r = crate::track::wasm::test_util::node_near(&a, 4000.0, 5000.0);
+        let right = ends(at_node(&a, n_r), free(6000.0, 5000.0));
+        assert_eq!(a.add_route(&right, &[], 2, false), 0, "{}", a.issues());
+        let n_w = crate::track::wasm::test_util::node_near(&a, 0.0, 5000.0);
+        let n_e = crate::track::wasm::test_util::node_near(&a, 6000.0, 5000.0);
+        let sw = tool_station(&mut a, n_w, 200, "BlueW");
+        let se = tool_station(&mut a, n_e, 200, "BlueE");
+        crate::track::tests::terminals_at_dead_ends(&mut a.w);
+        let planned = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(planned, &[sw, se], 4, 2, 2, 30.0, 420.0, 0, 0x1f77b4, "Planned".into()), 0, "{}", a.issues());
+        assert_eq!(a.delete_edge(mid_edge), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(a.line_broken(planned));
+        (a, planned)
+    };
+    let (mut a, planned) = setup();
+    let (mut b, planned_b) = setup();
+    assert_eq!(planned, planned_b);
+    let before_run = a.save();
+
+    // Two blueprint clicks in one run (before settle_owed): the first mends the planned line.
+    for api in [&mut a, &mut b] {
+        let n_l = crate::track::wasm::test_util::node_near(api, 2000.0, 5000.0);
+        let n_r = crate::track::wasm::test_util::node_near(api, 4000.0, 5000.0);
+        let mend = ends(at_node(api, n_l), at_node(api, n_r));
+        assert_eq!(api.add_route(&mend, &[], 2, false), 0, "{}", api.issues());
+        let extra = ends(free(0.0, 7000.0), free(2000.0, 7000.0));
+        assert_eq!(api.add_route(&extra, &[], 2, false), 0, "{}", api.issues());
+        api.settle_owed();
+        assert!(!api.line_broken(planned));
+    }
+
+    b.set_answer_first(false);
+
+    // Undo click 2 (later click of the run).
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(a.owes());
+    assert!(!a.owes_trains());
+    a.settle_owed();
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    assert_eq!(a.save(), b.save());
+    assert_eq!(a.line_summary(0), b.line_summary(0));
+    assert_eq!(a.line_summary(planned), b.line_summary(planned));
+
+    // Undo click 1 (first click of the run): puts back the run on both.
+    let before_a = crate::track::world::RUNS_PUT_BACK.with(|c| c.get());
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(a.owes());
+    assert!(!a.owes_trains());
+    a.settle_owed();
+    let da = crate::track::world::RUNS_PUT_BACK.with(|c| c.get()) - before_a;
+
+    let before_b = crate::track::world::RUNS_PUT_BACK.with(|c| c.get());
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    let db = crate::track::world::RUNS_PUT_BACK.with(|c| c.get()) - before_b;
+
+    assert!(da > 0, "answered undo of run's first click should put back the run");
+    assert_eq!(da, db);
+    assert_eq!(a.save(), b.save());
+    assert_eq!(a.save(), before_run);
+    assert_eq!(a.line_summary(0), b.line_summary(0));
+    assert_eq!(a.line_summary(planned), b.line_summary(planned));
+
+    // Redo both clicks.
+    for _ in 0..2 {
+        assert_eq!(a.redo(), 0, "{}", a.issues());
+        assert!(a.owes());
+        assert!(!a.owes_trains());
+        a.settle_owed();
+        assert_eq!(b.redo(), 0, "{}", b.issues());
+        assert_eq!(a.save(), b.save());
+        assert_eq!(a.line_summary(0), b.line_summary(0));
+        assert_eq!(a.line_summary(planned), b.line_summary(planned));
+    }
+
+    // Mixed run: blueprint click joined by a station on the running line's track.
+    b.set_answer_first(true);
+    for api in [&mut a, &mut b] {
+        let open = ends(free(0.0, 9000.0), free(2000.0, 9000.0));
+        assert_eq!(api.add_route(&open, &[], 2, false), 0, "{}", api.issues());
+        let e = edge_at(api, 3000.0);
+        assert_eq!(api.add_station_as(2, e, 3000.0, 0.0, 200, "Mid".into(), TEMPLATE_SIDE, 2, 3000.0, 0.0), 0, "{}", api.issue_text());
+        api.settle_owed();
+    }
+    b.set_answer_first(false);
+
+    // Undo station (click 2) then blueprint (click 1): both take the whole path.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(!a.owes());
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    assert_eq!(a.save(), b.save());
+
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(!a.owes());
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    assert_eq!(a.save(), b.save());
 }

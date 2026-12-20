@@ -700,7 +700,7 @@ impl TrackWorld {
                 self.runs
             }
         };
-        self.undo.push(Back { step: (inv, Rates { unknown: true, run, ..Default::default() }), again: None });
+        self.undo.push(Back { step: (inv, Rates { unknown: true, run, local: !trains, ..Default::default() }), again: None });
         self.redo.clear();
         let dirty = Dirty { edges: der.edges.clone(), nodes: der.nodes.clone(), crossings: der.crossings.clone(), ..Default::default() };
         match &mut self.owed {
@@ -712,11 +712,73 @@ impl TrackWorld {
                     p.stale = true;
                 }
             }
-            None => self.owed = Some(Owed { t, der, first: self.undo.len() - 1, trains, later: 0, run, part: None, stored_stops: vec![] }),
+            None => self.owed = Some(Owed { t, der, from: OwedFrom::Click { first: self.undo.len() - 1 }, trains, later: 0, run, part: None, stored_stops: vec![] }),
         }
         self.owed.as_mut().unwrap().reset_stops();
         // (no cost sums: it charges nothing, and an answer's costs are read by no one, as `settle_owed`'s)
         Ok(Local::Answered(EditResult::unpriced(dirty)))
+    }
+
+    /// T-6560: an undo or redo of an edit marked `Rates::local` (changed nothing running trains read),
+    /// answered from what it touches without running services first; `Local::Whole` otherwise (nothing changed).
+    pub fn step_local(&mut self, redo: bool) -> Option<Result<Local, Vec<Issue>>> {
+        debug_assert!(self.owed.is_none(), "step_local with owed services");
+        if !redo {
+            self.drop_done_steps();
+        }
+        if redo {
+            let last = self.redo.last()?;
+            if !last.0.1.local || last.1 != self.undo.len() || !last.2.is_empty() {
+                return Some(Ok(Local::Whole));
+            }
+        } else {
+            let top = self.undo.last()?;
+            if top.again.is_some() {
+                return self.undo.iter().any(|b| b.again.is_none()).then_some(Ok(Local::Whole));
+            }
+            if !top.step.1.local {
+                return Some(Ok(Local::Whole));
+            }
+        }
+        let (op, back) = if redo { self.redo.pop()?.0 } else { self.undo.pop()?.step };
+        let (inv, t, der, _) = match self.apply_checked(op.clone(), false) {
+            Ok(x) => x,
+            Err(e) => {
+                if redo {
+                    self.redo.push(((op, back), self.undo.len(), vec![]));
+                } else {
+                    self.undo.push(Back { step: (op, back), again: None });
+                }
+                return Some(Err(e));
+            }
+        };
+        let whole = !t.schedules.is_empty() || !t.weekend.is_empty() || sets_rates(&self.net, &inv) || self.trains_read(&t, &der);
+        debug_assert!(!whole, "Rates::local set on a step that reads trains or sets schedules/rates");
+        if whole {
+            let _ = self.apply_and_derive(inv);
+            if redo {
+                self.redo.push(((op, back), self.undo.len(), vec![]));
+            } else {
+                self.undo.push(Back { step: (op, back), again: None });
+            }
+            return Some(Ok(Local::Whole));
+        }
+        self.impact.clear();
+        self.runs += 1;
+        let run = self.runs;
+        let inv_rates = Rates { unknown: true, run, local: true, ..Default::default() };
+        let from = if redo {
+            self.undo.push(Back { step: (inv, inv_rates), again: None });
+            OwedFrom::Redo { first: self.undo.len() - 1, back }
+        } else {
+            let at = self.redo.len();
+            self.redo.push(((inv, inv_rates), self.undo.len(), vec![]));
+            OwedFrom::Undo { at, back }
+        };
+        let dirty = Dirty { edges: der.edges.clone(), nodes: der.nodes.clone(), crossings: der.crossings.clone(), ..Default::default() };
+        self.owed = Some(Owed { t, der, from, trains: false, later: 0, run, part: None, stored_stops: vec![] });
+        self.owed.as_mut().unwrap().reset_stops();
+        Some(Ok(Local::Answered(EditResult::unpriced(dirty))))
     }
 
     /// T-4272: whether edits answered from what they touch still owe their services.
@@ -745,10 +807,11 @@ impl TrackWorld {
     /// (leaving merged touches and `p.stale = true` if work had begun). Returns `None` otherwise.
     pub fn take_back_local(&mut self) -> Option<EditResult> {
         let o = self.owed.as_ref()?;
+        let OwedFrom::Click { first } = o.from else { return None };
         if o.part.is_some() && o.later == 0 {
             return None;
         }
-        if self.undo.len() != o.first + 1 + o.later as usize {
+        if self.undo.len() != first + 1 + o.later as usize {
             return None;
         }
         let inv = self.undo.pop()?.step.0;
@@ -775,7 +838,11 @@ impl TrackWorld {
     /// the weekend service it began from (the weekends worked out on their own or not otherwise than before the run),
     /// which `put_back_run` cannot put back; then the work is finished before the click.
     pub fn owed_rejoins(&self) -> bool {
-        match self.owed.as_ref().and_then(|o| o.part.as_ref()) {
+        let Some(o) = self.owed.as_ref() else { return true };
+        if !matches!(o.from, OwedFrom::Click { .. }) {
+            return false;
+        }
+        match o.part.as_ref() {
             Some(p) if p.stage >= RATES_SET => p.rest_none || (self.svc_rest.is_some() && self.net.rest_solved == p.solved),
             _ => true,
         }
@@ -849,7 +916,7 @@ impl TrackWorld {
             }
             Some(p) if !p.stale => {
                 let dirty = self.services_time(p.begun, &o.t, o.der, &p.ahead);
-                self.owed_worked(o.first, o.run, o.later, &p.before, p.solved, dirty);
+                self.owed_worked(&o.from, o.run, o.later, o.trains, &p.before, p.solved, dirty);
                 false
             }
             p => {
@@ -865,14 +932,21 @@ impl TrackWorld {
                     }
                     None => (self.line_rates_all(), self.net.rest_solved, self.svc_rest.is_none(), self.ahead(None), None),
                 };
-                match self.services_begin(&o.t, &o.der, &ahead, prev) {
+                if prev.is_none() {
+                    if let OwedFrom::Undo { back, .. } | OwedFrom::Redo { back, .. } = &o.from {
+                        self.restore_to = self.found(back, &before);
+                    }
+                }
+                let begun = self.services_begin(&o.t, &o.der, &ahead, prev);
+                self.restore_to = None;
+                match begun {
                     Ok(begun) => {
                         o.part = Some(Part { stage: 1, stale: false, before, solved, rest_none, ahead, begun });
                         self.owed = Some(o);
                         true
                     }
                     Err(dirty) => {
-                        self.owed_worked(o.first, o.run, o.later, &before, solved, dirty);
+                        self.owed_worked(&o.from, o.run, o.later, o.trains, &before, solved, dirty);
                         false
                     }
                 }
@@ -880,14 +954,25 @@ impl TrackWorld {
         }
     }
 
-    /// T-4442: owed train work worked out (`settle_owed_step`): what it moved on the first click's undo entry, what it
+    /// T-4442: owed train work worked out (`settle_owed_step`): what it moved on the run's entry, what it
     /// touched for `take_owed_done`.
-    fn owed_worked(&mut self, first: usize, run: u64, later: u32, before: &[Option<LineRates>], solved: bool, dirty: Dirty) {
+    fn owed_worked(&mut self, from: &OwedFrom, run: u64, later: u32, trains: bool, before: &[Option<LineRates>], solved: bool, dirty: Dirty) {
         let after = self.line_rates_all();
         let out = if later > 0 { after.iter().map(rates_print).collect() } else { vec![] };
         let lines = rates_moved(before, &after);
-        if let Some(b) = self.undo.get_mut(first) {
-            b.step.1 = Rates { lines, rest_solved: (self.net.rest_solved, solved), unknown: false, run, out };
+        if let OwedFrom::Undo { back, .. } = from {
+            if back.unknown && back.run != 0 {
+                self.note_run_undo(back.run, &lines);
+            }
+        }
+        let target = match from {
+            OwedFrom::Click { first } | OwedFrom::Redo { first, .. } => self.undo.get_mut(*first).map(|b| &mut b.step.1),
+            OwedFrom::Undo { at, .. } => self.redo.get_mut(*at).map(|r| &mut r.0.1),
+        };
+        if let Some(r) = target {
+            // A run's first entry carries the whole run's Rates, so drop `local` if any click in the run read trains.
+            let local = r.local && !trains;
+            *r = Rates { lines, rest_solved: (self.net.rest_solved, solved), unknown: false, run, out, local };
         }
         match &mut self.owed_done {
             Some(d) => merge_dirty(d, dirty),

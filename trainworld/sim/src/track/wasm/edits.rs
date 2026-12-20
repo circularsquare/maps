@@ -1181,8 +1181,20 @@ impl TrackApi {
             return 0;
         }
         self.pay_owed();
-        let fleet = self.fleet;
         let at = self.edit_start();
+        if self.answer_first {
+            match self.w.step_local(redo) {
+                Some(Ok(Local::Answered(r))) => return self.settle(Ok((r, 0.0)), None),
+                Some(Ok(Local::Whole)) => {}
+                Some(Err(e)) => return self.settle(Err(ChargeError::Issues(e)), None),
+                None => {
+                    self.money_short = None;
+                    self.issues.clear();
+                    return 1;
+                }
+            }
+        }
+        let fleet = self.fleet;
         let before = self.w.svc.before_edit(&self.w.net, at);
         let cash = self.spendable();
         match self.w.step_paid(redo, cash, &|w| trains_to_buy(w, fleet)) {

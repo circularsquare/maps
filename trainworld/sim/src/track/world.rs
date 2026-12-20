@@ -203,6 +203,8 @@ struct Rates {
     /// Its undo puts back `lines` as they were before the run, whatever they are now, once the network is the one before
     /// it, as long as every other line is as the run left it; the undos of its later clicks add the lines they moved.
     out: Vec<u64>,
+    /// T-6560: the edit changed nothing running trains read, so its undo or redo is answered (`step_local`).
+    local: bool,
 }
 
 #[cfg(test)]
@@ -219,15 +221,22 @@ fn rates_print(r: &Option<LineRates>) -> u64 {
     h.finish()
 }
 
-/// T-4272: what the edits answered from what they touch (`commit_local`) left for their services: what they touched and
-/// derived, put together, and the undo entry of the first of them, which takes what the services moved. `trains`: one of
-/// them can move a running line's trains. T-4442 (her 11-27 yes): those that can are owed together too, so a quick run
+/// T-6560: where the owed run's entry sits on the history and what an answered undo or redo puts back.
+enum OwedFrom {
+    Click { first: usize },
+    Undo { at: usize, back: Rates },
+    Redo { first: usize, back: Rates },
+}
+
+/// T-4272: what the edits answered from what they touch (`commit_local`, `step_local`) left for their services: what they
+/// touched and derived, put together, and where the entry that takes what the services moved sits (`from`). `trains`: one
+/// of them can move a running line's trains. T-4442 (her 11-27 yes): those that can are owed together too, so a quick run
 /// of clicks is worked out as one edit; `later` counts the clicks after the first, `run` is on each one's undo entry.
 struct Owed {
     t: super::net::Touch,
     stored_stops: Vec<std::sync::OnceLock<Option<Box<LineSvc>>>>,
     der: super::net::Derived,
-    first: usize,
+    from: OwedFrom,
     trains: bool,
     later: u32,
     run: u64,

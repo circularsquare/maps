@@ -229,7 +229,8 @@ Web first, so it can be shared as a link.
   split is read off. **Blueprint track, stations and track deletes are applied from what they touch** [T-4272, T-6559]. Each click is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
   construction (it builds nothing: a split's or a join's re-pricing is no purchase) and never refused for money; it goes
   on the undo history and is answered at once (`commit_local`). Services follow the answer. When nothing running trains
-  read changed, trips and boarding stay as they were. Track under a running line's end platform counts even in
+  read changed, trips and boarding stay as they were; the undo and redo of such an edit are answered the same way
+  (`step_local`) [T-6560], never joined by a click. Track under a running line's end platform counts even in
   blueprint because the train must stand on built track. Rail stop and route edits can owe services the same way. Rows can answer edits immediately.
   When train work can move running trains, only a follow-up with a stop click posts the network without trips first
   [T-6462, T-6675]. Station and delete clicks show their map patches and wait for train work before the full update.
@@ -242,7 +243,7 @@ Web first, so it can be shared as a link.
   can (Anita 11-25), with any the running lines lacked before the click (the click raises no fleet), booked by the
   lines whose trains rose and told to the page for its notice (`trainsBought`); then the drawn lines they moved are
   dropped and the boarding account's lines they moved stepped before the final state and trips (`StateAsk.board`). Any
-  other edit, an undo or redo, a trial with services and a reload for the water work them out first in the track model
+  other edit, any other undo or redo, a trial with services and a reload for the water work them out first in the track model
   (`TrackApi::pay_owed`), a save does, and autosave waits for them and for the cars so bought to be booked
   (`owed_left`), and for a quiet moment (1.5 s with no edit, nothing waiting; 3 minutes after the game first went unsaved
   it goes anyway; a paid edit's save waits for it too; never while a panic's rebuild runs, T-4457). Clicks are owed together, those that can move a running line's trains too (Anita 11-27): one that comes

@@ -165,7 +165,7 @@ One plain sentence per row, max 30 words, max one condition. Paths are under `tr
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R102 | Undo restores track, stations, lines and money exactly as before the edit, and redo replays the edit. | rule | `wasm/edits.rs` `undo`, `redo`; `world/history.rs` `undo`, `redo` | `wasm/spread_tests.rs` `t5170_undo_and_redo_restore_stored_spreads_without_recalculating`; `wasm/stop_edit_tests.rs` `undo_express_stop_drop_restores_every_lines_departures`; `wasm/pick_removal_tests.rs` `t7190_delete_parts_clears_broken_line_path_and_undo_restores` |
+| R102 | Undo restores track, stations, lines and money exactly as before the edit, and redo replays the edit. | rule | `wasm/edits.rs` `undo`, `redo`; `world/history.rs` `undo`, `redo` | `wasm/spread_tests.rs` `t5170_undo_and_redo_restore_stored_spreads_without_recalculating`; `wasm/stop_edit_tests.rs` `undo_express_stop_drop_restores_every_lines_departures`; `wasm/pick_removal_tests.rs` `t7190_delete_parts_clears_broken_line_path_and_undo_restores`; `wasm/tests/answer_tests.rs` `t6560_blueprint_undo_and_redo_are_answered`, `t6560_a_runs_clicks_undone_answered_put_back_the_run` |
 | R103 | A saved and loaded game keeps the same track, stations, lines, trains and money. | rule | `wasm/saves.rs` `save`, `load`; `save/encode.rs` `encode`; `save/decode.rs` `decode_read_at` | `save/tests.rs` `every_written_block_is_listed_and_counted_in_the_level`, `t7190_decode_clears_path_and_back_with_gone_entry`; `wasm/kept_tests.rs` `kept_money_is_what_a_whole_rebuild_gives_after_each_edit`; `wasm/vias_tests.rs` `t6488_an_old_return_track_waypoint_loads_on_the_return` |
 
 ### Drawing and stand points
