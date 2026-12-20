@@ -163,6 +163,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {after:T-7080} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
+- T-7252 [P2] {L:loading} {goal:P2} NYC re-saved in the beta calculates trips far slower
+  - Context: From artifacts/trainworld/review/calc-time-beta-vs-live-2026-12-20.md: the perf ledger has NYC's first trip calculation at 72.6 s on live 0.4.7.2, 89.5 s on 0.5.0.4, and 122.6 s for the same save re-saved in the beta (+69%); nobody has looked at why. Diagnosis first (Opus, read-only plus one bench).
+  - Goal: A save re-saved in the beta calculates trips no slower than the same save before
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -197,10 +200,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 3b of notes/edit-speed-guard-plan.md, after T-7239: a 15 min check that coverage counters can be read, then agent_cargo.py save-size counts the sim at three sizes and writes checks/reach-known.json, worst first. Neon, about 85 min. Then T-7240.
   - Goal: One command times the same edit at three sizes and lists what still grows with the save, worst first
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Plan: notes/edit-speed-guard-plan.md
-- T-6565 [P2] {L:edit-speed} {goal:P1} Crossovers, flyovers and merges leave built track whole (taking, 2026-12-20, agent v6565)
-  - Context: Landing 10 of 12 (Neon, about 110 min). The crossover, flyover, tail-merge and unjoin tools still split a built piece the way a branch did before landing 9, so each is slow on a busy trunk.
-  - Goal: Crossover, flyover and merge tools are as fast on a running line as in open ground
-  - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 2 (planned cuts)
 - T-6566 [P2] {L:edit-speed} {goal:P1} An unbuilt station leaves built rails alone
   - Context: Landing 11a2 of notes/T-6566-plan.md (Neon, about 75 min), after T-7230: when a blueprint station would push built track aside, its platforms wait for Construct, as a built station's side change already does; price as now. The speedup is T-7231. Her 12-14: built rails stay, but 'the blueprint should visually definitely show what the new shape would be'.
   - Goal: A blueprint station never moves built rails before Construct
@@ -274,7 +273,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7226 [P2] {L:edit-speed} {after:T-6565} {goal:P1} Automatic crossovers keep clear of blueprint nodes
+- T-7226 [P2] {L:edit-speed} {goal:P1} Automatic crossovers keep clear of blueprint nodes
   - Context: Landing 10b of notes/T-6565-plan.md. Room and planning read blueprint nodes: automatic crossovers keep clear of blueprint branch nodes, and a blueprint crossover's stretch counts as busy. Adds the stretch plan helper. Estimate 70 minutes, builder Neon.
   - Goal: Automatic crossovers no longer land on a blueprint branch's node, and keep the same clearance as beside real nodes.
   - Other: Plan: notes/T-6565-plan.md
@@ -702,6 +701,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6365 [P2] {L:community} Stats page shows plays by game version
   - Context: Her 12-12: 'could we record for like twstats what version people are playing on?'; again 12-19: beta vs 0.4, 'not urgent'. The server already counts plays by build per day (playtime.json, trainworld_playtime.go), but /trainworld/stats doesn't return them. Name builds by release via builds.json. Server deploy waits for her yes.
   - Goal: twstats shows each day's plays per game version, with beta and live 0.4 totals side by side
+- T-7250 [P2] {L:community} Community saves show their game version
+  - Context: Her 12-20, with a screenshot of the Community trains worlds detail (title, author, city, points, lines and stations): 'we should make it so that community saves show the save game version. somewhere in here.' Find where the shared save's version is stored (save header or server record) and show it in that detail. Needs a plan.
+  - Goal: A community save's detail shows which game version it was made on
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
@@ -797,6 +799,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6725 [P3] {L:track-drawing} Lines on blueprint track widen like built ones
   - Context: Her 12-16 on T-6176's two-line width: 'they should look the same as normal lines, dont want to have two different copies. consistenc would be good.' Two lines side by side on blueprint track keep the old width while built pairs widen.
   - Goal: Two lines side by side are drawn the same width on blueprint and built track, from one code path
+- T-7254 [P2] {L:track-drawing} Bundle swaps rotate lines instead of shearing them
+  - Context: Landing A of notes/T-7254-plan.md: the stroke quad is built on the shifted ends, so a line keeps its width across a swap or a double-to-single narrowing. Astra, about 45 min. Then T-7257 (one width per line, waits on her).
+  - Goal: Where lines swap places in a bundle, each keeps its width
+- T-7255 [P2] {L:track-drawing} Reach tool follows trains, turning back included
+  - Context: Her 12-20 on the reach tool (T-7205): 'i want it to work with turnarounds ... highlight all track that is reachable by any train from the starting point. should follow the same turning / other requirements as trains otherwise its not that useful'. Reuse routing's own turn and one-way rules, never a copy. Needs a plan.
+  - Goal: The reach tool marks every track a train could get to from the start, by the game's own rules
+- T-7258 [P1] {L:track-drawing} Lines in a bundle stop flip-flopping width and order
+  - Context: Her 12-20 (Warsaw, pictures artifacts/trainworld/review/warsaw-swaps-*-2026-12-20.png): red and yellow swap order 3 times in a short stretch where they run parallel; 'that should never be possible'; widths change repeatedly. 'we've solved this changes too frequent problem twice in the past ... it looked fine on live'. A repeat: notes/repeats.md. Diagnosis first.
+  - Goal: Lines running side by side keep their order and width; no swap or width change over a short stretch
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -920,7 +931,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7168 [P3] {L:track-rework} Doubling a single main line beside a double platform
   - Context: Report 1797591059-b06e3a0e (12-18, Chinese, picture): the platform is double and the main line single; after the main line is doubled, a bottleneck is left where they meet. Reach: few. Picture not looked at yet.
   - Goal: Doubling a main line beside a double platform joins both tracks through, with no single gap.
-- T-7181 [P2] {L:track-rework} One-way stops turn two-way while the game runs (taking, 2026-12-20, agent t7181)
+- T-7181 [P2] {L:track-rework} One-way stops turn two-way while the game runs
   - Context: Split from T-7120 (notes/T-7120-plan.md landing 3): player weik reports a ring line's one-way stops turning two-way some time after unpausing (R49, goal Track 6). No cause found in code; reload test t6423 keeps the mark. Needs weik's save, then an Opus diagnosis.
   - Goal: A one-way stop stays one-way through unpausing, reloads and play.
 - T-7198 [P2] {L:track-rework} {waits:Anita} Stop list edits keep the line broken instead of refusing
@@ -938,6 +949,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7245 [P3] {L:track-rework} Train lines drop their stops at BRT stations on load
   - Context: Her 12-20 answer to a-2026-12-20-2: 'i think we can drop these, these shouldnt be allowed at all'. Since T-7206 a train line can't stop at a BRT station; a save from before that keeps such stops and the line stays broken. Drop them when the save loads. Needs a plan.
   - Goal: A loaded save has no train line stopping at a BRT station
+- T-7253 [P2] {L:track-rework} Sao Paulo Line 2 turns 3 km late on master
+  - Context: From artifacts/trainworld/review/broken-lines-2026-12-20.md: on the Discord Sao Paulo day-925 save, master turns Line 2 back 3 km past its end, where 0.5.0.4 does not. New since 0.5.0.4, so a master change did it. Diagnosis first (which landing; Opus read-only).
+  - Goal: Line 2 on that save turns back at its end stop, as in 0.5.0.4
+- T-7256 [P3] {L:track-rework} {after:T-7181} Shift-click makes a stop one way on loop lines too
+  - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
+  - Goal: Shift-click makes a stop one way on any line, loops included
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1071,7 +1088,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
   - Goal: A read-only delete list in artifacts/trainworld/review/rules-prune-<date>.md for Anita's yes, and tasks for the rules that become checks.
-- T-6513 [P2] {L:checks} Track ghosts can't use up the crash repairs (taking, 2026-12-20, agent t6513)
+- T-6513 [P2] {L:checks} Track ghosts can't use up the crash repairs (taking, 2026-12-20, agent d6513b)
   - Context: The simulation's automatic repair gives up at a 4th crash in a minute. Hovering track over one bad spot can cause that many, so only a reload helps (player reports 12-13 and 12-14).
   - Goal: A crash while only previewing track never stops the running simulation
   - Other: notes/player-bugs-2026-12-14.md, A
@@ -1130,7 +1147,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Part 3 (retry, file) of checks/t3734-load-gap.mjs failed once on 3 cores (T-6193's run, 12-19): the failure screen came at 36 s, so patientFetch's 45 s timeout ran out and the worker gave up on world.water before Try again finished. A check timing fault, not a game bug. About 20 min.
   - Goal: Part 3 of the load gap check passes on 3 cores as on a free machine, without loosening what it checks.
   - Other: notes/agent-reports/r-cca78cd5.json
-- T-7106 [P2] {L:checks} Five-minute service holds most arrivals at the Y terminus
+- T-7106 [P2] {L:checks} Five-minute service holds most arrivals at the Y terminus (taking, 2026-12-20, agent t7106)
   - Context: checks/t2980-terminus.mjs, its scene now laid the player's way (T-7105): on five-minute service 16 of 23 arrivals are held, mean 40 s, against at most 6 and 20 s; three-train service holds 0 of 22. End stations now stand 3 m short of their track ends (END_PAD). Four older T-3231 expectations also still fail. Needs a diagnosis first.
   - Goal: Know whether placement or train regulation causes the holds, and the check passes without weaker expectations
 - T-7182 [P3] {L:checks} Held saves swept for drawing banners after each 8800 build
@@ -1338,6 +1355,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7217 [P3] {L:world-rebuild} No country far outside every other on a demand factor
   - Context: Her 12-19: everyday outings held to 0.4-1.2 a resident a weekday (landed cab458301; Brazil and Korea rise to 0.4). Left: Korea's 24 packs patched (everyday_rates.py) and Brazil's checked after Brazil's rebuild, and a check listing any other country factor far outside the rest.
   - Goal: Each country's demand factors stay inside a band of the others', and a check lists any that fall outside.
+- T-7262 [P1] {L:world-rebuild} Farm and family share step times out on whole countries (taking, 2026-12-20, agent t7262)
+  - Context: Brazil's no-cut solve failed 12-20: the share step runs one pack at a time, each rereading every pack (~440 s), so a 59-pack unit passes the 30-minute step limit. Every newly listed country hits it (Indonesia's queued job too). Fix: batch it, limit scaled by pack count; timeouts named as such. About 60 min of one agent.
+  - Goal: Brazil and Indonesia's no-cut solves get through the share step in minutes.
+  - Other: notes/T-7262.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)

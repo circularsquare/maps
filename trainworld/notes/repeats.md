@@ -117,6 +117,7 @@ meanwhile.
   lines. second screenshot: 2 thin blue lines, then 2 thick (so thick they touch and dont show any white between them), then 2 thin
   blue lines. third screenshot: just 2 lines. this looks good. these 3 screenshots are taken of the same spot at pretty similar zoom
   levels. it just is quite jarring." Passed to T-6900's step-4 run (Astra t6900), which names the cause from the code first.
+- Her words: 12-20 ~10:15 (on 8800 08c05d819, her Warsaw save, pictures artifacts/trainworld/review/warsaw-bundle-*-2026-12-20.png and warsaw-swaps-*-2026-12-20.png): "the top green track changes thickness when it really shouldn't" ... "no i dont want to change bundles in general. i just dont want lines like repeatedly aggressively changing thickness. the order swapping also seems quite over the top ... the red and yellow lines swap order 3 times in a very short distance. that should never be possible ... we've solved this changes too frequent problem i think twice in the past already. im not sure how we reintroduced it. it looked fine on live" -> T-7258 (P1).
 
 ## Waypoint placement silently does nothing and plays success pop sound
 
