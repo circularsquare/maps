@@ -1,5 +1,7 @@
 # T-7080 plan: a city with only an estimate gets the quick path
 
+**Call made mid-build, 12-20 09:36 (orchestrator, to t7080):** Neon review: artifacts/trainworld/gemini/t7080-review.md, FIX 1 finding. Check it against the code first and fix it if real. Then do the in-game verification from your plan (master and tree on her North America save, focus solve of the filled zone; screenshot into your scratch folder) and report Fate: done. The Ask Anita about reversing T-4359 is settled: filed as T-7241, don't build it here. Ask before you change a test's expected result, loosen a check or change a rule.
+
 Serves goal P3 ("The city you're looking at loads without waiting for the rest of the save"). Read against master as
 of 12-20 (T-6594 and T-7065 landed). App code only, no sim/, no pipeline. No track rules touched: 0 rows added, 0 removed.
 
