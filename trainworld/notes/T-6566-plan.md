@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 08:21 (orchestrator, to t7230):** Heads-up: tree t6806 (T-6806, done, waiting on a bench) also changed app/src/workers/clockMain.ts in stateSteps and buildStateSteps. t6806 lands first. Keep your clockMain.ts change small and inside buildStateSteps; when I tell you t6806 has landed, rebase with node trainworld/checks/agent-tree.mjs rebase t7230 (resolve, then agent-tree.mjs continue t7230).
 
+**Call made mid-build, 12-20 08:42 (orchestrator, to t7230):** Opus code review: FIX, findings in artifacts/trainworld/review/t7230-code-review.md: (1) when planned is true, planned_spreads takes its cluster and pushes from net.planned_spread(n), the one owner, including a non-empty before; (2) drop a station's old cache key when its spread node changes, so no stale rows stay after undo, delete or load; (3) stop transferring heldRailsRows in stateSteps (or never read it after transfer). Also make the test assert that Construct actually moves the rails (held rails differ from the rails before) and cover a non-empty before. Check each against the code, fix the real ones, then the full agent_cargo.py test, wasm, typecheck and gates, and report with Fate. Ask (question.py) before changing any test's expected result. Keep your clockMain.ts change small: t6806 lands first and you will rebase on it.
+
 Written 12-20 against master ef134b8e2 by p6566 (Opus, read-only). Paths are under `trainworld/sim/src/track/` unless they
 start with `app/`. Design: notes/edit-independent-of-save-size-2026-12-14.md section 2. Her answer: a-2026-12-14-69. Nothing run.
 
