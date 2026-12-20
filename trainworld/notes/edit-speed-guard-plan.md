@@ -32,6 +32,8 @@
 
 **Call made mid-build, 12-20 16:26 (orchestrator, answering t6558's question 2):** Agreed: set the picks for both the preview and the click, the way the game does (preview then click). That is test setup, not an expected result. Carry on. Question: "The corrected step 0 probe passed including llvm-cov, and all three intentional scan/clone/search checks passed. During scene setup on agent_cargo.py save-size the x1 crossover was refused as overlap: route.rs takes test_join once and preview consumes it before the click. I would fix the fixture to set the picks for both preview and click and continue since this is not one of the named Done tests. Do you agree, or stop here?"
 
+**Call made mid-build, 12-20 16:35 (orchestrator, answering t6558's question 3):** Agreed: keep the plan's exact two-repeat rule, no hash change now. Note the 22 windows with unstable bytes in your report; we judge after my two runs whether the list is flaky. Question: "All 65 windows ran twice at each size. The first pass marked allocated bytes unstable in 22 windows, usually alongside just two counters. The sim uses std HashMap in many places without a project-wide seed setting. If instability varies between commands, skipping unstable bytes can make the shrinking list flaky. Options: keep the exact two-repeat rule pending your two runs, or choose a deterministic hash solution first. I prefer the exact rule and inspect the results from your two runs before any change. Agreed?"
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
