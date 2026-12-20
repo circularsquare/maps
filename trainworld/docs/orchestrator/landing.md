@@ -51,7 +51,7 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
 `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2 --outcome "..." --change <kind>` (its header lists every
 option, the checks it runs and what it refuses; `--dry-run` first when unsure, `--coauthor` for a contributor's PR, `--and` for a round).
 
-- Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing` on eight saves before
+- Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing` on ten saves before
   the lock and check that set's verdict again after rebase. Release prep checks all 40. Dry runs print the trigger.
   A refusal lists losses, affected lines and the verdict file. Compare
   with `--new <main tree's app/src/wasm/track>` to see whether master already fails. The reference preserves routes

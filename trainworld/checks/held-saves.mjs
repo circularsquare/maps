@@ -307,6 +307,8 @@ export const LANDING = [
   'trainsworld-helsinki-day-99.save',
   'trainsworld-shanghai-metro-reality-dalex-day-8.save',
   'trainsworld-helsinki-day-121.save',
+  'trainsworld-new-york-day-1 (1).save',
+  'trainsworld-sao-paulo-day-925.save',
 ];
 
 export function verdict(root, hash, bytes, check, set = 'all') {
