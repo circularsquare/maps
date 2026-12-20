@@ -1,5 +1,7 @@
 # T-7199 plan: a broken line on joined track names its failing place
 
+**Call made mid-build, 12-20 01:26 (orchestrator, to t7199):** Review: artifacts/trainworld/review/t7199-review.md. Mid-build call on its PLAN CHANGE: keep today's 'Try' hover line for no-route lines: in app/src/ui/TroubleList.tsx:78 make showTry true for REASON.gap or REASON.noRoute, so nothing a player sees disappears. Fix any other findings, rebase onto master (agent-tree.mjs rebase t7199), run your full tests (agent_cargo.py test --full) and the typecheck, and report. Still leave app/src/i18n untouched. Ask before changing an expected result.
+
 Written against master caf532e3c (T-7162, T-7190, T-7210 landed). Paths are under `trainworld/sim/src/track/` unless they
 start with `app/` or `docs/`. Read-only planning; nothing was run. Goals: none made less true, no refusal added.
 This follows the task's own fallback ("mark the first hop with no route"); the hop is the one the router itself stops at.
