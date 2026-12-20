@@ -551,6 +551,7 @@ export interface StationShape {
   /** T-3332: a one-platform station's bulge, a second box in the shape's frame: its middle across, half
    * length and half width (the box's `halfWidth` plus half its depth) */
   bulge?: { cy: number; hl: number; hw: number };
+  room?: { hl: number; hw: number };
 }
 
 /** A shape's centre line in its own frame, PLATFORM_POINTS points: `pts`, or a straight line along it. */
@@ -624,6 +625,7 @@ export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth:
     halfWidth: hw, shift,
     dot: st.boxes ? 0 : Math.max(st.radius[transfer ? 1 : 0] * (kind.flags & ST_TRAM ? TRAM_DOT : 1), dotCoverPx(st)),
     ...(st.boxes ? { pts } : {}),
+    ...(st.boxes && kind.flags & ST_ROOM ? { room: roomSize(perLoc, mPx, st) } : {}),
     ...(depth ? { bulge: { cy: one * 0.5 * depth, hl: ONE_BULGE_K * halfLength, hw: hw + 0.5 * depth } } : {}),
   };
 }
@@ -739,7 +741,13 @@ export const TERMINAL_CAP = 2.5, TERMINAL_EAR = 1.5;
 /** An annex's inner edge lies this many rims inside the box's edge, so its white meets the box's
  * and the two read as one shape with one outline. */
 const ANNEX_SINK = 2;
-const ANNEX_LEN_SHARE = 0.35, ANNEX_LEN_MIN = 1.2, ANNEX_LEN_MAX = 2.5;
+// Match the room on a plain 200 m platform even when the host box is wider or shorter.
+const ANNEX_HALF_M = 35, ANNEX_LEN_MIN = 1.2, ANNEX_LEN_MAX = 2.5;
+
+function roomSize(perLoc: number, mPx: number, st: StationStyle) {
+  const hw = boxSidePx(PLATFORM_HALF_M * mPx, perLoc, mPx, st, 0, ST_OPEN_NEG);
+  return { hw, hl: Math.min(Math.max(ANNEX_HALF_M * mPx, ANNEX_LEN_MIN * hw), ANNEX_LEN_MAX * hw) };
+}
 
 export const CENTRE_AT_GLSL = `
 vec2 centreAt(vec2 q[${PLATFORM_POINTS}], float t) {
@@ -754,11 +762,14 @@ vec2 centreAt(vec2 q[${PLATFORM_POINTS}], float t) {
 `;
 
 export const ANNEX_GLSL = `
-float annexHalfLength(float hl, float hw) {
-  return clamp(${ANNEX_LEN_SHARE.toFixed(2)} * hl, ${ANNEX_LEN_MIN.toFixed(1)} * hw, ${ANNEX_LEN_MAX.toFixed(1)} * hw);
+float annexHalfWidth(float perLoc, float mPx) {
+  return boxSidePx(${PLATFORM_HALF_M.toFixed(1)} * mPx, perLoc, mPx, 0, ${ST_OPEN_NEG}, true);
+}
+float annexHalfLength(float mPx, float hw) {
+  return clamp(${ANNEX_HALF_M.toFixed(1)} * mPx, ${ANNEX_LEN_MIN.toFixed(1)} * hw, ${ANNEX_LEN_MAX.toFixed(1)} * hw);
 }
 float annexOffset(float edge, float hw, float ring, float pixel) {
-  return edge + 2.0 * hw - ${ANNEX_SINK.toFixed(1)} * ring - pixel;
+  return edge + hw - ${ANNEX_SINK.toFixed(1)} * ring - pixel;
 }
 `;
 
@@ -778,31 +789,26 @@ export function centreAt(q: ArrayLike<number>, t: number): [number, number] {
  * room, a straight box joined to the platform's side at its middle. `flags`: the station's (ST_*);
  * `ring`: the rim, CSS px. */
 export function stationAnnexes(s: StationShape, flags: number, ring: number): { kind: number; shape: StationShape }[] {
-  if (s.dot > 0 || (flags & ST_ROOM) === 0) return [];
+  if (!s.room) return [];
   const q = shapePoints(s), m = PLATFORM_POINTS >> 1, qx = q[m * 2], qy = q[m * 2 + 1];
   let dx = q[m * 2 + 2] - q[m * 2 - 2], dy = q[m * 2 + 3] - q[m * 2 - 1];
   const dl = Math.hypot(dx, dy);
   [dx, dy] = dl > 1e-6 ? [dx / dl, dy / dl] : [1, 0];
   let nx = -dy, ny = dx;
   if (ny * ((flags & ST_FLIP) !== 0 ? 1 : -1) < 0) [nx, ny] = [-nx, -ny];
-  const hw = s.halfWidth, rl = Math.min(Math.max(ANNEX_LEN_SHARE * s.halfLength, ANNEX_LEN_MIN * hw), ANNEX_LEN_MAX * hw);
-  const out: { kind: number; shape: StationShape }[] = [];
-  for (const [kind, l, d, c] of [[ANNEX_ROOM, rl, hw, 0]]) {
-    // the box's edge on this side under the annex, at its nearest to the centre line
-    let edge = Infinity;
-    for (const t of [c - l, c, c + l]) {
-      const [px, py] = centreAt(q, t);
-      edge = Math.min(edge, (px - qx) * nx + (py - qy) * ny);
-    }
-    const off = edge + hw - ANNEX_SINK * ring - 1 + d;
-    const fx = qx + dx * c + nx * off, fy = qy + dy * c + ny * off;
-    out.push({ kind, shape: {
-      x: s.x + fx * s.ux + fy * s.nx, y: s.y + fx * s.uy + fy * s.ny,
-      ux: dx * s.ux + dy * s.nx, uy: dx * s.uy + dy * s.ny, nx: nx * s.ux + ny * s.nx, ny: nx * s.uy + ny * s.ny,
-      halfLength: l, halfWidth: d, shift: 0, dot: 0,
-    } });
+  const { hl, hw } = s.room;
+  let edge = Infinity;
+  for (const t of [-hl, 0, hl]) {
+    const [px, py] = centreAt(q, t);
+    edge = Math.min(edge, (px - qx) * nx + (py - qy) * ny);
   }
-  return out;
+  const off = edge + s.halfWidth + hw - ANNEX_SINK * ring - 1;
+  const fx = qx + nx * off, fy = qy + ny * off;
+  return [{ kind: ANNEX_ROOM, shape: {
+    x: s.x + fx * s.ux + fy * s.nx, y: s.y + fx * s.uy + fy * s.ny,
+    ux: dx * s.ux + dy * s.nx, uy: dx * s.uy + dy * s.ny, nx: nx * s.ux + ny * s.nx, ny: nx * s.uy + ny * s.ny,
+    halfLength: hl, halfWidth: hw, shift: 0, dot: 0,
+  } }];
 }
 
 /** A link's bridge (T-217, Anita: "if we manually link, this white shape should include a thin

@@ -199,8 +199,8 @@ console.log(`station width: ${checked} box/zoom/latitude cases hold`);
   const glslCentreAt = new Function("q", "t", "distance", "clamp", "mix", glslBody(CENTRE_AT_GLSL, "vec2 centreAt")) as (
     q: number[][], t: number, d: typeof distance, c: typeof clamp, m: typeof mix,
   ) => number[];
-  const glslAnnexHl = new Function("hl", "hw", "clamp", glslBody(ANNEX_GLSL, "float annexHalfLength")) as (
-    hl: number, hw: number, c: typeof clamp,
+  const glslAnnexHl = new Function("mPx", "hw", "clamp", glslBody(ANNEX_GLSL, "float annexHalfLength")) as (
+    mPx: number, hw: number, c: typeof clamp,
   ) => number;
   const glslAnnexOff = new Function("edge", "hw", "ring", "pixel", glslBody(ANNEX_GLSL, "float annexOffset")) as (
     edge: number, hw: number, ring: number, pixel: number,
@@ -242,7 +242,7 @@ console.log(`station width: ${checked} box/zoom/latitude cases hold`);
       for (const flags of [ST_ROOM, ST_ROOM | ST_FLIP]) {
         const [annex] = stationAnnexes(s, flags, st.ringPx);
         assert(annex, `missing annex for ${label} z${zoom} flags=${flags}`);
-        const glHl = glslAnnexHl(s.halfLength, s.halfWidth, clamp);
+        const glHl = glslAnnexHl(perLoc, s.halfWidth, clamp);
         assert(Math.abs(annex.shape.halfLength - glHl) < 1e-6, `annex hl ${label} z${zoom}: CPU ${annex.shape.halfLength} != shader ${glHl}`);
         const q = shapePoints(s), m = PLATFORM_POINTS >> 1, qx = q[m * 2], qy = q[m * 2 + 1];
         let dx = q[m * 2 + 2] - q[m * 2 - 2], dy = q[m * 2 + 3] - q[m * 2 - 1];
@@ -255,7 +255,7 @@ console.log(`station width: ${checked} box/zoom/latitude cases hold`);
           const [px, py] = centreAt(q, t);
           edge = Math.min(edge, (px - qx) * nx + (py - qy) * ny);
         }
-        const glOff = glslAnnexOff(edge, s.halfWidth, st.ringPx, 1);
+        const glOff = glslAnnexOff(edge + s.halfWidth, s.halfWidth, st.ringPx, 1);
         const fx = (annex.shape.x - s.x) * s.ux + (annex.shape.y - s.y) * s.uy;
         const fy = (annex.shape.x - s.x) * s.nx + (annex.shape.y - s.y) * s.ny;
         const cpuOff = (fx - qx) * nx + (fy - qy) * ny;

@@ -1026,9 +1026,9 @@ void main() {
       dl = length(dl) > 1e-6 ? normalize(dl) : vec2(1.0, 0.0);
       vec2 nl = vec2(-dl.y, dl.x);
       if (nl.y * ((flags & ${ST_FLIP}) != 0 ? 1.0 : -1.0) < 0.0) nl = -nl;
-      float l = annexHalfLength(hl, hw), d = hw, at = 0.0;
-      float edge = min(min(dot(centreAt(q, at - l) - qm, nl), dot(centreAt(q, at) - qm, nl)), dot(centreAt(q, at + l) - qm, nl));
-      vec2 rc = qm + dl * at + nl * annexOffset(edge, hw, u_ring, u_pixel);
+      float d = annexHalfWidth(perLoc, mPx), l = annexHalfLength(mPx, d);
+      float edge = min(min(dot(centreAt(q, -l) - qm, nl), dot(centreAt(q, 0.0) - qm, nl)), dot(centreAt(q, l) - qm, nl));
+      vec2 rc = qm + nl * annexOffset(edge + hw, d, u_ring, u_pixel);
       shift = along * rc.x + across * rc.y;
       ra = along * dl.x + across * dl.y;
       rn = along * nl.x + across * nl.y;
