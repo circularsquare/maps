@@ -1,5 +1,7 @@
 # T-7206 plan: a BRT station cannot be a train line's stop
 
+**Call made mid-build, 12-20 01:17 (orchestrator, to t7206):** Code-written review passed (artifacts/trainworld/review/t7206-review.md; fix any small point it raises). Rebase onto master (agent-tree.mjs rebase t7206), run your full tests (agent_cargo.py test --full) and typecheck, then report. A failing test: fix your code; ask before changing an expected result, loosening a check or changing a rule.
+
 Written 12-20 against master caf532e3c (T-7191 landed). Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing here was run.
 
 **Goals:** none made less true. The new refusal is a line stop edit, which neither Track 4 (drawing track) nor Track 9 (placing a station) covers. A save that already has such a stop never blocks other edits: `apply_checked_core` (world/history.rs) drops problems that were there before the edit (`same_issue`).
