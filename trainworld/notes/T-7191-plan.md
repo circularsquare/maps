@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-19 20:53 (orchestrator, to t7191):** The failing test a_bus_line_pays_its_share_of_the_busway is your own new test, so CLAUDE.md 'A failing test' applies: find whether the code or the fixture is wrong (a fixture may change to branch the busway the way the game lays it: one busway piece split into two at the branch), fix it and keep going; ask with question.py only before changing its expected result. Then run agent_cargo.py test (full), the typecheck, and one game run showing the Profit view share and + on an empty busway opening the bus tool (screenshot to artifacts/trainworld/review/t7191-*.png). t7162 is landing now with en.json changes: once it is on master, run agent-tree.mjs rebase t7191 again before reporting.
 
+**Call made mid-build, 12-19 21:11 (orchestrator, answering t7191's question 1):** Don't wait: t7162 is still landing (full Rust tests). Report now as you are; the landing rebases your tree and I will resume you if en.json conflicts. Question: "T-7191 tests, typecheck and game run passed. T-7162 has not reached master yet after about 18 minutes. Is that landing still in progress? I would keep waiting for it before the requested rebase if so, or rebase onto current master and finish if it is on hold."
+
 **Mid-build call (orch 20, 12-19 21:05, her answers to the plan's "Not asked for"):**
 - N key: no change. Her words: "no N key opens train line tool. bus has its own key."
 - Busway upkeep hover says who pays: yes ("irdrc. sure."). Add the line "The bus lines here share it by their buses per day." to the busway's upkeep hover (new player text: list it old -> new in the report).
