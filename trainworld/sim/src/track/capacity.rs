@@ -969,11 +969,10 @@ pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
     out
 }
 
-/// Whether rail line `l` is actively running (constructed, ok, non-bus, with tph > 0 in some slot).
+/// Whether rail line `l` is actively running (constructed, ok, not broken, non-bus, with tph > 0 in some slot).
 pub fn line_active_rail(net: &Network, l: usize, ls: &LineSvc) -> bool {
-    ls.ok
-        && ls.running
-        && !ls.is_bus()
+    ls.ok && ls.running && !ls.is_bus()
+        && !net.line_broken.get(l).copied().unwrap_or(false)
         && (net.line_tph.get(l).is_some_and(|t| t.iter().any(|&v| v > 0.0))
             || net.line_tph_rest.get(l).is_some_and(|t| t.iter().any(|&v| v > 0.0)))
 }

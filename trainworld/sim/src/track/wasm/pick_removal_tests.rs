@@ -232,3 +232,107 @@ fn t7190_circle_loop_reroutes_partway_when_piece_deleted() {
     assert!(a.w.net.partway(&[a.w.net.line_path(l)], 0) > 0);
     assert!(a.w.net.line_breaks(l).is_empty(), "{:?}", a.w.net.line_breaks(l));
 }
+
+#[test]
+fn t7195_broken_line_counts_at_no_junction_while_owed() {
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near, scenes};
+
+    const HOURS: [f64; 5] = [4.0, 6.0, 4.0, 6.0, 4.0];
+
+    // 1. Delete an outer piece on the Main leg so all three junction pieces stay live while line M breaks.
+    {
+        let mut s = scenes::y_junction();
+        s.a.set_answer_first(false);
+        let east_end = node_near(&s.a, 5000.0, 0.0);
+        assert_eq!(s.a.add_route(&ends(at_node(&s.a, east_end), free(7500.0, 0.0)), &[], 2, false), 0, "{}", s.a.issues());
+        let outer = scenes::piece_near(&s.a, 6000.0, 0.0);
+        assert_ne!(outer, s.main_piece, "outer piece must be distinct from main_piece");
+        assert_eq!(
+            s.a.add_station_as(3, outer, 6800.0, 0.0, 120, "Far".into(), scenes::TEMPLATE_SIDE, 2, 6800.0, 0.0),
+            0,
+            "{}",
+            s.a.issues()
+        );
+        let far = scenes::station_named(&s.a, "Far");
+        assert_eq!(s.a.toggle_stop(s.main_line, far), 0, "{}", s.a.issues());
+        s.a.construct_all();
+        assert!(!s.a.owes(), "setup starts settled");
+        assert!(!s.a.line_broken(s.main_line));
+        assert!(!s.a.line_broken(s.branch_line));
+
+        let before_node = s.a.nodes_info_of(&[s.junction]);
+        assert_ne!((before_node[6] as u32) & 2, 0, "junction must have crosses bit set before delete");
+
+        s.a.set_answer_first(true);
+        assert_eq!(s.a.delete_parts(&[outer], &[], &[]), 0, "{}", s.a.issues());
+        assert!(s.a.owes(), "delete leaves service work owed");
+        assert!(s.a.line_broken(s.main_line), "deleting outer piece breaks line M");
+        assert!(!s.a.line_broken(s.branch_line), "line B stays unbroken");
+        assert!(s.a.w.net.edge_ok(s.trunk_piece) && s.a.w.net.edge_ok(s.main_piece) && s.a.w.net.edge_ok(s.branch_piece));
+
+        let owed_node = s.a.nodes_info_of(&[s.junction]);
+        assert_eq!((owed_node[6] as u32) & 2, 0, "crosses bit must clear while owed after delete");
+        let owed_conflicts = s.a.guard_conflicts();
+        assert_eq!(s.a.kept_check(&HOURS), "", "kept_check must be clean while owed after delete");
+
+        // Undoing the breaking delete while owed restores the line and its junction crossing.
+        assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
+        assert!(!s.a.line_broken(s.main_line), "undo restores line M");
+        let undone_node = s.a.nodes_info_of(&[s.junction]);
+        assert_ne!((undone_node[6] as u32) & 2, 0, "crosses bit must return after undo while owed");
+        assert_eq!(s.a.kept_check(&HOURS), "", "kept_check must be clean after undo");
+
+        let outer = scenes::piece_near(&s.a, 6000.0, 0.0);
+        assert_eq!(s.a.delete_parts(&[outer], &[], &[]), 0, "{}", s.a.issues());
+        assert!(s.a.owes(), "re-delete leaves service work owed");
+        let owed_node_2 = s.a.nodes_info_of(&[s.junction]);
+        let owed_conflicts_2 = s.a.guard_conflicts();
+        assert_eq!(owed_node_2, owed_node);
+        assert_eq!(owed_conflicts_2, owed_conflicts);
+
+        assert!(s.a.settle_owed(), "settle_owed processes the owed work");
+        let settled_node = s.a.nodes_info_of(&[s.junction]);
+        assert_eq!(owed_node_2, settled_node, "junction node row while owed must equal settled row");
+        let settled_conflicts = s.a.guard_conflicts();
+        assert_eq!(owed_conflicts_2, settled_conflicts, "guard_conflicts while owed must equal settled");
+    }
+
+    // 2. Routeless stop click on line B (isolated station) breaks B while leaving all junction pieces live.
+    {
+        let mut s = scenes::y_junction();
+        s.a.set_answer_first(false);
+        assert_eq!(s.a.add_route(&ends(free(0.0, -1500.0), free(1500.0, -1500.0)), &[], 2, false), 0, "{}", s.a.issues());
+        let iso_e = scenes::piece_near(&s.a, 300.0, -1500.0);
+        assert_eq!(
+            s.a.add_station_as(3, iso_e, 300.0, -1500.0, 120, "IsoA".into(), scenes::TEMPLATE_SIDE, 2, 300.0, -1500.0),
+            0,
+            "{}",
+            s.a.issues()
+        );
+        let iso_a = scenes::station_named(&s.a, "IsoA");
+        s.a.construct_all();
+        assert!(!s.a.owes(), "setup starts settled");
+        assert!(!s.a.line_broken(s.main_line));
+        assert!(!s.a.line_broken(s.branch_line));
+
+        let before_node = s.a.nodes_info_of(&[s.junction]);
+        assert_ne!((before_node[6] as u32) & 2, 0, "junction must have crosses bit set before stop click");
+
+        s.a.set_answer_first(true);
+        assert_eq!(s.a.toggle_stop(s.branch_line, iso_a), 0, "{}", s.a.issues());
+        assert!(s.a.owes(), "stop click leaves service work owed");
+        assert!(s.a.line_broken(s.branch_line), "routeless stop click breaks line B");
+        assert!(!s.a.line_broken(s.main_line), "line M stays unbroken");
+
+        let owed_node = s.a.nodes_info_of(&[s.junction]);
+        assert_eq!((owed_node[6] as u32) & 2, 0, "crosses bit must clear while owed after stop click");
+        let owed_conflicts = s.a.guard_conflicts();
+        assert_eq!(s.a.kept_check(&HOURS), "", "kept_check must be clean while owed after stop click");
+
+        assert!(s.a.settle_owed(), "settle_owed processes the owed work");
+        let settled_node = s.a.nodes_info_of(&[s.junction]);
+        assert_eq!(owed_node, settled_node, "junction node row while owed must equal settled row");
+        let settled_conflicts = s.a.guard_conflicts();
+        assert_eq!(owed_conflicts, settled_conflicts, "guard_conflicts while owed must equal settled");
+    }
+}

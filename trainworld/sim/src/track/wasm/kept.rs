@@ -86,7 +86,7 @@ struct NodeK {
 /// What a line's money reads of it, compared at every refresh: a change names it.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct LineMoney {
-    /// its service's ok, running, bus, ferry and live-runs bits
+    /// its service's ok, running, bus, ferry and live-runs bits, and the network's broken bit (bit 8)
     flags: u64,
     cars: u32,
     trains: [u32; SLOTS],
@@ -110,7 +110,7 @@ struct LineK {
     /// a bus line's road metres (`Network::bus_road_m`), NaN for any other line
     road: f64,
     busway_m: f64,
-    /// the edges its trains run (`capacity::edges_in_use`: an ok rail line's live runs), ascending
+    /// the edges its trains run (`capacity::edges_in_use`: an active rail line's (`line_active_rail`) live runs), ascending
     used: Vec<u32>,
     /// its moves through nodes (`capacity::move_conflicts`: node, arriving entry, leaving entry, each naming its part),
     /// ascending
@@ -281,8 +281,14 @@ fn node_now(n: &Network, i: usize, held: &mut BTreeSet<u32>) -> NodeK {
 fn line_money(w: &TrackWorld, run_factor: &[f64], slot_hours: &[f64; SLOTS], l: usize) -> LineMoney {
     let (n, s) = (&w.net, &w.svc.lines[l]);
     let in_net = l < n.line_count();
+    let broken = in_net && n.line_broken.get(l).copied().unwrap_or(false);
     LineMoney {
-        flags: s.ok as u64 | (s.running as u64) << 1 | (s.bus.is_some() as u64) << 2 | (s.ferry as u64) << 3 | (s.live_runs() as u64) << 4,
+        flags: s.ok as u64
+            | (s.running as u64) << 1
+            | (s.bus.is_some() as u64) << 2
+            | (s.ferry as u64) << 3
+            | (s.live_runs() as u64) << 4
+            | (broken as u64) << 8,
         cars: s.cars,
         trains: s.trains,
         round_trip: s.round_trip.map(f64::to_bits),
