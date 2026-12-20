@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-20 09:15 (orchestrator, to t6457):** Opus visual review: artifacts/trainworld/claude-reviews/t6457-visual.md, FIX 1: in the stop list popup in the middle of your screenshot, the blue bracket runs about 20 px past Van Siclen Av (the line's last stop) and hooks left, like the top end. Check against the code whether that bottom hook is the strip-past-the-last-stop your task removes (then fix it so the bottom stops flat at the last stop) or the popup's own bracket style for a line that continues (then say why it is right). New screenshot into your scratch folder; I copy it to review. Report Fate: done.
 
+**Call made mid-build, 12-20 09:18 (orchestrator, answering t6457's question 1):** No new game needed. The line panel on the left of your screenshot already shows the fix in the real UI, and the hook is your probe markup. Report Fate: done, with one line saying the middle popup's hook was probe-only markup. Question: "The loop hook is confirmed intentional probe-only markup. Need fresh hosted game for the clean screenshot. On 6108 reload timed out at 60s, play.mjs do failed reading page of null, status says ready but reload --timeout 160 failed reading close of null. Can you reopen externally now or should I report left for a resume?"
+
 Written 12-20 against master 8d6678300; revised after Neon's check (notes/T-6457-check.md, two build hazards folded in
 below). Read only; nothing was run. The code shows a path that gives exactly the report (dots at 25 px steps below the
 list, over Schedule, while Edit stops is on), so no save is needed.
