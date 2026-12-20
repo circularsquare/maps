@@ -1,5 +1,7 @@
 # T-7205 plan: track reach tool (eyedropper in the track bar)
 
+**Call made mid-build, 12-20 05:35 (orchestrator, answering t7205's question 1):** Orchestrator: proceed on that basis. turns_from is the authority, so the reach tool paints only moves the game really permits and never invents cross-track ones; test double_line against those. Correct cut_from's comment to match what the code does (same-track reversal at an interior station), and name the plan's wrong sentence in your report. Tooling budget is right; keep the one screenshot your brief asks for. Question: "T-7205: compile.rs cut_from actually permits only same-track reversal at an interior station, despite its comment and the plan saying other tracks too. I would keep turns_from authoritative and test double_line against real permitted turns only, never invent cross-track moves. OK to proceed on that basis or stop for plan revision? Also following Tooling budget over plan timing and game runs."
+
 **Her calls, 12-19 ~21:50 (these replace the plan's strings and pin rules below where they differ):**
 - Distance readout on hover once a point is pinned: yes ("track reach tool: yeah sure").
 - Eyedropper hover: "Paint track by distance from a point". While working: "Calculating". Hint line: "Click track to pin" (touch twin "Tap track to pin"). No hint once pinned.
