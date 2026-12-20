@@ -2316,11 +2316,18 @@ Greedy on
   are not spaced across the day boundary.
 - **Auto-space** (T-4554; `gap_pass/auto.rs`, `Network::line_autospace`, `Op::AutoSpace`, the flag in `LMV1`): a per-line option,
   off by default. In each component's pass a flagged line's trains (line id order, time order, two sweeps) go to the place within
-  360 s of the pattern (`REACH_S`, 15 s steps) with the least sum of squared gaps at the hops they leave, T-4514's wait over twice
+  their auto-space range (`Model::auto_range`), 15 s steps: as far as each train stands at the ends and stays clear of its own
+  line's trains, the first two rules of a move, and at most 30 min (`SHIFT_MAX_S`), except any train whose gap on either side
+  (on its own line or on a shared hop) is at or past the 5,400 s score cap (`GAP_CAP_S`: a service period's first and last
+  trains, any train beside a pause of 90 min or more, and the day model's edge departures) has range zero so the service day
+  never gets shorter or longer. The score is the least sum of squared gaps at the hops they leave, T-4514's wait over twice
   the day, a gap capped at 5,400 s: at a shared hop every line's departures together, at a stop the line runs alone its own two
-  gaps to its neighbours, so a line with a short shared stretch barely moves. The player's moved trains stay. The 90 s pass then
-  starts from where auto put each train; the moves are `MoveKind::Auto`, derived and never saved, and worked out again with
-  every edit near them, not on a button.
+  gaps to its neighbours, so a line with a short shared stretch barely moves. The player's moved trains stay; a weekday partner
+  timed with a ticked train moves with it as one group (even on an unticked line), bounded by both trains' auto-space ranges.
+  The 90 s pass then starts from where auto put each train; the moves are `MoveKind::Auto`, derived and never saved, and worked
+  out again with every edit near them, not on a button. **Caveat**: as in the 90 s pass, each day is taken alone, so on a line
+  running through midnight, trains either side of midnight (or in different time zones) are not spaced across the day boundary
+  and neighbours in the adjacent day are treated as unshifted.
 
 #### Trains on a running line
 

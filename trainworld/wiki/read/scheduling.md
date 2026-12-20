@@ -22,7 +22,7 @@ If the round trip leaves time over, the extra trains wait at the ends, half at e
 
 **Ninety seconds apart.** Where trains of different lines leave one platform for the same next one, the game keeps them at least 90 seconds apart, by moving one of them a little, the one on the line that runs less often. If a train can't move far enough, the pair stays closer. It never adds or removes a train, and you can't move a train of yours closer than that.
 
-**Spacing evenly.** A line can be set to space its trains evenly with other lines. Its trains then move to even out the gaps at the stops it shares. A line with only a short shared stretch barely moves. Trains you moved stay put. Both the 90 seconds and this are worked out again at every change, so they are never saved.
+**Spacing evenly.** A line can be set to space its trains evenly with other lines. Its trains then move to even out the gaps at the stops it shares, up to 30 minutes, as far as each train waits at the ends. A service period's first and last trains (and any train beside a pause of 90 minutes or more) stay put so the service day does not shrink or grow. Trains on a line set by train count wait only to turn back, so they barely move. A line with only a short shared stretch barely moves. Trains you moved stay put, and a weekday train timed with a moved train moves with it even on another line. Both the 90 seconds and this are worked out again at every change, so they are never saved.
 
 **Changing the count.** Trains join and leave at the ends. A new train enters at a terminal, and a removed one finishes its trip first. Trains already running carry on where they were. The edit takes effect a moment after you click, so old and new service swap on one frame.
 

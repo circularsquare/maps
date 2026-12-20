@@ -310,6 +310,84 @@ fn auto_space_evens_out_lines_at_eleven_and_fourteen_minutes() {
     assert_eq!(stop_deps(&w, &[a, b]), before, "to the bit");
 }
 
+/// T-7212: Headway lines with long end waits (every 30 and 40 minutes) let auto-space move mid-day trains past the old
+/// 360 s cap using their real end waits within `Model::range`, without any train entering or leaving service, while holding
+/// service-period first and last trains so the service day never gets shorter or longer.
+#[test]
+fn auto_space_uses_a_trains_end_waits() {
+    let mut w = world();
+    let n = five_stops(&mut w, 0.0);
+    terminals_at_dead_ends(&mut w);
+    let a = headway_line(&mut w, &n, [3600.0 / 1800.0; 3]);
+    let b = headway_line(&mut w, &n, [3600.0 / 2400.0; 3]);
+    w.gap_on = true;
+    w.retime();
+    let (gap_only, plain, shapes) = (stop_deps(&w, &[a, b]), unevenness(&w, &[a, b], 0, 0), (shape(&w, a), shape(&w, b)));
+    let b_run0 = |deps: &[(usize, u8, f64, u32)]| -> Vec<f64> {
+        deps.iter().filter(|d| d.0 == 0 && d.1 == 0 && d.3 == b).map(|d| d.2).collect()
+    };
+    let before_b = b_run0(&gap_only);
+    auto(&mut w, b, true);
+    let spaced_deps = stop_deps(&w, &[a, b]);
+    let after_b = b_run0(&spaced_deps);
+    let spaced = unevenness(&w, &[a, b], 0, 0);
+    let max_midday_auto = w
+        .svc
+        .moves_of(b as usize)
+        .iter()
+        .filter(|m| m.kind == MoveKind::Auto && m.row == 0 && m.at >= 6.0 * 3600.0 && m.at <= 20.0 * 3600.0)
+        .map(|m| m.secs.abs())
+        .fold(0.0f32, f32::max);
+    eprintln!(
+        "unevenness {plain:.3} -> {spaced:.3}, max midday auto move {max_midday_auto:.1} s; first {:.1} -> {:.1} ({:+.1} s), last {:.1} -> {:.1} ({:+.1} s)",
+        before_b[0],
+        after_b[0],
+        after_b[0] - before_b[0],
+        *before_b.last().unwrap(),
+        *after_b.last().unwrap(),
+        *after_b.last().unwrap() - *before_b.last().unwrap(),
+    );
+    assert!(max_midday_auto > 360.0, "expected a mid-day auto move over 360 s, got max {max_midday_auto:.1} s");
+    assert_eq!((shape(&w, a), shape(&w, b)), shapes, "no train enters or leaves service");
+    assert!(least_gap(&spaced_deps) >= MIN_GAP_S - 1e-3);
+    assert!(spaced < plain, "{plain} -> {spaced}");
+    auto(&mut w, b, false);
+    assert!(w.svc.moves_of(b as usize).iter().all(|m| m.kind != MoveKind::Auto));
+    assert_eq!(stop_deps(&w, &[a, b]), gap_only, "auto-space off puts every train back to the bit");
+
+    // A line with a night pause (6-24 only, night off): its service period's first and last departures stay put while
+    // mid-day trains still use their end waits past 360 s.
+    let mut wd = world();
+    let nd = five_stops(&mut wd, 0.0);
+    terminals_at_dead_ends(&mut wd);
+    let ad = headway_line(&mut wd, &nd, [3600.0 / 1800.0, 3600.0 / 1800.0, 0.0]);
+    let bd = headway_line(&mut wd, &nd, [3600.0 / 2400.0, 3600.0 / 2400.0, 0.0]);
+    wd.gap_on = true;
+    wd.retime();
+    let bd_before: Vec<f64> = stop_deps(&wd, &[ad, bd]).into_iter().filter(|d| d.0 == 0 && d.1 == 0 && d.3 == bd).map(|d| d.2).collect();
+    auto(&mut wd, bd, true);
+    let bd_after: Vec<f64> = stop_deps(&wd, &[ad, bd]).into_iter().filter(|d| d.0 == 0 && d.1 == 0 && d.3 == bd).map(|d| d.2).collect();
+    let max_day_auto = wd
+        .svc
+        .moves_of(bd as usize)
+        .iter()
+        .filter(|m| m.kind == MoveKind::Auto && m.row == 0 && m.at >= 8.0 * 3600.0 && m.at <= 20.0 * 3600.0)
+        .map(|m| m.secs.abs())
+        .fold(0.0f32, f32::max);
+    eprintln!(
+        "daytime line: max midday auto move {max_day_auto:.1} s; first {:.1} -> {:.1} ({:+.1} s), last {:.1} -> {:.1} ({:+.1} s)",
+        bd_before[0],
+        bd_after[0],
+        bd_after[0] - bd_before[0],
+        *bd_before.last().unwrap(),
+        *bd_after.last().unwrap(),
+        *bd_after.last().unwrap() - *bd_before.last().unwrap(),
+    );
+    assert!(max_day_auto > 360.0, "daytime line: expected a mid-day auto move over 360 s, got {max_day_auto:.1} s");
+    assert_eq!(bd_after[0], bd_before[0], "daytime line: first departure must not move");
+    assert_eq!(bd_after.last(), bd_before.last(), "daytime line: last departure must not move");
+}
+
 /// A line that shares 2 stops of 20 barely moves: its own gaps at the other 18 are worth more than the shared two.
 #[test]
 fn a_line_sharing_two_stops_of_twenty_moves_little() {

@@ -11,8 +11,6 @@ use crate::track::moves::{Move, MoveKind};
 
 /// Shifts are tried in steps of this many seconds.
 const STEP_S: f64 = 15.0;
-/// No train is moved further than this by auto-space, though its range may allow more.
-const REACH_S: f64 = 360.0;
 /// A gap longer than this (a night, a pause between periods) counts as this: no one waits for a train that is not running.
 const GAP_CAP_S: f64 = 5400.0;
 /// A better place has to win by this much (s squared) to be taken, so a tie leaves the train where it is.
@@ -94,9 +92,11 @@ impl Model {
         })
     }
 
-    /// Each auto line in id order has its trains moved in time order, twice over, each to the place in its range (within
-    /// `REACH_S` of its pattern's) that scores best given the trains as they stand; the player's moved trains stay put and
-    /// another auto line's are scored where they are. A pure function of the model, so every window agrees.
+    /// Each auto line in id order has its trains moved in time order, twice over, each to the place within its auto-space
+    /// range (`Model::auto_range`: `Model::range` — its stands at the ends, its own line's order, at most `SHIFT_MAX_S` —
+    /// held at zero when any train in the group sits beside a gap of `GAP_CAP_S` or more) that scores best given the trains
+    /// as they stand; the player's moved trains stay put and another auto line's are scored where they are. A pure function
+    /// of the model, so every window agrees.
     fn auto_space(&mut self) {
         let mut order: Vec<u32> = (0..self.trs.len() as u32).filter(|&i| self.trs[i as usize].auto && !self.trs[i as usize].fixed).collect();
         if order.is_empty() {
@@ -177,6 +177,34 @@ impl Model {
         }
     }
 
+    /// Whether train `u` sits beside a gap of `GAP_CAP_S` or more on either side: on its own line (a service period's first
+    /// or last train, or beside a pause of at least 90 min) or on any shared hop it leaves (including the day model's edges).
+    fn at_edge(&self, u: u32) -> bool {
+        let tr = &self.trs[u as usize];
+        let own_before = tr.before.map_or(f64::INFINITY, |b| tr.draw - self.trs[b as usize].draw);
+        let own_after = tr.after.map_or(f64::INFINITY, |a| self.trs[a as usize].draw - tr.draw);
+        if own_before >= GAP_CAP_S || own_after >= GAP_CAP_S {
+            return true;
+        }
+        tr.stops.iter().enumerate().any(|(i, &(h, off))| {
+            let list = &self.hops[h as usize];
+            let at = tr.draw + off + tr.s;
+            let p = near(list, tr.pos[i] as usize, |e| e.0 < at || (e.0 == at && e.1 < u));
+            let prev = p.checked_sub(1).map_or(f64::INFINITY, |j| at - list[j].0);
+            let next = list.get(p + 1).map_or(f64::INFINITY, |e| e.0 - at);
+            prev >= GAP_CAP_S || next >= GAP_CAP_S
+        })
+    }
+
+    /// The auto-space range of `g`: `Model::range`, or empty when any train in `g` sits beside a gap at or past `GAP_CAP_S`
+    /// (so service-period edges stay put and the service day never gets shorter or longer).
+    fn auto_range(&self, g: &[u32]) -> Option<(f64, f64)> {
+        if g.iter().any(|&u| self.at_edge(u)) {
+            return None;
+        }
+        self.range(g)
+    }
+
     /// Put train `t` (and the trains moved with it) where it scores best.
     fn space_one(&mut self, t: u32) {
         let lone = self.trs[t as usize].partner.is_none();
@@ -185,9 +213,8 @@ impl Model {
         if g.iter().any(|&u| self.trs[u as usize].fixed) {
             return;
         }
-        let Some((lo, hi)) = self.range(g) else { return };
+        let Some((lo, hi)) = self.auto_range(g) else { return };
         let cur = self.trs[t as usize].s;
-        let (lo, hi) = (lo.max(-REACH_S), hi.min(REACH_S));
         let mut scr = std::mem::take(&mut self.scr);
         if !lone {
             let mut kinds = std::mem::take(&mut scr.group);
@@ -409,8 +436,7 @@ impl crate::track::world::TrackWorld {
                     continue;
                 }
                 any_unfixed = true;
-                if let Some((lo, hi)) = model.range(&g) {
-                    let (lo, hi) = (lo.max(-REACH_S), hi.min(REACH_S));
+                if let Some((lo, hi)) = model.auto_range(&g) {
                     // `auto_space` tries multiples of STEP_S (15 s); a train has room if at least one non-zero step fits.
                     if lo <= -STEP_S + 1e-4 || hi >= STEP_S - 1e-4 {
                         any_room = true;
