@@ -1,5 +1,7 @@
 # T-7291 plan: the copied NYC, through the record setters
 
+**Call made mid-build, 12-20 18:12 (orchestrator, to t7291):** Good. This change is test-only, so no separate code review now; the close check at landing reviews it. For copy.rs: add a '## Deletes' block to notes/T-7291.md listing trainworld/sim/src/track/net/copy.rs; the landing deletes it from that block. Then run the full Rust suite (agent_cargo.py test --full) and gates.mjs --change delete, and report Fate: done.
+
 Written 12-20 by an Opus planner (read-only) against master ddf91d186. Sim paths are under `trainworld/sim/src/track/`.
 Nothing here was run.
 
