@@ -1,0 +1,133 @@
+# T-7080 plan: a city with only an estimate gets the quick path
+
+Serves goal P3 ("The city you're looking at loads without waiting for the rest of the save"). Read against master as
+of 12-20 (T-6594 and T-7065 landed). App code only, no sim/, no pipeline. No track rules touched: 0 rows added, 0 removed.
+
+**Differs from the ask, said plainly (9c):** `unsettledZone`'s body does change: its "the zone has a view" test becomes
+"the zone has a view that is not an estimate". It does not come back as the refused T-6594 fix 4 (every non-final
+main-pool round counts as unsettled, plus a `cityVersion` exception): edit previews, round 2 after the card and cluster
+rounds keep master's meaning, because only `fillNewZones` writes the mark. A bare copy shown for a city the lines now
+reach is also a stand-in, but it stays "loaded" as T-4359 decided; that is a question below, not part of this build.
+
+## What the code does now (the cause)
+
+`DemandClientPublish.fillNewZones` puts a round of a running whole solve into each zone no shown solve covers (a zone
+just opened, one an edit newly reaches, one a kept result lacks): a city view with `final: false`. From then on
+`unsettledZone` reads the zone as settled, since its test is `!cityDemandViews.has(zone)`. So `focusTarget` skips it,
+the focus pool never solves it, and it waits for that whole solve's final (264 cities, minutes, on her North America
+save). Worse, on a zone already in view whose focus solve is under way, the fill lets the next `retireFocus` (from
+`focusSoon` or a cluster final) stop the pool mid-solve, since `focusTarget` no longer names the zone. The same "has a view" test is in `roughSoon`, the small-device quick path, which then skips the zone too.
+
+## Simplest model and invariant
+
+**Invariant: a city view put in by `fillNewZones` from a solve that is not rough carries `estimate: true`, and a zone
+whose view is an estimate counts as having no figures of its own (`DemandClientPublish.ownFigures`). Every other writer
+of a city view gives the zone figures of its own; a copy of a view (`...v`) keeps its mark.**
+
+- The mark lives on the figures it describes (`DemandView.estimate`, the zone-level twin of `LineDemand.estimate`,
+  T-324). Any later write of that zone's view (cluster round or final, focus or refine figures, the solve's final, a
+  kept result, a side job) is a fresh object without it, so nothing has to clear it.
+- A rough solve's fill is not marked: it is the zone solved alone through every round, the small-device stand-in for
+  the focus pool, and its figures end the city's load today (T-1533). Marking it would keep "Loading data" up on small
+  devices.
+- Why nothing simpler works:
+  - Widening `unsettledZone` to non-final figures was refused at T-6594's close (edit previews would show as loading).
+  - Deriving from `solvedShown` would also count zones made unreadable by an edit's solve (`unreadable`, T-4265), so
+    the focus pool would start during ordinary edits, and it would reverse T-4359 for bare copies.
+  - A Set of filled zones (`Solve.filled` already exists per solve) would need clearing at each of the eight writers
+    below: derived state repaired after edits, which the task rules out.
+
+## Changes
+
+- **app/src/game/demand.ts `DemandView`:** new optional `estimate`, one-line doc: a round put in for a zone no shown
+  solve covers (`fillNewZones`); the zone counts as having no figures until a view without it replaces this one.
+- **app/src/workers/demandClientPublish.ts**
+  - `fillNewZones`: the view it sets also gets `estimate: true` unless `s.rough`.
+  - New `ownFigures(zone)`: the shown day's view of the zone exists and is not an estimate. Its one reader of the mark.
+  - `unsettledZone`: `!cityDemandViews.peek().has(zone)` becomes `!this.ownFigures(zone)`; the rest of the body
+    (focus figures first, then the hold and `unsettled`) is unchanged. Its doc comment adds "or only an estimate".
+- **app/src/workers/demandClientSolve.ts `roughSoon`:** `shown` reads `this.h.pub.ownFigures(id)`, so a small device
+  rough-solves a zone showing an estimate as it does a zone showing nothing.
+- **docs/demand-runtime.md:** two sentences, in place.
+  - At "A zone of that cluster no shown solve covers ... (`fillNewZones`, T-4614; never final, so a star waits)": and
+    marked as an estimate, so it still counts as having no figures and the focus pool takes it when it is in view.
+  - In "The city view's zone": "a selected city that still needs figures" reads "... that has no figures, or only an
+    estimate".
+
+`dispatch` (`unshown`, demandClientSolve.ts:253-254) keeps the plain "has a view" test on purpose: it picks the solve's
+kind, and counting estimates there would turn an edit made during a zone-opened solve into a barrier solve, losing the
+edit's local path (P1). The estimate zones are filled again by that edit's own preview, still marked.
+
+## Readers, from a search (owner: `DemandClientPublish`, which alone writes the mark and reads it in `ownFigures`)
+
+| Thing | Readers (file:line) |
+|---|---|
+| `unsettledZone` (meaning widens to estimates) | demandAside.ts:796 `retireFocus`, :831 `focusTarget`; demandClient.ts:452 `jobNeedsSolve`; demandClientPublish.ts:533 `selectedRound`; demandProgress.ts:118 `zoneProgress` (fetching zones only); demandQueries.ts:376 `target` (barrier, non-rough solve only: an estimate zone's questions go to that solve's next round, the one the fill came from) |
+| "has a view" as "has figures" | demandClientPublish.ts:523 (changes); demandClientSolve.ts:208 (changes), :253-254 (kept, above); demandClient.ts:500 `cacheDone` (hold only, kept) |
+| "has a view" as "something to draw" (kept: an estimate is drawn) | game/demand.ts:440 `viewFinal`; game/guide.ts:107; ui/DemandSelector.tsx:70; demandClient.ts:350; demandClientPacks.ts:950 `bareFirst` |
+| City view writers | demandClientPublish.ts:219 `daysOf` bare (fresh), :420 `fillNewZones` (writes the mark), :545 `selectedRound` (fresh; its zones are under the hold or in `unsettled`), :674 `publishCluster` carry (keeps), :677 cluster zones (fresh), :755 `addBareViews` (zones with no view only); demandAside.ts:1037 `withZone` carry (keeps), :1040 focus and refine zones (fresh); demandSteps.ts:105 `localStep` carry (keeps); demandClientCache.ts:212-216 `applyCache` (fresh from storage; the mark is never stored) |
+
+No check or tool reads `cityDemandViews`, `unsettledZone` or a city view's `final` (searched checks/ and tools/).
+
+## Deletes
+
+- The bare `cityDemandViews.peek().has(...)` test in `unsettledZone` and `roughSoon` (both now `ownFigures`).
+
+## What the player will see
+
+On a big save, a city whose figures came from the first round of the whole save's calculation (a city your lines reach
+that opened after the game loaded, one a kept result leaves out, or one an edit newly reaches) gets its own trips,
+bubbles and mode split in seconds when you pan to it or open its city view, with "Calculating trips in <city>" and the
+zone bar until then, as T-6594 does for a city with no figures. Before, it kept the rough figures until the whole save
+was calculated. Its figures leave out trips to other cities until the whole calculation replaces them, as T-6594's
+already do. No new strings, no new controls.
+
+## Not asked for
+
+- Ask Anita: a city your lines reach that first shows figures with no rail (its "bare" copy, opened before its full
+  data) also waits for the whole save, because T-4359 counts it as loaded. Should it get the quick path too? I'd file
+  it as its own task, about 30-40 min; it would reverse T-4359's call, and the run below records how often a panned
+  city is in that state.
+
+## Edit time and derived state
+
+- **Edit time ok.** `ownFigures` is one map lookup; no scan in a loop over stops, pairs or lines; no cache skipped; no
+  per-edit or per-preview whole-save work. The focus pool runs in one more case (a viewed city with an estimate), with
+  T-6594's limits: one worker, at most three zones, only while a zone waits.
+- **Derived state: none.** The mark is stored on the view it describes and replaced with it.
+
+## Production files
+
+- trainworld/app/src/game/demand.ts#DemandView
+- trainworld/app/src/workers/demandClientPublish.ts#fillNewZones#ownFigures#unsettledZone
+- trainworld/app/src/workers/demandClientSolve.ts#roughSoon
+- trainworld/docs/demand-runtime.md ("A zone of that cluster no shown solve covers" sentence; "The city view's zone")
+- Changelog: none new. T-6594's item ("a city you look at on a big save loads in seconds after the game has loaded")
+  already says it; this makes it true in one more case. If the orchestrator wants one, `--note "extends T-6594"`.
+
+## Done command, test, budget
+
+Budget row "App logic": typecheck and one game run, no benchmark. No unit test: one mark and one predicate, checked
+better by the run below.
+
+- `npm run check --prefix trainworld/app`; `node trainworld/checks/gates.mjs --change fix`.
+- **The game run**, master and this tree, same driver, Auto cores, 4 cores held. Copy her save
+  `C:\Users\anita\Downloads\trainsworld-north-america-day-856.save` to `artifacts/trainworld/scratch/t7080/`. Open it as
+  a file over a new game (cold, no kept result), wait for the card to go, then wait (`?debug=1`, `twDemand.client`)
+  until a non-rough solve with the barrier has a non-empty `filled` (T-6594's file shows a "zone opened" solve of 264
+  cities after the load). Record, for the first filled zone with stations that is not in view, whether it showed
+  nothing or a bare copy before the fill. Pan there and record seconds from the pan to (a) a `flog` entry naming that
+  zone, (b) `focusZones` true for it, (c) the main solve's final.
+- **Stop rule:** on the tree, (a) and (b) come before (c), and that focus `Solve` has `cities` [zone] and `markets` [].
+  On master in the same run, no `flog` entry names the zone before (c). Master's (c) is the reference figure.
+- If no zone is filled in the run (every reached zone opened as a bare copy first), stop and report that: it is the
+  bare-copy case in "Not asked for", not this fix.
+- Screenshot of the zone on the tree at (b): `artifacts/trainworld/scratch/t7080/t7080-filled.png`.
+
+## Estimate and builder
+
+About 45-50 min: code and docs 15, the two North America runs 30 (T-6594, same files and save, took about 67 min from
+launch to landing with 133+/117- lines and one fix round; this is about 15 lines). One landing. Builder: Astra, as
+T-6594 (app code only; it knows these files).
+
+VERDICT: simplest
