@@ -37,7 +37,7 @@ Written 12-20 against master caf532e3c (T-7191 landed). Paths are under `trainwo
 - **world/reroute.rs `check`:** the T-3911 test looks for the first `trackless` stop and pushes `NoTrackStop { line: l, node }`. The comment says port or BRT station.
 - **world/history.rs `recheck_issues`, wasm/copy.rs `named`:** the arm is renamed (`NoTrackStop { line, .. }`) and still names the line only.
 - **app/src/game/issues.ts `TEXT`:** add `BrtStop: () => t("issues.brtStop")`.
-- **app/src/map/stopMarkers.ts:** the "port" tier is renamed "noTrack" (`StopTier`, `NO_CLICK_TIERS`, `TIER_NAMES`). One small helper picks the text from the world node: `issues.brtStop` when `brtStation` is set, else `issues.portStop`. `words` (hover) and `activate` (click) both call it, in place of the two copies of the port text.
+- **app/src/map/stopMarkers.ts:** the "port" tier is renamed "noTrack" (`StopTier` and its doc comment, `NO_CLICK_TIERS`, `TIER_NAMES` and the tier list in its doc comment, the `RANK` key; the doc on the can't-add check, "ferry port", says port or BRT station). One small helper picks the text from the world node: `issues.brtStop` when `brtStation` is set, else `issues.portStop`. `words` (hover) and `activate` (click) both call it, in place of the two copies of the port text.
 - **app/src/i18n/messages/en.json:** new key `issues.brtStop`. **context.json:** a note for the new key, and the `issues.portStop` note keeps saying ferry ports. Other languages come through the normal l10n pass (docs/localization.md "Translating"), never by hand.
 - **docs/track-and-service.md**, the paragraph with `PortStop`: a train or tram line takes no station without track as a stop, a ferry port or a BRT station (`NoTrackStop`, with both texts). It also corrects "any edit of such a line is refused" to what the code does: an edit is refused only when it adds such a stop, and `set_stops` refuses while the stop stays.
 - **Changelog:** one `--fix` item, area lines: "A train or tram line can no longer stop at a BRT station."
@@ -57,7 +57,7 @@ Written 12-20 against master caf532e3c (T-7191 landed). Paths are under `trainwo
 | `is_port` left as is (ferry's) | ferry.rs:201; wasm/ferry.rs:36-49, :143; wasm/buildings.rs:504 | ferry |
 | `trackless` | net/store.rs:704 (def); legacy.rs:313; net/costs.rs:145; net/spread/upgrade.rs:20; net/stations.rs:404; perdir.rs:99, :167, :204; wasm/move_plan.rs:202, :239; wasm/platforms.rs:52, :83; wasm/rebuild.rs:327, :336, :1062 | net/store.rs |
 | `issues.portStop` | app/src/game/issues.ts:100; app/src/map/stopMarkers.ts:1191, :1332; app/src/i18n/context.json:1268 | en.json |
-| tier "port" | app/src/map/stopMarkers.ts:64, :94, :109, :1191, :1331-1332 | stopMarkers.ts |
+| tier "port" | app/src/map/stopMarkers.ts:63-64 (`StopTier`), :94 (`NO_CLICK_TIERS`), :109 (`TIER_NAMES`), :113 (doc), :189 (`RANK`), :1029 (doc), :1191, :1331-1332 | stopMarkers.ts |
 
 ## What the player will see
 While a train or tram line's stops are being edited, a BRT station's marker shows as unreachable, the same way a ferry port's does. Its hover says "BRT stations are for BRT lines.", and a click shows that reason and changes nothing. Starting a new train line at a BRT station, the line panel's stop list and exact stops are refused with the same text. A line that already stops at a BRT station (made before this fix) loads as it is. Taking that stop off works. Editing the panel's stop list while the stop stays is refused with the reason, as for a port. Other edits and track work are unaffected.
@@ -82,7 +82,7 @@ New player text (for review): `issues.brtStop`, new: "BRT stations are for BRT l
 - trainworld/sim/src/track/wasm/copy.rs#named
 - trainworld/sim/src/track/wasm/bus_tests.rs#a_train_line_refuses_a_brt_station_as_a_stop#a_saved_train_line_with_a_brt_stop_loads_and_can_drop_it
 - trainworld/app/src/game/issues.ts#TEXT
-- trainworld/app/src/map/stopMarkers.ts#StopTier#NO_CLICK_TIERS#TIER_NAMES#words#activate
+- trainworld/app/src/map/stopMarkers.ts#StopTier#NO_CLICK_TIERS#TIER_NAMES#RANK#words#activate
 - trainworld/app/src/i18n/messages/en.json, trainworld/app/src/i18n/context.json
 - trainworld/docs/track-and-service.md
 
