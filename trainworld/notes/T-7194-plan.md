@@ -1,5 +1,7 @@
 # T-7194 plan: old saves' lines through passing tracks re-route once at load
 
+**Call made mid-build, 12-20 02:24 (orchestrator, to t7194):** Orchestrator: t7128 (T-7128) also edits sim/src/track/save.rs (its BODY_LEVEL and maybe a save-levels file). t7128 keeps it and lands first; you land second. Carry on as planned. Before you report, if t7128 has landed, rebase (node trainworld/checks/agent-tree.mjs rebase t7194; resolved conflicts with agent-tree.mjs continue t7194), keep both changes, and take your save level as the next free one after master's at that point rather than a fixed 104.
+
 Written 12-20 against master 2f45ab049, read-only. Paths are under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Nothing was run.
 
