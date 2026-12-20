@@ -45,8 +45,9 @@ Written 12-20 against master 368f66eb0 (T-7162, T-7165, T-7190, T-7210 landed). 
     `commit_order`'s one-station branch builds the same op today and calls it instead. `platform_stop`,
     `add_exact_stop_after`: renamed call.
 - **wasm/lines.rs**
-  - `added_hop_refusal(&self, d)` (new): the hops of each run of `d.runs`, as node pairs, that the stored run lacks (all of
-    them for a new line, `line_ok` false, as `new_dup_refused` does), each through `hop_refusal`.
+  - `added_hop_refusal(&self, id: u32, d: &LineData)` (new): the hops of each run of `d.runs`, as node pairs, that line
+    `id`'s stored run lacks (all of them for a new line, `line_ok(id)` false, as `new_dup_refused` does), each through
+    `hop_refusal`.
   - `hop_refusal(a, b, tram)` (new): a train line joined only by tram track gives `TramTrack`; `first_blocked(&[a, b])`
     `Some(true)` gives `OneWayReach`. `no_route` keeps its one two-stop caller (`refuse_no_insert`) and reads it too.
   - `commit_stop_edit`: the `no_route` arm goes; the whole result goes to `finish_line_edit` (Priced for a new line).
@@ -127,7 +128,7 @@ one (`move_line_via`), else the run-0 hop with the shortest straight-line detour
 - trainworld/sim/src/track/wasm/stations.rs#lengthen_op trainworld/sim/src/track/wasm/turns.rs#relay_broken#relay_station_ops
 - trainworld/sim/src/track/net.rs#Issue trainworld/sim/src/track/wasm/copy.rs#named trainworld/sim/src/track/world/history.rs#recheck_issues
 - trainworld/app/src/game/issues.ts#TEXT trainworld/app/src/workers/protocolEdits.ts#EditOp trainworld/app/src/i18n/messages/en.json trainworld/app/src/i18n/context.json
-- Tests: trainworld/sim/src/track/wasm/stop_edit_tests.rs#t7198_list_edits_keep_the_line_broken trainworld/sim/src/track/wasm/exact_tests.rs#t7198_duplicate_platform_names_its_reason trainworld/sim/src/track/wasm/tests/reach_tests.rs#t6340_short_room_squishes_then_names_the_station trainworld/sim/src/track/wasm/vias_tests.rs#t6022_unreachable_waypoint_breaks_line trainworld/sim/src/track/wasm/plats_tests.rs#broken_line_adds_beside_interior_pick#ring_compares_against_arrival
+- Tests: trainworld/sim/src/track/wasm/stop_edit_tests.rs#t7198_list_edits_keep_the_line_broken#t6972_refused_click_after_hover_reuses_its_answer trainworld/sim/src/track/wasm/exact_tests.rs#t7198_duplicate_platform_names_its_reason trainworld/sim/src/track/wasm/tests/reach_tests.rs#t6340_short_room_squishes_then_names_the_station trainworld/sim/src/track/wasm/vias_tests.rs#t6022_unreachable_waypoint_breaks_line trainworld/sim/src/track/wasm/plats_tests.rs#broken_line_adds_beside_interior_pick#ring_compares_against_arrival
 - Docs: trainworld/docs/track-rules.md trainworld/docs/track-and-service.md
 - **Overlap:** T-7199's plan works in gap.rs and the map's marks, untouched here. Both may edit track-rules.md, other rows.
 
@@ -144,7 +145,16 @@ one (`move_line_via`), else the run-0 hop with the shortest straight-line detour
     lengthening to 380 returns 0, the platform is 380 m, line `l` is broken with an empty path; undo restores all three.
   - vias_tests.rs `t6022_unreachable_waypoint_breaks_line` (:419): `set_stops` returns 0, the line stays broken with its
     waypoint and the given stops; then `undo()`, so the rest runs as before.
-- **Must pass unchanged:** `t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way`, `t6972_refused_click_after_hover_reuses_its_answer`,
+  - stop_edit_tests.rs `t6972_refused_click_after_hover_reuses_its_answer`, part 2 only (:193-220; found by the plan check).
+    It moves `l_spur`'s stop at B to B's other eastbound platform while the line's old return hop B to C already runs
+    against the one-way spur. The move adds no hop, so under the invariant it applies and the line stays broken. Its
+    refusal came from `one_way_blocked`'s "any hop touching the station" test, which this plan replaces on purpose (the
+    difference at the top). New expectations: `can_platform_stop` gives `PlatReach::Ok`; `stop_memo.outcome` still holds
+    `Refused` (`commit_order` caches its own `Err` before `finish_line_edit` commits unrouted); `platform_stop` returns 0
+    with 0 search states (the memo is still reused), then `undo()`; after the B3 edit `platform_stop` returns 0 and
+    searches again (> 0). The `OneWayReach` asserts go and the comment at :193-196 is rewritten. If the 0-search assert
+    fails (the unrouted commit searching), stop and report. Parts 1 and 3 stay as they are.
+- **Must pass unchanged:** `t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way`, t6972 parts 1 and 3,
   vias_tests.rs:668 (R52), loop_way_tests.rs:94 and balloon_tests.rs:511 (`NoLapBack`), tram_tests.rs:90 (`TramTrack`, new
   line), stop_edit_tests.rs:226 (money), turn_tests.rs:113 (no offer). Any other changed expectation: stop and report.
 - **Done:** `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`; `npm run check --prefix trainworld/app`;
