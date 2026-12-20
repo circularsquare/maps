@@ -26,6 +26,8 @@
 
 **Call made mid-build, 12-20 11:41 (orchestrator, to t7239):** Orchestrator 10: landing refused after rebase: 'New track tests no rule row names: wasm/tests/save_size_tests.rs copied_nyc_loads_at_x1_x2_x4'. It's a fixture test, not a rule's proof: after node trainworld/checks/agent-tree.mjs rebase t7239, check your UNKEYED entry in checks/track-rules.mjs still matches the path the gate prints (tests/save_size_tests) and fix it if master's change moved it. Run gates.mjs --change tooling and node trainworld/checks/track-rules.mjs, then report Fate: done. No other changes.
 
+**Call made mid-build, 12-20 16:12 (orchestrator, to t6558):** Diagnosis (Neon, notes/T-6558-diagnosis.md in your tree; read it): two causes, both in the probe. (1) On Windows COFF __llvm_profile_begin_counters returns a pointer 1 mod 8, so reading it as *mut u64 is misaligned: take it as *mut u8, align up to 8, then read u64s to the end. (2) The physical counter is 12346 (rustc stores the body count as counter[1] - counter[0]), so assert 12346; for the 1x/2x/4x guard the +1 cancels in differences. Also in agent_cargo.py's llvm-cov export reader, judge by regions (r[4] > 0), not fn count, which is only the entry counter. Then continue the plan from step 0. Stop and report if the probe still fails.
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
