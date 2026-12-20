@@ -13,12 +13,9 @@ Written 12-19 against master 513fcc311, on top of the state notes/T-7185-plan.md
   refusal or rollback added.
 
 ## Cause (master)
-`timing::floor`: on a line `own_end_slot` doesn't cover (it covers headway lines only), a run whose trains on their own
-waits would on average stand under `TURN_MIN_S` at the far end loses its variants, so that whole direction runs the
-slot's averaged waits. Those are timed for the plan's best phase. The late direction runs at another phase (T-3929:
-the return run leaves where the round trip leaves it), so its locals leave just ahead of the express. That is the
-"one direction" report (notes/T-4369.md; notes/T-5536.md 11/12). The round trip is sized on the averages, so the
-late direction has no room.
+`timing::floor`: off headway lines, a run whose trains on their own waits would on average stand under `TURN_MIN_S` at
+the far end loses its variants and runs the averaged waits, timed for the best phase the other direction has (T-3929),
+so its locals leave just ahead of the express (notes/T-4369.md; notes/T-5536.md 11/12).
 
 ## Simplest model and invariant
 - **Invariant: on a line whose departures follow its own round trip or headway, no run ever runs the averaged waits;
@@ -61,12 +58,13 @@ of trains, express trains pass local trains at passing stations in both directio
 ## Changes
 - **timing.rs**
   - `own_end_slot`: true for a running line run both ways, not a loop, whose departures follow its own round trip or
-    headway: a headway line in that slot, or a count line not paced there (`line_pace_of`) and not daily (`daily_of`).
-    Its doc says which lines it covers and why the other two are left out.
-  - `end_waits`: a count line's stand in seconds, rounded up to `STEP_S`, not whole headways. Its departures already
-    include its current `end_wait` (offset and rate), so the miss is worked out against the stand without it, or with
-    it added back: a second call with nothing changed wants the same. Check `ls.timed` and that the line has variants
-    **before** `svc.lattice`: real saves are all count lines, and the old order would build a lattice per line per retime.
+    headway: a headway line in that slot, or a count line (`line_trains[l].is_some()`: a frequency-only line's rate and
+    `off_at` don't follow its round trip) not paced there (`line_pace_of`) and not daily (`daily_of`).
+  - `end_waits`: a count line's stand in seconds, rounded up to `STEP_S`. Its departures already include its current
+    `end_wait` (`cur`, 0 on a headway line), so the `partition_point` search is at `d + mean + cur - HANDOVER_TOL_S`
+    and the miss is against `nd - cur` (searching without `cur` picks the departure a headway early once `cur >= hw`):
+    a second call with nothing changed wants the same. Check `ls.timed` and variants **before** `svc.lattice`: real
+    saves are all count lines, and the old order would build a lattice per line per retime.
   - `own_ends`: its doc's "Count lines keep theirs" becomes the count-line rule. `floor`: its run-level doc paragraph
     names the lines it still covers. No other code change there.
 - **service.rs**: new `LineSvc::end_stand(net, l, r, lev)`, the one place that knows how a stand rounds: a headway
@@ -105,17 +103,16 @@ of trains, express trains pass local trains at passing stations in both directio
   (`daily_fleet`); service/tripkey.rs:84; wasm/kept.rs:465. All follow `end_stand` through it.
 - `Lattice::off` (owner `Service::lattice` `off_at`): boarding.rs:760; gap_pass.rs:945; service/eras.rs:367, :370;
   service/lattice.rs:147, :268, :398, :696; service/tripkey.rs:36; spacing.rs:292; span.rs:312; timing.rs:217; tests
-  tests.rs:1924, :2165, :2318, overtake/tests.rs:427, wasm/balloon_tests.rs:535, :596, :597, :654. Only a count line's
-  value moves, and only where its `end_wait[lev][0] > 0`.
+  tests.rs:1924, :2165, :2318, overtake/tests.rs:427, wasm/balloon_tests.rs:535-654. Moves only where a count line's
+  `end_wait[lev][0] > 0`.
 - `own_end_slot` (owner timing.rs): timing.rs:604, :622 (`end_waits`), :722 (`floor`). `own_ends`: world/load.rs:429
   (`TrackWorld::retime`'s rounds), timing/tests.rs:624, :636. `floor`: timing.rs:303.
 - A count line's `line_tph` (owner `settle_counts`, through `drawn_trip`): code unchanged; it follows the longer round
   trip in the `settle_unpaced` round `TrackWorld::retime` already runs.
 
 ## Deletes
-- `own_end_slot`'s `auto_at(..) > 0` condition; `trip_len_var`'s inline snap (moves into `end_stand`).
-- "Count lines keep their round trips" in `own_ends`'s doc and docs/track-and-service.md; the wiki's count-line clause.
-- The 11/12 exclusion comment in `counted_expresses_never_run_through_locals`.
+- `own_end_slot`'s `auto_at(..) > 0` condition; `trip_len_var`'s inline snap (moves into `end_stand`); "Count lines
+  keep their round trips" (`own_ends` doc, docs, wiki); the 11/12 exclusion comment in the counted test.
 
 ## Edit time and derived state
 - Edit time: no new scan in a loop over stops, pairs or lines, no skipped cache, no whole-save work per edit or
@@ -133,13 +130,10 @@ of trains, express trains pass local trains at passing stations in both directio
 - trainworld/docs/track-and-service.md, trainworld/wiki/slower-trains.md, trainworld/DECISIONS.md
 
 ## Overlap
-- **T-7185 (building):** depends on its `overtake::plan` (passing points only where the runs part) and
-  `capacity::build_nodes` (passing trains' platform holds move run times a little); edits neither. Its stop rule names
-  `counted_expresses_never_run_through_locals`, which this widens: launch after it lands. Shared files:
-  docs/track-and-service.md (it: Passing tracks and Platform track bullets; this: the round-trip paragraph) and
-  wiki/slower-trains.md (it: Passing tracks; this: Averages in the figures).
-- **T-7193 (planning):** no shared function expected (it picks platforms, this times trains). Shared: the same two doc
-  files, and timing/tests.rs or overtake/tests.rs if it adds a test. `shinkansen`/`set_passing` are only read here.
+- **T-7185:** depends on its `overtake::plan` passing points and `capacity::build_nodes` holds; edits neither. Launch
+  after it lands (its stop rule names the test this widens). Shared, other paragraphs: docs/track-and-service.md,
+  wiki/slower-trains.md.
+- **T-7193:** no shared function expected. Shared: the same two doc files, maybe timing/tests.rs or overtake/tests.rs.
 
 ## Done command, tests, stop rules
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t7192 -- --nocapture` and `... test counted_expresses
@@ -154,15 +148,15 @@ of trains, express trains pass local trains at passing stations in both directio
   `a_local_moved_later_keeps_its_runs_other_timetables`): headway lines must come out as master's.
 - **Stop and ask** before changing any expected result (test, expected, got, your read). Most at risk, count lines at
   passing stations: overtake/tests.rs `a_rare_local_behind_a_frequent_express_settles` (`assert_work` 3,296,748 may
-  grow by the extra round) and world_tests.rs `a_local_circling_at_its_passing_waits_settles_where_its_fleet_falls_short`
-  (held local, at most 20 settle rounds).
+  grow by the extra round); world_tests.rs `a_local_circling_at_its_passing_waits_settles_where_its_fleet_falls_short`
+  (held local, at most 20 settle rounds) and `a_saved_line_held_on_its_circle_loads_as_it_was` (same 10/12 pair,
+  bit-exact `line_tph` and `round_trip` across a load while `end_wait` is worked out again).
 - **Stop and report** if the new test's locals leave service only because `own_ends` hasn't come to rest after two
   rounds: give the phase and `end_wait` per round. Don't raise `OWN_END_ROUNDS`.
 
 ## Estimate
-- About 30-40 lines of code changed, one test widened, a 50-line test, docs, wiki, one DECISIONS line.
-- Similar: t5536 (+57/-33, timing.rs and these tests) 94 min launch to landing with its review (launches.jsonl:141,
-  landings.jsonl:90); t7119 (+32/-7) about 100 min (launches.jsonl:1764, landings.jsonl:1260).
+- About 30-40 lines of code, one test widened, a 50-line test, docs, wiki, one DECISIONS line. Similar: t5536
+  (+57/-33, these tests) 94 min with review (launches.jsonl:141, landings.jsonl:90); t7119 about 100 min (:1764, :1260).
 - **75-90 min, Gemini Neon** (sim work), with the full suite. One landing.
 
 VERDICT: simplest
