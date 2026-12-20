@@ -1,5 +1,7 @@
 # T-7198 plan: line edits keep the line broken instead of refusing
 
+**Call made mid-build, 12-20 13:57 (orchestrator, to t7198):** Diagnosis: trainworld/notes/T-7198-diagnosis.md (Neon). The failing test is your own new one, t7198_short_room_lengthens_and_breaks_the_line: lengthening a built station is final on master (no undo entry), so assert that instead (returns 0, platform 380 m, line broken with an empty path, undo() == 1), dropping the undo-to-340 part. That is your own test, so no ask. Then rerun the Rust tests in full, the one game check, typecheck and gates, and report.
+
 Written 12-20 against master 368f66eb0 (T-7162, T-7165, T-7190, T-7210 landed). Paths are under
 `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing here was run.
 
