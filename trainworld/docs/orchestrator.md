@@ -113,6 +113,10 @@ At every report, sweep and free slot, pick in this order:
 - **Keep several tasks running at once**: a task waiting on world data, a review or her is no reason for empty slots. At each
   report and sweep start what the file rules allow, and plan the next ones while those run.
 
+- **A simplification slot** (her 12-20, a trial: "ok sure we can trial that"): at least one running agent always works on a
+  simplification (deleting an old model, folding a duplicate, a code-health finding), the task that deletes the most lines first.
+  It never gives up its slot to a feature or a non-urgent bug. Each day's summary gives the net lines of game code added.
+
 Only these hold a task back: agent count, file overlap (`tasks.py launch --files`), cores, the
 tooling freeze, a call that is hers. A blocker held back only by a non-blocker that started less than about 15 minutes ago takes
 its slot: stop that one, and it goes back to Up next.
