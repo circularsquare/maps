@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-20 06:07 (orchestrator, answering t6492's question 3):** Orchestrator: yes, in your throwaway game only (never write her save): extend that loose end west with double track the player's way, then lengthen the station over the split and save one screenshot to artifacts/trainworld/scratch/t6492/. Then finish your checks and report. Question: "Niigata day 5 inspector lengthened node 401 from 200 to 240 m, then timed out at 260 m. Home e324 anchorM 128.695 m to west loose end 399, split 400 about 151 m east. 260 m already hits the unrelated loose end. May I extend that loose end west with double track in the throwaway game and then lengthen the original station over the split, saving one screenshot? I recommend this to isolate the requested split on her save. No production change."
 
+**Call made mid-build, 12-20 06:10 (orchestrator, answering t6492's question 4):** Orchestrator: yes, replace it once, after the city data has loaded, keeping one file. Then report. Question: "Niigata check passed with 128.9 m west extension, island lengthened to 320 m over node 400. One screenshot saved but a loading city data overlay obscures the middle, leaving inspector and split end visible. OK to repeat only to replace that screenshot after load, keeping one file? I recommend replacing for clarity if the budget allows."
+
 Written 12-20 against master abb9373f1. Read only; nothing run. Paths under `trainworld/sim/src/track/` unless they start
 with `app/`, `checks/` or `docs/`. Landing 2 of notes/T-6362-plan.md. Her 12-12: "have a station blueprint sit above any
 pattern of track under it." Goals: T4 and T9 get truer; none less true. Does what she asked.
