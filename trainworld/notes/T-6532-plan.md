@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-20 12:36 (orchestrator, answering t6532's question 2):** Yes: reload with --timeout 170, then a second play.mjs do 'wait.final()' call if it needs longer. No need to ask about the tool's own suggested form. Question: "play.mjs reload trainworld/T-007-real-nyc.save --timeout 240 returned --timeout 240 is over 170 s, wait again in a second call. For the required NYC probe I would use its suggested shorter timeout 170 for reload and a second play.mjs do wait.final call as needed. OK?"
 
+**Call made mid-build, 12-20 12:40 (orchestrator, answering t6532's question 3):** Start it yourself; that is allowed and expected: node trainworld/checks/play.mjs start trainworld/T-007-real-nyc.save --port 6199 --timeout 170 (from your tree, your own Vite on 6199 running), then play.mjs do 'wait.final()' if it needs longer. If it vanishes again, run play.mjs status and say in your report what it showed (it may have hit the 30-minute idle stop or run out of memory on NYC); don't retry more than once. Question: "Hosted :6199 game disappeared after real NYC reload and first wait.final, locator for money tab timed out, play.mjs status now shows only t7283. Can you reopen my hosted game with the NYC save so I can finish the required single probe, or advise another allowed way? I will not start it myself."
+
 **Revised 12-20 after Neon's check (notes/T-6532-check.md, PASS WITH FIXES): all gaps folded in (items 3, 5, 6, 9, 12,
 Files, Tests, Done command).**
 
