@@ -1,5 +1,7 @@
 # T-7245 plan: train lines drop their stops at BRT stations on load
 
+**Call made mid-build, 12-20 13:17 (orchestrator, to t7245):** review findings: trainworld/notes/T-7245-review.md (Opus, two fixes, no plan change): derive stops with sync_stops instead of the hand-written retain/dedup/loop close, and clear the dropped station from d.only. Fix them, then finish the remaining steps: full agent_cargo.py test (--full), agent_cargo.py wasm, held-saves.mjs, the changelog item (--fix), and gates.mjs --change fix. A failing test: fix your own code and keep going; ask before you change a test's expected result, loosen a check or change a rule. Then report.
+
 **Call before launch (orch 12, 12-20):** ferry ports too. Her answer to a-2026-12-20-37: "yes for train ine at ferry port". A train line's stop at a ferry port is dropped on load in the same place, and the existing test that keeps such a stop is reversed. Also decided: no load message; a line whose only stop was dropped loads with no stops (not deleted).
 
 Written 12-20 against master d853138c7 (T-7206 landed). Paths are under `trainworld/sim/src/track/` unless they start with `app/`, `docs/` or `checks/`. Nothing here was run.
