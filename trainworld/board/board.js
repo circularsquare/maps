@@ -250,6 +250,7 @@ async function load(status) {
     const r = await fetch(`history.json?t=${Date.now()}`, { cache: 'no-store' });
     HIST = r.ok ? await r.json() : null;
   } catch (e) { HIST = null; }
+  loadPlays();
   await loadLineCounts();
   ARCHIVED = new Set(DATA.archived || []);
   ARCHIVE = null;
@@ -470,7 +471,7 @@ function render() {
   buildView();
   renderTop();
   const req = view === 'requests', cl = view === 'changelog', trk = view === 'track';
-  for (const id of ['#strip', '#history', '#linecounts', '#grid-wrap', '#done-hits']) $(id).hidden = view !== 'board';
+  for (const id of ['#strip', '#plays', '#history', '#linecounts', '#grid-wrap', '#done-hits']) $(id).hidden = view !== 'board';
   $('#requests').hidden = !req; $('#changelog').hidden = !cl; $('#track').hidden = !trk;
   $('#search').placeholder = req ? 'Search requests' : cl ? 'Search the changelog' : trk ? 'Search track tasks' : 'Search lines and tasks';
   $('#v-board').setAttribute('aria-pressed', String(view === 'board'));
@@ -482,6 +483,7 @@ function render() {
   else if (trk) renderTrack();
   else {
     renderStrip();
+    renderPlays();
     renderHistory();
     renderLineCounts();
     renderGrid();
