@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-20 10:17 (orchestrator, answering t7080's question 1):** Keep the stop rule: report Fate: left with what you saw (v1 covers all 264 cities on that save, so no zone fills) and stop the waiting master probe. The next run will name a save or way that reaches a fill. Question: "T-7080 master cold file run with four cores: v1 already covers all 264 cities, newZones false, round 3 final and no filled or second solve. The plan says stop when no zone fills, but this is full coverage, not evidence of bare copies. I recommend keeping the stop rule and reporting left. Or do you want an approved different way to reach a fill on this save for both runs? The existing master probe is waiting for a later fill until its timeout."
 
+**Call made mid-build, 12-20 10:18 (orchestrator, answering t7080's question 2):** Leave it: don't hunt processes. Report now; the run's end stops what it started, and the probe ends at its own timeout. Question: "Get-CimInstance Win32_Process -Filter Name=node.exe was denied by the sandbox when finding the waiting t7080-probe.mjs master process to stop it as requested. Can you stop that probe and its Vite child (port 6106) from your side or suggest an allowed way? It is a non-tty exec session. No other probe running for t7080."
+
 Serves goal P3 ("The city you're looking at loads without waiting for the rest of the save"). Read against master as
 of 12-20 (T-6594 and T-7065 landed). App code only, no sim/, no pipeline. No track rules touched: 0 rows added, 0 removed.
 
