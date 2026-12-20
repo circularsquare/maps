@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-20 10:56 (orchestrator, answering t7239's question 2):** Orchestrator 10: running it now; log artifacts/trainworld/scratch/t7239/save_size-forced-1108.log (about 5 minutes). Wait for it with node trainworld/checks/wait.mjs on that log, or ask again with question.py and I'll tell you when it ends. Then act on its result as the diagnosis list says. Question: "Rebased cleanly onto master (9f09df4ba) and agent_cargo.py check passed all 3 targets. Ready for your forced save_size --ignored --nocapture run."
 
+**Call made mid-build, 12-20 11:05 (orchestrator, to t7239):** Orchestrator 10: the forced save_size run ended with test failures (exit 101); log artifacts/trainworld/scratch/t7239/save_size-forced-1108.log. Read it, write a 'Before rerun' section in notes/T-7239.md with what the per-line check printed, fix the cause it names, and ask me (question.py) for the next forced run.
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
