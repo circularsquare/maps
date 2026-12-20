@@ -1,5 +1,7 @@
 # T-6365 plan: players and plays by game version on twboard
 
+**Call made mid-build, 12-20 15:01 (orchestrator, answering t6365's question 1):** Yes, split. Build the twboard half only, against a local fixture of the planned server response, exactly as the plan specifies it. Where the live server doesn't send the new field yet, the board shows nothing new (no error, no empty section). I'll file the shonei-server half as its own task. In your report, say what response shape the board expects (field names and an example), so the server task can match it. Question: "T-6365 requires shonei-server changes and Go tests outside the permitted worktree. Can you handle the server half separately while I implement twboard and verify via a local fixture using the planned response, or should I stop? I recommend splitting, as this worker cannot write the server repo or run its Go commands."
+
 Planner p6365, 12-20, revised after the orchestrator's note (people, not only plays). Read-only; nothing here was run. Paths starting `server/` are in `C:\Users\anita\projects\shonei-server`; the rest are under `trainworld/`.
 
 ## Task text
