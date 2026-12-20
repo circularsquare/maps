@@ -256,3 +256,41 @@ fn saves_from_before_the_boarding_only_block_load() {
     assert_eq!(net.line_only(l), &[(a, k)]);
     assert_eq!(net.station_data(st).unwrap().road, Some(0.5f32 as f64));
 }
+
+#[test]
+fn t7190_decode_clears_path_and_back_with_gone_entry() {
+    use crate::track::net::{PathEntry, RoutedBack};
+
+    // Forward path with a gone track entry: decodes with path empty and back None, stops kept.
+    let mut net = decode(&sample()).unwrap();
+    let l = (0..net.line_count() as u32).find(|&l| net.line_ok(l)).unwrap();
+    let stops = net.line_stops(l).to_vec();
+    let orig = net.line_path(l).to_vec();
+    assert!(!orig.is_empty());
+    let stale = PathEntry::from_raw((orig[0].raw() & !(15 << 1)) | (15 << 1));
+    let mut bad_path = orig.clone();
+    bad_path[0] = stale;
+    net.line_path[l as usize] = net.paths.replace(net.line_path[l as usize], &bad_path);
+    net.line_back[l as usize] = Some(RoutedBack { stops: stops.iter().rev().copied().collect(), path: orig.clone() });
+    net.line_broken[l as usize] = true;
+
+    let bytes = encode(&net);
+    let (decoded, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    assert!(decoded.line_path(l).is_empty(), "forward gone entry must clear path");
+    assert!(decoded.line_back[l as usize].is_none(), "forward gone entry must clear back");
+    assert_eq!(decoded.line_stops(l), stops.as_slice(), "stops kept");
+    assert!(decoded.line_breaks(l).is_empty(), "{:?}", decoded.line_breaks(l));
+
+    // Kept return path with a gone track entry (forward path live): decodes with both cleared.
+    let mut net2 = decode(&sample()).unwrap();
+    net2.line_back[l as usize] = Some(RoutedBack { stops: stops.iter().rev().copied().collect(), path: bad_path });
+    net2.line_broken[l as usize] = true;
+    let bytes2 = encode(&net2);
+    let (decoded2, unread2) = decode_read(&bytes2).unwrap();
+    assert_eq!(unread2, 0);
+    assert!(decoded2.line_path(l).is_empty(), "back gone entry must clear path too");
+    assert!(decoded2.line_back[l as usize].is_none(), "back gone entry must clear back");
+    assert_eq!(decoded2.line_stops(l), stops.as_slice(), "stops kept");
+    assert!(decoded2.line_breaks(l).is_empty(), "{:?}", decoded2.line_breaks(l));
+}

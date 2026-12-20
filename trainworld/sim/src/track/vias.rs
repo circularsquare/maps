@@ -2,7 +2,7 @@
 //! A waypoint sits on one single track, a piece's track by its key at a chainage, and belongs to one hop of the line,
 //! named by the stops either side of it (`Via::hop`). A fresh route of that hop goes through it (`Network::route_cycle`);
 //! after every edit each waypoint takes the hop its path passes it in, one whose track is gone is
-//! dropped, and a live waypoint its path does not pass stays as it is (`Network::vias_now`, `TrackWorld::via_ops`).
+//! dropped, and a live waypoint its path does not pass stays as it is (`Network::vias_now`, `TrackWorld::gone_ops`).
 
 use super::compile::{WAY_AB, WAY_BA};
 use super::geom;

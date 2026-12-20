@@ -101,7 +101,7 @@ impl CycleInput {
         };
         let one_way = line_runs_once(d);
         let [r0, r1] = run_stop_nodes(d);
-        let no_partway = if d.exact && is_loop && !d.path.is_empty() && d.path.iter().all(|&p| net.edge_ok(path_edge(p))) {
+        let no_partway = if d.exact && is_loop && !d.path.is_empty() && net.gone_entry([&d.path, &[]]).is_none() {
             let hand_kind = if d.loop_kind != LoopKind::None {
                 d.loop_kind
             } else if net.line_ok(id) && net.line_kind[id as usize] != LoopKind::None {

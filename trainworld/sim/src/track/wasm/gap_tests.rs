@@ -201,7 +201,7 @@ fn sikora_branch_between_platform_and_crossover_marks_turn_place() {
     assert_eq!(a.add_route(&[start, free(join_x - 300.0, -400.0)].concat(), &[], 1, false), 0, "{}", a.issues());
     assert!(a.line_broken(id), "E1 not reproduced: line still runs after branch at {join_x}");
     let back = a.w.net.back_path(id).unwrap_or_default();
-    assert_eq!(a.w.net.dead_step([a.w.net.line_path(id), &back]), None, "add_route left a dead entry in line {id}'s stored path");
+    assert_eq!(a.w.net.gone_entry([a.w.net.line_path(id), &back]), None, "add_route left a gone entry in line {id}'s stored path");
 
     let fs = faults(&a, &[id], &[u32::MAX]);
     assert_eq!(fs.len(), 1, "{fs:?}");
@@ -223,13 +223,14 @@ fn dead_track_entry_gets_no_turn_row() {
     a.set_auto_crossovers(true);
     let id = line(&mut a, &[stations[0], stations[1]]);
     assert!(!a.line_broken(id));
-    // Stale entry on a live piece whose track key (15) no longer exists: dead_step is None, but entry_track is None.
+    // Stale entry on a live piece whose track key (15) no longer exists: `span_of.slot` is None so `gone_entry` catches it.
+    a.allow_invariant_breaks();
     let mut path = a.w.net.line_path(id).to_vec();
     path[0] = PathEntry::from_raw((path[0].raw() & !(15 << 1)) | (15 << 1));
     a.w.net.line_path[id as usize] = a.w.net.paths.replace(a.w.net.line_path[id as usize], &path);
     a.w.net.line_broken[id as usize] = true;
     let back = a.w.net.back_path(id).unwrap_or_default();
-    assert_eq!(a.w.net.dead_step([a.w.net.line_path(id), &back]), None);
+    assert_eq!(a.w.net.gone_entry([a.w.net.line_path(id), &back]), Some((0, 0)));
     assert!(a.w.net.entry_track(a.w.net.line_path(id)[0]).is_none());
 
     let fs = faults(&a, &[id], &[u32::MAX]);

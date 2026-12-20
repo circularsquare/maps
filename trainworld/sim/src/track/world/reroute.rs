@@ -255,7 +255,7 @@ impl TrackWorld {
             }
             aff_ids.sort_unstable();
             aff_ids.dedup();
-            let vops = self.via_ops(&aff_ids);
+            let vops = self.gone_ops(&aff_ids, &pool);
             if !vops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(vops), watch, !trial) {
                     merge_derived(&mut t, &mut der, t2, der2);
@@ -387,21 +387,44 @@ impl TrackWorld {
         ops
     }
 
-    /// T-4929: ops setting each of `lines`' waypoints to the hops its path passes them in (`Network::vias_now`): only
-    /// those whose track is gone are dropped, preserving any kept `line_back`.
-    fn via_ops(&self, lines: &[u32]) -> Vec<Op> {
+    /// T-4929, T-7190: one pass over stored line data naming gone track: updates waypoints for `aff_ids`
+    /// (`Network::vias_now`, before any clear) and clears `path` and `back` for any line in `pool` whose stored
+    /// path or kept return has a `gone_entry` (keeping stops, runs and waypoints).
+    fn gone_ops(&self, aff_ids: &[u32], pool: &[u32]) -> Vec<Op> {
         let net = &self.net;
+        let mut lines = Vec::with_capacity(aff_ids.len() + pool.len());
+        lines.extend_from_slice(aff_ids);
+        lines.extend_from_slice(pool);
+        lines.sort_unstable();
+        lines.dedup();
         let mut ops = vec![];
-        for &l in lines {
-            if !net.line_ok(l) || net.line_vias(l).is_empty() {
+        for l in lines {
+            if !net.line_ok(l) || net.is_bus(l) || net.is_ferry(l) {
                 continue;
             }
-            let now = net.vias_now(l);
-            if now == net.line_vias(l) {
+            let new_vias = if aff_ids.binary_search(&l).is_ok() && !net.line_vias(l).is_empty() {
+                let now = net.vias_now(l);
+                (now != net.line_vias(l)).then_some(now)
+            } else {
+                None
+            };
+            let clear = if pool.binary_search(&l).is_ok() && net.line_broken.get(l as usize).copied().unwrap_or(false) {
+                let stored_back: &[PathEntry] = net.line_back.get(l as usize).and_then(Option::as_ref).map_or(&[], |b| &b.path);
+                net.gone_entry([net.line_path(l), stored_back]).is_some()
+            } else {
+                false
+            };
+            if new_vias.is_none() && !clear {
                 continue;
             }
             let Some(mut d) = net.line_data(l) else { continue };
-            d.vias = now;
+            if let Some(v) = new_vias {
+                d.vias = v;
+            }
+            if clear {
+                d.path.clear();
+                d.back = None;
+            }
             ops.push(Op::Line { id: l, data: Some(d) });
         }
         ops
@@ -428,10 +451,7 @@ impl TrackWorld {
             // (`derive`) keeps the line as it is
             if self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l) && self.net.line_stops(l).iter().any(|&s| self.net.is_port(s)) {
                 issues.push(Issue::PortStop { line: l });
-            } else if self.net.line_ok(l)
-                && !self.net.line_path(l).is_empty()
-                && self.net.line_path(l).iter().all(|&p| self.net.edge_ok(path_edge(p)))
-            {
+            } else if self.net.line_ok(l) && !self.net.line_path(l).is_empty() {
                 if let Some(i) = self.net.line_issue_in(l, fresh) {
                     issues.push(i);
                 }

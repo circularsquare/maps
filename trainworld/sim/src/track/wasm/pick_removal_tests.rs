@@ -104,3 +104,131 @@ fn pick_busway_removes_its_brt_stop_only() {
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.save(), saved, "undo restores busway and BRT stop");
 }
+
+#[test]
+fn t7190_delete_parts_clears_broken_line_path_and_undo_restores() {
+    use crate::track::wasm::test_util::{edge_at, scenes};
+
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    a.set_auto_crossovers(true);
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &stations, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(id));
+    let orig_path = a.w.net.line_path(id).to_vec();
+    let orig_back = a.w.net.line_back[id as usize].clone();
+    assert!(!orig_path.is_empty());
+
+    let piece = edge_at(&a, 2000.0);
+    assert_eq!(a.delete_parts(&[piece], &[], &[]), 0, "{}", a.issues());
+    assert!(a.line_broken(id), "line should be broken after deleting its track");
+    assert!(a.w.net.line_path(id).is_empty(), "broken line path must be cleared");
+    assert!(a.w.net.line_back[id as usize].is_none(), "broken line back must be cleared");
+    assert!(a.w.net.line_breaks(id).is_empty(), "no I1 break: {:?}", a.w.net.line_breaks(id));
+    let faults = a.route_faults(&[id], &[u32::MAX]);
+    assert!(faults.chunks_exact(9).all(|c| c[1] as u32 != 3), "no reason-3 fault: {faults:?}");
+
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(!a.line_broken(id));
+    assert_eq!(a.w.net.line_path(id), orig_path.as_slice());
+    assert_eq!(a.w.net.line_back[id as usize], orig_back);
+}
+
+#[test]
+fn t7190_delete_pick_chain_with_station_clears_broken_line_path() {
+    use crate::track::wasm::test_util::{edge_at, scenes};
+
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(800.0, "W"), (3000.0, "M"), (5200.0, "E")]);
+    a.set_auto_crossovers(true);
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &stations, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(id));
+
+    let p_m = edge_at(&a, 3000.0);
+    assert_eq!(a.delete_pick(&[p_m], &[], &[]), 0, "{}", a.issues());
+    assert!(a.w.net.station_data(stations[1]).is_none(), "middle station M removed with its piece");
+    assert!(a.line_broken(id), "line should be broken after pick-deleting a chain with a station");
+    assert!(a.w.net.line_path(id).is_empty(), "broken line path must be cleared");
+    assert!(a.w.net.line_back[id as usize].is_none(), "broken line back must be cleared");
+    assert!(a.w.net.line_breaks(id).is_empty(), "no I1 break: {:?}", a.w.net.line_breaks(id));
+}
+
+#[test]
+fn t7190_mend_after_clear_by_redraw_and_station_removal() {
+    use crate::track::wasm::test_util::{at_node, ends, scenes};
+    use crate::track::wasm::TrackApi;
+
+    let stub_end = |a: &TrackApi, st: u32, east: bool| -> u32 {
+        if let Some((e, _)) = a.w.net.anchor_of(st) {
+            let ns = [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]];
+            if east {
+                ns.into_iter().max_by(|&u, &v| a.w.net.node_x[u as usize].total_cmp(&a.w.net.node_x[v as usize])).unwrap()
+            } else {
+                ns.into_iter().min_by(|&u, &v| a.w.net.node_x[u as usize].total_cmp(&a.w.net.node_x[v as usize])).unwrap()
+            }
+        } else {
+            st
+        }
+    };
+
+    // 1) Redrawing the deleted piece mends the empty-path broken line.
+    let scenes::Straight { mut a, stations } = scenes::straight(1, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &stations, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let mid_piece = scenes::piece_near(&a, 2000.0, 0.0);
+    let parts: &[u32] = if a.w.net.pick_cuts(mid_piece).is_empty() { &[] } else { &[1] };
+    assert_eq!(a.delete_parts(&[mid_piece], parts, &[]), 0, "{}", a.issues());
+    assert!(a.line_broken(id));
+    assert!(a.w.net.line_path(id).is_empty());
+    assert!(a.w.net.line_back[id as usize].is_none());
+
+    let end_w = stub_end(&a, stations[0], true);
+    let end_e = stub_end(&a, stations[1], false);
+    let redraw = ends(at_node(&a, end_w), at_node(&a, end_e));
+    assert_eq!(a.add_route(&redraw, &[], 1, false), 0, "{}", a.issues());
+    assert!(!a.line_broken(id), "redrawing deleted piece must mend empty-path broken line");
+    assert!(!a.w.net.line_path(id).is_empty());
+    assert!(a.w.net.line_breaks(id).is_empty(), "{:?}", a.w.net.line_breaks(id));
+
+    // 2) On a 3-station line broken by deleting an end piece, removing the unreachable station mends it.
+    let scenes::Straight { mut a, stations } = scenes::straight(1, 6000.0, &[(800.0, "W"), (3000.0, "M"), (5200.0, "E")]);
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &stations, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let piece = scenes::piece_near(&a, 2000.0, 0.0);
+    let parts: &[u32] = if a.w.net.pick_cuts(piece).is_empty() { &[] } else { &[1] };
+    assert_eq!(a.delete_parts(&[piece], parts, &[]), 0, "{}", a.issues());
+    assert!(a.line_broken(id));
+    assert!(a.w.net.line_path(id).is_empty());
+    assert!(a.w.net.line_back[id as usize].is_none());
+
+    assert_eq!(a.remove_station(stations[0]), 0, "{}", a.issues());
+    assert!(!a.line_broken(id), "removing unreachable station must mend empty-path broken line");
+    assert!(!a.w.net.line_path(id).is_empty());
+    assert!(a.w.net.line_breaks(id).is_empty(), "{:?}", a.w.net.line_breaks(id));
+}
+
+#[test]
+fn t7190_circle_loop_reroutes_partway_when_piece_deleted() {
+    use crate::track::net::LoopKind;
+    use crate::track::world::Op;
+
+    let (w, n, e) = crate::track::tests::single_triangle();
+    let mut a = api();
+    a.w = w;
+    let l = crate::track::tests::line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.exact = true;
+    d.one_way = true;
+    d.loop_kind = LoopKind::Circle;
+    d.runs[1].clear();
+    d.back = None;
+    a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
+    assert!(!a.line_broken(l));
+    assert_eq!(a.w.net.partway(&[a.w.net.line_path(l)], 0), 0);
+
+    // Deleting the leg opposite n[0] keeps n[0] a through station for Circle mode while leaving only a
+    // partway-reversing route; `gone_entry` in CycleInput::of must disable `no_partway` in the delete edit.
+    assert_eq!(a.delete_parts(&[e[1]], &[], &[]), 0, "{}", a.issues());
+    assert!(!a.line_broken(l), "hand-set Circle loop should reroute partway when a leg is deleted");
+    assert!(a.w.net.partway(&[a.w.net.line_path(l)], 0) > 0);
+    assert!(a.w.net.line_breaks(l).is_empty(), "{:?}", a.w.net.line_breaks(l));
+}

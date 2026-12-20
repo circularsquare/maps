@@ -493,7 +493,7 @@ impl TrackApi {
             return None;
         }
         let back = net.back_path(line).unwrap_or_default();
-        if net.dead_step([path, &back]).is_some()
+        if net.gone_entry([path, &back]).is_some()
             || path.iter().chain(back.iter()).any(|&p| net.entry_track(p).is_none())
         {
             return None;

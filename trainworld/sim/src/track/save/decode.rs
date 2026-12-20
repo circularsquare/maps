@@ -68,7 +68,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     net.conns_old = level < super::STORED_JOINS_LEVEL;
     net.links_old = level < super::LINKED_ENDS_LEVEL;
     let n_lines = r.ux()?;
-    let (mut dead_node, mut dead_edge) = (None, None);
+    let mut dead_node = None;
     for _ in 0..n_lines {
         let id = net.alloc_line();
         let name = r.s()?;
@@ -105,9 +105,9 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         }
         net.load_table.lines.resize_with((id as usize + 1).max(net.load_table.lines.len()), Default::default);
         net.load_table.lines[id as usize].picks = saved_picks;
-        let path = path_in(&mut r, &mut net, n_edges, &mut dead_edge, spans, &mut unknown)?;
+        let (mut path, path_gone) = path_in(&mut r, &net, n_edges, spans, &mut unknown)?;
         // T-3954: the return run the line keeps (body level 2)
-        let back = if spans && r.u()? == 1 {
+        let (mut back, back_gone) = if spans && r.u()? == 1 {
             let mut stops = vec![];
             let mut prev = 0i64;
             for _ in 0..r.u()? {
@@ -115,11 +115,15 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 let s = prev as u32;
                 stops.push(if (s as usize) < n_nodes { s } else { *dead_node.get_or_insert_with(|| net.alloc_node()) });
             }
-            let path = path_in(&mut r, &mut net, n_edges, &mut dead_edge, true, &mut unknown)?;
-            Some(super::super::net::RoutedBack { stops, path })
+            let (bpath, gone) = path_in(&mut r, &net, n_edges, true, &mut unknown)?;
+            (Some(super::super::net::RoutedBack { stops, path: bpath }), gone)
         } else {
-            None
+            (None, false)
         };
+        if path_gone || back_gone {
+            path.clear();
+            back = None;
+        }
         net.set_line(
             id,
             Some(LineData {
@@ -301,31 +305,36 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
 /// as unread, so the game refuses the save as newer rather than lose it.
 /// `path_out`'s path. A slot the piece has no track in counts as unread. Without slots (body level 1, TWT4-6) an
 /// entry runs on the first track of its piece that runs its way (`Network::entry_for`).
-fn path_in(r: &mut R, net: &mut Network, n_edges: usize, dead_edge: &mut Option<u32>, spans: bool, unknown: &mut usize) -> Result<Vec<PathEntry>, String> {
+fn path_in(r: &mut R, net: &Network, n_edges: usize, spans: bool, unknown: &mut usize) -> Result<(Vec<PathEntry>, bool), String> {
     let mut path = vec![];
+    let mut gone = false;
     let mut prev = 0i64;
     for _ in 0..r.u()? {
         let v = r.i()?;
         prev += v >> 1;
         let e = prev as u32;
         let live = (e as usize) < n_edges;
-        let e = if live { e } else { *dead_edge.get_or_insert_with(|| net.alloc_edge()) };
         let dir = (v & 1) as u32;
-        let p = if spans {
+        if spans {
             let x = r.u()?;
             let (slot, part) = ((x % PART_STEP).checked_sub(1), x / PART_STEP);
             let n = if live { net.edge_recs[e as usize].n() as u64 } else { 0 };
             if slot.map_or(live, |s| s >= n) || part >= MAX_PARTS as u64 {
                 *unknown += 1;
             }
-            let part = if part < MAX_PARTS as u64 { part as u32 } else { 0 };
-            net.span_entry(super::super::compile::TrackSpan { piece: e, slot: slot.filter(|&s| s < n).map(|s| s as u8), part, dir: dir as u8 })
+            if live {
+                let part = if part < MAX_PARTS as u64 { part as u32 } else { 0 };
+                path.push(net.span_entry(super::super::compile::TrackSpan { piece: e, slot: slot.filter(|&s| s < n).map(|s| s as u8), part, dir: dir as u8 }));
+            } else {
+                gone = true;
+            }
+        } else if live {
+            path.push(net.entry_for(e, dir));
         } else {
-            net.entry_for(e, dir)
-        };
-        path.push(p);
+            gone = true;
+        }
     }
-    Ok(path)
+    Ok((path, gone))
 }
 
 type OldLinks = Vec<(u32, usize, usize, u16)>;

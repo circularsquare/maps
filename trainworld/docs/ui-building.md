@@ -1360,7 +1360,7 @@ running line's trains stop at then wins over one they do; then the nearest.
 - **One-way and turn-back marks** (T-6517, `map/routeMarks.ts`, `TrackApi::route_faults`). A joined pair
   that only reaches against a track's way (reason 2) puts one red ring at the middle of the first
   such track on the way with the fewest of them (hover: "One-way track runs the wrong way"), including
-  on a refused stop click. When every pair reaches on a broken line with all stored path entries live
+  on a refused stop click. When every pair reaches on a broken line with a stored path
   and `line_gap` finds a broken step (other than a loop's return lap, reason 3), one red ring sits at
   that entry's end node (hover: "Trains can't turn back here").
 - **Bypassed gaps** (T-6516, `map/routeMarks.ts`, `TrackApi::route_faults`). A running rail or tram line

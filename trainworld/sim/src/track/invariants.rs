@@ -2,7 +2,8 @@
 //! `ui/InvariantPill.tsx`); a published build turns them on only with `?invariants=1`.
 //!
 //! - I0: no read of a dead derived id: `d_window` and `d_time` answer one with nothing and note it here.
-//! - I1: every running rail line's stored cycle closes: run 0 then run 1, each step and both wraps pass `steps_on`.
+//! - I1: every running rail line's stored cycle closes: run 0 then run 1, each step and both wraps pass `steps_on`,
+//!   and no rail line's stored path names a gone track.
 //! - I2: every stored stop is where the train stands: a path entry arrives at its node, side and place, in stop order.
 //! - I3: sampled placed rails stay within 1 cm, allowing a station's own edit, a direct neighbour's closing curve
 //!   in that edit and the end ramps where those pushes changed.
@@ -172,12 +173,14 @@ impl Network {
     /// I2 on `runs` run on `paths` (a line's runs as stored or as an edit settles them): whether some stop stands
     /// nowhere its run's path stops. False while a path names a dead piece (I1's break).
     pub fn runs_off_path(&self, runs: &Runs, paths: [&[PathEntry]; 2], balloon: bool) -> bool {
-        self.dead_step(paths).is_none() && self.stop_gaps(runs, paths, balloon).iter().any(Option::is_some)
+        self.gone_entry(paths).is_none() && self.stop_gaps(runs, paths, balloon).iter().any(Option::is_some)
     }
 
-    /// I1: the first step of `paths` naming a dead piece, as (run, step).
-    pub(crate) fn dead_step(&self, paths: [&[PathEntry]; 2]) -> Option<(usize, usize)> {
-        paths.iter().enumerate().find_map(|(r, path)| path.iter().position(|&p| !self.edge_ok(path_edge(p))).map(|k| (r, k)))
+    /// I1: the first entry of `paths` whose piece is dead or whose track key is gone from its piece, as (run, step).
+    pub(crate) fn gone_entry(&self, paths: [&[PathEntry]; 2]) -> Option<(usize, usize)> {
+        paths.iter().enumerate().find_map(|(r, path)| {
+            path.iter().position(|&p| self.span_of(p).slot.is_none()).map(|k| (r, k))
+        })
     }
 
     /// I2: each run's first stop off its path (`stop_gap`).
@@ -186,20 +189,27 @@ impl Network {
         [0, 1].map(|r| self.stop_gap(&runs[r], paths[r], ins[r].map(|(_, p)| p), !runs[1 - r].is_empty()))
     }
 
-    /// Line `l`'s I1 and I2 breaks (none for a line `invariant_line` leaves out).
+    /// Line `l`'s I1 and I2 breaks (for a broken rail line, only the I1 gone-track check).
     pub fn line_breaks(&self, l: u32) -> Vec<Break> {
         let mut out = vec![];
+        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
+            return out;
+        }
+        let stored_back: &[PathEntry] = self.line_back.get(l as usize).and_then(Option::as_ref).map_or(&[], |b| &b.path);
+        let stored = [self.line_path(l), stored_back];
+        // (the step checks below read each entry's piece ends unchecked)
+        if let Some((r, k)) = self.gone_entry(stored) {
+            let e = path_edge(stored[r][k]);
+            let what = if self.edge_ok(e) { "gone track on piece" } else { "dead piece" };
+            let detail = format!("run {r} step {k} of {} names {what} {e}", stored[r].len());
+            out.push(Break { inv: "I1", line: l, node: NONE, detail });
+            return out;
+        }
         if !self.invariant_line(l) {
             return out;
         }
         let back = self.back_path(l).unwrap_or_default();
         let paths: [&[PathEntry]; 2] = [self.line_path(l), &back];
-        // (the step checks below read each entry's piece ends unchecked)
-        if let Some((r, k)) = self.dead_step(paths) {
-            let detail = format!("run {r} step {k} of {} names dead piece {}", paths[r].len(), path_edge(paths[r][k]));
-            out.push(Break { inv: "I1", line: l, node: NONE, detail });
-            return out;
-        }
         let runs = self.line_runs(l);
         let gap = self.line_gap(runs, paths[0], paths[1]);
         if let Some((r, k)) = gap {

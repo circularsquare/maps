@@ -210,6 +210,7 @@ impl TrackWorld {
                 net.track_part(nodes.iter().copied().chain(ends)).0
             });
             for l in (0..net.line_count() as u32).filter(|&l| is_rail_parent(net, l)) {
+                // Reads stored paths before `gone_ops` clears dead entries.
                 let dead = has_dead && net.line_path(l).iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok());
                 let hit_n = !nodes.is_empty() && (net.line_stops(l).iter().any(|s| nodes.binary_search(s).is_ok()) || net.line_runs(l).iter().any(|r| r.iter().any(|s| nodes.binary_search(&s.node).is_ok())));
                 let mend = can_mend && was.broken.get(l as usize) == Some(&true) && net.stops_in_part(l, &part);
@@ -236,7 +237,7 @@ impl TrackWorld {
         for &l in &pool {
             let was_brk = was.broken.get(l as usize).copied().unwrap_or(false);
             if info.lines.binary_search(&l).is_ok() {
-                affected.push((l, if info.track_or_station && !net.line_path(l).is_empty() && net.line_issue_in(l, fresh).is_some() { Why::Broken } else { Why::Edited }));
+                affected.push((l, if info.track_or_station && (was_brk || !net.line_path(l).is_empty()) && net.line_issue_in(l, fresh).is_some() { Why::Broken } else { Why::Edited }));
             } else if was_brk {
                 if allow_mend { affected.push((l, Why::Broken)); }
             } else {

@@ -107,10 +107,7 @@ fn t5787_station_stays_where_clicked_near_a_joint() {
         assert!(a.w.net.edge_len.iter().enumerate().all(|(i, &l)| !a.w.net.edge_ok(i as u32) || l > 0.01), "no zero-length edge");
         let l = (0..a.w.net.line_count() as u32).find(|&i| a.w.net.line_ok(i)).unwrap();
         let ld = a.w.net.line_data(l).unwrap();
-        assert!(!ld.path.is_empty(), "line path preserved");
-        for &pe in &ld.path {
-            let edge = crate::track::net::path_edge(pe);
-            assert!(a.w.net.edge_ok(edge) && a.w.net.edge_len[edge as usize] > 0.01, "non-zero line part edge {edge}");
-        }
+        assert!(a.line_broken(l) && ld.path.is_empty(), "broken line clears gone-track path");
+        assert!(a.w.net.line_breaks(l).is_empty(), "{:?}", a.w.net.line_breaks(l));
     }
 }
