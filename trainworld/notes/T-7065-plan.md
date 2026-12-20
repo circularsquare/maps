@@ -1,5 +1,7 @@
 # T-7065 plan: a level change's refresh waits for quiet like an edit's
 
+**Call made mid-build, 12-20 06:38 (orchestrator, to t7065):** Code review passed (artifacts/trainworld/review/t7065-code-review.md). Now the plan's one game run, as its stop rule says: her NA day-861 save, on master's build and on your tree's, a level change after load with no edit in the last 2 minutes. Master sends the whole-save refresh within seconds of the refine; the tree sends none before 2 minutes after the refine's done, and does send one after. Use wait.mjs or play.mjs waits, no sleep loops. Report the times from both, then Fate: done if it holds. No benchmark is wanted.
+
 Serves goal P3 ("The city you're looking at loads without waiting for the rest of the save"), and helps P1. Written
 against master e816cff86 (T-6594 landed as af4084fdd). Not track work: 0 rule rows added, 0 removed. Nothing here was run.
 
