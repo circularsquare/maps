@@ -698,13 +698,18 @@ function renderStrip() {
       rebuildQueue(DATA.rebuildq))));
 }
 
-// tools/rebuildq.py: what runs, how many wait, the last to end
+// tools/rebuildq.py: what runs, how many wait (on her only when held on her words), the last to end
 function rebuildQueue(q) {
   if (!q || !q.jobs || !q.jobs.length) return null;
   const items = q.running.map((r) => el('span', { class: 'sitem' }, el('b', {}, r.id), ' ', taskLink(r.task),
     el('span', { class: 'time' }, ` ${ago(r.started)}`)));
-  if (q.queued) items.push(el('span', { class: 'sitem' }, `${q.queued} queued`));
-  if (q.waits) items.push(el('span', { class: 'sitem' }, `${q.waits} waiting on you`));
+  const cut = (s) => (s.length > 140 ? s.slice(0, 139) + '…' : s);
+  const list = (jobs) => jobs.map((j) => cut(`${j.id}${j.task ? ` (${j.task})` : ''}: ${j.why || j.what}`)).join('\n');
+  const group = (jobs, label) => jobs.length && items.push(el('span', { class: 'sitem', title: list(jobs) }, `${jobs.length} ${label}`));
+  const waits = q.jobs.filter((j) => j.status === 'waits');
+  group(q.jobs.filter((j) => j.status === 'ready' || j.status === 'blocked'), 'queued');
+  group(waits.filter((j) => (j.why || '').startsWith('her ')), 'waiting on you');
+  group(waits.filter((j) => !(j.why || '').startsWith('her ')), 'held');
   if (q.last) items.push(el('span', { class: 'sitem' }, 'last ', el('b', {}, q.last.id), ` ${q.last.status}`,
     el('span', { class: 'time' }, ` ${ago(q.last.ended)}`)));
   return [el('span', { class: 'slab inline' }, 'Rebuild queue'), ...(items.length ? items : [el('span', { class: 'sitem quiet' }, 'empty')])];
