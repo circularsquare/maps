@@ -1543,10 +1543,11 @@ change, T-4442) so small headway drifts do not re-settle every line, while a rea
 count, a run whose trains on their own versions would on average stand less than that at their last
 stop (the round trip is sized on the averages, and the trains run at another phase than the plan's
 best, as the two directions of a pair can) keeps the slot's timetable for that slot, as before; so
-does a pair of lines only one of which runs its own weekends. On any line, a moved train whose own version and the
-stand moves take from it (its own move later, or the move earlier of the departure it takes next) leave it less than
-that at its last stop runs the slot's timetable alone (T-4546); every moved train is checked, one moved earlier too, as
-`end_wait` is sized without its own waits. `end_wait` is in `timing::cluster_key`, so the second round after a load
+does a pair of lines only one of which runs its own weekends. On any line, a moved train, or one whose next departure is
+moved, whose own version leaves it less than that at its last stop before the departure it really takes next (without
+counting stand a move adds, matching `hand_over`'s unmoved pairing) runs the slot's timetable alone (T-4546;
+`LineSvc::stand_left`, the same test as a move's range); every moved train is checked,
+one moved earlier too, as `end_wait` is sized without its own waits. `end_wait` is in `timing::cluster_key`, so the second round after a load
 times the moved trains on it. The lie (DECISIONS 2026-11-19): riders
 choose, and fleets are sized, on the averages, so in a direction whose phase is not the plan's best the
 figures can differ from the drawn trains by the difference in waits. When the headways are multiples
@@ -2257,8 +2258,8 @@ Greedy on
 - **Moved trains** (T-4511, notes/T-4511.md; `track/moves.rs`, `move_train.rs`): a rail or tram line's single departure moves earlier or
   later than its pattern draws it, the whole way along the line and one way only (a step 1 min, Shift 15 s, Ctrl 10 min;
   `Op::MoveTrain`: one undoable service edit with the edit lead, nothing to settle). No train enters or leaves service for it:
-  a `Trip` carries its move and `hand_over` pairs trains by the unmoved times. **Range** (`move_range`, on the slot's own
-  timetable, variant 0): later, its train stands at least `TURN_MIN_S.min(close_stand)` (60 s) at the far end before its next
+  a `Trip` carries its move and `hand_over` pairs trains by the unmoved times. **Range** (`move_range`, on each trip's own
+  timetable as it runs now (`Trip::var`), so a slow train's waits for faster trains still fit): later, its train stands at least `TURN_MIN_S.min(close_stand)` (60 s) at the far end before its next
   departure; earlier, the train that runs it stood that long at the first stop; a train going into or out of service has no stand
   to keep, so only its own line's trains limit it; at least the longer of 60 s and the line's
   longest `User::occ` that way from its own neighbours, so the order never changes; at most 12 h either way (`MAX_MOVE_S`: a move

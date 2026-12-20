@@ -536,6 +536,11 @@ impl LineSvc {
         let stand = self.close_stand(net, line, run).min(super::params::TURN_MIN_S);
         mean.max(self.prof_of(run, level, var).duration + stand)
     }
+    /// Seconds a trip still stands at its far end before the departure it really takes next, on its own timetable
+    /// (`Trip::var`); None when the train leaves service (no stand to keep).
+    pub fn stand_left(&self, t: &Trip) -> Option<f64> {
+        Some(t.next? - t.draw - self.prof_of(t.run as usize, t.level as usize, t.var).duration)
+    }
     /// `round_trip_of` at slot `lev`, with its ends' `end_wait`.
     pub fn round_trip_at(&self, lev: usize, a: f64, b: f64, stand: [f64; 2]) -> f64 {
         self.round_trip_of(a, b, stand) + self.end_wait[lev][0] + self.end_wait[lev][1]
@@ -1030,19 +1035,21 @@ impl Service {
     /// kind of day's trains on one reference day (`Boarding::kind_row`).
     #[allow(clippy::too_many_arguments)]
     pub fn run_deps_as(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, out: &mut Vec<Trip>) {
-        self.run_deps_with(net, l, r, a, b, row, false, self.eras_of(l), out)
+        self.run_deps_with(net, l, r, a, b, row, false, false, self.eras_of(l), out)
     }
 
     /// `run_deps_as` over `eras`: the line's own, or none for its service as it stands.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn run_deps_over(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, eras: &[Era], out: &mut Vec<Trip>) {
-        self.run_deps_with(net, l, r, a, b, row, false, eras, out)
+        self.run_deps_with(net, l, r, a, b, row, false, false, eras, out)
     }
 
     /// When `plain`, uses only the player's moves, the slot's own timetable (variant 0), no shifts, and the plain week
     /// (`Cal::NONE`), so the gap pass never reads timetables that depend on its own moves, the calendar or old edits.
+    /// When `for_floor`, ignores live shifts and computes `ready` on variant 0 so `hand_over` pairs on the slot's
+    /// departure and an over-long variant can't jump a headway to hide from `timing::floor`.
     #[allow(clippy::too_many_arguments)]
-    fn run_deps_with(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, plain: bool, eras: &[Era], out: &mut Vec<Trip>) {
+    fn run_deps_with(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, plain: bool, for_floor: bool, eras: &[Era], out: &mut Vec<Trip>) {
         let Some(mut cur) = self.lattice(net, l) else { return };
         let ls0 = &self.lines[l];
         let as_row = |lat: &Lattice| -> Lattice {
@@ -1056,7 +1063,7 @@ impl Service {
         };
         cur = as_row(&cur);
         let ls = &self.lines[l];
-        let shifts = if plain { &[][..] } else { self.shifts.get(l).map_or(&[][..], |v| &v[..]) };
+        let shifts = if plain || for_floor { &[][..] } else { self.shifts.get(l).map_or(&[][..], |v| &v[..]) };
         let mut seg_start = f64::NEG_INFINITY;
         let mut last: Option<f64> = None;
         let mut buf: Vec<Dep> = vec![];
@@ -1094,13 +1101,13 @@ impl Service {
                         0
                     };
                     let len = ls.trip_len_var(net, l as u32, r, lev as usize, var);
+                    let ready_len = if for_floor { ls.trip_len_var(net, l as u32, r, lev as usize, 0) } else { len };
                     let (end, ready) = if moved == 0.0 {
-                        let end = draw + len;
-                        (end, end)
+                        (draw + len, draw + ready_len)
                     } else {
                         // a train moved later stands less at the far end, down to `TURN_MIN_S`; moved earlier it stands longer and is
                         // ready when it was
-                        let ready = draw - moved + len;
+                        let ready = draw - moved + ready_len;
                         let stand = ls.close_stand(net, l as u32, r).min(super::params::TURN_MIN_S);
                         (ready.max(draw + ls.prof_of(r, lev as usize, var).duration + stand), ready)
                     };
@@ -1287,13 +1294,33 @@ impl Service {
         let (a, b) = (t0 - dur - 2.0 * hcap - 60.0 - extra - later, t1 + dur + hcap + HANDOVER_TOL_S + 1.0 + earlier);
         buf.clear();
         for r in 0..2 {
-            self.run_deps_with(net, l, r, a, b, None, plain, eras, buf);
+            self.run_deps_with(net, l, r, a, b, None, plain, false, eras, buf);
         }
         Self::hand_over(buf, eras, ls.is_loop(), ls.end_places(net, l), caps, hcap);
         // a train that had left service before a change stays gone, whatever the new profile
         // says about how long its trip would have taken
         let gone = |t: &Trip| eras.iter().any(|e| t.draw < e.until && t.end > e.until && !e.drawn.contains(&(t.run, t.dep)));
         out.extend(buf.iter().filter(|t| t.draw < t1 && t.end > t0 && !gone(t)));
+    }
+
+    /// Line `l`'s trips over the reference weekday (`timing::DAY_REF`) as its service stands now: no eras, no live
+    /// shifts, every day `WEEKDAYS`, then `hand_over` paired on the slot's mean readiness (`var = 0`). Returns the
+    /// pre-trimmed handover buffer so a trip near the end of the day still sees whether its next departure is moved.
+    pub(crate) fn ref_trips(&self, net: &Network, l: usize) -> Vec<Trip> {
+        let Some(ls) = self.lines.get(l).filter(|x| x.running) else { return vec![] };
+        let t0 = super::timing::DAY_REF as f64 * DAY_S - 3.0 * 3600.0 - ls.shift;
+        let t1 = (super::timing::DAY_REF + 1) as f64 * DAY_S - ls.shift;
+        let (dur, hcap) = self.reach_over(net, l, &[]);
+        let (earlier, later) = self.move_reach(l, &[], false);
+        let caps = self.fleet_caps(net, l);
+        let extra = caps.as_ref().map_or(0.0, |_| self.fleet_lookback(net, l));
+        let (a, b) = (t0 - dur - 2.0 * hcap - 60.0 - extra - later, t1 + dur + hcap + HANDOVER_TOL_S + 1.0 + earlier);
+        let mut buf = vec![];
+        for r in 0..2 {
+            self.run_deps_with(net, l, r, a, b, Some(WEEKDAYS), false, true, &[], &mut buf);
+        }
+        Self::hand_over(&mut buf, &[], ls.is_loop(), ls.end_places(net, l), caps, hcap);
+        buf
     }
 
     /// Where a line's boarding account starts its day, in game time (T-164, T-206): 03:00 of a

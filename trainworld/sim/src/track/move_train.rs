@@ -2,11 +2,13 @@
 //! found), a service edit like a nudge: nothing to settle or place, trains running carry on (`note_changes` leaves an era
 //! at the edit), and the line's rows holding a moved train are not placed again (`Service::move_holds`).
 //!
-//! How far a train moves (notes/T-4511.md "How far it moves"), worked out on the slot's own timetable:
-//! 1. its train makes its next departure, standing at the far end no less than `TURN_MIN_S` (and the train that runs it
-//!    stood at the first stop that long before); a train going into or out of service has no stand to keep: a line set
-//!    by train counts stands exactly its turnaround, so about 2 minutes either way; a Headway or paced line adds its
-//!    spare time;
+//! How far a train moves (notes/T-4511.md "How far it moves"), worked out on each trip's own timetable as it runs now
+//! (`Trip::var`; `clamp_moves` runs before `timing::retime`, so right after a pattern or move change and on first load
+//! `Trip::var` is still 0 there until a later pass):
+//! 1. its train makes its next departure on its own waits, standing at the far end no less than `TURN_MIN_S` (and the
+//!    train that runs it stood at the first stop that long before on its own waits); a train going into or out of
+//!    service has no stand to keep: a line set by train counts stands exactly its turnaround, so about 2 minutes either
+//!    way; a Headway or paced line adds its spare time;
 //! 2. it keeps clear of its own line's trains before and after it, by the longest time one of its trains holds a place it
 //!    uses that way (`User::occ`) and at least a minute;
 //! 3. its line runs a timetable: a running rail or tram line, not a circle;
@@ -117,20 +119,20 @@ impl TrackWorld {
         let (first, last) = (first.copied().unwrap_or(u32::MAX), last.copied().unwrap_or(u32::MAX));
         let (mut lo, mut lo_why) = (-MAX_MOVE_S, Why::Far);
         let (mut hi, mut hi_why) = (MAX_MOVE_S, Why::Far);
-        // rule 1: later, the train reaches the far end that much later and still takes its next departure
-        if let Some(next) = me.next {
-            let arrive = base + ls.prof_of(run as usize, me.level as usize, 0).duration;
-            let room = next - arrive - stand(run);
+        // rule 1: later, the train reaches the far end that much later on its own waits and still takes its next departure
+        if let (Some(next), Some(left)) = (me.next, ls.stand_left(me)) {
+            let room = left + me.moved as f64 - stand(run);
             if room < hi {
                 (hi, hi_why) = (room, Why::Leaves { node: last, at: next });
             }
         }
-        // and earlier, the train that runs it only got to the first stop on its last journey that long before
+        // and earlier, the train that runs it only got to the first stop on its last journey (on its own waits) that long before
         if let Some(prev) = trips.iter().find(|t| t.next == Some(me.draw) && (t.run, t.dep) != (me.run, me.dep)) {
-            let arrive = prev.draw + ls.prof_of(prev.run as usize, prev.level as usize, 0).duration;
-            let room = arrive + stand(prev.run) - base;
-            if room > lo {
-                (lo, lo_why) = (room, Why::Arrives { node: first, at: arrive });
+            if let Some(left) = ls.stand_left(prev) {
+                let room = me.moved as f64 - (left - stand(prev.run));
+                if room > lo {
+                    (lo, lo_why) = (room, Why::Arrives { node: first, at: me.draw - left });
+                }
             }
         }
         // rule 2: clear of its own line's trains before and after it, as they run
