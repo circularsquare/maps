@@ -1309,7 +1309,8 @@ running line's trains stop at then wins over one they do; then the nearest.
   along side 0's way, whose `across` grows to the right) and arrowed by way; a track both ways has two side by side
   along it. The one the line stops at is in its colour. Clicking another platform of the station or a linked
   platform the stop can use moves that visit and keeps the other picks. A different pass through that platform
-  adds a stop, as does a different node with Exact stops (R67).
+  adds a stop (R67). With Exact stops, only an automatic stop (dashed) moves. Clicking another platform
+  adds a stop beside one you chose. Click the old one to take it out.
   At a turning end with extra room and multiple platform buttons for the arrival side, **A** lets trains use any platform.
   The same choice appears with Exact stops. A lit A has a dashed ring and the exact list shows a dashed number.
   The platforms trains use while A is lit look selected in a faded line color and show the stop number with Exact stops.

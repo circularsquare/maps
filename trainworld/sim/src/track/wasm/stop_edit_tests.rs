@@ -3,6 +3,42 @@ use crate::track::tests::{edge, node, single, station, world};
 use crate::track::wasm::test_util::api_bare as api;
 
 #[test]
+fn t7165_removal_keeps_two_platforms_of_one_station() {
+    use crate::track::runs::{drop_station, reclose_exact_loop, Pin, RunStop};
+    let a = RunStop::pinned(1, 0, Some(0));
+    let b = RunStop::pinned(2, 0, Some(0));
+    let c = RunStop::pinned(3, 1, Some(0));
+    let other = RunStop::pinned(1, 0, Some(1));
+    for (next, expected) in [(other, vec![a, other, c]), (a, vec![a, c])] {
+        let mut runs = [vec![a, b, next, c], vec![]];
+        assert!(drop_station(&mut runs, true, |s| s.node != b.node));
+        assert_eq!(runs[0], expected);
+    }
+    for leave in [RunStop { side: 1, ..a }, other] {
+        let mut ring = [vec![leave, b, a], vec![]];
+        assert!(drop_station(&mut ring, true, |s| s.node != b.node));
+        assert_eq!(ring[0], [a]);
+    }
+    let mut ring = [vec![a, other, b, c], vec![]];
+    reclose_exact_loop(&mut ring[0], true);
+    let leave = ring[0][0];
+    assert!(drop_station(&mut ring, true, |s| s.node != b.node));
+    assert_eq!(ring[0], [leave, other, c, a]);
+
+    for pin in [Pin::Any, Pin::Auto] {
+        let open = RunStop { pin, ..RunStop::auto(a.node) };
+        let mut single = [vec![open, b, a, c], vec![]];
+        assert!(drop_station(&mut single, true, |s| s.node != b.node));
+        assert_eq!(single[0], [a, c]);
+
+        let mut shared = [vec![RunStop::auto(a.node), a, b, c], vec![c, open]];
+        assert!(drop_station(&mut shared, true, |s| s.node != b.node));
+        assert_eq!(shared[0], [RunStop { pin: Pin::Auto, ..a }, c]);
+        assert_eq!(shared[1].last(), Some(&a));
+    }
+}
+
+#[test]
 fn undo_express_stop_drop_restores_every_lines_departures() {
     let (w, _, _, express) = crate::track::overtake::tests::shinkansen();
     let mut a = api();

@@ -649,15 +649,14 @@ export class StopMarkers {
     m.num.style.display = "";
   }
 
-  /** T-4749: a click on platform `place` of side `side` of station `id`, drawn turned at once; T-4773: where it comes on,
-   * the platform of its side that was on goes off (the line's pick moves) */
   private guessPlat(id: string, side: number, place: number) {
     const rows = this.plats.get(id)?.filter((q) => q.side === side);
     const p = rows?.find((q) => q.place === place);
     if (!p || !rows || !this.line) return;
     const on = !this.platOn(id, p);
+    const moves = on && this.platMoves(id, side, place);
     for (const q of rows) {
-      if (q !== p && !(on && this.platOn(id, q))) continue;
+      if (q !== p && !(moves && this.platOn(id, q))) continue;
       const key = `${this.line.num}:${id}/${q.side}/${q.place}`, g = this.platGuess.get(key);
       this.platGuess.set(key, { on: q === p ? on : false, n: (g?.n ?? 0) + 1, asked: 0 });
     }

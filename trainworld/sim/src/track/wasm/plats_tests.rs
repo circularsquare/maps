@@ -4,6 +4,142 @@ use crate::track::wasm::test_util::{api_rich as api, at_node, auto_off, ends, fr
 use super::platforms::ANY_PLACE;
 use crate::track::wasm::test_util::scenes;
 
+#[test]
+fn t7165_chosen_exact_stop_stays_and_click_adds_beside() {
+    use crate::track::runs::Pin;
+    let (mut a, w, stations) = quad_stations(&[1600.0]);
+    let t = stations[0];
+    let l = line(&mut a, &[w, t]);
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    auto_off(&mut a);
+    let old = *a.w.net.line_runs(l)[0].last().unwrap();
+    assert!(old.is_pinned());
+    let to = a.w.net.side_places(t, old.side).into_iter().find(|&p| Some(p) != old.place).unwrap();
+    let moves = |a: &mut TrackApi| a.platform_reach_at(l, t, old.side, to as u32, false)[5];
+    assert_eq!(moves(&mut a), 0.0);
+    assert_eq!(a.platform_stop(l, t, old.side as u32, to as u32), 0, "{}", a.issues());
+    let after = a.w.net.line_runs(l);
+    let new = crate::track::runs::RunStop::pinned(t, old.side, Some(to));
+    assert!(after[0].windows(2).any(|p| p == [old, new] || p == [new, old])
+        || (after[0].last() == Some(&old) && after[1][0].same_plat(&old) && after[1][1] == new), "{after:?}");
+    assert!(runs(&a, l) || a.line_broken(l));
+    assert_eq!(a.undo(), 0);
+    a.w.net.line_runs[l as usize][0].last_mut().unwrap().pin = Pin::Auto;
+    assert_eq!(moves(&mut a), 1.0);
+    assert_eq!(a.platform_stop(l, t, old.side as u32, to as u32), 0, "{}", a.issues());
+    let moved = a.w.net.line_runs(l);
+    assert_eq!(moved[0].last(), Some(&new));
+    assert!(!moved.iter().flatten().any(|s| s.same_plat(&old)));
+    real_auto_beats_departing_copy();
+}
+
+#[test]
+fn t7165_opposite_side_of_chosen_end_adds() {
+    let (mut a, w, stations) = quad_stations(&[1600.0]);
+    let t = stations[0];
+    let l = line(&mut a, &[w, t]);
+    assert_eq!(a.set_line_exact(l, true), 0);
+    auto_off(&mut a);
+    let old = *a.w.net.line_runs(l)[0].last().unwrap();
+    let side = 1 - old.side;
+    let place = a.w.net.side_places(t, side)[0];
+    assert_eq!(a.platform_stop(l, t, side as u32, place as u32), 0, "{}", a.issues());
+    let after = a.w.net.line_runs(l);
+    let new = crate::track::runs::RunStop::pinned(t, side, Some(place));
+    assert!(after.iter().any(|run| run.windows(2).any(|p| p[0].same_plat(&old) && p[1] == new || p == [new, old])), "{after:?}");
+    assert!(after[0].contains(&old));
+    assert!(after[1][0].same_plat(after[0].last().unwrap()));
+    ring_compares_against_arrival();
+    broken_line_adds_beside_interior_pick();
+}
+
+#[test]
+fn t7165_add_after_checks_both_platforms() {
+    let (mut a, w, stations) = quad_stations(&[800.0, 1500.0]);
+    let t = stations[0];
+    let l = line(&mut a, &[w, t, stations[1]]);
+    assert_eq!(a.set_line_exact(l, true), 0);
+    auto_off(&mut a);
+    let old = a.w.net.line_runs(l)[0][1];
+    for after in [0, 1] {
+        for (side, place) in [(old.side as u32, old.place.unwrap() as u32), (2, 255)] {
+            assert_ne!(a.add_exact_stop_after(l, 0, after, t, side, place, None), 0);
+            assert_eq!(a.issue_kinds(), "StopTwice");
+        }
+    }
+    let to = a.w.net.side_places(t, old.side).into_iter().find(|&p| Some(p) != old.place).unwrap();
+    assert_eq!(a.add_exact_stop_after(l, 0, 1, t, old.side as u32, to as u32, None), 0, "{}", a.issues());
+    let run = &a.w.net.line_runs(l)[0];
+    assert_eq!(run[1], old);
+    assert_eq!(run[2], crate::track::runs::RunStop::pinned(t, old.side, Some(to)));
+}
+
+fn broken_line_adds_beside_interior_pick() {
+    let (mut a, w, stations) = quad_stations(&[800.0, 1500.0]);
+    let t = stations[0];
+    let l = line(&mut a, &[w, t, stations[1]]);
+    assert_eq!(a.set_line_exact(l, true), 0);
+    auto_off(&mut a);
+    let d = a.w.net.line_data(l).unwrap();
+    let old = d.runs[0][1];
+    let to = a.w.net.side_places(t, old.side).into_iter().find(|&p| Some(p) != old.place).unwrap();
+    assert_eq!(a.commit_unrouted(l, &d, vec![]), 0);
+    assert!(a.line_broken(l));
+    assert_eq!(a.platform_stop(l, t, old.side as u32, to as u32), 0, "{}", a.issues());
+    let run = &a.w.net.line_runs(l)[0];
+    let new = crate::track::runs::RunStop::pinned(t, old.side, Some(to));
+    assert!(run[1..3] == [old, new] || run[1..3] == [new, old], "{run:?}");
+}
+
+fn ring_compares_against_arrival() {
+    use crate::track::runs::{exact_closed, reclose_exact_loop, RunStop};
+    let (mut a, w, stations) = quad_stations(&[1600.0]);
+    let t = stations[0];
+    let l = line(&mut a, &[w, t]);
+    assert_eq!(a.set_line_exact(l, true), 0);
+    auto_off(&mut a);
+    let mut d = a.w.net.line_data(l).unwrap();
+    let old = d.runs[0][1];
+    let to = a.w.net.side_places(t, old.side).into_iter().find(|&p| Some(p) != old.place).unwrap();
+    let new = RunStop::pinned(t, old.side, Some(to));
+    d.runs = [vec![old, d.runs[1][1]], vec![]];
+    reclose_exact_loop(&mut d.runs[0], true);
+    d.loop_kind = crate::track::net::LoopKind::Circle;
+    assert!(super::platforms::slot_fits(&d, 0, 1, &new));
+    assert!(!super::platforms::slot_fits(&d, 0, 1, &old));
+    assert_eq!(a.commit_unrouted(l, &d, vec![]), 0);
+    assert_eq!(a.platform_stop(l, t, old.side as u32, to as u32), 0, "{}", a.issues());
+    let run = &a.w.net.line_runs(l)[0];
+    assert!(exact_closed(run));
+    assert_eq!(run.last(), Some(&old));
+    assert!(run[1] == new || run[run.len() - 2] == new, "{run:?}");
+}
+
+fn real_auto_beats_departing_copy() {
+    use crate::track::runs::{Pin, RunStop};
+    let (mut a, w, stations) = quad_stations(&[1600.0]);
+    let t = stations[0];
+    let l = line(&mut a, &[t, w]);
+    assert_eq!(a.set_line_exact(l, true), 0);
+    let mut d = a.w.net.line_data(l).unwrap();
+    let old = d.runs[1][1];
+    assert_eq!(old.node, t);
+    let others: Vec<_> = a.w.net.side_places(t, old.side).into_iter().filter(|&p| Some(p) != old.place).collect();
+    d.runs[1].insert(1, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old });
+    let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[1] as u32, &crate::track::complexes::ComplexesOnce::new());
+    assert_eq!(at, Some((1, 1)));
+    super::platforms::move_visit(&mut d.runs, at.unwrap(), t, old.side, Some(others[1]), false);
+    assert_eq!(d.runs[1][2], old);
+    assert_eq!(d.runs[1][1], RunStop::pinned(t, old.side, Some(others[1])));
+
+    let chosen = d.runs[1][1];
+    d.runs[1].insert(2, RunStop { pin: Pin::Auto, place: Some(others[0]), ..old });
+    let at = super::platforms::move_target(&a.w.net, l, &d, t, old.side, others[2] as u32, &crate::track::complexes::ComplexesOnce::new());
+    assert_eq!(at, Some((1, 2)));
+    super::platforms::move_visit(&mut d.runs, at.unwrap(), t, old.side, Some(others[2]), false);
+    assert_eq!(d.runs[1][1..], [chosen, RunStop::pinned(t, old.side, Some(others[2])), old]);
+}
+
 fn any_button(a: &TrackApi, l: u32, n: u32) -> Option<(u32, bool)> {
     a.line_platforms(l).chunks_exact(7).find(|p| p[0] as u32 == n && p[4] as u32 == ANY_PLACE)
         .map(|p| (p[1] as u32, p[3] == 1.0))
@@ -126,8 +262,10 @@ fn t6902_any_end_turns_from_the_quicker_side() {
     let plan = a.plan_crossover(tail, [lo, hi], slots, 3, true).expect("east tail crossover");
     assert_eq!(a.commit(Op::Batch(plan.ops), EditMode::free(false)), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    let old = *a.w.net.line_runs(l)[0].last().unwrap();
     let side1_place = a.w.net.side_places(east, 1)[0];
     assert_eq!(a.platform_stop(l, east, 1, side1_place as u32), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(l, east, old.side as u32, old.place.unwrap() as u32), 0, "{}", a.issues());
     a.w.settle_owed();
     assert_eq!(a.w.net.line_runs(l)[0].last().unwrap().side, 1);
     let pinned_rt = a.w.svc.lines[l as usize].round_trip[0];
@@ -297,6 +435,7 @@ fn t6825_two_stop_end_beyond_turn() {
             TrackApi::lay_test_turnback(&mut a.w, tail, false);
         }
         assert_eq!(a.platform_stop(l, east, side as u32, 255), 0, "two_way={two_way}: {}", a.issues());
+        assert_eq!(a.platform_stop(l, east, (1 - side) as u32, 255), 0, "{}", a.issues());
         let net = &a.w.net;
         let runs = net.line_runs(l);
         assert_eq!((runs[0].len(), runs[1].len()), (2, 2));
@@ -356,8 +495,11 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
         if exact {
             let on: Vec<u8> = a.line_platforms(l).chunks(7).filter(|c| c[0] as u32 == nc && c[3] == 1.0).map(|c| c[1] as u8).collect();
             assert_eq!(on, vec![opp_side], "exact: only clicked opposite platform lit at terminus C");
-            // Clicking the original side directly on an existing exact terminus moves it back cleanly
+            // Both sides stay until the player takes the first pick out.
             assert_eq!(a.platform_stop(l, nc, orig_side as u32, 255), 0, "{}", a.issues());
+            let lit = plat_rows(&a, l, nc);
+            assert!([orig_side, opp_side].iter().all(|&s| lit.iter().any(|p| p.0 == s && p.1)));
+            assert_eq!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "{}", a.issues());
             assert_eq!(a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()), Some(orig_side));
         }
     }
@@ -376,7 +518,10 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
     let r = a.platform_stop(l, s[1], side as u32, to as u32);
     assert_eq!(r, 0, "exact mode reaches s[1]'s other platform via partway reversal at junction j: {}", a.issues());
     assert_eq!(pick_at(&a, l, s[0], side), Some(was), "s[0]'s pick stays untouched");
-    assert_eq!(pick_at(&a, l, s[1], side), Some(to), "s[1] moves to the clicked platform");
+    let lit = plat_rows(&a, l, s[1]);
+    assert!([was, to].iter().all(|&p| lit.iter().any(|row| row.0 == side && row.1 && row.2 == p)));
+    assert_eq!(a.platform_stop(l, s[1], side as u32, was as u32), 0, "{}", a.issues());
+    assert_eq!(pick_at(&a, l, s[1], side), Some(to));
     let back = a.w.net.back_path(l).unwrap_or_default();
     assert!(
         a.w.net.runs_partway_reversals(a.w.net.line_runs(l), [a.w.net.line_path(l), &back], false) > 0,

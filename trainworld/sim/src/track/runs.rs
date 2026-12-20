@@ -126,7 +126,18 @@ impl RunStop {
     pub fn auto(node: u32) -> Self { Self { node, side: EXACT_ONLY, place: None, pin: Pin::Auto, one: false, serves: node } }
     pub fn pinned(node: u32, side: u8, place: Option<u8>) -> Self { Self { node, side, place, pin: Pin::Pinned, one: false, serves: node } }
     pub fn is_pinned(&self) -> bool { self.pin == Pin::Pinned }
+    fn prefer_pinned(self, other: Self) -> Self {
+        if !self.is_pinned() && other.is_pinned() { other } else { self }
+    }
     pub fn same_plat(&self, o: &Self) -> bool { (self.node, self.side, self.place) == (o.node, o.side, o.place) }
+    pub fn one_platform_with(&self, other: &Self) -> bool {
+        self.node == other.node
+            && (self.side == other.side || self.side == EXACT_ONLY || other.side == EXACT_ONLY)
+            && (self.place == other.place || self.place.is_none() || other.place.is_none())
+    }
+    pub fn conflicts_with(&self, other: &Self, exact: bool) -> bool {
+        if exact { self.one_platform_with(other) } else { self.node == other.node }
+    }
     pub fn plat_key(&self) -> (u32, u8, Option<u8>) { (self.node, self.side, self.place) }
     pub fn stand(&self) -> Stand {
         Stand {
@@ -468,15 +479,13 @@ pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
     true
 }
 
-/// Drop every stop for which `keep` is false from both runs, collapsing adjacent stops at the same node
-/// (`dedup_by_key(|s| s.node)`) and re-closing any loop run that was closed. A shared end's departing copy is kept
-/// exactly when its arriving copy is, so shared ends are dropped or kept whole. Returns true if anything changed.
-pub fn drop_station(runs: &mut Runs, keep: impl Fn(&RunStop) -> bool) -> bool {
-    drop_stops_where(runs, |_, _, s| keep(s))
+/// A shared end's departing copy follows its arrival so the end is dropped or kept whole.
+pub fn drop_station(runs: &mut Runs, exact: bool, keep: impl Fn(&RunStop) -> bool) -> bool {
+    drop_stops_where(runs, exact, |_, _, s| keep(s))
 }
 
 /// Positional form of `drop_station`: `keep(run_idx, stop_idx, stop)` decides each stop.
-pub fn drop_stops_where(runs: &mut Runs, keep: impl Fn(usize, usize, &RunStop) -> bool) -> bool {
+pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize, &RunStop) -> bool) -> bool {
     let was_closed = [exact_closed(&runs[0]), exact_closed(&runs[1])];
     let keep_dep = [0, 1].map(|r| {
         departing(runs, r, 0).then(|| {
@@ -488,13 +497,33 @@ pub fn drop_stops_where(runs: &mut Runs, keep: impl Fn(usize, usize, &RunStop) -
     let mut changed = false;
     for (r, run) in runs.iter_mut().enumerate() {
         let before = run.len();
+        let mut kept_ends = exact && was_closed[r];
         let mut i = 0;
         run.retain(|s| {
             let k = keep_at(r, i, s);
+            if !k && (i == 0 || i + 1 == before) {
+                kept_ends = false;
+            }
             i += 1;
             k
         });
-        run.dedup_by_key(|s| s.node);
+        // The first gap on a lap follows the closing arrival, even when the leave copy is blank.
+        let departure = kept_ends.then(|| {
+            let arrival = *run.last().unwrap();
+            std::mem::replace(&mut run[0], arrival)
+        });
+        run.dedup_by(|next, prev| {
+            let merge = prev.conflicts_with(next, exact);
+            if merge && exact {
+                *prev = prev.prefer_pinned(*next);
+            }
+            merge
+        });
+        if let Some(start) = departure.filter(|_| run.len() > 1) {
+            let last = run.len() - 1;
+            run[last] = run[last].prefer_pinned(run[0]);
+            run[0] = start;
+        }
         if run.len() != before {
             changed = true;
         }
@@ -1108,10 +1137,10 @@ pub fn simple_asymmetric(net: &Network, runs: &Runs, path: &[PathEntry]) -> bool
 /// Unify each shared end of `runs` (both ends of an open line; a balloon lap's closing and first stops) into one stop:
 /// on an open two-way line, where an end has no copy in the other run, promote it into both (keeping a Pinned pick
 /// with `one` cleared; blanking an Auto stop's side so routing sets the turn platform).
-/// Then a Pinned departure fills an Auto arrival, otherwise the arriving choice wins.
+/// A chosen platform takes precedence over an automatic arrival, including Any.
 /// On an open line the pin is stored once, on the arriving copy; the departing copy mirrors it as `Pin::Auto`.
 pub fn share_ends(runs: &mut Runs, kind: crate::track::net::LoopKind) {
-    let pick = |arr: RunStop, dep: RunStop| if arr.pin == Pin::Auto && dep.is_pinned() { dep } else { arr };
+    let pick = RunStop::prefer_pinned;
     if exact_closed(&runs[0]) {
         if kind == crate::track::net::LoopKind::Balloon {
             for run in runs.iter_mut().filter(|run| exact_closed(run)) {

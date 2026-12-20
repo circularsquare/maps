@@ -350,10 +350,10 @@ mod tests {
         // Pin each line to a distinct lane (0, 1, 2) at station B so all three lanes are exercised.
         let side_b = a.w.net.arrive_side(*a.w.net.line_path(l0).last().unwrap()).unwrap() as u32;
         for (l, k) in [(l0, lanes[0].key), (l1, lanes[1].key), (l2, lanes[2].key)] {
-            assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
             if crate::track::net::path_key(*a.w.net.line_path(l).last().unwrap()) != k {
                 assert_eq!(a.platform_stop(l, sts[1], side_b, k as u32), 0, "platform_stop({l}, lane key {k}): {}", a.issues());
             }
+            assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
         }
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let isl = a.demand_islands();
@@ -390,10 +390,10 @@ mod tests {
         }
         let qside = q.w.net.arrive_side(*q.w.net.line_path(ql[0]).last().unwrap()).unwrap() as u32;
         for i in 0..4 {
-            assert_eq!(q.set_line_exact(ql[i], true), 0, "{}", q.issues());
             if crate::track::net::path_key(*q.w.net.line_path(ql[i]).last().unwrap()) != qlanes[i].key {
                 assert_eq!(q.platform_stop(ql[i], qsts[1], qside, qlanes[i].key as u32), 0, "platform_stop(ql[{i}]): {}", q.issues());
             }
+            assert_eq!(q.set_line_exact(ql[i], true), 0, "{}", q.issues());
         }
         assert_eq!(q.construct_all(), 0, "{}", q.issues());
         let qisl = q.demand_islands();

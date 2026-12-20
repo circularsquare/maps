@@ -1202,7 +1202,6 @@ fn t6542_terminal_platforms_turn_separately() {
     let l2 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l2, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issue_text());
     assert_eq!(a.set_line_exact(l1, true), 0, "{}", a.issue_text());
-    assert_eq!(a.set_line_exact(l2, true), 0, "{}", a.issue_text());
     let p_edge = a.w.net.home_of(es).unwrap().0;
     let keys: Vec<u8> = a.w.net.edge_recs[p_edge as usize].recs().iter().map(|r| r.key).collect();
     assert_eq!(keys.len(), 2);
@@ -1212,6 +1211,7 @@ fn t6542_terminal_platforms_turn_separately() {
     if a.w.net.line_runs(l2)[0].last().unwrap().place != Some(k1) {
         assert_eq!(a.platform_stop(l2, es, side0, k1 as u32), 0, "move L2 to k1 ({side0}, {k1}): {}", a.issue_text());
     }
+    assert_eq!(a.set_line_exact(l2, true), 0, "{}", a.issue_text());
     assert!(!a.line_broken(l2) && a.w.svc.lines[l2 as usize].running, "L2 must run on k1");
     assert!(a.w.net.blueprint_edges().is_empty(), "no blueprint track left");
     a.w.settle_owed();
@@ -1231,6 +1231,7 @@ fn t6542_terminal_platforms_turn_separately() {
 
     // 2. Both lines on the same platform: one 1-place room shared by both, plus the 2-place station room.
     assert_eq!(a.platform_stop(l2, es, side0, k0 as u32), 0, "move L2 to k0: {}", a.issue_text());
+    assert_eq!(a.platform_stop(l2, es, side0, k1 as u32), 0, "remove L2 at k1: {}", a.issue_text());
     a.w.settle_owed();
     let ts = terms_at(&a, es);
     assert_eq!(ts.len(), 2, "one shared platform room + station room: {ts:?}");
@@ -1241,10 +1242,10 @@ fn t6542_terminal_platforms_turn_separately() {
     // Deduplicated turning delay: add a 3rd line on the other platform so both {p} and {all} have positive delay.
     let l3 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l3, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L3".into()), 0, "{}", a.issue_text());
-    assert_eq!(a.set_line_exact(l3, true), 0, "{}", a.issue_text());
     if a.w.net.line_runs(l3)[0].last().unwrap().place != Some(k1) {
         assert_eq!(a.platform_stop(l3, es, side0, k1 as u32), 0, "move L3 to k1: {}", a.issue_text());
     }
+    assert_eq!(a.set_line_exact(l3, true), 0, "{}", a.issue_text());
     a.w.settle_owed();
     let ts3 = terms_at(&a, es);
     let r_whole = ts3.iter().find(|t| t.0.len() == 3).unwrap().1;
@@ -1277,10 +1278,10 @@ fn t6542_terminal_platforms_turn_separately() {
     assert!(eq_occ(&ts[1].0, &[(l1, occ_2), (l2, occ_2)]), "whole station: {:?}", ts[1]);
 
     // 4. Same two picks without Terminal: one station room (1 place) holds both, as on master.
-    assert_eq!(a.set_line_exact(l2, true), 0, "{}", a.issue_text());
     if a.w.net.line_runs(l2)[0].last().unwrap().place != Some(k1) {
         assert_eq!(a.platform_stop(l2, es, side0, k1 as u32), 0, "move L2 to k1 again: {}", a.issue_text());
     }
+    assert_eq!(a.set_line_exact(l2, true), 0, "{}", a.issue_text());
     assert_eq!(a.set_station_upgrade(&[es], upgrades::TERMINAL, false), 0, "{}", a.issue_text());
     a.w.settle_owed();
     let ts = terms_at(&a, es);
@@ -1340,7 +1341,6 @@ fn t6542_update_scissors_diamond_run1_parity() {
     let l2 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l2, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issue_text());
     assert_eq!(a.set_line_exact(l1, true), 0, "{}", a.issue_text());
-    assert_eq!(a.set_line_exact(l2, true), 0, "{}", a.issue_text());
     let p_edge = a.w.net.home_of(es).unwrap().0;
     let keys: Vec<u8> = a.w.net.edge_recs[p_edge as usize].recs().iter().map(|r| r.key).collect();
     let end1 = *a.w.net.line_runs(l1)[0].last().unwrap();
@@ -1349,12 +1349,13 @@ fn t6542_update_scissors_diamond_run1_parity() {
     if a.w.net.line_runs(l2)[0].last().unwrap().place != Some(k0) {
         assert_eq!(a.platform_stop(l2, es, side0, k0 as u32), 0, "{}", a.issue_text());
     }
+    assert_eq!(a.set_line_exact(l2, true), 0, "{}", a.issue_text());
     let l3 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l3, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L3".into()), 0, "{}", a.issue_text());
-    assert_eq!(a.set_line_exact(l3, true), 0, "{}", a.issue_text());
     if a.w.net.line_runs(l3)[0].last().unwrap().place != Some(k1) {
         assert_eq!(a.platform_stop(l3, es, side0, k1 as u32), 0, "{}", a.issue_text());
     }
+    assert_eq!(a.set_line_exact(l3, true), 0, "{}", a.issue_text());
     a.w.settle_owed();
     assert!(a.w.svc.cap.res.iter().any(|r| r.kind == ResKind::Crossing), "scissors diamond Crossings built incrementally");
     same_as_global(&a.w, "scissors diamond run 1 parity");
@@ -1404,12 +1405,12 @@ fn t7000_quad_end_counts_its_own_platforms() {
     assert_eq!(s.a.set_station_upgrade(&[s.st_c], upgrades::TERMINAL, true), 0, "{}", s.a.issue_text());
     let picked = s.a.new_line_id();
     assert_eq!(s.a.set_line_with_trains(picked, &[s.st_a, s.st_c], 4, 2, 1, 30.0, 180.0, 0, 0, "Picked".into()), 0, "{}", s.a.issue_text());
-    assert_eq!(s.a.set_line_exact(picked, true), 0, "{}", s.a.issue_text());
     let local_arr_key = s.a.w.svc.lines[s.local as usize].ends[0].arrival_key.expect("Local arrival key at C");
     let end_p = *s.a.w.net.line_runs(picked)[0].last().unwrap();
     if end_p.place != Some(local_arr_key) {
         assert_eq!(s.a.platform_stop(picked, s.st_c, end_p.side as u32, local_arr_key as u32), 0, "{}", s.a.issue_text());
     }
+    assert_eq!(s.a.set_line_exact(picked, true), 0, "{}", s.a.issue_text());
     s.a.w.settle_owed();
 
     assert_eq!(turn_places(&s.a.w.net, s.st_c), 4);

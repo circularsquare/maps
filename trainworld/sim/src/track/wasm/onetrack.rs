@@ -247,7 +247,7 @@ impl TrackApi {
                     }
                 }
             }
-            crate::track::runs::drop_station(&mut d.runs, stop_valid);
+            crate::track::runs::drop_station(&mut d.runs, d.exact, stop_valid);
             for run in &mut d.runs {
                 for rs in run.iter_mut() {
                     if rs.node == node && !rs.is_pinned() && rs.side < 2 {
@@ -285,7 +285,7 @@ impl TrackApi {
                 }
             };
             let auto_here = |s: &crate::track::runs::RunStop| s.node == node && s.pin == crate::track::runs::Pin::Auto;
-            if plan_bad && d.runs.iter().flatten().any(auto_here) && crate::track::runs::drop_station(&mut d.runs, |s| !auto_here(s)) {
+            if plan_bad && d.runs.iter().flatten().any(auto_here) && crate::track::runs::drop_station(&mut d.runs, d.exact, |s| !auto_here(s)) {
                 planned = self.plan_removal_ops(l, d);
             }
             ops.extend(planned);

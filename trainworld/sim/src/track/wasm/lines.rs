@@ -213,7 +213,7 @@ impl TrackApi {
             keep_cut_run(&d.runs[1], kept, dropped, !from_start, from_start),
         ];
         let mut runs = d.runs.clone();
-        crate::track::runs::drop_stops_where(&mut runs, |r, idx, _| keep[r][idx]);
+        crate::track::runs::drop_stops_where(&mut runs, d.exact, |r, idx, _| keep[r][idx]);
         d.runs = if !super::platforms::routes_simply(&d) || self.w.net.exact_asymmetric(id) {
             runs
         } else {
@@ -1607,7 +1607,7 @@ fn without_station(net: &Network, l: u32, d: &LineData, station: u32, cx: &Compl
 
 fn removal_runs_in(net: &Network, l: u32, d: &LineData, keep: impl Fn(&RunStop) -> bool, cx: &ComplexesOnce) -> Runs {
     let mut runs = d.runs.clone();
-    crate::track::runs::drop_station(&mut runs, &keep);
+    crate::track::runs::drop_station(&mut runs, d.exact, &keep);
     if !super::platforms::routes_simply(d) || net.exact_asymmetric(l) {
         return runs;
     }

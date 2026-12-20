@@ -1697,7 +1697,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   refused as the station in use (T-4374). One undo restores both. The two pieces left either side of a removed station become one where they
   would join under a platform (on one straight, alike in track count, type and built state;
   `unjoin_near`), in the same edit (T-1299). A line may pass a station without stopping, and may stop at a station
-  twice, never twice in a row: stops that would repeat in a row count once (`distinct_stops` in
+  twice, even twice in a row on different platforms with Exact stops. In the station list, consecutive
+  repeats count once (`distinct_stops` in
   `sim/src/track/wasm/lines.rs`), so taking out a loop's only middle stop leaves a one-stop line.
 - **Per-direction stops and smart allocation** (T-3348 stage 1, T-3960, T-5674; `runs::autofill`,
   `perdir.rs` `serving_station`): a line stops at a station, and each run stops at the platform on its own track.

@@ -191,7 +191,7 @@ fn t5416_autofill_promotes_end_and_drop_station_dedups() {
         vec![RunStop::pinned(a, 0, Some(0)), RunStop::pinned(b, 0, Some(0)), RunStop::pinned(a, 1, Some(1))],
         vec![],
     ];
-    drop_station(&mut r, |s| s.node != b);
+    drop_station(&mut r, false, |s| s.node != b);
     assert_eq!(r[0].len(), 1, "adjacent A stops collapse to one after dropping B: {:?}", r[0]);
 }
 

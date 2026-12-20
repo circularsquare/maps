@@ -46,6 +46,7 @@ fn t6486_exact_picks_survive_stop_list_edits() {
         if t.blueprint_cost() > 0.0 {
             assert_eq!(t.construct_all(), 0, "{}", t.issues());
         }
+        assert_eq!(t.platform_stop(l, stop.node, stop.side as u32, stop.place.unwrap() as u32), 0, "{}", t.issues());
         let picked = RunStop { place: Some(other), ..stop };
         assert!(t.w.net.line_runs(l).iter().any(|run| run[1..].contains(&picked)));
         picked
@@ -496,6 +497,9 @@ fn t6017_exact_station_click_pins_and_breaks() {
         } else {
             assert_eq!(code, 0, "{}", t.issue_text());
         }
+        if l == exact_id {
+            assert_eq!(t.platform_stop(l, st, side as u32, cur.unwrap() as u32), 0, "{}", t.issues());
+        }
     };
     let ne_b0_before = t.w.net.line_runs(ne_id)[0].iter().find(|rs| rs.node == b).copied().unwrap();
     let ne_a0 = t.w.net.line_runs(ne_id)[0][0];
@@ -534,8 +538,7 @@ fn others_kept(before: &crate::track::runs::Runs, after: &crate::track::runs::Ru
 }
 
 /// T-6019 (R22, audit row 1): on an exact line on a double with no crossovers, clicking the other track's platform at
-/// East never moves West; the click is either refused (runs unchanged) or offers crossovers whose acceptance keeps West
-/// unchanged and moves East to the clicked platform.
+/// East keeps West and both East picks even when there is no route between them.
 #[test]
 fn t6019_exact_end_click_keeps_far_end() {
     use crate::track::wasm::test_util::{api_no_auto, live, scenes::straight_on};
@@ -554,19 +557,12 @@ fn t6019_exact_end_click_keeps_far_end() {
     let other_place = s.a.w.net.side_places(east, east_r0.side).into_iter().find(|&p| Some(p) != east_r0.place).expect("East has 2 platforms on side");
 
     let code = s.a.platform_stop(l, east, east_r0.side as u32, other_place as u32);
-    let offer = !s.a.crossover_offer_info().is_empty();
-    assert!(code != 0 || offer, "without crossovers, East click must be refused or offer crossovers (runs={:?})", s.a.w.net.line_runs(l));
-    others_kept(&before, s.a.w.net.line_runs(l), east);
-    if !offer {
-        assert_eq!(s.a.w.net.line_runs(l), &before, "refused click leaves runs unchanged");
-    } else {
-        assert_eq!(s.a.accept_crossover_offer(), 0, "{}", s.a.issues());
-        assert!(!s.a.line_broken(l), "line runs after accepting crossover offer");
-        let after = s.a.w.net.line_runs(l);
-        others_kept(&before, after, east);
-        let east_after = *after[0].last().expect("East stays run 0's end");
-        assert_eq!((east_after.side, east_after.place), (east_r0.side, Some(other_place)), "East moved to clicked platform");
-    }
+    assert_eq!(code, 0, "{}", s.a.issues());
+    assert!(s.a.line_broken(l));
+    let after = s.a.w.net.line_runs(l);
+    others_kept(&before, after, east);
+    assert!(after[0].contains(&east_r0));
+    assert!(after.iter().flatten().any(|s| s.is_pinned() && s.plat_key() == (east, east_r0.side, Some(other_place))));
 }
 
 /// T-6030 (R22): extending an exact line past a shared end turns the former end into a through stop;
@@ -627,11 +623,13 @@ fn t6019_exact_platform_click_allows_partway_reversal() {
 
     let code = s.a.platform_stop(l, mid, mid_r0.side as u32, other_place as u32);
     assert_eq!(code, 0, "click should succeed on existing track (offer={:?}, issues={})", s.a.crossover_offer_info(), s.a.issues());
+    assert!(s.a.w.net.line_runs(l)[0].contains(&mid_r0));
+    assert_eq!(s.a.platform_stop(l, mid, mid_r0.side as u32, mid_r0.place.unwrap() as u32), 0, "{}", s.a.issues());
     assert!(!s.a.line_broken(l), "line runs after click");
     let after = s.a.w.net.line_runs(l);
     others_kept(&before, after, mid);
     let mid_after = after[0].iter().find(|st| st.node == mid).copied().expect("Mid stays in run 0");
-    assert_eq!((mid_after.side, mid_after.place), (mid_r0.side, Some(other_place)), "Mid moved to clicked platform");
+    assert_eq!((mid_after.side, mid_after.place), (mid_r0.side, Some(other_place)), "Mid keeps the clicked platform");
     let back_after = s.a.w.net.back_path(l).unwrap_or_default();
     let rev_after = s.a.w.net.runs_partway_reversals(after, [s.a.w.net.line_path(l), &back_after], false);
     assert!(rev_after > rev_before, "partway reversals increased ({rev_before} -> {rev_after})");
