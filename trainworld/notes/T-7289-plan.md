@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 16:58 (orchestrator, answering t7289's question 1):** Accepted: play.mjs reload nyc with state.counts and page errors on your own Vite stands in for the missing boot-smoke, then the planned legacy reload comparison and gates. Question: "T-7289 plan names boot-smoke.mjs --city nyc but that file does not exist in this checkout (MODULE_NOT_FOUND before any test ran). I propose play.mjs reload nyc plus state.counts and page errors on our hosted game as equivalent boot coverage, then the planned legacy reload comparison and gates. Accept this replacement or mark left?"
 
+**Call made mid-build, 12-20 16:58 (orchestrator, to t7289):** Don't edit app/src/game/registry.json: it is game data synced from world data's freezes (agent-tree refuses direct edits, and the next sync overwrites them). Restore it with agent-tree.mjs restore t7289 trainworld/app/src/game/registry.json. If the app must stop reading a frame field there, make the code ignore it, and say in your report which field the pipeline should stop writing; I pass that to world data.
+
 Neon check gaps folded in (orch 14 helper, 12-20).
 
 Planner, 12-20, against master ece113e5c. Nothing here was run. Paths are under `trainworld/`.
