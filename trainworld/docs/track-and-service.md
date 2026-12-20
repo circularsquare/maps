@@ -3194,7 +3194,10 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
 - **Stops by hand** (T-2891; `BusRoute::hand`, points on the route; the spacing is then 0). The route's ends
   stay stops; between them the bus stops only where the player placed a stop (at most 1,000), taken along
   the road. A placed stop within 200 m along the road of a station the route reaches is that station's
-  (a constructed route: constructed stations only); no two come closer than 50 m. It stops at nothing else, crossings and
+  (a constructed route: constructed stations only); no two come closer than 50 m. A station the route passes twice at
+  least 1 km apart along the road (`REPASS_M`, measured around the loop on a closed route) is a stop on each pass
+  (Manual only; Auto and spaced lines still take the one nearest pass). A station's boarding-only or disembarking-only
+  mark is keyed by station, so both passes share it. It stops at nothing else, crossings and
   other stations included. A loop (T-3123) keeps at least one stop between: with none placed its stop at half its
   length (below) stands, the first stop placed makes that one a placed stop too, and the last placed one cannot be
   taken out. An edit that leaves the stops as they were (compared stop by stop) is no edit. In all other ways it is a line with its own spacing: 400 m of
@@ -3295,7 +3298,9 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   not removable; no park and ride, though one from an older save still loads and can be removed; a waiting room an
   older save bought is dropped on load), a passage joins it as any station, no building, no platform or track rows. Only a
   line on BRT stops there (`bus::reach` leaves BRT stations out for a plain line, which passes them; a line switched
-  to BRT stops there once its lanes are built). At a BRT station a BRT line stands no dwell, and its stop costs 18 s
+  to BRT stops there once its lanes are built; a constructed line that passes a BRT station it cannot stop at yet —
+  unbuilt station, blueprint BRT lanes, or both — lists it in `Plan::reach` with `why` so its panel note and Manual
+  hover tag say what to build). At a BRT station a BRT line stands no dwell, and its stop costs 18 s
   (`BRT_STATION_STOP_S`) in place of 28: the hop arriving there is 10 s shorter and the bus stands the 18 s inside it
   (`bus::profile_cut`). People reach it as any station (walk, car, 6 nearest); in demand's snapshot it carries
   `upgrades::BRT_STATION`, so a wait there counts 0.8 as in a waiting room (`wait_factor`), and a station of BRT
@@ -3353,7 +3358,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   came: it is a loop as above (a circle, one way by default), its way out run twice. A place on the way out is on
   both passes (`Poly::project_passes`): a station within reach of the way out is a stop on the way out and on the
   way back, and a stop placed by hand there (`on_route_at`) is a stop on both passes and goes from both when taken
-  out; so is a stop placed by hand on a route drawn out and back along one road without the loop-back gesture, on each run of stretches within 25 m of the nearest one (`Poly::near_passes`, T-3131, also on a loop whose way out and back are drawn so, T-3210; stations still take the one nearest pass), and two stops of a one-way loop within 25 m of each other that the route leaves by opposite headings are one place, served both ways (`route_stop_ways`); one on the loop is a stop once, served the way the bus goes around (both ways when the line runs both ways). The app sends the route so (ui-building.md "Loop back").
+  out; so is a stop placed by hand on a route drawn out and back along one road without the loop-back gesture, on each run of stretches within 25 m of the nearest one (`Poly::near_passes`, T-3131, also on a loop whose way out and back are drawn so, T-3210; on a Manual line a station passed twice at least 1 km apart along the road is a stop on each pass, while Auto and spaced lines still take the one nearest pass), and two stops of a one-way loop within 25 m of each other that the route leaves by opposite headings are one place, served both ways (`route_stop_ways`); one on the loop is a stop once, served the way the bus goes around (both ways when the line runs both ways). The app sends the route so (ui-building.md "Loop back").
 - **Saves**: a trailing `LBS2` block holds each bus line's route (points and their bits, including `K_BUSWAY`, absent on older routes) and whether it
   is constructed; an `LBS1` block (T-1464) loads with every stretch straight. A trailing `LBP1` block
   (T-2885) lists the lines with a stop spacing of their own, a trailing `LBH1` block (T-2891) those with stops

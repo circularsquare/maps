@@ -387,8 +387,12 @@ fn a_brt_station_between_two_close_train_stations_does_not_stop_them_merging() {
         let t1 = add(1000.0, y1, None);
         let brt = add(1030.0, 10.0, Some(0.0));
         let t2 = add(1060.0, y2, None);
+        let l = net.alloc_line();
+        let mut r = BusRoute::new(vec![[0.0, 0.0], [2000.0, 0.0]], vec![K_CORNER, K_CORNER | K_ROAD], false);
+        r.brt = true;
+        net.line_bus[l as usize] = Some(r);
         let poly = Poly::new(&net, &[[0.0, 0.0], [2000.0, 0.0]], &[K_CORNER, K_CORNER | K_ROAD]);
-        let got: Vec<u32> = reach(&net, &poly, false, true).into_iter().map(|k| k.1).collect();
+        let got: Vec<u32> = reach(&net, &poly, l, false, f64::INFINITY).into_iter().map(|k| k.1).collect();
         (t1, brt, t2, got)
     };
     let (_, brt, t2, got) = make(50.0, 20.0);

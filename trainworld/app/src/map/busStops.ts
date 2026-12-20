@@ -20,19 +20,16 @@ import type { Overlay } from "./overlay";
 import { sizeAt } from "./stopMarkers";
 import { touchInput } from "./touch";
 import { halfFill, headingAtPlane } from "./halfDot";
+import { pickOnRoute, type RouteHit, type RoutePoint } from "./busStopPick";
 
 /** The route takes a click this near, CSS px. */
 const ROUTE_SLOP_PX = 8;
-/** `bus::STATION_REACH_M` and `HAND_GAP_M`: a stop placed this near a station is that station's, this
- * near another stop is none. */
-const STATION_REACH_M = 200;
-const HAND_GAP_M = 50;
 
-/** What is under the pointer: a point of the route (`name` the station whose stop it would be) */
+/** What is under the pointer: a point of the route (`name` the station whose stop it would be; `why` non-zero when skipped) */
 type Hit =
   | { kind: "end" }
   | { kind: "stop"; x: number; y: number; name: string | undefined; oneWay?: boolean }
-  | { kind: "route"; x: number; y: number; mx: number; my: number; name?: string; snapped: boolean };
+  | RouteHit;
 
 /** A mark on the map: where it is and what a click on it does. */
 interface Item {
@@ -50,9 +47,6 @@ interface Item {
 }
 
 const metres = (a: { lng: number; lat: number }, b: { lng: number; lat: number }) => metresBetween(a.lng, a.lat, b.lng, b.lat);
-
-/** A point of a route, in the network's plane and in longitude and latitude. */
-interface RoutePoint { x: number; y: number; lng: number; lat: number }
 
 /** The point `k` of the way along route stretch `i`. */
 function routePoint(bus: ClockBus, i: number, k: number): RoutePoint {
@@ -88,8 +82,8 @@ export class BusStopMarkers {
   private size = 0;
   private scratch: [number, number] = [0, 0];
   private names = new Map<string, string>();
-  /** the stations the route can stop at, each at the route's point nearest it */
-  private reachOn: { p: RoutePoint; node: number }[] = [];
+  /** each pass of the route within reach of a station, at its route point, with skip reason (`why`, 0 = stoppable) */
+  private reachOn: { p: RoutePoint; node: number; why: number }[] = [];
   /** T-2992: other bus lines' stops near enough the route to change at, each at the route's point
    * nearest it, with the line's name */
   private meetOn: { p: RoutePoint; name: string }[] = [];
@@ -142,7 +136,7 @@ export class BusStopMarkers {
     }
     this.merc = merc;
     this.names = names;
-    this.reachOn = bus.reach.map((s) => ({ p: routePoint(bus, ...nearestOnRoute(bus.route, s.x, s.y)), node: s.node }));
+    this.reachOn = bus.reach.map((s) => ({ p: { x: s.x, y: s.y, lng: s.lng, lat: s.lat }, node: s.node, why: s.why }));
     this.meetOn = [];
     const w = world.peek()!;
     for (const o of w.save.lines) {
@@ -164,7 +158,8 @@ export class BusStopMarkers {
     // T-3123: a loop keeps one stop between its ends (on a route that loops back, maybe a stop on both passes)
     const r = bus.route, between = bus.stops.slice(1, -1);
     const closed = r.length >= 8 && r[0] === r[r.length - 2] && r[1] === r[r.length - 1];
-    const place = (s: ClockBus["stops"][number]) => (s.station >= 0 ? `n${s.station}` : `${Math.round(s.x)},${Math.round(s.y)}`);
+    // key by point on the route so two passes of one station (>= 1 km apart) count as two stops, while a loop-back's two passes share one point
+    const place = (s: ClockBus["stops"][number]) => `${Math.round(s.x)},${Math.round(s.y)}`;
     const lastOne = closed && new Set(between.map(place)).size === 1;
     // T-4380: the route's start is a stop to take out like another, on a line that is no loop and keeps two stops after
     const startGoes = !closed && bus.stops.length >= 3;
@@ -238,38 +233,7 @@ export class BusStopMarkers {
     if (best) return best.hit;
     const at = this.routeAt(px, py);
     if (!at) return null;
-    const here = routePoint(bus, ...at);
-    // on top of a stop a click adds nothing, and near a station's stop it is that stop (exact: only the gap); T-4382: a
-    // station's stop does not hold off another station's, however close
-    let nearNode: number | null = null, nearM = STATION_REACH_M;
-    for (const s of this.reachOn) {
-      const d = metres(s.p, here);
-      if (d <= nearM) (nearM = d), (nearNode = s.node);
-    }
-    if (bus.stops.some((s) => (s.station >= 0 && !exact && nearNode !== null ? s.station === nearNode : metres(s, here) < (s.station >= 0 && !exact ? STATION_REACH_M : HAND_GAP_M)))) return null;
-    if (exact) {
-      // demand still joins a stop within `BUS_XFER_M` of another line's, so the tag says so
-      const join = this.meetOn.filter((s) => metres(s.p, here) <= BUS_XFER_M).sort((a, b) => metres(a.p, here) - metres(b.p, here))[0];
-      return { kind: "route", x: here.x, y: here.y, mx: toMerc01(here.lng, here.lat)[0], my: toMerc01(here.lng, here.lat)[1], ...(join?.name ? { name: join.name } : {}), snapped: false };
-    }
-    // T-2982: near a station, the station's stop, where the route passes nearest the station
-    let reach = STATION_REACH_M, near: { p: RoutePoint; node: number } | null = null;
-    for (const s of this.reachOn) {
-      const d = metres(s.p, here);
-      if (d <= reach) (reach = d), (near = s);
-    }
-    // T-2992: else near another bus line's stop, where the route passes nearest it
-    let meet: { p: RoutePoint; name: string } | null = null;
-    if (!near) {
-      let gap = BUS_XFER_M;
-      for (const s of this.meetOn) {
-        const d = metres(s.p, here);
-        if (d <= gap) (gap = d), (meet = s);
-      }
-    }
-    const p = near?.p ?? meet?.p ?? here, [mx, my] = toMerc01(p.lng, p.lat);
-    const name = near ? this.names.get(String(near.node)) ?? t("stopMarkers.station") : meet?.name || undefined;
-    return { kind: "route", x: p.x, y: p.y, mx, my, ...(name ? { name } : {}), snapped: p !== here };
+    return pickOnRoute(bus.stops, this.reachOn, this.meetOn, this.names, routePoint(bus, ...at), exact);
   }
 
   /** The pointer moved over the map: the follower along the route, the tag and the cursor. */
@@ -279,8 +243,11 @@ export class BusStopMarkers {
     this.ghost.style.display = this.ghostAt ? "" : "none";
     this.map.getCanvas().style.cursor = hit && hit.kind !== "end" ? "pointer" : "crosshair";
     if (!hit || hit.kind === "end") return this.hideTag();
+    const skipLine = hit.kind === "route" && hit.why
+      ? [t("stopMarkers.busSkip", { why: hit.why === 1 ? "station" : hit.why === 2 ? "lanes" : "both" })]
+      : [];
     const lines = hit.kind === "stop" ? [...(hit.name ? [hit.name] : []), ...(hit.oneWay ? [t("stopMarkers.oneWay")] : []), t("stopMarkers.remove")]
-      : [...(hit.name ? [hit.name] : []), t("stopMarkers.add"), ...(hit.snapped && !touchInput.peek() ? [t("stopMarkers.addExact")] : [])];
+      : [...(hit.name ? [hit.name] : []), ...skipLine, t("stopMarkers.add"), ...(hit.snapped && !touchInput.peek() ? [t("stopMarkers.addExact")] : [])];
     tagLines(this.tag, lines);
     this.tag.style.display = "";
     this.tag.style.transform = `translate(${Math.round(px + 14)}px, ${Math.round(py + 12)}px)`;

@@ -698,7 +698,12 @@ export function busRow(a: TrackApi, id: number, nodes: ClockNode[]): ClockBus {
   const r = a.bus_route(id), st = a.bus_stops(id), rs = a.bus_reach(id);
   // T-2982: a stop at a station is on the route beside it; the station's own place, for the transfer's dashes
   const reachAt = new Map<number, [number, number]>();
-  for (let k = 0; k + 2 < rs.length; k += 3) reachAt.set(rs[k], [rs[k + 1], rs[k + 2]]);
+  const reach: ClockBus["reach"] = [];
+  for (let k = 0; k + 5 < rs.length; k += 6) {
+    reachAt.set(rs[k], [rs[k + 1], rs[k + 2]]);
+    const [lng, lat] = packLngLat(rs[k + 3], rs[k + 4]);
+    reach.push({ node: rs[k], x: rs[k + 3], y: rs[k + 4], lng, lat, why: rs[k + 5] });
+  }
   const stops: ClockBus["stops"] = [];
   for (let k = 0; k + 7 < st.length; k += 8) {
     const [lng, lat] = packLngLat(st[k + 1], st[k + 2]);
@@ -721,13 +726,7 @@ export function busRow(a: TrackApi, id: number, nodes: ClockNode[]): ClockBus {
   const same = had && had.route.length === route.length && had.route.every((v, i) => v === route[i]);
   const routeLL = same ? had.ll : ll(route);
   if (!same) busRouteLL.set(id, { route, ll: routeLL });
-  const hand = a.bus_hand(id), reach: ClockBus["reach"] = [];
-  if (hand) {
-    for (let k = 0; k + 2 < rs.length; k += 3) {
-      const [lng, lat] = packLngLat(rs[k + 1], rs[k + 2]);
-      reach.push({ node: rs[k], x: rs[k + 1], y: rs[k + 2], lng, lat });
-    }
-  }
+  const hand = a.bus_hand(id);
   const [townM, newM, laneM] = a.bus_lanes(id);
   // T-3944: the lanes' runs with their points as longitude, latitude
   const marks = a.bus_lane_marks(id), lanes: number[] = [];

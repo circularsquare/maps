@@ -106,6 +106,11 @@ const SPACED_MAX_STOPS: f64 = 1000.0;
 pub const HAND_MAX_STOPS: usize = 1000;
 /// No two stops placed by hand come closer than this along the road, m.
 pub const HAND_GAP_M: f64 = 50.0;
+/// Road metres along a Manual route between two passes of the same station for each to be its own stop.
+pub const REPASS_M: f64 = 1000.0;
+/// Skip reasons (`Reach::why`): bits combined when both hold.
+pub const SKIP_STATION: u8 = 1;
+pub const SKIP_LANES: u8 = 2;
 /// Ground metres within which a street stop's stored boarding/disembarking restriction matches a plan stop (T-4333).
 pub const ONLY_MATCH_M: f64 = HAND_GAP_M * 0.5;
 /// A bus's length, m.
@@ -289,6 +294,17 @@ pub struct BusStop {
     pub keep: Option<u32>,
 }
 
+/// One pass of a bus route within `STATION_REACH_M` of a station.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Reach {
+    pub node: u32,
+    /// Road metres along the route at this pass's nearest point.
+    pub s: f64,
+    /// 0 if the line can stop here; `SKIP_STATION` (1) if the BRT station is unbuilt on a
+    /// constructed line, `SKIP_LANES` (2) if the line's BRT lanes are still in the blueprint.
+    pub why: u8,
+}
+
 /// A route's stops: those demand sees, the street stops between (road m from the start), and the
 /// road length.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -298,8 +314,9 @@ pub struct Plan {
     pub len: f64,
     /// Road metres from the start at each of the route's points.
     pub cum: Vec<f64>,
-    /// The stations the route can stop at, in road order, a stop or not.
-    pub reach: Vec<u32>,
+    /// The stations the route passes within `STATION_REACH_M`, in road order: the stoppable entries
+    /// `plan_by` keeps (after a loop's anchor is taken out) plus any skipped BRT stations (`why != 0`).
+    pub reach: Vec<Reach>,
     /// T-4380: whether the route's start stop was actually dropped (open by-hand route with a placed stop).
     pub first_off: bool,
 }
@@ -373,33 +390,61 @@ impl<'a> Poly<'a> {
             None => vec![self.project(net, x, y)],
         }
     }
+    /// The nearest point `(s, d)` (road metres, ground distance) of each contiguous run of stretches
+    /// within `within` ground metres of `(x, y)`, merging runs closer than `sep` road metres into the
+    /// nearer one (around the loop on a closed route).
+    pub fn passes_within(&self, net: &Network, x: f64, y: f64, within: f64, sep: f64) -> Vec<(f64, f64)> {
+        let closed = is_closed(self.pts);
+        let len = self.road_len();
+        let mut out: Vec<(f64, f64)> = vec![];
+        let mut run: Option<(f64, f64)> = None;
+        let mut push = |r: (f64, f64)| {
+            if let Some(prev) = out.last_mut() {
+                if road_gap(r.0, prev.0, len, closed) < sep {
+                    if r.1 < prev.1 {
+                        *prev = r;
+                    }
+                    return;
+                }
+            }
+            out.push(r);
+        };
+        for i in 1..self.pts.len() {
+            let (a, b) = (self.pts[i - 1], self.pts[i]);
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let l2 = dx * dx + dy * dy;
+            let t = if l2 > 0.0 { (((x - a[0]) * dx + (y - a[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+            let (px, py) = (a[0] + t * dx, a[1] + t * dy);
+            let d = (x - px).hypot(y - py) / net.k_at(py);
+            if d <= within {
+                let s = self.road[i - 1] + t * (self.road[i] - self.road[i - 1]);
+                if run.map_or(true, |r| d < r.1) {
+                    run = Some((s, d));
+                }
+            } else if let Some(r) = run.take() {
+                push(r);
+            }
+        }
+        if let Some(r) = run {
+            push(r);
+        }
+        if closed && out.len() >= 2 && road_gap(out[0].0, out[out.len() - 1].0, len, true) < sep {
+            if out[out.len() - 1].1 < out[0].1 {
+                out.remove(0);
+            } else {
+                out.pop();
+            }
+        }
+        out
+    }
     /// T-3131: the nearest place on each separate run of stretches that comes within `NEAR_PASS_M` of the nearest
     /// one's distance: road metres, in route order.
     fn near_passes(&self, net: &Network, x: f64, y: f64) -> Vec<f64> {
-        let per: Vec<(f64, f64)> = (1..self.pts.len())
-            .map(|i| {
-                let (a, b) = (self.pts[i - 1], self.pts[i]);
-                let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-                let l2 = dx * dx + dy * dy;
-                let t = if l2 > 0.0 { (((x - a[0]) * dx + (y - a[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-                let (px, py) = (a[0] + t * dx, a[1] + t * dy);
-                ((x - px).hypot(y - py) / net.k_at(py), self.road[i - 1] + t * (self.road[i] - self.road[i - 1]))
-            })
-            .collect();
-        let best = per.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
-        let mut out = vec![];
-        let mut run: Option<(f64, f64)> = None;
-        for &(d, s) in &per {
-            if d <= best + NEAR_PASS_M {
-                if run.map_or(true, |r| d < r.0) {
-                    run = Some((d, s));
-                }
-            } else if let Some(r) = run.take() {
-                out.push(r.1);
-            }
+        let best = self.project(net, x, y).1;
+        if !best.is_finite() {
+            return vec![];
         }
-        out.extend(run.map(|r| r.1));
-        out
+        self.passes_within(net, x, y, best + NEAR_PASS_M, 0.0).into_iter().map(|p| p.0).collect()
     }
     /// `project` over the stretches ending at points `lo..hi`.
     fn project_in(&self, net: &Network, x: f64, y: f64, lo: usize, hi: usize) -> (f64, f64) {
@@ -474,7 +519,8 @@ fn crossings(a: &Poly, b: &Poly) -> Vec<(f64, f64)> {
 }
 
 /// T-4249: the bus lines whose stops or pace an edit can have moved, by what it touched (`Touch`): those a station
-/// changed within `STATION_REACH_M` of (`reach`'s; a constructed line sees only constructed stations), and every bus
+/// changed within `STATION_REACH_M` of (`reach`'s; a constructed plain line sees only constructed stations, while
+/// a constructed BRT or blueprint-BRT line also sees blueprint stations so its skip note stays current), and every bus
 /// line crossing one of those (where two cross, each reads the stations the other reaches, `plan_by`'s `theirs`);
 /// those crossing a bus route set, as it was or is; those a kept stop changed within `KEEP_M` of (T-4080); every one
 /// when a busway changed (T-3378).
@@ -496,9 +542,9 @@ pub fn lines_touched(net: &Network, t: &super::net::Touch) -> Vec<u32> {
     };
     let places: Vec<[f64; 2]> = t.station_places.iter().map(|s| s.0).collect();
     let built_places: Vec<[f64; 2]> = t.station_places.iter().filter(|s| s.1).map(|s| s.0).collect();
-    let built = |i: usize| net.line_bus[lines[i] as usize].as_ref().is_some_and(|r| r.built);
+    let built_only_touch = |i: usize| net.line_bus[lines[i] as usize].as_ref().is_some_and(|r| r.built && !r.brt_any());
     // (a metre past the reach, so a station on its edge is never missed)
-    let reached: Vec<bool> = (0..lines.len()).map(|i| within(&polys[i], if built(i) { &built_places } else { &places }, STATION_REACH_M + 1.0)).collect();
+    let reached: Vec<bool> = (0..lines.len()).map(|i| within(&polys[i], if built_only_touch(i) { &built_places } else { &places }, STATION_REACH_M + 1.0)).collect();
     let set: Vec<Poly> = t.bus_routes.iter().map(|pts| Poly::new(net, pts, &[])).collect();
     let meets = |a: &Poly, b: &Poly| a.pts.len() >= 2 && b.pts.len() >= 2 && !crossings(a, b).is_empty();
     (0..lines.len())
@@ -513,34 +559,64 @@ pub fn lines_touched(net: &Network, t: &super::net::Touch) -> Vec<u32> {
         .collect()
 }
 
-/// The stations within `STATION_REACH_M` of a route, as (road m along it, node, ground m off it), in
-/// road order; of two train stations within `STATION_GAP_M` along the road, the one nearer the route. `built_only`:
-/// constructed stations only. `brt`: the line is on BRT; only such a line stops at a BRT station (T-3378).
-fn reach(net: &Network, poly: &Poly, built_only: bool, brt: bool) -> Vec<(f64, u32, f64)> {
+/// The stations within `STATION_REACH_M` of a route, as (road m along it, node, ground m off it, why), in
+/// road order; of two stoppable train stations within `STATION_GAP_M` along the road, the one nearer the route.
+/// `built_only`: constructed stations only for stopping (unbuilt BRT stations on a BRT/blueprint-BRT line come back
+/// with `why != 0`). `sep`: minimum road metres between two passes of one station (`REPASS_M` for Manual, infinity
+/// otherwise; a route that loops back keeps `project_passes`).
+fn reach(net: &Network, poly: &Poly, l: u32, built_only: bool, sep: f64) -> Vec<(f64, u32, f64, u8)> {
     let bb = poly.bbox();
     let pad = STATION_REACH_M * net.k_at(0.5 * (bb[1] + bb[3])) * 1.1 + 1.0;
-    let mut st: Vec<(f64, u32, f64)> = vec![];
+    let brt = net.is_brt(l);
+    let brt_bp = net.brt_bp(l);
+    let loops_back = loop_back_at(poly.pts).is_some();
+    let mut st: Vec<(f64, u32, f64, u8)> = vec![];
     for n in 0..net.node_count() as u32 {
         let i = n as usize;
-        if !net.is_station(n) || (built_only && !net.station_built(i as u32)) || (!brt && net.station_road(i as u32).is_some()) {
+        if !net.is_station(n) {
             continue;
         }
+        let why = if net.is_brt_station(n) {
+            if !brt && !brt_bp {
+                continue;
+            }
+            let mut w = 0u8;
+            if built_only && !net.station_built(n) {
+                w |= SKIP_STATION;
+            }
+            if brt_bp {
+                w |= SKIP_LANES;
+            }
+            w
+        } else {
+            if built_only && !net.station_built(n) {
+                continue;
+            }
+            0
+        };
         let (x, y) = (net.node_x[i], net.node_y[i]);
         if x < bb[0] - pad || x > bb[2] + pad || y < bb[1] - pad || y > bb[3] + pad {
             continue;
         }
-        for (g, d) in poly.project_passes(net, x, y) {
-            if d <= STATION_REACH_M {
-                st.push((g, n, d));
-            }
+        let passes = if loops_back {
+            poly.project_passes(net, x, y).into_iter().filter(|&(_, d)| d <= STATION_REACH_M).collect()
+        } else {
+            poly.passes_within(net, x, y, STATION_REACH_M, sep)
+        };
+        for (g, d) in passes {
+            st.push((g, n, d, why));
         }
     }
     st.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-    let mut kept: Vec<(f64, u32, f64)> = vec![];
+    let mut kept: Vec<(f64, u32, f64, u8)> = vec![];
     for c in st {
+        if c.3 != 0 {
+            kept.push(c);
+            continue;
+        }
         let c_brt = net.is_brt_station(c.1);
         // T-4382: a BRT station beside another station is its own stop; only train stations (and a station's own two passes) merge
-        let merges = |k: &(f64, u32, f64)| c.1 == k.1 || !(c_brt || net.is_brt_station(k.1));
+        let merges = |k: &(f64, u32, f64, u8)| k.3 == 0 && (c.1 == k.1 || !(c_brt || net.is_brt_station(k.1)));
         if let Some(pos) = kept.iter().enumerate().rev().take_while(|(_, k)| c.0 - k.0 < STATION_GAP_M).find(|(_, k)| merges(k)).map(|(i, _)| i) {
             if c.2 < kept[pos].2 {
                 kept.remove(pos);
@@ -588,6 +664,12 @@ pub fn simplify(pts: &[(f64, f64)], tol: f64) -> Vec<(f64, f64)> {
 /// A loop (T-2899): a route of four points or more that ends where it starts. Nothing else stores it.
 pub fn is_closed(pts: &[[f64; 2]]) -> bool {
     pts.len() >= 4 && pts[0] == pts[pts.len() - 1]
+}
+
+/// Road-metre gap between two positions along a route, wrapping around a closed loop.
+fn road_gap(a: f64, b: f64, len: f64, closed: bool) -> f64 {
+    let d = (a - b).abs();
+    if closed { d.min(len - d) } else { d }
 }
 
 /// T-3109: a loop that loops back: a route that runs out, round a loop at its far end and back the way it came,
@@ -678,10 +760,13 @@ fn hand_stops(poly: &Poly, net: &Network, kept: &[(f64, u32, f64)], first: (f64,
         .collect();
     inner.sort_by(|a, b| a.0.total_cmp(&b.0));
     // T-4380: with `first_off` the start is no stop, so nothing keeps a point off it
+    let closed = is_closed(poly.pts);
+    let len = poly.road_len();
     let mut out = if first_off { vec![] } else { vec![first] };
     for c in inner {
         let prev = out.last().copied();
-        let same_station = c.2.is_some() && (c.2 == last.2 || (!first_off && c.2 == first.2) || prev.is_some_and(|p| c.2 == p.2));
+        let same_pass = |o: &(f64, u8, Option<u32>)| c.2.is_some() && c.2 == o.2 && road_gap(c.0, o.0, len, closed) < REPASS_M;
+        let same_station = same_pass(&last) || (!first_off && same_pass(&first)) || prev.is_some_and(|p| same_pass(&p));
         // T-4382: two stations of their own are stops however close
         let own = |o: &(f64, u8, Option<u32>)| c.2.is_some() && o.2.is_some() && c.2 != o.2;
         if !same_station && prev.map_or(true, |p| c.0 - p.0 >= HAND_GAP_M || own(&p)) && (last.0 - c.0 >= HAND_GAP_M || own(&last)) {
@@ -726,7 +811,10 @@ pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only
     }
     let poly = Poly::new(net, pts, kinds);
     let len = poly.road_len();
-    let stations = reach(net, &poly, built_only, net.is_brt(l));
+    let sep = if matches!(rule, StopRule::Hand(..)) { REPASS_M } else { f64::INFINITY };
+    let all_reach = reach(net, &poly, l, built_only, sep);
+    let stations: Vec<(f64, u32, f64)> = all_reach.iter().filter(|k| k.3 == 0).map(|&(s, n, d, _)| (s, n, d)).collect();
+    let skipped: Vec<Reach> = all_reach.iter().filter(|k| k.3 != 0).map(|&(s, node, _, why)| Reach { node, s, why }).collect();
     let mut kept = stations.clone();
     // fixed stops: (road s, kind, station)
     let mut fixed: Vec<(f64, u8, Option<u32>)> = vec![];
@@ -737,14 +825,14 @@ pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only
         let (x0, y0) = (pts[0][0], pts[0][1]);
         let at_start = |n: u32| crate::track::frame::wrap_dx(net.node_x[n as usize] - x0).hypot(net.node_y[n as usize] - y0) / net.k_at(y0);
         let anchor = kept.iter().map(|k| k.1).map(|n| (n, at_start(n))).filter(|c| c.1 <= STATION_REACH_M).min_by(|a, b| a.1.total_cmp(&b.1)).map(|c| c.0);
-        kept.retain(|k| Some(k.1) != anchor);
+        kept.retain(|k| Some(k.1) != anchor || road_gap(k.0, 0.0, len, true) >= sep);
         let kind = if anchor.is_some() { KIND_STATION } else { KIND_END };
         fixed.push((0.0, kind, anchor));
         fixed.extend(kept.iter().map(|k| (k.0, KIND_STATION, Some(k.1))));
         fixed.push((len, kind, anchor));
     } else {
         let start_merged = kept.first().filter(|k| k.0 <= STATION_REACH_M).map(|k| k.1);
-        let end_merged = kept.last().filter(|k| k.0 >= len - STATION_REACH_M && Some(k.1) != start_merged).map(|k| k.1);
+        let end_merged = kept.last().filter(|k| k.0 >= len - STATION_REACH_M && (kept.len() > 1 || start_merged.is_none())).map(|k| k.1);
         if start_merged.is_none() {
             fixed.push((0.0, KIND_END, None));
         }
@@ -803,7 +891,11 @@ pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only
             }
         }
         let near_station = |s: f64| stations.iter().any(|k| (k.0 - s).abs() < STATION_REACH_M);
-        let theirs = if rule == StopRule::Auto && r.rule() == StopRule::Auto && xs.iter().any(|x| near_station(x.0)) { reach(net, &other, r.built, r.brt) } else { vec![] };
+        let theirs: Vec<(f64, u32, f64, u8)> = if rule == StopRule::Auto && r.rule() == StopRule::Auto && xs.iter().any(|x| near_station(x.0)) {
+            reach(net, &other, o, r.built, f64::INFINITY).into_iter().filter(|k| k.3 == 0).collect()
+        } else {
+            vec![]
+        };
         for (sa, sb) in xs {
             let shared = stations.iter().any(|k| (k.0 - sa).abs() < STATION_REACH_M && theirs.iter().any(|t| t.1 == k.1 && (t.0 - sb).abs() < STATION_REACH_M));
             if !shared {
@@ -892,7 +984,10 @@ pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only
         let b = if j + 1 == boundaries.len() { len } else { 0.5 * (g + stops[boundaries[j + 1]].s) };
         stops[k].cover = Some(if spaced { [a.max(g - SPACED_COVER_M), b.min(g + SPACED_COVER_M)] } else { [a, b] });
     }
-    Plan { stops, street: vec![], len, cum: poly.road.clone(), reach: kept.iter().map(|k| k.1).collect(), first_off: start_off }
+    let mut plan_reach: Vec<Reach> = kept.iter().map(|&(s, node, _)| Reach { node, s, why: 0 }).collect();
+    plan_reach.extend(skipped);
+    plan_reach.sort_by(|a, b| a.s.total_cmp(&b.s).then(a.node.cmp(&b.node)));
+    Plan { stops, street: vec![], len, cum: poly.road.clone(), reach: plan_reach, first_off: start_off }
 }
 
 /// T-3907: a route's road metres in town for BRT (`Pace::town_m`).

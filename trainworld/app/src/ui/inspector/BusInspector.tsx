@@ -296,6 +296,30 @@ function StopsHead({ l, bus }: { l: LineInput; bus: ClockBus }) {
   );
 }
 
+/** Skipped BRT stations along this route, grouped by what is still to build (`Reach::why` bits 1 and 2). */
+function SkippedStations({ bus, names }: { bus: ClockBus; names: ReadonlyMap<string, string> }) {
+  const unbuilt: number[] = [], lanes: number[] = [];
+  const seen1 = new Set<number>(), seen2 = new Set<number>();
+  for (const r of bus.reach) {
+    if ((r.why & 1) && !seen1.has(r.node)) { seen1.add(r.node); unbuilt.push(r.node); }
+    if ((r.why & 2) && !seen2.has(r.node)) { seen2.add(r.node); lanes.push(r.node); }
+  }
+  if (!unbuilt.length && !lanes.length) return null;
+  const label = (n: number) => names.get(String(n)) ?? t("busInspector.station");
+  const line = (key: "busInspector.skipsUnbuilt" | "busInspector.skipsLanes", nodes: number[]) =>
+    nodes.length > 0 && (
+      <p class="note muted" data-tip={nodes.length > 1 ? nodes.map(label).join(", ") : undefined}>
+        {t(key, { count: nodes.length, name: label(nodes[0]) })}
+      </p>
+    );
+  return (
+    <>
+      {line("busInspector.skipsUnbuilt", unbuilt)}
+      {line("busInspector.skipsLanes", lanes)}
+    </>
+  );
+}
+
 // ---------------------------------------------------------------- the past 24 hours
 
 /** The riders a day changing between this bus and a rail line, from demand's transfer pairs at the
@@ -551,6 +575,7 @@ export function BusInspector({ id }: { id: string }) {
       {st.status === "running" && <div class="line-day"><PastDay l={l} st={st} periods={periods} kind={kind} extra={<><PurposeSplit scope={[{ line: l.id }]} unit={t("lineInspector.ridersUnit")} /><ChangingToTrains l={l} bus={bus} /></>} /></div>}
 
       {!ferry && <StopsHead l={l} bus={bus} />}
+      {!ferry && <SkippedStations bus={bus} names={names} />}
       {ferry ? !drawing && portsBlock : bus.hand ? (
         <ul class={"stops bus-hand" + (loopOnce ? " loop" : "")} style={{ "--c": shown }}>
           {loopOnce && <li class="loop-end top" aria-hidden="true" />}

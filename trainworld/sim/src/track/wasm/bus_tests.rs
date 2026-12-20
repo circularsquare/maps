@@ -401,7 +401,7 @@ fn stops_by_hand_clear_the_automatic_ones_and_keep_through_undo_a_redraw_and_a_s
     assert!(a.bus_street(b).is_empty());
     let one_hop = *a.stop_times(b, 0, 0).last().unwrap();
     assert!(one_hop < 0.5 * auto_trip.last().unwrap(), "{one_hop} against {auto_trip:?}");
-    assert_eq!(a.bus_reach(b).len() / 3, st.len(), "every station stays in reach");
+    assert_eq!(a.bus_reach(b).len() / 6, st.len(), "every station stays in reach");
 
     // near a station is the station; elsewhere it is a stop where the click was, 400 m of route each way
     assert_eq!(a.set_bus_stop(b, 6120.0, 90.0, true), 0, "{}", a.issues());
@@ -1798,4 +1798,127 @@ fn a_saved_train_line_with_a_brt_stop_loads_and_can_drop_it() {
 
     assert_eq!(b.set_stops(saved_l, &st), 0, "{}", b.issues());
     assert_eq!(b.line_stops(saved_l), st);
+}
+
+#[test]
+fn a_built_bus_line_says_which_brt_stations_it_skips() {
+    let mut a = api();
+    let line = |a: &mut TrackApi, y: f64, brt: bool| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_bus_line(l, &[0.0, y, 1.0, 6000.0, y, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+        if brt {
+            assert_eq!(a.set_bus_brt(l, true), 0, "{}", a.issues());
+        }
+        assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+        l
+    };
+    let plain = line(&mut a, 0.0, false);
+    let brt_built = line(&mut a, 5.0, true);
+    let brt_bp = line(&mut a, 10.0, false);
+
+    // a built BRT station, then blueprint BRT lanes on `brt_bp`, then an unbuilt BRT station
+    assert_eq!(a.add_brt_station(2000.0, 20.0, 0.0, "Built".into()), 0, "{}", a.issues());
+    let s_built = a.last_brt_station();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_brt(brt_bp, true), 0, "{}", a.issues());
+    assert_eq!(a.add_brt_station(4000.0, 20.0, 0.0, "Planned".into()), 0, "{}", a.issues());
+    let s_bp = a.last_brt_station();
+    a.settle_owed();
+
+    let reach = |a: &TrackApi, l: u32| -> Vec<(u32, u8)> {
+        a.bus_reach(l).chunks_exact(6).map(|r| (r[0] as u32, r[5] as u8)).collect()
+    };
+    let has_stop = |a: &TrackApi, l: u32, s: u32| stops(a, l).iter().any(|c| c[5] == s as f64);
+
+    assert_eq!(reach(&a, brt_built), vec![(s_built, 0), (s_bp, crate::track::bus::SKIP_STATION)]);
+    assert!(has_stop(&a, brt_built, s_built) && !has_stop(&a, brt_built, s_bp));
+
+    assert_eq!(reach(&a, brt_bp), vec![(s_built, crate::track::bus::SKIP_LANES), (s_bp, crate::track::bus::SKIP_STATION | crate::track::bus::SKIP_LANES)]);
+    assert!(!has_stop(&a, brt_bp, s_built) && !has_stop(&a, brt_bp, s_bp));
+
+    assert!(reach(&a, plain).is_empty(), "a plain line leaves BRT stations out: {:?}", reach(&a, plain));
+    assert!(!has_stop(&a, plain, s_built) && !has_stop(&a, plain, s_bp));
+
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(reach(&a, brt_built), vec![(s_built, 0), (s_bp, 0)]);
+    assert_eq!(reach(&a, brt_bp), vec![(s_built, 0), (s_bp, 0)]);
+    assert!(has_stop(&a, brt_built, s_built) && has_stop(&a, brt_built, s_bp));
+    assert!(has_stop(&a, brt_bp, s_built) && has_stop(&a, brt_bp, s_bp));
+    assert!(reach(&a, plain).is_empty());
+}
+
+#[test]
+fn a_manual_bus_line_stops_at_a_station_on_each_pass() {
+    let mut a = api();
+    let add_st = |a: &mut TrackApi, x: f64, y: f64, name: &str| {
+        assert_eq!(a.add_brt_station(x, y, 0.0, name.into()), 0, "{}", a.issues());
+        a.last_brt_station()
+    };
+    // U-shaped route: out along y = 0, back along y = 150 (stations at y = 75 are ~57 m from each street)
+    let s_far = add_st(&mut a, 1000.0, 75.0, "Far");
+    let s_turn = add_st(&mut a, 2650.0, 75.0, "Turn");
+    let b = a.new_line_id();
+    let route = [0.0, 0.0, 1.0, 3000.0, 0.0, 3.0, 3000.0, 150.0, 3.0, 0.0, 150.0, 3.0];
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "U".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_brt(b, true), 0, "{}", a.issues());
+
+    let reach_rows = |a: &TrackApi, l: u32| -> Vec<(u32, f64, f64, u8)> {
+        a.bus_reach(l).chunks_exact(6).map(|r| (r[0] as u32, r[3], r[4], r[5] as u8)).collect()
+    };
+    let count_stops = |a: &TrackApi, l: u32, s: u32| stops(a, l).iter().filter(|c| c[5] == s as f64).count();
+
+    // Auto stops once at each station and lists each once in reach
+    assert_eq!(count_stops(&a, b, s_far), 1);
+    assert_eq!(count_stops(&a, b, s_turn), 1);
+    assert_eq!(reach_rows(&a, b).iter().filter(|r| r.0 == s_far).count(), 1);
+    assert_eq!(reach_rows(&a, b).iter().filter(|r| r.0 == s_turn).count(), 1);
+
+    // Manual: s_far (> 1 km between passes) appears twice in reach; s_turn (< 1 km between passes) once
+    assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
+    let far_passes: Vec<_> = reach_rows(&a, b).into_iter().filter(|r| r.0 == s_far).collect();
+    assert_eq!(far_passes.len(), 2, "two passes of s_far: {far_passes:?}");
+    assert!((far_passes[0].2 - 0.0).abs() < 1.0 && (far_passes[1].2 - 150.0).abs() < 1.0, "one on each street: {far_passes:?}");
+    assert_eq!(reach_rows(&a, b).iter().filter(|r| r.0 == s_turn).count(), 1, "near-turn passes under 1 km merge");
+
+    // clicking beside each pass puts two consecutive stops at s_far with none between
+    assert_eq!(a.set_bus_stop(b, 1000.0, 0.0, true), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_stop(b, 1000.0, 150.0, true), 0, "{}", a.issues());
+    let st = stops(&a, b);
+    assert_eq!(st.len(), 4, "end, s_far pass 1, s_far pass 2, end: {st:?}");
+    assert_eq!(st[1][5], s_far as f64);
+    assert_eq!(st[2][5], s_far as f64);
+    assert!((st[1][2] - 0.0).abs() < 1.0 && (st[2][2] - 150.0).abs() < 1.0, "{st:?}");
+    let times = a.stop_times(b, 0, 0);
+    assert_eq!(times.len(), 4, "stop times for all 4 stops: {times:?}");
+    assert!(times.windows(2).all(|w| w[1] > w[0]), "increasing stop times: {times:?}");
+
+    // survives save and load
+    let saved = a.save();
+    assert!(a.load(&saved));
+    let st2 = stops(&a, b);
+    assert_eq!(st2.len(), 4, "after load: {st2:?}");
+    assert_eq!(st2[1][5], s_far as f64);
+    assert_eq!(st2[2][5], s_far as f64);
+    assert_eq!(a.stop_times(b, 0, 0).len(), 4);
+}
+
+#[test]
+fn a_station_near_a_manual_loops_closing_corner_has_one_pass() {
+    let mut a = api();
+    assert_eq!(a.add_brt_station(150.0, 150.0, 0.0, "Corner".into()), 0, "{}", a.issues());
+    let st = a.last_brt_station();
+    let b = a.new_line_id();
+    // closed 2 km square loop; (150, 150) is ~212 m from closing corner (0, 0) (not anchor) and 150 m from both legs (300 m apart around the corner)
+    let route = [0.0, 0.0, 1.0, 2000.0, 0.0, 3.0, 2000.0, 2000.0, 3.0, 0.0, 2000.0, 3.0, 0.0, 0.0, 3.0];
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "Loop".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_brt(b, true), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
+
+    let reach = a.bus_reach(b);
+    let passes: Vec<_> = reach.chunks_exact(6).filter(|r| r[0] as u32 == st).collect();
+    assert_eq!(passes.len(), 1, "one pass around the closing corner: {passes:?}");
+
+    assert_eq!(a.set_bus_stop(b, 150.0, 0.0, true), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_stop(b, 0.0, 150.0, true), 0, "{}", a.issues());
+    assert_eq!(stops(&a, b).iter().filter(|c| c[5] == st as f64).count(), 1, "at most one stop at the corner station: {:?}", stops(&a, b));
 }

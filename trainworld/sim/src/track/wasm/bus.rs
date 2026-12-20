@@ -206,10 +206,7 @@ impl TrackApi {
             if r.first_off && !exact && !closed {
                 let back = BusRoute { first_off: false, ..r.clone() };
                 let first = bus::plan_route(net, id, &back, back.built).stops.first().cloned();
-                let at_station = plan.reach.iter().copied().find(|&n| {
-                    let (nx, ny) = (net.node_x[n as usize], net.node_y[n as usize]);
-                    (poly.project(net, nx, ny).0 - s_at).abs() < 1.0
-                });
+                let at_station = plan.reach.iter().find(|e| e.why == 0 && (e.s - s_at).abs() < 1.0).map(|e| e.node);
                 if first.is_some_and(|f| (f.s - s_at).abs() <= bus::HAND_GAP_M && (at_station.is_none() || at_station == f.station)) {
                     r.first_off = false;
                     return self.run(Op::Line { id, data: Some(d) });
@@ -260,10 +257,18 @@ impl TrackApi {
         }
         self.run(Op::Line { id, data: Some(d) })
     }
-    /// T-2891: the stations a bus line's route can stop at, a stop or not, 3 numbers each: node, x, y.
+    /// T-2891: the stations a bus line's route passes within `STATION_REACH_M`, 6 numbers per pass:
+    /// node, station x, y, route point x, y, why (0 stoppable, bit 1 unbuilt BRT station, bit 2 blueprint BRT lanes).
     pub fn bus_reach(&self, line: u32) -> Vec<f64> {
         let Some(plan) = self.w.svc.lines.get(line as usize).and_then(|l| l.bus.as_ref()) else { return vec![] };
-        plan.reach.iter().flat_map(|&n| [n as f64, self.w.net.node_x[n as usize], self.w.net.node_y[n as usize]]).collect()
+        let Some(r) = self.w.net.line_bus.get(line as usize).and_then(|b| b.as_ref()) else { return vec![] };
+        plan.reach
+            .iter()
+            .flat_map(|e| {
+                let (rx, ry) = bus::at_road(&r.points, &plan.cum, e.s);
+                [e.node as f64, self.w.net.node_x[e.node as usize], self.w.net.node_y[e.node as usize], rx, ry, e.why as f64]
+            })
+            .collect()
     }
     /// A bus line's road length, m (0 for any other line).
     pub fn bus_road_m(&self, line: u32) -> f64 {

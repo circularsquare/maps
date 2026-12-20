@@ -460,8 +460,8 @@ export interface ClockBus {
   newM: number;
   /** T-3378: its part of the lanes' upkeep, road metres (a lane two lines share, half each); 0 off BRT */
   laneM: number;
-  /** T-2891: while `hand`, the stations the route can stop at, a stop or not */
-  reach: { node: number; x: number; y: number; lng: number; lat: number }[];
+  /** Each pass of the route within reach of a station: node, the route point for that pass, and why it is skipped (0 stoppable, bit 1 unbuilt BRT station, bit 2 blueprint BRT lanes). */
+  reach: { node: number; x: number; y: number; lng: number; lat: number; why: number }[];
   /** `route` and `street` as longitude, latitude pairs, flat */
   routeLL: number[];
   streetLL: number[];
