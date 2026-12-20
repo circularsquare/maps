@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-19 23:48 (orchestrator, to t7174):** Before you build the red gap fix: she asks whether it adds complexity. First check the simpler model: instead of widening one stroke and then carving a gap, draw each track of the pair as its own one-width stroke at its true offset (R38's own wording), deleting the single-stroke widening in lineSpreadPx if that's what makes it. If that works, build that instead; if it can't, say why in two lines and build the gap. Either way, your report's complexity lines name exactly what was added and what was removed for this part.
 
+**Call made mid-build, 12-19 23:49 (orchestrator, to t7174):** Change of plan, her 12-19: 'if we have like two lines that are genuinely just diverging, its fine for them to be drawn partly overlapping and thus kinda look 1.0-2.0x as thick as one line. thats fine and more consistent.' So drop the red change entirely (neither the gap nor the separate-strokes version); leave R38's drawing as it is on master and revert anything you started for it. Only the R39 wording restore is left: do that, rerun the unit tests and typecheck, re-shoot z13-18 (one sheet), and report.
+
 Replaces the two-layout handover plan (its checks are archived history; its landing 1 landed as T-7179, bends carry counts).
 Basis: notes/warsaw-bundling-2026-12-19.md. Anita said yes to ground order (a-2026-12-19-70), then asked for two more things:
 "i dont want it to be sudden ... we have already solved this problem of like swapping back and forth too fast", and "i'd
