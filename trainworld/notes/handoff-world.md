@@ -1,12 +1,17 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session c49c722f-6e41-4934-88c1-fc9d0ef8eba6, name world data orch 0, account 1, since 2026-12-18 00:42
-Updated: 2026-12-20 01:45 (handing over at 500k to standby: world data A, local_271292cf)
+Orchestrator: session ff571e64-be24-4ab7-8b2f-0c3b636b9d04, name world data orch 1, account 1, since 2026-12-20 01:35
+Updated: 2026-12-20 01:35
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
-**Now (12-20 01:45):** Brazil (t6996-br, T-6996 and T-3747) running wave 2 of 5, then one solve and a freeze; about 9 h
-left. At its end: fit (expect held, between -46%; approve if near scratch 1.25/0.166/1.38, though trips should land
+**Now (12-20 06:05):** Brazil (t6996-br) STOPPED 06:00 at wave 5's gated check (exit 4, no solve): rod (Rondonopolis)
+parked at jobs_per_resident 0.79. Cause (Opus helper, scratchpad rod-diag): brazil.py plan_jobs adds a municipio's
+whole RAIS to any row holding one of its tracts (all Cuiaba's 360k into rod; 23 rows pile sliver jobs on edge cells).
+T-7221 filed; the helper writes notes/T-7221-plan.md, then Neon plan check, Astra builds. After landing: rebuild rod +
+the 23 inside T-6996, `rebuildq.py again t6996-br` (brazil.ps1 -From solve), runner restarted (it ended 06:01). Old: its runner (`rebuildq.py run`, runner lock pid 40608, log scratch/orchestrator/rq-run-br3.log) lives in orch 0's
+tab: if `rebuildq.py status` shows "runner: not running" while t6996-br waits, restart it from here through
+start_hidden.ps1 with `--why`. At its end: fit (expect held, between -46%; approve if near scratch 1.25/0.166/1.38, though trips should land
 higher since everyday outings now take the 0.4 floor mid-run), close T-6996 and T-3747, delete pre-T6996, run
 `everyday_rates.py` over every BR row and Korea's 24 packs (T-7217), `start_difficulty.py --fresh`, c853 add Brazil.
 Then Canada (T-6995: t1375-ca-replan first, then its rebuild with t5059-ca-* and t4876-tor-ca folded in), and set up
