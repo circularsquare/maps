@@ -1,0 +1,4 @@
+# T-7284 plan
+
+**Call made mid-build, 12-20 12:50 (orchestrator, answering t7284's question 1):** The first, which is the task's goal: games() still cleans up, but deletes a state file only when the lookup succeeded and shows the pid is gone or now belongs to a different command. A failed or empty lookup means unknown: keep the file, show it in status as unknown, never kill it. Keep it to that one rule; skip the state token unless the pid check alone can't tell a reused pid apart. Question: "T-7284: incident note suggests read-only games(), but gemini_agent.free_port skips every existing JSON in a fixed 100-port pool, so crash files could eventually exhaust it. Prefer retaining cleanup in games() only for confirmed dead or positively reused PIDs with a matching state token, keeping unknown visible and never force-killing unknown. Or require fully read-only discovery and handle port recycling separately?"
+
