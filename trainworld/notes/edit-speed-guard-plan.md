@@ -1,5 +1,7 @@
 # T-6558 plan: the guard, the same edit at one, two and four New Yorks (landing 3 of 12)
 
+**Call made mid-build, 12-20 09:49 (orchestrator, to t7239):** You've run agent_cargo.py test save_size 3 times without a pass. Don't run it again yet. Write 3-5 lines in notes/T-7239.md: what the test expects, what it gets, and the premise your next change tests. If you can't name one from the code, stop and report Fate: left with the failure output and your read.
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
