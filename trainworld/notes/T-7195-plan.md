@@ -1,5 +1,7 @@
 # T-7195 plan: a line a delete breaks counts at no junction from the click
 
+**Call made mid-build, 12-20 00:57 (orchestrator, to t7195):** Code-written review passed (artifacts/trainworld/review/t7195-review.md; fix any small point it raises). Rebase onto master (agent-tree.mjs rebase t7195), run your full tests (agent_cargo.py test --full), then report. A failing test: fix your code; ask before changing an expected result, loosening a check or changing a rule.
+
 Written 12-20 against master caf532e3c (T-7190 and T-7210 landed), read only; nothing here was run. Paths are under
 `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. One landing.
 
