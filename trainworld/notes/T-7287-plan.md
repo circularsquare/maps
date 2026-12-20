@@ -2,6 +2,36 @@
 
 Written 12-20 against master 3bf06d38f. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing here was run.
 
+## Design round 12-20 (orch 14 helper)
+Answers the code review (artifacts/trainworld/claude-reviews/t7287.md). Where this section and the plan below disagree, this section wins.
+
+**Step one, before any more code: the probe** (one-off in the scratchpad, deleted before the report; figures in notes/T-7287.md). For each save in artifacts/trainworld/held-saves/saves, on master and on the tree:
+- save level; for level 47 or lower: stations merged, stations kept as nodes, whether master rolled the whole merge back;
+- rail stations by axis with track, split by ports at the node: 1-2, 3+ with a piece alone on its side, 3+ with none (2+2, all on one side);
+- for the "alone" kind: how many have a lone piece with fewer tracks than the node's most-tracked piece;
+- home-piece node stations carrying a saved passing bit, and what `lay_old_passing` returns for each on master and on the tree;
+- on the tree: rail stations still by axis with track.
+Stop and report (goes to Anita) if any held save has a 3+ station with no lone piece, or a lone piece with fewer tracks.
+
+**Finding 1 (passing at home-piece node stations): restore, reading stored platforms.**
+- Restore `station_joint_pieces`, `station_reach`'s `None` arm and `legacy_windows`' non-anchor branch as on master. They serve home-piece node stations, which are not by-axis.
+- One change in `station_joint_pieces`: `have` = how many different tracks (piece, key) the station's `node_platforms` name, no blueprint filter; compare against `node_tracks(n).min(2)` as now. No call to `axis_platform_slots`.
+- A station with no home piece gets `PassingHere` there (only 3+ port stations are left unhomed, and `station_joint` already needs exactly 2 ports).
+- `station_segment`'s `None` sides arm and `station_stretch`'s non-anchor branch stay.
+- Must pass unchanged: overtake/tests.rs `t4796_four_track_aabb_joint_station_becomes_six_tracks`, wasm/oneleg_tests.rs :393-412 (the "node" case), overtake/tests.rs :530 and :551 (`lay_old_passing`).
+
+**Finding 2 (junction home piece): home on the piece alone on its side, only if every track mates.**
+- `home_pick` at 1-2 ports: unchanged.
+- At 3+ ports: the only candidate is the piece alone on its side of the node (`ports.side`). Through moves always cross sides, so every line through the node uses that piece, and every other piece's track meets it across the node.
+- Take it only if `home_track` would give a key for every track ending at the node (check with the candidate as home before laying). Otherwise, and where no piece is alone on its side, return None, as master does for every junction today.
+- A station left unhomed is served like a port: `stop_point_as`'s by-axis path (`along.or(against)`) is unchanged above 2 ports, since `beside` only ever applied at 2 ports. So its lines stop as on master.
+- For such a station `slot_has_platform` answers "a platform on every track" when `station_one` (built for `built_only`) is 0, else false. That is master's answer for a two-way station (turnbacks at a Terminal station read it).
+- Known gap, named for deletion: an unhomed junction station shows an empty platform picture. The follow-up below (junction and terminus node stations become anchors, her call) deletes this case. The invariant line becomes: "by axis only where no rail piece reaches the node, or at an old junction station with no piece alone on its side, until the follow-up".
+- Test (replaces `t7287_junction_old_station_homes_and_keeps_line`'s easy case): the lone piece is the one master's order would not pick (single track, highest id); the other side has a double-track main piece and a branch; a two-way line lone piece <-> branch stops in both directions after `home_saved`, and a line lone piece <-> main too.
+
+**Unchanged from the plan:** the per-line rollback in `merge_old_stations` (review: pass), the other deletes, held-saves.mjs on all saves with no route or rail change, the full Rust suite.
+**For Anita now:** nothing. Only the probe's stop case above goes to her.
+
 **Differs from the task's goal (her 12-19 rule):** the goal says old saves convert "into anchor stations". Through stations do (more of them than today). A station at a track end or where three or more pieces meet cannot become an anchor without moving its platform, so it converts to a home-piece station (pinned to its tracks), the form T-5861 gave every other old station. Deleting home-piece node stations too is a separate, bigger landing (Follow-up).
 
 ## Are these her kept 0.4 stations? No
