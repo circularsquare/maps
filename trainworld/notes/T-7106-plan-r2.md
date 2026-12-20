@@ -2,7 +2,9 @@
 
 Written 12-20 by r7106 (read-only, Opus) against master 9616033eb and tree t7106 as Design round 1 left it.
 Inputs: notes/T-7106-plan.md (Design round 1), its check notes/T-7106-check2.md, the tree's notes/T-7106.md
-"Diagnosis 2" (report r-359860fc), the build report r-ea9bc0b8. Advisor not called.
+"Diagnosis 2" (report r-359860fc), the build report r-ea9bc0b8. Advisor not called. Revised 12-20 after Neon's check
+(notes/T-7106-r2-check.md): the stretch-end guard in `holds_with`, the first-stop node and short-run guard, and the
+express test to watch.
 
 **Said plainly, before anything else.**
 - **Design round 1 is not wrong and stays as built.** Its premise (a train holds an end's place for its stand there,
@@ -61,15 +63,19 @@ below). Lines that carry on round a loop (`carries_on`) have no turning place th
     point `plan_holds` would stand at the run's first stop gets a stretch: from where the leaving train is clear of
     its turning place (the later of the section's start plus `hold_back`, the mirror of where an owner waits before
     it, and the first stop plus the platform clearance below) to the section's end (`exit`); its `at` becomes the
-    stretch's start, as a following loss's owner has. Where that stretch is empty, the user stays as today.
+    stretch's start, as a following loss's owner has. Only for directed double track (not `single`), and only where the
+    stretch is longer than 1 m (the `z1 > z0 + 1.0` test `plan_holds` uses); otherwise the user stays as today. The
+    first stop's node is `ls.stop_node(r, 0)`, not `run.nodes[0]` (a stub turn or tail track starts before it).
   - New helper for the platform clearance `build_nodes` already uses twice for a turning train's arrival point
     (`max(platform length, train length) + HOLD_MARGIN_M`); `build_nodes` reads it too (one copy).
-  - `holds_with`: a non-terminus owner without a platform stop gives `Hold { s: at, span: stretch end - at, at least 0 }`;
-    every other user is as now (a 0 end gives span 0, today's point hold). The Follow branch is unchanged.
+  - `holds_with`: a non-terminus owner without a platform stop whose stretch end is set (above 0) gives
+    `Hold { s: at, span: stretch end - at }`; with no end set the span is 0, today's point hold. The guard is on the
+    end, not on the difference: `at` is negative wherever a section starts at its run's offset 0 (`entry - hold_back`),
+    and `0 - at` would turn every such point hold into a bogus spread. The Follow branch is unchanged.
   - Every other `User` literal sets the new field to 0 (13 in capacity.rs, 2 in capacity/tests.rs).
 - **profile.rs**: the test `plan_holds` uses to stand a point hold at a stop (`HOLD_NEAR_STOP_M` from leaving it, or at
-  the next stop) becomes one helper returning that stop's index, read by `plan_holds` and `build_sections`, so the two
-  can't drift. `plan_holds` is otherwise unchanged: a hold with a span is run off over it, the rest too big even at
+  the next stop) becomes one helper returning that stop's index (none with fewer than two stops, as `plan_holds`
+  returns early), read by `plan_holds` and `build_sections`, so the two can't drift. `plan_holds` is otherwise unchanged: a hold with a span is run off over it, the rest too big even at
   `FOLLOW_CRAWL_MIN_V` waits at the stop before, as for a following loss.
 - **spacing.rs `t7106_spare_stands_where_its_ends_have_room`**: change measure (a) and add (e); (b), (c), (d) and
   Scene B as built.
@@ -161,7 +167,9 @@ Budget row "Trip figures, sim": Rust tests with `--demand`, not `--full` (routes
 - `trains_take_even_turns_at_a_merge` or `count_lines_at_a_merge_run_in_step` fails: stop; report the splits, the
   outbound sections' delays and the J gaps.
 - Any other test's expected result changes (likely a test of a first-stop hold or of ride time from a terminus): stop
-  and ask with the test, expected and got.
+  and ask with the test, expected and got. The likeliest: capacity/tests.rs `express_behind_local_takes_about_its_time`
+  counts exactly one spread hold on the express's run 0 (`span > 0`), assuming only a following loss makes one; if its
+  outbound section from a line end has a delay of `HOLD_MIN_S` or more it now has two. Ask before changing that count.
 - (a) still fails after the fix with `dep[0]` 0: stop; report each place's held seconds per headway and the crawl speed
   out of T. Don't change the share rule (that goes back to the orchestrator).
 - (e) fails on the arrival (round trip moved over 1 s): stop and report both figures.
