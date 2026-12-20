@@ -1,5 +1,7 @@
 # T-7288 plan: delete the edge through-point track model
 
+**Call made mid-build, 12-20 17:49 (orchestrator, to t7288):** Opus review: PASS (artifacts/trainworld/claude-reviews/t7288.md; fix any minor findings it lists that are real). Now run the full Rust suite (agent_cargo.py test --full), agent_cargo.py wasm, held-saves.mjs --landing --new trainworld/app/src/wasm/track, node trainworld/checks/t1898-select.mjs once, npm run check and gates.mjs --change delete, and report. Pin nothing; ask before any expected result, a loosened check or a rule changes.
+
 Written 12-20 against master 3bf06d38f. Paths are under `trainworld/sim/src/track/` unless they start with `app/`,
 `checks/` or `bin/`. Nothing here was run.
 
