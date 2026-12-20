@@ -1,5 +1,7 @@
 # T-7161 plan: the router starts optimistic, the close owns stop 0's turnaround
 
+**Call made mid-build, 12-19 20:30 (orchestrator, to t7161):** review findings: artifacts/trainworld/review/t7161-review.md. Its PLAN CHANGE is settled as a mid-build call at the top of notes/T-7161-plan.md on master: open's guard is port_count(start) != 1, and add the anchor stop-0 test. Fix every finding, run your full tests (agent_cargo.py test --full) and report. A failing test: fix your own code and keep going; ask (question.py) only before changing an expected result, loosening or skipping a check, or changing a rule.
+
 **Mid-build call (orch 20, 12-19 21:00, from the Opus code-written review artifacts/trainworld/review/t7161-review.md
 finding 1, and the Neon check's gap 1):** `TurnState::open` sets FRESH when `can_start && net.port_count(start) != 1`
 (not `> 1`), so anchor stations (0 ports) keep master's FRESH and only a 1-port end starts not-FRESH. Add the review's
