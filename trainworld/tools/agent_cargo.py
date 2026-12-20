@@ -169,20 +169,31 @@ def master_sim_info(maps):
         return (None, None)
 
 
-def _lock_live(lock_path, stale_sec):
+def _marker_pid(path, read_only):
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    pid = data.get("pid") if isinstance(data, dict) else None
+    if read_only and (type(pid) is not int or pid <= 0):
+        raise ValueError("invalid marker pid")
+    return pid
+
+
+def _lock_live(lock_path, stale_sec, *, read_only=False):
     try:
         st = os.stat(lock_path)
-    except OSError:
+    except FileNotFoundError:
         return False
+    except OSError:
+        return read_only
     age = time.time() - st.st_mtime
     try:
-        with open(lock_path, encoding="utf-8") as f:
-            data = json.loads(f.read())
-    except (OSError, json.JSONDecodeError):
-        return age < 10.0
-    pid = data.get("pid") if isinstance(data, dict) else None
+        pid = _marker_pid(lock_path, read_only)
+    except (OSError, ValueError):
+        return read_only or age < 10.0
     if pid and age < stale_sec and _pid_alive(pid):
         return True
+    if read_only:
+        return False
     try:
         os.remove(lock_path)
     except OSError:
@@ -220,32 +231,36 @@ def _release_lock(lock_path):
         pass
 
 
-def _live_readers(readers_dir, exclude_pid=None):
-    if not os.path.isdir(readers_dir):
+def _live_readers(readers_dir, exclude_pid=None, *, read_only=False):
+    if not read_only and not os.path.isdir(readers_dir):
+        return []
+    try:
+        names = os.listdir(readers_dir)
+    except FileNotFoundError:
         return []
     live = []
     now = time.time()
-    for name in os.listdir(readers_dir):
+    for name in names:
         if not name.endswith(".json"):
             continue
         p = os.path.join(readers_dir, name)
         try:
             age = now - os.stat(p).st_mtime
         except OSError:
+            if read_only:
+                raise
             continue
         try:
-            with open(p, encoding="utf-8") as f:
-                data = json.loads(f.read())
-        except (OSError, json.JSONDecodeError):
-            if age < 10.0:
+            pid = _marker_pid(p, read_only)
+        except (OSError, ValueError):
+            if read_only or age < 10.0:
                 live.append(-1)
             continue
-        pid = data.get("pid") if isinstance(data, dict) else None
         if pid == exclude_pid:
             continue
         if pid and age < READER_STALE_SEC and _pid_alive(pid):
             live.append(pid)
-        else:
+        elif not read_only:
             try:
                 os.remove(p)
             except OSError:

@@ -246,6 +246,28 @@ class IdleTest(unittest.TestCase):
 
 
 class ClashAndTickTest(unittest.TestCase):
+    def setUp(self):
+        for name in ("park_check", "prune_check"):
+            patch = mock.patch.object(watch, name, return_value=None)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_daily_prune_only_tells_main_without_backlog(self):
+        testroot.make(self)
+        keys = ("quiet", "shared", "busy", "disk", "idle", "floor", "upnext", "upnext_poll")
+        watch._save_state(watch.state_path(), {"due": dict.fromkeys(keys, 1e9)})
+        watch.prune_check.return_value = "prune: removed"
+        with mock.patch.object(watch.inbox, "send") as send:
+            due = watch.tick(now=100)["due"]["prune"]
+            self.assertEqual(due, 100 + watch.PRUNE_EVERY)
+            watch.tick(now=due - 1)
+            watch.prune_check.assert_not_called()
+            watch.tick(now=due)
+            watch.prune_check.assert_called_once_with()
+            send.assert_called_once_with("[watch, automatic] prune: removed", tw=watch.tw(), roles=("main",), backlog=False)
+            saved = json.loads(watch.state_path().read_text(encoding="utf-8"))
+            self.assertEqual(saved["due"]["prune"], due + watch.PRUNE_EVERY)
+
     def test_clash_lines_carry_task_ids_from_board_agents(self):
         root = testroot.make(self)
         (root / "notes" / "board-live.json").write_text(json.dumps({

@@ -3,6 +3,7 @@
     python trainworld/tools/ops/disk.py                       one line: free space and its level
     python trainworld/tools/ops/disk.py --notify              also chime and show a Windows notification if low
     python trainworld/tools/ops/disk.py --warn-gb 2000        fake thresholds, to see it fire
+    python trainworld/tools/ops/disk.py --prune --dry-run    preview daily transcript and Rust cache cleanup
 
 C: ran out on 2026-11-23 and builds failed. Levels: "low" under 30 GB free, "urgent" under 10 GB.
 serve.py runs board/watch.py tick every minute; it checks free space every 5 minutes and sends a [watch, automatic]
@@ -10,12 +11,25 @@ serve.py runs board/watch.py tick every minute; it checks free space every 5 min
 What takes the space and what can go: notes/T-4088.md.
 """
 import argparse
+from collections import defaultdict
+from contextlib import ExitStack
 import os
+import re
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).absolute().parents[1]))
+import agent_cargo  # noqa: E402
+import progress  # noqa: E402
+import twpaths  # noqa: E402
+
+TRANSCRIPT_DAYS = 7
+INC_DAYS = 3
 ROOT = Path(os.path.abspath(__file__)).parents[3]          # the maps root
 WARN_GB, URGENT_GB = 30, 10
 GB = 1 << 30
@@ -84,12 +98,228 @@ class Watch:
         return line(free, lvl, self.warn, self.urgent), (lvl if rising else 0), free
 
 
+def _long_path(path):
+    # Deep Claude desktop project names exceed MAX_PATH on this Python.
+    if os.name == "nt" and len(path.drive) == 2 and len(str(path)) >= 248:
+        return Path("\\\\?\\" + str(path.absolute()))
+    return path
+
+
+def _inspect(path):
+    info = path.lstat()
+    if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        raise OSError("reparse point")
+    return info
+
+
+def _check_empty(info, cutoff):
+    # A new session or build may still be waiting for its first file.
+    if info.st_mtime >= cutoff:
+        raise OSError("recent empty directory")
+
+
+def _walk(path, cutoff):
+    """Only yield a complete deletion order if every descendant is safe and old."""
+    path = _long_path(path)
+    info = _inspect(path)
+    has_file = not stat.S_ISDIR(info.st_mode)
+    if not has_file:
+        if path.name.casefold() == "memory":
+            raise OSError("protected memory folder")
+        for child in path.iterdir():
+            has_file |= (yield from _walk(child, cutoff))
+        if not has_file:
+            _check_empty(info, cutoff)
+    elif info.st_mtime >= cutoff:
+        raise OSError("recent file in group")
+    yield path, info
+    return has_file
+
+
+def _remove(path, info):
+    remove = path.rmdir if stat.S_ISDIR(info.st_mode) else path.unlink
+    try:
+        remove()
+    except PermissionError:
+        if os.name != "nt" or info.st_mode & stat.S_IWRITE:
+            raise
+        path.chmod(stat.S_IWRITE)
+        remove()
+
+
+def _seed_available(lock, readers, dry_run, stack):
+    for marker in (lock, readers):
+        try:
+            _inspect(marker)
+        except FileNotFoundError:
+            pass
+    # Both passes leave ambiguous markers alone. A live pass still needs
+    # exclusive ownership before checking readers, even after this preview.
+    if agent_cargo._lock_live(lock, agent_cargo.LOCK_STALE_SEC, read_only=True):
+        return False
+    if not dry_run:
+        if not agent_cargo._acquire_lock(lock, "prune"):
+            return False
+        stack.callback(agent_cargo._release_lock, lock)
+    return not agent_cargo._live_readers(readers, read_only=True)
+
+
+class _Prune:
+    def __init__(self, dry_run):
+        self.dry_run = dry_run
+        self.removed = self.freed = self.skipped = 0
+
+    def skip(self, path, reason):
+        self.skipped += 1
+        if self.dry_run:
+            print(f"skip {path} ({reason})")
+
+    def children(self, path):
+        try:
+            # A junction above an entry can redirect even an ordinary child.
+            for parent in reversed(path.parents):
+                if not stat.S_ISDIR(_inspect(parent).st_mode):
+                    return []
+            if stat.S_ISDIR(_inspect(path).st_mode):
+                return list(path.iterdir())
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            self.skip(path, exc)
+        return []
+
+    def group(self, paths, cutoff):
+        try:
+            # Finish the whole scan before unlinking even the first sibling.
+            entries = [list(_walk(path, cutoff)) for path in paths]
+        except OSError as exc:
+            for path in paths:
+                self.skip(path, exc)
+            return False
+        links = defaultdict(int)
+        for index, (path, order) in enumerate(zip(paths, entries)):
+            if self.dry_run:
+                print(f"delete {path}")
+            try:
+                for item, info in order:
+                    if not self.dry_run:
+                        _remove(item, info)
+                    if stat.S_ISREG(info.st_mode):
+                        # Seed copies share files. Count only the last link.
+                        if info.st_nlink > 1:
+                            key = info.st_dev, info.st_ino
+                            links[key] += 1
+                            if links[key] < info.st_nlink:
+                                continue
+                        self.freed += info.st_size
+                self.removed += 1
+            except OSError as exc:
+                for remaining in paths[index:]:
+                    self.skip(remaining, exc)
+                return False
+        return True
+
+    def container(self, folder, cutoff, keep=False):
+        before = self.skipped
+        folder = _long_path(folder)
+        entries = self.children(folder)
+        empty = self.skipped == before
+        for entry in entries:
+            if entry.name.casefold() == "memory" or not self.group([entry], cutoff):
+                empty = False
+        if empty and not keep:
+            try:
+                info = _inspect(folder)
+                if stat.S_ISDIR(info.st_mode):
+                    if not entries:
+                        _check_empty(info, cutoff)
+                    if self.dry_run:
+                        print(f"delete {folder} (empty)")
+                    else:
+                        folder.rmdir()
+                    self.removed += 1
+            except OSError as exc:
+                self.skip(folder, exc)
+
+    def transcripts(self, home, temp, cutoff):
+        cli = home / ".gemini/antigravity-cli"
+        sessions = defaultdict(list)
+        for entry in self.children(cli / "conversations"):
+            name = re.sub(r"(?<=\.db)-(wal|shm)$", "", entry.name)
+            sessions[name].append(entry)
+        for group in sessions.values():
+            self.group(sorted(group), cutoff)
+        self.container(cli / "brain", cutoff, keep=True)
+        for config in (".claude", ".claude-2"):
+            for project in self.children(home / config / "projects"):
+                if project.name.casefold() != "memory":
+                    self.container(project, cutoff)
+        for entry in self.children(temp / "claude"):
+            if entry.name in ("s", "bash-edit-diff"):
+                self.container(entry, cutoff, keep=True)
+            elif entry.name.startswith("C--"):
+                self.container(entry, cutoff)
+            elif (entry.match("cache-break-state-*.json") and entry.is_file()
+                  or re.fullmatch(r"[a-fA-F0-9]+", entry.name) and entry.is_dir()):
+                self.group([entry], cutoff)
+
+    def rust(self, root, cutoff):
+        trees, _, seed, _, lock, _, readers = map(Path, agent_cargo.seed_paths(root))
+        targets = [tree / "trainworld/sim/target" for tree in [root, *self.children(trees)]]
+        with ExitStack() as stack:
+            if self.children(seed):
+                try:
+                    if _seed_available(lock, readers, self.dry_run, stack):
+                        targets.append(seed)
+                    else:
+                        self.skip(seed, "seed lock or readers")
+                except OSError as exc:
+                    self.skip(seed, exc)
+                if seed not in targets:
+                    stack.close()
+            hashes = defaultdict(list)
+            for target in targets:
+                for top in self.children(target):
+                    for profile in [top, *self.children(top)]:
+                        for entry in self.children(profile / "incremental"):
+                            hashes[entry.name].append(entry)
+            for group in hashes.values():
+                self.group(group, cutoff)
+
+
+def prune_all(*, home=None, temp=None, maps_root=None, transcript_days=TRANSCRIPT_DAYS,
+              inc_days=INC_DAYS, dry_run=False, now=None):
+    now = time.time() if now is None else now
+    run = _Prune(dry_run)
+    with progress.Progress("prune", total=2) as status:
+        run.transcripts(Path(home or Path.home()), Path(temp or tempfile.gettempdir()), now - transcript_days * 86400)
+        status.count = 1
+        run.rust(Path(maps_root or twpaths.maps()), now - inc_days * 86400)
+    return run.removed, run.freed, run.skipped
+
+
+def prune_summary(removed, freed, skipped):
+    return f"pruned {removed} entries, {freed / GB:.1f} GB freed ({skipped} skipped)"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--warn-gb", type=float, default=WARN_GB)
     ap.add_argument("--urgent-gb", type=float, default=URGENT_GB)
     ap.add_argument("--notify", action="store_true", help="chime and notify when low or urgent")
+    ap.add_argument("--prune", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--days", type=int, default=TRANSCRIPT_DAYS)
+    ap.add_argument("--inc-days", type=int, default=INC_DAYS)
     a = ap.parse_args()
+    if a.prune:
+        if min(a.days, a.inc_days) < 1:
+            ap.error("retention must be at least one day")
+        if a.dry_run:
+            sys.stdout.reconfigure(errors="backslashreplace")
+        result = prune_all(transcript_days=a.days, inc_days=a.inc_days, dry_run=a.dry_run)
+        print(("dry run: " if a.dry_run else "") + prune_summary(*result))
+        return 0
     free = free_gb()
     lvl = level(free, a.warn_gb, a.urgent_gb)
     print(line(free, lvl, a.warn_gb, a.urgent_gb))

@@ -15,7 +15,7 @@ look is next due, told sets, busy/disk memory, last idle and Up next ids, and wh
 each new line as `[watch, automatic] <line>` through `tools/inbox.py` to its owner:
 - task lines (quiet, clash, land together): that task's role first, the other as fallback (`actions.task_roles`), with backlog;
 - machine lines (disk, missing, busy): trainworld first, world-data as fallback (disk and missing with backlog; busy without);
-- trainworld's own (idle, upnext, park): trainworld only, without backlog.
+- trainworld's own (idle, upnext, park, prune): trainworld only, without backlog.
 
 Looks and cadences:
 - disk: free space under 30 GB / 10 GB / back to fine (every 5 minutes; tools/ops/disk.py), chiming for Anita as it falls;
@@ -28,6 +28,7 @@ Looks and cadences:
 - idle: work to start, add or plan below tasks.TARGET_AGENTS (every 5 minutes for changed ids, repeat hourly);
 - upnext: work to add or plan below tasks.UPNEXT_MIN at any agent count (every 5 minutes for changed ids, repeat hourly);
 - park: `checks/agent-tree.mjs park` once an hour, messaging only when a tree was parked.
+- prune: old CLI transcripts and Rust incremental builds daily, messaging only after removals.
 """
 import argparse
 import fnmatch
@@ -78,6 +79,7 @@ UPNEXT_EVERY = 3600
 QUIET_EVERY = 300
 DISK_EVERY = 300
 PARK_EVERY = 3600   # idle trees lose their Rust build folder, checked this often
+PRUNE_EVERY = 86400
 BUSY_AT, BUSY_FOR, BUSY_EVERY, BUSY_POLL = 12, 1200, 3600, 60
 FLOOR_EVERY = 300   # idle and upnext are looked at this often as well as hourly
 
@@ -340,6 +342,12 @@ def disk_check(dw):
     return text
 
 
+def prune_check():
+    removed, freed, skipped = disk.prune_all()
+    if removed or freed:
+        return "prune: " + disk.prune_summary(removed, freed, skipped)
+
+
 def park_check():
     """The line `agent-tree.mjs park` prints when it parked a tree (idle six hours, no live agent), else None."""
     try:
@@ -517,11 +525,12 @@ def tick(now=None):
         if l:
             send(l, ("main", "world"))
 
-    if now >= due.setdefault("park", now + PARK_EVERY):
-        due["park"] = now + PARK_EVERY
-        l = park_check()
-        if l:
-            send(l, ("main",), backlog=False)
+    for key, every, check in (("park", PARK_EVERY, park_check), ("prune", PRUNE_EVERY, prune_check)):
+        if now >= due.setdefault(key, now + every):
+            due[key] = now + every
+            l = check()
+            if l:
+                send(l, ("main",), backlog=False)
 
     if now >= due.get("quiet", 0.0):
         due["quiet"] = now + QUIET_EVERY
