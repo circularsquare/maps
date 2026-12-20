@@ -1,5 +1,11 @@
 # T-7180 plan: riders obey a platform edge's boarding or disembarking use
 
+**Call made mid-build, 12-19 22:25 (orchestrator 20, answering the close check's "not done"):** the worker's fallback
+at build.rs (the line's own boarding-only or disembarking-only setting read through `back.stops[k]` for return-only
+stops on asymmetric lines, then `stop_node(r, k)`) is approved. It is the only sane reading of the rule already in
+docs/demand-kernel.md (the setting holds "at the listed stop's place in each run"); master ignoring it at return-only
+stops was a bug, not a rule. No rule wording changes. The ask the 19:51 call asked for is this call.
+
 **Call made mid-build, 12-19 19:51 (orchestrator, to t7180):** review findings: artifacts/trainworld/claude-reviews/t7180-code-written.md (Opus, VERDICT: FAIL, one finding): on asymmetric lines, stops that only the return run makes ignore platform edge uses, because build.rs skips a run stop whose stop_index is None. Fix it as the review says, by keying LineSvc::only per run stop, so every stop a run makes folds its own platform's edges; add a test case with an asymmetric line whose return-only stop sits at a disembarking-only edge. Ask before adding a fallback or a different rule than the plan's. Then agent_cargo.py test --full, fix your own code if anything fails; stop and ask only before you change a test's expected result, loosen or skip a check, or change a rule. Then the gates, and report.
 
 Written 12-19 against master 47202a9f7, read only (no cargo, no game run). Paths under `trainworld/sim/src/track/` unless
