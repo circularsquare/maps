@@ -1012,7 +1012,15 @@ fn riders_changing_lines_arrive_with_their_train() {
     let epoch = 3.0 * DAY + 8.0 * 3600.0;
     let before = b.hour(&w.net, &w.svc, epoch);
     // half of B's boarders each way come off line 2 at G
-    b.set_transfers(&[l2 as f32, 0.0, 2.0, l1 as f32, 0.0, 1.0, day_b / 2.0, l2 as f32, 0.0, 2.0, l1 as f32, 1.0, 1.0, day_b / 2.0]);
+    let middle = w.svc.lines[l1 as usize].stop_node(0, 1).unwrap();
+    let pair = |from: u32, to: u32, run: f32| [l2 as f32, 0.0, 2.0, from as f32, l1 as f32, run, 1.0, to as f32, day_b / 2.0];
+    let mut invalid = pair(g, middle, 0.0);
+    invalid[0] = f32::NAN;
+    b.set_transfers(&invalid);
+    assert!(b.xfer.is_empty());
+    b.set_transfers(&[pair(f, middle, 0.0), pair(g, e, 1.0)].concat());
+    assert_eq!(b.hour(&w.net, &w.svc, epoch)[4], 0.0);
+    b.set_transfers(&[pair(g, middle, 0.0), pair(g, middle, 1.0)].concat());
     let after = b.hour(&w.net, &w.svc, epoch);
     let parts = |h: &[f32]| {
         let (nt, nl, nq, ne) = (h[0] as usize, h[1] as usize, h[2] as usize, h[3] as usize);

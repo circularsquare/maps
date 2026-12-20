@@ -206,7 +206,12 @@ mod tests {
         }
         a.set_riders(v, 0);
         // x's second stop feeds y's first, y's second feeds x's first
-        a.set_transfers(vec![x as f32, 0.0, 1.0, y as f32, 0.0, 0.0, 400.0, y as f32, 0.0, 1.0, x as f32, 0.0, 0.0, 200.0]);
+        let line = &a.w.svc.lines[x as usize];
+        let (w, e) = (line.stop_node(0, 0).unwrap() as f32, line.stop_node(0, 1).unwrap() as f32);
+        a.set_transfers(vec![
+            x as f32, 0.0, 1.0, e, y as f32, 0.0, 0.0, w, 400.0,
+            y as f32, 0.0, 1.0, e, x as f32, 0.0, 0.0, w, 200.0,
+        ]);
         while a.boarding_step(8) {}
         let hours = [epoch, epoch + 3600.0];
         let check = |a: &mut TrackApi, what: &str| {

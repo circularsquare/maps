@@ -187,12 +187,14 @@ function topOf(keys: ArrayLike<number>, vals: ArrayLike<number>, top = Infinity)
   return { keys: Uint32Array.from(idx, (i) => keys[i]), vals: Float32Array.from(idx, (i) => vals[i]) };
 }
 
-/** Each route node's stop and line: stop k of a line is node o + k on run 0 and o + 2n - 1 - k on run 1. */
+/** An asymmetric return row already runs in travel order. Its second half is disabled. */
 function routeNodes(layout: Solve["layout"]): RouteNodes {
   const at: RouteNodes = [];
-  for (const { id, o, n, stops, back } of layout) for (let k = 0; k < n; k++) {
-    at[o + k] = { station: stops[k], line: id, k, o, n };
-    at[o + 2 * n - 1 - k] = { station: back?.[k] ?? stops[k], line: id, k, o, n };
+  for (const { id, o, n, stops, back, backOf } of layout) for (let k = 0; k < n; k++) {
+    at[o + k] = { station: stops[k], line: backOf ?? id, k, run: backOf ? 1 : 0, stop: k, n };
+    if (backOf) continue;
+    const stop = n - 1 - k;
+    at[o + n + stop] = { station: back?.[k] ?? stops[k], line: id, k, run: 1, stop, n };
   }
   return at;
 }
@@ -1006,10 +1008,7 @@ export class DemandQueries {
     const inside = new Set(members);
     const nodes: number[] = [];
     const at = routeNodes(solve.layout);
-    for (const { o, n, stops, back } of solve.layout) for (let k = 0; k < n; k++) {
-      if (inside.has(stops[k])) nodes.push(o + k);
-      if (inside.has(back?.[k] ?? stops[k])) nodes.push(o + 2 * n - 1 - k);
-    }
+    at.forEach(({ station }, r) => { if (inside.has(station)) nodes.push(r); });
     if (nodes.length === 0) return null;
     const parts = await this.transferParts(t, nodes);
     if (!parts) return null;
@@ -1038,14 +1037,17 @@ export class DemandQueries {
     const c = t.solve?.cities, zone = c?.length && !c.includes(activeCity.peek()) ? c[0] : undefined;
     for (const r of byMask(await this.ask((id) => ({ kind: "transfers", id, version: t.version, nodes: ids }), undefined, [], zone, t))) {
       if (r.kind !== "transfers" || !r.pairs) return null;
-      mask |= r.mask;
+      // covered() already checked each population. Their intersection can be empty on every worker.
+      const masks = (r as Answer).popMasks;
+      if (masks) for (const periods of Object.values(masks)) mask |= periods;
+      else mask |= r.mask;
       parts.push(r.pairs);
     }
     return mask === ALL_PERIODS ? parts : null;
   }
 
   /** Every change between platforms a day (T-554), for the timing of platform crowds:
-   * `TrackApi.set_transfers`'s packing, per pair the line, run and stop (in the run's order) a
+   * `TrackApi.set_transfers`'s packing, per pair the line, run, stop (in travel order) and station a
    * rider leaves, the same where they board, and riders. */
   platformTransfers(): Promise<Float32Array | null> {
     return this.viaRound("platformTransfers", (t) => this.platformTransfersAt(t));
@@ -1053,11 +1055,12 @@ export class DemandQueries {
   private async platformTransfersAt(t: Target): Promise<Float32Array | null> {
     const solve = t.solve;
     if (!solve) return null;
-    // route node o + i is run 0's stop i, then run 1's stop i - n, each in its run's order
-    const at: [number, number, number][] = [];
-    for (const { id, o, n } of solve.layout) for (let i = 0; i < 2 * n; i++) at[o + i] = [Number(id), i < n ? 0 : 1, i < n ? i : i - n];
+    const at = routeNodes(solve.layout);
     const nodes: number[] = [];
-    at.forEach((_, r) => nodes.push(r));
+    at.forEach((a, r) => {
+      if (Number.isFinite(Number(a.line)) && Number.isFinite(Number(a.station))) nodes.push(r);
+      else delete at[r];
+    });
     if (!nodes.length) return null;
     const parts = await this.transferParts(t, nodes);
     if (!parts) return null;
@@ -1070,14 +1073,19 @@ export class DemandQueries {
       }
     }
     if (!this.still(t)) return null;
-    const out = new Float32Array(sum.size * 7);
+    const out = new Float32Array(sum.size * 9);
     let i = 0;
+    const write = ({ line, run, stop, station }: RouteNodes[number]) => {
+      out[i++] = Number(line);
+      out[i++] = run;
+      out[i++] = stop;
+      out[i++] = Number(station);
+    };
     // (T-3373 B: with exact sums in the pair order, whichever worker added which pair first)
     for (const [key, riders] of SUM_FLAGS.exactSum ? [...sum].sort((x, y) => x[0] - y[0]) : sum) {
-      out.set(at[Math.floor(key / at.length)], i);
-      out.set(at[key % at.length], i + 3);
-      out[i + 6] = riders;
-      i += 7;
+      write(at[Math.floor(key / at.length)]);
+      write(at[key % at.length]);
+      out[i++] = riders;
     }
     return out;
   }

@@ -128,6 +128,7 @@ impl Boarding {
             h.u(k as u64);
             for f in fs {
                 h.u(f.line as u64 | (f.run as u64) << 32 | (f.stop as u64) << 40);
+                h.u(f.from_node as u64 | (f.to_node as u64) << 32);
                 h.f(f.riders);
                 h.u(own.get(f.line as usize).copied().unwrap_or(0));
                 h.u(ver(f.line as usize));

@@ -534,6 +534,8 @@ pub struct Feeder {
     pub line: u32,
     pub run: u8,
     pub stop: u32,
+    pub from_node: u32,
+    pub to_node: u32,
     pub riders: f64,
 }
 
@@ -629,14 +631,17 @@ impl Boarding {
         }
     }
 
-    /// Demand's transfers between platforms (T-554): per pair 7 numbers, the line, run and stop
+    /// Demand's transfers between platforms (T-554): per pair the line, run, stop and station node
     /// (in the run's travel order) riders leave a train at, the same for the platform they board
     /// at, and riders a day.
     pub fn set_transfers(&mut self, packed: &[f32]) {
         self.xfer.clear();
-        for c in packed.chunks_exact(7) {
-            let to = (c[3] as u32, c[4] as u8, c[5] as u32);
-            let f = Feeder { line: c[0] as u32, run: c[1] as u8, stop: c[2] as u32, riders: c[6] as f64 };
+        for c in packed.chunks_exact(9).filter(|c| c.iter().all(|v| v.is_finite())) {
+            let to = (c[4] as u32, c[5] as u8, c[6] as u32);
+            let f = Feeder {
+                line: c[0] as u32, run: c[1] as u8, stop: c[2] as u32,
+                from_node: c[3] as u32, to_node: c[7] as u32, riders: c[8] as f64,
+            };
             if f.riders > 0.0 && (f.line, f.run, f.stop) != to {
                 self.xfer.entry(to).or_default().push(f);
             }
@@ -1055,6 +1060,8 @@ impl Boarding {
             }
             let run = &fls.runs[(f.run as usize).min(1)];
             let Some(fnode) = fls.stop_node((f.run as usize).min(1), kf) else { continue };
+            // Stop indexes can move to other stations before demand catches up with an edit.
+            if fnode != f.from_node || node != f.to_node { continue; }
             let fnode = fnode as usize;
             let d = crate::track::frame::wrap_dx(net.node_x[fnode] - x0).hypot(net.node_y[fnode] - y0) / net.k_at(y0);
             let walk = d * XFER_DETOUR / XFER_MPS;

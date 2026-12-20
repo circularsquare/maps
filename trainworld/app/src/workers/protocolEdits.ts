@@ -500,8 +500,8 @@ export type ToClock =
   /** demand's riders for the boarding account (T-164): `TrackApi.set_riders`'s packing, built by
    * game/boarding.ts `packRiders` from the demand result, for one kind of day (T-260) */
   | { kind: "riders"; packed: Float32Array; day: number; /** T-1255: `TrackApi.set_arrivals`'s packing, `packArrivals` */ arrive?: Float32Array }
-  /** demand's transfers between platforms (T-554): `TrackApi.set_transfers`'s packing, from
-   * `platformTransfers` for the solve shown */
+  /** `platformTransfers` for the solve shown (T-554), packed for `TrackApi.set_transfers`
+   * with line, run, stop and station node at each end, then daily riders */
   | { kind: "transfers"; packed: Float32Array }
   /** write the autosave now if anything changed (the page is being hidden or closed) */
   | { kind: "flush"; finalizeLine?: number }

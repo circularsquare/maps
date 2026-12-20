@@ -207,15 +207,13 @@ export interface Trip {
 }
 
 /** Route node -> line, snapshot station and its index in the line's stops, from the solve's layout
- * (as `transfers`); `o` the line's first route node and `n` its stops. */
-export type RouteNodes = { line: string; station: string; k: number; o?: number; n?: number }[];
+ * (as `transfers`). Unlike the layout index k, stop counts in the run's travel order. */
+export type RouteNodes = { line: string; station: string; k: number; run: number; stop: number; n: number }[];
 
 /** The route node after `rn` on its run: past a circle's last stop, its first (T-798). */
 function nextNode(at: RouteNodes, rn: number): number {
   const a = at[rn];
-  if (!a || a.o === undefined || !a.n) return rn + 1;
-  const start = a.o + (rn - a.o < a.n ? 0 : a.n);
-  return rn === start + a.n - 1 ? start : rn + 1;
+  return a && a.stop === a.n - 1 ? rn - a.stop : rn + 1;
 }
 
 const { HEAD, PAIR_LEN, LEG_LEN } = TRIP_LAYOUT;

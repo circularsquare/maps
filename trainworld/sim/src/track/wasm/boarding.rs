@@ -18,7 +18,7 @@ impl TrackApi {
         self.boarding.set_arrivals_day(&packed, day as usize);
     }
     /// Demand's transfers between platforms (T-554, `Boarding::set_transfers`): per pair the
-    /// line, run and stop riders leave, the line, run and stop they board, and riders a day. Only
+    /// line, run, stop and station node at each end in travel order, then riders a day. Only
     /// the timing of drawn platform crowds reads them.
     pub fn set_transfers(&mut self, packed: Vec<f32>) {
         self.boarding.set_transfers(&packed);
