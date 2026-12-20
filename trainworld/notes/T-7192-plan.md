@@ -1,5 +1,7 @@
 # T-7192 plan: lines set by train count overtake in both directions
 
+**Call made mid-build, 12-20 17:15 (orchestrator, to t7192b):** Review findings: artifacts/trainworld/claude-reviews/t7192b.md (Opus, FAIL; read it whole). Main finding: an edit's search moves a count line's k, but the weekend service and weekend rates keep the old k (load.rs:477-529 runs no weekend re-solve or settle), so a reload re-settles weekends differently from the edit. Fix it so weekend service follows the same stored k after an edit, with one writer. The old-save point is not a change: the plan's 'search once on first load, saved by the next save' stands. Fix the other real findings too, then run your full tests (agent_cargo.py test --full), held-saves.mjs --landing --new trainworld/app/src/wasm/track after agent_cargo.py wasm, and the gates, and report. Ask before any expected result, a loosened check or a rule changes.
+
 Neon check findings folded in (orch 14 helper, 12-20).
 Each checked against master (history.rs, timing.rs, load.rs, net/edit.rs): all hold. One more of the same kind found:
 `spaced_pairs` also calls `timing::fit`, so it must pass no owed lines.
