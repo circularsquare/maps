@@ -27,7 +27,7 @@ import { type TrackEdge, type TrackNode } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
-import { boxKind, spanFlags, ST_TRAM, boxLineShape, PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, runFaces, shapeFromPoints, shiftedPlatform, spanBox, spanForRun, stationPath, stationShape, waysFrom, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
+import { boxKind, spanFlags, ST_TRAM, boxLineShape, PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, runFaces, shapeFromPoints, shiftedPlatform, spanBox, spanForRun, stationPath, stationShape, waysThrough, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
 import { keepKids, placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
@@ -749,7 +749,7 @@ function boxParts(tk: Tools, h: Exclude<Snap,{kind:"free"}>): { ways: ArrayLike<
   // the track either way from the point, as network.ts lays out a built station's platform
   const pts=n.edgePts.get(edge);
   const ways:ArrayLike<number>[]=h.kind==="edge"
-    ? pts ? waysFrom(pts,h.lx,h.ly) : []
+    ? pts ? waysThrough(pts,h.lx,h.ly) : []
     : anchor!==undefined&&candidates[0]===anchor ? []
     : candidates.map((id)=>{ const e=edgeOf(w,id), p=n.edgePts.get(id); return !e||!p?new Float32Array(0):e.a===h.node?p:reversed(p); });
   const ends=candidates.map((id)=>edgeOf(w,id));

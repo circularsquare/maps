@@ -15,7 +15,7 @@ const mod=await loadApp(`
  export { buildLayers, widthFor } from '@app/src/map/demandLayers.ts';
  export { stationScale } from '@app/src/map/stationCircles.ts';
  export { topSeg } from '@app/src/map/pick.ts';`);
-const {stationDistance,boxHalfPxAtBoxZoom,platformShape,waysFrom,stationShape,stationCoords,insideStation,stationPath,stationRadii,stationHaloRadius,STATION_BOX_ZOOM,BOX_WIDTH_ZOOM,STATIONS_ZOOM,plainBoxHalfPx,networkFromState,NetworkRenderer,buildLayers,stationScale}=mod;
+const {stationDistance,boxHalfPxAtBoxZoom,platformShape,waysThrough,stationShape,stationCoords,insideStation,stationPath,stationRadii,stationHaloRadius,STATION_BOX_ZOOM,BOX_WIDTH_ZOOM,STATIONS_ZOOM,plainBoxHalfPx,networkFromState,NetworkRenderer,buildLayers,stationScale}=mod;
 const F=a=>new Float32Array(a),near=(a,b,msg,eps=1e-4)=>assert.ok(Math.abs(a-b)<eps,`${msg??''} ${a} != ${b}`);
 
 // --- where a platform lies on its track
@@ -32,7 +32,7 @@ assert.ok(sh.ax>39.9&&Math.abs(sh.ay)<0.1,'tangent at the middle');
 // followed the other way round, the same bend is to the right
 sh=platformShape([arcWay(-1),arcWay(1)],0,40);
 near(sh.phi,-0.2,'same bend seen from the other way',2e-3);assert.ok(sh.ax<-39.9);
-const [fwd,back]=waysFrom([0,0,0,100,0,0],30,1);
+const [fwd,back]=waysThrough([0,0,0,100,0,0],30,1);
 assert.deepEqual([fwd[0],fwd[1],fwd[fwd.length-3]],[30,0,100]);assert.deepEqual([back[0],back[back.length-3]],[30,0]);
 
 // --- on screen (T-204: a box is fixed on the ground, so it has one shape at every zoom; T-239: as

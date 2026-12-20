@@ -14,13 +14,10 @@ import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
 import { BAY_RUNS_ON, TRAIN_ROW_GLSL } from "./terminalBays";
-import { BOX_HW_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
+import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, DOT_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, TRAIN_TIME_EPS_S } from "./profiles";
 import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
-
-/** T-2926: a tram stop's dot as a share of a station's */
-const TRAM_DOT = 0.7;
 
 export const TEX_W = 2048;
 export const LINES_W = 1024;
@@ -918,16 +915,9 @@ flat out float v_hot;
 ${CENTRE_VARS("out")}
 ${CENTRE_GLSL}
 ${BOX_HW_GLSL}
-// the point of the centre line t along it from its middle (stationGeometry.ts centreAt)
-vec2 centreAt(vec2 q[${PLATFORM_POINTS}], float t) {
-  float total = 0.0;
-  for (int i = 0; i < ${PLATFORM_POINTS - 1}; i++) total += length(q[i + 1] - q[i]);
-  float step = total / ${(PLATFORM_POINTS - 1).toFixed(1)};
-  if (step < 1e-6) return q[${PLATFORM_POINTS >> 1}];
-  float u = t / step + ${((PLATFORM_POINTS - 1) / 2).toFixed(1)};
-  int f = int(clamp(floor(u), 0.0, ${(PLATFORM_POINTS - 2).toFixed(1)}));
-  return mix(q[f], q[f + 1], u - float(f));
-}
+${DOT_GLSL}
+${CENTRE_AT_GLSL}
+${ANNEX_GLSL}
 void main() {
   int stIdx = int(a_idx + 0.5);
   v_hot = 0.0;
@@ -974,11 +964,9 @@ void main() {
   float posSide = boxSidePx(a_shape.w * perLoc, perLoc, mPx, flags, ${ST_OPEN_POS}, boxes);
   float hw = 0.5 * (posSide + neg);
   vec2 boxOrigin = cs - across * (0.5 * (posSide - neg));
-  // a dot covers a plain line through it as drawn now
-  float cover = 0.3 * u_line + u_ring + u_pixel;
   float hl = max(len, hw);
   // zoomed out every station is its own dot at its platform's middle (T-313)
-  if (!boxes) v_dot = max(((flags & 1) != 0 ? u_radius.y : u_radius.x) * ((flags & ${ST_TRAM}) != 0 ? ${TRAM_DOT.toFixed(2)} : 1.0), cover);
+  if (!boxes) v_dot = dotRadius(flags, u_radius, u_line, u_ring, u_pixel);
   float lo, hi, xl, xh;
   // the quad's offset from the platform's middle and its axes on screen (a waiting room's own)
   vec2 shift = vec2(0.0), ra = along, rn = across;
@@ -1036,9 +1024,9 @@ void main() {
       dl = length(dl) > 1e-6 ? normalize(dl) : vec2(1.0, 0.0);
       vec2 nl = vec2(-dl.y, dl.x);
       if (nl.y * ((flags & ${ST_FLIP}) != 0 ? 1.0 : -1.0) < 0.0) nl = -nl;
-      float l = clamp(0.35 * hl, 1.2 * hw, 2.5 * hw), d = hw, at = 0.0;
+      float l = annexHalfLength(hl, hw), d = hw, at = 0.0;
       float edge = min(min(dot(centreAt(q, at - l) - qm, nl), dot(centreAt(q, at) - qm, nl)), dot(centreAt(q, at + l) - qm, nl));
-      vec2 rc = qm + dl * at + nl * (edge + hw - 2.0 * u_ring - u_pixel + d);
+      vec2 rc = qm + dl * at + nl * annexOffset(edge, hw, u_ring, u_pixel);
       shift = along * rc.x + across * rc.y;
       ra = along * dl.x + across * dl.y;
       rn = along * nl.x + across * nl.y;

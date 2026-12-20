@@ -1,6 +1,7 @@
 // The reference is the drawn double. Run the shader's own side calculation alongside the CPU's.
 import "./testLocation";
-import { PLATFORM_POINTS, offAlong, platformWayLine, BOX_HW_GLSL, BOX_WIDTH_ZOOM, boxSidePx, ST_OPEN_NEG, ST_OPEN_POS, PLATFORM_HALF_M, SPAN_MIN_EXTRA_PX, type PlatformSpan, boxHalfPxAtBoxZoom, boxKind, ONE_BULGE_SHARE, platformSpans, spanBox, spanFlags, SPAN_RIM_M, stationRing, stationShape, TRAM_BOX, ST_TRAM, type StationStyle } from "./stationGeometry";
+import { ANNEX_GLSL, BOX_HW_GLSL, BOX_WIDTH_ZOOM, CENTRE_AT_GLSL, DOT_GLSL, ONE_BULGE_SHARE, PLATFORM_HALF_M, PLATFORM_POINTS, SPAN_MIN_EXTRA_PX, SPAN_RIM_M, ST_FLIP, ST_OPEN_NEG, ST_OPEN_POS, ST_ROOM, ST_TRAM, TRAM_BOX, boxHalfPxAtBoxZoom, boxKind, boxSidePx, centreAt, dotRing, offAlong, platformSpans, platformWayLine, shapePoints, spanBox, spanFlags, stationAnnexes, stationRadii, stationRing, stationShape, type PlatformSpan, type StationStyle } from "./stationGeometry";
+import { STATION_VS } from "./rendererShaders";
 import { anchorSpans, oneBox, stationSpans } from "./trackStrokes";
 import { interp } from "./gl";
 import { LINE_PX } from "./rendererParts";
@@ -168,3 +169,105 @@ console.log(`one-platform boxes: ${ones} piece/track/side cases hold`);
 assert(Math.abs(boxSidePx(0, 1 / unitPerPxAt(14), 0, style(14), 0, ST_OPEN_NEG) - fixed) < 1e-9, "normal box under its fixed width at zoom 14");
 assert(Math.abs(boxSidePx(0, 1 / unitPerPxAt(14), 0, style(14), ST_TRAM, ST_OPEN_NEG) - TRAM_BOX * fixed) < 1e-9, "tram box not TRAM_BOX of the normal box");
 console.log(`station width: ${checked} box/zoom/latitude cases hold`);
+
+// stationTwins: DOT_GLSL, CENTRE_AT_GLSL and ANNEX_GLSL run as JS match stationGeometry.ts
+{
+  const glslBody = (src: string, sig: string) => {
+    const start = src.indexOf("{", src.indexOf(sig)) + 1;
+    let depth = 1, i = start;
+    while (i < src.length && depth > 0) {
+      if (src[i] === "{") depth++;
+      else if (src[i] === "}") depth--;
+      i++;
+    }
+    return src.slice(start, i - 1)
+      .replace(/^\s*(float|bool|int|vec2)\s+/gm, "let ")
+      .replace(/\bfor\s*\(\s*int\s+/g, "for (let ")
+      .replace(/\bmax\(/g, "Math.max(")
+      .replace(/\bmin\(/g, "Math.min(")
+      .replace(/\bfloor\(/g, "Math.floor(")
+      .replace(/\bint\(/g, "Math.trunc(")
+      .replace(/\bfloat\(/g, "(");
+  };
+  const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+  const mix = (a: number[], b: number[], f: number) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  const distance = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+  const glslDot = new Function("flags", "radius", "line", "ring", "pixel", glslBody(DOT_GLSL, "float dotRadius")) as (
+    flags: number, radius: { x: number; y: number }, line: number, ring: number, pixel: number,
+  ) => number;
+  const glslCentreAt = new Function("q", "t", "distance", "clamp", "mix", glslBody(CENTRE_AT_GLSL, "vec2 centreAt")) as (
+    q: number[][], t: number, d: typeof distance, c: typeof clamp, m: typeof mix,
+  ) => number[];
+  const glslAnnexHl = new Function("hl", "hw", "clamp", glslBody(ANNEX_GLSL, "float annexHalfLength")) as (
+    hl: number, hw: number, c: typeof clamp,
+  ) => number;
+  const glslAnnexOff = new Function("edge", "hw", "ring", "pixel", glslBody(ANNEX_GLSL, "float annexOffset")) as (
+    edge: number, hw: number, ring: number, pixel: number,
+  ) => number;
+
+  let twins = 0;
+  const straight = { mx: 0, my: 0, ax: 100, ay: 0, phi: 0 };
+  for (const zoom of [9, 10, 11, 12, 13]) {
+    const st: StationStyle = { ...style(zoom), boxes: false, radius: stationRadii(zoom), linePx: interp(zoom, LINE_PX), ringPx: dotRing(zoom) };
+    for (const [transfer, tram] of [[false, false], [true, false], [false, true], [true, true]] as const) {
+      const flags = (transfer ? 1 : 0) | (tram ? ST_TRAM : 0);
+      const shape = stationShape(0, 0, straight, 6, (x, y) => [x, y], st, transfer, 0, boxKind(flags, 1));
+      const gl = glslDot(flags, { x: st.radius[0], y: st.radius[1] }, st.linePx, st.ringPx, 1);
+      assert(Math.abs(shape.dot - gl) < 1e-6, `dot z${zoom} transfer=${transfer} tram=${tram}: CPU ${shape.dot} != shader ${gl}`);
+      twins++;
+    }
+  }
+
+  const straightQ = Array.from({ length: PLATFORM_POINTS }, (_, i) => [-60 + (120 * i) / (PLATFORM_POINTS - 1), 0]);
+  const curvedQ = Array.from({ length: PLATFORM_POINTS }, (_, i) => {
+    const a = -0.5 + i / (PLATFORM_POINTS - 1);
+    return [120 * Math.sin(a), 120 * (1 - Math.cos(a))];
+  });
+  for (const [label, q] of [["straight", straightQ], ["curved", curvedQ]] as const) {
+    const flat = q.flat();
+    for (const t of [-90, -60, -25, 0, 18.5, 60, 90]) {
+      const cpu = centreAt(flat, t);
+      const gl = glslCentreAt(q, t, distance, clamp, mix);
+      assert(Math.abs(cpu[0] - gl[0]) < 1e-6 && Math.abs(cpu[1] - gl[1]) < 1e-6, `centreAt ${label} t=${t}: CPU ${cpu} != shader ${gl}`);
+      twins++;
+    }
+  }
+
+  const curved = { mx: 0, my: 0, ax: 100, ay: 0, phi: 0.4 };
+  for (const [label, sh] of [["straight", straight], ["curved", curved]] as const) {
+    for (const zoom of [14, 16]) {
+      const perLoc = 1 / unitPerPxAt(zoom), st = style(zoom);
+      const s = stationShape(0, 0, sh, 6, (x, y) => [x * perLoc, y * perLoc], st, false, 0, boxKind(ST_ROOM, 1));
+      for (const flags of [ST_ROOM, ST_ROOM | ST_FLIP]) {
+        const [annex] = stationAnnexes(s, flags, st.ringPx);
+        assert(annex, `missing annex for ${label} z${zoom} flags=${flags}`);
+        const glHl = glslAnnexHl(s.halfLength, s.halfWidth, clamp);
+        assert(Math.abs(annex.shape.halfLength - glHl) < 1e-6, `annex hl ${label} z${zoom}: CPU ${annex.shape.halfLength} != shader ${glHl}`);
+        const q = shapePoints(s), m = PLATFORM_POINTS >> 1, qx = q[m * 2], qy = q[m * 2 + 1];
+        let dx = q[m * 2 + 2] - q[m * 2 - 2], dy = q[m * 2 + 3] - q[m * 2 - 1];
+        const dl = Math.hypot(dx, dy);
+        [dx, dy] = dl > 1e-6 ? [dx / dl, dy / dl] : [1, 0];
+        let nx = -dy, ny = dx;
+        if (ny * ((flags & ST_FLIP) !== 0 ? 1 : -1) < 0) [nx, ny] = [-nx, -ny];
+        let edge = Infinity;
+        for (const t of [-glHl, 0, glHl]) {
+          const [px, py] = centreAt(q, t);
+          edge = Math.min(edge, (px - qx) * nx + (py - qy) * ny);
+        }
+        const glOff = glslAnnexOff(edge, s.halfWidth, st.ringPx, 1);
+        const fx = (annex.shape.x - s.x) * s.ux + (annex.shape.y - s.y) * s.uy;
+        const fy = (annex.shape.x - s.x) * s.nx + (annex.shape.y - s.y) * s.ny;
+        const cpuOff = (fx - qx) * nx + (fy - qy) * ny;
+        assert(Math.abs(cpuOff - glOff) < 1e-6, `annex off ${label} z${zoom} flags=${flags}: CPU ${cpuOff} != shader ${glOff}`);
+        twins++;
+      }
+    }
+  }
+
+  assert(STATION_VS.includes(DOT_GLSL), "STATION_VS includes DOT_GLSL");
+  assert(STATION_VS.includes(CENTRE_AT_GLSL), "STATION_VS includes CENTRE_AT_GLSL");
+  assert(STATION_VS.includes(ANNEX_GLSL), "STATION_VS includes ANNEX_GLSL");
+  twins += 3;
+  console.log(`stationTwins: ${twins} parity checks hold`);
+}
