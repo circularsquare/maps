@@ -1,5 +1,7 @@
 # T-7255 plan: the reach tool follows trains, turning back and crossovers included
 
+**Call made mid-build, 12-20 14:10 (orchestrator, answering t7255's question 1):** (1) for now, and it never lands: keep t7255_reach_time_real_saves ignored in your tree for the bench run only, report with the gates refusal on that one test named as expected, and put your timings in the report (NYC 20 seeds 5.4 ms, Asia 24.6 ms). It is deleted before landing, after the master-vs-tree bench. Don't touch R27's tests. Question: "gates.mjs --change feature refuses t7255_reach_time_real_saves in wasm/reach_tests.rs as an unnamed new track test, while R27 already has the max 5 rule tests. Options: (1) keep t7255_reach_time_real_saves in reach_tests.rs as the plan asks for the bench builder and let landing override or drop it after timing; (2) put it in R27 Check replacing one of the 5 tests; (3) drop it now (already ran: NYC 20 seeds 989 rows 5.4 ms, Asia 20 seeds 6212 rows 24.6 ms). I would pick (1) so the bench builder can run master-vs-tree before landing."
+
 Her words, 12-20: "this looks ok but i want it to work with turnarounds. like it should highlight all track that is
 reachable by any train from the starting point. should follow the same turning / other requirements as trains
 otherwise its not that useful". Later 12-20: she'd like it "using crossovers". Written against master 3d52d9352 (no
