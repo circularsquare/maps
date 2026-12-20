@@ -1,5 +1,7 @@
 # T-7213 plan: a train move past midnight is refused
 
+**Call made mid-build, 12-20 02:49 (orchestrator, to t7213):** Orchestrator call on your stop: the code is right (the move limit is the tightest of its bounds, so Close at 38 s before midnight correctly wins over Midnight there). The fixture is what's wrong for this test: day 3's first departure sits 93 s after midnight, closer than the line's occupancy gap. Change only the test's setup (headway or the line's first departure, or which departure you walk) so midnight is the binding bound for the train you move, keep the assertion that the refusal is Why::Midnight, and say in your report what you changed. Then run your full tests (agent_cargo.py test), npm run check, gates.mjs --change fix, and report. As always: ask before changing any expected result, loosening a check or changing a rule.
+
 Written against master 3e9921a6c (T-7151 landed as a4676e7bf). Paths are under `trainworld/sim/src/track/` unless they
 start with `trainworld/`. Nothing here was run. This does what she asked (her 12-19, a-2026-12-19-50: "sure we can juts
 refuse for now"). No goal in GOALS.md is touched: Track 4 and Track 9 list refusals for drawing track and placing
