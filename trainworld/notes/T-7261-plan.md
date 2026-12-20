@@ -1,5 +1,7 @@
 # T-7261 plan: no edit places or builds a curve tighter than its track allows
 
+**Call made mid-build, 12-20 13:21 (orchestrator, to t7261):** The watch saw agent_cargo.py test t7261_ fail 3 times in a row. Stop retrying. If it is the step-1 test on her Sao Paulo save and no piece there shows the off-centre tight curve, that is the plan's stop rule: report what you found. Otherwise report now with the failing test's name, what it expected and got, what you changed between the runs, and your read of which is right. No further runs before that report.
+
 Written 12-20 against master d853138c7, from Neon's diagnosis (notes/T-7261.md), checked against the code. Paths are under
 `trainworld/sim/src/track/` unless they start with `trainworld/`. Nothing here was run. One landing, about 60 min, Gemini Neon.
 
