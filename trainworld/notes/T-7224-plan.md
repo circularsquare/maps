@@ -1,0 +1,4 @@
+# T-7224 plan
+
+**Call made mid-build, 12-20 07:43 (orchestrator, answering t7224's question 1):** Yes: show the cleanup warning in both full status and --wake, and treat disk, log and Drive pruning alike; keep the not-signed-in behaviour as it is. The task and note are uncommitted on master, so read them in the main tree: C:/Users/anita/projects/maps/trainworld/notes/backup-403-2026-12-20.md (task T-7224: "The backup says failed only when a copy didn't reach disk or Drive; a stuck purge is a warning"). Question: "T-7224 has no TASKS match or backup-403 note in this checkout. Should cleanup warnings also appear on fresh --wake or only in full status? I recommend showing them in both so a stuck purge stays visible, treating disk, log and Drive pruning alike, preserving existing unsigned-in behavior."
+
