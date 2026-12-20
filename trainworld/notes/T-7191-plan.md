@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-19 20:44 (orchestrator, to t7191):** Heads-up: t7162 also changes app/src/i18n/messages/en.json (removes 4 stopMarkers keys) and lands first (within the hour). Before you report, run node trainworld/checks/agent-tree.mjs rebase t7191; on a conflict keep both changes and run agent-tree.mjs continue t7191.
 
+**Call made mid-build, 12-19 20:53 (orchestrator, to t7191):** The failing test a_bus_line_pays_its_share_of_the_busway is your own new test, so CLAUDE.md 'A failing test' applies: find whether the code or the fixture is wrong (a fixture may change to branch the busway the way the game lays it: one busway piece split into two at the branch), fix it and keep going; ask with question.py only before changing its expected result. Then run agent_cargo.py test (full), the typecheck, and one game run showing the Profit view share and + on an empty busway opening the bus tool (screenshot to artifacts/trainworld/review/t7191-*.png). t7162 is landing now with en.json changes: once it is on master, run agent-tree.mjs rebase t7191 again before reporting.
+
 **Mid-build call (orch 20, 12-19 21:05, her answers to the plan's "Not asked for"):**
 - N key: no change. Her words: "no N key opens train line tool. bus has its own key."
 - Busway upkeep hover says who pays: yes ("irdrc. sure."). Add the line "The bus lines here share it by their buses per day." to the busway's upkeep hover (new player text: list it old -> new in the report).
