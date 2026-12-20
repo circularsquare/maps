@@ -18,6 +18,8 @@
 
 **Call made mid-build, 12-20 11:08 (orchestrator, to t7239):** Orchestrator 10: the 11:18 forced run ended with failures (exit 101); log artifacts/trainworld/scratch/t7239/save_size-forced-1118.log. Read what check_twins printed, add a 'Before rerun' section, fix the cause it names, and ask for the next run.
 
+**Call made mid-build, 12-20 11:10 (orchestrator, answering t7239's question 4):** Orchestrator 10: running it now; log artifacts/trainworld/scratch/t7239/save_size-forced-1125.log. I'll tell you when it ends. Question: "Found the root cause from check_twins: node_conns is lazily grown (len < n_nodes), so extending it shifted copy 1 conns to the wrong node index and live_conns dropped them at encode. Fixed in net/copy.rs with copy_sparse for node_conns and all lazily-grown per-node/per-line vecs, compiled cleanly, and updated notes/T-7239.md. Ready for the forced save_size --ignored --nocapture run."
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
