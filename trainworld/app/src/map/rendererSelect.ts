@@ -79,6 +79,34 @@ export function drawnSelected(rnd: NetworkRenderer, i: number) {
   return i === rnd.selectedStation || rnd.selectedAlso.has(i);
 }
 
+function stationHit(rnd: NetworkRenderer, n: NetworkBuffers, i: number, px: number, py: number, project: Project, padding: number, dots: boolean): StationShape | null {
+  const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
+  const s = rnd.drawnShapeOf(i, project);
+  return insideStation(s, px, py, padding) || (annexed && annexesOf(rnd, i, s).some((x) => insideStation(x.shape, px, py, padding))) ? s : null;
+}
+
+function extrasAt(rnd: NetworkRenderer, n: NetworkBuffers, sel: boolean, px: number, py: number, project: Project, padding: number, dots: boolean): number {
+  if (!dots && n.extraBoxes?.count) {
+    const eb = n.extraBoxes;
+    for (let k = eb.count - 1; k >= 0; k--) {
+      const i = eb.owner[k];
+      if (drawnSelected(rnd, i) !== sel || rnd.stationHidden(i)) continue;
+      if (insideStation(extraShapeOf(rnd, k, project), px, py, padding)) return i;
+    }
+  }
+  return -1;
+}
+
+function wedgesAt(rnd: NetworkRenderer, n: NetworkBuffers, sel: boolean, px: number, py: number, project: Project, padding: number, dots: boolean): number {
+  if (!dots && n.stationWedges?.length) {
+    for (const w of n.stationWedges) {
+      if (drawnSelected(rnd, w.a) !== sel || rnd.stationHidden(w.a)) continue;
+      if (pointInPoly(w.outer, px, py, project, padding)) return w.a;
+    }
+  }
+  return -1;
+}
+
 /** The topmost station drawn at a point, with a small pointer tolerance; demand halos are not
  * targets. Selected stations are drawn last (T-189), so they come first; zoomed far out they are
  * the only ones drawn (T-205). Zoomed out each dot gives its own station (T-313): of dots that
@@ -86,61 +114,21 @@ export function drawnSelected(rnd: NetworkRenderer, i: number) {
 export function stationAt(rnd: NetworkRenderer, px: number, py: number, project: Project, padding = 7): number {
   const n = rnd.net;
   if (!n || rnd.stationsOff) return -1;
+  const selHit = selectedStationAt(rnd, px, py, project, padding);
+  if (selHit >= 0 || rnd.stationStyle.hidden) return selHit;
   const dots = !rnd.stationStyle.boxes;
-  const hit = (i: number) => {
-    const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
-    const s = rnd.drawnShapeOf(i, project);
-    return insideStation(s, px, py, padding) || (annexed && annexesOf(rnd, i, s).some((x) => insideStation(x.shape, px, py, padding))) ? s : null;
-  };
-  const wedgesFor = (sel: boolean): number => {
-    if (!dots && n.stationWedges?.length) {
-      for (const w of n.stationWedges) {
-        if (drawnSelected(rnd, w.a) !== sel || rnd.stationHidden(w.a)) continue;
-        if (pointInPoly(w.outer, px, py, project, padding)) return w.a;
-      }
-    }
-    return -1;
-  };
-  const extrasFor = (sel: boolean): number => {
-    if (!dots && n.extraBoxes?.count) {
-      const eb = n.extraBoxes;
-      for (let k = eb.count - 1; k >= 0; k--) {
-        const i = eb.owner[k];
-        if (drawnSelected(rnd, i) !== sel || rnd.stationHidden(i)) continue;
-        if (insideStation(extraShapeOf(rnd, k, project), px, py, padding)) return i;
-      }
-    }
-    return -1;
-  };
   const [ox, oy] = project(0, 0), [ex, ey] = project(1000, 0), [nx, ny] = project(0, 1000), [fx, fy] = project(1000, 1000);
   const a = (ex - ox) / 1000, c = (ey - oy) / 1000, b = (nx - ox) / 1000, e = (ny - oy) / 1000;
   const flat = Math.abs(fx - (ex + nx - ox)) + Math.abs(fy - (ey + ny - oy)) < 0.01;
+  const reach = flat ? stationReachNow(rnd, n) : null;
+  const perLoc = reach ? 1.01 * Math.max(Math.hypot(a, c), Math.hypot(b, e)) : 0;
+  const extra = reach ? stationReachPx(rnd.stationStyle, reach.halfWidth, perLoc) + padding + 2 : 0;
+  let best = -1, bestD = Infinity;
   if (rnd.stationCull) {
-    // T-1763 Stage 3: test only selectedDrawn() for sel=true and StationIndex spatial candidates
-    // for sel=false (O(log N + K) on both flat and globe cameras, preserving exact descending order).
-    const selList = selectedDrawn(rnd);
-    if (selList.length > 1) selList.sort((x, y) => y - x);
-    let best = -1, bestD = Infinity;
-    for (let k = 0; k < selList.length; k++) {
-      const i = selList[k];
-      if (rnd.stationHidden(i)) continue;
-      const s = hit(i);
-      if (!s) continue;
-      if (!dots) return i;
-      const d = Math.hypot(px - s.x, py - s.y);
-      if (d < bestD) [best, bestD] = [i, d];
-    }
-    if (best >= 0) return best;
-    const es = extrasFor(true);
-    if (es >= 0) return es;
-    const ws = wedgesFor(true);
-    if (ws >= 0) return ws;
-    if (rnd.stationStyle.hidden) return -1;
+    // T-1763 Stage 3: test StationIndex spatial candidates for unselected stations
+    // (O(log N + K) on both flat and globe cameras, preserving exact descending order).
     const margin = stationMarginPx(rnd.stationStyle, padding);
     const { idx, count } = rnd.stationIndex.queryPoint(n, px, py, project, margin, flat ? [ox, oy, a, b, c, e] : null);
-    const reach = flat ? stationReachNow(rnd, n) : null;
-    const perLoc = reach ? 1.01 * Math.max(Math.hypot(a, c), Math.hypot(b, e)) : 0;
-    const extra = reach ? stationReachPx(rnd.stationStyle, reach.halfWidth, perLoc) + padding + 2 : 0;
     for (let k = 0; k < count; k++) {
       const i = idx[k];
       if (drawnSelected(rnd, i) || rnd.stationHidden(i)) continue;
@@ -150,46 +138,35 @@ export function stationAt(rnd: NetworkRenderer, px: number, py: number, project:
         const sx = ox + a * x + b * y, sy = oy + c * x + e * y;
         if (Math.abs(sx - px) > r || Math.abs(sy - py) > r) continue;
       }
-      const s = hit(i);
+      const s = stationHit(rnd, n, i, px, py, project, padding, dots);
       if (!s) continue;
       if (!dots) return i;
       const d = Math.hypot(px - s.x, py - s.y);
       if (d < bestD) [best, bestD] = [i, d];
     }
-    if (best >= 0) return best;
-    const ef = extrasFor(false);
-    if (ef >= 0) return ef;
-    return wedgesFor(false);
-  }
-  // T-724: on a flat camera, a station whose node is further from the pointer than its platform
-  // and shape reach is skipped before its shape is worked out (same answers)
-  const reach = flat ? stationReachNow(rnd, n) : null;
-  const perLoc = 1.01 * Math.max(Math.hypot(a, c), Math.hypot(b, e));
-  const extra = reach ? stationReachPx(rnd.stationStyle, reach.halfWidth, perLoc) + padding + 2 : 0;
-  for (const sel of rnd.stationStyle.hidden ? [true] : [true, false]) {
-    let best = -1, bestD = Infinity;
+  } else {
+    // T-724: on a flat camera, a station whose node is further from the pointer than its platform
+    // and shape reach is skipped before its shape is worked out (same answers)
     for (let i = n.stationCount - 1; i >= 0; i--) {
-      if (drawnSelected(rnd, i) !== sel || rnd.stationHidden(i)) continue;
-      const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
+      if (drawnSelected(rnd, i) || rnd.stationHidden(i)) continue;
       if (reach) {
         // an annex reaches about two box widths past the box (T-1416)
+        const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
         const x = n.stations[i * 3], y = n.stations[i * 3 + 1], r = reach.r[i] * perLoc + extra * (annexed ? 3 : 1);
         const sx = ox + a * x + b * y, sy = oy + c * x + e * y;
         if (Math.abs(sx - px) > r || Math.abs(sy - py) > r) continue;
       }
-      const s = hit(i);
+      const s = stationHit(rnd, n, i, px, py, project, padding, dots);
       if (!s) continue;
       if (!dots) return i;
       const d = Math.hypot(px - s.x, py - s.y);
       if (d < bestD) [best, bestD] = [i, d];
     }
-    if (best >= 0) return best;
-    const ex = extrasFor(sel);
-    if (ex >= 0) return ex;
-    const w = wedgesFor(sel);
-    if (w >= 0) return w;
   }
-  return -1;
+  if (best >= 0) return best;
+  const ef = extrasAt(rnd, n, false, px, py, project, padding, dots);
+  if (ef >= 0) return ef;
+  return wedgesAt(rnd, n, false, px, py, project, padding, dots);
 }
 
 /** Per station, local units from its node to the farthest point of its platform's centre line,
@@ -264,19 +241,26 @@ export function lotAt(rnd: NetworkRenderer, px: number, py: number, project: Pro
 
 /** A selected station drawn at a point, or -1 (picking: it is above the demand bubbles). */
 export function selectedStationAt(rnd: NetworkRenderer, px: number, py: number, project: Project, padding = 2): number {
-  if (rnd.stationsOff) return -1;
-  for (const i of selectedDrawn(rnd)) {
+  const n = rnd.net;
+  if (!n || rnd.stationsOff) return -1;
+  const selList = selectedDrawn(rnd);
+  if (!selList.length) return -1;
+  const dots = !rnd.stationStyle.boxes;
+  if (selList.length > 1) selList.sort((x, y) => y - x);
+  let best = -1, bestD = Infinity;
+  for (let k = 0; k < selList.length; k++) {
+    const i = selList[k];
     if (rnd.stationHidden(i)) continue;
-    const s = rnd.drawnShapeOf(i, project);
-    if (s && insideStation(s, px, py, padding)) return i;
+    const s = stationHit(rnd, n, i, px, py, project, padding, dots);
+    if (!s) continue;
+    if (!dots) return i;
+    const d = Math.hypot(px - s.x, py - s.y);
+    if (d < bestD) [best, bestD] = [i, d];
   }
-  if (rnd.stationStyle.boxes && rnd.net?.stationWedges?.length) {
-    for (const w of rnd.net.stationWedges) {
-      if (!drawnSelected(rnd, w.a) || rnd.stationHidden(w.a)) continue;
-      if (pointInPoly(w.outer, px, py, project, padding)) return w.a;
-    }
-  }
-  return -1;
+  if (best >= 0) return best;
+  const es = extrasAt(rnd, n, true, px, py, project, padding, dots);
+  if (es >= 0) return es;
+  return wedgesAt(rnd, n, true, px, py, project, padding, dots);
 }
 
 /** T-5063: upload `stationSelFlags` into `extraSelBuf` and `extraPlatSelBuf` (always small, synced immediately). */
