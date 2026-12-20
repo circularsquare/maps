@@ -3814,7 +3814,6 @@
   "issues.noRoomForCrossover": "No room for a crossover here.",
   "issues.crossoverOnPlatform": "A crossover can't sit on a platform.",
   "issues.noRoomToSpread": "No room to spread out tracks here.",
-  "issues.strokeTooShort": "Draw a longer segment to reach those tracks.",
   "issues.platformsThere": "These tracks have a platform here already.",
   "issues.pointOnCrossover": "A crossover can't have a point added to it.",
   "issues.platformOffTrack": "{tram, select, true {The stop would be left off its track.} other {The platform would be left off its track.}}",

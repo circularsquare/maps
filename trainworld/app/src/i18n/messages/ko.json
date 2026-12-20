@@ -3814,7 +3814,6 @@
   "issues.noRoomForCrossover": "여기에는 건넘선을 놓을 공간이 없어요.",
   "issues.crossoverOnPlatform": "건넘선은 승강장 위에 놓을 수 없어요.",
   "issues.noRoomToSpread": "여기에는 선로를 벌릴 공간이 없어요.",
-  "issues.strokeTooShort": "그 선로들에 닿도록 더 길게 그려주세요.",
   "issues.platformsThere": "이 선로들에는 이미 여기에 승강장이 있어요.",
   "issues.pointOnCrossover": "건넘선에는 점을 추가할 수 없어요.",
   "issues.platformOffTrack": "{tram, select, true {정류장이 선로에서 벗어나게 돼요.} other {승강장이 선로에서 벗어나게 돼요.}}",

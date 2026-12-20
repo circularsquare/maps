@@ -3960,7 +3960,6 @@
   "help.qLimitedExpress": "How to make a limited express line",
   "help.aLimitedExpress": "Use {copy} in the line's panel, take out the stations it skips, add passing tracks or four tracks so it can pass slower trains, and raise {fare} at the bottom of its panel for the surcharge.",
   "issues.crossoverOnPlatform": "A crossover can't sit on a platform.",
-  "issues.strokeTooShort": "Draw a longer segment to reach those tracks.",
   "issues.oneWayReach": "One-way track runs the wrong way between these stations.",
   "issues.pendingMove": "Construct or discard the pending move first.",
   "movePlan.construct": "Construct move",

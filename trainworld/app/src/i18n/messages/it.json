@@ -3960,7 +3960,6 @@
   "help.qLimitedExpress": "Come creare una linea espressa",
   "help.aLimitedExpress": "Usa {copy} nel pannello della linea, rimuovi le stazioni che salta, aggiungi binari di precedenza o quattro binari così può superare i treni più lenti, e aumenta {fare} in fondo al pannello per il supplemento.",
   "issues.crossoverOnPlatform": "Una comunicazione non può stare su una banchina.",
-  "issues.strokeTooShort": "Traccia un segmento più lungo per raggiungere quei binari.",
   "issues.oneWayReach": "Il binario a senso unico va nel verso sbagliato tra queste stazioni.",
   "issues.pendingMove": "Costruisci o scarta prima lo spostamento in sospeso.",
   "movePlan.construct": "Costruisci spostamento",

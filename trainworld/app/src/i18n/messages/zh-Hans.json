@@ -3814,7 +3814,6 @@
   "issues.noRoomForCrossover": "此处没有空间设置渡线。",
   "issues.crossoverOnPlatform": "渡线不能设在站台上。",
   "issues.noRoomToSpread": "此处没有空间展宽轨道。",
-  "issues.strokeTooShort": "请绘制更长的区段以连接到这些轨道。",
   "issues.platformsThere": "这些轨道在此处已有站台。",
   "issues.pointOnCrossover": "渡线上不能添加点。",
   "issues.platformOffTrack": "{tram, select, true {电车站会脱离其轨道。} other {站台会脱离其轨道。}}",

@@ -17,18 +17,6 @@ fn selection_view(pick: Option<TrackPick>, net: &Network, r: &Resolved, out: &[P
     if pick.is_some() { stroke_view(toward.0 - r.x, toward.1 - r.y, &r.dirs) } else { leaving(net, r, out) }
 }
 
-/// T-3969: a double-track parting at a bundle's end deferred from `bundle_ends` so `with_flyovers` can lay the
-/// crossing track on a flyover first, falling back to `part_route` where there is no room.
-pub(super) struct PendingSplit {
-    pub node: u32,
-    pub piece: u32,
-    pub w: usize,
-    pub places: Vec<(usize, f64)>,
-    pub targets: Vec<u32>,
-    pub runs: Vec<(usize, usize)>,
-    pub base: Vec<(u32, u32)>,
-}
-
 impl TrackApi {
     // ---- the drawing tool (T-023, T-092)
 
@@ -116,7 +104,6 @@ impl TrackApi {
         self.route_legs.clear();
         self.route_flyover_edges.clear();
         self.flyover_fell_back = 0;
-        self.route_flying = flying;
         (self.route_pieces, self.route_shift) = (vec![], [0.0; 2]);
         self.route_added_slot = None;
         self.preview_dots.clear();
@@ -148,9 +135,8 @@ impl TrackApi {
                 self.route_op_plain(ends, pis, tracks)
             }
         }?;
-        self.route_flying = false;
         let laid = if self.route_express.is_empty() { self.route_tracks } else { tracks };
-        if flying { self.with_flyovers(r, laid) } else { Ok(r) }
+        Ok(if flying { self.with_flyovers(r, laid) } else { r })
     }
 
     /// T-3949: track drawn beside track shares a bundle with the run's pieces it lies along (`beside_ends`): the bundle
@@ -195,7 +181,7 @@ impl TrackApi {
     }
 
     fn route_op_plain(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
-        self.pending_splits.clear(); self.route_is_crossover = false;
+        self.route_is_crossover = false;
         if let Some(r) = self.drawn_crossover(ends, pis, tracks) {
             self.route_beside = None;
             return r;
@@ -1115,14 +1101,14 @@ impl TrackApi {
             End::Node(_) => (0.0, 0.0),
         };
         let toward_a = pis.first().map_or(b_at, |p| (p.x, p.y));
-        let (a, from_a, pick0) = branch_end(net, a, toward_a, self.pick_at[0], tracks, self.route_outer_parting)?;
+        let (a, from_a, pick0) = branch_end(net, a, toward_a, self.pick_at[0], tracks)?;
         let a = split_room(net, a, toward_a);
         on_ramp_end(net, a)?;
         let mut ids = self.w.net.next_end;
         let mut ra = self.resolve(a, pick0, None, &mut ids, &mut new_nodes, &mut new_edges)?;
         leave_away(&mut ra, from_a);
         let toward_b = pis.last().map_or((ra.x, ra.y), |p| (p.x, p.y));
-        let (b, from_b, pick1) = match branch_end(&self.w.net, b, toward_b, self.pick_at[1], tracks, self.route_outer_parting) {
+        let (b, from_b, pick1) = match branch_end(&self.w.net, b, toward_b, self.pick_at[1], tracks) {
             Ok(v) => v,
             Err(i) => {
                 self.release(&new_nodes, &new_edges);
@@ -1465,13 +1451,7 @@ impl TrackApi {
         let bundled = if quad {
             [false; 2]
         } else {
-            match self.bundle_ends(&mut ops, route_ends, tracks, end_lens, &mut ids, linked, &mut new_nodes, &mut new_edges) {
-                Ok(b) => b,
-                Err(i) => {
-                    self.release(&new_nodes, &new_edges);
-                    return Err(i);
-                }
-            }
+            self.bundle_ends(&mut ops, route_ends, tracks, end_lens, &mut ids, linked)
         };
         self.pair_route_ends(&mut ops, route_ends, &new_edges[first_piece..], tracks, &mut ids, [linked[0] || bundled[0], linked[1] || bundled[1]]);
         self.route_junctions.clear();
@@ -1598,7 +1578,7 @@ impl TrackApi {
                 }
             }
         }
-        let bp = end_pick(net, r.node, (th, mine), None, 1, false, false)?;
+        let bp = end_pick(net, r.node, (th, mine), None, 1, false)?;
         let e = *bp.slots.first()?;
         Some(SingleTarget { edge: e.edge, w: e.w, slot: e.slot, offset_m: e.place, split: false })
     }
@@ -1657,12 +1637,10 @@ impl TrackApi {
                 return Some(target.offset_m);
             }
         }
-        let mut parted = false;
         if (k >= 2 || pick.is_some()) && r_eff.ops.is_empty() && net.node_ok(r_eff.node) {
             let view = selection_view(pick, net, r_eff, out, toward);
-            if let Some(p) = end_pick(net, r_eff.node, view, pick, k, self.route_outer_parting, false) {
-                parted = !p.side_by_side;
-                if p.side_by_side && p.slots.len() == k {
+            if let Some(p) = end_pick(net, r_eff.node, view, pick, k, false) {
+                if p.slots.len() == k {
                     let multi = p.slots.iter().any(|e| e.edge != p.slots[0].edge);
                     return (!multi || p.slots.windows(2).all(|w| w[0].place >= w[1].place - 1e-3))
                         .then(|| (p.slots[0].place + p.slots[k - 1].place) * 0.5);
@@ -1703,7 +1681,7 @@ impl TrackApi {
         let across_slots = split
             .and_then(|_| ends.first().and_then(|&(e, s, h, _)| pick.and_then(|pk| pick_window(net, pk, e, k, s, toward)).map(|w| (e, s, h, w))))
             .or_else(|| ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] == tracks).max_by(|a, b| a.3.total_cmp(&b.3)).map(|&(e, s, h, _)| (e, s, h, (0..k).collect())))
-            .or_else(|| (!parted).then(|| {
+            .or_else(|| {
                 let &(e, s, h, _) = pick.and_then(|pk| ends.iter().find(|&&(e, ..)| e == pk.piece && net.edge_tracks[e as usize] > tracks))
                     .or_else(|| ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] > tracks).max_by(|a, b| a.3.total_cmp(&b.3)))?;
                 let (recs, dir, host) = (net.edge_recs[e as usize].recs(), (th - h).cos(), net.host_at(r_eff.node, e));
@@ -1715,7 +1693,7 @@ impl TrackApi {
                     (best..best + k).collect()
                 });
                 Some((e, s, h, w))
-            }).flatten());
+            });
         let across = across_slots.or_else(|| {
             // A narrower piece still supplies a midpoint, even when it lies on the centre line.
             ends.iter().filter(|&&(e, _, _, dot)| dot > 0.0 && net.edge_tracks[e as usize] < tracks).max_by(|a, b| a.3.total_cmp(&b.3))
@@ -1931,7 +1909,7 @@ impl TrackApi {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn bundle_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &[Pi], (f64, f64), Option<TrackPick>); 2], tracks: u8, end_lens: [f64; 2], ids: &mut u32, skip: [bool; 2], nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<[bool; 2], Issue> {
+    fn bundle_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &[Pi], (f64, f64), Option<TrackPick>); 2], tracks: u8, end_lens: [f64; 2], ids: &mut u32, skip: [bool; 2]) -> [bool; 2] {
         let k = tracks as usize;
         let mut done = [false; 2];
         self.preview_dots.clear();
@@ -1977,11 +1955,10 @@ impl TrackApi {
             } else if k == 1 && pick_end.is_none() {
                 single.map(|t| crate::track::net::conns::BundlePick {
                     slots: vec![crate::track::net::conns::PickedEnd { edge: t.edge, w: t.w, slot: t.slot, place: t.offset_m }],
-                    side_by_side: true,
                 })
             } else {
                 let view = selection_view(pick_end, net, r_eff, out, toward);
-                end_pick(net, r_eff.node, view, pick_end, k, self.route_outer_parting, false)
+                end_pick(net, r_eff.node, view, pick_end, k, false)
             };
             if let Some(pick) = pick {
                 // T-4994: the picked tracks' positions at the node, recorded before parting so even a short-stroke refusal shows them
@@ -2073,7 +2050,7 @@ impl TrackApi {
                     if !moves.is_empty() {
                         ops.push(Op::Laid(LaidEnds { moves, ..Default::default() }));
                     }
-                } else if pick.side_by_side {
+                } else {
                     let mut pairs = base;
                     if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == piece)) {
                         for (i, &target) in target_ids.iter().enumerate() {
@@ -2122,27 +2099,6 @@ impl TrackApi {
                         }
                     }
                     ops.push(Op::Conns { node, conns: pairs });
-                } else {
-                    // runs of picked tracks side by side, as [first, last + 1) of the pick (one-piece outer parting only)
-                    let mut runs: Vec<(usize, usize)> = vec![];
-                    for i in 0..k {
-                        match runs.last_mut() {
-                            Some(run) if pick.slots[i].slot.abs_diff(pick.slots[i - 1].slot) == 1 => run.1 = i + 1,
-                            _ => runs.push((i, i + 1)),
-                        }
-                    }
-                    let places: Vec<(usize, f64)> = pick.slots.iter().map(|e| (e.slot, e.place)).collect();
-                    if self.route_flying
-                        && k == 2
-                        && self.route_kind_of(2).spec().family == 0
-                        && self.w.net.platform_len(r_eff.node) == 0
-                        && !self.w.net.node_flying[node as usize]
-                        && self.w.net.port_count(node) >= 2
-                    {
-                        self.pending_splits.push(PendingSplit { node, piece, w, places, targets: target_ids, runs, base });
-                    } else {
-                        self.part_route(ops, (piece, w, node), &places, &target_ids, &runs, base, ids, nodes, edges)?;
-                    }
                 }
                 done[end_k] = true;
             } else if let Some(mut widen) = end_widen(net, r, out, k, w, r_eff.node) {
@@ -2365,7 +2321,7 @@ impl TrackApi {
                 ops.extend(conns.into_iter().map(|(node, conns)| Op::Conns { node, conns }));
             }
         }
-        Ok(done)
+        done
     }
 
     /// T-5172: test-only adapter keeping pre-Slice-4 point-based `set_route_join` calls working by resolving each

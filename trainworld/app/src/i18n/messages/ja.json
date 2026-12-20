@@ -3814,7 +3814,6 @@
   "issues.noRoomForCrossover": "ここには渡り線を設けるスペースがありません。",
   "issues.crossoverOnPlatform": "ホーム上には渡り線を置けません。",
   "issues.noRoomToSpread": "ここでは線路を広げるスペースがありません。",
-  "issues.strokeTooShort": "それらの線路に届くよう、もう少し長い区間を引いてください。",
   "issues.platformsThere": "これらの線路にはすでにホームがあります。",
   "issues.pointOnCrossover": "渡り線には点を追加できません。",
   "issues.platformOffTrack": "{tram, select, true {停留場が線路から外れてしまいます。} other {ホームが線路から外れてしまいます。}}",

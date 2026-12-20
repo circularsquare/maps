@@ -645,10 +645,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   ordinary flat crossing.
 - **Junctions** (T-080): with the ramp switch off, a new junction is built flat (the branch crosses
   the other direction's track at the same level: cheaper, trains may wait for each other).
-- **Flyovers** (T-3092, T-3120, T-3169, T-3170, T-3188, T-3969, T-5246, `wasm/flyover.rs`): with the ramp switch on, a
-  double-track regular or high-speed route that makes a new junction **J** on double rail track (a split, or a plain two-end node) or parts into non-adjacent tracks of a bundle's end across track between (the **flying split**) lays
+- **Flyovers** (T-3092, T-3120, T-3169, T-3170, T-3188, T-5246, `wasm/flyover.rs`): with the ramp switch on, a
+  double-track regular or high-speed route that makes a new junction **J** on double rail track (a split, or a plain two-end node) lays
   it as a flying junction of real track, all of it ahead of J, the point clicked: a branch clicked
-  just past a station's platform gets one. Mid-way branches/merges involving 3+ track bundles stay flat (no automatic flyover). Non-adjacent outer-pair parting at 3+ track bundle ends is gated off by default (T-5255; when opted in, each leg links (`Join::Link`) onto its picked outer tracks, clearing the full width of the track ahead on the far side, and falls back to flat parting (`part_route`) with its crossing track counted as a flat junction (`junction_crosses`) where no flyover fits). The route's first stretch, as drawn, J to **J3** (a new
+  just past a station's platform gets one. Mid-way branches/merges involving 3+ track bundles stay flat (no automatic flyover). The route's first stretch, as drawn, J to **J3** (a new
   node on the route), is one-way single track for the direction that crosses nothing (the **plain
   leg**); the route stays double past J3. The other direction gets a **crossing leg**, one-way
   single track that leaves the main at J too, on its far side (J then has four ends, and no move
@@ -1170,15 +1170,7 @@ A plain extension using every track of the only piece keeps its ordinary joins.
 **Without a pick**, at a tangent X each drawn track pairs per piece across. Into a single wider piece,
 `Network::bundle_pick` prefers adjacent free tracks near the middle, breaking ties toward the stroke or the running side.
 For explicit pairs, `bundle_ends` links each drawn track (`Join::Link`) in order so they never cross, and
-a picked loose end stops being loose. Picked tracks side by side keep the route one piece, laid from its start tracks' line to its end tracks' line (`route_end_targets`, `TrackRec::off` plus a stroke-wide `Shape::Smooth` `TrackEase` when the two ends differ, T-5091, T-6452) so it follows the drawn line with no jog or taper; continuing from a shifted piece of the same track count keeps that line. Non-adjacent outer-pair **parting** (`part_route`, gated off by default, T-5255): back along its last piece a new node ends
-the drawn piece, and from there each run of picked tracks side by side goes on as a piece of its own, linked at both
-ends, over the length the widest run's S needs at the route's speed (`geom::s_len`, its sideways move from the drawn
-tracks' places to the picked ones'), shorter where the piece is short down to the 40 km/h length, never within
-`BRANCH_CLEAR` of the piece's far end, else refused (`StrokeTooShort`, "Draw a longer segment to reach those tracks", or `SplitRamp` / `RampTooShort` when the split falls on a ramp). Such a
-single's speed comes from its S (`s_cap`, as a drawn crossover's). So a double drawn to a bare end of 4 tracks takes
-the middle two, and a second double there takes the outer two, parting into two singles, the far one over the first
-double; stage E then gives the 4 tracks B B A A from the left. That crossing is not held as a flat junction: each
-single's end lies on its own track at the node (`linked_onto`), so no conflict is counted there (T-3969 builds it).
+a picked loose end stops being loose. Picked tracks are always side by side and keep the route one piece, laid from its start tracks' line to its end tracks' line (`route_end_targets`, `TrackRec::off` plus a stroke-wide `Shape::Smooth` `TrackEase` when the two ends differ, T-5091, T-6452) so it follows the drawn line with no jog or taper; continuing from a shifted piece of the same track count keeps that line.
 A crossover's single, which lies on the track it is linked onto, is no target. **From a narrower end without an explicit selection** (T-4993,
 `Network::bundle_widen`): a route of 3 or more tracks drawn from a node where the one piece across has fewer (including
 a dead-end station's shifted stub) carries that piece's active tracks on left to right into the drawn tracks nearest

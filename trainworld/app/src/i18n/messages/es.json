@@ -3814,7 +3814,6 @@
   "issues.noRoomForCrossover": "No hay espacio para un cruce de vías aquí.",
   "issues.crossoverOnPlatform": "Un cruce de vías no puede estar sobre un andén.",
   "issues.noRoomToSpread": "No hay espacio para separar las vías aquí.",
-  "issues.strokeTooShort": "Traza un segmento más largo para alcanzar esas vías.",
   "issues.platformsThere": "Estas vías ya tienen un andén aquí.",
   "issues.pointOnCrossover": "No se puede añadir un punto a un cruce de vías.",
   "issues.platformOffTrack": "{tram, select, true {La parada quedaría fuera de su vía.} other {El andén quedaría fuera de su vía.}}",

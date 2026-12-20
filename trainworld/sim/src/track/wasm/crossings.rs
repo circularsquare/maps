@@ -672,7 +672,6 @@ impl TrackApi {
         self.route_end = n1;
         self.route_tracks = 1;
         self.route_shift = [0.0; 2];
-        self.pending_splits.clear();
         self.route_arc.clear();
         self.route_bridged.clear();
         self.route_express.clear();

@@ -77,15 +77,6 @@ fn max_end_id(net: &Network, ops: &[Op]) -> u32 {
     next
 }
 
-/// T-3969, T-4914: how a flyover's two single-track legs connect to the bundle across junction `j`.
-enum LinkJoin<'a> {
-    /// Parting at a bundle's end (`PendingSplit`): `targets` are [left, right] looking out along the route.
-    Split { targets: &'a [u32], base: &'a [(u32, u32)] },
-    /// Mid-way branch off a 2-track piece `back`: each leg pairs with the matching track on its side
-    /// (`Join::Link` + saved connections).
-    Back { back: u32 },
-}
-
 /// Track walked from a node: per edge (edge, forward, distance at its start, starting chainage),
 /// to the first node that is not a plain joint, or `max`.
 struct Walk {
@@ -238,7 +229,7 @@ fn build_flyover(
     j: u32,
     re: u32,
     route: &Walk,
-    joined: Option<&(u32, u32, Vec<(u32, u32)>)>,
+    joined: &(u32, u32, Vec<(u32, u32)>),
     plain_out: bool,
     crossing_out: bool,
     (j3, e3b, leg): (u32, u32, u32),
@@ -247,13 +238,8 @@ fn build_flyover(
     stored_ramp: u16,
     ids: &mut u32,
 ) -> Option<Vec<Op>> {
-    let (plain_id, leg_id) = if joined.is_some() {
-        let (a, b) = (*ids, *ids + 1);
-        *ids += 2;
-        (a, b)
-    } else {
-        (0, 0)
-    };
+    let (plain_id, leg_id) = (*ids, *ids + 1);
+    *ids += 2;
     let (plain_j3_id, leg_j3_id, far_id0, far_id1) = (*ids, *ids + 1, *ids + 2, *ids + 3);
     *ids += 4;
     let mut ops = vec![Op::Split { edge: e3, s: t3, node: j3, new_edge: e3b }];
@@ -295,12 +281,11 @@ fn build_flyover(
     leg_tracks.recs_mut()[0].end[1] = leg_j3_id;
     let pis = shape[1..shape.len() - 1].to_vec();
     ops.extend(Op::lay(leg, EdgeData { a: j, b: j3, tracks: leg_tracks, pis, built: false, off: false, thru: vec![], kind: net.edge_kind[re as usize], sep: false, day: 0, limit: 0, ramp: stored_ramp, bundle: Default::default() }));
-    if let Some((pt, lt, base)) = joined {
-        let mut conns = base.clone();
-        conns.push((plain_id.min(*pt), plain_id.max(*pt)));
-        conns.push((leg_id.min(*lt), leg_id.max(*lt)));
-        ops.push(Op::Conns { node: j, conns });
-    }
+    let (pt, lt, base) = joined;
+    let mut conns = base.clone();
+    conns.push((plain_id.min(*pt), plain_id.max(*pt)));
+    conns.push((leg_id.min(*lt), leg_id.max(*lt)));
+    ops.push(Op::Conns { node: j, conns });
     if far_d.tracks.n() >= 2 {
         let ways = far_d.tracks.ways(net.right_hand);
         let plain_need = if plain_out {
@@ -320,17 +305,15 @@ fn build_flyover(
 
 impl TrackApi {
     /// The route `r` (from `route_op_plain`) with a flyover at each new junction it makes on double
-    /// track and at each deferred bundle-end parting (`pending_splits`, T-3969) that has room;
-    /// the others stay flat (parting flat where deferred) and are counted in `flyover_fell_back`. Each
+    /// track that has room; the others stay flat and are counted in `flyover_fell_back`. Each
     /// flyover is planned on the route sketched in, and kept only where the whole edit passes the
     /// checks and leaves no move crossing another at its junctions.
-    pub(super) fn with_flyovers(&mut self, r: (Op, Vec<Pi>, Vec<u32>, Vec<u32>), tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
+    pub(super) fn with_flyovers(&mut self, r: (Op, Vec<Pi>, Vec<u32>, Vec<u32>), tracks: u8) -> (Op, Vec<Pi>, Vec<u32>, Vec<u32>) {
         let (op, verts, mut nn, mut ne) = r;
-        let pending = std::mem::take(&mut self.pending_splits);
-        let mut js: Vec<u32> = self.route_junctions.iter().map(|j| j.0).collect();
+        let js: Vec<u32> = self.route_junctions.iter().map(|j| j.0).collect();
         // T-3170, T-5246: regular and high-speed double track only
-        if tracks != 2 || self.route_kind_of(2).spec().family != 0 || (js.is_empty() && pending.is_empty()) {
-            return Ok((op, verts, nn, ne));
+        if tracks != 2 || self.route_kind_of(2).spec().family != 0 || js.is_empty() {
+            return (op, verts, nn, ne);
         }
         let mut ops = match op {
             Op::Batch(v) => v,
@@ -342,36 +325,10 @@ impl TrackApi {
         // a route the checks refuse anyway gets no flyover and no note
         match self.w.sketch(Op::Batch(ops.clone()), true) {
             Ok(inv) => self.w.unsketch(inv),
-            Err(_) => return Ok((Op::Batch(ops), verts, nn, ne)),
+            Err(_) => return (Op::Batch(ops), verts, nn, ne),
         }
         let mut ids = max_end_id(&self.w.net, &ops);
         let (saved_bridge, saved_short) = (self.bridge_refused, self.bridge_short.clone());
-        for sp in pending {
-            js.retain(|&n| n != sp.node);
-            let plan = match self.w.sketch(Op::Batch(ops.clone()), false) {
-                Ok(inv) => {
-                    let p = self.plan_flying_split(&sp, &route_edges, &mut ids);
-                    self.w.unsketch(inv);
-                    p
-                }
-                Err(_) => None,
-            };
-            if let Some((more, pn, pe, leg)) = plan {
-                ops.extend(more);
-                nn.extend(pn);
-                ne.extend(&pe);
-                self.route_flyover_edges.extend(pe);
-                self.route_legs.push(leg);
-                self.route_junctions.retain(|x| x.0 != sp.node);
-            } else {
-                self.flyover_fell_back += 1;
-                if let Err(i) = self.part_route(&mut ops, (sp.piece, sp.w, sp.node), &sp.places, &sp.targets, &sp.runs, sp.base, &mut ids, &mut nn, &mut ne) {
-                    (self.bridge_refused, self.bridge_short) = (saved_bridge, saved_short);
-                    self.release(&nn, &ne);
-                    return Err(i);
-                }
-            }
-        }
         for j in js {
             let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { break };
             let plan = self.plan_flyover(j, &route_edges, &mut ids);
@@ -392,27 +349,7 @@ impl TrackApi {
             self.route_junctions.retain(|x| x.0 != j);
         }
         (self.bridge_refused, self.bridge_short) = (saved_bridge, saved_short);
-        Ok((Op::Batch(ops), verts, nn, ne))
-    }
-
-    /// T-3969: the flying split at a bundle's end `sp`: the crossing leg of the drawn double goes over
-    /// the track(s) between on a flyover, both legs linked onto their outer targets on the bundle.
-    fn plan_flying_split(&mut self, sp: &super::draw::PendingSplit, route_edges: &[u32], ids: &mut u32) -> Option<FlyoverPlan> {
-        let net = &self.w.net;
-        let j = sp.node;
-        let i = j as usize;
-        let p = net.ports_at(j);
-        if p.n < 3 || net.platform_len(j) > 0 || net.node_flying[i] {
-            return None;
-        }
-        let r = (0..p.n as usize).find(|&k| p.end[k] >> 1 == sp.piece)?;
-        let rside = p.side[r];
-        let fwd = (0..p.n as usize)
-            .filter(|&k| k != r && p.side[k] == rside)
-            .map(|k| p.end[k] >> 1)
-            .find(|&e| net.edge_kind[e as usize].spec().family == 0)?;
-        let link = LinkJoin::Split { targets: &sp.targets, base: &sp.base };
-        self.lay_flyover(j, sp.piece, fwd, rside, route_edges, Some(link), ids)
+        (Op::Batch(ops), verts, nn, ne)
     }
 
     /// The ops laying a flyover at junction `j` of the route sketched in (`route_edges` its
@@ -435,8 +372,7 @@ impl TrackApi {
         if !double_rail(re) || !double_rail(fwd) || !double_rail(back) {
             return None;
         }
-        let link = Some(LinkJoin::Back { back });
-        Some(self.lay_flyover(j, re, fwd, rside, route_edges, link, ids))
+        Some(self.lay_flyover(j, re, fwd, back, rside, route_edges, ids))
     }
 
     /// T-3120: the flyover at `j`, as tight as its curves allow (T-3169: each curve at least the
@@ -447,7 +383,7 @@ impl TrackApi {
     /// far enough ahead (case A), else straight from just past J3 at the angle that puts the
     /// crossing there (case B). Its curves are as wide as their legs hold, up to the target speed's.
     #[allow(clippy::too_many_arguments)]
-    fn lay_flyover(&mut self, j: u32, re: u32, fwd: u32, rside: u8, route_edges: &[u32], link: Option<LinkJoin<'_>>, ids: &mut u32) -> Option<FlyoverPlan> {
+    fn lay_flyover(&mut self, j: u32, re: u32, fwd: u32, back: u32, rside: u8, route_edges: &[u32], ids: &mut u32) -> Option<FlyoverPlan> {
         let reach = self.level_reach;
         let (level, scaled, jx, jy, k, u, nrm, far_gap, shore, crossing_out, plain_out, joined, route, main, limit, main_room, kind, leg_min) = {
             let net = &self.w.net;
@@ -478,33 +414,27 @@ impl TrackApi {
             // track when the branch leaves on the other side; it gets the leg over the main
             let crossing_out = left == net.right_hand;
             let plain_out = !crossing_out;
-            let joined = match link {
-                None => None,
-                Some(LinkJoin::Split { targets, base }) => Some((if left { targets[0] } else { targets[1] }, if left { targets[1] } else { targets[0] }, base.to_vec())),
-                Some(LinkJoin::Back { back }) => {
-                    let nt = net.node_compiled(j);
-                    let left_sign = if rside == 1 { 1.0 } else { -1.0 };
-                    let plain_side = if left { left_sign } else { -left_sign };
-                    let pick = |out: bool, side_sign: f64| -> Option<u32> {
-                        nt.ends
-                            .iter()
-                            .filter(|x| net.track(x.track).piece == back && net.compiled_port_side(j, x.port) != rside && if out { x.arrive } else { x.leave })
-                            .max_by(|a, b| (a.pos as f64 * side_sign).total_cmp(&(b.pos as f64 * side_sign)))
-                            .and_then(|x| {
-                                let id = net.end_at(j, x).id;
-                                (id != 0).then_some(id)
-                            })
-                    };
-                    match (pick(plain_out, plain_side), pick(crossing_out, -plain_side)) {
-                        (Some(pt), Some(lt)) => {
-                            let re_w = usize::from(net.edge_a[re as usize] != j);
-                            let old_re: Vec<u32> = net.edge_recs[re as usize].recs().iter().map(|t| t.end[re_w]).filter(|&id| id != 0).collect();
-                            let conns = net.conns_at(j).iter().copied().filter(|&(a, b)| !old_re.contains(&a) && !old_re.contains(&b)).collect();
-                            Some((pt, lt, conns))
-                        }
-                        _ => return None,
-                    }
+            let nt = net.node_compiled(j);
+            let left_sign = if rside == 1 { 1.0 } else { -1.0 };
+            let plain_side = if left { left_sign } else { -left_sign };
+            let pick = |out: bool, side_sign: f64| -> Option<u32> {
+                nt.ends
+                    .iter()
+                    .filter(|x| net.track(x.track).piece == back && net.compiled_port_side(j, x.port) != rside && if out { x.arrive } else { x.leave })
+                    .max_by(|a, b| (a.pos as f64 * side_sign).total_cmp(&(b.pos as f64 * side_sign)))
+                    .and_then(|x| {
+                        let id = net.end_at(j, x).id;
+                        (id != 0).then_some(id)
+                    })
+            };
+            let joined = match (pick(plain_out, plain_side), pick(crossing_out, -plain_side)) {
+                (Some(pt), Some(lt)) => {
+                    let re_w = usize::from(net.edge_a[re as usize] != j);
+                    let old_re: Vec<u32> = net.edge_recs[re as usize].recs().iter().map(|t| t.end[re_w]).filter(|&id| id != 0).collect();
+                    let conns = net.conns_at(j).iter().copied().filter(|&(a, b)| !old_re.contains(&a) && !old_re.contains(&b)).collect();
+                    (pt, lt, conns)
                 }
+                _ => return None,
             };
             let limit = match route.stop {
                 Some((n, d)) if net.platform_len(n) > 0 => d - net.platform_len(n) as f64 / 2.0 - CLEAR,
@@ -739,7 +669,7 @@ impl TrackApi {
                     let saved_ids = *ids;
                     let (_, first3, second3) = split.as_ref().unwrap();
                     let built = build_flyover(
-                        &self.w.net, j, re, &route, joined.as_ref(), plain_out, crossing_out,
+                        &self.w.net, j, re, &route, &joined, plain_out, crossing_out,
                         (j3, e3b, leg_e), (e, t, f, d3, first3.clone(), second3.clone()),
                         &shape, stored, ids,
                     );

@@ -3814,7 +3814,6 @@
   "issues.noRoomForCrossover": "Hier ist kein Platz für eine Gleisverbindung.",
   "issues.crossoverOnPlatform": "Eine Gleisverbindung kann nicht an einem Bahnsteig liegen.",
   "issues.noRoomToSpread": "Hier ist kein Platz, um Gleise auseinanderzuziehen.",
-  "issues.strokeTooShort": "Zeichne ein längeres Stück, um diese Gleise zu erreichen.",
   "issues.platformsThere": "Diese Gleise haben hier schon einen Bahnsteig.",
   "issues.pointOnCrossover": "Zu einer Gleisverbindung kann kein Punkt hinzugefügt werden.",
   "issues.platformOffTrack": "{tram, select, true {Die Haltestelle würde abseits ihres Gleises liegen.} other {Der Bahnsteig würde abseits seines Gleises liegen.}}",

@@ -3814,7 +3814,6 @@
   "issues.noRoomForCrossover": "這裡沒有空間設置渡線。",
   "issues.crossoverOnPlatform": "渡線不能設在月台上。",
   "issues.noRoomToSpread": "這裡沒有空間拉開軌道。",
-  "issues.strokeTooShort": "請繪製更長的區段以連接到那些軌道。",
   "issues.platformsThere": "這些軌道在這裡已經有月台了。",
   "issues.pointOnCrossover": "渡線上無法新增點。",
   "issues.platformOffTrack": "{tram, select, true {電車站會脫離原本的軌道。} other {月台會脫離原本的軌道。}}",

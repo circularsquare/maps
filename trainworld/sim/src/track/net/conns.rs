@@ -117,8 +117,6 @@ pub struct PickedEnd {
 pub struct BundlePick {
     /// The picked track ends, left to right looking out along the drawn piece.
     pub slots: Vec<PickedEnd>,
-    /// Whether the picked ends are side by side (consecutive slots on one piece, or neighbours at a loose node).
-    pub side_by_side: bool,
 }
 
 /// T-4993 (T-4758 stage G, "the other way round"): the connections when a piece of `k` tracks is drawn from a node where
@@ -1169,7 +1167,7 @@ impl Network {
 
     /// At a joint the pointer can name the outgoing piece. Follow its actual connection before
     /// choosing neighbours so another branch cannot take the click by being closer in space.
-    pub(in crate::track) fn clicked_ends(&self, n: u32, th: f64, k: usize, pk: crate::track::wasm::TrackPick, lean: f64, allow_outer_parting: bool) -> Option<BundlePick> {
+    pub(in crate::track) fn clicked_ends(&self, n: u32, th: f64, k: usize, pk: crate::track::wasm::TrackPick, lean: f64) -> Option<BundlePick> {
         if !self.node_ok(n) || k == 0 { return None; }
         let p = &self.ports_at(n);
         let (edge, w, slot) = self.clicked_end(n, th, pk)?;
@@ -1184,29 +1182,18 @@ impl Network {
         let free = |x: &PickedEnd| self.host_at(n, x.edge).is_none() && self.unconnected_end(x.edge, x.w, x.slot);
         let (mut lo, mut hi) = (at, at + 1);
         if loose {
-            let reach = if allow_outer_parting { k.max(4) } else { k };
-            while lo > 0 && at - lo < reach - 1 && free(&list[lo - 1]) { lo -= 1; }
-            while hi < list.len() && hi - at < reach && free(&list[hi]) { hi += 1; }
+            while lo > 0 && at - lo < k - 1 && free(&list[lo - 1]) { lo -= 1; }
+            while hi < list.len() && hi - at < k && free(&list[hi]) { hi += 1; }
         } else {
             (lo, hi) = (0, list.len());
         }
         let run = &list[lo..hi];
         let second = pk.key2.and_then(|key| run.iter().position(|x| x.edge == pk.piece && self.edge_recs[x.edge as usize].recs()[x.slot].key == key));
         let second = Self::adjacent_pick(at - lo, second);
-        if allow_outer_parting && k == 2 && run.len() == 4 && ports.len() == 1 && second.is_none() && self.paired_outer(edge) {
-            let outer = at == lo || at + 1 == hi;
-            return Some(BundlePick { slots: if outer { vec![run[0], run[3]] } else { run[1..3].to_vec() }, side_by_side: !outer });
-        }
         let chosen = &run[self.clicked_window(run.len(), k, at - lo, second, lean)];
         let pad = (k - chosen.len()) / 2;
         let slots = (0..k).map(|i| chosen[i.saturating_sub(pad).min(chosen.len() - 1)]).collect();
-        Some(BundlePick { slots, side_by_side: true })
-    }
-
-    fn paired_outer(&self, e: u32) -> bool {
-        let ways = self.slot_ways(e);
-        ways.len() == 4 && ways[0] == ways[1] && ways[2] == ways[3] && ways[0] != ways[2]
-            && matches!(ways[0], WAY_AB | WAY_BA) && matches!(ways[2], WAY_AB | WAY_BA)
+        Some(BundlePick { slots })
     }
 
     /// Compiled positions order different pieces even when their offsets coincide.
@@ -1230,7 +1217,7 @@ impl Network {
 
     /// Without a named track, prefer free tracks and break ties toward the stroke.
     /// Clearance also needs to inspect an entire narrower piece before widening.
-    pub fn bundle_pick(&self, n: u32, th: f64, k: usize, lean: f64, allow_outer_parting: bool, include_whole: bool) -> Option<BundlePick> {
+    pub fn bundle_pick(&self, n: u32, th: f64, k: usize, lean: f64, include_whole: bool) -> Option<BundlePick> {
         if !self.node_ok(n) || k == 0 {
             return None;
         }
@@ -1258,7 +1245,7 @@ impl Network {
                 if (da - db).abs() < 1e-6 { ((a as f64) * prefer).total_cmp(&((b as f64) * prefer)) } else { da.total_cmp(&db) }
             });
             let w0 = wins[0];
-            return Some(BundlePick { slots: list[w0..w0 + k].to_vec(), side_by_side: true });
+            return Some(BundlePick { slots: list[w0..w0 + k].to_vec() });
         }
         let [j] = across[..] else { return None };
         let (e, w) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
@@ -1277,12 +1264,8 @@ impl Network {
                 place[s] = if w == 1 { off } else { -off };
             }
         }
-        let make_pick = |cand: Vec<usize>| {
-            let side_by_side = cand.windows(2).all(|ww| ww[0].abs_diff(ww[1]) == 1);
-            BundlePick {
-                slots: cand.into_iter().map(|slot| PickedEnd { edge: e, w, slot, place: place[slot] }).collect(),
-                side_by_side,
-            }
+        let make_pick = |cand: Vec<usize>| BundlePick {
+            slots: cand.into_iter().map(|slot| PickedEnd { edge: e, w, slot, place: place[slot] }).collect(),
         };
         if count <= k {
             return Some(make_pick((0..count).collect()));
@@ -1296,8 +1279,8 @@ impl Network {
         }
         let some_free = free.iter().filter(|&&f| f).count() >= k;
         let prefer = preferred_side(lean, self.right_hand);
-        if k >= 2 && !allow_outer_parting {
-            // T-5255: pick the nearest contiguous run of `k` adjacent tracks (all-free runs first), never non-adjacent outer pairs.
+        if k >= 2 {
+            // Pick the nearest contiguous run of `k` adjacent tracks (all-free runs first).
             let all_free: Vec<usize> = (0..=count - k).filter(|&w0| (w0..w0 + k).all(|s| free[s])).collect();
             let mut wins: Vec<usize> = if all_free.is_empty() { (0..=count - k).collect() } else { all_free };
             let mid = |w0: usize| (place[w0] + place[w0 + k - 1]) * 0.5;
@@ -1310,12 +1293,8 @@ impl Network {
             cand.sort_by(|&a, &b| place[b].total_cmp(&place[a]));
             return Some(make_pick(cand));
         }
-        let mut cand: Vec<usize> = if k == 2 && count == 4 && self.paired_outer(e) && (!some_free || (free[1] && free[2])) {
-            vec![1, 2]
-        } else {
-            (0..count).filter(|&s| free[s] || !some_free).collect()
-        };
-        if k == 1 && !some_free {
+        let mut cand: Vec<usize> = (0..count).filter(|&s| free[s] || !some_free).collect();
+        if !some_free {
             cand.sort_by(|&a, &b| (place[b] * prefer).total_cmp(&(place[a] * prefer)));
         } else {
             cand.sort_by(|&a, &b| {
@@ -1323,8 +1302,7 @@ impl Network {
                 if (da - db).abs() < 1e-3 { (place[b] * prefer).total_cmp(&(place[a] * prefer)) } else { da.total_cmp(&db) }
             });
         }
-        cand.truncate(k);
-        cand.sort_by(|&a, &b| place[b].total_cmp(&place[a]));
+        cand.truncate(1);
         Some(make_pick(cand))
     }
 

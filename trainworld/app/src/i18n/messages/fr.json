@@ -3814,7 +3814,6 @@
   "issues.noRoomForCrossover": "Pas assez de place pour une communication ici.",
   "issues.crossoverOnPlatform": "Une communication ne peut pas se trouver sur un quai.",
   "issues.noRoomToSpread": "Pas assez de place pour écarter les voies ici.",
-  "issues.strokeTooShort": "Tracez un segment plus long pour atteindre ces voies.",
   "issues.platformsThere": "Ces voies ont déjà un quai ici.",
   "issues.pointOnCrossover": "Impossible d’ajouter un point sur une communication.",
   "issues.platformOffTrack": "{tram, select, true {L’arrêt ne serait plus sur sa voie.} other {Le quai ne serait plus sur sa voie.}}",

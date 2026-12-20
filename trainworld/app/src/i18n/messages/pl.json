@@ -3960,7 +3960,6 @@
   "help.undoTrackPiece": "Cofnij ostatni odcinek toru",
   "help.newFerryLine": "Narysuj nową linię promową",
   "issues.crossoverOnPlatform": "Przejście rozjazdowe nie może leżeć na peronie.",
-  "issues.strokeTooShort": "Narysuj dłuższy odcinek, aby sięgnąć tych torów.",
   "issues.oneWayReach": "Tor jednokierunkowy biegnie w złą stronę między tymi stacjami.",
   "issues.pendingMove": "Najpierw zbuduj lub odrzuć oczekujące przeniesienie.",
   "movePlan.construct": "Zbuduj przeniesienie",

@@ -3814,7 +3814,6 @@
   "issues.noRoomForCrossover": "Burada geçiş makası için yer yok.",
   "issues.crossoverOnPlatform": "Geçiş makası bir peronun üzerinde olamaz.",
   "issues.noRoomToSpread": "Burada rayları açmak için yer yok.",
-  "issues.strokeTooShort": "Bu raylara ulaşmak için daha uzun bir parça çiz.",
   "issues.platformsThere": "Bu raylarda burada zaten peron var.",
   "issues.pointOnCrossover": "Geçiş makasına nokta eklenemez.",
   "issues.platformOffTrack": "{tram, select, true {Durak rayının dışına çıkardı.} other {Peron rayının dışına çıkardı.}}",

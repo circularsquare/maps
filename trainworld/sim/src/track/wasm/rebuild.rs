@@ -961,8 +961,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             | Issue::NotAtPort { node }
             | Issue::NotAtBrtStation { node }
             | Issue::PortBerth { node }
-            | Issue::NoRoomToSpread { node, .. }
-            | Issue::StrokeTooShort { node } => at_node(node, &mut out),
+            | Issue::NoRoomToSpread { node, .. } => at_node(node, &mut out),
             // T-3889: a train line the change would put on tram track: the picked pieces it runs on
             Issue::TramTrack { line } => out.extend(net.line_path(line).iter().map(|&p| crate::track::net::path_edge(p)).filter(|&e| picked(e))),
             _ => {}

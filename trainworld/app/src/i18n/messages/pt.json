@@ -3814,7 +3814,6 @@
   "issues.noRoomForCrossover": "Não há espaço para um cruzamento de vias aqui.",
   "issues.crossoverOnPlatform": "Um cruzamento de vias não pode ficar sobre uma plataforma.",
   "issues.noRoomToSpread": "Não há espaço para afastar as vias aqui.",
-  "issues.strokeTooShort": "Trace um segmento mais longo para alcançar essas vias.",
   "issues.platformsThere": "Estas vias já têm uma plataforma aqui.",
   "issues.pointOnCrossover": "Não é possível adicionar um ponto a um cruzamento de vias.",
   "issues.platformOffTrack": "{tram, select, true {A parada ficaria fora da sua via.} other {A plataforma ficaria fora da sua via.}}",

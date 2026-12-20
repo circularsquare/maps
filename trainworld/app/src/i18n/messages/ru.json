@@ -3814,7 +3814,6 @@
   "issues.noRoomForCrossover": "Здесь нет места для съезда.",
   "issues.crossoverOnPlatform": "Съезд не может находиться на платформе.",
   "issues.noRoomToSpread": "Здесь нет места, чтобы раздвинуть пути.",
-  "issues.strokeTooShort": "Проведите более длинный отрезок, чтобы дотянуться до тех путей.",
   "issues.platformsThere": "На этих путях здесь уже есть платформа.",
   "issues.pointOnCrossover": "На съезд нельзя добавить точку.",
   "issues.platformOffTrack": "{tram, select, true {Остановка окажется вне своего пути.} other {Платформа окажется вне своего пути.}}",

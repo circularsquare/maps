@@ -3814,7 +3814,6 @@
   "issues.noRoomForCrossover": "No hi ha espai per a un escapament aquí.",
   "issues.crossoverOnPlatform": "Un escapament no pot anar sobre una andana.",
   "issues.noRoomToSpread": "No hi ha espai per separar les vies aquí.",
-  "issues.strokeTooShort": "Dibuixa un segment més llarg per arribar a aquestes vies.",
   "issues.platformsThere": "Aquestes vies ja tenen una andana aquí.",
   "issues.pointOnCrossover": "No es pot afegir un punt a un escapament.",
   "issues.platformOffTrack": "{tram, select, true {La parada quedaria fora de la seva via.} other {L’andana quedaria fora de la seva via.}}",

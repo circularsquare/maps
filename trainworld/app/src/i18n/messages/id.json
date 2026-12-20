@@ -3814,7 +3814,6 @@
   "issues.noRoomForCrossover": "Tidak ada ruang untuk crossover di sini.",
   "issues.crossoverOnPlatform": "Crossover tidak bisa diletakkan di atas peron.",
   "issues.noRoomToSpread": "Tidak ada ruang untuk melebarkan rel di sini.",
-  "issues.strokeTooShort": "Gambar segmen yang lebih panjang untuk mencapai rel tersebut.",
   "issues.platformsThere": "Rel-rel ini sudah memiliki peron di sini.",
   "issues.pointOnCrossover": "Crossover tidak bisa ditambah titik.",
   "issues.platformOffTrack": "{tram, select, true {Perhentian akan terlepas dari relnya.} other {Peron akan terlepas dari relnya.}}",

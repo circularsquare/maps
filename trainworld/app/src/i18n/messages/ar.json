@@ -1447,7 +1447,6 @@
   "issues.stationTrack": "لم يبقَ هنا سوى السكة عند الرصيف. أزِل المحطة أولاً.",
   "issues.stopNotStation": "إحدى محطات توقف الخط لم تعد محطة.",
   "issues.stopTwice": "لا يمكن للخط التوقف في نفس المحطة مرتين متتاليتين.",
-  "issues.strokeTooShort": "ارسم مقطعاً أطول للوصول إلى تلك السكك.",
   "issues.terrainMissing": "لم تُحمّل التضاريس هنا. حاول مجدداً.",
   "issues.trackPlatformBlock": "يعترض رصيف هذه السكة.",
   "issues.tracks": "تخطيط السكك هذا غير صالح هنا.",
