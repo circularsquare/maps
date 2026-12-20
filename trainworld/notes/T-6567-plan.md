@@ -1,5 +1,7 @@
 # T-6567 plan: Construct, New line and Delete line use the change set (landing 12 of 12)
 
+**Call made mid-build, 12-20 09:50 (orchestrator, to t6567):** the Opus review's PLAN CHANGE is accepted: take_back_local returns None for a click whose inverse sets a line's service, so undoing such a click goes the whole way. Correct before fast; undo speed for these stays with T-6804. Fix the review's other finding as written.
+
 Written 12-20 against master 8d6678300 by p6567 (Opus, read-only). Paths are under `trainworld/sim/src/track/` unless they
 start with `app/` or `docs/`. Design: notes/edit-independent-of-save-size-2026-12-14.md sections 2, 4 and 5; guard:
 notes/edit-speed-guard-plan.md; landings 5 and 10-11 as planned: notes/T-6560-plan.md, T-6565-plan.md, T-6566-plan.md. Nothing run.
