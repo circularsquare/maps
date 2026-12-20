@@ -1,5 +1,10 @@
 # T-7205 plan: track reach tool (eyedropper in the track bar)
 
+**Her calls, 12-19 ~21:50 (these replace the plan's strings and pin rules below where they differ):**
+- Distance readout on hover once a point is pinned: yes ("track reach tool: yeah sure").
+- Eyedropper hover: "Paint track by distance from a point". While working: "Calculating". Hint line: "Click track to pin" (touch twin "Tap track to pin"). No hint once pinned.
+- Clicking (or tapping) track pins the point; clicking off track leaves the mode, on desktop and touch alike ("clicking off track shoudl exit this mode. clicking on track pins."). The "follow the pointer again" and "clear the point" hints go. Esc still leaves the mode.
+
 Her words: notes/T-7205.md. Written against master cbfb97162. Paths are under `trainworld/` (sim paths under
 `sim/src/track/`). Nothing here was run.
 
