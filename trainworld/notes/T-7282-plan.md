@@ -2,7 +2,8 @@
 
 Planner t7282plan, 12-20, read-only, written against master 610aaec5b. Measurements and scripts:
 `artifacts/trainworld/scratch/t7282plan/` (cardston_parts.txt, cardston_extra.txt, world_resplit*.txt/json,
-summary.txt). Nothing in the pipeline, data or packs was written.
+summary.txt). Nothing in the pipeline, data or packs was written. Neon's check (notes/T-7282-check.md, simplest,
+pass with fixes) is folded in: the stamp in build()'s dict, `units_near` rebuilt, the lock kept, a scratch `--out`.
 
 ## What the fault is
 - geoBoundaries' Cardston County is clean: the file's unit is 3,491 km2, -113.83 to -112.41 (cardston_parts.txt).
@@ -50,15 +51,22 @@ summary.txt). Nothing in the pipeline, data or packs was written.
     - run `fill_gaps` on those, plus the file's units the state lacks (`state_lost`'s), so their land is not gap land.
       Write back only the state's units.
     - for each unit whose shape changed: `pop`, and `px` when it was set, from `Pop.inside`. Clear and recompute
-      `share`/`pshare` with `world_plan.shares` (st["ms"], st["packs"] values).
+      `share`/`pshare` with `world_plan.shares` (st["ms"], st["packs"] values), then rebuild every `m["units_near"]`
+      on st["ms"] from the shares, as `build()` does (world_plan.py:533-538); `assign()` reads it (:411).
     - set `st["gb_cache"] = GB_CACHE`. Log per country: units moved 5 km2 or more, people moved, seconds.
     - countries are independent: a `Pool(jobs)` by country, as world_resplit.py does.
+  - `STATE = WORK / "state.pkl"`, read at call time by `load_state` and world_plan's `main` (:971), so a driver can
+    point a process at a scratch state in-process, as run_replan.py already patches plan_zones in-process.
   - `load_state(check=True)`: refuse when `st.get("gb_cache") != GB_CACHE`: "plan state filled under <x>, code is
     <GB_CACHE>: run world_plan.py refill". `refill` passes check=False.
   - `state_units` docstring: drop the T-1239 Great Lakes and 90-minute clause, which is now false.
-- **pipeline/world_plan.py** `main`: a `refill [--jobs N]` subcommand: backup `state.pkl` to
-  `data/work/pre-T7282/state.pkl`, then `refill_state`, then `shared_lock.write_atomic` as :981. `build()`'s state
-  write (:976-981) sets `gb_cache` too.
+- **pipeline/world_plan.py**
+  - `main`: a `refill [--jobs N] [--out PATH]` subcommand. It reads STATE and writes PATH (default STATE) with
+    `shared_lock.write_atomic` as :981; when PATH is STATE it backs up first to `data/work/pre-T7282/state.pkl`.
+    It keeps the outer "plan" lock (:1012-1015), whatever PATH is: world runs and builds read state.pkl, so a refill
+    must never run beside them (orchestrator's call, against Neon's suggestion to exempt it).
+  - `build()`: `"gb_cache": GB_CACHE` goes in its return dict (:539), not onto `st` in `main`, since
+    test_atomic_writes.py (:365-382) checks main(["--fresh"])'s pickle for exact equality with build()'s.
 - **pipeline/plan_zones.py** `plan_zones` :1617-1618: drop the T-1191 Great Lakes clause (the state holds them too).
 - **pipeline/country_rules.py** `ZONE_RULES` LBN comment (:91-92): drop "the plan state's units predate fill_gaps'
   nearest split" (no longer true). Lebanon stays fresh-read: its rows were built that way.
@@ -111,8 +119,7 @@ Nothing now: no UI, no text, no changelog item. Packs change only at their next 
 | plan_units (builds read the state) | 48 | 37,747 | 3,761 | 2,082 | 349 | 1.37M |
 | no zone rule (replans read the state) | 47 | 19,969 | 2,472 | 1,674 | 265 | 4.18M |
 | zone rule, read fresh (no zone use) | 37 | 28,672 | 2,932 | 1,727 | 165 | 4.28M |
-Canada alone: 775 / 414 / 98. Cardston: 5,283 to 3,550 km2, bounds [-113.83, 48.99, -112.41, 49.66], 6,187 people off.
-The measure leaves out the units the state lacks, so its gains are a slight overcount.
+Canada alone: 775 / 414 / 98; Cardston 5,283 to 3,550 km2, 6,187 people off. Gains slightly overcount (lost units left out).
 
 ## Edit time
 None: pipeline only. The game and its edits are untouched.
@@ -120,12 +127,11 @@ None: pipeline only. The game and its edits are untouched.
 ## Derived state
 - state.pkl is the derived store. The refill re-derives its fill once with the rule that `--fresh` uses. The stamp
   ties it to `GB_CACHE`, so it can't silently lag again. `fill_gaps` stays the one owner of the rule.
-- Not folded here: `de_facto`, `absorb` and `state_lost` are still applied at read. Baking them into the stored
-  shapes would remove three read-time patches, but `taken_units` needs drawn shapes. Left for a later look.
+- Not folded: `de_facto`, `absorb`, `state_lost` still apply at read (`taken_units` needs drawn shapes).
 
 ## Production files
-- trainworld/pipeline/plan_sources.py#refill_state#load_state#state_units
-- trainworld/pipeline/world_plan.py#main
+- trainworld/pipeline/plan_sources.py#refill_state#load_state#state_units (and its STATE constant)
+- trainworld/pipeline/world_plan.py#main#build
 - trainworld/pipeline/plan_zones.py#plan_zones
 - trainworld/pipeline/country_rules.py#ZONE_RULES
 - trainworld/docs/world-run.md
@@ -133,26 +139,27 @@ None: pipeline only. The game and its edits are untouched.
 - trainworld/notes/T-6995.md
 
 ## Done command and tests
-1. No queue job building or replanning a plan_units or no-rule country may be running (`rebuildq.py` status). Claim
-   3 cores, then detached, with its log in `artifacts/trainworld/t7282/`:
-   `venv\Scripts\python.exe -I trainworld\pipeline\world_plan.py refill --jobs 3`. This took about 12 minutes on 2
-   cores here, plus people and the 920 MB write. Its per-country counts should match world_resplit*.txt within the
-   lost-unit overcount.
-2. `venv\Scripts\python.exe -I artifacts\trainworld\scratch\t6995prep\cardston.py`: state Cardston about 3,550 km2,
-   bounds [-113.83, 48.99, -112.41, 49.66].
-3. Canada's dry replan:
-   `venv\Scripts\python.exe -I artifacts\trainworld\scratch\t6995prep\run_replan.py <scratch>\replan3.json`
-   (about 30 min, 1 core). Its log must have no "ring left: Coutts wraps Castlegar". Then `editsdry.py
-   <scratch>\replan3.json trainworld\notes\T-5059\CAN.json artifacts\...\kit\CAN-edm.json`, then `check_rows.py
-   <scratch>\replan3.edits.json` must exit 0: lth's bbox no wider than Alberta (west of -114.1 to east of -110.0 at
-   most), every extract in Canada. Report lth's bbox, extracts and people, and any ring still logged. If a ring stays,
-   it is not the strip: report it and stop, don't patch.
-4. `cd trainworld\pipeline; ..\..\venv\Scripts\python.exe -m unittest test_nearest_split test_osm_units_cut_packs`
-5. `node trainworld/checks/gates.mjs --change fix`
-- No new unit test. `fill_gaps` already has test_nearest_split, and refill is glue checked by step 1's counts and step 2.
+The builder never writes the live state.pkl: trees share `data/`, and a world run may be reading it. Everything below
+runs against a scratch copy, `<scratch>` = `artifacts/trainworld/scratch/t7282/` (logs there too).
+1. Claim 3 cores, then detached:
+   `venv\Scripts\python.exe -I trainworld\pipeline\world_plan.py refill --jobs 3 --out <scratch>\state.pkl`
+   (about 12 min on 2 cores here, plus people and the 920 MB write; it waits on the "plan" lock). Its per-country
+   counts should match world_resplit*.txt within the lost-unit overcount.
+2. One scratch driver (`<scratch>\dry.py`, like run_replan.py) sets `plan_sources.STATE` and the kit's
+   `plan_edit.STATE` (notes/T-3688/kit/plan_edit.py:42) to `<scratch>\state.pkl`, then:
+   - Cardston in it: about 3,550 km2, bounds [-113.83, 48.99, -112.41, 49.66] (cardston.py's check, on that path);
+   - Canada's dry replan as run_replan.py does, to `<scratch>\replan3.json` (about 30 min, 1 core). Its log must
+     have no "ring left: Coutts wraps Castlegar";
+   - editsdry.py's edits (notes/T-5059/CAN.json, kit/CAN-edm.json) on it, then `check_rows.py
+     <scratch>\replan3.edits.json` must exit 0: lth no wider than Alberta (-114.1 to -110.0 at most), every extract in
+     Canada. Report lth's bbox, extracts and people. If a ring stays, it is not the strip: report it and stop.
+3. `cd trainworld\pipeline; ..\..\venv\Scripts\python.exe -m unittest test_nearest_split test_osm_units_cut_packs test_atomic_writes`
+4. `node trainworld/checks/gates.mjs --change fix`
+- No new unit test: `fill_gaps` has test_nearest_split; refill is glue checked by step 1's counts and step 2.
 - Budget: no game run, no benchmark (pipeline data).
-- After landing, T-6995's kit must be dried again on the refilled state (rowlist, CAN-retire.json's expected rows,
-  closure). That is T-6995's step, not this task's.
+- **Live refill, the orchestrator's step after landing**, when no world run is live: `world_plan.py refill --jobs 3`
+  (default path, with its backup). Until it runs, the stamp check refuses state readers, naming the command. Then
+  T-6995's kit is dried again on the refilled state (rowlist, CAN-retire.json's expected rows, closure): T-6995's step.
 
 ## Estimate
 - Similar finished work: T-3660 (the state's lost Egyptian units, Opus) 56 min; T-4722 (spiky outlines, a scan plus a
