@@ -27,7 +27,7 @@ S-curve, the one ease ribbon changes already use.**
 - **Why nothing simpler:** no fold gives two bands far out (she said no); a fold at one fixed pitch jumps while zooming;
   folding in a second layout and blending is the old plan's two layouts. A fold that is one more merge kind in the same
   loop, written as two hinge bends, is the least that keeps zoom continuous.
-- **R39 (30 words):** "With packing on, each stroke draws on its own track in ground order, moving aside only to keep neighbours
+- **R39 (30 words, her "ok" 12-19):** "With packing on, each stroke draws on its own track in ground order, moving aside only to keep neighbours
   one band apart; a line's touching strokes slide into one band." Rows added 0, removed 0.
 
 ## Landing 1: units in ground order, eased (about 85 min)
@@ -48,19 +48,36 @@ S-curve, the one ease ribbon changes already use.**
    [N5]; ribbonSlots.ts header :1-2 and the members comment :323-324.
 - Between landings (if L1 lands alone), 8800 shows a line on two tracks as two bands far out. Land both together.
 
-## Landing 2: the fold (about 80 min)
-1. `#placeAt` merge loop: at a merge at pitch p0, D = distinct lines in the merged pool, K = units. Each member's slope
-   after the merge is its unit slot `slotShift(K, j)` as today. Where D < K (this merge brought a line's units together),
-   each member j also gets its folded slot sD_j = `slotShift(D, rank)`, rank = its line's order by the mean of its units in
-   the pool (ties network order), and two more bends: at p0 the slope turns to `2 sD_j - sK_j`, at 2 p0 to `sD_j`, so it
-   reaches its folded place at 2 p0 with no jump. Count bends: n goes from K to D over the same two hinges.
-2. Contacts after a fold use D for that pool's width. A contact inside a slide ends the slide there (p1 = that pitch, the
-   slope `(sD p1 - sK p0)/(p1 - p0)`), so places stay continuous; bands may overlap slightly inside the slide (a lie a
-   player can't see while zooming; DECISIONS.md line at landing).
-3. The pool middle stays the mean of its units (continuous through the fold). Far out it can sit a little off today's
-   per-line mean where a line uses more tracks than its neighbours (Kaupmehe: 2.67 m, not 2 m).
-4. `snapshot` (the zoom-15 record, Traffic's ribbons): a pool folding at or before the fit pitch is recorded folded, one
-   member per line with the union of its keys, as today; so `checkAll`'s "a ribbon has a line twice" assert stays.
+## Landing 2: the fold (about 85 min)
+Neon's second check (notes/T-7174-check2.md) is folded in as [M1]-[M5]; each was checked against master's code.
+1. **A pool counts bands, not units [M2].** Each pool keeps its middle M, its lines D and its members' line ranks. A
+   unit starts as D = 1. Contacts use D: `2 (M_L - M_R) / (D_L + D_R)`. At a merge each left member's slope gains
+   D_R / 2 and each right member's loses D_L / 2 (master's deltas with D for K), and the new middle is
+   `(D_L M_L + D_R M_R) / (D_L + D_R)`, which is where those bends put it (master's sum / K is the same thing while D = K).
+2. **The fold is a merge whose lines overlap:** D = lines of the union < D_L + D_R. After the merge's bends, each member j
+   slides from its slot just after the merge, sK_j, to its folded slot sD_j = `slotShift(D, rank)` (rank: its line's order
+   by the mean of its units in the pool, ties network order): two bends, at p0 the slope turns to `2 sD_j - sK_j`, at
+   p1 = 2 p0 to `sD_j`. M does not move in a fold, then the pool's weight is D. A later contact inside a slide ends it
+   there (p1 = that pitch, slope `(sD p1 - sK p0) / (p1 - p0)`); bands may overlap slightly inside a slide (DECISIONS.md
+   line at landing: a player can't see it while zooming).
+3. **Counts and contacts follow lines added [M1, M4].** A merge's count bend for member j is the lines its pool gains,
+   D - D_own, at p0 (the step ramp `addHinge` and `bandEnd` already draw, master bandConstants.ts:197 and :320); the
+   slide's two bends carry count 0. A member's contact is set at the first merge where its pool's D goes past 1, not on
+   the first merge of a single unit (master :403-404). So a lone line folding its own copies (Guro NE) keeps
+   `SOLO_CONTACT` and n = 1: one lone line's width far out. I take Neon's [M4] point (a count is a step, not a slope)
+   but not its two-bend split (D_L + D_R during the slide, then D at p1): one count at p0 is simpler and needs no
+   self-merge exception. The cost is that bands draw at the folded count's width during the slide, inside the overlap
+   already allowed above.
+4. **The zoom-15 tangent [M3].** Master's rule is that a merge below the fit pitch is in the tangent and its bend is
+   negative. A fold whose p0 is below the fit pitch is the same: the tangent holds the folded state (m to M, v = sD,
+   n = D, the folded ribbon record), and both slide bends are negative (at -p0 and -p1, active below them, which `bendRun`
+   and the shader already handle for any |at|). With p0 at or above the fit pitch, both bends are positive. So Traffic,
+   which reads the tangent at `FIXED_PITCH` (trafficBands.ts:160), always gets a pool's middle and record, never a
+   point partway through a slide. I reject [M3]'s mid-slide tangent (m = +7 at Guro NE): it would put Traffic off the middle.
+5. **The ribbon record** (`snapshot`) of a folded pool has one member per line with the union of its keys, as today. So
+   `checkAll`'s "a ribbon has a line twice" assert stays.
+6. The middle is the D-weighted mean of the units' places (continuous through every fold and merge). Far out it can sit
+   a little off today's per-line mean where a line uses more tracks than its neighbours (Kaupmehe: 2.67 m, not 2 m).
 
 ## Readers, from a search (one owner each)
 - `members` (owner `context`): ribbonSlots.ts:363 only. `placeAt`: :427 only. `valAt`: :492 only. `Place.mem/values`: :428.
@@ -78,7 +95,8 @@ S-curve, the one ease ribbon changes already use.**
 
 ## Tests that change (her yeses cover the rule; listed for question.py at launch)
 - "Guro rail mean" (:985) and "platform move" (:989), pitch 3 m: every stroke on its own rail, m 0, v 0.
-- Guro NE (:1007): m -7 holds (middle 37 m); v is the fold's value at the fit pitch. New beside it: on own rails at 8.8 m.
+- Guro NE (:1007): m -7 holds (middle 37 m, folded in the tangent since p0 = 14 m is below the fit pitch), v 0. New beside
+  it: on own rails at 8.8 m, folded at 28 m and up, n 1 and `SOLO_CONTACT` at every pitch.
 - `ribbonSlots.z15.json` [N3]: Bastioni and Kaupmehe keep their band counts (3 and 2, folded at zoom 15); their metres move
   to the units' mean. Regenerated for those two entries only, listed with old and new values.
 - Times Sq north emulation (:729-757): units per (line, track), merged per line under 7 m, sorted by position; same numbers.
@@ -91,13 +109,14 @@ S-curve, the one ease ribbon changes already use.**
 
 ## What the player will see
 Nothing in published builds (packing off). On 8800 and dev builds:
-- **A push:** each line sits on its own track. Only where two lines' bands would overlap on screen do they move apart,
-  each just enough that the bands touch. At zoom 15 in Warsaw a band is about 9 m wide: two lines on one single track sit
-  4.5 m either side of it; two on tracks 4 m apart move 2.5 m out each; lines on tracks 30 m apart stay put.
-- **The fold:** when a line's own bands on two tracks would touch, they slide together over about one zoom level into one
-  band between its tracks, one line wide. Far out it looks like today: one band per line. Onsu: three bands close in, two
-  far out. While zooming, a line folding over a line between its tracks passes across it once (Onsu's L1 over L2); that
-  is the only crossing while zooming.
+- **Far out: today's look.** One band per line, one line wide, around the middle of the tracks the lines use.
+- **The change is zooming in:** where a line's two directions use separate tracks, it splits onto its own tracks once
+  those tracks are farther apart on screen than a band is wide. It slides apart over about one zoom level, with no jump.
+  Onsu: two bands far out, three close in. While it slides, a line between its two tracks is passed across once (Onsu's
+  L1 over L2). That is the only time lines cross while zooming.
+- **Lines on their own tracks then move aside only where bands would overlap**, each just enough that the bands touch.
+  At zoom 15 in Warsaw a band is about 9 m wide: two lines on one single track sit 4.5 m either side of it; two on tracks
+  4 m apart move 2.5 m out each; lines on tracks 30 m apart stay put.
 - **Her spots:** spot 1 ([21.0708, 52.2566], every 0.2 from z14 to z18): green and yellow on their own tracks to about z14,
   folding by about z13 (today 46-49 m off at z14-15). Spot 2 (around [20.94, 52.21] and [20.99, 52.23], z11-13): lines
   keep their ground order, no zigzag.
@@ -105,7 +124,8 @@ Nothing in published builds (packing off). On 8800 and dev builds:
   50 m more per line beyond two, up to 800 m, cut at a 15 degree turn but never under 30 m. Pushes and folds grow smoothly
   with zoom: nothing jumps while zooming. Where tracks really cross, lines cross there on the same S-curve.
 - **Traffic view:** a line unfolded at zoom 15 shows two bands, each its riders' width, as it already does zoomed in.
-- Goals: L1 true (a band's width follows its pool's line count, eased through a fold); L3 truer. No changelog item.
+- Goals: L1 true (a band's width follows the lines beside it; a lone line folding its own copies stays one lone line's
+  width, [M1]); L3 truer. No changelog item.
 
 ## Not asked for
 - At a 15 degree turn the ease can be 30 m, steep at z13. Lengthen it with zoom later?
@@ -133,9 +153,11 @@ Nothing in published builds (packing off). On 8800 and dev builds:
   of its track; every pair in swaps.txt is drawn in ground order.
 - **Stop rules:** step 1 shows no rails change inside one key; an unchanged test fails; a load throws on bends; a shot shows
   a sideways step, a jump between two 0.2 zooms, or two bands of one ribbon at different widths.
+- **L1 alone [M5]:** three checks need the fold and pass only after L2: `checkAll`'s "a line twice" (:199-203), Bastioni
+  :292, and the Bastioni and Kaupmehe entries of `ribbonSlots.z15.json`. L1's run reports them and doesn't stop on them.
 
 ## Estimate and builder
-- Similar: T-6495 L1 89 min, T-7156 102 min, T-6238 105 min. L1 about 85 min (+110/-50); L2 about 80 min (+90/-10).
+- Similar: T-6495 L1 89 min, T-7156 102 min, T-6238 105 min. L1 about 85 min (+110/-50); L2 about 85 min (+110/-15).
   One tree, two builder runs, landed together. **Builder: Astra** for both (app only).
 
 VERDICT: simplest
