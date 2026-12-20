@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-19 22:48 (orchestrator, to t7209):** You've run seoul_joint_marks_crossover_gap 3 times without a pass. Before the next run, write 3-5 lines in notes/T-7209.md: what the test expects, what it got, the premise your last change assumed, and what you change now. If it is an existing test whose expected result your fix moves, stop and ask (question.py) with that read instead of editing it. If the next run still fails, stop and report Fate: left with that note.
 
+**Call made mid-build, 12-19 22:59 (orchestrator, to t7209):** Code-written review passed (artifacts/trainworld/review/t7209-review.md; read its notes, fix any small point it raises). Rebase onto master (agent-tree.mjs rebase t7209), run your full tests (agent_cargo.py test --full), the held-saves conversion check (node trainworld/checks/held-saves.mjs) since this adds a save level, and the game run on her Warsaw save; then report. A failing test: fix your code; ask before changing an expected result, loosening a check or changing a rule.
+
 Written 12-19 against master bd4d8edfe. Paths are under `trainworld/sim/src/track/` unless they start otherwise. Nothing
 was built; the cause was read from the code and confirmed on her save by decoding it and loading it into master's WASM in
 Node (no Vite run was needed). Same approach as her ask, no visible extras, no refusal or rollback added.
