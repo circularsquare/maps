@@ -2,17 +2,19 @@
 
 Written 12-20 against master ef134b8e2 by p6565 (Opus, read-only). Design: notes/edit-independent-of-save-size-2026-12-14.md section 2 "Planned cuts"; landing 9 as built: notes/T-6564-plan.md, notes/T-6703.md. Paths are under `trainworld/sim/src/track/`. No code changed or run.
 
+**Plan check** (Neon, notes/T-6565-check.md, PASS WITH FIXES): all four gaps were right and are folded into 10a below (capacity's scissors alignment, the four `chain` readers, the multi-hop walk, three text slips); none disputed.
+
 **Differs from the task as filed (her 12-19 rule).**
-- **Flyover: no code.** Since 9c the flyover's J is a blueprint node, and J3 is cut on the new route (`build_flyover` splits `e3` from `walk(.., route_edges)`). 10d proves it with one test.
+- **Flyover: no code.** Since 9c the flyover's J is a blueprint node, and J3 is cut on the new route (`build_flyover` splits `e3` from `walk(.., route_edges)`). 10d (T-7228) proves it with one test.
 - **Unjoin: not here.** `join_within` refuses a piece holding blueprint nodes. Its callers that join pieces under station edits (wasm/stations.rs:1533, :1740; wasm/links.rs:788 `station_joins`) are T-6566's.
-- **Too big for one run: five landings.** T-6565 is 10a; 10b to 10e are new tasks. Automatic turnback crossovers (`plan_crossover_ex`, `plan_crossover_across`) are 10e, last, because their Terminal scissors readers need a middle piece (`lay_turn`, `turn_room`) and `finalize_line_crossovers` builds them when the player leaves Edit stops.
+- **Too big for one run: five landings.** T-6565 is 10a; 10b to 10e are T-7226 to T-7229. Automatic turnback crossovers (`plan_crossover_ex`, `plan_crossover_across`) are 10e, last, because their Terminal scissors readers need a middle piece (`lay_turn`, `turn_room`) and `finalize_line_crossovers` builds them when the player leaves Edit stops.
 
 ## Split producers on master, and their fate
 | Producer | Splits | Fate |
 |---|---|---|
-| wasm/manual_crossover.rs `plan_manual_crossover` (:270-334) | the built host at each `XoEnd::Split` | 10b: blueprint nodes |
-| wasm/route.rs `drawn_tail_merge` (:888) | the built single tail at the merge | 10c: blueprint node |
-| wasm/crossovers.rs `plan_crossover_ex` (:436), `plan_crossover_across` (:507-508) | the host, for auto turnbacks | 10e |
+| wasm/manual_crossover.rs `plan_manual_crossover` (:270-334) | the built host at each `XoEnd::Split` | 10c (T-7227): blueprint nodes |
+| wasm/route.rs `drawn_tail_merge` (:888) | the built single tail at the merge | 10d (T-7228): blueprint node |
+| wasm/crossovers.rs `plan_crossover_ex` (:436), `plan_crossover_across` (:507-508) | the host, for auto turnbacks | 10e (T-7229) |
 | wasm/flyover.rs `build_flyover` (:259), wasm/draw.rs `part_route` (:605) | the new route's own piece | nothing |
 
 The rest keep their split: `resolve` (:130, a blueprint host or the 15-node cap; its rule moves into `cut_at`), Construct and host edits (links.rs:1210, ops.rs `planned_splits`), and player edits of that piece (edits.rs:461, rebuild.rs:1509/:1612, loops.rs:492; a planned part or loop on built track is the same fault, see "Not asked for").
@@ -33,32 +35,35 @@ The rest keep their split: `resolve` (:130, a blueprint host or the 15-node cap;
   - A second cut rule for the tools would drift from `resolve`'s (cap, room, reuse).
 - **Track rules: 0 rows added, 0 removed.** R13's code column gains `compile.rs` `host_run`, and its check column gains each landing's test (tests no row names get cut, T-6796).
 
-## 10a, T-6565: a crossover's host can be a stretch of an unsplit piece (about 85 min)
+## 10a, T-6565: a crossover's host can be a stretch of an unsplit piece (about 95 min)
 Recognition only. No producer makes such a crossover yet, so the game plays as today.
 - **compile.rs**
-  - `HostRun`: each chain entry carries its window on its piece: the whole piece at a real node, from `port_s` at a blueprint node.
+  - `HostRun`: each chain entry carries its window on its piece: the whole piece at a real node, from `port_s` at a blueprint node. Its direct readers take the new entry: drawn.rs `is_double_crossover`, net/cycle.rs `mirror_of`, net/derive.rs `crossover_pair_exempt`, wasm/turns_tests.rs:405.
   - `host_run` starts from `ports_at` at both ends. A port's far end is the next blueprint node of that piece in its direction, else its real end. `runs_beside` compares window lengths.
-  - `HostRun::spans` returns window lengths, and `HostSpan::to_host`/`to_single` add the window's start, so a whole-piece run maps as before.
+  - Its multi-hop walk reads each next node through `ports_at`, samples `starts_along` from the window's start (`port_s`), and may carry on along the same piece past another blueprint node (a branch or a scissors leg between `n_a` and `n_b`): its "not this piece, not already in the chain" filter compares windows, and windows that meet on one piece merge into one entry.
+  - `HostRun::spans` returns window lengths. `HostSpan::to_host` adds the window's start and `to_single` subtracts it, so a whole-piece run maps as before.
+- **capacity.rs** `crossover_diamonds`: two crossovers sharing a piece are lined up by each span's window start on that piece, and disjoint windows give no scissors crossing. Today's `c2_start` assumes both spans start at the piece's chainage 0, so two separate blueprint crossovers on one unsplit host would make a false scissors crossing.
   - `only_host` is Some only for a whole-piece window. So readers keyed to a middle piece see none on a blueprint crossover, and `drop_turnback_ops` doesn't rejoin the trunk. `crossovers_on` and `orphan_host` stay whole-piece.
   - `end_at` and `linked_target` call `end_id_at`.
 - **net/edit.rs** `end_id_at(n, e, key, w)`: the blueprint node's id where `host_at(n, e)`, else the record's. Also called from net/conns.rs `node_ends_with`, wasm/rebuild.rs `pick_pairs` and wasm/route.rs `bundle_ends` (three places).
 - **Test** `t6565_blueprint_crossover_reads_as_its_split_twin` (wasm/tests/answer_tests.rs, where `line_and_blueprint` and `split_twin` live):
   - Fixture: `line_and_blueprint()` (wasm/tests/answer_tests.rs:20), a built double under a running line. The twin is `plan_crossover(e, [lo, hi], slots, 3, false)`'s ops run as one edit.
-  - A test-only builder lays the same crossover as two blueprint nodes (`BlueprintNode::fresh_ends`), the twin's single, and conns pairing it with the host track across. 10b deletes the builder.
+  - A test-only builder lays the same crossover as two blueprint nodes (`BlueprintNode::fresh_ends`), the twin's single, and conns pairing it with the host track across. 10c (T-7227) deletes the builder.
   - It must show:
     - `host_run` maps each single chainage to the same world point on both;
     - the single's drawn rail points are equal within 1 mm;
     - `nodes_info_of`'s badge bits at both nodes are equal (R58, as `t6141_crossovers_show_no_unusable_badge`);
     - the blueprint copy leaves `owes_trains()` false;
-    - after `construct_all` and `settle_owed`, routes, runs and cash are equal (as `t6710_planned_branch_matches_split`).
+    - after `construct_all` and `settle_owed`, routes, runs and cash are equal (as `t6710_planned_branch_matches_split`);
+    - two separate blueprint crossovers on one host give the same `crossover_diamonds` as their split twins: no scissors crossing.
 
-## 10b, new task: room and planning read blueprint nodes (about 70 min, after 10a)
+## 10b, T-7226: room and planning read blueprint nodes (about 70 min, after 10a)
 - **wasm/crossovers.rs** `busy_spans` (and `busy_spans_aggressive`): each blueprint node clears `BRANCH_CLEAR` as a piece end does, and a blueprint crossover's stretch is busy, as its twin's middle piece is excluded by `is_crossover_host`. This also closes 9c's gap: today an automatic crossover may land on a blueprint branch's node.
 - **net/paths.rs** `stretch_plan`, with `split_plan_in` as its wrapper.
 - The host-side walks (`crossover_at_node_info`, `throat_walk_dfs`, `reached_crossovers`, `check_anchor`, shunt.rs) still find a crossover only at piece ends. A player meets that only with a blueprint crossover in a Terminal throat or a platform's reach on running track, before Construct; 10e takes them.
 - Test (answer_tests.rs): on `line_and_blueprint` with 10a's builder, an automatic crossover placed beside the blueprint crossover lands where it lands beside the split twin.
 
-## 10c, new task: the crossover tool makes blueprint nodes on built track (about 70 min, after 10b)
+## 10c, T-7227: the crossover tool makes blueprint nodes on built track (about 70 min, after 10b)
 - **wasm/draw.rs**: `cut_at` holds `resolve`'s rule (:97-130), and `resolve` calls it. A second cut on one host extends the record the first wrote (as `resolve`'s `prior` does), and each insertion returns its `TrackRemap::Plan` for one `carry_lines` (as `Resolved::route_ops` does).
 - **wasm/manual_crossover.rs** `plan_manual_crossover`:
   - `XoEnd::Split` on a built host goes through `cut_at`, and reads its geometry from `split_plan_at` and `stretch_plan`, never a sketch;
@@ -72,11 +77,11 @@ Recognition only. No producer makes such a crossover yet, so the game plays as t
   - Construct equals the twin, and deleting it gives back the host record.
 - No test can see an undone sketch. The reviewer checks that the blueprint path calls no `sketch` or `sketch_partial`.
 
-## 10d, new task: a tail merge makes a blueprint node, and the flyover is shown (about 50 min, after 10c)
+## 10d, T-7228: a tail merge makes a blueprint node, and the flyover is shown (about 50 min, after 10c)
 - **wasm/route.rs** `drawn_tail_merge`: `TailTarget::Split` on a built tail goes through `cut_at` and reads `split_plan_at` (no sketch); `ensure_id` at the merge node reads `end_id_at`. A `Join::Loose` end at the bundle node still flips to Auto: a built change, as today.
 - Tests (answer_tests.rs): a merge onto a running line's built tail owes nothing and Construct equals the twin; a flyover drawn off `line_and_blueprint`'s running double with the ramp switch on owes nothing.
 
-## 10e, new task: automatic turnback crossovers wait as blueprint nodes (about 90 min, after 10d)
+## 10e, T-7229: automatic turnback crossovers wait as blueprint nodes (about 90 min, after 10d)
 - `plan_crossover_ex` and `plan_crossover_across` go through `cut_at` when the crossover is unbuilt. The host-side walks above and the middle-piece readers (`lay_turn`, `turn_room`, `reconstruct_turnback_record`) read the stretch.
 - `finalize_line_crossovers` makes their nodes real. That rule ("a piece made built makes the blueprint nodes at its ends real") moves from wasm/links.rs (:399-404) into world/ops.rs `apply_host_edit`, so Construct and finalize share it. T-6566 edits the same file (`apply_spread_updates`); whichever lands second rebases.
 - What a player gets: a stop click on a busy trunk that lays a turnback no longer reworks the trains there until they leave Edit stops.
@@ -124,19 +129,24 @@ Nothing in the build needs her answer. Ideas:
 
 ## Production files
 - **10a (T-6565):**
-  - trainworld/sim/src/track/compile.rs#HostRun#HostSpan#host_run#runs_beside#only_host#end_at#linked_target
+  - trainworld/sim/src/track/compile.rs#HostRun#HostSpan#to_host#to_single#spans#host_run#runs_beside#only_host#end_at#linked_target
+  - trainworld/sim/src/track/capacity.rs#crossover_diamonds
+  - trainworld/sim/src/track/drawn.rs#is_double_crossover
+  - trainworld/sim/src/track/net/cycle.rs#mirror_of
+  - trainworld/sim/src/track/net/derive.rs#crossover_pair_exempt
+  - trainworld/sim/src/track/wasm/turns_tests.rs (the `chain` read at :405)
   - trainworld/sim/src/track/net/edit.rs#end_id_at
   - trainworld/sim/src/track/net/conns.rs#node_ends_with
   - trainworld/sim/src/track/wasm/rebuild.rs#pick_pairs
   - trainworld/sim/src/track/wasm/route.rs#bundle_ends
   - trainworld/sim/src/track/wasm/tests/answer_tests.rs (new test and builder)
   - trainworld/docs/track-rules.md (R13 code and check columns)
-- **10b:** wasm/crossovers.rs#busy_spans, net/xo_room.rs#busy_spans_aggressive, net/paths.rs#split_plan_in#stretch_plan, wasm/tests/answer_tests.rs.
-- **10c:** wasm/draw.rs#resolve#cut_at, wasm/manual_crossover.rs#plan_manual_crossover#wire_crossover_end, wasm/route.rs#drawn_crossover, wasm/tests/answer_tests.rs, docs/track-rules.md (R13 check column).
-- **10d:** wasm/route.rs#drawn_tail_merge, wasm/tests/answer_tests.rs, docs/track-rules.md (R13 check column).
+- **10b (T-7226):** wasm/crossovers.rs#busy_spans, net/xo_room.rs#busy_spans_aggressive, net/paths.rs#split_plan_in#stretch_plan, wasm/tests/answer_tests.rs.
+- **10c (T-7227):** wasm/draw.rs#resolve#cut_at, wasm/manual_crossover.rs#plan_manual_crossover#wire_crossover_end, wasm/route.rs#drawn_crossover, wasm/tests/answer_tests.rs, docs/track-rules.md (R13 check column).
+- **10d (T-7228):** wasm/route.rs#drawn_tail_merge, wasm/tests/answer_tests.rs, docs/track-rules.md (R13 check column).
 - **Overlap:**
-  - T-6566's design names derived.rs#recut, net/stations.rs#anchor_at, net/spread.rs, wasm/across.rs#spreads and links.rs Construct ops. None is here, so the two share no code. 10a to 10d go first (10 before 11; 11 waits for her answer). T-6566's plan (now written) edits wasm/move_plan.rs, wasm/stations.rs#attempt_with, world/ops.rs#apply_spread_updates, net/spread.rs, net/stations.rs and wasm/platpic.rs: no function here. 10e and T-6566 share only the file world/ops.rs.
-  - t6479 (Astra) edits wasm/draw.rs `start_rows`, and 10b edits `resolve` in the same file: rebase only.
+  - T-6566's design names derived.rs#recut, net/stations.rs#anchor_at, net/spread.rs, wasm/across.rs#spreads and links.rs Construct ops. None is here, so the two share no code. 10a and T-7226 to T-7228 go first (10 before 11; 11 waits for her answer). T-6566's plan (now written) edits wasm/move_plan.rs, wasm/stations.rs#attempt_with, world/ops.rs#apply_spread_updates, net/spread.rs, net/stations.rs and wasm/platpic.rs: no function here. 10e and T-6566 share only the file world/ops.rs.
+  - t6479 (Astra) edits wasm/draw.rs `start_rows`, and 10c (T-7227) edits `resolve` in the same file: rebase only.
   - t6560 is on world/history.rs, which this plan doesn't edit.
 
 ## Done, tests, budget
@@ -154,8 +164,8 @@ Nothing in the build needs her answer. Ideas:
 
 ## Estimate and builder
 Gemini Neon, as for landing 9.
-- **10a, about 85 min:** a reader refactor plus one twin test. T-6702 took 80 min for +557/-466 lines and T-6710 94 min for +412/-127 (launches.jsonl 12-16 against landings.jsonl).
-- **10b about 70, 10c about 70, 10d about 50, 10e about 90 min.** T-6703, the nearest kind to 10c, took 147 min with a design stop.
+- **10a, about 95 min:** a reader refactor plus one twin test. T-6702 took 80 min for +557/-466 lines and T-6710 94 min for +412/-127 (launches.jsonl 12-16 against landings.jsonl).
+- **T-7226 (10b) about 70, T-7227 (10c) about 70, T-7228 (10d) about 50, T-7229 (10e) about 90 min.** T-6703, the nearest kind to 10c, took 147 min with a design stop.
 
 VERDICT: simplest
 edit time ok: no new whole-save work; 10c and 10d take the split's line pass, the sketch's two and the owed train work out of each crossover or merge click and hover
