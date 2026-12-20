@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 09:50 (orchestrator, to t6567):** the Opus review's PLAN CHANGE is accepted: take_back_local returns None for a click whose inverse sets a line's service, so undoing such a click goes the whole way. Correct before fast; undo speed for these stays with T-6804. Fix the review's other finding as written.
 
+**Call made mid-build, 12-20 09:39 (orchestrator, to t6567):** Opus review: artifacts/trainworld/claude-reviews/t6567-review.md, FIX 2. Finding 1's PLAN CHANGE is accepted (see the call at the top of notes/T-6567-plan.md): take_back_local returns None when the click's inverse sets a line's service. Fix both findings, then run agent_cargo.py test --full and node trainworld/checks/held-saves.mjs (you changed save loading), gates --change feature, and report Fate: done. Ask before you change a test's expected result, loosen a check or change a rule.
+
 Written 12-20 against master 8d6678300 by p6567 (Opus, read-only). Paths are under `trainworld/sim/src/track/` unless they
 start with `app/` or `docs/`. Design: notes/edit-independent-of-save-size-2026-12-14.md sections 2, 4 and 5; guard:
 notes/edit-speed-guard-plan.md; landings 5 and 10-11 as planned: notes/T-6560-plan.md, T-6565-plan.md, T-6566-plan.md. Nothing run.
