@@ -1,5 +1,7 @@
 # T-7128 plan (design round): a branch laid on a single changes no track's way
 
+**Her answer, 12-19 ~22:30 (a-2026-12-19-48 b):** "7128: ok fine lets let it change. i just dont want people manually setting things and then having it auto change back." So on load, only a single that a branch turned two-way automatically goes back to one-way; a direction the player set manually is never changed. Before launch the plan must show how the code tells the two apart (a stored fact, not a guess), and say so in its own text.
+
 Planner p7117, 12-19, read-only, against master 75807370b (T-7112 landed). Paths are under `trainworld/sim/src/track/`
 unless they start otherwise. **Two landings, not one** (split below). Separate from T-7117 (its own plan, small, can
 land first).

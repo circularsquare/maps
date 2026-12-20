@@ -1,5 +1,7 @@
 # T-7168 plan: doubling a single main line that runs into a double joins both tracks through
 
+**Her answer, 12-19 ~22:30 (a-2026-12-19-56):** "A definitely." Version A: the new track also joins the fork leg on its side; nothing placed moves.
+
 Planner p7168, 12-19, against master 73ed445cc. Nothing here was run. Paths are under `trainworld/sim/src/track/` unless
 they start with `app/`, `docs/` or `checks/`.
 
