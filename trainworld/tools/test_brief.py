@@ -64,6 +64,29 @@ class FiledUnderTheId(unittest.TestCase):
             out = brief.build(a, str(self.root))
         return out, err.getvalue()
 
+    def test_server_work_requires_a_separate_task(self):
+        self.write("notes/T-100-plan.md", "## Production files\ntrainworld/board/board.js\n"
+                   r"- `C:\Users\anita\projects\shonei-server\trainworld_playtime.go#ptPlay`" "\n"
+                   "## Production files (docs)\n../shonei-server/docs/trainworld-api.md\n")
+        with self.assertRaises(SystemExit) as refusal:
+            self.brief()
+        why = str(refusal.exception)
+        self.assertIn("shonei-server/trainworld_playtime.go", why)
+        self.assertIn("shonei-server/docs/trainworld-api.md", why)
+        self.assertIn("own task", why)
+        self.assertNotIn("board.js", why)
+        root = tasks.Root(str(self.root))
+        with mock.patch.object(tasks, "overlap_refusal", return_value=""):
+            for trivial in (None, "small"):
+                self.assertEqual(tasks.launch_refusal(root, ["T-100"], "t100", [], trivial=trivial),
+                                 [("plan", f"Not launched: {why}")])
+            for mode in ("review", "bench"):
+                self.assertFalse(tasks.launch_refusal(root, ["T-100"], "t100", [], readonly=mode))
+
+    def test_server_reference_outside_production_files_is_allowed(self):
+        self.write("notes/T-100-plan.md", "## Production files\nboard/board.js\n## Context\nshonei-server/api.go\n")
+        self.assertIn("draft plan", self.brief()[0])
+
     def test_goal_sentence_in_brief(self):
         self.write("GOALS.md", "## Track\n5. Stay put.\n")
         self.write("TASKS.md", "- T-100 [P1] {L:checks} {goal:T5} The task\n  - Context: Her words.\n")

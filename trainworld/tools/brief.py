@@ -27,7 +27,7 @@ import twpaths  # noqa: E402
 import worker_models  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
 from tasks import (AFTER_TAG, HEAD, LTAG, PLAN_VERDICT, PlanError, Root, plan_check, plan_files, plan_path,  # noqa: E402
-                   task_block as read_task_block, uncommitted_plan_error)
+                   files_for_plan, production_blocks, task_block as read_task_block, uncommitted_plan_error)
 from worker_allowlist import L10N_BATCH, scratch_dir  # noqa: E402
 CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/gates.mjs's; test_brief.py holds them equal
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
@@ -39,8 +39,6 @@ EDIT_TIME_ROWS = (KINDS["sim"], KINDS["edit"], KINDS["logic"])
 PLAN_CHECK_DOC = "docs/orchestrator/agents.md"
 # the plan check's edit-time question in PLAN_CHECK_DOC, read so the wording has one copy
 EDIT_TIME_ASK = re.compile(r"no plan is approved that does\): (.*?)\? \"edit time ok\"")
-PLAN_BLOCK = re.compile(r"^#+ [^\n]*production files[^\n]*\n(.*?)(?=^#|\Z)", re.S | re.M | re.I)
-PLAN_PATH = re.compile(r"(?<![\w./#-])(?:[\w.-]+/)+[\w.-]+\.[A-Za-z]\w*(?:#[\w$*]+)*")
 FILED_CAP = 5   # entries per collected list, newest first: the brief stays about 15-25 lines
 FINDINGS = (("review", "*"), ("gemini", "*review*.md"), ("claude-reviews", "*"))   # under artifacts/trainworld/
 VERDICT = re.compile(r"^\W*VERDICT\b")
@@ -261,6 +259,7 @@ def plan_lines(live, tid, block):
     root = Root(live)
     try:
         path = plan_path(root, tid, block)
+        production_blocks(tid, files_for_plan(path))
     except PlanError as exc:
         sys.exit(str(exc))
 
@@ -454,13 +453,13 @@ def build(a, root):
 def production_files(live, tid, plans):
     """(--files entries from the plan's first "Production files" block, None when they can't be read; notes on what was left
     out or is missing)."""
-    plan, blocks = next(((p, b) for p in plans if (b := PLAN_BLOCK.findall(text(p)))), (None, []))
+    plan, blocks = next(iter(production_blocks(tid, plans).items()), (None, []))
     if not blocks:
         return None, [f'{tid} has no plan with a "Production files" heading: fill in --files yourself (path#fn1#fn2, or path#* for a whole file)']
-    said = [p.removeprefix("trainworld/") for p in PLAN_PATH.findall(blocks[0])]
+    said = [p.removeprefix("trainworld/") for p in blocks[0]]
     # a path repeated bare in the block's prose adds nothing to its entry
     said = [p for p in dict.fromkeys(said) if "#" in p or not any(o.startswith(p + "#") for o in said)]
-    entries = [p for p in said if os.path.isdir(os.path.join(live, p.split("/")[0]))]
+    entries = [p for p in said if not os.path.isabs(p) and os.path.isdir(os.path.join(live, p.split("/")[0]))]
     r = subprocess.run(["node", os.path.join(HERE, "..", "checks", "overlap.mjs"), "declare", "--files", ",".join(entries),
                         "--maps", os.path.dirname(os.path.abspath(live))], capture_output=True, text=True, encoding="utf-8",
                        errors="replace", timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -478,8 +477,11 @@ def launch_lines(live, a):
     """The orchestrator's two commands for this brief, the launch (with --trivial when the task has no plan file) and the
     worker's start, and the notes on its --files."""
     py = "venv\\Scripts\\python.exe trainworld/tools/"
-    plans = plan_files(Root(live), a.task, task_block(live, a.task))
-    files, notes = production_files(live, a.task, plans)
+    try:
+        plans = plan_files(Root(live), a.task, task_block(live, a.task))
+        files, notes = production_files(live, a.task, plans)
+    except PlanError as exc:
+        sys.exit(str(exc))
     listed = "<files>" if files is None else ",".join(files)
     model = worker_models.worker_model(a.model)
     launch = (f"{py}tasks.py launch {a.tree} --task {a.task} --tree {a.tree} --model {model}"

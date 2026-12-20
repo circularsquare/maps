@@ -119,9 +119,9 @@ def next_launch(r, upnext, planned=(), heads=None):
         tree = "t" + t.split("-")[1]
         try:
             plans = tasks.plan_files(r, t, brief.task_block(r.root, t))
+            files, _ = brief.production_files(r.root, t, plans)
         except tasks.PlanError:
             continue
-        files, _ = brief.production_files(r.root, t, plans)
         problems = tasks.launch_refusal(r, [t], tree, files or [])
         hint = ""
         if problems:

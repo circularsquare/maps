@@ -404,6 +404,8 @@ def start_candidates(r, ends=None):
 PLAN_CALL = "**Call made mid-build, "
 PLAN_VERDICT = re.compile(r"\A(?!.*simpler\s+exists).*VERDICT:\s*simplest", re.S | re.I)
 PLAN_FIELD = re.compile(r"\bPlan: *(\S+?)[.,;)]*(?=\s|$)")
+PLAN_BLOCK = re.compile(r"^#+ [^\n]*production files[^\n]*\n(.*?)(?=^#|\Z)", re.S | re.M | re.I)
+PLAN_PATH = re.compile(r"(?<![\w./#-])(?:(?:[A-Za-z]:)?/)?(?:[\w.-]+/)+[\w.-]+\.[A-Za-z]\w*(?:#[\w$*]+)*")
 
 
 class PlanError(ValueError):
@@ -494,10 +496,28 @@ def task_block(r, tid):
 
 
 def plan_files(r, tid, block):
-    plan = plan_path(r, tid, block)
+    return files_for_plan(plan_path(r, tid, block))
+
+
+def files_for_plan(plan):
     if os.path.isdir(plan):
         return [os.path.join(d, f) for d, _, fs in os.walk(plan) for f in fs]
     return [p for p in (plan, plan_check(plan)) if os.path.isfile(p)]
+
+
+def production_blocks(tid, plans):
+    """Only the first block supplies --files, but the worker needs access to every block."""
+    blocks = {}
+    for plan in plans:
+        body = next(plan_texts([plan]), "")
+        if sections := PLAN_BLOCK.findall(body):
+            blocks[plan] = [PLAN_PATH.findall(section.replace("\\", "/")) for section in sections]
+    outside = dict.fromkeys(path.partition("#")[0] for sections in blocks.values() for paths in sections
+                            for path in paths if "shonei-server" in path.lower().split("/")[:-1])
+    if outside:
+        raise PlanError(f"{tid}: trainworld workers cannot write {', '.join(outside)}. "
+                        "File the shonei-server part as its own task before launch.")
+    return blocks
 
 
 def plan_problem(r, tid):
@@ -506,6 +526,10 @@ def plan_problem(r, tid):
         files = plan_files(r, tid, task_block(r, tid))
     except PlanError as exc:
         return str(exc)
+    return plan_check_problem(tid, files)
+
+
+def plan_check_problem(tid, files):
     if not files:
         return f"no plan (notes/{tid}-plan.md or \"Plan: <path>\" in its block)"
     if not any(PLAN_VERDICT.search(text) for text in plan_texts(files)):
@@ -796,14 +820,20 @@ def launch_refusal(r, ids, tree, files, readonly=None, trivial=None):
         for tid in ids:
             if why := next(wait_problems(tid, ends["heads"].get(tid, ""), ends, single=False), None):
                 problems.append(("wait", f"Not launched: {tid}: {why}"))
-    if tree and not readonly:
-        if not trivial:
-            for t in ids:
-                if why := plan_problem(r, t):
+    if not readonly:
+        for t in ids:
+            try:
+                plans = plan_files(r, t, task_block(r, t))
+                production_blocks(t, plans)
+            except PlanError as exc:
+                problems.append(("plan", f"Not launched: {exc}"))
+                continue
+            if tree and not trivial:
+                if why := plan_check_problem(t, plans):
                     problems.append(("plan", f"Not launched: {t}: {why} (run the plan check first, or relaunch with --trivial \"<why>\" for a simple task)"))
-                elif why := uncommitted_plan_error(r.root, plan_files(r, t, task_block(r, t))):
+                elif why := uncommitted_plan_error(r.root, plans):
                     problems.append(("commit", f"Not launched: {t}: {why}"))
-        if why := overlap_refusal(r, tree, files):
+        if tree and (why := overlap_refusal(r, tree, files)):
             problems.append(("overlap", why))
     return problems
 
