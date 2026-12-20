@@ -1,5 +1,7 @@
 # T-7222 plan: draw refusals goal Track 4 doesn't list
 
+**Call made mid-build, 12-20 08:48 (orchestrator, to t7232):** Heads-up: tree t6565 (T-6565) also changes sim/src/track/wasm/route.rs bundle_ends and declared it at launch. Only touch bundle_ends if deleting the dead outer-parting code really needs it, and then keep that change as small as you can. You are the shorter task, so you will likely land first and t6565 rebases on you; name the bundle_ends change in your report.
+
 Read only, against master 78925cad2. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing was built or run. Advisor not called.
 
 ## Plan check (Neon, notes/T-7222-check.md)
