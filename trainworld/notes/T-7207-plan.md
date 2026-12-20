@@ -40,7 +40,7 @@ track has to move apart.
   and side to island on the same tracks keep the same middle, so their results are unchanged.
 - **Why nothing simpler works.** Going back to laying the room into the track's offset is the two owners T-6769
   removed (the bend outlives a deleted station). Counting stored pushes as room in `narrowest_gaps` loses the room
-  that removing a platform gives back (`spread_delta`'s release, `t6578_side_by_side_delete_takes_off_only_its_push`).
+  that removing a platform gives back (`spread_delta`'s release: room no platform faces any more still comes back).
   Refusing less would leave the line track moving.
 - **Track rules:** this enforces R16 ("Platforms can move out tracks beside them so they don't overlap": nothing to
   move here), R8 and R36, under precedence 2 over 4 (placed rails staying put beats centred looks). It is the only
@@ -136,9 +136,22 @@ station's side, so it joins the station. Each block must show:
 - **Before the fix:** run the new test once on master's code and quote the result. Expected: block 1 fails on the
   kept-rails check (station track moved 3 m) and block 2 fails with `NoRoomToSpread`. If block 1 passes on master,
   the cause above is wrong: stop and report the spread you see.
+- **Expected to change on purpose (this plan's; found by the plan check, notes/T-7207-check.md):**
+  `t6578_side_by_side_delete_takes_off_only_its_push`. Two side stations on the two doubles of a quad share the middle
+  gap (both platforms face it), so the stored cluster spread is +3, +3, -3, -3 (+1, +1, -1, -1 in the `wide` case).
+  Deleting one station leaves the other's platform still facing that gap, which still needs 10 m. On master the
+  remaining station re-centres on itself: the remaining station's own tracks go back 3 m and the deleted station's
+  bare tracks go out another 3 m (the test's +6 on top, or -6 on bottom). That moves the remaining station's tracks
+  although that station was not edited, against Track goal 1 and precedence 2 over 4. The old expectation is wrong under
+  the invariant. **New expected result:** the remaining station's stored spread keeps all four pushes as they were
+  (+3, +3, -3, -3; `wide`: +1, +1, -1, -1), so `pushes.len()` is 4 (5 with `offset`), and in the `offset` case the
+  bottom key keeps its -4 (the stored -3 with the 1 m taken off), not -1. Add `assert_rails_kept` on every rail of both
+  pieces across the delete. Keep the test's name, because R8's Check names it. Its doc line says that the room a
+  remaining platform still faces stays.
 - **Stop rule:** all of `wasm/spread_tests.rs`, `wasm/template_tests.rs`, `wasm/station_join_tests.rs` and
-  `wasm/platpic_tests.rs` pass as on master. Any test whose expected result would change is reported (test, expected,
-  got), not edited (CLAUDE.md "A failing test").
+  `wasm/platpic_tests.rs` pass as on master, except the t6578 test above, which must show its new expected result.
+  Any other test whose expected result would change is reported (test, expected, got), not edited (CLAUDE.md "A failing
+  test").
 
 ## Done command and budget
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`
@@ -149,7 +162,7 @@ station's side, so it joins the station. Each block must show:
 - trainworld/sim/src/track/net/spread/lanes.rs#solve_shifts#lane_shifts#spread_delta
 - trainworld/sim/src/track/net/spread.rs#spread_of_with_nodes#spread_shifts_with_nodes
 - trainworld/sim/src/track/wasm/across.rs#pick_pushes#pick_shifts
-- trainworld/sim/src/track/wasm/spread_tests.rs#t7207_a_platform_facing_a_beside_track_moves_nothing
+- trainworld/sim/src/track/wasm/spread_tests.rs#t7207_a_platform_facing_a_beside_track_moves_nothing#t6578_side_by_side_delete_takes_off_only_its_push
 - trainworld/docs/track-rules.md
 - trainworld/docs/track-and-service.md
 - **Overlap:** check t7209's and t7192's file lists at launch. Neither is expected to touch these files.
