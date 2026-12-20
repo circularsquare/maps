@@ -38,6 +38,8 @@
 
 **Call made mid-build, 12-20 17:27 (orchestrator, to t6558):** Both reruns passed (exit 0): artifacts/trainworld/scratch/t6558/fetched/edit-size-3.log (--write) and edit-size-4.log (plain: 26172 growing pairs, 42 allocation increases report only, 25 windows with unstable counters). Verify the list matches across the two, say in your report how many minutes the landing step adds to a landing that touches sim/ and to one that doesn't, then finish with Fate: done or left.
 
+**Call made mid-build, 12-20 18:51 (orchestrator, to t6558):** Her answer to a-2026-12-20-45 (12-20 ~18:45): 'edit speed: by hand before release. or like once we start thinking about next release. i will let you know explicitly when that is.' So T-6558's guard is a command run by hand, never a landing gate: take its landing integration out of checks/agent-tree.mjs (and any gates.mjs or finish wiring), keep the guard itself as a standalone command, and say in the task's docs line when it runs (by hand, when she says the next release is being planned). Then rerun npm run check if app/ changed, the guard's own tests, gates.mjs --change tooling, and report. Ask before changing any test's expected result or loosening a check.
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
