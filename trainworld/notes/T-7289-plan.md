@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-20 17:12 (orchestrator, to t7289):** Neon review: FAIL, artifacts/trainworld/review/t7289-review.md (read it whole): the app diff is clean, but 5 check helpers/scripts still send Equirect stXY to the now Mercator-only demand worker, which breaks 9 demand-worker checks. Move those helpers to Mercator coordinates (one shared helper if they repeat the same conversion), run each of the 9 checks the review names, plus typecheck and gates, and report. Change no check's expected result; if one would have to change, stop and ask.
 
+**Call made mid-build, 12-20 17:30 (orchestrator, answering t7289's question 1):** Yes: update the obsolete message parsing and input setup in those nine checks to the current protocol, keeping every result comparison, tolerance and coverage unchanged. List each check and what you changed in your report. Question: "T-066 now gets all seven expected purposes after sending view and serving attractions.json. Its packed layout assertion computes 217 vs actual 245 in NYC because it parses 31+4m floats while selectionMerge.ts reads 35+5m with no-route and inside legs. May I update obsolete message parsing and input setup in these nine checks to the current protocol, keeping every result comparison, tolerance and coverage unchanged? I recommend yes, otherwise leave this failing check."
+
 Neon check gaps folded in (orch 14 helper, 12-20).
 
 Planner, 12-20, against master ece113e5c. Nothing here was run. Paths are under `trainworld/`.
