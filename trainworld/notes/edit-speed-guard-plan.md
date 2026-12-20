@@ -36,6 +36,8 @@
 
 **Call made mid-build, 12-20 17:11 (orchestrator, to t6558):** I ran both from your tree. Logs: artifacts/trainworld/scratch/t6558/fetched/edit-size-1.log (--write: exit 0, 26209 growing pairs, 31 unstable windows, 3083 groups written) and edit-size-2.log (plain: exit 1, 26214 pairs, 25 unstable windows; 'New growth' lines are all 'sim allocator bytes' on hover, merge and crossover windows). So allocator bytes drift between runs and make the list flaky. Orchestrator's call: the known list and the pass/fail gate use block counters only; allocator bytes are still measured and printed ranked, but never gate (say why in the plan's Notes: HashMap seeds vary per run). Change that, then tell me the two commands again and I'll rerun them; report what the counter-only list holds.
 
+**Call made mid-build, 12-20 17:27 (orchestrator, to t6558):** Both reruns passed (exit 0): artifacts/trainworld/scratch/t6558/fetched/edit-size-3.log (--write) and edit-size-4.log (plain: 26172 growing pairs, 42 allocation increases report only, 25 windows with unstable counters). Verify the list matches across the two, say in your report how many minutes the landing step adds to a landing that touches sim/ and to one that doesn't, then finish with Fate: done or left.
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
