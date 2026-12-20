@@ -1,9 +1,19 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session c49c722f-6e41-4934-88c1-fc9d0ef8eba6, name world data orch 0, account 1, since 2026-12-18 00:42
-Updated: 2026-12-19 08:45
+Updated: 2026-12-20 01:45 (handing over at 500k to standby: world data A, local_271292cf)
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
+
+**Now (12-20 01:45):** Brazil (t6996-br, T-6996 and T-3747) running wave 2 of 5, then one solve and a freeze; about 9 h
+left. At its end: fit (expect held, between -46%; approve if near scratch 1.25/0.166/1.38, though trips should land
+higher since everyday outings now take the 0.4 floor mid-run), close T-6996 and T-3747, delete pre-T6996, run
+`everyday_rates.py` over every BR row and Korea's 24 packs (T-7217), `start_difficulty.py --fresh`, c853 add Brazil.
+Then Canada (T-6995: t1375-ca-replan first, then its rebuild with t5059-ca-* and t4876-tor-ca folded in), and set up
+Indonesia (207 zones still with the cut, reach 5; no task yet). Done 12-19: India, US, Pakistan, Saudi Arabia, Haiti.
+Open tasks of mine from 12-19: T-6814 (US code clean-up), T-7111 and T-7178 (no-cut docs), T-7158 (closed or private
+attractions drop), T-7201 (natural landmarks), T-7217 (rest: patch packs, outlier check). The t4722-spikes and
+t4722-outlines jobs name closed T-4722: decide whether the 115 spiky outlines still need recutting.
 
 ## Next (12-18 00:45, times local)
 
