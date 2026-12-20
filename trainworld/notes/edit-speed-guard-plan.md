@@ -24,6 +24,8 @@
 
 **Call made mid-build, 12-20 11:17 (orchestrator, to t7239):** Orchestrator 10: the watch says you and t6566 both change sim/src/track/net.rs. Your net.rs diff should be only the one '#[cfg(test)] mod copy;' line now that the field changes are reverted: check that with git diff, and revert anything else there. If t6566 lands first, rebase (agent-tree.mjs rebase t7239) before you report.
 
+**Call made mid-build, 12-20 11:41 (orchestrator, to t7239):** Orchestrator 10: landing refused after rebase: 'New track tests no rule row names: wasm/tests/save_size_tests.rs copied_nyc_loads_at_x1_x2_x4'. It's a fixture test, not a rule's proof: after node trainworld/checks/agent-tree.mjs rebase t7239, check your UNKEYED entry in checks/track-rules.mjs still matches the path the gate prints (tests/save_size_tests) and fix it if master's change moved it. Run gates.mjs --change tooling and node trainworld/checks/track-rules.mjs, then report Fate: done. No other changes.
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
