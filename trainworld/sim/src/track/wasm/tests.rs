@@ -48,6 +48,7 @@ mod platform_tests;
 mod answer_tests;
 mod quad_tests;
 mod reach_tests;
+mod save_size_tests;
 
 #[path = "flip_tests.rs"]
 mod flip_tests;

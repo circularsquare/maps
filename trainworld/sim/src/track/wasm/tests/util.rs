@@ -222,3 +222,278 @@ pub(crate) fn dist_to(p: [f64; 2], poly: &[[f64; 2]]) -> f64 {
     }
     poly.windows(2).map(|w| seg_dist(p, w[0], w[1])).fold(f64::INFINITY, f64::min)
 }
+
+fn fnv1a_update(mut h: u64, bytes: &[u8]) -> u64 {
+    for &b in bytes {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+fn save_size_dir() -> std::path::PathBuf {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for anc in manifest.ancestors() {
+        let dir = anc.join("artifacts").join("trainworld");
+        if dir.is_dir() {
+            return dir.join("save-size");
+        }
+    }
+    manifest.join("..").join("..").join("artifacts").join("trainworld").join("save-size")
+}
+
+fn nyc_save_path() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("T-007-real-nyc.save")
+}
+
+fn util_rs_path() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("track").join("wasm").join("tests").join("util.rs")
+}
+
+fn copy_rs_path() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("track").join("net").join("copy.rs")
+}
+
+fn copied_city_hash() -> String {
+    let nyc = std::fs::read(nyc_save_path()).expect("read T-007-real-nyc.save");
+    let util = std::fs::read(util_rs_path()).expect("read util.rs");
+    let copy = std::fs::read(copy_rs_path()).expect("read copy.rs");
+    let mut h = 0xcbf29ce484222325u64;
+    h = fnv1a_update(h, &nyc);
+    h = fnv1a_update(h, &[0xff]);
+    h = fnv1a_update(h, &util);
+    h = fnv1a_update(h, &[0xff]);
+    h = fnv1a_update(h, &copy);
+    format!("{h:016x}")
+}
+
+/// Cache path for the `copies`-sized NYC fixture under `artifacts/trainworld/save-size/`.
+pub(crate) fn copied_city_path(copies: usize) -> std::path::PathBuf {
+    save_size_dir().join(format!("nyc-x{copies}-{}.save", copied_city_hash()))
+}
+
+fn enrich_nyc(a: &mut TrackApi) {
+    use super::stations::TEMPLATE_ISLAND;
+    use crate::track::bus::{K_BUSWAY, K_CORNER, K_ROAD};
+    use crate::track::ferry::K_PORT;
+    use crate::track::params::TrackKind;
+    const N: usize = 20;
+    let road_pt = (K_CORNER | K_ROAD) as f64;
+    let busway_pt = (K_CORNER | K_ROAD | K_BUSWAY) as f64;
+
+    let added_edges = |before: &[u32], api: &TrackApi| -> Vec<u32> {
+        live(api).into_iter().filter(|e| before.binary_search(e).is_err()).collect()
+    };
+
+    a.set_cash(1e12);
+    let net = &a.w.net;
+    let (mut max_x, mut min_y, mut max_y) = (f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+    for n in 0..net.node_count() {
+        if net.node_alive[n] {
+            max_x = max_x.max(net.node_x[n]);
+            min_y = min_y.min(net.node_y[n]);
+            max_y = max_y.max(net.node_y[n]);
+        }
+    }
+    let bx = (max_x / 1000.0).ceil() * 1000.0 + 3000.0;
+    let by = ((min_y + max_y) * 0.5 / 1000.0).round() * 1000.0 - (N as f64) * 100.0;
+
+    // 1. 20 built 2-track corridors with island stations (spread tracks), buildings, planned moves,
+    //    and blueprint branches (BlueprintNode on built track + blueprint pieces).
+    let mut spread_edges = Vec::with_capacity(N);
+    let mut all_spread_edges = Vec::with_capacity(N * 2);
+    let mut spread_stations = Vec::with_capacity(N);
+    let mut left_nodes = Vec::with_capacity(N);
+    for i in 0..N {
+        let y = by + i as f64 * 250.0;
+        let before = live(a);
+        assert_eq!(a.add_route(&ends(free(bx, y), free(bx + 1000.0, y)), &[], 2, false), 0, "spread corridor {i}: {}", a.issues());
+        let e = added_edges(&before, a)[0];
+        let ln = a.w.net.edge_a[e as usize];
+        let mx = bx + 500.0;
+        assert_eq!(a.add_station_as(2, e, mx, y, 200, format!("Spread {i}"), TEMPLATE_ISLAND, 2, mx, y), 0, "spread st {i}: {}", a.issues());
+        let st = a.last_stations()[0];
+        let built_edges = added_edges(&before, a);
+        all_spread_edges.extend_from_slice(&built_edges);
+        spread_edges.push(built_edges);
+        spread_stations.push(st);
+        left_nodes.push(ln);
+    }
+    assert_eq!(a.construct(&all_spread_edges, &spread_stations), 0, "construct spread: {}", a.issues());
+    for (i, &st) in spread_stations.iter().enumerate() {
+        let (sx, sy) = (a.w.net.node_x[st as usize], a.w.net.node_y[st as usize]);
+        let corners = [sx - 25.0, sy - 25.0, sx + 25.0, sy - 25.0, sx + 25.0, sy + 25.0, sx - 25.0, sy + 25.0];
+        assert_eq!(a.add_building(&corners, format!("Bldg {i}")), 0, "building {i}: {}", a.issues());
+    }
+    for (i, edges) in spread_edges.iter().enumerate() {
+        let host = edges.iter().copied().find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_len[e as usize] >= 300.0)
+            .expect("spread half piece");
+        let y = by + i as f64 * 250.0;
+        let branch = ends([2.0, host as f64, bx + 800.0, y, 0.0], free(bx + 1050.0, y + 120.0));
+        assert_eq!(a.add_route(&branch, &[], 2, false), 0, "bp branch {i}: {}", a.issues());
+    }
+    for (i, &ln) in left_nodes.iter().enumerate() {
+        let (nx, ny) = (a.w.net.node_x[ln as usize], a.w.net.node_y[ln as usize]);
+        assert_eq!(a.move_node(ln, nx - 15.0, ny), 0, "move_plan {i}: {}", a.issues());
+    }
+
+    // 2. 20 broken rail lines: 3 pieces, 2 stations on the outer pieces, line created, middle piece deleted.
+    for i in 0..N {
+        let x0 = bx + 2000.0;
+        let y = by + i as f64 * 250.0;
+        let b1 = live(a);
+        assert_eq!(a.add_route(&ends(free(x0, y), free(x0 + 400.0, y)), &[], 2, false), 0, "brk e1 {i}: {}", a.issues());
+        let e1 = added_edges(&b1, a)[0];
+        let n1 = a.w.net.edge_b[e1 as usize];
+        let b2 = live(a);
+        assert_eq!(a.add_route(&ends(at_node(a, n1), free(x0 + 800.0, y)), &[], 2, false), 0, "brk mid {i}: {}", a.issues());
+        let mid = added_edges(&b2, a)[0];
+        let n2 = a.w.net.edge_b[mid as usize];
+        let b3 = live(a);
+        assert_eq!(a.add_route(&ends(at_node(a, n2), free(x0 + 1200.0, y)), &[], 2, false), 0, "brk e3 {i}: {}", a.issues());
+        let e3 = added_edges(&b3, a)[0];
+        assert_eq!(a.add_station_as(2, e1, x0 + 200.0, y, 200, format!("BrkA {i}"), TEMPLATE_SIDE, 2, x0 + 200.0, y), 0, "brk stA {i}: {}", a.issues());
+        let sa = a.last_stations()[0];
+        assert_eq!(a.add_station_as(2, e3, x0 + 1000.0, y, 200, format!("BrkB {i}"), TEMPLATE_SIDE, 2, x0 + 1000.0, y), 0, "brk stB {i}: {}", a.issues());
+        let sb = a.last_stations()[0];
+        let lid = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(lid, &[sa, sb], 2, 2, 1, 20.0, 120.0, 4, 0xcc3333, format!("Broken {i}")), 0, "brk line {i}: {}", a.issues());
+        assert_eq!(a.delete_edge(mid), 0, "delete mid {i}: {}", a.issues());
+        assert!(a.w.net.line_broken[lid as usize], "line {lid} should be broken");
+    }
+
+    // 3. 20 passages (links) and 20 separated pairs (apart).
+    let mut link_pairs = Vec::with_capacity(N);
+    let mut sep_pairs = Vec::with_capacity(N);
+    let mut pair_edges = Vec::with_capacity(N * 4);
+    let mut pair_stations = Vec::with_capacity(N * 4);
+    for i in 0..N {
+        let x0 = bx + 4000.0;
+        let y = by + i as f64 * 250.0;
+        let before = live(a);
+        assert_eq!(a.add_route(&ends(free(x0, y), free(x0 + 400.0, y)), &[], 2, false), 0, "linkA {i}: {}", a.issues());
+        let ea = added_edges(&before, a)[0];
+        assert_eq!(a.add_station_as(2, ea, x0 + 200.0, y, 200, format!("LinkA {i}"), TEMPLATE_SIDE, 2, x0 + 200.0, y), 0, "linkStA {i}: {}", a.issues());
+        let sa = a.last_stations()[0];
+        let before_b = live(a);
+        assert_eq!(a.add_route(&ends(free(x0, y + 110.0), free(x0 + 400.0, y + 110.0)), &[], 2, false), 0, "linkB {i}: {}", a.issues());
+        let eb = added_edges(&before_b, a)[0];
+        assert_eq!(a.add_station_as(2, eb, x0 + 200.0, y + 110.0, 200, format!("LinkB {i}"), TEMPLATE_SIDE, 2, x0 + 200.0, y + 110.0), 0, "linkStB {i}: {}", a.issues());
+        let sb = a.last_stations()[0];
+        pair_edges.extend(added_edges(&before, a));
+        pair_stations.extend([sa, sb]);
+        link_pairs.push((sa, sb));
+
+        let x1 = bx + 5000.0;
+        let before_s = live(a);
+        assert_eq!(a.add_route(&ends(free(x1, y), free(x1 + 400.0, y)), &[], 2, false), 0, "sepA {i}: {}", a.issues());
+        let sea = added_edges(&before_s, a)[0];
+        assert_eq!(a.add_station_as(2, sea, x1 + 200.0, y, 200, format!("SepA {i}"), TEMPLATE_SIDE, 2, x1 + 200.0, y), 0, "sepStA {i}: {}", a.issues());
+        let ssa = a.last_stations()[0];
+        let before_sb = live(a);
+        assert_eq!(a.add_route(&ends(free(x1, y + 60.0), free(x1 + 400.0, y + 60.0)), &[], 2, false), 0, "sepB {i}: {}", a.issues());
+        let seb = added_edges(&before_sb, a)[0];
+        assert_eq!(a.add_station_as(2, seb, x1 + 200.0, y + 60.0, 200, format!("SepB {i}"), TEMPLATE_SIDE, 2, x1 + 200.0, y + 60.0), 0, "sepStB {i}: {}", a.issues());
+        let ssb = a.last_stations()[0];
+        pair_edges.extend(added_edges(&before_s, a));
+        pair_stations.extend([ssa, ssb]);
+        sep_pairs.push((ssa, ssb));
+    }
+    assert_eq!(a.construct(&pair_edges, &pair_stations), 0, "construct pairs: {}", a.issues());
+    for (i, (sa, sb)) in link_pairs.into_iter().enumerate() {
+        assert_eq!(a.link_stations(sa, sb), 0, "link_stations {i}: {}", a.issues());
+    }
+    for (i, (ssa, ssb)) in sep_pairs.into_iter().enumerate() {
+        assert_eq!(a.separate(ssa, ssb, &[ssa, ssb]), 0, "separate {i}: {}", a.issues());
+    }
+
+    // 4. 20 bus lines + 20 kept stops.
+    let mut bus_ids = Vec::with_capacity(N);
+    for i in 0..N {
+        let x0 = bx + 6000.0;
+        let y = by + i as f64 * 250.0;
+        let lid = a.new_line_id();
+        let pts = [x0, y, K_CORNER as f64, x0 + 1000.0, y, road_pt];
+        assert_eq!(a.set_bus_line(lid, &pts, 600, 900, 1200, 20.0, 120.0, 0x2288cc, format!("Bus {i}")), 0, "bus {i}: {}", a.issues());
+        bus_ids.push(lid);
+        assert_eq!(a.name_keep(u32::MAX, x0 + 500.0, y, format!("Keep {i}")), 0, "keep {i}: {}", a.issues());
+    }
+    assert_eq!(a.construct_with_buses(&[], &[], &bus_ids), 0, "construct buses: {}", a.issues());
+
+    // 5. 20 busways + 20 busway lines (same setup as t6427_a_bus_line_needs_the_busway_it_was_drawn_along).
+    let mut busway_edges = Vec::with_capacity(N);
+    let mut busway_lines = Vec::with_capacity(N);
+    for i in 0..N {
+        let x0 = bx + 8000.0;
+        let y = by + i as f64 * 250.0;
+        let before = live(a);
+        a.set_route_kind(TrackKind::Busway as u8);
+        assert_eq!(a.add_route(&ends(free(x0, y), free(x0 + 1000.0, y)), &[], 2, false), 0, "busway {i}: {}", a.issues());
+        busway_edges.extend(added_edges(&before, a));
+        a.set_route_kind(TrackKind::Regular as u8);
+        let lid = a.new_line_id();
+        let pts = [x0, y, K_CORNER as f64, x0 + 1000.0, y, busway_pt];
+        assert_eq!(a.set_bus_line(lid, &pts, 480, 720, 960, 20.0, 120.0, 0x22aa66, format!("Busway {i}")), 0, "busway line {i}: {}", a.issues());
+        busway_lines.push(lid);
+    }
+    assert_eq!(a.construct_with_buses(&busway_edges, &[], &busway_lines), 0, "construct busways: {}", a.issues());
+
+    // 6. 20 ferry lines (40 ports).
+    let mut ferry_ports = Vec::with_capacity(N * 2);
+    let mut ferry_lines = Vec::with_capacity(N);
+    for i in 0..N {
+        let x0 = bx + 10000.0;
+        let y = by + i as f64 * 250.0;
+        assert_eq!(a.add_port(x0, y, x0, y + 20.0, format!("PortA {i}")), 0, "portA {i}: {}", a.issues());
+        let pa = a.last_port();
+        assert_eq!(a.add_port(x0 + 1000.0, y, x0 + 1000.0, y + 20.0, format!("PortB {i}")), 0, "portB {i}: {}", a.issues());
+        let pb = a.last_port();
+        let lid = a.new_line_id();
+        let pts = [x0, y + 20.0, K_PORT as f64, 15.0, x0 + 1000.0, y + 20.0, K_PORT as f64, 15.0];
+        assert_eq!(a.set_ferry_line(lid, &[pa, pb], &pts, 900, 1200, 1800, 45.0, 180.0, 0x3366dd, format!("Ferry {i}")), 0, "ferry {i}: {}", a.issues());
+        ferry_ports.extend([pa, pb]);
+        ferry_lines.push(lid);
+    }
+    assert_eq!(a.construct_with_buses(&[], &ferry_ports, &ferry_lines), 0, "construct ferries: {}", a.issues());
+
+    // 7. 20 blueprint pieces and 20 blueprint stations.
+    for i in 0..N {
+        let x0 = bx + 12000.0;
+        let y = by + i as f64 * 250.0;
+        let before = live(a);
+        assert_eq!(a.add_route(&ends(free(x0, y), free(x0 + 800.0, y)), &[], 2, false), 0, "bp track {i}: {}", a.issues());
+        let e = added_edges(&before, a)[0];
+        assert_eq!(a.add_station_as(2, e, x0 + 400.0, y, 200, format!("BPSt {i}"), TEMPLATE_SIDE, 2, x0 + 400.0, y), 0, "bp st {i}: {}", a.issues());
+    }
+}
+
+/// Loaded NYC enriched with the player tools before copying (water and terrain off).
+pub(crate) fn enriched_nyc() -> TrackApi {
+    let nyc_path = nyc_save_path();
+    let mut seed = super::mend::mend_tests::load_real(nyc_path.to_str().unwrap()).expect("T-007-real-nyc.save");
+    enrich_nyc(&mut seed);
+    seed
+}
+
+/// Enriched NYC copied `copies` times side by side (water and terrain off), cached under
+/// `artifacts/trainworld/save-size/nyc-x{copies}-{hash}.save`.
+pub(crate) fn copied_city(copies: usize) -> TrackApi {
+    assert!(copies >= 1);
+    let path = copied_city_path(copies);
+    if let Ok(bytes) = std::fs::read(&path) {
+        let mut api = TrackApi::new(-73.985, 40.758, true);
+        assert!(api.load(&bytes), "cached fixture {} loads", path.display());
+        return api;
+    }
+    let seed = enriched_nyc();
+    let (copied, auto_xos) = crate::track::net::copy_network(&seed.w.net, &seed.auto_xos(), copies);
+    let raw = crate::track::save::encode_with_auto(&copied, &auto_xos);
+    let mut api = TrackApi::new(copied.origin_lon, copied.origin_lat, copied.right_hand);
+    assert!(api.load(&raw), "copied NYC x{copies} loads");
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let saved = api.save();
+    let _ = std::fs::write(&path, &saved);
+    api
+}
