@@ -1,7 +1,7 @@
 // The network renderer's shaders (map/renderer.ts): the strokes, stations and bridges, the selection's
 // outline, trains and the position probe, with the constants they and the renderer share.
 
-import { CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
+import { CAR_M, CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
 import { BOATS } from "../game/boats";
 import { BUSES } from "../game/buses";
 import { LANE_ONE, BUS_CAR, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL } from "./networkTypes";
@@ -1581,11 +1581,11 @@ void main() {
   float cars = boat ? 1.0 : max(1.0, rawCars);
   // T-2957: a bus is one straight body; its minimum on-screen size is 0.65 as long (Anita undid the extra 10%, 2026-11-10)
   const float BUS_LEN = 0.65;
-  float carM = boat ? -rawCars * 20.0 : bus ? rawCars * 20.0 : 20.0;
+  float vehicleM = abs(rawCars) * ${CAR_M.toFixed(1)};
   v_boat = boat ? 1.0 : 0.0;
   int car = u_detail ? gl_VertexID / 6 : 0;
   if (float(car) >= cars) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float totalM = min(cars * carM, L.z);
+  float totalM = min(vehicleM, L.z);
   float pitchM = totalM / cars;
   int prof = int(a_trip.x + 0.5);
   int run = (prof / ${PROFILES_PER_RUN}) % 2;
@@ -1611,7 +1611,7 @@ void main() {
   float kM = cosh(u_psi0 - p.y * ${PSI_PER_UNIT.toExponential(9)});
   // Both representations share the same width: splitting into cars must not shrink the train.
   // a bus (T-1798) is drawn 1.4 times its size from a distance and 1.2 times its real one close up
-  vec2 px = max(bus ? u_min_px * vec2(0.77 * BUS_LEN, 0.77) : boat ? u_min_px * vec2(1.0, 1.3) : tram ? u_min_px * vec2(0.75, 0.885) : u_min_px, vec2(cars * carM, bus ? 2.5 : boat ? 8.0 : tram ? 2.4 : 3.0) * kM * u_px_per_unit * (bus ? 1.2 : 1.0));
+  vec2 px = max(bus ? u_min_px * vec2(0.77 * BUS_LEN, 0.77) : boat ? u_min_px * vec2(1.0, 1.3) : tram ? u_min_px * vec2(0.75, 0.885) : u_min_px, vec2(vehicleM, bus ? 2.5 : boat ? 8.0 : tram ? 2.4 : 3.0) * kM * u_px_per_unit * (bus ? 1.2 : 1.0));
   if (u_detail) px.x = max(bus ? 2.8 * BUS_LEN * u_dpr : 2.0 * u_dpr, pitchM * (bus ? 1.2 : 1.0) * kM * u_px_per_unit - (tram ? 0.0 : max(1.5 * u_dpr, kM * u_px_per_unit)));
   // on its own track as double track parts (T-658): narrowing to its true 3 m, so two trains
   // passing never touch

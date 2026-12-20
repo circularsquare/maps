@@ -33,7 +33,7 @@
 
 import { arriveS, profileS, trainFrame, trainFrameInto } from "./networkEval";
 import { CameraKey, type LocalCamera } from "./gl";
-import { TRAM_MARK, carsOf, type NetworkBuffers } from "./networkTypes";
+import { TRAM_MARK, vehicleLengthM, type NetworkBuffers } from "./networkTypes";
 import { throatAt } from "./lineTails";
 import { BAY_STRIDE, bayP } from "./terminalBays";
 
@@ -864,7 +864,7 @@ export class TrainGuard {
       }
       cand.push(i);
       cs.push(s);
-      half.push(Math.min(Math.max(1, carsOf(n.lineCars?.[line] ?? 8)) * 20, meta[p * 4 + 3]) / 2);
+      half.push(Math.min(vehicleLengthM(n.lineCars?.[line] ?? 8), meta[p * 4 + 3]) / 2);
       tauOf.push(tau);
       if (l0 !== li) { lag[i] = li; changed = true; }
     }

@@ -4,7 +4,7 @@
 
 import { FIXED_PITCH, bandAt as strokeBand, lineShiftPx, sameBands } from "./bandConstants";
 import { anchor, kAtY } from "./geo";
-import { carsOf, DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type Strokes } from "./networkTypes";
+import { carsOf, vehicleLengthM, DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { META_PER_LINE, PHASE_EPS_S, profileLine, profileRun, tripDrawn } from "./profiles";
 import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";
 import { planStrokes } from "./strokePost";
@@ -295,11 +295,11 @@ export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: numbe
   const line = profileLine(profile), run = profileRun(profile);
   const s = profileS(n, profile, tau);
   const len = n.meta[profile * 4 + 3];
-  const cars = carsOf(n.lineCars?.[line] ?? 8), count = Math.max(1, cars);
+  const raw = n.lineCars?.[line] ?? 8, count = Math.max(1, carsOf(raw));
   // T-3250: a return run on its own way back is drawn along it, as a run 0 of its own (`geo`, `gr`)
   const { geo, gr, d } = trainFrame(n, profile, s);
   const rowLen = n.lineTable[geo * 4 + 2];
-  const trainM = Math.min(count * (cars < 0 ? -cars * 20 : cars < 1 ? cars * 20 : 20), rowLen);
+  const trainM = Math.min(vehicleLengthM(raw), rowLen);
   const [pa, pb] = bay ? [bay[bayAt + 1], bay[bayAt + 3]] : [-1, -1];
   // the nearest its middle may come to either end of run 0 (T-3053), as the train shader clamps it
   const lo = endClear(gr === 0 ? pa : pb, trainM), hi = rowLen - endClear(gr === 0 ? pb : pa, trainM);

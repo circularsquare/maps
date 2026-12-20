@@ -12,7 +12,7 @@ import { clock } from "../game/clock";
 import { world } from "../game/world";
 import type { Selection } from "../game/types";
 import { profileS, trainCarAt, trainFrame, tripAt } from "./networkEval";
-import { LANE_ONE, carsOf, LANE_HALF_M, F_BLUEPRINT, F_TRAM, type NetworkBuffers } from "./networkTypes";
+import { LANE_ONE, vehicleLengthM, LANE_HALF_M, F_BLUEPRINT, F_TRAM, type NetworkBuffers } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
@@ -310,7 +310,7 @@ function tripMayBeNear(n: NetworkBuffers, lb: LineBlocks, profile: number, dep: 
   const count = n.lineTable[geo * 4 + 1], len = n.lineTable[geo * 4 + 2], step = n.lineTable[geo * 4 + 3];
   const f = lb.first[geo], nb = lb.first[geo + 1] - f;
   if (!(step > 0) || count < 2) return lb.mark[f] === 1;
-  const margin = Math.max(1, carsOf(n.lineCars?.[line] ?? 8)) * 20 + 30;
+  const margin = vehicleLengthM(n.lineCars?.[line] ?? 8) + 30;
   const blockAt = (dd: number) => Math.min(nb - 1, Math.floor(Math.min(Math.floor(Math.max(0, Math.min(len, dd)) / step), count - 2) / LINE_BLOCK));
   for (let b = blockAt(d - margin), hi = blockAt(d + margin); b <= hi; b++) if (lb.mark[f + b]) return true;
   return false;
@@ -510,8 +510,7 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
       const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, r.bandShiftM, r.sampleBand, r.bandOn, r.bandPitch, r.tripBays ?? undefined, i * BAY_STRIDE);
       if (!at || r.tripOnOffLevel(at)) continue; // T-3560
       if (r.detailedTrains) {
-        const cars = Math.max(1, carsOf(n.lineCars?.[at.line] ?? 8));
-        for (let car = 0; car < cars; car++) {
+        for (let car = 0; car < at.count; car++) {
           const p = trainCarAt(n, at, car);
           const [x0, y0] = ov.toScreen(...p.back), [x1, y1] = ov.toScreen(...p.front);
           const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;

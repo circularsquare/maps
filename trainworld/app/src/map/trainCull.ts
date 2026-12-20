@@ -3,7 +3,7 @@
 // 16-sample LineBlocks (shared with pick.ts) -> gathered into one interleaved DYNAMIC_DRAW VAO.
 
 import { backBaseOf, profileS, trainFrameInto } from "./networkEval";
-import { carsOf, type NetworkBuffers } from "./networkTypes";
+import { carsOf, vehicleLengthM, type NetworkBuffers } from "./networkTypes";
 import { tripDrawn, tripsByLine } from "./profiles";
 import { LAG_DROPPED } from "./trainGuard";
 import { EARTH_C, kAtY, type Anchor } from "./geo";
@@ -79,7 +79,7 @@ const MIN_CAP = 256;
 
 /** Drawn car count matching `TRAIN_VS` (boats and buses draw as 1; trams floor off +0.5). */
 export function drawnCars(raw: number): number {
-  return raw < 1 ? 1 : Math.max(1, Math.floor(raw));
+  return Math.max(1, carsOf(raw));
 }
 
 /** CPU-side per-trip arrays read by `TrainGather`. */
@@ -253,7 +253,7 @@ export class TrainIndex {
       if (start === endOff) continue;
       const rawCars = lineCars?.[l] ?? 8;
       const cars = drawnCars(rawCars);
-      const blockMarginM = Math.max(1, Math.abs(carsOf(rawCars))) * 20 + 60;
+      const blockMarginM = vehicleLengthM(rawCars) + 60;
       for (let p = start; p < endOff; p++) {
         const i = lineTrips[p];
         const lagI = lag ? (lag[i] ?? 0) : 0;

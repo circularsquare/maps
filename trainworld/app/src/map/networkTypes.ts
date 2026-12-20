@@ -2,6 +2,7 @@
 // clock worker and the main thread. Kept free of worker-only imports so main-thread modules never
 // pull the network builder or `lineBands.ts` into the UI bundle.
 
+import { CAR_M } from "../game/boarding";
 import type { BuildingDraw } from "./buildingNet";
 import type { Anchor, Pts } from "./geo";
 import type { BendRange, StrokeKind, StrokeMode, StrokePiece } from "./strokePost";
@@ -61,6 +62,7 @@ export const PAIR_LOOK_GLSL = `int pairLook(int a, int b) {
 export const TRAM_MARK = 0.5;
 /** The cars a `lineCars` entry stands for: a bus (below 1) and a boat (below 0) as given, a tram's without its mark. */
 export const carsOf = (raw: number) => (raw >= 1 ? Math.floor(raw) : raw);
+export const vehicleLengthM = (raw: number) => Math.abs(carsOf(raw)) * CAR_M;
 export const LANE_HALF_M = 2;
 
 /** T-2258: the shortest segment of built track and line strokes, plane m. The shader shifts a band
