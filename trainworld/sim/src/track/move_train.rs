@@ -9,7 +9,8 @@
 //!    spare time;
 //! 2. it keeps clear of its own line's trains before and after it, by the longest time one of its trains holds a place it
 //!    uses that way (`User::occ`) and at least a minute;
-//! 3. its line runs a timetable: a running rail or tram line, not a circle.
+//! 3. its line runs a timetable: a running rail or tram line, not a circle;
+//! 4. it stays on its own local day.
 //! `hand_over` pairs trains by the unmoved times (`Trip::ready`), so a move in range never brings a train into service
 //! or sends one away.
 
@@ -41,6 +42,8 @@ pub enum Why {
     Gap { line: u32, at: f64 },
     /// The furthest any train moves.
     Far,
+    /// The move would leave its own local day.
+    Midnight,
     /// Its line runs no timetable of its own (rule 3).
     NoTimetable,
     /// The line has no such departure.
@@ -86,7 +89,7 @@ impl TrackWorld {
     }
 
     /// Where the train of line `line` leaving at `dep` (its pattern's time, `Trip::dep`) running `run` may be moved to, and
-    /// what stops it each way (rules 1 to 3).
+    /// what stops it each way (rules 1 to 4).
     pub fn move_range(&self, line: u32, run: u8, dep: f64) -> Result<Range, Refused> {
         let net = &self.net;
         let l = line as usize;
@@ -156,6 +159,16 @@ impl TrackWorld {
             if room < hi {
                 (hi, hi_why) = (room, Why::Close { line, at: n.draw });
             }
+        }
+        // rule 4: stay on the local day of its pattern departure (not reaching the next midnight)
+        let day_start = ((me.dep + ls.shift) / DAY).floor() * DAY - ls.shift;
+        let lo_day = day_start - base;
+        if lo_day > lo {
+            (lo, lo_why) = (lo_day, Why::Midnight);
+        }
+        let hi_day = day_start + DAY - MIN_STEP_S - base;
+        if hi_day < hi {
+            (hi, hi_why) = (hi_day, Why::Midnight);
         }
         let (raw_lo, raw_hi) = (lo, hi);
         // a train already past a limit (its neighbours moved since) stays where it is and moves back only

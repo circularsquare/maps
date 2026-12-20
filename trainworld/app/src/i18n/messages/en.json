@@ -2910,6 +2910,7 @@
   "trainMove.closeLine": "Too close to the {time} on {line}",
   "trainMove.far": "12 h at most",
   "trainMove.leaves": "Its train has to leave {station} again at {time}",
+  "trainMove.midnight": "Can't move past midnight",
   "trainMove.movedEarlier": "Moved {by} earlier{why, select, gapLine { to stay 90 s from the {time} on {line}} gap { to stay 90 s from other lines' trains} auto { to even out gaps with other lines} other {}}",
   "trainMove.movedLater": "Moved {by} later{why, select, gapLine { to stay 90 s from the {time} on {line}} gap { to stay 90 s from other lines' trains} auto { to even out gaps with other lines} other {}}",
   "trainMove.reset": "{count, plural, one {Reset # moved train} other {Reset # moved trains}}",

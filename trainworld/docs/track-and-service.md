@@ -2262,9 +2262,9 @@ Greedy on
   departure; earlier, the train that runs it stood that long at the first stop; a train going into or out of service has no stand
   to keep, so only its own line's trains limit it; at least the longer of 60 s and the line's
   longest `User::occ` that way from its own neighbours, so the order never changes; at most 12 h either way (`MAX_MOVE_S`: a move
-  shifts a time of day); on a running rail or tram line that isn't a circle (a circle's trains never stand at an end). Lookups
+  shifts a time of day), and stays on its own local day (never past the next midnight or before the last); on a running rail or tram line that isn't a circle (a circle's trains never stand at an end). Lookups
   widen by the line's own moves (`Service::move_reach`). A step past a limit goes to the limit; the
-  next is refused with its reason (`Why`: Leaves, Arrives, Close, Far, NoTimetable, Gap). **Kept**: the player's moves are the
+  next is refused with its reason (`Why`: Leaves, Arrives, Close, Far, Midnight, NoTimetable, Gap). **Kept**: the player's moves are the
   network's, per line (`Network::line_moves`): run, kind of day, seconds, own or with another train, and a key, the time of day of
   the pattern's point for the departure (`departure + shift + lead`). A departure takes the nearest key of its run within half
   its headway (`moves::secs`), so a move stays on "the 7:32" through a rate change, a new stop or a reroute. A move no

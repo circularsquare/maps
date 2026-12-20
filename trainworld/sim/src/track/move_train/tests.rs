@@ -467,4 +467,63 @@ fn a_train_moves_as_far_as_it_stands() {
     assert!((r.lo + (first_stand - 60.0)).abs() < 1.0 && matches!(r.lo_why, Why::Arrives { .. }), "{r:?} first_stand={first_stand}");
 }
 
+/// A moved train cannot cross local midnight either way: its range ends just before the next midnight (later) or at
+/// its day's midnight (earlier), and walking later stops refused with `Why::Midnight`.
+#[test]
+fn a_train_stops_at_midnight() {
+    let (mut w, h, c) = corridor(3);
+    w.apply(Op::Line { id: c as u32, data: None }).unwrap();
+    set_headway(&mut w, h as u32, [0.25, 0.25, 0.0]);
+    let shift = w.svc.lines[h].shift;
+    let (day2, day3, day4) = (2.0 * DAY - shift, 3.0 * DAY - shift, 4.0 * DAY - shift);
+    let v2: Vec<Trip> = trips(&w, h, day2, day3).into_iter().filter(|t| t.run == 0 && ((t.dep + shift) / DAY).floor() as i64 == 2).collect();
+    let last = *v2.last().expect("run 0 departure on local day 2");
+    let v3: Vec<Trip> = trips(&w, h, day3, day4).into_iter().filter(|t| t.run == 0 && ((t.dep + shift) / DAY).floor() as i64 == 3).collect();
+    let first = *v3.first().expect("run 0 departure on local day 3");
+
+    let r = w.move_range(h as u32, last.run, last.dep).unwrap();
+    assert_eq!(r.hi_why, Why::Midnight, "last={last:?} r={r:?} v2={v2:?}");
+    assert_eq!(((r.base + r.hi + shift) / DAY).floor() as i64, 2, "r={r:?} day3={day3}");
+    assert!(r.base + r.hi < day3 && day3 - (r.base + r.hi) <= super::MIN_STEP_S + 1e-6, "r={r:?} day3={day3}");
+
+    let r3 = w.move_range(h as u32, first.run, first.dep).unwrap();
+    assert_eq!(r3.lo_why, Why::Midnight, "first={first:?} r3={r3:?} v3={v3:?}");
+    assert!((r3.base + r3.lo - day3).abs() < 1e-6, "r3={r3:?} day3={day3}");
+
+    let (shape0, mut steps) = (shape(&w, h), 0);
+    let (up, why) = walk(&mut w, h as u32, &last, 600.0, &mut steps);
+    assert!((up - r.hi).abs() < 1e-3 && why == Why::Midnight, "up={up} why={why:?}");
+    // Day 1 is also a weekday, so its copy of `last` now leaves at 23:59:59.5 and finishes after day 2's midnight.
+    let mut expected_shape = shape0;
+    expected_shape.push((last.run, (last.dep - DAY).to_bits(), false));
+    expected_shape.sort();
+    assert_eq!(shape(&w, h), expected_shape);
+    let moved = trips(&w, h, last.dep - 60.0, day3 + 3600.0).into_iter().find(|x| x.run == last.run && x.dep == last.dep).expect("moved trip");
+    assert!(moved.draw < day3, "moved={moved:?} day3={day3}");
+}
+
+/// A stored move reaching past midnight (e.g. from an older save) is clamped to run before midnight while keeping its
+/// stored seconds in `Network::line_moves`.
+#[test]
+fn a_stored_move_past_midnight_runs_before_it() {
+    let (mut w, h, c) = corridor(3);
+    w.apply(Op::Line { id: c as u32, data: None }).unwrap();
+    set_headway(&mut w, h as u32, [0.25, 0.25, 0.0]);
+    let shift = w.svc.lines[h].shift;
+    let (day2, day3) = (2.0 * DAY - shift, 3.0 * DAY - shift);
+    let v2: Vec<Trip> = trips(&w, h, day2, day3).into_iter().filter(|t| t.run == 0 && ((t.dep + shift) / DAY).floor() as i64 == 2).collect();
+    let last = *v2.last().expect("run 0 departure on local day 2");
+    let lat = w.svc.lattice(&w.net, h).unwrap();
+    let key = moves::key_of(last.dep, lat.shift + lat.lead);
+    let row = lat.row_at(last.dep) as u8;
+    let past = (day3 + 1800.0 - last.draw) as f32;
+    w.apply(Op::MoveTrain { line: h as u32, moves: vec![Move::new(last.run, key, past, MoveKind::Own, row)] }).unwrap();
+
+    let moved = trips(&w, h, last.dep - 60.0, day3 + 3600.0).into_iter().find(|x| x.run == last.run && x.dep == last.dep).expect("moved trip");
+    assert!(moved.draw < day3, "moved={moved:?} day3={day3}");
+    let stored = w.net.stored_moves(h);
+    assert_eq!(stored.len(), 1);
+    assert!((stored[0].secs - past).abs() < 1e-3, "stored={stored:?} past={past}");
+}
+
 

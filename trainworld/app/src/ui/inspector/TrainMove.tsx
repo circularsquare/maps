@@ -29,6 +29,7 @@ function limitText(l: MoveLimit, nameOf: (node: number) => string, lineName: (nu
     }
     case "Gap": return t("trainMove.closeLine", { time, line: l.node === null ? "" : lineName(l.node) });
     case "Far": return t("trainMove.far");
+    case "Midnight": return t("trainMove.midnight");
     case "NoTimetable": return t("trainMove.circle");
     case "NoTrain": return null;
   }

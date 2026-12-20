@@ -1647,7 +1647,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   neither drags the table nor lets it go. The pick is kept by its line, run and departure in the line's pattern (`lineTrips`' `at`),
   else the nearest departure within half the gap to its neighbour, so a move of any size keeps it. Clicks while an edit is out go as
   the next. At a limit the arrow knocks and shakes, and its hover is the reason: "Its train has to leave {station} again at {time}",
-  "Its train gets to {station} at {time}", "Too close to the {time}", "Too close to the {time} on {line}" (another line's train under 90 s that can't move aside, or a timed partner's neighbour), "30 min at most", "Trains on a circle never stand at an end,
+  "Its train gets to {station} at {time}", "Too close to the {time}", "Too close to the {time} on {line}" (another line's train under 90 s that can't move aside, or a timed partner's neighbour), "12 h at most", "Can't move past midnight", "Trains on a circle never stand at an end,
   so one can't move alone"; a step past a limit goes to the limit and the knock comes on the next click. The value's hover names the
   lines timed with the train ("Express is timed with this train and moves with it"). A train the player moved (or that moved
   with another) has a dot over its bullet, and every moved train's bullet hover adds "Moved 2 min later" or "Moved 1m15s earlier",
