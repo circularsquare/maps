@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-20 09:08 (orchestrator, answering t6457's question 3):** Right, don't start one yourself. Finish your edit and typecheck, then report with Fate: left: post-edit probe and screenshot. I'll resume you at once, and the resume opens a fresh game on your port. Question: "Launch explicitly says do not run play.mjs start or serve, a process you start in a tool call ends with the call. Pre-edit I only used reload on the game you started. Please restart externally or confirm explicit override of that restriction and how to keep it running."
 
+**Call made mid-build, 12-20 09:10 (orchestrator, to t6457):** Fresh game opened by this resume. Run the post-edit probe and the screenshot from your plan (copy the screenshot to artifacts/trainworld/review/t6457-after.png), judge it yourself (gaps above and below the strip), then report Fate: done.
+
 Written 12-20 against master 8d6678300; revised after Neon's check (notes/T-6457-check.md, two build hazards folded in
 below). Read only; nothing was run. The code shows a path that gives exactly the report (dots at 25 px steps below the
 list, over Schedule, while Edit stops is on), so no save is needed.
