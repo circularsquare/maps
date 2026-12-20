@@ -15,30 +15,60 @@ import { edit, linesByNum, say, stationsByNum } from "./world";
 import { clickWorld } from "../map/clickMap";
 import type { WorldView } from "./types";
 import { edgeOf } from "./worldDiff";
-import { leaveAtConfirm } from "./blueprintPick";
+import { adjacency, leaveAtConfirm } from "./blueprintPick";
 
 /** `bus`: a bus line by its number, route and line together; `building` a station building by its id (T-2218). */
 export type Removable = { kind: "track"; edge: number } | { kind: "station"; node: number } | { kind: "flyover"; node: number } | { kind: "bus"; line: number } | { kind: "building"; id: number };
 
-/** The stations inside each piece (anchors), by piece. */
-let anchored: { w: WorldView | null; on: Map<number, number[]> } = { w: null, on: new Map() };
+/** Same platform margin as the removal planner in track/addtrack.rs. */
+export const STATION_TRIM_MARGIN_M = 4;
+
+/** Follow the remaining platform and stub length across short pieces. At a fork the worker decides
+ * which slots continue, so the hover must ask it on any branch within reach. */
+function anchorEnds(w: WorldView, on: Map<number, number[]>): Map<number, number> {
+  const left = new Map<number, number>(), pending: number[] = [];
+  const reach = (node: number, m: number) => {
+    if (m > (left.get(node) ?? 0)) {
+      left.set(node, m);
+      pending.push(node);
+    }
+  };
+  for (const [id, stations] of on) {
+    const e = edgeOf(w, id);
+    if (!e) continue;
+    for (const station of stations) {
+      const n = w.nodes.get(station)!;
+      const radius = n.platform / 2 + STATION_TRIM_MARGIN_M;
+      reach(e.a, radius - (n.anchorM ?? 0));
+      reach(e.b, radius - (n.anchorM === undefined ? 0 : e.lengthM - n.anchorM));
+    }
+  }
+  if (!pending.length) return left;
+  const at = adjacency(w.edges);
+  while (pending.length) {
+    const node = pending.pop()!, m = left.get(node)!;
+    for (const e of at.get(node) ?? []) reach(e.a === node ? e.b : e.a, m - e.lengthM);
+  }
+  return left;
+}
+
+/** Only the owning piece splits into selectable parts, even when its platform crosses joints. */
+let anchored: { nodes?: WorldView["nodes"]; edges?: WorldView["edges"]; on: Map<number, number[]>; ends?: Map<number, number> } = { on: new Map() };
 export function anchorsOn(w: WorldView): Map<number, number[]> {
-  if (anchored.w !== w) {
+  if (anchored.nodes !== w.nodes || anchored.edges !== w.edges) {
     const on = new Map<number, number[]>();
     for (const n of w.nodes.values()) if (n.anchor !== undefined && n.platform > 0 && !n.bus && !n.port) on.set(n.anchor, [...(on.get(n.anchor) ?? []), n.id]);
-    anchored = { w, on };
+    anchored = { nodes: w.nodes, edges: w.edges, on };
   }
   return anchored.on;
 }
 
-/** Whether a station stands at an end of any of `edges` or inside one: only a removal of those can keep some track, as
- * the track model plans it (`removal_spans`); every other piece goes whole. */
 export function nearStation(w: WorldView, edges: number[]): boolean {
   const on = anchorsOn(w);
-  const st = (id: number) => (w.nodes.get(id)?.platform ?? 0) > 0;
+  const st = (id: number) => (w.nodes.get(id)?.platform ?? 0) > 0 || (anchored.ends ??= anchorEnds(w, on)).has(id);
   return edges.some((id) => {
     const e = edgeOf(w, id);
-    return !!e && (st(e.a) || st(e.b) || on.has(id));
+    return !!e && (on.has(id) || st(e.a) || st(e.b));
   });
 }
 

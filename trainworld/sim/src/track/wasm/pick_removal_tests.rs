@@ -336,3 +336,42 @@ fn t7195_broken_line_counts_at_no_junction_while_owed() {
         assert_eq!(owed_conflicts, settled_conflicts, "guard_conflicts while owed must equal settled");
     }
 }
+
+#[test]
+fn t7260_delete_past_platform_across_joint() {
+    use crate::track::wasm::test_util::{at_node, ends, node_near, scenes::{piece_between, TEMPLATE_SIDE}};
+    for left in [false, true] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let j = node_near(&a, 1000.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let west = piece_between(&a, node_near(&a, 0.0, 0.0), j);
+        let east = piece_between(&a, j, node_near(&a, 2000.0, 0.0));
+        let (home, target, x) = if left { (east, west, 1097.2) } else { (west, east, 902.8) };
+        assert_eq!(a.add_station_as(3, home, x, 0.0, 200, "Across".into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+        let len = a.w.net.edge_len[target as usize];
+        let spans = a.removal_spans(&[target], &[], &[], true);
+        let (lo, hi) = if left { (0.0, len - 7.0) } else { (7.0, len) };
+        assert_eq!(spans, vec![target as f64, lo, hi]);
+        assert_eq!(a.delete_parts(&[target], &[], &[]), 0, "{}", a.issues());
+        let kept: f64 = live_edges(&a).into_iter().filter(|&e| e != home).map(|e| a.w.net.edge_len[e as usize]).sum();
+        assert!((kept - (len - (hi - lo))).abs() < 1e-5, "kept {kept}");
+    }
+}
+
+#[test]
+fn t7260_staggered_slot_cuts_keep_both_platforms() {
+    use crate::track::wasm::test_util::ends;
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = live_edges(&a)[0];
+    let len = a.w.net.edge_len[e as usize];
+    // Feed the two slots directly because station placement can join nearby platforms.
+    let rems = [vec![(0.0, 396.0), (604.0, len)], vec![(0.0, 401.0), (609.0, len)]];
+    assert_eq!(crate::track::wasm::links::removal_bounds(&a.w.net, e, &rems, &[], len), vec![0.0, 396.0, 609.0, len]);
+
+    // The first slot stops at 396. Spacing the second slot's start moves it from 401 to 403, inside the box.
+    let rems = [vec![(0.0, 396.0)], vec![(401.0, len)]];
+    let no_cut = [(402.0, 510.0)];
+    assert_eq!(crate::track::wasm::links::removal_bounds(&a.w.net, e, &rems, &no_cut, len), vec![0.0, 396.0, 510.0, len]);
+}

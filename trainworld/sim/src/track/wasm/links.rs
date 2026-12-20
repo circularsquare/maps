@@ -716,7 +716,7 @@ impl TrackApi {
 /// 2 m toward a piece boundary, and `check_station` wants 1 m clear of the platform.
 pub(super) use crate::track::addtrack::STATION_TRIM_MARGIN_M;
 /// Minimum distance from a piece end or between two cuts: `SPLIT_ROOM` (5 m) + `split_plan`'s 2 m boundary snap.
-const CUT_MARGIN_M: f64 = 7.0;
+use crate::track::loops::CUT_ROOM_M as CUT_MARGIN_M;
 
 /// One piece targeted by the unified removal planner: its live edge id, the track slots to remove (sorted, deduped,
 /// non-empty), and `parts` (`None` = whole piece, `Some(ks)` = only those part indices between anchor stations).
@@ -1073,8 +1073,8 @@ impl TrackApi {
         }
 
         // Step 1: per-target forbidden cut zones and initial per-slot keep intervals.
-        let mut no_cuts: Vec<Vec<(f64, f64)>> = Vec::with_capacity(targets.len());
-        let mut keeps: Vec<Vec<Vec<(f64, f64)>>> = Vec::with_capacity(targets.len());
+        let mut sub_plans: Vec<Vec<SubPiece>> = Vec::with_capacity(targets.len());
+        let mut any_change = false;
         for t in targets {
             let e = t.edge;
             let len = net.edge_len[e as usize];
@@ -1094,7 +1094,7 @@ impl TrackApi {
             normalize_intervals(&mut nc, len);
 
             let plats = net.platforms_on(e, STATION_TRIM_MARGIN_M);
-            let mut slot_keeps = Vec::with_capacity(t.slots.len());
+            let mut rems = Vec::with_capacity(t.slots.len());
             for &slot in &t.slots {
                 let mut k = base_keep.clone();
                 for w in 0..2u32 {
@@ -1109,46 +1109,15 @@ impl TrackApi {
                     }
                 }
                 normalize_against(&mut k, &nc, len);
-                slot_keeps.push(k);
+                rems.push(complement_intervals(&k, len));
             }
-            no_cuts.push(nc);
-            keeps.push(slot_keeps);
-        }
 
-        // Step 3: partition each target piece into sub-pieces with exact `drop` slot lists and valid split points.
-        let mut sub_plans: Vec<Vec<SubPiece>> = Vec::with_capacity(targets.len());
-        let mut any_change = false;
-        for (ti, t) in targets.iter().enumerate() {
-            let e = t.edge;
-            let len = net.edge_len[e as usize];
-            let rems: Vec<Vec<(f64, f64)>> = keeps[ti].iter().map(|k| complement_intervals(k, len)).collect();
-            let mut cuts: Vec<f64> = rems.iter().flat_map(|r| r.iter().flat_map(|&(a, b)| [a, b])).filter(|&s| s > 1e-6 && s < len - 1e-6).collect();
-            cuts.sort_by(f64::total_cmp);
-            cuts.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
-            // Snap/shift any cut that falls on a ramp right past a platform slightly closer to the platform (staying >= 1.5 m clear)
-            let mut valid_cuts: Vec<f64> = vec![];
-            for c in cuts {
-                if let Some(&prev) = valid_cuts.last() {
-                    if c - prev < CUT_MARGIN_M {
-                        continue;
-                    }
-                }
-                if c < CUT_MARGIN_M || c > len - CUT_MARGIN_M {
-                    continue;
-                }
-                let picked = crate::track::addtrack::adjust_cut(net, e, c, &no_cuts[ti]).unwrap_or(c);
-                valid_cuts.push(picked);
-            }
-            let mut bounds = Vec::with_capacity(valid_cuts.len() + 2);
-            bounds.push(0.0);
-            bounds.extend(&valid_cuts);
-            bounds.push(len);
+            let bounds = removal_bounds(net, e, &rems, &nc, len);
             let mut subs: Vec<SubPiece> = vec![];
             for w in bounds.windows(2) {
-                let mid = (w[0] + w[1]) / 2.0;
                 let mut drop: Vec<u8> = vec![];
                 for (si, &slot) in t.slots.iter().enumerate() {
-                    if rems[si].iter().any(|&(a, b)| mid > a && mid < b) {
+                    if rems[si].iter().any(|&(a, b)| a <= w[0] && w[1] <= b) {
                         drop.push(slot);
                     }
                 }
@@ -1485,11 +1454,58 @@ fn complement_intervals(intervals: &[(f64, f64)], len: f64) -> Vec<(f64, f64)> {
     out
 }
 
+/// All slots share splits. Close removal starts can move right together, ends left together.
+/// A sub-piece goes only where the whole of it fits the slot's requested removal.
+pub(super) fn removal_bounds(net: &Network, e: u32, rems: &[Vec<(f64, f64)>], no_cut: &[(f64, f64)], len: f64) -> Vec<f64> {
+    let mut cuts: Vec<_> = rems.iter().flatten().flat_map(|&(a, b)| [(a, true), (b, false)])
+        .filter(|&(c, _)| c > 0.0 && c < len).collect();
+    cuts.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    cuts.dedup();
+    let mut bounds = vec![0.0];
+    let mut last_start = false;
+    for (mut c, start) in cuts {
+        let prev = *bounds.last().unwrap();
+        if c - prev < CUT_MARGIN_M {
+            if !start {
+                last_start = false;
+                continue;
+            }
+            if c <= prev {
+                continue;
+            }
+            if last_start {
+                bounds.pop();
+            } else {
+                c = prev + CUT_MARGIN_M;
+                // Spacing the slots' cuts can push this start into another station's protected span.
+                for &(a, b) in no_cut {
+                    if c > a && c < b {
+                        c = b;
+                    }
+                }
+            }
+        }
+        if c > len - CUT_MARGIN_M {
+            break;
+        }
+        let min = *bounds.last().unwrap() + CUT_MARGIN_M;
+        let picked = crate::track::addtrack::adjust_cut(net, e, c, |x| {
+            (if start { x > c } else { x < c }) && x >= min && x <= len - CUT_MARGIN_M
+                && !no_cut.iter().any(|&(a, b)| x > a && x < b)
+        }).unwrap_or(c);
+        bounds.push(picked);
+        last_start = start;
+    }
+    bounds.push(len);
+    bounds
+}
+
 fn normalize_intervals(v: &mut Vec<(f64, f64)>, len: f64) {
     v.retain(|&(a, b)| b > a + 1e-6);
     for (a, b) in v.iter_mut() {
-        *a = a.clamp(0.0, len);
-        *b = b.clamp(0.0, len);
+        // A short keep across a joint needs a legal cut just as much as a short gap beside it.
+        *a = a.clamp(0.0, (len - CUT_MARGIN_M).max(0.0));
+        *b = b.clamp(CUT_MARGIN_M.min(len), len);
         if *a < CUT_MARGIN_M {
             *a = 0.0;
         }

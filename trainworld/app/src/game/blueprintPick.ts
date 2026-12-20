@@ -165,7 +165,7 @@ export function withoutPicked(p: BpPicked, out: BpPicked): BpPicked {
 }
 
 type Adj = Map<number, TrackEdge[]>;
-function adjacency(edges: TrackEdge[]): Adj {
+export function adjacency(edges: TrackEdge[]): Adj {
   const adj: Adj = new Map();
   for (const e of edges) for (const n of [e.a, e.b]) {
     const l = adj.get(n);

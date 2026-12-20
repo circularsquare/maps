@@ -8,7 +8,7 @@ import { t as tr } from "../i18n";
 import { describeIssues } from "../game/issues";
 import { queryClock } from "../workers/clockClient";
 import type { WorldView } from "../game/types";
-import { anchorsOn, describeRemovable, nearStation, removeThing, stationStub, trackBuilt, type Removable } from "../game/remove";
+import { STATION_TRIM_MARGIN_M, anchorsOn, describeRemovable, nearStation, removeThing, stationStub, trackBuilt, type Removable } from "../game/remove";
 import { pointerLocal, trackAt } from "./pick";
 import { edgesNear, nodesNear } from "./snapIndex";
 import { edgeOf } from "../game/worldDiff";
@@ -192,8 +192,6 @@ export function stationUnder(tk: Tools, s: Snap): (Removable & { lx: number; ly:
   return hit(ra >= rb ? e.a : e.b);
 }
 
-/** Platform keep-stretch margins matching `sim/src/track/wasm/links.rs` (`STATION_TRIM_MARGIN_M`, `anchor_keep`). */
-export const STATION_TRIM_MARGIN_M = 4;
 export const STATION_TRIM_JOIN_M = 7;
 
 /** T-4988: the station inside piece `edge` (length `len`) whose platform stretch the pointer, `along` it, is on, else null: the

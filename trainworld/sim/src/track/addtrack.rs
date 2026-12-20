@@ -9,18 +9,17 @@ use super::world::{Op, TrackWorld};
 pub(crate) const STATION_TRIM_MARGIN_M: f64 = 4.0;
 
 /// Nudge a cut at `s` on piece `e` by up to 2.5 m if `split_plan` refuses (e.g. a ramp starts right past the stub),
-/// staying outside `no_cut` intervals. Returns `None` when neither `s` nor any nudge splits.
-pub(crate) fn adjust_cut(net: &Network, e: u32, s: f64, no_cut: &[(f64, f64)]) -> Option<f64> {
+/// using only nudges allowed by the caller. Returns `None` when neither `s` nor any nudge splits.
+pub(crate) fn adjust_cut(net: &Network, e: u32, s: f64, allowed: impl Fn(f64) -> bool) -> Option<f64> {
     if net.split_plan(e, s).is_ok() {
         return Some(s);
     }
-    // If a ramp begins just past the 4 m stub, try pulling up to 2.5 m toward the platform while staying > 1 m clear.
     for delta in [1.0, 2.0, 2.5] {
         for cand in [s - delta, s + delta] {
             if cand < 5.0 || cand > net.edge_len[e as usize] - 5.0 {
                 continue;
             }
-            if no_cut.iter().any(|&(na, nb)| cand > na + 2.5 && cand < nb - 2.5) {
+            if !allowed(cand) {
                 continue;
             }
             if net.split_plan(e, cand).is_ok() {
@@ -603,8 +602,8 @@ impl Network {
             let adjusted: Vec<(f64, f64)> = merged
                 .into_iter()
                 .map(|(a, b)| {
-                    let a = if a > 0.0 && a < len { adjust_cut(self, e, a, &[]).unwrap_or(0.0) } else { a };
-                    let b = if b > 0.0 && b < len { adjust_cut(self, e, b, &[]).unwrap_or(len) } else { b };
+                    let a = if a > 0.0 && a < len { adjust_cut(self, e, a, |_| true).unwrap_or(0.0) } else { a };
+                    let b = if b > 0.0 && b < len { adjust_cut(self, e, b, |_| true).unwrap_or(len) } else { b };
                     (a, b)
                 })
                 .filter(|&(a, b)| b > a)
