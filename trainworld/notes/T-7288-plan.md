@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 17:49 (orchestrator, to t7288):** Opus review: PASS (artifacts/trainworld/claude-reviews/t7288.md; fix any minor findings it lists that are real). Now run the full Rust suite (agent_cargo.py test --full), agent_cargo.py wasm, held-saves.mjs --landing --new trainworld/app/src/wasm/track, node trainworld/checks/t1898-select.mjs once, npm run check and gates.mjs --change delete, and report. Pin nothing; ask before any expected result, a loosened check or a rule changes.
 
+**Call made mid-build, 12-20 17:59 (orchestrator, answering t7288's question 1):** Option 1: fold the pis_in skip assertion into an existing R103 test in save/tests.rs (the decode test it fits best) and delete the separate new test. No track-rules.md edit. Then rerun that test and the gates. Question: "gates.mjs --change delete refuses the new test save/tests.rs::t7288_pis_in_skips_drawn_through_points because no docs/track-rules.md row names it. R103 (save/load) already has 5 tests (the max), and two other agents (t7286, t4335) are editing docs/track-rules.md. Options: (1) fold the pis_in skip assertion into an existing R103 test in save/tests.rs (e.g. t7190_decode_clears_path_and_back_with_gone_entry or every_written_block_is_listed_and_counted_in_the_level), (2) replace one of R103s 5 listed tests in docs/track-rules.md, or (3) leave the new test as planned and let the orchestrator overri"
+
 Written 12-20 against master 3bf06d38f. Paths are under `trainworld/sim/src/track/` unless they start with `app/`,
 `checks/` or `bin/`. Nothing here was run.
 
