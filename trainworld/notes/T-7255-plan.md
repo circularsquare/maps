@@ -1,89 +1,99 @@
-# T-7255 plan: the reach tool follows trains, turning back included
+# T-7255 plan: the reach tool follows trains, turning back and crossovers included
 
 Her words, 12-20: "this looks ok but i want it to work with turnarounds. like it should highlight all track that is
 reachable by any train from the starting point. should follow the same turning / other requirements as trains
-otherwise its not that useful". Written against master 4c65180e9. Paths under `trainworld/sim/src/track/`. Nothing
-here was run.
+otherwise its not that useful". Later 12-20: she'd like it "using crossovers". Written against master 3d52d9352 (no
+commit since the first draft's 4c65180e9 touches these files). Paths under `trainworld/sim/src/track/`. Nothing run.
+
+**Read this first (differs from the first draft, 9c).** The first draft left out the crossovers the game would lay
+and called that "answered no, 12-20"; no such answer is on record (asks-log, handoff) and her later word asks for
+crossovers. This plan reads "crossovers" both ways: crossovers already on the map (landing 1, as stub turns) and
+crossovers the game lays when a line turns back (landing 2). Together they are over 90 minutes, so they split:
+- **Landing 1 = T-7255:** one step function shared by the router and the tool, built track only. 60-75 min.
+- **Landing 2 = a new task for the orchestrator to file** (line track-drawing, "Reach tool counts crossovers the game
+  would lay", after T-7255): the candidate crossovers join the shared step function. 45-60 min. Sketched below.
 
 ## What is wrong today
-`reach_from` (wasm/reach.rs) builds its own step list: `moves_from` everywhere, `turns_from` where `turn_point`
-holds, and drops stub turns and shunts on purpose (T-7205 plan; docs/ui-building.md "It excludes shunts and stub
-turns"). On double track every track is one way, so a line turns back only by a stub turn over the scissors or a
-shunt past a branch (T-7205 diagnosis on `double_line()`). The tool leaves the whole return track grey there, which
-is her complaint. It also reads `table_d`, which drops a stub turn's wrong-way legs that the router walks (`entry_d`).
+`reach_from` (wasm/reach.rs) builds its own steps: `moves_from` everywhere, `turns_from` where `turn_point` holds,
+no stub turns, no shunts (T-7205 plan; docs/ui-building.md "It excludes shunts and stub turns"). On double track
+each track is one way, so a train turns back only by a stub turn over a crossover or a shunt past a branch. The tool
+leaves the whole return track grey, which is her complaint. It also reads `table_d`, which drops a stub turn's
+wrong-way legs that the router walks (`entry_d`).
 
 ## Simplest model and invariant
-- **One step function for built track, shared by the router and the reach tool.** `Pass::next` (net/cycle.rs) is
-  where the router decides what a train arriving on an entry may do next: moves (`moves_from_bent`), turns
-  (`turns_from`) where it may turn, stub steps (`stub_steps`, a reversing one only where it may turn, the
-  `stub_shunt_out_ok` ones skipped right after a shunt), a shunt's wrong-way ways out (`shunt_out`) right after a
-  shunt, and shunts (`shunts_from` + `shunt_walk` + `shunt_back`) where it may reverse partway, all filtered by
-  `FarTurn::barred` and `entry_d`. That composition moves out of `Pass` into `Network::train_steps` (new
-  `net/steps.rs`) with its lazy per-entry cache. `Pass::next` prices its steps in seconds and adds the line's
-  candidate crossovers; `reach_from` prices the same steps in metres. No second copy of the rules exists.
+- **One step function, shared.** `Pass::next` (net/cycle.rs) is where the router decides what a train arriving on an
+  entry may do next: moves (`moves_from_bent`), turns (`turns_from`) where it may turn, stub steps (`stub_steps`, a
+  reversing one only where it may turn, `stub_shunt_out_ok` ones skipped right after a shunt), a shunt's ways out
+  (`shunt_out`) right after a shunt, and shunts (`shunts_from` + `shunt_walk` + `shunt_back`) where it may reverse
+  partway, all filtered by `FarTurn::barred` and `entry_d`. That composition moves out of `Pass` into
+  `Network::train_steps` (new `net/steps.rs`) with its lazy per-entry cache. `Pass::next` prices the steps in seconds
+  and adds its candidates; `reach_from` prices the same steps in metres. No second copy of the rules exists.
 - **"Any train"** is the router's own permissions for an open normal line with an Auto stop wherever one fits:
-  - it may turn back wherever `turn_point(p)` holds. That is exactly where the router lets a line turn: an Auto stop
-    matches `stand_at`, which is `stop_point` on the arriving track and side, the same test `turn_point` makes, and
-    track ends are in both;
-  - it may shunt anywhere `shunts_from` offers (a normal line may reverse partway, and only circle lines lock it);
-  - its train is the shortest there is, one car: `shunt_m(&[])` = 20 m + 2 x 20 m = 60 m in. Shunts walk with no
-    own stops (`shunt_walk(.., &[], ..)`).
-  - its kind is the start piece's (`FarTurn { tram, mirror: &[] }`), as today.
+  it turns back wherever `turn_point(p)` holds (an Auto stop matches `stand_at` = `stop_point` on the arriving track
+  and side, the same test, and track ends are in both; lent turn points are a subset); it may shunt wherever
+  `shunts_from` offers (only circle lines lock that); its train is one car, `shunt_m(&[])` = 60 m, and shunts walk
+  with no stops of its own; its kind is the start piece's (`FarTurn { tram, mirror: &[] }`), as today.
 - **Invariant:** a track part is reached in a direction exactly when some sequence of `train_steps` from the point
-  gets a train onto it that way, turning where any train may. Every entry a routed line runs on is therefore
-  painted, and nothing is painted that no step leads to.
+  gets a train onto it that way, turning where any train may. Every entry a routed line runs on is painted, and
+  nothing is painted that no step leads to.
 - **Why nothing simpler works:** adding stubs and shunts inside reach.rs is the copied rule set she ruled out (the
-  `from_shunt` exits, the stub filter, the barred filter and the turn gate would all exist twice). Building a dummy
-  `Pass` for a fake line drags in layers, lends and stop matching that "any train" doesn't have.
-- **Two known gaps, by design:**
-  - candidate crossovers (`cands`, `into_cands`) stay out: they are track that doesn't exist yet;
-  - the router's whole-path check `stubs_use_single` (two Ys offering opposite halves of one stub turn) isn't a
-    step rule. A stub leg reached only through such a half turn can show reached. It's rare, and DECISIONS.md
-    records it.
+  after-shunt exits, the stub filter, the barred filter and the turn gate would exist twice). A dummy `Pass` for a
+  fake line drags in layers, lends and stop matching that "any train" doesn't have.
+- **Known gap, by design:** the router's whole-path check `stubs_use_single` (two Ys offering opposite halves of one
+  stub turn) isn't a step rule; a leg reached only through such a half turn can show reached. Rare; DECISIONS.md.
 
-## What "distance" means now, and the colouring
-- Distance is the **shortest train path in metres** from the point. A turn back adds 0 m. A stub turn adds the
-  wrong-way legs it runs (their `entry_len`). A shunt adds its run in and back out: 2 x 60 m = 120 m for the
-  one-car train. The colour ramp, the grey for unreached track, the readout and the row format all stay as they
-  are. The app does not change.
-- A shunt's partial legs are not painted. Its in-leg is ordinary track that is reached anyway when a move leads
-  onto it, and the train runs only 60 m of the way back. After a shunt the search sits on a separate state keyed
-  by entry: those states feed the router's after-shunt exits and give no row.
+## Distance and colouring
+Distance is the **shortest train path in metres**. A turn back adds 0 m, a stub turn its wrong-way legs
+(`entry_len`), a shunt 2 x 60 m = 120 m. Ramp, grey, readout and row format are unchanged; the app does not change.
+A shunt's partial legs are not painted (the in-leg is reached anyway when a move leads onto it). After a shunt the
+search sits on a separate state keyed by entry, feeding the after-shunt exits and giving no row.
 
-## Changes
-- **New `net/steps.rs`:** `StepCache` (moves, turns, ways_out, stubs, shunts per stop set; the five built-track
-  fields of `Successors`, which keeps `candidates` plus one `StepCache`), `StepRules` (may turn, may shunt with
-  its stop-set slot, `shunt_m` and stops, after a shunt, the `FarTurn`), `Step { q, time_s, kind }` with kind Move
-  {bent}, Turn, Stub {rev, slow_s}, ShuntOut, Shunt {secs, metres}, and `Network::train_steps(&self, &mut
-  StepCache, p, StepRules)`. Its body is `Pass::next`'s built-track part, moved, with the same laziness. `time_s` is
-  the `entry_time(q)` the cache holds today (the `Exit` pair), computed once when the cache fills.
-- **net/cycle.rs `Pass::next`:** calls `train_steps` and maps each kind to the seconds it has today, reading
-  `time_s` from the step (no `entry_time` call on a cache hit, and the same arithmetic, `tc + total - time_s` for a
-  shunt, so costs stay bit for bit). The tuple it returns, and so `search`, are unchanged. `Successors` loses the
-  five fields to `StepCache`. Candidates still come after the built steps; the order can't change, since candidates
+## Changes (landing 1)
+- **New `net/steps.rs`:** `StepCache` (moves, turns, ways_out, stubs, shunts per stop set: the five built-track
+  fields of `Successors`, which keeps `candidates` plus one `StepCache`), `StepRules` (may turn, may shunt with its
+  stop-set slot, `shunt_m` and stops, after a shunt, the `FarTurn`), `Step { q, time_s, kind }` with kind Move {bent},
+  Turn, Stub {rev, slow_s}, ShuntOut, Shunt {secs, metres}, and `Network::train_steps`. Its body is `Pass::next`'s
+  built-track part, moved, same laziness; `time_s` is the `entry_time(q)` the cache holds today, filled once.
+- **net/cycle.rs `Pass::next`:** calls `train_steps` and maps each kind to today's seconds, reading `time_s` from the
+  step (no `entry_time` on a cache hit; shunt still `tc + total - time_s`, so costs stay bit for bit). Its return
+  tuple and `search` are unchanged. Candidates still come after built steps; order can't change, since candidates
   need a stop or turn point and shunts need neither (Neon's check).
-- **net/propose.rs `cands`, `into_cands`:** they take `&mut Successors`. Only the field path changes, if any.
-- **wasm/reach.rs `reach_from`:** steps through `train_steps` with the "any train" rules above. Metres per step as
-  above. `dist` is keyed by `entry_d`. Shunt arrivals get their own small best map: a Shunt step pushes `(q,
-  after shunt)` at metres so far + the step's `metres` (120 m), never + `entry_len(q)`. A popped heap item whose
-  metres exceed its state's best is stale and skipped, so no state is expanded twice. `track_reach` is unchanged.
-- **docs:** ui-building.md, the reach paragraph: "allows turns at served platforms and track ends where the routing
-  tables permit them. It excludes shunts and stub turns." becomes "turns back, shunts and makes stub turns wherever
-  a train with a stop there could, by the router's own steps." DECISIONS.md gets one line for the two gaps.
-  code-map.md gets a line for `net/steps.rs`.
-- **Track rules:** 0 rows added, 0 removed, 0 rewritten. R27's Check column gains the new test names. The tool now
-  obeys R27 whole instead of a part of it.
+- **net/propose.rs `cands`, `into_cands`:** take `&mut Successors`; only the field path changes, if any.
+- **wasm/reach.rs `reach_from`:** steps through `train_steps` with the "any train" rules. `dist` keyed by `entry_d`.
+  A Shunt step pushes `(q, after shunt)` at metres so far + 120 m (never + `entry_len(q)`). A popped item whose
+  metres exceed its state's best is stale and skipped. `track_reach` unchanged.
+- **docs:** ui-building.md reach paragraph: "allows turns at served platforms and track ends where the routing tables
+  permit them. It excludes shunts and stub turns." becomes "turns back, shunts and makes stub turns wherever a train
+  with a stop there could, by the router's own steps." DECISIONS.md one line for the gap; code-map.md a line for
+  `net/steps.rs`.
+- **Track rules:** 0 rows added, removed or rewritten. R27's Check column gains the new test names.
+
+## Landing 2 (its own task): crossovers the game would lay
+- `build_cands`, `turn_fits`, `far_cand` (net/propose.rs) read only the network, `FarTurn`, `any_room` and three
+  memo maps (`room`, `xo_room`, `turn_room`). They and the maps move from `Pass` into a `StepCtx` in steps.rs that
+  `Pass` owns, and `Successors.candidates` joins `StepCache`. `train_steps` gains a rule "may lay crossovers" giving
+  turnback candidates where it may turn (non-far ones only if `turn_fits`) and same-way ones at a part start (mid
+  anywhere: a new line lays with `MidRun::UntilClosed`). `Pass` keeps its own gating: `off.disabled`, `mid.allows`,
+  `any_room` marking `short`, the far/free turn pricing, `into_cands` (its entries are a subset of the turnback
+  candidates' entries, so reach loses nothing) and clash resolution.
+- `track_reach` sets the rule from `turnbacks_enabled()`: with automatic crossovers off the game lays none, so the
+  tool counts none. A candidate step costs its span, (s1_dm - s0_dm)/10 m; a far one's run past the platform is not
+  added (a lie of a few hundred metres at most, in DECISIONS.md).
+- Track rules: 0 rows; R80 and D1's code column name `steps.rs` for the moved functions. Test: on `double_line()`
+  with its scissors deleted and automatic crossovers on, the return track is reached; with them off, it is not.
 
 ## Readers of what moves (grep, master)
 | Thing | Readers | Owner after |
 |---|---|---|
 | `Successors` built fields | cycle.rs:530-536, :710, :781, :817, :822, :826, :830, :854, :990-991 | `StepCache` (steps.rs) |
-| `Successors.candidates` | propose.rs:103, :105, :260 | stays in cycle.rs |
+| `Successors.candidates` | propose.rs:105 (landing 2: to `StepCache`) | cycle.rs, then steps.rs |
 | `Pass::next` | cycle.rs:814 (def), :994 (only caller) | cycle.rs, built part from `train_steps` |
-| `FarTurn::barred` | shunt.rs:45, cycle.rs:795-796 | shunt.rs (now also read by reach) |
+| `FarTurn::barred` | shunt.rs:45, :227; cycle.rs:795-796 | shunt.rs (now also read by reach) |
+| `cands` / `into_cands` | propose.rs:103, :267; cycle.rs:840, :1002, :1006 | Pass |
+| landing 2: `build_cands`, `turn_fits`, `far_cand`, `room`, `xo_room`, `turn_room`, `any_room` | propose.rs:106, :129, :151, :155, :173, :189, :272-273; cycle.rs:719, :787, :842-843, :1405-1406 | `StepCtx` (steps.rs) |
 | `reach_from` | reach.rs:8, :59 | reach.rs |
 | `track_reach` rows (format unchanged) | app workers/clockQueries.ts:32; map/trackReach.ts:93-96, :109-112 | reach.rs |
-| other searches composing the same calls | wasm/order_table.rs:85-86, :176-180 (hop-time bound for stop order: moves, turns at track ends, stubs; no shunts) | left as is: a lower bound, not a route. Named for the code health review |
+| other searches composing the same calls | wasm/order_table.rs:85-86, :176-180 (hop-time lower bound for stop order, no shunts) | left as is: a bound, not a route; named for the code health review |
 
 ## Deletes
 - reach.rs: the inline `turn_point(p).then(|| turns_from(p))` + `moves_from` step list and the `table_d` read.
@@ -92,44 +102,44 @@ is her complaint. It also reads `table_d`, which drops a stub turn's wrong-way l
 - reach_tests.rs `reach_double_line`: the assertions that the westbound track stays unreached (the comment "Neither
   one-way rail can reverse there by turns_from" and the `r[5].is_nan()` check). Her ask reverses them; this plan is
   the approval for that expected-result change.
+- Landing 2: the three memo fields and `any_room` on `Pass` (moved to `StepCtx`).
 
 ## What the player will see
-In the eyedropper mode, track a train can reach by turning back is coloured as well. On double track she'll see the
-return track coloured past the first station where trains turn, and the far side of a junction coloured where a
-train can shunt past the switch. Grey now means no train at all can get there from the point. Distances count the
-extra run of a shunt (120 m) or a stub turn's wrong-way stretch, so the colour can jump a little at those places. No
-new control, text or setting.
+In the eyedropper mode, track a train can reach by turning back is coloured too. On double track the return track is
+coloured past the first station or crossover where trains can turn, and the far side of a junction where a train can
+reverse past the switch. Grey means no train can get there from the point. Distances count a shunt's extra 120 m or
+a stub turn's wrong-way stretch, so colour can jump a little there. After landing 2, with automatic crossovers on, a
+station on double track with no crossover yet also counts as a place to turn back. No new control, text or setting.
 
 ## Not asked for (out of the build until she says yes)
-- (Counting crossovers the game would lay: answered no, 12-20. The tool shows built track only; DECISIONS.md keeps
-  the note.)
-- **Colour by travel time instead of metres**, with the turnaround times in. It would show that a turn back costs
-  minutes. It's a different tool from her "distance" one, so I'd leave it.
-- **A small mark where the path turns back**, so a gap that only a turn bridges is easy to spot.
+- **Colour by travel time instead of metres**, turnaround minutes included. A different tool; I'd leave it.
+- **A small mark where the path turns back**, so a gap only a turn bridges is easy to spot.
 
 ## Edit time, hover cost, derived state
-- **Edit time:** nothing new runs on an edit with the mode off. The router's step list keeps its per-entry cache
-  and laziness, so `search` does the same work. Stop rule: `agent_cargo.py test --full` passes with no expected
-  result changed outside reach_tests.rs, and one `edit_bench` NYC run against master in the same run (the
-  orchestrator's builder) shows no step change.
-- **Hover/click cost:** one search per new start part (as today), now reaching both directions of most track, plus
-  a shunt check at each branch. Guess 2-3x today's search: a few tens of ms on NYC, a few hundred ms on her Asia
-  save (about 40k directed parts per seed). It runs in the clock worker, with one ask in flight and the latest
-  winning, so the map doesn't freeze; "Calculating" shows meanwhile. An ignored test prints the native time on
-  `T-007-real-nyc.save` and `asianita-day568.save` for the report. That is reporting, not a gate.
-- **Derived state:** none. Nothing is stored. The app's answer stays keyed by world snapshot.
+- **Edit time:** nothing new runs on an edit with the mode off; the router keeps its per-entry cache and laziness.
+  Stop rule: `agent_cargo.py test --full` passes with no expected result changed outside reach_tests.rs, and one
+  `edit_bench` NYC run against master in the same run (orchestrator's builder) shows no step change.
+- **Hover cost:** the tool searches once per newly hovered part, in the clock worker, latest ask wins, "Calculating"
+  meanwhile. It now reaches both ways of most track (about 2x the states) plus a shunt check at each branch, landing
+  2 a crossover check per state on 2+ track. Guess 2-3x today, tens of ms on NYC, hundreds on her Asia save.
+  Measured: an ignored test `t7255_reach_time_real_saves` loads `T-007-real-nyc.save` and `asianita-day568.save`
+  (`mend_tests::load_real`), calls `track_reach` on 20 fixed seeds (every Nth built part), prints ms and rows. It
+  calls only `track_reach`, so the bench builder runs the same file on a master tree and the task tree back to back
+  under the core hold. Stop rule: ms per row returned more than 2x master's (CLAUDE.md's step size) stops the build
+  for a report; total ms is reported either way. Same test, same rule for landing 2 against landing 1.
+- **Derived state:** none. Nothing is stored; the app's answer stays keyed by world snapshot.
 
 ## Tests (wasm/reach_tests.rs; fixtures `double_line()`, `single_loop()` from wasm/tests/scenes.rs)
 - `reach_double_line` (rewritten): from the eastbound track at 1000 m, the westbound track is reached after East's
   stub turn, and the eastbound west of 1000 m after West's. Seed A stays empty (one-way).
-- `reach_paints_every_line_entry` (new, the invariant): on `double_line()`, start on the first entry of line L's
-  `line_path`. Every entry of that path that is not a shunt's partial leg is reached in the way L runs it.
-- `reach_shunts_past_a_switch` (new): the branch and Spur set up as `her_r3_reverse_right_past_a_switch` does. From
-  the branch heading to the switch, the main east of the switch is reached at the switch's distance + 120 m.
-- `reach_gap` and `reach_single_loop` stay unchanged and must pass.
-- Ignored `t7255_reach_time_real_saves`: prints ms and rows per save.
+- `reach_paints_every_line_entry` (new, the invariant): on `double_line()`, from the first entry of line L's
+  `line_path`, every entry of that path that is not a shunt's partial leg is reached the way L runs it.
+- `reach_shunts_past_a_switch` (new): branch and Spur set up as `her_r3_reverse_right_past_a_switch`
+  (her_cases_tests.rs). From the branch heading to the switch, the main past the switch is reached at the switch's
+  distance + 120 m.
+- `reach_gap`, `reach_single_loop` unchanged and must pass. Ignored `t7255_reach_time_real_saves` as above.
 
-## Production files
+## Production files (landing 1)
 - sim/src/track/net/steps.rs (new: `StepCache`, `StepRules`, `Step`, `Network::train_steps`)
 - sim/src/track/net.rs (mod line)
 - sim/src/track/net/cycle.rs#Successors#Pass::next
@@ -137,29 +147,30 @@ new control, text or setting.
 - sim/src/track/wasm/reach.rs#reach_from
 - sim/src/track/wasm/reach_tests.rs#*
 - docs/ui-building.md (reach paragraph), docs/track-rules.md (R27 Check column), docs/code-map.md, DECISIONS.md
+Landing 2 adds: net/propose.rs#build_cands#turn_fits#far_cand, net/cycle.rs#Pass#Pass::new#Pass::next,
+net/steps.rs#*, wasm/reach.rs#reach_from#track_reach, docs/track-rules.md (R80, D1 code column).
 
 ## Done command and budget
 `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (the router's hot path moves), the ignored
-timing test (`-- --ignored --nocapture t7255`), `node trainworld/checks/gates.mjs --change feature`. Budget row "Trip
-figures, sim", plus the `edit_bench` NYC run above (the orchestrator's call). No app change, so no WASM build or game
-run is needed. An optional screenshot on her Warsaw save (docs/test-scenes.md, Line 3 near Legionowo) would show the
-return track coloured. Changelog: one raw item, area build, `--note "extends T-7205"`: "The track reach eyedropper
-counts turning back, shunts and stub turns, as trains do".
+timing test (`-- --ignored --nocapture t7255`), `node trainworld/checks/gates.mjs --change feature`. Budget row
+"Trip figures, sim", plus the `edit_bench` NYC run and the master-vs-tree timing run (orchestrator's builder). No app
+change, so no WASM build or game run. Optional screenshot on her Warsaw save (docs/test-scenes.md, Line 3 near
+Legionowo). Changelog: one raw item, area build, `--note "extends T-7205"`: "The track reach eyedropper counts turning
+back, shunts and stub turns, as trains do". Landing 2 folds into it (`--note "extends T-7255"`).
 
 ## Goals check
-Serves Track 3 ("Trains run only on the track you can see, and turn back only where that track lets them"): the
-tool now shows exactly that. Performance 1 and 2 must not get worse: the router keeps its cache and the edit_bench
-stop rule checks it. No refusal or rollback is added. The plan does what she asked, laid track only (her 12-20 call
-via the orchestrator).
+Serves Track 3 ("Trains run only on the track you can see, and turn back only where that track lets them"). No
+refusal or rollback. Performance 1 and 2: the router keeps its cache and the edit_bench rule checks it; the tool
+itself is used by few players, and its hover time is measured against master.
 
 ## Neon's check (notes/T-7255-check.md), finding by finding
-Both fixes taken: `Step` carries the cached `time_s` (Changes, steps.rs and `Pass::next`), and `reach_from` pushes
-shunt arrivals at + 120 m and skips stale pops (Changes, reach.rs). Its step-order and readers findings agree with
-the plan; `FarTurn::barred` is also called at shunt.rs:227, unchanged. None rejected.
+Both fixes taken: `Step` carries the cached `time_s`, and `reach_from` pushes shunt arrivals at + 120 m and skips
+stale pops. Its step-order and readers findings agree; `FarTurn::barred` at shunt.rs:227 is added to the table. The
+check predates the crossovers split, so landing 2 needs its own check.
 
 ## Estimate and builder
-About 160 lines (steps.rs 80, cycle.rs -50/+25, reach.rs +30/-10, tests 70), sim only. T-7205's sim landing was
-planned at 40-50 min for 140 lines, and this one adds the router refactor and its full suite: **60-75 min. Builder:
-Neon** (sim/ only).
+Landing 1: about 160 lines (steps.rs 80, cycle.rs -50/+25, reach.rs +30/-10, tests 70), sim only; T-7205's sim part
+was planned at 40-50 min for 140 lines, plus the router refactor and full suite: **60-75 min, Neon**. Landing 2:
+about 120 lines, mostly moved (propose.rs to steps.rs) plus one test: **45-60 min, Neon**.
 
 VERDICT: simplest
