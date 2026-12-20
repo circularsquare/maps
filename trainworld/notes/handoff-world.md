@@ -42,7 +42,9 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    waves by region then one solve, est 11 h, need 12 GB; runner b7s08j57w, log scratch/orchestrator/rq-run-br.log).
    Scratch: 1.39/0.230/2.56 -> 1.25/0.166/1.38, expect held (between -46%); trips 7% above the 1.16 bar. Brazil's
    low trips are its own everyday rate (Sao Paulo OD 2017, 0.207 outings a resident a weekday against the 0.832
-   median): asked her whether to look at it. Its five units settle only on T-7110's solver (old: nordeste 5.8% at 100). Then CA; Indonesia
+   median): her 12-19 "floor everything at 0.4 and ceiling at 1.2" landed cab458301 (everyday_rates.BAND), mid-run: the job runs
+   pipeline/ live, so later rows take 0.4. After the job: `everyday_rates.py` over every BR row (wave 1 may hold 0.207)
+   and Korea's 24 packs, then T-7217's check of other factors. Its five units settle only on T-7110's solver (old: nordeste 5.8% at 100). Then CA; Indonesia
    (207 zones, still with the cut, reach 5) has no task in the held-fixes table yet.
    No-cut changelog item c853 lists every country shipped so far (Pakistan added); widen as more ship.
    **T-7110 verdict sent 12-19 ~13:30: land** (scratch/t7110check results.json): never slower to 0.5%, Japan 110 ->
