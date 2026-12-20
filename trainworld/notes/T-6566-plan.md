@@ -3,7 +3,18 @@
 Written 12-20 against master ef134b8e2 by p6566 (Opus, read-only). Paths are under `trainworld/sim/src/track/` unless they
 start with `app/`. Design: notes/edit-independent-of-save-size-2026-12-14.md section 2. Her answer: a-2026-12-14-69. Nothing run.
 
-**At the top.** This is three landings. 11a1 and 11a2 can be built now; 11b needs its own read-only plan first.
+**Plan check (notes/T-6566-check.md, Neon, PASS WITH FIXES).** All four gaps are taken; each is fixed below:
+- hover `preview_rails` dropped;
+- four more face readers added to 11a2;
+- one price leader across a mixed held group;
+- rows also for stations on the changed edges themselves.
+
+One note was not needed: `stations_near` being `pub(crate)` blocks nothing, because wasm/move_plan.rs is in the same crate.
+
+**At the top.** Three landings, filed:
+- 11a1 = T-7230, which lands first;
+- 11a2 = T-6566;
+- 11b = T-7231, which needs its own read-only plan first.
 - 11a2 does what she said on 12-14: built rails stay, and the blueprint shows the new curve. The platform is drawn at its place over the unmoved rails, as in the ask she answered. A platform is held only where it would move a built rail.
 - **The goal (as fast as on empty track) needs 11b.** The cut alone makes every station on built track owe train work, so 11a saves no time by itself.
 - No goal gets less true (see Goals).
@@ -31,7 +42,8 @@ start with `app/`. Design: notes/edit-independent-of-save-size-2026-12-14.md sec
 - Price stays master's: `spread_split` prices a held unbuilt station by `pushes_price` of its planned spread. Those are the same pushes master stores, so the quote is the same (pushes on built track count as built there, as on master).
 - **Drawn shape, worked out on read (11a1):** `held_rails_rows(nodes)` gives the rails of the pieces each named station's planned spread pushes, as Construct lays them (empty if it isn't held).
   - Built on `planned_spreads` (wasm/move_plan.rs), which gains `planned: bool`.
-  - The page draws these rows with the MovePlan blueprint stroke. The hover ghost's `preview_rails` read the same function (R36).
+  - The page draws these rows with the MovePlan blueprint stroke.
+  - The hover is unchanged. Station hovers on track never draw `preview_rails` (`preview_station_pick`, and clock.worker.ts reads them only for free stations), and `trial_light`'s closure can't sketch.
 - **Why nothing simpler:**
   - Derive the hold from built flags ("no room on built track"): a piece built alone under a laid station (R78) would have its rails pulled back at the station's next edit.
   - `MovePlan`: brings `PendingMove` refusals that Track 4 and Track 9 don't list, and its view scans every node.
@@ -45,26 +57,34 @@ start with `app/`. Design: notes/edit-independent-of-save-size-2026-12-14.md sec
     4. A stop at an anchor window end gives straight on and turn back (`cut_from`, `at_cut`, `from_cut`, `turns_into`).
   - 186 non-test call sites of `stops_cut_on`, `cuts_of` and `anchor_of` to class as "a cut trains see" or "a station on this piece".
 
-## Landings (line edit-speed, serve P1; the new ones for the orchestrator to file)
-- **11a1, new, "The blueprint draws a held station's new rails".** Nothing is held before 11a2, so nothing shows. Goal: `held_rails_rows` equals the rails Construct lays.
-- **11a2, T-6566, title kept.** Goal: an island placed on running double track moves no built rail until Construct, and its new curve is drawn. After 11a1.
-- **11b, new, "An unbuilt station on built track leaves trains' parts whole".** T-6566's goal moves here. A 60-minute Opus plan, then about two Neon landings, after 11a2 (both edit wasm/stations.rs and the Construct ops).
+## Landings (line edit-speed, serve P1)
+- **11a1, T-7230, "The blueprint draws a held station's new rails".** Nothing is held before 11a2, so nothing shows. Goal: `held_rails_rows` equals the rails Construct lays.
+- **11a2, T-6566, title kept.** Goal: an island placed on running double track moves no built rail until Construct, and its new curve is drawn. After T-7230.
+- **11b, T-7231, "An unbuilt station on built track leaves trains' parts whole".** T-6566's goal moves here. A 60-minute Opus plan, then about two Neon landings, after T-6566 (both edit wasm/stations.rs and the Construct ops).
 
 ## Places that change
 **11a1**
-- wasm/move_plan.rs: `planned_spreads` (adds `planned`), new `held_rails_rows`.
-- wasm/stations.rs `attempt_with`: preview rails of held stations from the same function.
-- app, workers/clockMain.ts `buildStateSteps`: asks for rows for the held stations `stations_near` finds (net/spread/lanes.rs:18, a lane-reach grid query, as world/history.rs:364 uses it) around the change set's edges, and for touched station nodes; all held stations at load.
+- wasm/move_plan.rs: `planned_spreads` (adds `planned`), new `held_rails_rows(edges, nodes)`.
+- app, workers/clockMain.ts `buildStateSteps`: passes the change set's edges and nodes. The rows cover:
+  - held stations on those edges themselves (`platforms_on` and `anchors_touching`, as world/history.rs:359-369 does);
+  - held stations `stations_near` finds beside them (net/spread/lanes.rs:18 skips the edge itself);
+  - touched station nodes;
+  - every held station, at load.
 - app: protocolState.ts (one field); clockSnapshot.ts `toWorld` keeps a per-station map; game/types.ts `WorldView`; map/movePlan.ts `buildMovePlanDraw` adds them to its strokes.
 **11a2**
 - world/ops.rs `apply_spread_updates`: the hold.
 - net/spread.rs:
   - `lay_blueprint_platforms`: its comparison becomes the shared helper.
-  - `spread_split`: a held unbuilt station is priced on its planned spread, as `held_group` prices a built one.
+  - `spread_split`: a held unbuilt station is priced on its planned spread, as `held_group` prices a built one. In a group with both built and unbuilt held stations, one leader is picked across every active `station_planned` member of `held_members`, skipping `station_off` ones, so `full - others` is charged once.
 - net/stations.rs `note_spread_change`: only a push on a built *track* counts (piece built, track not planned), as trains see it.
 - net/spread/way.rs `covered_shift_ends`: only platforms that take room.
 - wasm/stations.rs `station_faces`: an unbuilt station's box takes its planned sides, so it is drawn at its final place over the unmoved rails.
 - wasm/platpic.rs `station_rows`: "held" marks stay on built stations only (Not asked for 2).
+- Readers of `face & FACE_SIDES` that must read a held unbuilt station's planned sides:
+  - wasm/copy.rs `ops_for` (:342): pastes `face_planned(face)` for every station, not only built ones.
+  - wasm/platpic.rs `edit_platform_edges` (:294-309): `had_sides` also counts `face_plan(face) != 0`, so a held platform doesn't take the T-5024 pre-faces branch.
+  - wasm/across.rs `station_pick_with` (:419-424): reads `face_planned(face) & FACE_SIDES`.
+  - wasm/wedge.rs `station_islands_list` (:816): reads `face_planned(face)`, as the same file does at :560, :606 and :668.
 - docs/track-and-service.md "Stations", T-4829 paragraph: "On a station still in the blueprint a change is made at once" gains "unless it would move built track".
 
 ## Readers, from a search (owner)
@@ -78,7 +98,6 @@ start with `app/`. Design: notes/edit-independent-of-save-size-2026-12-14.md sec
 - `face_blueprint` (net.rs:456): not used by the hold, so its readers are untouched (net/stations.rs:187, :334, :700, :817; wasm/stations.rs:239, :1821, among others).
 - `face_plan` with laid sides 0 (net.rs:464, T-5024 uses it on pre-faces platforms): `face_valid` (net.rs:438) already allows it.
 - `planned_spreads` (wasm/move_plan.rs:605): :505.
-- `preview_rails`: written at wasm/stations.rs:408; read at wasm/polylines.rs:1452 and app clock.worker.ts:1117.
 - MovePlan overlay: app clockMain.ts:726, clockSnapshot.ts:620, main.ts:456-457, map/renderer.ts:1267.
 
 ## Deletes
@@ -87,7 +106,7 @@ start with `app/`. Design: notes/edit-independent-of-save-size-2026-12-14.md sec
 ## What the player will see
 - **11a1 and 11b:** nothing (11b only makes the click quicker).
 - **11a2:** a blueprint station whose platform goes between built tracks no longer moves those tracks.
-  - The platform is drawn at its place over the rails, and the rails' new curve in blueprint blue, as the hover ghost shows it.
+  - The platform is drawn at its place over the rails, and the rails' new curve in blueprint blue. The hover ghost is as today.
   - Trains keep running on the old rails. At Construct the tracks move apart and the station is charged what the quote said.
   - A station that moves no built track looks and costs as today. No new player text.
   - Changelog (area track): "A blueprint station on built track leaves the rails where they are until Construct, and shows their new curve."
@@ -99,23 +118,27 @@ start with `app/`. Design: notes/edit-independent-of-save-size-2026-12-14.md sec
 ## Edit time, derived state, rules, goals
 - **Edit time ok.** 11a2 adds one spread solve and one planned-spread check for a held station the edit touches. 11a1 makes rows only for stations the change set names, each sketching its own spread on its own pieces, not `try_with_planned_view` (that scans every node). A whole pass happens only at load.
 - **Derived state:** the hold lives in the face (no new field). The page's per-station held-rails map is a cache owned by `toWorld`: replaced for each station named, dropped on empty rows, rebuilt at load.
-- **Track rules:** enforces R3, R16, R36, R78, R104. Added 0, removed 0, rewritten 0. R16's test column gains the 11a2 test; R36's code column gains `held_rails_rows`.
+- **Track rules:** enforces R3, R16, R78, R104. Added 0, removed 0, rewritten 0. R16's test column gains the 11a2 test.
 - **Goals:** Track 1 holds, and is more true. Track 9: no new refusal; the planned-spread check gives a reason Track 9 already lists. If a click master accepts is refused, stop and report the scene.
 
 ## Production files
-- 11a1: trainworld/sim/src/track/wasm/move_plan.rs#planned_spreads#held_rails_rows, trainworld/sim/src/track/wasm/stations.rs#attempt_with,
-  trainworld/sim/src/track/wasm/move_plan_tests.rs#t6566_held_rails_rows_are_constructs_rails, trainworld/app/src/workers/clockMain.ts#buildStateSteps,
+- 11a1 (T-7230): trainworld/sim/src/track/wasm/move_plan.rs#planned_spreads#held_rails_rows,
+  trainworld/sim/src/track/wasm/move_plan_tests.rs#t7230_held_rails_rows_are_constructs_rails, trainworld/app/src/workers/clockMain.ts#buildStateSteps,
   trainworld/app/src/workers/protocolState.ts#ClockState, trainworld/app/src/workers/clockSnapshot.ts#toWorld, trainworld/app/src/game/types.ts#WorldView,
   trainworld/app/src/map/movePlan.ts#buildMovePlanDraw
-- 11a2: trainworld/sim/src/track/world/ops.rs#apply_spread_updates, trainworld/sim/src/track/net/spread.rs#lay_blueprint_platforms#spread_split,
+- 11a2 (T-6566): trainworld/sim/src/track/world/ops.rs#apply_spread_updates, trainworld/sim/src/track/net/spread.rs#lay_blueprint_platforms#spread_split,
   trainworld/sim/src/track/net/stations.rs#note_spread_change, trainworld/sim/src/track/net/spread/way.rs#covered_shift_ends,
-  trainworld/sim/src/track/wasm/platpic.rs#station_rows, trainworld/sim/src/track/wasm/stations.rs#station_faces,
+  trainworld/sim/src/track/wasm/platpic.rs#station_rows#edit_platform_edges, trainworld/sim/src/track/wasm/stations.rs#station_faces,
+  trainworld/sim/src/track/wasm/copy.rs#ops_for, trainworld/sim/src/track/wasm/across.rs#station_pick_with, trainworld/sim/src/track/wasm/wedge.rs#station_islands_list,
   trainworld/sim/src/track/wasm/spread_tests.rs#t6566_island_on_built_double_holds_until_construct,
-  trainworld/docs/track-and-service.md, trainworld/docs/track-rules.md (R16, R36 columns)
+  trainworld/docs/track-and-service.md, trainworld/docs/track-rules.md (R16 test column)
 
 ## Tests and done command
 - **Fixture:** `straight(2, 3000.0, ..)` (wasm/tests/scenes.rs:472) with `TEMPLATE_ISLAND`, as `t6362_station_over_built_and_planned_track` (wasm/tests/blueprint_tests.rs:4) uses it. Rails compared with `snapshot_rails` and `assert_rails_kept` (wasm/offset_tests.rs:313, :391).
-- **11a1, `t6566_held_rails_rows_are_constructs_rails`:** a station given held faces by one `Op::Station` in the test. Its rows equal `rail_polylines_in` after `construct_all` (1 mm); a station that isn't held gives empty rows.
+- **11a1, `t7230_held_rails_rows_are_constructs_rails`:** a station given held faces by one `Op::Station` in the test.
+  - Its rows equal `rail_polylines_in` after `construct_all` (1 mm).
+  - It is found when only its own piece is in the changed edges.
+  - A station that isn't held gives empty rows.
 - **11a2, `t6566_island_on_built_double_holds_until_construct`.** Island placed on the constructed double with a running line:
   1. Built rails kept (1 mm), and the built piece's record (`edge_data`) unchanged. No push on a built track, `station_planned` true.
   2. `held_rails_rows` equals the rails after `construct_all`.
@@ -124,7 +147,8 @@ start with `app/`. Design: notes/edit-independent-of-save-size-2026-12-14.md sec
   5. A planned line stopping there routes as in the twin.
   6. Undo and redo give back the same `save()` bytes.
   7. A Side station is not held, and its faces are master's.
-  8. The hover's `preview_rails` equal the held rows. If `trial_light`'s closure can't sketch, stop and report.
+  8. Copy and paste the held station onto unbuilt track: the pasted station is laid, not held. Its picture, its pick rows and its wedge island read the planned sides.
+  9. A built held station and an unbuilt held station in one spread group: the quote equals `last_charge`, with the spread charged once.
 - **Stop and report** if any existing test's expected result changes. The search looked only at tests that call `construct_all()` and then place a station in the same function. It found none: those assert on built stations, which already hold (`t5066_...`, `t7197_...`).
 - **Done, both:** `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, `node trainworld/checks/gates.mjs --change feature`. 11a2 also: one game run on its own Vite, with a screenshot of the island on a built double, zoomed in.
 - **Budget:** App logic + Trip figures, sim, with no benchmark. 11b's bench is the one that counts: her North America save, a station click on a trunk against open ground, in the same session.
