@@ -416,7 +416,7 @@ impl TrackApi {
                 if pp != piece {
                     continue;
                 }
-                let mut f = face & FACE_SIDES;
+                let mut f = face_planned(face) & FACE_SIDES;
                 if f == 0 && n >= 2 {
                     if let Some(slot) = recs.slot_of(key) {
                         f = if 2 * (slot as usize) < n { FACE_LEFT } else { FACE_RIGHT };

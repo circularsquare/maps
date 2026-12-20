@@ -67,6 +67,13 @@ fn island_auto_wedge_in_y_and_undo() {
     assert_eq!(isl.len(), 9, "one 9-tuple island pair: {isl:?}");
     assert_eq!(isl[2], 0.0, "same direction -> turned = 0");
     assert!(isl[5] < 0.05 && isl[6] > 0.95, "full stretch qualifies: {:?}", &isl[5..9]);
+    let mut d = a.w.net.station_data(ms[0]).unwrap();
+    for PlatformAt::On { face, .. } in d.at.all_mut() {
+        *face = crate::track::net::with_face_plan(*face & !FACE_SIDES, *face & FACE_SIDES);
+    }
+    let undo = a.w.sketch(Op::Station { node: ms[0], data: Some(d) }, false).unwrap();
+    assert_eq!(a.station_islands(), isl);
+    a.w.unsketch(undo);
     assert_eq!(a.undo(), 0);
     assert!(anchors(&a).is_empty());
     assert!(a.station_islands().is_empty());

@@ -813,7 +813,7 @@ impl TrackApi {
                         continue;
                     }
                     let Some(slot) = recs.slot_of(key) else { continue };
-                    let f = face & FACE_SIDES;
+                    let f = face_planned(face) & FACE_SIDES;
                     if let Some(x) = sf.iter_mut().find(|x| x.0 == slot as usize) {
                         x.1 |= f;
                     } else {

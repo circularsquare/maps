@@ -124,7 +124,7 @@ impl Network {
         });
         if rest.is_empty() {
             if let Some(old) = self.stations[i].take() {
-                Self::note_spread_change(&mut self.touch, &self.edge_built, &old.spread, &[]);
+                Self::note_spread_change(&mut self.touch, &self.edge_built, &self.edge_recs, &old.spread, &[]);
             }
             self.station_free.push(s.0);
         }
@@ -1038,17 +1038,18 @@ impl Network {
             return st.spread.clone();
         }
         let old = std::mem::replace(&mut st.spread, pushes);
-        Self::note_spread_change(&mut self.touch, &self.edge_built, &old, &st.spread);
+        Self::note_spread_change(&mut self.touch, &self.edge_built, &self.edge_recs, &old, &st.spread);
         *self.spread_index.borrow_mut() = None;
         old
     }
 
-    fn note_spread_change(touch: &mut Touch, built: &[bool], old: &[Push], new: &[Push]) {
+    fn note_spread_change(touch: &mut Touch, built: &[bool], tracks: &[Tracks], old: &[Push], new: &[Push]) {
         for p in old.iter().chain(new) {
             let e = p.piece;
             touch.spread_edges.push(e);
-            if built.get(e as usize) == Some(&true)
-                && (old.is_empty() || new.is_empty() || old.iter().filter(|p| p.piece == e).ne(new.iter().filter(|p| p.piece == e)))
+            let same_track = |q: &&Push| q.piece == e && q.key == p.key;
+            if Self::built_track(built, tracks, e, p.key)
+                && old.iter().filter(same_track).ne(new.iter().filter(same_track))
             {
                 touch.built_edges.push(e);
             }

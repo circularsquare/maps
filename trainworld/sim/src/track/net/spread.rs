@@ -670,16 +670,22 @@ impl Network {
         let before = self.spread_before(sn, owner);
         let ask = SpreadAsk { node: sn, planned: false, before: Some(&before), relaid: Some((node, &candidate)), ..Default::default() };
         let (_, Ok(pushes), _) = self.compute_station_spread(sn, ask) else { return };
-        let built_track = |piece: u32, key: u8| {
-            let i = piece as usize;
-            self.edge_ok(piece)
-                && self.edge_built[i]
-                && self.edge_recs[i].recs().iter().any(|r| r.key == key && !r.planned)
-        };
-        let mut old_built: Vec<Push> = before.pushes.iter().copied().filter(|p| built_track(p.piece, p.key)).collect();
-        let mut new_built: Vec<Push> = pushes.iter().copied().filter(|p| built_track(p.piece, p.key)).collect();
+        if !self.moves_built_tracks(&before.pushes, &pushes) {
+            *at = candidate;
+        }
+    }
+
+    pub(crate) fn built_track(built: &[bool], tracks: &[Tracks], piece: u32, key: u8) -> bool {
+        let i = piece as usize;
+        built.get(i) == Some(&true) && tracks[i].recs().iter().any(|r| r.key == key && !r.planned)
+    }
+
+    pub(crate) fn moves_built_tracks(&self, old: &[Push], new: &[Push]) -> bool {
+        let built = |p: &&Push| Self::built_track(&self.edge_built, &self.edge_recs, p.piece, p.key);
+        let mut old_built: Vec<_> = old.iter().filter(built).copied().collect();
+        let mut new_built: Vec<_> = new.iter().filter(built).copied().collect();
         if old_built.len() != new_built.len() {
-            return;
+            return true;
         }
         let by_span = |a: &Push, b: &Push| {
             (a.piece, a.key)
@@ -689,7 +695,7 @@ impl Network {
         };
         old_built.sort_unstable_by(by_span);
         new_built.sort_unstable_by(by_span);
-        let same = old_built.iter().zip(&new_built).all(|(a, b)| {
+        !old_built.iter().zip(&new_built).all(|(a, b)| {
             a.piece == b.piece
                 && a.key == b.key
                 && (a.d - b.d).abs() <= 1e-3
@@ -697,10 +703,7 @@ impl Network {
                 && (a.s[1] - b.s[1]).abs() <= 1e-3
                 && (a.l[0] - b.l[0]).abs() <= 1e-3
                 && (a.l[1] - b.l[1]).abs() <= 1e-3
-        });
-        if same {
-            *at = candidate;
-        }
+        })
     }
 
     fn planned_spread_with(&self, n: u32, active: Option<&[u32]>, off: &[u32], widen: Option<(u32, u8)>)
@@ -732,6 +735,10 @@ impl Network {
     fn solve_cluster(&self, nodes: &[u32], plats: &[SpreadPlatform], cluster: Vec<u32>, ask: SpreadAsk<'_>)
         -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>)
     {
+        // The piece may have been built on its own with the station's previous curve already in place.
+        if !ask.planned && plats.is_empty() && self.fully_held(ask.node) {
+            return (cluster, Ok(self.live_stored_spread(ask.node)), vec![]);
+        }
         match self.spread_groups(nodes, plats, ask) {
             Ok((pushes, seamed)) => (cluster, Ok(pushes), seamed),
             Err(e) => (cluster, Err(e), vec![]),
@@ -1718,6 +1725,10 @@ impl Network {
         self.station_faces_any(n, |f| face_plan(f) != 0)
     }
 
+    pub(crate) fn fully_held(&self, n: u32) -> bool {
+        !self.station_built(n) && self.station_planned(n) && !self.station_faces_any(n, face_laid)
+    }
+
     fn station_faces_any(&self, n: u32, hit: impl Fn(u16) -> bool) -> bool {
         let any = |m: u32| self.node_platforms(m).any(|(_, p)| matches!(p.at(), Some(PlatformAt::On { face, .. }) if hit(face)));
         match self.station_of(n) {
@@ -1787,42 +1798,50 @@ impl Network {
         (active, off)
     }
 
-    fn held_price(&self, active: &[u32], off: &[u32], n: u32, widen: Option<(u32, u8)>) -> Option<f64> {
+    fn held_price(&self, active: &[u32], off: &[u32], n: u32, widen: Option<(u32, u8)>) -> Option<(f64, f64)> {
         if active.is_empty() {
-            return Some(0.0);
+            return Some((0.0, 0.0));
         }
         let pushes = self.planned_spread_with(n, Some(active), off, widen).1.ok()?;
-        Some(self.pushes_price(&pushes).0)
+        Some(self.pushes_price(&pushes))
     }
 
     /// Active members and full planned spread price (US$M) for a built station with held sides (or a hovered edge add).
     pub(crate) fn held_group(&self, n: u32, widen: Option<(u32, u8)>) -> Option<(Vec<u32>, f64)> {
         let (active, off) = self.held_members(n, widen);
-        let full = self.held_price(&active, &off, n, widen)?;
+        let (full, _) = self.held_price(&active, &off, n, widen)?;
         Some((active, full))
+    }
+
+    /// A quote includes planned pushes on built track, but only built stations contribute to the built total.
+    pub(crate) fn built_spread_price(&self, n: u32) -> f64 {
+        if self.station_built(n) { self.spread_split(n).1 } else { 0.0 }
     }
 
     /// Only moved tracks contribute to (all, built) in US$M. The piece already paid for road crossings.
     /// The quote is all after Construct minus built now. A group with held platform sides is priced once by
-    /// `held_group`, with the first built held station carrying the extra over its partners' store prices and
+    /// `held_group`, with the first active held station carrying the extra over its partners' store prices and
     /// never refunding its own laid spread.
     pub fn spread_split(&self, n: u32) -> (f64, f64) {
         if !self.station_faced(n) || self.spread_node(n) != n {
             return (0.0, 0.0);
         }
         let own = self.store_split(n);
-        if !self.station_built(n) || !self.station_planned(n) {
+        if self.station_off(n) || !self.station_planned(n) {
             return own;
         }
         let (members, off) = self.held_members(n, None);
-        if members.iter().copied().find(|&m| self.station_built(m) && self.station_planned(m)) != Some(n) {
+        if members.iter().copied().find(|&m| self.station_planned(m)) != Some(n) {
             return own;
         }
-        let Some(full) = self.held_price(&members, &off, n, None) else {
+        let Some((full, built)) = self.held_price(&members, &off, n, None) else {
             return (own.1, own.1);
         };
-        let others: f64 = members.iter().copied().filter(|&m| m != n).map(|m| self.store_split(m).0).sum();
-        ((full - others).max(own.1), own.1)
+        let others = members.iter().copied().filter(|&m| m != n).map(|m| self.store_split(m))
+            .fold((0.0, 0.0), |(a, b), (x, y)| (a + x, b + y));
+        let all = (full - others.0).max(own.1);
+        let laid = if self.station_built(n) { own.1 } else { (built - others.1).clamp(0.0, all) };
+        (all, laid)
     }
 
     /// `spread_split` of the moved tracks `pushes`.
@@ -1858,7 +1877,7 @@ impl Network {
                 *total += fraction;
             };
             add(all);
-            if self.edge_built[i] && !self.edge_recs[i].recs().iter().any(|r| r.key == key && r.planned) {
+            if Self::built_track(&self.edge_built, &self.edge_recs, piece, key) {
                 add(built);
             }
         }

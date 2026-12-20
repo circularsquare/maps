@@ -165,15 +165,9 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     assert_eq!(a.add_station_as(3, e, 1500.0, 0.0, 120, "Av E".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", a.issues());
     let av = station_named(&a, "Av E");
 
-    // Hold Av E's faces in `face_plan` (laid sides = 0) with one Op::Station.
-    let mut sd = a.w.net.station_data(av).unwrap();
-    for p in sd.at.all_mut() {
-        let PlatformAt::On { face, .. } = p;
-        let sides = *face & FACE_SIDES;
-        assert_ne!(sides, 0);
-        *face = with_face_plan(*face & !FACE_SIDES, sides);
+    for PlatformAt::On { face, .. } in a.w.net.station_data(av).unwrap().at.all() {
+        assert_eq!(face & FACE_SIDES, 0);
     }
-    assert_eq!(a.run(Op::Station { node: av, data: Some(sd) }), 0, "{}", a.issues());
     assert!(!a.w.net.station_built(av));
     assert!(a.w.net.station_planned(av));
     assert!(a.w.net.stored_spread(av).is_empty());
@@ -263,7 +257,6 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     // Non-empty `before`: one platform laid (non-empty stored spread), the second held in `face_plan`.
     let s2 = straight(2, 3000.0, &[(300.0, "W 2nd St")]);
     let mut b = s2.a;
-    assert_eq!(b.construct_all(), 0, "{}", b.issues());
     let e2 = edge_at(&b, 1500.0);
     assert_eq!(b.add_station_as(3, e2, 1500.0, 0.0, 120, "Av E".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", b.issues());
     let av2 = station_named(&b, "Av E");

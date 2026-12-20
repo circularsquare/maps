@@ -291,7 +291,7 @@ impl TrackApi {
         } else if moved_track {
             new
         } else {
-            let had_sides = face & FACE_SIDES != 0;
+            let had_sides = face & FACE_SIDES != 0 || (!old.built && face_plan(face) != 0);
             let drawn = if had_sides {
                 face & FACE_SIDES
             } else {
@@ -571,7 +571,7 @@ impl TrackApi {
                     let f = if face_plan(face) != 0 { face_planned(face) } else { laid };
                     let up_is_left = up_is_piece_left(net, piece, mid, right);
                     let held = |right_side: bool| {
-                        face_plan(face) != 0 && (edge_state(f, right_side) == 0) != (edge_state(laid, right_side) == 0)
+                        net.station_built(n) && face_plan(face) != 0 && (edge_state(f, right_side) == 0) != (edge_state(laid, right_side) == 0)
                     };
                     r.edges = edge_state(f, !up_is_left) + 4 * edge_state(f, up_is_left) + 16 * held(!up_is_left) as u8 + 32 * held(up_is_left) as u8;
                     if net.station_built(n) && (f & FACE_SIDES) != FACE_SIDES {

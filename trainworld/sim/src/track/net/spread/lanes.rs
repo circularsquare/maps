@@ -435,7 +435,8 @@ impl Network {
     }
 
     pub(super) fn spread_delta(&self, ls: &mut LaneShifts, before: &Before, added: Option<&[(u32, u8)]>) -> bool {
-        if (added.is_none() && before.pushes.is_empty()) || before.plats.iter().any(|p| !self.edge_ok(p.0))
+        // With no laid faces to subtract, adding the planned shift to a retained curve would count it twice.
+        if (added.is_none() && (before.pushes.is_empty() || before.plats.is_empty())) || before.plats.iter().any(|p| !self.edge_ok(p.0))
             || (added.is_some() && before.pushes.iter().any(|p| !self.edge_ok(p.piece))) {
             return false;
         }

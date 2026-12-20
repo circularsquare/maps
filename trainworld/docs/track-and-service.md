@@ -973,10 +973,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   Construct (her 11-29: "click construct to finalize and shift the tracks"): the face keeps the sides laid now, which trains run
   past and the map draws (an edge going away keeps no use), and holds the new sides in bits 6 and 7 (save level 59). The edit is undoable and costs nothing;
   setting the sides back as laid drops it. The station is in the blueprint meanwhile (Construct All, its own Construct button
-  and the quote reach it), priced once per side-by-side group (`held_group`, with the first built held station carrying what
+  and the quote reach it), priced once per side-by-side group (`held_group`, with the first active held station carrying what
   the group adds over its partners' stored prices and never below its own laid price, whose tracks still in
   the blueprint, beside it, Construct no longer spreads), so Construct charges the spread it adds and taking a spread away
-  charges and refunds nothing, whatever else the same Construct builds. The room check reads both. On a station still in the blueprint a change is made at once. A blueprint platform added to a constructed station whose room moves no built track has its sides laid at once and its room taken then, while still being built and charged at Construct.
+  charges and refunds nothing, whatever else the same Construct builds. The room check reads both. On a station still in the blueprint a change takes effect immediately unless it would move built track. In that case the platform sides wait for Construct. The map shows the planned curve in blueprint blue over the existing rails. A blueprint platform added to a constructed station whose room moves no built track has its sides laid at once and its room taken then, while still being built and charged at Construct.
 - **One-track stations** (T-3332, notes/T-3332.md; `StationData::one`, `wasm/onetrack.rs`): a station's
   platform on one track only (a **one way station**; both tracks is a **two way station**), placed with the station
   bar's Single platform (T-3963) and switched in the station panel's platform picture (a platform block removed or a dashed box added, ui-inspectors.md "Station view"; T-3964). On double track (each pair of quad) the platform is on

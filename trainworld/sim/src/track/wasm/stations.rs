@@ -241,6 +241,7 @@ impl TrackApi {
             }
             on_single += 1;
             let Some(slot) = recs.slot_of(key) else { continue };
+            let pf = if net.station_built(node) { pf } else { crate::track::net::face_planned(pf) };
             let f = if pf & FACE_SIDES != 0 {
                 let sides = pf & FACE_SIDES;
                 let mut out = sides;

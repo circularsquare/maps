@@ -8,6 +8,205 @@ use super::*;
 use crate::track::geom;
 use crate::track::wasm::test_util::api_rich as api;
 
+#[test]
+fn t6566_island_on_built_double_holds_until_construct() {
+    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
+    use crate::track::wasm::test_util::{edge_at, scenes::{straight, station_named}};
+    let scene = || {
+        let s = straight(2, 3000.0, &[(300.0, "West"), (2700.0, "East")]);
+        let mut a = s.a;
+        let e = edge_at(&a, 1500.0);
+        assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 0, 30.0, 180.0, 6, 0, "Local".into()), 0, "{}", a.issues());
+        (a, l)
+    };
+    let add = |a: &mut TrackApi, template| {
+        let e = edge_at(a, 1500.0);
+        assert_eq!(a.add_station_as(3, e, 1500.0, 0.0, 120, "Middle".into(), template, 2, 1500.0, 0.0), 0, "{}", a.issues());
+        station_named(a, "Middle")
+    };
+    let (mut a, l) = scene();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running);
+    let e = edge_at(&a, 1500.0);
+    // The game finishes pending train work before saving the line rates.
+    let save = |a: &mut TrackApi| {
+        a.settle_owed();
+        a.save()
+    };
+    let before = save(&mut a);
+    let record = a.w.net.edge_data(e);
+    let rails = snapshot_rails(&a.w.net, 2.0);
+    let m = add(&mut a, TEMPLATE_ISLAND);
+    assert_eq!(a.w.net.edge_data(e), record);
+    assert_rails_kept("unbuilt island", &a.w.net, &rails, 1.0);
+    assert!(a.w.net.station_planned(m));
+    assert!(a.w.net.stored_spread(m).is_empty());
+    let held = save(&mut a);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(save(&mut a), before);
+    assert_eq!(a.redo(), 0);
+    assert_eq!(save(&mut a), held);
+    let quote: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+    assert!((quote - 72.50733828916515).abs() < 1e-6, "{quote}");
+
+    let split = a.w.net.spread_split(m);
+    assert!((split.0 - 15.507338289165155).abs() < 1e-6 && split.0 == split.1);
+    let (mut twin, _) = scene();
+    let t = add(&mut twin, TEMPLATE_ISLAND);
+    assert!(!twin.w.net.station_planned(t));
+    assert_eq!(a.station_faces(m), twin.station_faces(t));
+    assert_eq!(edges_of(&a, m), edges_of(&twin, t));
+    let pick = |a: &TrackApi| {
+        let rows = a.station_pick(e, 1500.0, 0.0, 120, TEMPLATE_ISLAND, 2, 1500.0, 0.0);
+        rows[super::stations::STATION_PICK_HEADER..].chunks_exact(super::stations::STATION_PICK_STRIDE)
+            .map(|r| (r[5], r[7])).collect::<Vec<_>>()
+    };
+    assert_eq!(pick(&a), pick(&twin));
+    let clip = a.clip(&[e], &[m]);
+    let mut pasted = api();
+    assert_eq!(pasted.paste(&clip, crate::track::save::LEVEL), 0, "{}", pasted.issues());
+    let p = station(&pasted);
+    assert!(!pasted.w.net.station_planned(p));
+    assert!(!pasted.w.net.stored_spread(p).is_empty());
+    assert_eq!(pasted.station_faces(p), a.station_faces(m));
+
+    let stopping = |a: &mut TrackApi, middle| {
+        let stops = [station_named(a, "West"), middle, station_named(a, "East")];
+        let id = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(id, &stops, 4, 2, 0, 30.0, 180.0, 6, 0, "Stops".into()), 0, "{}", a.issues());
+        let path = a.w.net.line_data(id).unwrap().path;
+        assert_eq!(a.undo(), 0);
+        path
+    };
+    assert_eq!(stopping(&mut a, m), stopping(&mut twin, t));
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!((quote - a.last_charge()).abs() < 1e-6);
+    assert_eq!(twin.construct_all(), 0, "{}", twin.issues());
+    assert_rails_kept("built twin", &a.w.net, &snapshot_rails(&twin.w.net, 2.0), 1.0);
+
+    let (mut side, _) = scene();
+    assert_eq!(side.construct_all(), 0);
+    let s = add(&mut side, TEMPLATE_SIDE);
+    assert!(!side.w.net.station_planned(s));
+    assert_eq!(side.station_faces(s), side.station_faces(station_named(&side, "West")));
+
+    // Constructing the piece alone makes the first island's curve real before the station is built.
+    let lengthened = |build_piece: bool| {
+        let mut a = straight(2, 3000.0, &[]).a;
+        let m = add(&mut a, TEMPLATE_ISLAND);
+        if build_piece {
+            let e = edge_at(&a, 1500.0);
+            assert_eq!(a.construct(&[e], &[]), 0, "{}", a.issues());
+            assert!(a.w.net.edge_built[e as usize] && !a.w.net.station_built(m));
+        }
+        let old = a.w.net.stored_spread(m).to_vec();
+        assert!(!old.is_empty());
+        let rails = snapshot_rails(&a.w.net, 2.0);
+        assert_eq!(a.set_station_props(m, 200, "Middle".into()), 0, "{}", a.issues());
+        assert_eq!(a.w.net.station_planned(m), build_piece);
+        if build_piece {
+            assert_eq!(a.w.net.stored_spread(m), old);
+            assert_rails_kept("piece built alone", &a.w.net, &rails, 1.0);
+        }
+        let planned = a.w.net.station_spread_as(m, true).unwrap();
+        assert_ne!(planned, old);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert_eq!(a.w.net.stored_spread(m), planned);
+        a
+    };
+    let built = lengthened(true);
+    assert_rails_kept("lengthened twin", &built.w.net, &snapshot_rails(&lengthened(false).w.net, 2.0), 1.0);
+}
+
+#[test]
+fn t6566_legacy_platform_drops_its_plan_on_the_drawn_side() {
+    use crate::track::world::Op;
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    let m = station(&a);
+    let mut d = a.w.net.station_data(m).unwrap();
+    for PlatformAt::On { face, .. } in d.at.all_mut() {
+        *face = 0;
+    }
+    assert_eq!(a.run(Op::Station { node: m, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let before = edges_of(&a, m);
+    drag(&mut a, m, true);
+    assert!(a.w.net.station_planned(m));
+    drag(&mut a, m, false);
+    assert!(!a.w.net.station_planned(m));
+    assert_eq!(edges_of(&a, m), before);
+}
+
+#[test]
+fn t6566_holding_either_partner_preserves_the_shared_curve() {
+    use super::tests::offset_tests::{assert_rails_kept, snapshot_rails};
+    for first in [true, false] {
+        let mut a = api();
+        let (p, q) = quad(&mut a);
+        assert_eq!(place_on(&mut a, p, 2000.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+        assert_eq!(place_on(&mut a, q, 2030.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+        let (owner, partner) = (station_on(&a, p), station_on(&a, q));
+        assert_eq!(a.construct(&[p, q], &[]), 0, "{}", a.issues());
+        assert_eq!(a.w.net.stored_spread_group(partner), (owner, vec![owner, partner]));
+        let old = a.w.net.stored_spread(owner).to_vec();
+        let rails = snapshot_rails(&a.w.net, 2.0);
+        let m = if first { owner } else { partner };
+        assert_eq!(a.set_station_props(m, 300, "S".into()), 0, "{}", a.issues());
+        assert!(a.w.net.fully_held(m));
+        assert_eq!(a.w.net.stored_spread(owner), old);
+        assert!(a.w.net.stored_spread(partner).is_empty());
+        assert_rails_kept("held shared curve", &a.w.net, &rails, 1.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert_ne!(a.w.net.stored_spread(owner), old);
+    }
+}
+
+#[test]
+fn t6566_unbuilt_leader_cannot_discount_a_built_partner() {
+    let mut a = api();
+    let (p, q) = quad(&mut a);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place_on(&mut a, p, 2000.0, TEMPLATE_ISLAND), 0, "{}", a.issues());
+    assert_eq!(place_on(&mut a, q, 2030.0, TEMPLATE_ISLAND), 0, "{}", a.issues());
+    let (held, built) = (station_on(&a, p), station_on(&a, q));
+    assert_eq!(a.construct(&[], &[built]), 0, "{}", a.issues());
+    drag(&mut a, built, false);
+    assert_eq!(a.w.net.held_members(built, None).0, [held, built]);
+    assert!(a.w.net.station_planned(built) && a.w.net.fully_held(held));
+    let op = a.construct_batch(a.construct_ops(&[], &[built], &[])).unwrap();
+    let trial = a.w.trial(op).unwrap();
+    assert!(trial.built_after < trial.built_before);
+    assert!(trial.rise.abs() < 1e-6, "shrink credited {}", trial.rise);
+    assert_eq!(a.construct(&[], &[built]), 0, "{}", a.issues());
+    assert!(a.w.net.spread_split(held).1 > 0.0);
+    assert_eq!(a.w.net.built_spread_price(held), 0.0);
+}
+
+#[test]
+fn t6566_mixed_held_group_has_one_price() {
+    let mut a = api();
+    let (p, q) = quad(&mut a);
+    assert_eq!(place_on(&mut a, p, 2000.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+    let built = station_on(&a, p);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let platform = edges_of(&a, built)[0].0;
+    assert_eq!(a.set_platform_edges(built, platform, 0.0, 1, 1), 0, "{}", a.issues());
+    assert_eq!(place_on(&mut a, q, 2030.0, TEMPLATE_ISLAND), 0, "{}", a.issues());
+    let held = station_on(&a, q);
+    assert!(a.w.net.station_planned(built) && a.w.net.station_planned(held));
+    let (members, full) = a.w.net.held_group(built, None).unwrap();
+    assert_eq!(members, [built, held]);
+    let sum: f64 = members.iter().map(|&m| a.w.net.spread_price(m)).sum();
+    assert!((sum - full).abs() < 1e-6);
+    let quote: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!((quote - a.last_charge()).abs() < 1e-6);
+}
+
 /// A straight piece of `tracks` along y = 0 from x = 0 to 4,000 (sim frame), its id.
 fn route(a: &mut TrackApi, tracks: u8) -> u32 {
     let e = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];

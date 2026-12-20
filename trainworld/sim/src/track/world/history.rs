@@ -1223,7 +1223,7 @@ impl TrackWorld {
             }
             let members = self.net.held_members(n, None).0;
             seen.extend(&members);
-            groups.push(members.into_iter().map(|m| (m, self.net.spread_split(m).1)).collect());
+            groups.push(members.into_iter().map(|m| (m, self.net.built_spread_price(m))).collect());
         }
         groups
     }
@@ -1235,7 +1235,7 @@ impl TrackWorld {
                 let (laid, after) = group
                     .iter()
                     .filter(|&&(n, _)| mp_before.is_none_or(|b| !b.stations.iter().any(|s| s.node == n)))
-                    .fold((0.0, 0.0), |(l, a), &(n, b)| (l + b, a + self.net.spread_split(n).1));
+                    .fold((0.0, 0.0), |(l, a), &(n, b)| (l + b, a + self.net.built_spread_price(n)));
                 let add = (laid - after).max(0.0);
                 if let (Some(items), Some(&(n, _))) = (bill.as_deref_mut(), group.first()) {
                     items.held(&self.net, n as usize, add + if i == 0 { neighbours } else { 0.0 });

@@ -456,9 +456,9 @@ pub fn face_valid(face: u16) -> bool {
 pub fn face_blueprint(face: u16) -> bool {
     face & FACE_BLUEPRINT != 0
 }
-/// Whether `face` takes room in the station's laid spread now (not a blueprint, or a blueprint whose sides are laid).
+/// Legacy platforms without explicit sides still take room unless their sides are held.
 pub fn face_laid(face: u16) -> bool {
-    !face_blueprint(face) || (face & FACE_SIDES) != 0
+    face & FACE_SIDES != 0 || (!face_blueprint(face) && face_plan(face) == 0)
 }
 /// T-4829: the sides a constructed station's platform is to have once Construct runs, bits 6 and 7 of `face` as
 /// `FACE_SIDES`, 0 for none. A change of sides there moves built track, so the station panel holds it until Construct

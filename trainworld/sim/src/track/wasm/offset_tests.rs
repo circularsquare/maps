@@ -299,6 +299,22 @@ fn connector_scene(template: u8, tracks: u8, click: Option<f64>) -> (TrackApi, u
 }
 
 #[test]
+fn t6566_held_island_keeps_the_built_connectors_ease() {
+    let (mut a, st, e, pieces) = connector_scene(super::stations::TEMPLATE_ISLAND, 2, None);
+    let conn = pieces[0];
+    assert_eq!(a.construct(&[e, conn], &[]), 0, "{}", a.issues());
+    let before = snapshot_rails(&a.w.net, 2.0);
+    let record = a.w.net.edge_data(conn);
+    assert!(!a.w.net.edge_recs[conn as usize].eases().is_empty());
+    assert_eq!(a.set_station_props(st, 280, "S".into()), 0, "{}", a.issues());
+    assert!(a.w.net.fully_held(st));
+    assert_eq!(a.w.net.edge_data(conn), record);
+    assert_rails_kept("held connector", &a.w.net, &before, 1.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_connector_meets(&a, e, conn);
+}
+
+#[test]
 fn t6762_a_track_beside_the_connector_is_not_refused() {
     let (mut a, st, e, pieces) = connector_scene(super::stations::TEMPLATE_ISLAND, 2, None);
     let net = &a.w.net;

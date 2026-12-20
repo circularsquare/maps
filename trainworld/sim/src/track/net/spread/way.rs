@@ -328,7 +328,10 @@ impl Network {
     pub(crate) fn covered_shift_ends(&self, n: u32) -> LaidEnds {
         let mut laid = LaidEnds::default();
         let Some((e, mid)) = self.anchor_of(n) else { return laid };
-        let keys = self.anchor_keys(n, e);
+        let mut keys = self.anchor_keys(n, e);
+        keys.retain(|&k| self.node_platforms(n).any(|(_, p)| matches!(p.at(),
+            Some(PlatformAt::On { piece, key, face, .. }) if piece == e && key == k && face_laid(face))));
+        if keys.is_empty() { return laid; }
         let half = self.platform_len(n) as f64 / 2.0;
         let Some(sides) = self.platform_walk_from(e, mid, &keys, half) else { return laid };
         for (side, walk) in sides.into_iter().enumerate() {
