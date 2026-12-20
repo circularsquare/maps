@@ -2,6 +2,8 @@
 
 From the Neon diagnosis in notes/T-7264.md (code reading, her Sao Paulo save day 926).
 
+**Call before building (orch 10):** the Opus plan check (notes/T-7264-check.md, VERDICT: simplest, PASS with fixes) confirmed the cause against master and asks for four fixes; build them as part of this plan: one shared mapping of layout rows to (line, run) instead of a second copy; the reversed station order on the return run; the two existing tests it names updated for the new pair; and the cousin readers it lists. It also found Line 0's crowd timing got the fake feeders: the fix removes that too.
+
 ## Cause
 `platformTransfersAt` (app/src/workers/demandQueries.ts) runs `Number(id)` on the layout row of an asymmetric line's return run (`id "<n>:back"`, `backOf`), which gives NaN; `Boarding::set_transfers` (sim/src/track/boarding.rs) casts it with `as u32`, which turns NaN into 0, so every transfer from a return run becomes Line 0, run 0, stop i, and `pulses()` walks riders from Line 0's stop, kilometres away. A second, passing cause: after a stop edit, stored stop indexes point at other stations until demand settles again.
 
