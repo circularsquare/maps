@@ -7,6 +7,181 @@
 **Call made before build, Orchestrator 6, 12-20:** delete t2980's kind-14 turning-dot and M-siding expectations (features
 removed by T-3107/T-3053); old saves are not re-seeded on load (they pick the fix up at the line's next edit).
 
+## Design round 1 (12-20)
+
+Third change to the approach, so a design round (Opus, read-only). **Replaces** below: "Simplest model and invariant",
+"What the player will see", "Edit time and derived state", "Production files", "Done command, fixture, budget", and in
+"Changes" the spacing.rs, docs, DECISIONS and changelog items; also the 06:53 call's invariant (seed final only where the
+unshared end holds close stand plus spare: `seed_fits`). **Still holds:** the diagnosis, the t2980 check edits (kind-14
+and M-siding deletes, approved), `seed_share` as extracted in the tree, and check item 5 (`place` seeds the other lines
+before the first pass). Advisor not called (trainworld rule: only when a brief asks). Tree t7106 is the base.
+
+**The shape of the problem.** A headway line's spare time S (under one headway) has to stand at its ends, and where it
+stands it holds a turning place. The guard holds the next arrival short of the crossover while all of an end's places are
+taken (app/src/map/terminalBays.ts:406-409, trainGuard.ts:1148). Nothing in the timetable bounds that: `place_pass` picks
+the share by spacing at track, platforms and junctions, and the capacity's turning resource counts only the turnaround
+(capacity.rs:728). One fault, three faces:
+1. a branch into a shared terminus stands S at the terminus (this task, t2980 on master);
+2. the branch's own end can't hold all of S (the review's finding 2: Br without a Terminal);
+3. a line alone with a Terminal at one end and a dead end without one at the other keeps split 0.5 for ever (no meetings,
+   so `place_pass` skips it, spacing.rs:319 master) and queues at the dead end on short headways.
+
+Correction to the worker's figures: with the 60 s turn margin the capacity uses (`TERMINUS_MARGIN_S`, params.rs:599), no
+share fits t2980's two ends. Br (one place) has room for 300 - 180 - 60 = 60 s of spare, T (two places, one used by B)
+another 60 s, and A has about 290 s. The "0.25-0.375 fits both" window left the margin out.
+
+**Model, one rule.** Each end of a headway line has room for so much spare per train:
+- `room(end) = (places - others) x headway - (turnaround + end_wait + 60 s)`, at least 0.
+- `places` is `LineSvc::end_places` (service.rs:587): 2 where the turn spreads over a Terminal's platforms, else 1, the
+  count the guard draws (terminalBays.ts:290-297, kinds 1 and 3). Not `turn_places`: that counts a Terminal's platform
+  tracks even where the line's turn doesn't spread, and pools every approach.
+- `others`: for each other running rail line turning at that station from the same end track (the guard's group, and
+  `seed_share`'s own test of "shared"), ceil((its stand there + 60 s) / its headway). Whole places, so it holds whatever
+  the phases are (they are picked for J, not for T).
+- Share x at the last stop stands x·S there and (1 - x)·S at the first stop. hi = min(1, room(last)/S),
+  lo = max(0, 1 - room(first)/S). The range [min(lo, hi), max(lo, hi)] is the shares that stand the least spare beyond
+  the rooms: all shares that fit both ends when any does, else the least-overflow ones.
+- **Rule: a line's share is the one in that range nearest its preferred share: all at its unshared end where
+  `seed_share` gives one, else where it stands now.** A line with an unshared end keeps it (never searched); any other
+  line's share is searched with the phase over the 9 grid shares inside the range, plus its own.
+
+What that gives:
+- Fits: a branch stands everything at its own end when that end has room (T-2972's even turns kept), else fills its end
+  and stands the rest at the shared end, within that end's room.
+- Fits nowhere: for a branch, the nearest least-overflow share fills the shared end to its places and leaves the rest at
+  its own end, so only its own trains wait, as at any dead end without a Terminal (T-2986). The game does nothing more;
+  a Terminal there clears it. No rule a player reasons about changes, so nothing goes to Anita.
+- A line alone, or with both ends shared: within the range from where it stood (faces 3 and the both-shared lines).
+- Invariant: no train waits for a place because of another line's spare; where any share fits, no end has more trains
+  standing than its places. The lie (DECISIONS): another line takes a whole place for the count even if it turns rarely.
+
+**Why nothing simpler.**
+- Seed final (the first plan): overflows its own end even where the shared end has room (spare 100 s at 300 s, Br at one
+  place: a 40 s queue at Br every train, where 0.6 fits both), and leaves face 3.
+- `seed_fits` (built): falls back to the blind search, which put A's spare at T; t2980 identical to master.
+- A turning-place term in `crowding` (the worker's option): a weight traded against `MERGE_FIRST`, so near-ties still
+  overflow; more code; lines with no meetings never reach it.
+- Spare counted in the capacity's turning resource: spare comes from the round trip the capacity's delays set, so it is
+  circular, and fleets and figures move.
+- Storing the range: it moves with neighbours' splits, end places and end waits, so it would need repair after their
+  edits. Working it out at each placing is a few reads.
+
+**trains_take_even_turns_at_a_merge and count lines: unchanged.** Every end in the merge test has a Terminal
+(`terminals_at_dead_ends`, which lays its X scissors, so `end_places` 2): each branch end holds 2 x headway - 240 s (720 s
+at 480 s, 600 s at 420 s), more than any spare, so hi = 1 and x = 1 as now. Count lines have no spare and are skipped as
+now; paced count lines (T-2973) have about 1 s. Risk: a branch end there with `end_places` 1 would give one headway
+- 240 s of room and could pull x below 1 (stop rule).
+
+**Edit time.** Per placed line and worked slot: its two end tracks' other lines (the scan `seed_share` already makes) and
+their stands. No new pass over the network. Lines with an unshared end try 1 share, the others at most 9 as now. `place`
+places the same lines as now; every line turning at the same terminus already meets the edited ones there (they share
+its turning resource), so it is among `others`.
+
+**Derived state.** None new. `line_split` stays the one stored value (saved, undo history as now); rooms are worked out
+at each placing from end places, stands and splits as they stand, never stored. Old saves keep their splits until a line
+is next placed (12-20 call).
+
+**What the player will see.**
+- A Y like t2980 on five-minute service: no train waits outside the shared terminus for a platform. The branch's trains
+  stand their spare minutes at its own end; where that is a dead end without a Terminal that can't hold them, that line's
+  trains queue there, and a Terminal there clears it.
+- A line on its own with a Terminal at one end only: its spare minutes move to the Terminal end, so trains stop queueing
+  at the other end on short headways.
+- Departures back from line ends move by up to the spare (under a headway) at a line's next edit. Rides and trip figures
+  don't move (waits are by headway). No control, text, price, capacity figure, fleet or route changes.
+
+**Changes** (on the tree as it stands):
+- spacing.rs
+  - new `end_room(net, svc, split, l, r, lev)` and `share_range(net, svc, split, l, lev, spare) -> (f64, f64)`, as in the
+    model. `split` is the working vector `place` holds: `net.line_split` is taken out while placing (world/load.rs:559).
+    End node: `runs[r].nodes.last()`, as capacity.rs:687; end track: the `path_edge` `seed_share` reads. One helper for "the
+    other running rail lines on an end's track", read by `seed_share` and `end_room`.
+  - `seed_split`: every headway line with spare of 1 s or more, slot not nudged or moved (as now): x = preferred share
+    clamped to the range; true when a slot moved. Runs for lines without a seed too.
+  - `place_pass`: `fixed_share` goes; shares = [xs] where `seed_share` is some or spare is under 1 s, else the `SPLITS`
+    grid inside `share_range` plus xs.
+  - `place`: as in the tree. Module header and `place` comment: spare stands within its ends' room, nearest the
+    unshared end.
+  - delete `seed_fits`.
+- timing.rs: `slot_stand` (:537) calls a twin `stand_at(net, svc, l, r, lev, share)` that `end_room` calls with the
+  working split: one formula for a stand at an end. This adds one more place that adds `end_wait` to a stand: name it in
+  the report for T-7202's fold.
+- docs/track-and-service.md "Where the spare time stands": rewrite the tree's sentences to this rule (rooms with the 60 s
+  margin, nearest the unshared end, least overflow kept at the line's own end); the rest of the paragraph stays.
+- DECISIONS.md (timetables), one line: a headway line's spare stands only where its ends have places for it, its own end
+  first; what neither end holds waits at its own end, so only its trains wait. The lie: whole places per other line.
+- Changelog t7106-1, reworded (`tools/changelog.py`, area and `--fix` as now): "Trains on a headway line no longer
+  queue outside a terminus it shares with another line: they wait out their spare minutes where the line's ends have
+  free platforms."
+
+**Readers** (grep; master 5043fd3cd, tree t7106 where marked):
+- Changed: spacing.rs (tree) `seed_share` :187, `seed_fits` :200 (deleted), `seed_split` :210 (called :138, :161),
+  `place` :133-176, `place_pass` :226 (`seed` :301, `fixed_share` and `shares` :377-378), test :745-; timing.rs
+  `slot_stand` :537 (callers :546, :703, timing/tests.rs:583).
+- Newly read: `LineSvc::end_places` service.rs:587 (`EndTurn::places` net/turn_end.rs:109; other readers service.rs:1021,
+  :1299, :1322, service/tripkey.rs:103); `LineSvc::end_wait` service.rs:240; `Network::lines_on_edge` net/store.rs:1008;
+  `TERMINUS_MARGIN_S` params.rs:599 (capacity.rs:728); `LineSvc::close_stand` service.rs:564; `Service::spare`
+  service/lattice.rs:478.
+- `line_split`, value moves, meaning unchanged: service/lattice.rs:617, :635; timing.rs:228, :538; boarding.rs:740;
+  save/blocks/early.rs:431, :459, :1176, :1266-1268; save/blocks/mid.rs:114-115, :146, :153; world/load.rs:559-562,
+  :586-631; world/history.rs:97-101, :990, :1032; wasm/mend.rs:40, :47; net/service.rs:109, :112, :460, :468.
+- Placing: world/load.rs:557 `place_departures` (callers load.rs:208, :612; history.rs:1597 with `direct` :1593).
+- Tests reading splits: spacing.rs merge test :445, :507, :627 (master); overtake/tests.rs:433 (message only);
+  timing/tests.rs:626 (set by hand); wasm/stop_edit_tests.rs:49 (equal across an edit).
+- App, reading the outcome, unchanged: terminalBays.ts:364 `assignBays`; trainGuard.ts:1148 `holdForPlaces`;
+  workers/clockDemand.ts:267, :269; workers/clockBays.ts:169.
+
+**Tests.** A train counts as standing at an end from 30 s before it arrives to 30 s after it leaves (the 60 s margin),
+09:00-10:00, ends touching within 1 s not counted as overlapping.
+1. spacing.rs `t7106_spare_stands_where_its_ends_have_room`, replacing the tree's test.
+   - Scene A, t2980 as the check lays it: T and M with a Terminal (M a through station, track on to X), Br a dead end
+     without one; A = T-Br, B = T-M, each from its round trip at 300 s (`auto_trains`, as `set_auto_headway`). Printed
+     precondition: both at 300 s, A's spare at least 150 s, B's under 30 s, `end_places` T 2 and Br 1. Move Br or M at
+     most twice, else stop and report the figures. Must show: (a) never more of A's and B's trains standing at T than
+     `end_places(T)`; (b) A's trains hold T for a whole headway within 1 s each, so the rest, S - 120 s, waits at Br
+     (the least overflow, all at its own end).
+   - Then a Terminal at Br by `set_station_upgrade` (the player's edit): (c) A's trains stand only their turnaround at T,
+     within 1 s, and neither T nor Br has more trains standing than its places.
+   - Scene B: a line alone, a Terminal at one end, a dead end without one at the other, 300 s, spare over 120 s: (d) never
+     two trains standing at the dead end.
+   - Run it on master's production code first and say which asserts fail. (d) must fail there (split 0.5). If (a)
+     passes on master, the t2980 check is its before-and-after evidence (master: 16 of 23 held, mean 40 s).
+2. `trains_take_even_turns_at_a_merge` passes unchanged.
+3. Full `agent_cargo.py test`: no other test's expected result changes.
+4. `agent_cargo.py wasm`, then `t2980-terminus.mjs`: headway 5 min within its held expectation at T (at most 25% of
+   arrivals or mean 20 s); the count samples as before.
+5. `gates.mjs --change fix`.
+
+**Stop rules.**
+- The merge test fails: stop; report `end_places` and the rooms at its T, M and Br, and the splits. Don't switch to
+  `turn_places`.
+- Any other test's expected result changes (overtake, timing, stop_edit): stop and ask with the test, expected and got.
+- (c) fails because the upgrade edit doesn't place A again: stop and report (lines whose end places change would join
+  `direct`, history.rs:1593).
+- t2980 over its limit: rerun once with `PLACE_LOG=1`; report the place log and scene A's printed rooms and splits.
+  Never loosen.
+
+**Production files.**
+- trainworld/sim/src/track/spacing.rs#end_room#share_range#seed_share#seed_split#place_pass#place#tests
+- trainworld/sim/src/track/timing.rs#slot_stand#stand_at
+- trainworld/checks/t2980-terminus.mjs (as in the tree)
+- trainworld/docs/track-and-service.md
+- trainworld/DECISIONS.md
+- trainworld/changelog/next.json (through tools/changelog.py)
+- Overlap: t7192 edits `place_pass`'s `base` closure near `shares` and gives count lines `end_wait`, which `end_room`
+  reads. Land one, then rebase the other.
+
+**Budget and estimate.** "Trip figures, sim": Rust tests without `--full` (departures move; routes and capacity don't),
+one t2980 run (about 10 min). About 45-60 min, Neon resuming t7106 in its tree (its own two runs today).
+
+**Not asked for (ideas).**
+- The capacity dot at a line end counts only turnarounds, so Br reads 80% while A's trains queue there. A task only if a
+  player meets it.
+- A Terminal with 3 or more platforms: the capacity pools them all (`turn_places`), the guard draws 2 per approach
+  (`end_places`). This rule follows the guard.
+
+VERDICT: simplest
+
 Revised 12-20 after Neon's check (notes/T-7106-check.md): item 5, `place` seeds the other lines before the first pass.
 
 Written 12-20 against master 6526d3297. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`.
@@ -46,7 +221,7 @@ Nothing was run: the diagnosis is from the code and the two saved runs of the ch
 - **Not proven by a run:** the 4-train line's split. Step 1 below shows it in a Rust test before the fix. If the check still
   fails after the fix, the stop rule's one run with `PLACE_LOG=1` shows whose holds they are.
 
-## Simplest model and invariant
+## Simplest model and invariant (replaced by Design round 1)
 - **Invariant: a headway line with exactly one end that no other line shares stands all its spare time at that end.**
   `seed_split`'s answer is final. Only a line whose ends are both shared, or neither is, has its share searched with the phase.
 - Why that is enough: with spare at both branch ends, each line stands only its turnaround at T, and the phase alone
@@ -58,7 +233,7 @@ Nothing was run: the diagnosis is from the code and the two saved runs of the ch
   `crowding` is more code for the same answer here, and it is kept as an idea below.
 - One owner: the "which end is unshared" test moves into one function that both the seed and the search read.
 
-## Changes
+## Changes (spacing.rs, docs, DECISIONS, changelog items replaced by Design round 1)
 - **spacing.rs**
   - New `seed_share(net, svc, l) -> Option<f32>`: today's `want` match in `seed_split` (1.0, 0.0, or none).
   - `seed_split` reads `seed_share` instead of its own match.
@@ -109,7 +284,7 @@ Nothing was run: the diagnosis is from the code and the two saved runs of the ch
 - t2980-terminus.mjs: the kind-14 asserts (2), `sidingFrames` and its expects (2), the `ex` column, `shoot('M')` and its shots.
 - spacing.rs: the `want` match inside `seed_split` (moved into `seed_share`).
 
-## What the player will see
+## What the player will see (replaced by Design round 1)
 On a headway line that shares its first station with another line (a branch into a shared terminus), trains stand their
 spare minutes at the branch's own far end, and no longer queue outside the shared station for a platform. Departures
 back from the far end can move by up to a headway. It takes effect when the line is next edited or placed; saves keep
@@ -123,18 +298,18 @@ their stored timetables until then. Count lines and lines sharing both ends or n
 - (Idea, internal.) T-7192 (tree t7192) gives count lines `end_wait`, whole headways stood at an end. That is the same kind of
   stand, and it is just as blind to T's places.
 
-## Edit time and derived state
+## Edit time and derived state (replaced by Design round 1)
 - Edit time: better if anything. `place` runs per edit as before and tries 1 share instead of 9 for seeded lines. No new scan.
 - Derived state: none new. `line_split` is stored and saved as before.
 
-## Production files
+## Production files (replaced by Design round 1)
 - trainworld/sim/src/track/spacing.rs#seed_share#seed_split#place_pass#place#tests
 - trainworld/checks/t2980-terminus.mjs (header, `measure`, the T-2986 kind checks, the shots)
 - trainworld/docs/track-and-service.md
 - trainworld/DECISIONS.md
 - Overlap: t7192 plans an edit in `place_pass` at spacing.rs:292 (the `base` closure), a few lines from `shares`. Land one, then rebase the other.
 
-## Done command, fixture, budget
+## Done command, fixture, budget (replaced by Design round 1)
 - In order:
   1. `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t7106` on master code (expected to fail)
   2. the fix
