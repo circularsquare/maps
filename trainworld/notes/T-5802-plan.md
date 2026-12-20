@@ -1,5 +1,7 @@
 # T-5802 plan: every Rust test in sim/ runs (with T-5792: a covering pass ends a spinning streak)
 
+**Call made mid-build, 12-20 09:42 (orchestrator, answering t5802's question 1):** Option 1: fold its assertions into tram_rows_hold_annitas_prices, keeping every assert, so the gate passes with no track-rules.md change. Name the fold in your report. Question: "gates.mjs --change tooling refused the moved test trainworld/sim/src/track/params.rs tram_helpers_match_track_spec as a new track test not named in docs/track-rules.md (no row covers TrackKind real-line import helpers, and the plan check says no track rule rows added or rewritten). Options: (1) fold its 10 assertions into existing params.rs test tram_rows_hold_annitas_prices so gates.mjs passes without touching track-rules.md, (2) keep tram_helpers_match_track_spec as its own test and leave the gate override to landing. I would pick (1) so gates.mjs is green with no override while every assert"
+
 Planner p5802, 12-20, against master a99ec170e. Tooling task: no player text, no track rule touched. Nothing here was run
 (no cargo for the planner). Differs from the task's wording only in method: the tests move into the lib, rather than
 agent_cargo.py learning to run bins (why below).
