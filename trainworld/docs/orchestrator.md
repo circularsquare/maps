@@ -36,6 +36,8 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
   - A change a player sees: an Opus visual review of its screenshots before landing; with new or changed player text, a Neon
     text review too.
   - Player text, changelog, translations: Neon (`gemini-4-neon-medium`).
+  - Read-only investigation (disk, triage, digging through logs or a slow load): Neon through `gemini_audit.py`, never a Claude
+    helper (her 12-20: "i'd like it going forward").
   - Plans and specs: an Opus planner; the plan check by the other model (Neon on an Opus plan, Opus on a Gemini one).
   - Major designs and plans before they go to her, and architecture questions she asks: Fable
     (`claude_audit.py --model claude-fable-5-2`); Carbon (`gemini_audit.py --model gemini-4-carbon-high --effort high`) when Fable wrote it.

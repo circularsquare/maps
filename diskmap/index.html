@@ -137,7 +137,9 @@ function header() {
   const when = new Date(D.scanned * 1000).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
   document.getElementById('utext').textContent =
     `${fmt(k.used)} used, ${fmt(k.free)} free of ${fmt(k.total)}. Scanned ${when}` +
-    (D.cloudOnly > GB ? `; ${fmt(D.cloudOnly)} of OneDrive files are online only and left out` : '') + '.';
+    (D.cloudOnly > GB ? `; ${fmt(D.cloudOnly)} of OneDrive files are online only and left out` : '') +
+    '. Sizes are on disk; hard-linked files count once, in the first folder scanned' +
+    (D.sharedBytes ? ` (${fmt(D.sharedBytes)} in further links)` : '') + '.';
 }
 
 function crumbs() {
@@ -152,7 +154,10 @@ function crumbs() {
     el.appendChild(a);
   });
   const cur = stack[stack.length - 1];
-  el.insertAdjacentHTML('beforeend', `<span class="sz">${fmt(cur.s)}, ${cur.f.toLocaleString()} files</span>`);
+  const szText = cur.sh
+    ? `${fmt(cur.sh)} of links, ${fmt(cur.s)} own, ${cur.f.toLocaleString()} files`
+    : `${fmt(cur.s)}, ${cur.f.toLocaleString()} files`;
+  el.insertAdjacentHTML('beforeend', `<span class="sz">${szText}</span>`);
 }
 
 function legend() {
@@ -185,7 +190,11 @@ const tip = document.getElementById('tip');
 function showTip(e, chain) {
   const n = chain[chain.length - 1];
   const p = n.gap || n.rest ? (n.rest ? pathOf(chain.slice(0, -1)) + ' (' + n.n + ')' : n.n) : pathOf(chain);
-  tip.innerHTML = `<div class="p"></div><div>${fmt(n.s)}${n.f ? `, ${n.f.toLocaleString()} files` : ''}</div>` +
+  const sz = n.sh
+    ? `${fmt(n.sh)} of links, ${fmt(n.s)} own${n.f ? `, ${n.f.toLocaleString()} files` : ''}`
+    : `${fmt(n.s)}${n.f ? `, ${n.f.toLocaleString()} files` : ''}`;
+  tip.innerHTML = `<div class="p"></div><div>${sz}</div>` +
+    (n.sh ? '<div class="m">Links are files already counted in an earlier folder</div>' : '') +
     (n.file ? `<div class="m">${ageText(n.m)}</div>`
       : n.a ? `<div class="m">most of it changed around ${ago(n.a)}${n.m ? `, newest file ${ago(n.m)}` : ''}</div>` : '');
   tip.querySelector('.p').textContent = p;
