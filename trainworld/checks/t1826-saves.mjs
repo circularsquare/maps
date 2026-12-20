@@ -6,7 +6,7 @@
 // a save without a level opens as before. (3) Closing a normal tab does not ask.
 //   node trainworld/checks/t1826-saves.mjs [url]     (from the maps root; default localhost:6189)
 // Prints PASS or FAIL lines and exits 1 on a failure. About three minutes.
-import { GAME_NAVIGATION, launchChrome, collectErrors, importSave, acrossLine, ANGLE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, collectErrors, importSave, dismissLoadDialogs, acrossLine, ANGLE } from './lib.mjs';
 
 const BASE = process.argv[2] ?? 'http://localhost:6189/';
 const NEWER = 'This game was saved on a newer game version. Reload the page to update.';
@@ -57,14 +57,18 @@ try {
     if (kind === 'old') delete h.level;
     return Array.from(await sf.encodeSave(h, t));
   }, [key, kind]);
-  /** a file posted as Open a file does; the page's answer (the clock worker's `loaded` message) */
+  // The worker sends loaded before the imported slot's first autosave publishes it.
   const importInto = async (page, bytes) => {
     const was = (await state(page)).active;
-    await page.evaluate(() => { window.__t1826 = window.tw.client.lastLoad; });
-    await importSave(page, Uint8Array.from(bytes));
-    await page.waitForFunction(async (was) => (await import('/src/workers/clockClient.ts')).saveSlotsState.value.active !== was || (window.tw.client.lastLoad !== window.__t1826 && window.tw.client.lastLoad?.from === 'file'), was, { timeout: 120000, polling: 300 });
-    await page.waitForTimeout(1000);
-    return { ...await state(page), said: await page.evaluate((t) => document.body.innerText.includes(t), NEWER) };
+    const started = await importSave(page, bytes);
+    const answer = await page.waitForFunction(async ({ was, started, newer }) => {
+      const { active } = (await import('/src/workers/clockClient.ts')).saveSlotsState.value;
+      // The preceding refusal can still be on screen when the next file is posted.
+      const refused = window.tw.noticeLog.some(n => n.at >= started && n.text === newer);
+      const said = document.body.innerText.includes(newer);
+      return active !== was || (refused && said) ? { said } : null;
+    }, { was, started, newer: NEWER }, { timeout: 120000, polling: 300 });
+    return { was, ...await state(page), ...await answer.jsonValue() };
   };
   /** close the page as a person would; the beforeunload dialog's type if one came */
   const closeAsked = async (page) => {
@@ -141,7 +145,8 @@ try {
   // ---- 2. newer saves (T-4014): refused, the game in hand kept in its slot, nothing written
   const b = await open();
   const old = await importInto(b, await craft(b, (await state(b)).active, 'old'));
-  report('a save without a level opens as before', !old.said && old.writable, `(${JSON.stringify(old)})`);
+  report('a save without a level opens in a new slot', old.active !== old.was && !old.said && old.writable, `(${JSON.stringify(old)})`);
+  await dismissLoadDialogs(b);
   const base = old.active;
   // the game in hand still autosaves; what matters is that its slot holds this build's game, not the newer file
   const own = (key) => b.evaluate(async (key) => {
