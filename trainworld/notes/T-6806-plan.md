@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-20 06:33 (orchestrator, answering t6806's question 2):** Yes: your one run is a post-change Vite dev --steps run on your tree, for the step 1 fields and the 2b decision. The production comparisons are the bench builder's, which I arrange from your report. Question: "clockPost.ts sends stateTiming only under import.meta.env.DEV. A perf dist will omit tasks, settleWall and gaps needed for 2b. Recommend one post-change Vite dev --steps run here for 2b and your builder does production comparisons. Or should I run the production dist here with those fields absent?"
 
+**Call made mid-build, 12-20 06:40 (orchestrator, answering t6806's question 3):** Keep waiting on the hold: it queues until 4 cores are free, and two Rust builds holding 6 cores (my landing's and t7106's) end within minutes. No fallback; the dev run stays yours. Wait with wait.mjs on its log if it helps, no sleep loops. Question: "The exact bench_hold.ps1 -Cores 4 invocation for node trainworld/tools/edit_bench.mjs --save nyc --runs 3 --only station --steps printed hold: -1 physical cores = logical (mask 0x0) and is waiting on another hold. If it cannot claim any cores I recommend handing the dev run to your builder too, with 2b pending. Is that the preferred fallback?"
+
 Rewritten 12-20 against master 6526d3297 and live 0.4.7.4 (tag v0.4.7.4, a hotfix branch off 0.4.7.1 of 11-26; bench
 build bench/v0.4.7.4, 882d5358c). Read only: code, git, the edit ledger and the 12-17 split. Nothing was built or run.
 Paths are under `trainworld/` unless they start with `app/` (= `trainworld/app/`).
