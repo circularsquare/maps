@@ -117,6 +117,8 @@ At every report, sweep and free slot, pick in this order:
   simplification (deleting an old model, folding a duplicate, a code-health finding), the task that deletes the most lines first.
   It never gives up its slot to a feature or a non-urgent bug. Each day's summary gives the net lines of game code added.
 
+- **A release cut holds landings, never starts** (her 12-20, again: "you should still be starting work. for after the cut. i dont know why i have to tell you this every time"): work for the next update keeps starting and finishing in trees while the cut is held. A finished tree that is only waiting for the cut is released from the board so its files don't hold back other starts, and its next stage is planned and started on top of it.
+
 Only these hold a task back: agent count, file overlap (`tasks.py launch --files`), cores, the
 tooling freeze, a call that is hers. A blocker held back only by a non-blocker that started less than about 15 minutes ago takes
 its slot: stop that one, and it goes back to Up next.
