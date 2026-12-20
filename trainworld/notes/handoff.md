@@ -1,13 +1,15 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 5f772e10-64a5-4948-b2b7-ab8519b9d2fb, name trainworld orchestrator 1, account 1, since 2026-12-20 01:55
-Updated: 2026-12-20 02:20
+Updated: 2026-12-20 03:30
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.4, live 0.4.7.4; no hotfixes unless she calls one. Focus (her 12-19): bug reports; keep all 7 slots full. Plan file notes/plan-0.5.0.5.md is behind: rewrite it in place. Her words 12-19: artifacts/trainworld/scratch/orchestrator/her-words-orch{4,8,10,12,17,20,22}-2026-12-19.md. Overnight (her 12-20 ~00:05): usage may run out; refresh this file every ~30 min (not overdone). She went to bed ~00:00 12-20.
-**Landed 12-19/20:** orch 22's through T-7206, then T-7218, T-7199 (c892), T-7207 (a21fdc921, c893). NYC figure diffs identical (12945328) through T-7195; one owed for T-7206/T-7199/T-7207 (scratch/fdtrack/run7190.sh <post> <base>). 8800 = ca21934d: rebuild after t7026 lands (snap8800.py <hash> <freeze>; read docs/orchestrator/publish.md). Held saves: all 7 of T-7218 pinned as T-7112's intended change.
-**Landing next:** t7026 (Astra, Terminal hover; reviewed, fixes in, r-563bbc0a; --change feature, no changelog: hover only; holds app i18n files).
-**Ready to launch (planned + checked, committed):** after t7026 lands: T-7213 (Neon), T-7205 (Astra), T-7208+T-7215 (Neon). Now: T-7194 (Neon, save level 104), T-7128 stage 1 (Neon), T-7212 (Neon; NYC figure diff at landing), T-7197 (Neon; T-7207 landed). After T-7213: T-7214 (Neon), T-7211 (Astra). T-7219 = T-7128 stage 2, waits on her R55 OK (a-2026-12-20-4). Her Not-asked ideas: a-2026-12-20-5 (timetables), -6 (T-7197), -7 (T-7194). Plan checks: `gemini_audit.py --brief artifacts/trainworld/gemini/plan-check-generic.md --out notes/T-x-check.md "..."`.
+**Landed 12-19/20:** orch 22's through T-7206, then T-7218, T-7199 (c892), T-7207 (a21fdc921, c893). NYC figure diffs identical (12945328) through T-7207 (pattern: scratch/fdtrack/run7190.sh <post> <base>). Held saves: all 7 of T-7218 pinned as T-7112's intended change.
+**Landed by orch 1:** T-7026 (372ffe5fb), T-7212 (ab5694480, c894), T-7194 (2b2b54743, save level 104, c895), T-7197 (49b2289fa, c896), T-7213 (094a6eb36, c897 reworded). NYC figure diffs identical (12945328) through T-7212. 8800 = 372ffe5fb (through T-7026): rebuild after t7128 lands (save level goes to 105: tell her). Track rules: rows unchanged, words 5004 -> 5006 (R16 check cell: tell her).
+**Landing:** t7128 stage 1 (scratchpad land-t7128.log; rebases over T-7194's save.rs).
+**Building (Neon):** t7208 (T-7208 + T-7215, 03:51; holds app i18n), t7214 (03:52).
+**Ready, after t7208 lands (i18n whole-file holds):** T-7205 (Astra; brief-t7205.md), T-7211 (Astra; needs brief; after T-7213, done). T-7219 = T-7128 stage 2, waits on her R55 OK (a-2026-12-20-4). Her Not-asked ideas: a-2026-12-20-5 (timetables), -6 (T-7197), -7 (T-7194). Plan checks: `gemini_audit.py --brief artifacts/trainworld/gemini/plan-check-generic.md --out notes/T-x-check.md "..."`.
 **Waiting on her:** a-2026-12-20-1 (T-7192 whole gaps; tree t7192 kept). a-2026-12-20-3 (T-7198 E32/R52 wording; plan + check done). a-2026-12-20-2 (T-7206 plan's "Not asked for"). Not asked: T-7206's and T-7199's "Not asked for" questions, to put to her with pictures.
 **Passing tracks:** notes/passing-tracks-sweep-2026-12-19.md is the picture of player complaints and what's left.
 **Server:** leaderboard account uc342fbceb991cf93 hidden 12-19 (notes/leaderboard-outlier-2026-12-19.md); lift on her word. Drive backup failed at 04:00 12-19 (root directory ID); re-signed 12-19, check the next 04:00 run.
