@@ -148,7 +148,7 @@ export function checkNames(cell) {
 export const RUST_QUOTED = /\/\/.*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\(?:x\w\w|u\{[\da-f_]+\}|.)|[^'\\\n])'/giu;
 
 // These modules await rules for service, capacity, boarding and buses.
-const UNKEYED = /(?:^|\/)(?:service|timing|capacity|boarding|bus|ferry|streets|overtake|nudge|move_train|gap_pass(?:_tests)?|span|daily|spacing|profile|hours_tests|slot_tests|moves_tests|transition_tests|world_tests|wasm\/(?:bus_tests|gap_tests|keeps_tests|scope_tests|streets_rework_tests|t1071_tests|move_tests|ferry_tests|crowding|demand|tests\/fleet_tests))(?:\/|\.rs$)/;
+const UNKEYED = /(?:^|\/)(?:service|timing|capacity|boarding|bus|ferry|streets|overtake|nudge|move_train|gap_pass(?:_tests)?|span|daily|spacing|profile|hours_tests|slot_tests|moves_tests|transition_tests|world_tests|wasm\/(?:bus_tests|gap_tests|keeps_tests|scope_tests|streets_rework_tests|t1071_tests|move_tests|ferry_tests|crowding|demand|tests\/(?:fleet_tests|save_size_tests)))(?:\/|\.rs$)/;
 
 function testNames(text) {
   // Preserve offsets so the original comment can be read above the attributes.
