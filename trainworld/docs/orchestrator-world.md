@@ -64,7 +64,10 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   solve, list it in borders.json `vulnerable_at_home` at 0.5, before its fit-board measure, so the reach is fitted
   with the share in (a scratch sweep puts its linked packs at the share first, `work_from_home.scale_pack(id,
   stem=<root>/data/packs/<id>)`, which replaces the files and so leaves the live packs alone). Shipped countries stay
-  off the list until that solve.
+  off the list until that solve. Only a country where farming is at least 7% of jobs (World Bank SL.AGR.EMPL.ZS,
+  latest year) is listed; others stay off, since their vulnerable workers are mostly city self-employed who commute
+  (her 12-20: Canada off, "7% fine"; table at artifacts/trainworld/scratch/vul1220/table.csv: China and the
+  Philippines in at their next solve; Japan, the US, Europe, Korea and Canada off).
 - Settled no's: Wroclaw's car times are ignored; no car speed 0.75x or population 1.25x. Airports and tourist spots fold
   into T-3270.
 - A country whose fit can't get near its census goes to her; no automatic local exception (her 12-07).
@@ -167,5 +170,5 @@ titles itself `world data orch <hour, 24 h>` (her 12-09 ~10:40). "Nothing of her
 A world session that stalls, dies or runs out of usage gets its successor from the hourly watchdog
 (`tools/ops/orch_watchdog.py`; its top says when, and when it skips), in the app as for the trainworld orchestrator
 (her 12-09: "everything in app"): a Stalled: line here, then the app's watchdog session runs `/takeover trainworld
-world` itself; the Windows task starts a terminal tab instead only when the app has been closed 2 hours or the app's
-account is out of usage.
+world` itself. The Windows task that used to start a terminal tab on the other account is off (her 12-20; handover.md
+"Watchdog").

@@ -21,10 +21,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-3671: tsx (Carora, 0.20M) is parked, so dark, because one square holds 41% of its jobs. A neighbour that touches it (irb Iribarren, scv or cbl) can take it at Venezuela's next join.
   - Goal: Carora's 0.20M people in the game inside a neighbour's zone.
   - Other: notes/T-3671.md
-- T-3747 [P3] {L:jobs-places} Brazil rebuild for RAIS jobs
-  - Context: The RAIS jobs hook is in brazil.py: formal jobs at CNEFE addresses, public and outsourcing jobs over the municipio, the rest by the proxy up to PNAD's people at work. Checked on 10 rows; packs unchanged until the rebuild.
-  - Goal: The 177 rows rebuilt (job t3747-br in notes/T-3747.md, about 8 h) and shipped.
-  - Other: notes/T-3747.md
 - T-5712 [P2] {L:world-tooling} Keep a zone registered until its rebuild passes
   - Context: From the T-5705 Fable review: a run takes its rows out of the registry when it starts, so a failed or slow rebuild leaves the zone missing everywhere. Building under other names and swapping on a passed gate would keep the old zone live until then, and could make carrying unneeded. Weigh against T-5705 S3 before building.
   - Goal: A zone being rebuilt stays playable until its rebuild ships
@@ -1215,9 +1211,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-6995 [P2] {L:borders} Canada no-cut fit prepared, its held fixes riding along
   - Context: Held fixes: the replan (t1375-ca-replan), Calgary's and Edmonton's plan edits (t5059-ca-*), Vancouver and Halifax airport staff (t4876-tor-ca). Reach: no source looked at yet (the census has commuting flows); not on the fit board. Status: notes/no-cut-plan.md, Countries with held fixes (her 12-18).
   - Goal: Canada solves with no cut at its fitted reach, with its held fixes in the same queue job.
-- T-6996 [P2] {L:borders} Brazil no-cut fit prepared, its held fixes riding along
-  - Context: Held fixes: the 177 rows on RAIS jobs (t3747-br, failed 12-09, rerun with the solve). Reach: 5 km from census 2010 on the centre-west (notes/T-6293.md), not yet in borders.json; on the fit board at 10 km. Status: notes/no-cut-plan.md, Countries with held fixes (her 12-18).
-  - Goal: Brazil solves with no cut at its fitted reach, with its held fixes in the same queue job.
 - T-7010 [P3] {L:borders} Ukraine no-cut docs and data register
   - Context: Ukraine was solved with no cut at a 5 km reach on 12-18 (T-6988): commuters between zones 1.73 to 1.19 per 100. The census 2001 gives only the oblast of work, 0.41 per 100 in another oblast.
   - Goal: Ukraine's country doc, DECISIONS line and data register cell say the 5 km reach and its source
@@ -1230,9 +1223,9 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-7111 [P3] {L:borders} India's no-cut docs
   - Context: India solved with no cut at 5 km on 12-19 (T-6992, freeze 20261219-082641), half its farm and family workers off the commute: trips 2.47 to 2.25, far 0.190 to 0.148, between 5.79 to 2.93. Its country doc and data register row still say the old reach.
   - Goal: India's docs say it runs with no cut at 5 km and the farm and family worker share, and why.
-- T-7178 [P3] {L:borders} Pakistan's, Saudi Arabia's and Haiti's no-cut docs
-  - Context: Solved with no cut on 12-19: Pakistan at 5 km with half its farm and family workers off the commute (between 4.20 to 2.28; rural share cached from the World Bank bulk CSV, the API answered 502), Saudi Arabia at 10 km as a choice (1.41 to 1.34), Haiti at 5 km with the share (3.84 to 1.87).
-  - Goal: The three countries' docs and data register rows say their reach, the farm and family share where used, and its source.
+- T-7178 [P3] {L:borders} Pakistan's, Saudi Arabia's, Haiti's and Brazil's no-cut docs
+  - Context: Solved with no cut: Pakistan at 5 km with half its farm and family workers off the commute (between 4.20 to 2.28), Saudi Arabia at 10 km (1.41 to 1.34), Haiti at 5 km with the share (3.84 to 1.87), all 12-19; Brazil at 5 km with the share on 12-20 (2.56 to 1.20; reach from census 2010, notes/T-6293.md).
+  - Goal: The four countries' docs and data register rows say their reach, the farm and family share where used, and its source.
 - T-7235 [P2] {L:borders} Indonesia no-cut fit prepared, its held fixes riding along
   - Context: Indonesia's packs still carry the pack-line cut; its reach is 5 km in borders.json (Sakernas, T-6293). Held fixes to fold in: T-5275 (islands near Jakarta), T-5059's Indonesia plan edit, any Indonesian job found in notes. Status: notes/no-cut-plan.md, Countries with held fixes (her 12-18).
   - Goal: Indonesia solves with no cut at its fitted reach, with its held fixes in the same queue job.
@@ -1267,6 +1260,10 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
 - T-5721 [P2] {L:region-redraws} Gate warns when a pack drives on the no-road fallback
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.
+- T-7282 [P2] {L:borders} Cardston County's outline runs along the whole US border
+  - Context: geoBoundaries' Cardston County (Alberta) has a strip along the US border from -122.8 to -95.2 (5,283 km2, real about 3,400). After the Okotoks edit, Lethbridge's zone would span 27 degrees and pull in the Manitoba, Saskatchewan and US extracts; Canada's kit refuses it. Fix the shape at its source. About 45 min of one agent.
+  - Goal: Lethbridge's zone covers only its real counties, so Canada's no-cut rebuild can run.
+  - Other: notes/T-6995.md
 - T-6033 [P3] {L:region-redraws} Tiny exclaves join the zone around them everywhere
   - Context: Her 12-10 rule: tiny exclaves always move into the zone that surrounds them, everywhere, whenever convenient. T-3033's Dagestan build adds the rule for named rows only. About 270 pieces under 25 km2 in about 190 zones, most under 5 km2. Needs a way to never leave a piece in neither zone when its owner rebuilds before its host.
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
@@ -1355,10 +1352,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7217 [P3] {L:world-rebuild} No country far outside every other on a demand factor
   - Context: Her 12-19: everyday outings held to 0.4-1.2 a resident a weekday (landed cab458301; Brazil and Korea rise to 0.4). Left: Korea's 24 packs patched (everyday_rates.py) and Brazil's checked after Brazil's rebuild, and a check listing any other country factor far outside the rest.
   - Goal: Each country's demand factors stay inside a band of the others', and a check lists any that fall outside.
-- T-7262 [P1] {L:world-rebuild} Farm and family share step times out on whole countries (taking, 2026-12-20, agent t7262)
-  - Context: Brazil's no-cut solve failed 12-20: the share step runs one pack at a time, each rereading every pack (~440 s), so a 59-pack unit passes the 30-minute step limit. Every newly listed country hits it (Indonesia's queued job too). Fix: batch it, limit scaled by pack count; timeouts named as such. About 60 min of one agent.
-  - Goal: Brazil and Indonesia's no-cut solves get through the share step in minutes.
-  - Other: notes/T-7262.md
+- T-7281 [P2] {L:world-rebuild} Canada's zone replan crashes on an empty lost-land sliver
+  - Context: The Canada replan (t1375-ca-replan, now step 1 of Canada's no-cut job) crashes in plan_zones.lost_cover with NaN bounds when a sliver comes out empty after to_moll and polygonal. Fix: treat it as the empty case above it does. Detail and a tested patch: notes/T-6995.md, artifacts/trainworld/scratch/t6995prep/run_replan.py. About 30 min of one agent.
+  - Goal: Canada's replan runs through, so its no-cut rebuild can be queued.
+  - Other: notes/T-6995.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)

@@ -59,6 +59,9 @@ A terminal successor starts on this session's account by default; `--account 1|2
 
 **Watchdog**, two hourly runs of `tools/ops/orch_watchdog.py` (its top says which stall each takes): the app's scheduled task "trainworld
 orchestrator watchdog" (`--app`) takes over a stall in the app itself, and the Windows task of the same name keeps Gemini stalls, the app's
-account running out, and app stalls once the app has been closed for 2 hours (a terminal tab). Pause the app's in its Scheduled list; the
+account running out, and app stalls once the app has been closed for 2 hours (a terminal tab). **The Windows task is off** (her 12-20,
+after it opened an account-2 terminal successor when she started her computer: "they started in a terminal which i dont like, so could we
+just have disable this automatic startup / accoutn swap so that i can have control over that?"): never turn it back on without her word;
+a stall the app's task can't take (its account out of usage) waits for her. Pause the app's in its Scheduled list; the
 Windows one with `schtasks /Change /TN "trainworld orchestrator watchdog" /DISABLE` (`/ENABLE` turns it on). Their last lines are in
 `%TEMP%\claude-orchestrator\watchdog.json` (`last_run` the Windows one, `app_last_line` the app's).
