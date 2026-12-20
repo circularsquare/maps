@@ -1,5 +1,7 @@
 # T-7286 plan: delete the old Left/Right join model (and T-6746's load pass)
 
+**Call made mid-build, 12-20 14:46 (orchestrator, to t7286):** review findings: trainworld/notes/T-7286-review.md (Opus). Mid-build call (orch 12) on its PLAN CHANGE: settle_side_joins pairs a single set to run one way with the tracks that carry its way, and uses the saved side only for automatic-way singles, so old saves' lines keep running. Fix the other findings too: way_conns in oneway_plan reads ways from before the edit; link_vote must not count pairs to single-track pieces; the conversion test must narrow a pair to both tracks; the Delete path narrows when it writes Link; stale comments. Then fix your two failing tests' setup (lay track the game's way), the full agent_cargo.py test --full, held-saves.mjs --landing (any route change: stop and report, don't pin), and gates. Ask before changing an existing test's expected result.
+
 Written 12-20 against master b403f54e4. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `checks/`. Nothing here was run.
 
 **This differs from the review's scope, on purpose.** The review counted ~250-300 lines across `pair_window`/`connector_with`, `has_auto_off_track_step` and the side joins. Only the side joins (`Join::Left`/`Join::Right`) and T-6746's scan are an old model kept beside the new one. The rest stays:
