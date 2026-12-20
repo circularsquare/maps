@@ -1,5 +1,7 @@
 # T-7210 plan: a broken line has no service for any reader, owed or settled
 
+**Call made mid-build, 12-19 23:29 (orchestrator, to t7210):** Code-written review passed (artifacts/trainworld/review/t7210-review.md; fix any small point it raises). Rebase onto master (agent-tree.mjs rebase t7210), run your full tests (agent_cargo.py test --full) and typecheck, then report. A failing test: fix your code; ask before changing an expected result, loosening a check or changing a rule.
+
 Written 12-19 against master bd4d8edfe, read only. Not reproduced in the game: the code explains both page errors
 field by field, and the plan's first test reproduces them in Rust on master. Paths are under `trainworld/sim/src/track/`
 unless they start with `app/`. The fix differs from the task's wording in one way, said plainly: the stored line is
