@@ -29,6 +29,7 @@ import { buildMode } from "../game/buildMode";
 import { activeCity, worldFrameEpoch } from "../game/cities";
 import { demandView } from "../game/demand";
 import { metresBetween } from "../game/frame";
+import { reachOn, reachPointer, toggleReach } from "./trackReach";
 import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack, type RailAddPosition, type Tool } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
@@ -198,10 +199,18 @@ export class Tools {
     for (const k of ["bus", "ferry", "building"] as const) effect(() => { if (tool.value !== k) this.drawTool(k)!.clear(); });
     effect(() => { if (tool.value === "track") warmGhostLocal(); });
     startBuildingFloors(overlay);
-    overlay.afterMapFrame.push(() => this.place());
+    overlay.afterMapFrame.push(() => {
+      // Track picking uses the overlay matrix, which still describes the previous frame during map move events.
+      if (reachOn.peek()) cameraMoved(this);
+      this.place();
+    });
     // T-1777: a pointer gone off the map leaves no ghost, ring or tag where it was; T-3130: a segment being
     // drawn keeps its ghost, and so its tag with the price or why it can't be built
     map.getContainer().addEventListener("mouseleave", () => {
+      if (reachOn.peek()) {
+        this.pointer = null;
+        return reachPointer(this, null, false);
+      }
       if (tool.peek() === "line") this.stops?.leaveMap();
       hoverPath(null);
       if (touchInput.peek() || (!this.hover && !this.hoverBeside && !this.delHover && tool.peek() !== "point" && !hasXoHover())) return;
@@ -243,11 +252,14 @@ export class Tools {
       const r = map.getContainer().getBoundingClientRect();
       [this.pointer.px, this.pointer.py] = [e.clientX - r.left, e.clientY - r.top];
     }, { capture: true, passive: true });
-    map.on("move", () => cameraMoved(this));
+    map.on("move", () => {
+      if (reachOn.peek()) this.hoverInput = null;
+      else cameraMoved(this);
+    });
     // T-1778: the snap ring and ghost are in local units, stale once the draw anchor moves: taken again where the pointer rests
     worldFrameEpoch.subscribe(() => {
       const p = this.pointer;
-      if (p && (this.hover || this.hoverBeside) && !touchInput.peek()) this.move({ point: { x: p.px, y: p.py }, lngLat: { lng: p.lng, lat: p.lat } } as MapMouseEvent);
+      if (p && this.followingPointer && !touchInput.peek()) this.move({ point: { x: p.px, y: p.py }, lngLat: { lng: p.lng, lat: p.lat } } as MapMouseEvent);
     });
     // T-3441: a right click on empty map is Escape (a run ends, then the tool); a right drag is the map's own
     let rightDown: { x: number; y: number } | null = null;
@@ -523,6 +535,10 @@ export class Tools {
 
   // ---------------------------------------------------------------- events
 
+  get followingPointer() {
+    return !!this.hover || !!this.hoverBeside || reachOn.peek();
+  }
+
   move(e: MapMouseEvent) {
     const t = tool.peek();
     if (t === "select") return;
@@ -538,13 +554,14 @@ export class Tools {
       if (bus) this.busStops!.hover(e.point.x, e.point.y, this.noSnap);
       else if (!hit) xoHover(this, e.point.x, e.point.y);
     }
-    this.streetSwitch();
-    this.ghostSpent = false;
     this.pointer = { px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat };
     this.hoverInput = {
       lng: e.lngLat.lng, lat: e.lngLat.lat, tool: t, world: clickWorld(),
       zoom: this.map.getZoom(), pitch: this.map.getPitch(), bearing: this.map.getBearing(),
     };
+    if (t === "track" && reachOn.peek()) return reachPointer(this, e.point, false);
+    this.streetSwitch();
+    this.ghostSpent = false;
     if (t === "point") {
       this.pointSpot = pointHover(this, e.point.x, e.point.y);
       return schedulePaint(this, false);
@@ -581,6 +598,7 @@ export class Tools {
 
   clickNow(e: MapMouseEvent) {
     const t = tool.peek();
+    if (t === "track" && reachOn.peek()) return reachPointer(this, e.point, true);
     if (t === "track") {
       this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
       this.streetSwitch();
@@ -606,7 +624,7 @@ export class Tools {
 
   tapNow(e: MapMouseEvent) {
     const t = tool.peek();
-    if (t === "line" || t === "point") return this.clickNow(e);
+    if (t === "line" || t === "point" || reachOn.peek()) return this.clickNow(e);
     const d = this.drawTool(t);
     if (d) return d.tap(e);
     if (this.touchAt && nearTouch(this, e.point.x, e.point.y)) return this.carrying(touchConfirm(this));
@@ -694,7 +712,7 @@ export class Tools {
 
   /** Leave the current tool (back to selecting), in its turn after map clicks still waiting (T-4214). */
   exit() {
-    inClickOrder(() => this.exitNow());
+    inClickOrder(() => reachOn.peek() ? toggleReach() : this.exitNow());
   }
 
   exitNow() {

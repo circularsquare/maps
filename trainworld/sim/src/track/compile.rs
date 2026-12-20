@@ -1213,8 +1213,8 @@ impl Network {
     }
 
     /// T-4037: `table_from` for entry `p` arriving at a cut inside its piece (an anchor): the move is the next part on
-    /// the same track, and the turns are onto the same part on every track of the piece running the other way, as at a
-    /// station splitting the piece (01-model's stop-node turn). No compiled table holds them, so crossing tests and
+    /// the same track, and a turn stays on that track where it runs both ways.
+    /// No compiled table holds them, so crossing tests and
     /// badges never see them; the piece end index is `usize::MAX`. Nothing where `p` does not end at a cut.
     pub(super) fn cut_from(&self, p: PathEntry, d: u32, turns: bool) -> Vec<(PathEntry, usize, u32)> {
         let mut out = vec![];

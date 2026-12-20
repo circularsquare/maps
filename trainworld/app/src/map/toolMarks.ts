@@ -10,6 +10,7 @@ import { metresBetween } from "../game/frame";
 import { buildLevel, besideOn, buswayTrack, singleTrack, stationKind, tool, tramTrack } from "../game/ui";
 import { clickWorld } from "./clickMap";
 import { endNode } from "./trackDraw";
+import { reachOn } from "./trackReach";
 import { slotTargetsAt } from "./trackSnap";
 import { deleteTag } from "./toolDelete";
 import { realStationUnder } from "./realStations";
@@ -59,7 +60,7 @@ const bandBoxes = new WeakMap<Float32Array, Float64Array>();
 
 export function drawBand(tk: Tools) {
   const n = tk.overlay.renderer.net;
-  const on = tool.peek() === "track" && besideOn.peek() && !!n;
+  const on = tool.peek() === "track" && !reachOn.peek() && besideOn.peek() && !!n;
   if (!on) {
     if (tk.bandEl) {
       tk.bandEl.style.display = "none";

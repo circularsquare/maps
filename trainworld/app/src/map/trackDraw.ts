@@ -582,7 +582,7 @@ export function dropRun(tk: Tools) {
 export function cameraMoved(tk: Tools) {
   const p = tk.pointer, t = tool.peek();
   if (!p || touchInput.peek()) return;
-  if (t !== "point" && ((t !== "track" && t !== "station") || (!tk.hover && !tk.hoverBeside))) return;
+  if (t !== "point" && ((t !== "track" && t !== "station") || !tk.followingPointer)) return;
   const h = tk.hoverInput, map = tk.map;
   if (h && h.tool === t && h.zoom === map.getZoom() && h.pitch === map.getPitch() &&
       h.bearing === map.getBearing() && h.world === clickWorld()) {

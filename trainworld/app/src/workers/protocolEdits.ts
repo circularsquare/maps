@@ -574,6 +574,7 @@ export type ToClock =
       q:
         /** Both dry clicks return `[tier, a, b, ...existingEdgeIds]` so the tag and path share one answer. */
         | { what: "clickPath"; line: number; station: number }
+        | { what: "trackReach"; edge: number; slot: number; at: number }
         | { what: "viaPath"; line: number; edge: number; slot: number; at: number }
         | { what: "stopTiers"; line: number }
         | { what: "markerTiers"; line: number }

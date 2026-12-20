@@ -4,7 +4,7 @@
 import { CAR_M, CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
 import { BOATS } from "../game/boats";
 import { BUSES } from "../game/buses";
-import { LANE_ONE, BUS_CAR, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL } from "./networkTypes";
+import { LANE_ONE, BUS_CAR, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
 import { ACROSS_GLSL, COUNT_RANGE, BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, RAIL_OFF_RANGE_M, TRACK_TANGENT_GLSL } from "./bandConstants";
@@ -111,9 +111,10 @@ export const STROKE_STATION_UNITS = {
   aheadLines: 14,
   aheadEdges: 15,
 } as const;
-export const TRACK_PAINT_UNIFORMS = ["u_paint", "u_level_colours", "u_heading", "u_casing_rgb", "u_profit", "u_profit_n", "u_track", "u_bp_off_rail", "u_bp_off_fade", "u_level_hide"] as const;
+export const TRACK_PAINT_UNIFORMS = ["u_paint", "u_reach", "u_level_colours", "u_heading", "u_casing_rgb", "u_profit", "u_profit_n", "u_track", "u_bp_off_rail", "u_bp_off_fade", "u_level_hide"] as const;
 export interface TrackPaint {
-  mode: 0 | 1 | 2 | 3 | 4;
+  mode: 0 | 1 | 2 | 3 | 4 | 5;
+  reachOffsets: number[];
   levelColours: Float32Array;
   headingColours: Float32Array;
   casingRgb: Float32List;
@@ -126,6 +127,7 @@ export interface TrackPaint {
 }
 export function setTrackPaint(gl: WebGL2RenderingContext, u: Record<string, WebGLUniformLocation | null>, p: TrackPaint) {
   gl.uniform1i(u.u_paint, p.mode === 3 && !p.profitTex ? 0 : p.mode);
+  if (p.mode === 5) gl.uniform4fv(u.u_reach, p.reachOffsets);
   gl.uniform3fv(u.u_level_colours, p.levelColours);
   gl.uniform3fv(u.u_heading, p.headingColours);
   gl.uniform3fv(u.u_casing_rgb, p.casingRgb);
@@ -200,7 +202,7 @@ uniform float u_lane_off;    // T-5836: px bare double track's tracks lie off it
 uniform int u_lane_mode;     // 0 one stroke, 1 the band under both tracks, 2 the right track, 3 the left
 uniform float u_dim;        // line strokes other than the selected line's: share of full strength (T-233)
 uniform vec2 u_mute;        // T-2058 prototype: those strokes' width share (0 as built) and colour mixed to the casing's
-uniform int u_paint;          // 0 none, 1 level, 2 speed, 3 profit (u_profit per edge id), 4 direction
+uniform int u_paint;          // 0 none, 1 level, 2 speed, 3 profit (u_profit per edge id), 4 direction, 5 reach
 uniform highp sampler2D u_profit;
 uniform int u_profit_n;
 uniform vec3 u_level_colours[${2 * LEVEL_MAX + 1}];   // T-3691: from +5 down to -5
@@ -288,6 +290,7 @@ ${LINE_WIDTH_GLSL}
 ${LINE_SPREAD_GLSL}
 ${LINE_SHIFT_GLSL}
 ${PAIR_LOOK_GLSL}
+${RAIL_GLSL}
 ${TRACK_PAINT_GLSL}
 ${TOUCHED_GLSL}
 struct StrokeCtx {
@@ -361,7 +364,7 @@ void main() {
   v_profit = -1;
   v_stroke_flags = 0;
   v_profit_at = 0.0;
-  int flags = int(a_flags + 0.5);
+  int flags = int(a_flags);
   // T-4262: a slot of a network's set no segment holds (strokeSlots.ts F_HOLE)
   if ((flags & ${F_HOLE}) != 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   bool hsr = (flags & 256) != 0;
@@ -580,9 +583,14 @@ void main() {
   else if (u_paint == 2) v_color = speedRgb(a_speed);
   // T-3130: a ghost has no profit. T-6169: track of more than one stretch takes its colour per fragment (\`v_profit\`),
   // along its piece from \`a_full.x\` (\`fullAttr\`)
-  else if (u_paint == 3 && !placement) {
+  else if ((u_paint == 3 || u_paint == 5) && !placement) {
     int ei = int(a_edge);
-    if (u_kind == 0 && profitParted(ei)) {
+    if (u_kind == 0 && (u_paint == 5 || profitParted(ei))) {
+      if (u_paint == 5) {
+        int rail = railOf(flags);
+        if (rail == 0 && lm >= 2 && lfm > 0.0) rail = lm == 3 ? 1 : 2;
+        v_stroke_flags |= rail << 10;
+      }
       v_profit = ei;
       v_profit_at = a_full.x + (len > 1e-6 ? ua / len : 0.0) * length(a_seg.zw - a_seg.xy);
       v_color = u_track;
@@ -677,6 +685,11 @@ void main() {
   if (u_kind == 1 && a_full.x != 0.0 && u_casing <= 0.0 && !full) v_color = mix(v_color, vec3(0.0), ${FULL_DARKEN} * fs);
 }`;
 
+const REACH_STOPS: [number, string][] = [
+  [0, "#fbe4ec"], [300, "#f2d03b"], [1000, "#f08c2a"], [3000, "#d9352b"],
+  [10000, "#8c1d2a"], [30000, "#7d3fa6"], [100000, "#2f6dc8"], [300000, "#3a9e57"],
+];
+
 // highp: v_cap is device px along the segment, past fp16's 65504 on a long straight zoomed in on a
 // phone, where mediump is 16-bit (T-953)
 export const STROKE_FS = `#version 300 es
@@ -710,10 +723,48 @@ out vec4 o;
 ${BP_FADE_GLSL}
 ${TOUCHED_GLSL}
 ${PROFIT_GLSL}
+uniform int u_paint;
+uniform vec4 u_reach;
+vec3 reachRgb() {
+  if (v_profit >= u_profit_n) return u_track;
+  int k = int(profitTexel(v_profit));
+  if (k == 0) return u_track;
+  int count = int(profitTexel(k)), tracks = int(profitTexel(k+1));
+  float x = clamp(v_profit_at / max(profitTexel(k+2), 1e-8), 0.0, 1.0) * profitTexel(k+3);
+  int rail = v_stroke_flags >> 10;
+  if (tracks == 1) rail = 1;
+  if (tracks == 2 && rail == 0) rail = v_cap.z >= 0.0 ? 1 : 2;
+  float d = 1e30;
+  k += 4;
+  for (int i = 0; i < count; i++, k += 7) {
+    int r = int(profitTexel(k));
+    if (rail != 0 && abs(r) != rail) continue;
+    float lo = profitTexel(k+1), hi = profitTexel(k+2);
+    if (x < lo || x > hi) continue;
+    vec2 entry = min(vec2(profitTexel(k+3), profitTexel(k+4)) + u_reach.x,
+                     vec2(profitTexel(k+5), profitTexel(k+6)) + u_reach.y);
+    d = min(d, min(entry.x + x - lo, entry.y + hi - x));
+    float s = u_reach.z;
+    if (r < 0 && lo <= s && s <= hi && (x == s || (int(u_reach.w) & (x > s ? 1 : 2)) != 0))
+      d = min(d, abs(x - s));
+  }
+  if (d >= 1e29) return u_track;
+  // A log scale all the way to zero would hide the pale start within one pixel.
+  float ratio = d / ${REACH_STOPS[1][0].toFixed(1)};
+  float v = ratio <= 1.0 ? ratio : 1.0 + log(ratio);
+  vec3 c;
+  ${rampBlend(REACH_STOPS.map(([m, colour]) => [m ? 1 + Math.log(m / REACH_STOPS[1][0]) : 0, colour]), "v", "c")}
+  return c;
+}
 void main() {
   // (a centre line as near both tracks of a double piece, one picked, is drawn picked: the two are drawn as one)
   if (v_unpicked > ${PICK_TIE_M.toFixed(2)}) discard;
   float past = -min(v_cap.x, v_cap.y);
+  gl_FragDepth = gl_FragCoord.z;
+  if (u_paint == 5) {
+    float dist = length(vec2(max(0.0, past), v_cap.z));
+    gl_FragDepth = dist / (1.0 + dist);
+  }
   // T-2184, T-2347: a crowded band's quad is its colour's width plus its red edges (v_inner.x the colour's half width)
   bool edge = v_inner.x > 0.0 && abs(v_cap.z) >= v_inner.x;
   float hw = v_inner.x > 0.0 ? v_inner.x : v_cap.w;
@@ -722,7 +773,7 @@ void main() {
   // (a split stroke's two halves meet over a pixel, so a thin one far out blends rather than stipples)
   vec3 c = strokeFlag(SPLIT) ? mix(v_color, v_color_l, clamp(v_cap.z + 0.5, 0.0, 1.0)) : v_color;
   bool parted = v_profit >= 0;
-  if (parted) c = touchedRgb(profitRgb(profitAt(v_profit, v_profit_at)));
+  if (parted) c = touchedRgb(u_paint == 5 ? reachRgb() : profitRgb(profitAt(v_profit, v_profit_at)));
   // the red edges, as a line's own outside its casing, in a rim of the casing's colour
   if (edge) {
     // (no round caps: at a run's end, where the band's width changes, they would ring it)

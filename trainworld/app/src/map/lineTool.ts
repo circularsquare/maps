@@ -116,8 +116,12 @@ export function lineClick(tk: Tools, e: MapMouseEvent) {
 /** T-4929: the track under the pointer a waypoint could go on: its piece, the track of it in `slot` (0 on single track) and
  * the share of the way along the piece */
 export function viaTrack(tk: Tools, px: number, py: number): { edge: number; slot: number; at: number } | null {
+  return tk.stops?.hasLine() ? trackPoint(tk, px, py) : null;
+}
+
+export function trackPoint(tk: Tools, px: number, py: number, skipBusways = false) {
   const w = clickWorld(), n = tk.pickNet, at = pointerLocal(tk.overlay, px, py);
-  if (!tk.stops?.hasLine() || !w || !n || !at) return null;
+  if (!w || !n || !at) return null;
   // each track as drawn, within the pointer's usual reach of it (`snap` measures from a piece's centre line, which an
   // outer track of 3 or 4 is further than that from)
   const unit = at[2] / 1.25, laneOffPx = tk.overlay.renderer.laneOffPx;
@@ -126,7 +130,7 @@ export function viaTrack(tk: Tools, px: number, py: number): { edge: number; slo
   let best = Infinity, hit: { edge: number; slot: number; at: number } | null = null;
   for (const { edge } of edgesNear(n, at[0], at[1], reach) ?? [...n.edgePts.keys()].map((edge) => ({ edge }))) {
     const e = byId.get(edge), pts = n.edgePts.get(edge);
-    if (!e || !pts || pts.length < 6) continue;
+    if (!e || (skipBusways && e.kind === 4) || !pts || pts.length < 6) continue;
     const r = railHit(pts, e, at[0], at[1], unit, laneOffPx);
     if (!r || r.px > TRACK_EDGE_PX || r.px >= best) continue;
     best = r.px;

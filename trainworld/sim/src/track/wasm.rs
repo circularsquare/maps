@@ -590,6 +590,8 @@ mod copy;
 mod trip_memo;
 pub(super) mod platforms;
 mod vias;
+mod reach;
+#[cfg(test)] mod reach_tests;
 mod polylines;
 
 fn issue_kind(net: &Network, i: &Issue) -> String {

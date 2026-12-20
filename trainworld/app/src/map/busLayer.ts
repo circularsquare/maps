@@ -1250,7 +1250,7 @@ export class BusLayer {
     const out = new Float32Array(b.count).fill(-1);
     if (!s.paint) return out;
     if (s.paint === "level") return out.fill(pack(levelColour(0)));
-    if (s.paint === "direction") return out.fill(-2);
+    if (s.paint === "direction" || s.paint === "reach") return out.fill(-2);
     if (s.paint === "speed") this.keyframes = { phases: s.phases, meta: s.meta };
     for (const l of this.lines) {
       const r = b.range.get(l.id), stops = r && this.stopsAlong(b, l.id);

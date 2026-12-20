@@ -17,7 +17,7 @@ import {
   F_SPLIT,
   F_TRAM,
   F_TURNBACK,
-  LOOK_MASK,
+  LOOK_MASK, RAIL_MASK, railFlags,
   MIN_SEG_M,
   TRACK,
   lookFlags,
@@ -597,7 +597,7 @@ export function buildEdges(
     const baseFlags0 = baseFlags | (planned.includes(0) ? F_BLUEPRINT : 0);
     const splitKey = split ? `${e.lengthM}|` + split.map((x) => `${+x.a},${x.p},${x.lead}`).join("|") : "";
     let c = cacheEdges.get(e.id);
-    if (c && c.a === e.a && c.b === e.b && (c.flags & ~LOOK_MASK) === baseFlags0 && c.apart === apart && c.planned === plannedKey && c.looks === looksKey && sameNumbers(c.offs, offs) && sameNumbers(c.spread, spread) && c.railsGiven === railsGiven && c.split === splitKey && (c.given === given || sameBytes(c.pts, given))) {
+    if (c && c.a === e.a && c.b === e.b && (c.flags & ~(LOOK_MASK | RAIL_MASK)) === baseFlags0 && c.apart === apart && c.planned === plannedKey && c.looks === looksKey && sameNumbers(c.offs, offs) && sameNumbers(c.spread, spread) && c.railsGiven === railsGiven && c.split === splitKey && (c.given === given || sameBytes(c.pts, given))) {
       if (c.given !== given) c = { ...c, given };
     } else {
       netWork.edges++;
@@ -628,7 +628,7 @@ export function buildEdges(
         if (!looks.length) return 0;
         if (!lp.more?.length) return looks.length === 2 ? lookFlags(looks[0], looks[1]) : lookFlags(allLook, allLook);
         const slot = order.indexOf(t);
-        return lookFlags(allLook, slot >= 0 ? looks[slot] : allLook);
+        return lookFlags(allLook, slot >= 0 ? looks[slot] : allLook) | railFlags(slot + 1);
       };
       // T-4085, T-6137: per-rail flags (blueprint status and Direction-view look)
       const flagsOf = (t: number) => baseFlags | (planned.includes(t) ? F_BLUEPRINT : 0) | railLook(t);

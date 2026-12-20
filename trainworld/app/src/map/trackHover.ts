@@ -21,6 +21,7 @@ import { edgeOf } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { hoverAt } from "./demandHover";
 import { restHolds } from "./hoverRest";
+import { reachOn } from "./trackReach";
 import { markAt, markTip } from "./gradeMarks";
 import { hoverHeld } from "../game/blurHold";
 import { live } from "./live";
@@ -450,7 +451,7 @@ export function startTrackHover(map: MlMap, ov: Overlay) {
    * tool only: a build tool's ghost is what matters there (T-730). */
   const tipAt = (px: number, py: number): TipLine[] | null => {
     const t = tool.peek();
-    if (ask.peek()) return null;
+    if (ask.peek() || reachOn.peek()) return null;
     const gap = live.tools?.routeMarks?.hoverAt(px, py);
     if (gap) {
       setPointerNet(null);
@@ -534,6 +535,7 @@ export function startTrackHover(map: MlMap, ov: Overlay) {
     purposeFilter.value;
     selection.value;
     tool.value;
+    reachOn.value;
     ask.value;
     clock.minute.value; // trains move and crowds change under a resting pointer (T-194)
     tripsLanded.value;

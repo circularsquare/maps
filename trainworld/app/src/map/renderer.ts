@@ -39,6 +39,7 @@ import type { EditTouched, StationBox } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
 import { BAND_ATTRS, bandBounds, BAND_M_RANGE } from "./bandConstants";
 import { TRAFFIC_PICK_DIV, type TrafficBands } from "./trafficBands";
+import type { Reach } from "./trackReach";
 import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, STROKE_STATION_UNITS, TEX_W, TRACK_PAINT_UNIFORMS, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
 import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, type GameTimeLayer, type PickShape, type StrokeBand } from "./rendererParts";
 export { EPOCH_S, laneState, CROWD_ZOOM, CONFLICT_ZOOM } from "./rendererParts";
@@ -113,6 +114,11 @@ export class NetworkRenderer {
   /** T-2420: the Profit view's figure per edge id, and how many ids it holds (`setProfit`) */
   profitTex: WebGLTexture | null = null;
   profitN = 0;
+  reachN = 0;
+  reachVersion = 0;
+  reachOffsets: number[] = [];
+  reachTex: WebGLTexture | null = null;
+  private reach: Reach | null = null;
   profit: { ratio: Float32Array; edgeN: number } | null = null;
   /** the drawn pieces the texture's cuts were measured on, by edge, and their lengths */
   private profitLens = new Map<number, { pts: Float32Array | undefined; len: number }>();
@@ -409,9 +415,10 @@ export class NetworkRenderer {
       }
     }
     // a new context: the old texture went with the old one
-    this.profitTex = this.selEdgesTex = null;
+    this.reachTex = this.profitTex = this.selEdgesTex = null;
     this.selEdgesKey = "";
     if (this.profit) this.setProfit(this.profit);
+    if (this.reach) this.setReach(this.reach);
     this.strokeProg = compile(gl, STROKE_VS, STROKE_FS);
     for (const a of ["a_seg", "a_colour", "a_edge", "a_level", "a_flags", "a_speed", "a_lane", "a_wmul", "a_full", ...BAND_ATTRS.map(a => a.name)]) this.strokeLoc[a] = gl.getAttribLocation(this.strokeProg, a);
     this.stationProg = compile(gl, STATION_VS, STATION_FS);
@@ -490,6 +497,40 @@ export class NetworkRenderer {
     }
     this.profitTex = texture(this, data, "r32f", TEX_W, []);
     this.profitN = p.edgeN;
+  }
+
+  setReach(a: Reach | null) {
+    this.reach = a;
+    const gl = this.gl;
+    if (!gl) return;
+    if (this.reachTex) gl.deleteTexture(this.reachTex);
+    this.reachTex = null;
+    this.reachN = 0;
+    this.reachVersion++;
+    if (!a) return;
+    let size = 0;
+    for (const [id, rows] of a.rows) {
+      this.reachN = Math.max(this.reachN, id + 1);
+      size += 4 + 7 * rows.length;
+    }
+    const data = new Float32Array(this.reachN + size);
+    let k = this.reachN;
+    for (const e of a.world.edges) {
+      const rows = a.rows.get(e.id);
+      if (!rows) continue;
+      const length = drawnLength(this.net?.edgePts.get(e.id));
+      data[e.id] = k;
+      data[k++] = rows.length;
+      data[k++] = e.tracks;
+      data[k++] = length;
+      data[k++] = e.lengthM;
+      for (const row of rows) {
+        // Negative rail numbers identify the seed rail even if only its direct path is reachable.
+        data[k++] = (row[0] + 1) * (e.id === a.start.edge && row[0] === a.start.slot ? -1 : 1);
+        for (let i = 1; i < 7; i++) data[k++] = isFinite(row[i]) ? row[i] : 1e30;
+      }
+    }
+    this.reachTex = texture(this, data, "r32f", TEX_W, []);
   }
 
   /** the Profit view's cuts measured again where the network draws a piece at another length (a piece an edit left

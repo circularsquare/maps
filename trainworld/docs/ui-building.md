@@ -115,13 +115,24 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   picked (`Tools.freeLevel`). Then the **ramp switch** (track humping over a line seen side on; hover
   "Try to ramp over track you cross at the same level and build new junctions as flyovers"; on by
   default) [T-1615, T-3092, [track-and-service.md](track-and-service.md) 6.1 "Ramping over track",
-  "Flyovers"], then the **keep placing** switch (shown with every type, Busway too), then the price: the picked
+  "Flyovers"], then the **keep placing** switch and **track reach** eyedropper (shown with every type, Busway too),
+  then the price: the picked
   level's price per km and multiplier, "$99M per km (1.1x cost)" (with High speed picked,
   high-speed track's: 1.5x, so 0.75x at ground), the multiplier on the track tool's tag colours:
   light yellow at 1x [T-2271], yellow growing above it, light green growing below it to 0.5 strong
   at 0.5x [T-2744] (`costTint` in
   `map/trackTagRows.ts`); its hover names the level [T-1159] (with ", high-speed track" after it)
   and gives the same upkeep line as the level buttons [T-2006].
+  The eyedropper [T-7205] ends the current drawing and paints track by shortest distance from the nearest
+  track point. Click or tap track to pin or move the point. Hover after pinning to see the distance.
+  Click or tap off track, press Esc, use the cross or press the eyedropper again to resume placement.
+  Reach hides the ordinary track hover tag. While reach colors are shown, no Track display button is lit.
+  Leaving restores the saved choice. Where rail strokes overlap, the nearest center wins.
+  The search follows one-way track and joins, including
+  blueprints, and allows turns at served platforms and track ends where the routing tables permit them.
+  It excludes shunts and stub turns. Unreachable track is grey. The ramp runs linearly from pink at
+  zero to yellow at 300 m, then logarithmically through orange at 1 km, red at 3 km, dark red at 10 km, purple at 30 km and blue
+  at 100 km to green from 300 km.
   The second row: coloured mode icons (`ModeIcons` over `trackTypeIcons()`) for **Regular**, **High speed**, **Tram** or **Busway** track [T-255, T-817, T-2926, T-3378, T-7067: Busway hides the snaps but beside, the count buttons and the ramp switch, and gives the snaps and count back when another type is picked; on a phone the type button shows the picked type's icon in its colour and opens the icon group above the bar], then three icon buttons, **Single track** (one line), **Double track** (two lines)
   and More, named with its count: **4 tracks** until the Advanced row's **Tracks** picks another, 3 to 16; its icon is that
   number above up to four lines, and it is on for any count above 2 [T-2931, T-3093, T-3950, T-3968, T-5047]. Price and upkeep scale with track count

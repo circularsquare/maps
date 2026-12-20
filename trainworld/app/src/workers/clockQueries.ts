@@ -29,6 +29,7 @@ function tailToWorld(data: Float64Array, prefix: number): Float64Array {
 }
 
 const QUERY_HANDLERS: QueryHandlers = {
+  trackReach: (a, q) => Float64Array.from(a.track_reach(q.edge, q.slot, q.at)),
   viaPath: (a, q) => tailToWorld(a.via_path(q.line, q.edge, q.slot, q.at), 3),
   clickPath: (a, q) => tailToWorld(a.click_path(q.line, q.station), 3),
   stopTiers: (a, q) => a.stop_tiers(q.line),

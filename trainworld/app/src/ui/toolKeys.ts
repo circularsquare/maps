@@ -66,7 +66,7 @@ export { BUS_KEY, FERRY_KEY, LEVEL_BUMP_KEYS, LEVEL_DOWN_KEY, LEVEL_UP_KEY, leve
 export function pickTool(v: Tool) {
   inClickOrder(() => {
     const cur = tool.peek();
-    live.tools?.exit();
+    live.tools?.exitNow();
     if (cur !== v && v !== "select") {
       tool.value = v;
       if (isBuildTool(v)) closeNetworkView();

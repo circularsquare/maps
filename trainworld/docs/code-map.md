@@ -134,6 +134,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `trip_memo.rs`: per-line cached hourly trips
 - `upgrades.rs`: station upgrade purchase exports
 - `vias.rs`: rail waypoint placement and removal
+- `reach.rs`: distances along directed track from a picked point
 - `wedge.rs`: tapering wedge and drawn platforms
 - `world_data.rs`: frames, side, time zones, water, terrain, streets, roads
 
@@ -370,6 +371,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 
 - `tools.ts`: `Tools` class for track, station, line interaction
 - `toolParts.ts`, `toolDelete.ts`, `toolPoint.ts`, `toolMarks.ts`, `toolTouch.ts`, `toolWait.ts`, `touch.ts`, `trackSnap.ts`, `trackDraw.ts`, `lineTool.ts`: split `Tools` helpers, snapping, track drawing, line stop/waypoint editing, touch and pending clicks
+- `trackReach.ts`: track toolbar eyedropper, pin, worker read and distance display
 - `clickMap.ts`, `pick.ts`, `trackPick.ts`, `cellIndex.ts`, `snapIndex.ts`: patched pick map and spatial pick/snap grids
 - `ghostLocal.ts`, `lineAhead.ts`, `aheadShow.ts`, `lineToolAhead.ts`, `stationAhead.ts`: local tangent ghost and ahead-of-worker strokes
 - `stationTool.ts`, `stationAuto.ts`, `stationSnap.ts`, `stationFree.ts`, `stationPort.ts`, `stationDraw.ts`: station tool modes (auto, snap, open ground, port, polygon draw)

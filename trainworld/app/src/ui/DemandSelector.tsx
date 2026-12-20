@@ -17,6 +17,7 @@ import { PassingNote } from "./PassingNote";
 import { diagramShown } from "../diagram/view";
 import { DiagramTopLeft } from "./DiagramButton";
 import { live, mapBearing } from "../map/live";
+import { answer as reach } from "../map/trackReach";
 import { DEMAND_KEY } from "./toolKeys";
 import { t, tNumber, type MessageKey } from "../i18n";
 import { tipKeys } from "./tip";
@@ -160,7 +161,7 @@ function StationRidership() {
 /** The track display (T-703, T-6069): the six ways the network is coloured, switched often, so on the map
  * under the demand buttons. No key for the height, speed, profit and direction colours (T-1499, T-2420): the track's hover says. */
 function TrackDisplay() {
-  const mode = display.value.trackColour;
+  const mode = reach.value ? null : display.value.trackColour;
   return <div class="demand-selector" role="group" aria-label={t("demandSelector.trackGroup")}>
     <FoldCell row="track" />
     {!folded("track") && TRACK_OPTIONS.map(([value, label, tip]) =>

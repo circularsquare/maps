@@ -54,6 +54,7 @@ import { stretchMoney } from "./game/stretchMoney";
 import { faresOf } from "./game/fareCurve";
 import { hoverPath } from "./map/lineToolAhead";
 import { live } from "./map/live";
+import { answer, offsets, watchReach } from "./map/trackReach";
 import { setBasemapLabels, setBasemapLanguage, setBasemapShade, setSatellite, setBusRoadHint, setHillshade, setRailRoadHint, setTramRoadHint, townChanged } from "./map/basemap";
 import { townVersion } from "./map/townArea";
 import { createMap } from "./map/mapView";
@@ -347,7 +348,7 @@ const overlay = new Overlay(map, renderer, () => {
   return {
     showTrains: d.trains,
     showStations: d.stations || tool.peek() === "station", // T-3625: the station tool shows what it places
-    paint: d.trackColour === "height" ? "level" : d.trackColour === "speed" || d.trackColour === "profit" || d.trackColour === "direction" ? d.trackColour : undefined,
+    paint: answer.peek() ? "reach" : d.trackColour === "height" ? "level" : d.trackColour === "speed" || d.trackColour === "profit" || d.trackColour === "direction" ? d.trackColour : undefined,
     selLine: hovered ?? (sel?.kind === "line" || sel?.kind === "train" ? Number(sel.line) : -1),
     selLines: groupLines,
     selTrain: sel?.kind === "train" ? sel : null, // T-242: drawn over the others with a halo
@@ -384,6 +385,15 @@ live.map = map;
 live.overlay = overlay;
 effect(() => {
   renderer.lineBands = display.value.lineBands && !perfOff("bands"); // T-1886
+  overlay.invalidate();
+});
+watchReach();
+effect(() => {
+  renderer.setReach(answer.value);
+  overlay.invalidate();
+});
+effect(() => {
+  renderer.reachOffsets = offsets.value;
   overlay.invalidate();
 });
 // T-2420: the Profit view's colours, worked out only while it is shown

@@ -160,7 +160,7 @@ export interface StationGroups {
 }
 
 /** Track display overlay colouring (`game/ui.ts` `trackColour`, except Line and Traffic). */
-export type TrackPaint = "level" | "speed" | "profit" | "direction";
+export type TrackPaint = "level" | "speed" | "profit" | "direction" | "reach";
 
 export interface DrawOptions {
   showTrains: boolean;

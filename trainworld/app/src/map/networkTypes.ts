@@ -50,6 +50,12 @@ export const F_BUSWAY = 16384;
  * two 3-bit looks, L (bits 16-18) and R (bits 19-21), each way (1 a to b, 2 b to a, 3 both) plus 4 when player-set; 0 none. */
 export const LOOK_SHIFT = 16;
 export const LOOK_MASK = 63 << LOOK_SHIFT;
+// Five spare bits below the float32 integer limit. Zero means the entire piece.
+export const railFlags = (rail: number) => ((rail & 3) << 2) | ((rail & 4) << 9) | ((rail & 24) << 19);
+export const RAIL_MASK = railFlags(31);
+export const RAIL_GLSL = `int railOf(int flags) {
+  return ((flags >> 2) & 3) | ((flags >> 9) & 4) | ((flags >> 19) & 24);
+}`;
 export const lookFlags = (l: number, r: number) => ((l & 7) | ((r & 7) << 3)) << LOOK_SHIFT;
 /** Shared look of two tracks drawn as one: their common way when both agree, else two-way; set only when both are set. */
 export const pairLook = (a: number, b: number) => ((a & 3) === (b & 3) ? a & 3 : 3) | (a & b & 4);
