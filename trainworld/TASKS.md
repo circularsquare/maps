@@ -695,7 +695,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7334 [P2] {L:track-rework} {after:T-7329 and T-7326} Construct never sends a running line onto unbuilt track
+- T-7334 [P2] {L:track-rework} {after:T-7326} Construct never sends a running line onto unbuilt track
   - Context: From T-7319's third review: constructing a station or line that breaks a running line's route reroutes it over unbuilt track when that is quicker, so the line stops, and a crossover on that route is built and charged. Older behavior. The reroute should use built track, plus what is being constructed. About 60 min.
   - Goal: A running line keeps running through any Construct that leaves it a built route
   - Other: artifacts/trainworld/review/t7319-opus-review3.md item 3; also t7319-opus-review4.md item 4 (an end with no room for a crossover cancels the one waiting at the other end)
@@ -703,10 +703,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found while planning T-7334, by reading only: a blueprint crossover (or added track) that saves a running line a second or more moves the line onto it as it is drawn, so the line stops until Construct. T-7227's plan noted it too. About 60 min, needs a short plan.
   - Goal: A running line keeps running when a crossover is drawn on its track, and takes it once it is constructed
   - Other: notes/T-7334-plan.md section 10
-- T-7338 [P3] {L:track-rework} {after:T-7334} No room at one end keeps the other end's crossover
+- T-7338 [P3] {L:track-rework} {after:T-7339} No room at one end keeps the other end's crossover
   - Context: From T-7319's fourth review: with blueprint stations near both ends of a running line and no room for a crossover at one end, the one laid for the other end isn't kept, so constructing the station there stops the line. Rare. About 75 min.
   - Goal: Constructing a station keeps a running line running wherever the crossover at that end fits
   - Other: notes/T-7334-plan.md section 10
+- T-7339 [P2] {L:track-rework} {after:T-7329 and T-7334} Construct brings only the crossovers a line needs
+  - Context: Second landing of T-7334's plan. With a blueprint bypass drawn, the crossover a running line needs isn't built at Construct, so the line stops; and a crossover it doesn't need can be built and charged. By reading only. About 75 min, Neon.
+  - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
+  - Other: notes/T-7334-plan.md section 5
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
