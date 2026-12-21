@@ -361,11 +361,11 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
   - Goal: Keep water per tile in mercator so an edit redoes only its tiles.
   - Other: Folded in T-2518 (Diagram river drawing time). notes/T-2169.md
 Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026-11-03d.md, her shots in artifacts/trainworld/anita-2026-11-03d/):
-- T-2201 [P3] {L:other-modes} Maglev track kind
+- T-2201 [P3] {L:other-modes} {after:v0.5.1} Maglev track kind
   - Context: Your note 2026-11-03: "we could do maglev lol. can make it super expensive". A third track kind at 500 km/h, to compete with planes.
   - Goal: A very dear track kind for 500 km/h trains, so trips of 400-1,000 km can beat the plane; a design to you first.
   - Other: research/late-game-spending.md C.
-- T-4335 [P3] {L:other-modes} Monorail as a mode
+- T-4335 [P3] {L:other-modes} {after:v0.5.1} Monorail as a mode
   - Context: Left: stages M4 to M8 of notes/T-4334.md section 4: track and station tools (M4), mode lists, name, icon and color shown to you (M5), map drawing and snapping to real monorails (M6), docs, wiki, changelog and one game run (M7), real-network starts on monorail track (M8). M1 to M3 are T-4483 to T-4485. It crosses other track flat (your 12-20).
   - Goal: Players can build monorail: its own track from ground to +3, 80 km/h, curves down to 30 m, its own cars and stations
   - Other: notes/T-4334.md
@@ -399,6 +399,10 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: natteru's save, Discord 12-21: Line 20 keeps the inner platforms it got before its 24 stations had passing tracks, so expresses queue behind it (IC1 loses 76 min a round trip). With its automatic platforms picked again it uses the passing track at 23 of 24, and IC1 loses 4 min. Platforms the player picked stay. Opus.
   - Goal: A stopping line with no platform picked uses the passing track, whichever was built first, old saves included
   - Other: Diagnosis: notes/discord-2026-12-21.md A.3, A.5
+- T-7404 [P2] {L:passing-tracks} {after:T-7403} Picking a platform counts trains that pass through
+  - Context: Her 12-21 yes (a-2026-12-21-42): 'yes sure. whatever makes it easier for players to create realistic sensible scheduling / pathing.' A second local drawn after the passing tracks takes the through track, since expresses running through aren't counted, and blocks them. Only lines drawn or edited; picked platforms stay.
+  - Goal: A local drawn at a station with passing tracks stays off the track expresses run through on
+  - Other: notes/T-7403-plan.md 'Not asked for' 2
 - T-3838 [P3] {L:islands} Reggio Calabria counts as part of Sicily
   - Context: Cosenza to Reggio (10,000 trips each way) can't go by car, the Isle of Wight can drive to London, and Naval (Biliran) has no road to Leyte. Still so 12-21, and no rebuild fixes it: market_zones.py looks the landmass up from one world-map point. Fix: read it from the pack's own land part. notes/T-2216.md
   - Goal: The three are on the right landmass after their countries' next market step
@@ -696,7 +700,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7227's design, by reading, not yet run: tools that try an edit first (platform and passing tracks, rebuild, links, routes, stations) read a piece cut short at a blueprint crossover, write it back whole, and could lose the track past it. Master has it for branches. Start with one failing test. Neon. Before 0.5.1.
   - Goal: Editing a station or track beside a drawn crossover never removes or shortens other track
   - Other: notes/T-7227-design-split-ids.md section 8
-- T-7400 [P1] {L:track-rework} A crossover and a junction at one spot connect
+- T-7400 [P1] {L:track-rework} A crossover and a junction at one spot connect (taking, 2026-12-21, agent t7400)
   - Context: Player Max Xiong, Discord 12-21, confirmed both ways round in Rust: when a crossover ends where a branch joins, no train can go between the crossover and the branch, so a line of three stops has no route. Branch first: wire_crossover_end pairs the crossover only with the outer track. Crossover first: nearest_pairs leaves out ends already joined. Opus.
   - Goal: A train can go from a crossover onto a branch that joins at the same spot, whichever was drawn first
   - Other: Diagnosis: notes/discord-2026-12-21.md B.3

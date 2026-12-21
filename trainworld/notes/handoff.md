@@ -1,20 +1,20 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 0f1b9f4b-25fe-4017-82d2-e69edf0c4763, name trainworld orchestrator 16, account 1 (app), since 2026-12-21 16:48
-Updated: 2026-12-21 18:26
+Updated: 2026-12-21 18:38
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (16 while she is away, back to 14 when she returns).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.5, live 0.4.7.4; no hotfixes unless she calls one. Keep 5-7 slots full (the launch refuses an eighth), one always a simplification. Her words today: scratch/orchestrator/her-words-orch{3,8,9,11,12,14,16}-2026-12-21.md. World data (world data orch 0) has 4 cores by day, 6 at night: Canada's full redraw is running; message it "pause for T-x", then "landed".
 **0. Anita is away about 24 h from 12-21 11:41** but writes in this tab now and then (17:30-18:00). New sessions start only on a turn she began; standbys E to H are used in order. **Opus builds by default until 12-25** (docs/orchestrator.md "Current settings"); never mention Claude usage to her, she watches it herself. A track plan that adds or rewords a rule waits for her: file the ask and take the next task.
 **1. Next update: 0.5.1, the merged beta**, in a few days: notes/plan-0.5.1.md. The daily complaints scan is due 12-22 (Discord read 12-21 17:30; 15 new in-game reports fetched, not sorted). The smoke passed on master 12-21 14:45 (about 207b4bbbb) and on 8800.
-**2. 8800 is at 219187df9**, about 105 commits behind: rebuild once T-7381 is in (docs/orchestrator/publish.md first). Pushed 18:02.
+**2. 8800 is at 219187df9**, over 110 commits behind. She is home about 14:00 on 12-22 and needs no rebuild before (her 12-21): rebuild it once, late morning 12-22, with the smoke (docs/orchestrator/publish.md first), so it holds the night's landings.
 **3. Next starts, all Opus, `brief.py <id>`; board full at 7:** T-7222 (checked, PASS), T-7203, T-7396 (simplification; put both fixes of its check in `--decisions`), T-7343 (simplification): each waits for net.rs, held by t7381, t7380 and t7389. Then T-7339 (T-7352 after it), T-7313 (landing 2 of notes/T-7237-plan.md; give `--files` from its block), T-7228, T-7229, T-7337. After T-7381: **T-7350**, and T-7363's Helium run. After T-7379: **T-7370** (plan checked, PASS), then T-7398 and T-7399 (split from it 12-21, need plans). **T-7402** (rename button while editing stops, Helium, no plan needed) at the next free slot. T-6804 and T-6807 wait for section 6; T-6948 lacks only New York timings.
 **4. Running:**
-- **Opus builders (Agent tool, end with this session):** **t7389** (T-7389, P1, before 0.5.1), **t7359** (T-7359). **t7380** (T-7380) wrote its code; Neon reviews it (scratch/orchestrator/review-t7380.log), then it runs the full suite and held saves. Their reports may miss the inbox: after each, `reports.py sweep --session <this id>`, then the review.
-- **t7381** (T-7381): landing since 18:21, log scratch/orchestrator/finish-t7381.log, with Sao Paulo day 925 L16 (named Line 1) pinned to its 0.5.0.5 route. Then rebuild 8800.
+- **Opus builders (Agent tool, end with this session):** **t7389** (T-7389, P1, before 0.5.1). **t7359** (T-7359): code written, Neon reviews (scratch/orchestrator/review-t7359.log). **t7380** (T-7380): resumed 18:40 with the review's findings, then its full suite. Their reports may miss the inbox: after each, `reports.py sweep --session <this id>`, then the review. Opus 5.6 now runs at high effort (her yes); try `--effort medium` (claude_agent.py) on a few small builds and tell her how they compare.
+- **t7381** (T-7381): landing since 18:21, log scratch/orchestrator/finish-t7381.log, with Sao Paulo day 925 L16 (named Line 1) pinned to its 0.5.0.5 route.
 - **t7379** (Neon, redraw 1a): resumed 18:01 with an approved plan change (review/t7379-T-7379-final-20261221175843690016-opus.md): joins located to 10 m, coarse steps between. Expected Asia about 33% of today's time; it stops if over 50%. Its z14 count may not change to a bare number.
 - **t7397** (Neon, T-7397 P1, her ask): 75-minute session on natteru's save to find the lag players get after an hour; if master is fine, the same on 0.5.0.5. Report about 20:00-21:30.
-- **T-7403** (P1, locals keep inner platforms picked before passing tracks were built; natteru's stuck expresses): Opus planner then Neon check in the background (scratch/orchestrator/plan-t7403.log, check-t7403.log). The Discord diagnosis is done (notes/discord-2026-12-21.md) and Anita is told; T-7193 is back on hold.
+- **T-7403** (P1, locals move onto passing tracks built after them): planned and checked, first in Up next, Opus; `--decisions` with the check's two command fixes. Then **T-7404** (platform picks count lines passing through; her yes, rule wording in track-rules.md) needs a plan.
 - **t7400** (T-7400, P1, crossover and junction at one spot): Opus builder, started 18:33. T-7401 needs a plan after it; no rule change (design decided 18:28).
 - **Compaction trial** (docs/orchestrator.md "Your own cycling"): she can't approve the settings changer's hook until about 12-22 14:00; don't check context size, just update this file now and then.
 - **Closed today by orchestrator 16:** T-7391, 7392, 7394, 7395. Landed: T-7393, 7390, 7385, 7371, 7227.
@@ -30,7 +30,7 @@ Updated: 2026-12-21 18:26
 **Paused:** T-6838, T-6275 (NYC packs).
 **Trees kept, no agent:** t7347, t7363, t6366 (hers), t5900 (the 0.4.7.4 backport, until 0.5.1), t6846 (world data's), t7336.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Task ids:** next free after T-7403 (world data shares the range).
+**Task ids:** next free after T-7404 (world data shares the range).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)

@@ -14,7 +14,7 @@ Single model of track, stations and lines; `docs/track-and-service.md` §6.1 hol
 **What the player set stays; the rest is quickest (Anita, 2026-12-09).** A stop is either set by the player (station, platform, arrival direction, and order when named) or Auto (left to the game). On an exact line every stop is set except an end open to any platform (`R48`, `R93`). On a normal line, clicked platforms, shift-clicked one-way stops and waypoints are set. A set stop stays at any cost: a line edit is refused only for one-way track the wrong way; any other edit that leaves the line with no route applies, and the line shows why it isn't running. Nothing automatic moves, drops or adds a set stop. Everything not set goes by round-trip seconds plus these prices:
 
 - Changing ends costs one price, partway or at an end; on a normal line a partway reversal is taken when quickest.
-- An Auto stop leans 1.5 s toward the platform fewest other lines use (Anita, 2026-12-09).
+- An Auto stop leans 1.5 s toward the platform fewest other lines use, counting lines that pass through (target: T-7404) (Anita, 2026-12-21).
 - Ties keep what the line had: an Auto stop leans 0.05 s to where it was.
 
 ## Part A: Words the rows use

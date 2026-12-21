@@ -32,5 +32,7 @@ no line newly not running on the held community saves (check on the final build)
 
 Edit speed on 12-21 (T-7330, closed): the drawing preview is as fast as 0.5.0.5. The first click of a quick run of stations read 53-68 ms in both builds and 177 once on master (35-51 on 12-17 to 12-19): in the release comparison, run New York's `edit_bench` for both builds in turns and read that row. The build measured, da5ec32b1, is older than T-7288 and T-7238.
 
+No new modes (monorail, maglev, cable cars) before or in 0.5.1: it "has more than enough changes for players to grapple with" (her 12-21).
+
 Before publishing: `docs/orchestrator/publish.md` "Release prep". The server deploy (T-7293, T-7296) waits on her word. While we wait: read each new beta complaint daily.
 After it: the blueprint speed chain (T-7227, T-7231, T-7237).
