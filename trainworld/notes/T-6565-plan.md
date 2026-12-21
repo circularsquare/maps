@@ -14,6 +14,8 @@
 
 **Call made mid-build, 12-21 12:44 (orchestrator, to t7227d):** T-7316 is finished and lands first, within about half an hour. It changes sim/src/track/world/history.rs, which you also changed: RunSnap and before_edit replace the per-line before tables. Keep your change there as small as you can and go on with the review fixes. When I tell you it is on master, run node trainworld/checks/agent-tree.mjs rebase t7227, and agent-tree.mjs continue t7227 after settling any conflict, then rerun the full suite once on the rebased tree.
 
+**Call made mid-build, 12-21 12:57 (orchestrator, to t7227d):** T-7316 is on master now. When your last failing test is fixed, rebase: node trainworld/checks/agent-tree.mjs rebase t7227 (continue t7227 after settling conflicts), then the full suite once. If t7227_branch_construct_keeps_auto_joins still fails after two more runs, stop and report what it prints.
+
 Written 12-20 against master ef134b8e2 by p6565 (Opus, read-only). Design: notes/edit-independent-of-save-size-2026-12-14.md section 2 "Planned cuts"; landing 9 as built: notes/T-6564-plan.md, notes/T-6703.md. Paths are under `trainworld/sim/src/track/`. No code changed or run.
 
 **Plan check** (Neon, notes/T-6565-check.md, PASS WITH FIXES): all four gaps were right and are folded into 10a below (capacity's scissors alignment, the four `chain` readers, the multi-hop walk, three text slips); none disputed.
