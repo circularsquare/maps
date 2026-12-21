@@ -567,7 +567,7 @@ impl Network {
     /// it goes past an unbuilt station/crossover in `view`.
     pub(crate) fn stub_steps(&self, p: PathEntry, turn_s: Option<f64>, view: View) -> impl Iterator<Item = (PathEntry, u32, f64, bool)> + '_ {
         self.stub_from(p).filter_map(move |q| {
-            let past = view == View::Planned && self.stub_move_past(p, q);
+            let past = view.planned_stations && self.stub_move_past(p, q);
             let c = if self.turns_back(p, q) { turn_s? } else { self.stub_w(p, q).map_or(0.0, |w| w.slow_s) };
             Some((q, self.entry_d(q)?, c, past))
         })

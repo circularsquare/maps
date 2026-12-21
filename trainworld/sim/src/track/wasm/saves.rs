@@ -81,7 +81,7 @@ fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
             continue;
         }
         let mut d = net.line_data(l).unwrap();
-        if crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_built(net.line_constructed(l))) {
+        if crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_quickest(net.line_constructed(l))) {
             if net.set_line(l, Some(d)).is_ok() {
                 changed.push(l);
             }
@@ -140,7 +140,7 @@ fn reroute_off_passing_sides(net: &mut Network, changed: &mut Vec<u32>) {
         }
         let old = net.line_data(l).unwrap();
         let mut d = old.clone();
-        if !crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_built(net.line_constructed(l))) {
+        if !crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_quickest(net.line_constructed(l))) {
             continue;
         }
         let old_back = old.back.as_ref().map_or(&[][..], |b| b.path.as_slice());

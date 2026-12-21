@@ -1408,17 +1408,17 @@ impl TrackApi {
             .filter_map(|l| {
                 net.line_data(l)
                     .filter(|d| d.ferry.is_none() && d.bus.is_none())
-                    .map(|d| (l, d))
+                    .map(|d| (l, d, net.line_constructed(l)))
             })
             .collect();
         if !users.is_empty() {
             let inv = self.w.sketch(Op::Batch(ops.clone()), false).ok();
-            for (l, mut d) in users {
+            for (l, mut d, running) in users {
                 d.runs = super::lines::removal_runs(&self.w.net, l, &d, |rs| {
                     st.binary_search(&rs.node).is_err() && st.binary_search(&rs.serves).is_err()
                 });
                 d.only.retain(|x| st.binary_search(&x.0).is_err());
-                ops.extend(self.plan_removal_ops(l, d));
+                ops.extend(self.plan_removal_ops(l, d, crate::track::net::View::of_built(running)));
             }
             if let Some(inv) = inv {
                 self.w.unsketch(inv);

@@ -24,17 +24,31 @@ use std::f64::consts::PI;
 /// or PI a hair from a node is made.
 pub const SPLIT_ROOM: f64 = 5.0;
 
-/// Which track state a route search or throat walk sees: built only (running lines, reach, detours),
-/// or planned (lines being made or edited, placers).
+/// Which track state a route search or throat walk sees: whether unbuilt track and blueprint platforms
+/// are last choice (`built_only`), and whether unbuilt stations count as there (`planned_stations`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum View {
-    AsBuilt,
-    Planned,
+pub struct View {
+    pub built_only: bool,
+    pub planned_stations: bool,
 }
 
 impl View {
+    /// A line being made or edited: any track is free, unbuilt stations count.
+    #[allow(non_upper_case_globals)]
+    pub const Planned: Self = Self { built_only: false, planned_stations: true };
+    /// A running line routed again: built track and platforms first, unbuilt stations ignored.
+    #[allow(non_upper_case_globals)]
+    pub const AsBuilt: Self = Self { built_only: true, planned_stations: false };
+    /// Any track is free, unbuilt stations ignored (drawn crossover/loop offers, detours, load).
+    #[allow(non_upper_case_globals)]
+    pub const Quickest: Self = Self { built_only: false, planned_stations: false };
+
     pub fn of_built(built: bool) -> Self {
         if built { Self::AsBuilt } else { Self::Planned }
+    }
+
+    pub fn of_quickest(built: bool) -> Self {
+        if built { Self::Quickest } else { Self::Planned }
     }
 }
 

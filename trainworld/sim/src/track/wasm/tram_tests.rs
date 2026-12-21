@@ -1389,3 +1389,254 @@ fn t7319_construct_all_builds_waited_crossover_even_when_switched_off() {
     assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize], "running line never stops");
     assert!(a.line_crossovers(l).contains(&xo));
 }
+
+#[test]
+fn t7334_built_route_first_through_construct_and_delete() {
+    t7334_construct_keeps_running_line_on_built_route_over_quicker_blueprint_bypass();
+    t7334_delete_station_keeps_running_line_on_built_route();
+    t7334_shunt_with_unbuilt_second_leg_not_taken();
+    t7334_blueprint_platform_not_taken_over_built_platform();
+    t7334_only_blueprint_way_left_waits_and_construct_starts();
+    t7334_kept_quickest_drawn_xo();
+}
+
+fn t7334_construct_keeps_running_line_on_built_route_over_quicker_blueprint_bypass() {
+    use crate::track::net::{CycleInput, View};
+    use crate::track::wasm::test_util::{api_rich, at_node, draw_xo, ends, scenes};
+    let mut a = api_rich();
+    // Reuse the proven 3-piece scene: built straight middle + slower built y=260 arc between n600 and n1200.
+    assert_eq!(route(&mut a, (0.0, 0.0), (600.0, 0.0), 2), 0, "{}", a.issues());
+    let n600 = a.route_end();
+    assert_eq!(a.add_route(&ends(at_node(&a, n600), free(1200.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n1200 = a.route_end();
+    assert_eq!(a.add_route(&ends(at_node(&a, n1200), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, n600), at_node(&a, n1200)), &[900.0, 260.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    for (x, name) in [(200.0, "First"), (1600.0, "Second")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    }
+    draw_xo(&mut a, 400.0, -2.0, 480.0, 2.0);
+    draw_xo(&mut a, 1400.0, 2.0, 1480.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let first = station_at(&a, 200.0, 0.0);
+    let second = station_at(&a, 1600.0, 0.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running);
+    // Quicker blueprint bypass (y = 80) between n600 and n1200.
+    let before = live(&a);
+    assert_eq!(a.add_route(&ends(at_node(&a, n600), at_node(&a, n1200)), &[900.0, 80.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    let bypass: Vec<u32> = live(&a).into_iter().filter(|&e| !before.contains(&e) && !a.w.net.edge_built[e as usize]).collect();
+    assert!(!bypass.is_empty(), "blueprint bypass edges drawn");
+    // Delete the built straight middle piece: Quickest would take the y=80 blueprint bypass, AsBuilt keeps built y=260 arc.
+    let mid_built = edge_at(&a, 900.0, 0.0);
+    assert!(a.w.net.edge_built[mid_built as usize]);
+    assert_eq!(a.delete_edge(mid_built), 0, "{}", a.issues());
+    a.w.rebuild_service();
+    let quickest = CycleInput::line(&a.w.net, l, View::Quickest).and_then(|i| a.w.net.route_cycle(&i.runs())).expect("quickest route");
+    assert!(quickest.runs.iter().flatten().any(|&p| bypass.contains(&path_edge(p))), "Quickest would take quicker blueprint bypass");
+    assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize], "running line keeps running");
+    assert!(a.w.net.line_constructed(l), "running line path is all built");
+    assert!(bypass.iter().all(|&e| !a.w.net.edge_built[e as usize]), "blueprint bypass stays unbuilt");
+    assert!(a.w.net.line_path(l).iter().all(|&p| !bypass.contains(&path_edge(p))), "running line stays off blueprint bypass");
+}
+
+fn t7334_delete_station_keeps_running_line_on_built_route() {
+    use crate::track::net::{CycleInput, View};
+    use crate::track::wasm::test_util::{api_rich, at_node, draw_xo, ends, scenes};
+    let mut a = api_rich();
+    // Draw both horizontal end pieces on y = 0 first so their tangents stay horizontal, then join with curved middle.
+    assert_eq!(route(&mut a, (0.0, 0.0), (600.0, 0.0), 2), 0, "{}", a.issues());
+    let n600 = a.route_end();
+    assert_eq!(route(&mut a, (1800.0, 0.0), (2400.0, 0.0), 2), 0, "{}", a.issues());
+    let n1800 = a.w.net.edge_a[edge_at(&a, 2100.0, 0.0) as usize];
+    assert_eq!(a.add_route(&ends(at_node(&a, n600), at_node(&a, n1800)), &[1200.0, 220.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    let e_first = edge_at(&a, 200.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_first, 200.0, 0.0, 80, "First".into(), scenes::TEMPLATE_SIDE, 2, 200.0, 0.0), 0, "{}", a.issues());
+    let e_mid = edge_at(&a, 1200.0, 150.0);
+    assert_eq!(a.add_station_as(3, e_mid, 1200.0, 150.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 1200.0, 150.0), 0, "{}", a.issues());
+    let mid = a.last_stations()[0];
+    let e_second = edge_at(&a, 2200.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_second, 2200.0, 0.0, 80, "Second".into(), scenes::TEMPLATE_SIDE, 2, 2200.0, 0.0), 0, "{}", a.issues());
+    draw_xo(&mut a, 400.0, -2.0, 480.0, 2.0);
+    draw_xo(&mut a, 1980.0, 2.0, 2060.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let first = station_at(&a, 200.0, 0.0);
+    let second = station_at(&a, 2200.0, 0.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, mid, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running);
+    // Quicker straight blueprint bypass between n600 and n1800.
+    let before = live(&a);
+    assert_eq!(a.add_route(&ends(at_node(&a, n600), at_node(&a, n1800)), &[], 2, false), 0, "{}", a.issues());
+    let bypass: Vec<u32> = live(&a).into_iter().filter(|&e| !before.contains(&e) && !a.w.net.edge_built[e as usize]).collect();
+    assert!(!bypass.is_empty());
+    // Deleting Mid reroutes [First, Second] through plan_removal_ops: Quickest would take bypass, AsBuilt keeps built route.
+    assert_eq!(a.remove_station(mid), 0, "{}", a.issues());
+    a.w.rebuild_service();
+    let quickest = CycleInput::line(&a.w.net, l, View::Quickest).and_then(|i| a.w.net.route_cycle(&i.runs())).expect("quickest");
+    assert!(quickest.runs.iter().flatten().any(|&p| bypass.contains(&path_edge(p))), "Quickest would take straight blueprint bypass");
+    assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "deleting Mid keeps running line on built track");
+    assert!(bypass.iter().all(|&e| !a.w.net.edge_built[e as usize]));
+}
+
+fn t7334_shunt_with_unbuilt_second_leg_not_taken() {
+    use crate::track::net::{CycleRuns, LapMode, TurnCosts, View};
+    use crate::track::wasm::test_util::{api_rich, draw_xo, ends};
+    let mut a = api_rich();
+    // Main built double track split at real nodes (4000, 0) and (4240, 0) so the shunt crosses 4240 into leg2.
+    assert_eq!(route(&mut a, (0.0, 0.0), (4000.0, 0.0), 2), 0, "{}", a.issues());
+    let n4000 = a.route_end();
+    assert_eq!(a.add_route(&ends([1.0, n4000 as f64, 0.0, 0.0, 0.0], free(4240.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n4240 = a.route_end();
+    assert_eq!(a.add_route(&ends([1.0, n4240 as f64, 0.0, 0.0, 0.0], free(4700.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    // Slower built branch off n4000 straightening at y = 180 with a built crossover far out.
+    assert_eq!(a.add_route(&ends([1.0, n4000 as f64, 0.0, 0.0, 0.0], free(5200.0, 180.0)), &[4350.0, 180.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    for (x, name) in [(2100.0, "W"), (3900.0, "E")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station(3, e, x, 0.0, 120, name.into()), 0, "{name}: {}", a.issues());
+    }
+    draw_xo(&mut a, 1940.0, 2.0, 1830.0, -2.0);
+    // Shunt crossover at 4060..4170 (70 m before n4240, so shunt_m = 160 m runs 90 m onto leg2).
+    draw_xo(&mut a, 4060.0, -2.0, 4170.0, 2.0);
+    // Slower built crossover on the branch at y = 180.
+    let br = edge_at(&a, 4700.0, 180.0);
+    a.set_route_join(&[4650.0, 178.0, 4760.0, 182.0]);
+    assert_eq!(
+        a.add_route(&ends([2.0, br as f64, 4650.0, 178.0, 0.0], [2.0, br as f64, 4760.0, 182.0, 0.0]), &[], 1, false),
+        0,
+        "{}",
+        a.issues(),
+    );
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let w = station_at(&a, 2100.0, 0.0);
+    let es = station_at(&a, 3900.0, 0.0);
+    let leg2 = edge_at(&a, 4450.0, 0.0);
+    assert!(a.w.net.edge_built[leg2 as usize]);
+    // Mark leg2's tracks as still in blueprint on a built piece.
+    for r in a.w.net.edge_recs[leg2 as usize].recs_mut() {
+        r.planned = true;
+    }
+    let (r0, r1) = ([w, es], [es, w]);
+    let cr = |view| CycleRuns {
+        runs: [&r0, &r1],
+        vias: [&[], &[]],
+        one_way: false,
+        tram: false,
+        line: None,
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: DEFAULT_DWELL_S as f64 },
+        exact: [&[], &[]],
+        lap: LapMode::Either,
+        no_partway: false,
+        view,
+    };
+    let quickest = a.w.net.route_cycle(&cr(View::Quickest)).expect("quickest route");
+    assert!(quickest.runs.iter().flatten().any(|&p| path_edge(p) == leg2), "Quickest takes the shorter 2-piece shunt over leg2");
+    let built = a.w.net.route_cycle(&cr(View::AsBuilt)).expect("built route");
+    assert!(!built.past, "AsBuilt finds a built route");
+    assert!(built.runs.iter().flatten().all(|&p| a.w.net.entry_built(p)), "AsBuilt never takes shunt with unbuilt second leg");
+}
+
+fn t7334_blueprint_platform_not_taken_over_built_platform() {
+    use crate::track::net::{CycleRuns, LapMode, PlatformAt, TurnCosts, View};
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+    let e_first = edge_at(&a, 200.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_first, 200.0, 0.0, 80, "First".into(), scenes::TEMPLATE_SIDE, 2, 200.0, 0.0), 0, "{}", a.issues());
+    // Second has a single built platform on the south track (y = -2), so turning back requires wrong-way running to 1400..1480.
+    let e_sec = edge_at(&a, 1600.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_sec, 1600.0, 0.0, 80, "Second".into(), scenes::TEMPLATE_SINGLE, 1, 1600.0, -2.0), 0, "{}", a.issues());
+    draw_xo(&mut a, 400.0, -2.0, 480.0, 2.0);
+    draw_xo(&mut a, 1400.0, -2.0, 1480.0, 2.0);
+    draw_xo(&mut a, 1840.0, -2.0, 1920.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let first = station_at(&a, 200.0, 0.0);
+    let second = station_at(&a, 1600.0, 0.0);
+    let e_sec = edge_at(&a, 1600.0, 0.0);
+    let north_key = a.w.net.edge_recs[e_sec as usize]
+        .recs()
+        .iter()
+        .map(|r| r.key)
+        .find(|&k| !a.w.net.station_data(second).unwrap().at.all().any(|q| matches!(q, PlatformAt::On { key, .. } if *key == k)))
+        .expect("north track without platform");
+    // Add a blueprint platform on the north track at Second (0 wrong-way running, strictly quicker than built south).
+    assert_eq!(a.add_station_platform(second, north_key, 1.0, 1, 1), 0, "{}", a.issues());
+    assert!(a.w.net.has_blueprint_platforms(second), "Second has a blueprint platform");
+    let (r0, r1) = ([first, second], [second, first]);
+    let cr = |view| CycleRuns {
+        runs: [&r0, &r1],
+        vias: [&[], &[]],
+        one_way: false,
+        tram: false,
+        line: None,
+        turn_s: TurnCosts { terminus_s: 120.0, dwell_s: DEFAULT_DWELL_S as f64 },
+        exact: [&[], &[]],
+        lap: LapMode::Either,
+        no_partway: false,
+        view,
+    };
+    let quickest = a.w.net.route_cycle(&cr(View::Quickest)).expect("quickest");
+    assert!(a.w.net.cycle_past(&cr(View::AsBuilt), &quickest.runs), "Quickest stops at the quicker blueprint platform");
+    let built = a.w.net.route_cycle(&cr(View::AsBuilt)).expect("as built");
+    assert!(!built.past && !a.w.net.cycle_past(&cr(View::AsBuilt), &built.runs), "AsBuilt keeps to the built platform at Second");
+}
+
+fn t7334_only_blueprint_way_left_waits_and_construct_starts() {
+    use crate::track::wasm::test_util::{api_rich, at_node, draw_xo, ends, scenes};
+    let mut a = api_rich();
+    // Build three joined pieces so deleting the middle piece leaves the bypass endpoints intact.
+    assert_eq!(route(&mut a, (0.0, 0.0), (600.0, 0.0), 2), 0, "{}", a.issues());
+    let n600 = a.route_end();
+    assert_eq!(a.add_route(&ends(at_node(&a, n600), free(1200.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n1200 = a.route_end();
+    assert_eq!(a.add_route(&ends(at_node(&a, n1200), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    for (x, name) in [(200.0, "First"), (1600.0, "Second")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    }
+    draw_xo(&mut a, 400.0, -2.0, 480.0, 2.0);
+    draw_xo(&mut a, 1400.0, 2.0, 1480.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let first = station_at(&a, 200.0, 0.0);
+    let second = station_at(&a, 1600.0, 0.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running);
+    // Draw a blueprint bypass between n600 and n1200, then delete the built middle piece.
+    assert_eq!(a.add_route(&ends(at_node(&a, n600), at_node(&a, n1200)), &[900.0, 140.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    let mid_built = edge_at(&a, 900.0, 0.0);
+    assert!(a.w.net.edge_built[mid_built as usize]);
+    assert_eq!(a.delete_edge(mid_built), 0, "{}", a.issues());
+    a.w.rebuild_service();
+    assert!(!a.w.net.line_broken[l as usize], "line moves onto blueprint bypass instead of breaking");
+    assert!(
+        !a.w.net.line_constructed(l) && !a.w.svc.lines[l as usize].running,
+        "line waits as planned on blueprint bypass: constructed={} running={}",
+        a.w.net.line_constructed(l),
+        a.w.svc.lines[l as usize].running,
+    );
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    a.w.rebuild_service();
+    assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running, "constructing the line starts it");
+}
+
+fn t7334_kept_quickest_drawn_xo() {
+    use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (2200.0, 0.0), 2), 0, "{}", a.issues());
+    for (x, name) in [(200.0, "First"), (1600.0, "Second")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    }
+    let xo_far = draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let first = station_at(&a, 200.0, 0.0);
+    let second = station_at(&a, 1600.0, 0.0);
+    auto_off(&mut a);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running && a.line_crossovers(l).contains(&xo_far));
+    let drawn = draw_xo(&mut a, 380.0, 2.0, 460.0, -2.0);
+    assert!(a.line_crossovers(l).contains(&drawn), "running line moves onto quicker drawn crossover {drawn}");
+}

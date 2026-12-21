@@ -181,7 +181,7 @@ impl TrackApi {
     /// another platform at `node` when a valid route exists, otherwise dropping `node` (and leaving the
     /// line broken with an empty path if no route remains).
     fn adjust_lines_for_platform_change(&mut self, node: u32, station_op: &Op) -> Vec<Op> {
-        let affected: Vec<(u32, LineData)> = {
+        let affected: Vec<(u32, LineData, bool)> = {
             let net = &self.w.net;
             (0..net.line_count() as u32)
                 .filter(|&l| {
@@ -193,7 +193,7 @@ impl TrackApi {
                             || net.line_runs(l).iter().any(|r| r.iter().any(|s| s.node == node || s.serves == node))
                             || net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.contains(&node)))
                 })
-                .filter_map(|l| net.line_data(l).map(|d| (l, d)))
+                .filter_map(|l| net.line_data(l).map(|d| (l, d, net.line_constructed(l))))
                 .collect()
         };
         if affected.is_empty() {
@@ -204,7 +204,7 @@ impl TrackApi {
         };
         let mut ops = vec![];
         let cx = crate::track::complexes::ComplexesOnce::new();
-        for (l, mut d) in affected {
+        for (l, mut d, running) in affected {
             let net = &self.w.net;
             // Q1 (notes/T-5416.md §2.3): a stop whose run's arrival side has no platform left leaves that run, Auto or
             // Pinned; a Pinned stop also goes with its own platform, while an Auto one is settled again (stale place cleared).
@@ -266,7 +266,8 @@ impl TrackApi {
                     }
                 }
             }
-            let mut planned = self.plan_removal_ops(l, d.clone());
+            let view = crate::track::net::View::of_built(running);
+            let mut planned = self.plan_removal_ops(l, d.clone(), view);
             // If an Auto stop at `node` made the line unroutable or fail `check_route_with` (e.g. `OneTrackStop`
             // after removing its only serving platform), drop it and re-plan.
             let plan_bad = {
@@ -286,7 +287,7 @@ impl TrackApi {
             };
             let auto_here = |s: &crate::track::runs::RunStop| s.node == node && s.pin == crate::track::runs::Pin::Auto;
             if plan_bad && d.runs.iter().flatten().any(auto_here) && crate::track::runs::drop_station(&mut d.runs, d.exact, |s| !auto_here(s)) {
-                planned = self.plan_removal_ops(l, d);
+                planned = self.plan_removal_ops(l, d, view);
             }
             ops.extend(planned);
         }

@@ -55,7 +55,7 @@ impl Frozen {
         }
         let cycle_s = (0..n as u32)
             .filter(|&l| manual_xo && live[l as usize] && !broken[l as usize] && net.line_back[l as usize].is_none() && net.line_path(l).iter().any(|&p| info.hosts.contains(&path_edge(p))))
-            .map(|l| (l, net.line_data(l).and_then(|d| CycleInput::filled(net, l, &d, View::of_built(built[l as usize]))).and_then(|oc| net.route_cycle(&oc.runs())).map_or(RouteCost::INF, |cy| cy.rank())))
+            .map(|l| (l, net.line_data(l).and_then(|d| CycleInput::filled(net, l, &d, View::of_quickest(built[l as usize]))).and_then(|oc| net.route_cycle(&oc.runs())).map_or(RouteCost::INF, |cy| cy.rank())))
             .collect();
         let mut frozen = Self { live, broken, built, stops, runs, vias, backs, past, cycle_s };
         frozen.hold(net, &info.lines);
@@ -316,7 +316,8 @@ impl TrackWorld {
             let Some(mut d) = net.line_data(l) else { continue };
             // (the return it ran: kept, else its partner run back)
             let old_back = was.backs.get(l as usize).cloned().flatten().unwrap_or_else(|| net.back_path(l).unwrap_or_default());
-            let view = View::of_built(was.built.get(l as usize).copied().unwrap_or(false));
+            let was_built = was.built.get(l as usize).copied().unwrap_or(false);
+            let view = if why == Why::Bridged { View::of_quickest(was_built) } else { View::of_built(was_built) };
             let route_once = |ld: &LineData| {
                 CycleInput::filled(net, l, ld, view).and_then(|oc| {
                     let cr = oc.runs();
@@ -334,7 +335,7 @@ impl TrackWorld {
             };
             if why == Why::Kept {
                 let bp = net.back_path(l).unwrap_or_default();
-                if let Some((cand, runs, ())) = resplit_routed(net, l, &d, Some([&d.path, &bp]), cx, route_once) {
+                if let Some((cand, runs, ())) = resplit_routed(net, l, &d, Some([&d.path, &bp]), view, cx, route_once) {
                     let path_changed = runs[0] != d.path || runs[1] != old_back;
                     d.runs = cand;
                     if d.runs[1].is_empty() && !runs[1].is_empty() {
@@ -378,7 +379,7 @@ impl TrackWorld {
             };
             if !d.exact && d.runs[0].is_empty() {
                 d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, Some(PathHint::Run0(&runs[0])), cx);
-            } else if let Some((cand, runs2, ())) = resplit_routed(net, l, &d, Some([&runs[0], &runs[1]]), cx, route_once) {
+            } else if let Some((cand, runs2, ())) = resplit_routed(net, l, &d, Some([&runs[0], &runs[1]]), view, cx, route_once) {
                 d.runs = cand;
                 runs = runs2;
             }

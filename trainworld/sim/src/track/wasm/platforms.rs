@@ -1143,8 +1143,8 @@ impl TrackApi {
 
     /// T-5416 §2.3: plan `Op::Line` for a removal against the current (possibly sketched) network: its cycle on
     /// existing track, else the line with no path, for `lay_line`. Never refuses and never commits.
-    pub(super) fn plan_removal_ops(&self, id: u32, d: LineData) -> Vec<Op> {
-        let ld = route_on_track(&self.w.net, id, &d, f64::INFINITY, None).0.map(|(ld, _)| ld).unwrap_or_else(|ld| ld);
+    pub(super) fn plan_removal_ops(&self, id: u32, d: LineData, view: crate::track::net::View) -> Vec<Op> {
+        let ld = route_on_track_fresh(&self.w.net, id, &d, view, f64::INFINITY).0.map(|(ld, _)| ld).unwrap_or_else(|ld| ld);
         vec![Op::Line { id, data: Some(ld) }]
     }
 
@@ -1194,7 +1194,7 @@ impl TrackApi {
         // `keep_kind` lets `turn_end`'s explicit kind reach the search.
         let vias_ok = settle_edit(&self.w.net, id, &mut d, keep_kind);
         if kind == EditKind::Removal {
-            let ops = if vias_ok { Some(self.plan_removal_ops(id, d.clone())) } else { None };
+            let ops = if vias_ok { Some(self.plan_removal_ops(id, d.clone(), crate::track::net::View::Planned)) } else { None };
             if let Some(inv) = pre_inv {
                 self.w.unsketch(inv);
             }

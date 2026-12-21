@@ -10,7 +10,7 @@ pub(in crate::track) struct StepCache {
     turns: Part<Exit>,
     ways_out: Part<Exit>,
     stubs: Part<(Exit, f64, bool, bool, bool)>,
-    shunts: [Part<(Exit, f64, bool)>; 2],
+    shunts: [Part<(Exit, f64, bool, bool)>; 2],
 }
 
 #[derive(Clone, Copy)]
@@ -55,14 +55,14 @@ impl Network {
             self.moves_from_bent(st).filter_map(|(q, _, bent)| Some((exit(q)?, bent))).collect()
         });
         for &((q, time_s), bent) in moves.iter() {
-            emit(Step { q, time_s, kind: StepKind::Move { bent }, past: false });
+            emit(Step { q, time_s, kind: StepKind::Move { bent }, past: self.waits_on(rules.view, q) });
         }
         if rules.may_turn {
             let turns = cache.turns.get_or_insert_with(|| {
                 self.turns_from(st).filter_map(|(q, _)| exit(q)).collect()
             });
             for &(q, time_s) in turns.iter() {
-                emit(Step { q, time_s, kind: StepKind::Turn, past: false });
+                emit(Step { q, time_s, kind: StepKind::Turn, past: self.waits_on(rules.view, q) });
             }
         }
         if rules.from_shunt {
@@ -70,7 +70,7 @@ impl Network {
                 self.shunt_out(st).filter_map(exit).collect()
             });
             for &(q, time_s) in ways.iter() {
-                emit(Step { q, time_s, kind: StepKind::ShuntOut, past: false });
+                emit(Step { q, time_s, kind: StepKind::ShuntOut, past: self.waits_on(rules.view, q) });
             }
         }
         // Include reversals even if the first state here cannot turn. Their price belongs to the state.
@@ -83,7 +83,7 @@ impl Network {
             if (rules.from_shunt && shunt_out_ok) || (rev && !rules.may_turn) {
                 continue;
             }
-            emit(Step { q, time_s, kind: StepKind::Stub { rev, slow_s }, past: past && rules.view == View::Planned });
+            emit(Step { q, time_s, kind: StepKind::Stub { rev, slow_s }, past: (past && rules.view.planned_stations) || self.waits_on(rules.view, q) });
         }
         if let Some(sh) = rules.shunt {
             let shunts = cache.shunts[sh.slot].get_or_insert_with(|| self.shunts_from(st).filter_map(|h0| {
@@ -96,11 +96,12 @@ impl Network {
                     total += self.entry_time(h) + self.entry_time(self.shunt_back(h)?);
                 }
                 let past = legs[..legs.len() - 1].iter().any(|&h| self.at_cut(h));
-                Some((exit(back0)?, total, past))
+                let waits = legs.iter().any(|&h| self.waits_on(rules.view, h) || self.shunt_back(h).is_some_and(|b| self.waits_on(rules.view, b)));
+                Some((exit(back0)?, total, past, waits))
             }).collect());
             let metres = 2.0 * sh.shunt_m;
-            for &((q, time_s), secs, past) in shunts.iter() {
-                emit(Step { q, time_s, kind: StepKind::Shunt { secs, metres }, past: past && rules.view == View::Planned });
+            for &((q, time_s), secs, past, waits) in shunts.iter() {
+                emit(Step { q, time_s, kind: StepKind::Shunt { secs, metres }, past: (past && rules.view.planned_stations) || waits });
             }
         }
     }

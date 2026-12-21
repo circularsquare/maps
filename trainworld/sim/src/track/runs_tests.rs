@@ -431,7 +431,7 @@ fn t5674_resplit_invariant_across_leg_flips() {
                 assert!(!net.line_broken[l as usize], "rh={right_hand} {tag} line {l} broken: {:?}", net.check_line(l));
                 let d = net.line_data(l).expect("live line");
                 let bp = net.back_path(l).unwrap_or_default();
-                let stale = resplit_routed(net, l, &d, Some([&d.path, &bp]), &cx, |trial| {
+                let stale = resplit_routed(net, l, &d, Some([&d.path, &bp]), crate::track::net::View::Planned, &cx, |trial| {
                     let mut t = trial.clone();
                     crate::track::net::CycleInput::on_track(net, l, &mut t, crate::track::net::View::Planned)
                         .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], ()))

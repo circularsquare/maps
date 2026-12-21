@@ -117,7 +117,7 @@ impl TrackWorld {
             }
             // The mend needs both runs' stops even if the writer changes the saved path or finds no cycle.
             let mut routed = d.clone();
-            if forward && super::net::CycleInput::on_track(&self.net, l, &mut routed, super::net::View::of_built(self.net.line_constructed(l))) && routed.back.is_some()
+            if forward && super::net::CycleInput::on_track(&self.net, l, &mut routed, super::net::View::of_quickest(self.net.line_constructed(l))) && routed.back.is_some()
                 && routed.path == path && routed.stops == stops
                 && {
                     let rr = routed.run_rules(&self.net);
@@ -173,7 +173,7 @@ impl TrackWorld {
                 );
             }
             let mut routed = d.clone();
-            if super::net::CycleInput::on_track(&self.net, l, &mut routed, super::net::View::of_built(self.net.line_constructed(l))) {
+            if super::net::CycleInput::on_track(&self.net, l, &mut routed, super::net::View::of_quickest(self.net.line_constructed(l))) {
                 let rr = routed.run_rules(&self.net);
                 let ok = self
                     .net
@@ -330,7 +330,7 @@ impl TrackWorld {
                             any = true;
                         }
                         if let Some(mut r) = self.net.line_data(l) {
-                            let routed = super::net::CycleInput::on_track(&self.net, l, &mut r, super::net::View::of_built(self.net.line_constructed(l)))
+                            let routed = super::net::CycleInput::on_track(&self.net, l, &mut r, super::net::View::of_quickest(self.net.line_constructed(l)))
                                 && {
                                     let rr = r.run_rules(&self.net);
                                     self.net.check_route_with(l, &r.stops, &r.path, self.net.runs_once(l, &r.stops, &r.path), r.back.as_ref(), r.rules(&rr, l), &r.runs).is_ok()
@@ -349,9 +349,10 @@ impl TrackWorld {
             if open {
                 if let Some(d) = self.net.line_data(l) {
                     let bp = self.net.back_path(l).unwrap_or_default();
-                    let hit = crate::track::runs::resplit_routed(&self.net, l, &d, Some([&d.path, &bp]), &cx, |trial| {
+                    let view = super::net::View::of_quickest(self.net.line_constructed(l));
+                    let hit = crate::track::runs::resplit_routed(&self.net, l, &d, Some([&d.path, &bp]), view, &cx, |trial| {
                         let mut t = trial.clone();
-                        super::net::CycleInput::on_track(&self.net, l, &mut t, super::net::View::of_built(self.net.line_constructed(l)))
+                        super::net::CycleInput::on_track(&self.net, l, &mut t, view)
                             .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], t))
                     });
                     if let Some((_, _, routed)) = hit {
@@ -398,7 +399,7 @@ impl TrackWorld {
             }
             if self.net.stops_off_path(l) && !self.net.cycle_lenient {
                 let Some(mut d) = self.net.line_data(l) else { continue };
-                if super::net::CycleInput::on_track(&self.net, l, &mut d, super::net::View::of_built(self.net.line_constructed(l)))
+                if super::net::CycleInput::on_track(&self.net, l, &mut d, super::net::View::of_quickest(self.net.line_constructed(l)))
                     && (d.path.as_slice() != self.net.line_path(l) || d.runs != self.net.line_runs[i] || d.back != self.net.line_back[i])
                     && {
                         let rr = d.run_rules(&self.net);
@@ -972,7 +973,7 @@ impl TrackWorld {
                 continue;
             }
             if let Some(mut d) = net.line_data(l) {
-                if super::net::CycleInput::on_track(net, l, &mut d, super::net::View::of_built(net.line_constructed(l))) {
+                if super::net::CycleInput::on_track(net, l, &mut d, super::net::View::of_quickest(net.line_constructed(l))) {
                     ops.push(Op::Line { id: l, data: Some(d) });
                     moved.push(l);
                     continue;

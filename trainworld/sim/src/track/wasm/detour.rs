@@ -91,7 +91,7 @@ impl TrackApi {
         if !self.snapshot_line_hops(id).iter().any(|h| !before_hops.contains(h) && hop_on_multi_track(net, h)) {
             return;
         }
-        let Some(inp) = CycleInput::line(net, id, crate::track::net::View::AsBuilt) else { return };
+        let Some(inp) = CycleInput::line(net, id, crate::track::net::View::Quickest) else { return };
         let Some(now) = net.route_cycle(&inp.runs()) else { return };
         let Some(best) = net.propose_cycle(&inp.runs(), &mut Candidates::default()).filter(|p| !p.laid.is_empty()) else { return };
         let len = |c: &Cycle| c.runs.iter().flatten().map(|&p| net.entry_len(p)).sum::<f64>();
@@ -109,7 +109,7 @@ impl TrackApi {
             self.w.net.fit_kind(lid, &mut ld);
             self.w.sketch(Op::Line { id: lid, data: Some(ld) }, true).ok()
         });
-        let after = verified.as_ref().and_then(|_| CycleInput::line(&self.w.net, id, crate::track::net::View::AsBuilt)).and_then(|inp| self.w.net.route_cycle(&inp.runs()));
+        let after = verified.as_ref().and_then(|_| CycleInput::line(&self.w.net, id, crate::track::net::View::Quickest)).and_then(|inp| self.w.net.route_cycle(&inp.runs()));
         let saved_s = after.map_or(0.0, |a| now.cost_s - a.cost_s);
         let price: f64 = laid.singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
         if let Some(inv) = verified {

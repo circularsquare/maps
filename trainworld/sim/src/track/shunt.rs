@@ -305,7 +305,7 @@ impl Network {
     pub(super) fn shunt_next(&self, h: PathEntry, view: View) -> impl Iterator<Item = PathEntry> + '_ {
         let e = path_edge(h);
         let at_cut = self.at_cut(h);
-        let past_cut = (view == View::AsBuilt && at_cut && !self.station_built(self.path_nodes(h).1) && self.entry_built(h)).then(|| {
+        let past_cut = (!view.planned_stations && at_cut && !self.station_built(self.path_nodes(h).1) && self.entry_built(h)).then(|| {
             let dir = path_dir(h);
             let next_part = if dir == 0 { path_part(h) + 1 } else { path_part(h) - 1 };
             with_part(entry(e, path_key(h), dir), next_part)

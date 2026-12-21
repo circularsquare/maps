@@ -123,9 +123,9 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
     if !net.line_ok(line) || cur.bus.is_some() || cur.ferry.is_some() || cur.stops.len() < 2 || cur.path.is_empty() {
         return vec![];
     }
-    let view = crate::track::net::View::of_built(net.line_constructed(line));
-    let old_past = view == crate::track::net::View::Planned
-        && net.paths_past(&cur.stops, [&cur.path, &line_back(net, &cur)], false);
+    let view = crate::track::net::View::of_quickest(net.line_constructed(line));
+    let old_past = crate::track::net::CycleInput::of(net, line, &cur, view)
+        .is_some_and(|inp| net.cycle_past(&inp.runs(), &[cur.path.clone(), line_back(net, &cur)]));
     let Some(old_cost) = line_real_cycle_cost(net, line, &cur) else { return vec![] };
     let old_rev = line_partway_reversals(net, &cur);
     let tram = net.line_tram(line);
@@ -140,8 +140,8 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
         if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() {
             return None;
         }
-        let new_past = view == crate::track::net::View::Planned
-            && net.paths_past(&ld.stops, [&ld.path, &line_back(net, &ld)], false);
+        let new_past = crate::track::net::CycleInput::of(net, line, &ld, view)
+            .is_some_and(|inp| net.cycle_past(&inp.runs(), &[ld.path.clone(), line_back(net, &ld)]));
         if new_past != old_past {
             return (!new_past).then_some(t);
         }

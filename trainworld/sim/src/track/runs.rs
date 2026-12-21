@@ -1074,6 +1074,7 @@ pub(crate) fn resplit_routed<T>(
     l: u32,
     d: &LineData,
     base: Option<[&[PathEntry]; 2]>,
+    view: crate::track::net::View,
     cx: &ComplexesOnce,
     mut route: impl FnMut(&LineData) -> Option<([Vec<PathEntry>; 2], T)>,
 ) -> Option<(Runs, [Vec<PathEntry>; 2], T)> {
@@ -1088,7 +1089,6 @@ pub(crate) fn resplit_routed<T>(
             && net.path_runs(base[0])
             && (d.runs[1].is_empty() || (!base[1].is_empty() && net.path_runs(base[1])));
         if base_runs {
-            let view = crate::track::net::View::of_built(net.line_constructed(l));
             if let Some(base_rank) = CycleInput::of(net, l, d, view)
                 .and_then(|inp| net.cycle_rank(&inp.runs(), &[base[0].to_vec(), base[1].to_vec()]))
             {

@@ -301,7 +301,7 @@ impl Network {
         let mut best: Option<f64> = None;
         let max_margin = if aggressive { AGGRESSIVE_PLAT_CLEAR } else { PLAT_TURNOUT_CLEAR };
         for p in self.platforms_on(e, max_margin) {
-            if p.node == skip || (view == View::AsBuilt && !self.station_built(p.node)) {
+            if p.node == skip || (!view.planned_stations && !self.station_built(p.node)) {
                 continue;
             }
             let hits = p.hits_slots(self, e, slots);
@@ -350,7 +350,7 @@ impl Network {
         let mut facing_hit: Option<(u32, u32, u32, [usize; 2], bool)> = None;
         for &c in self.ports_at(m).ends() {
             let (s, sw) = (c >> 1, c & 1);
-            if s == e || (view == View::AsBuilt && !self.edge_built[s as usize]) {
+            if s == e || (view.built_only && !self.edge_built[s as usize]) {
                 continue;
             }
             if self.crossover(s).is_none() {
