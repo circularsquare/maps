@@ -445,7 +445,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Other: notes/T-4334.md
 - T-4485 [P3] {L:other-modes} Monorail cars, fleet and lines (taking, 2026-12-21, agent t4485)
   - Context: Stage M3 of T-4335: monorail cars as a fleet of their own at US$3M, quote rows, monorail lines. The clock worker's crash recovery gets every fleet as one list, so no new fleet can be left out there.
-  - Goal: Rust tests; a save keeps the monorail fleet.
+  - Goal: Rust tests; a save keeps the monorail lines and the trains they need (owned trains: T-7299)
   - Other: notes/T-4334.md
 - T-6490 [P3] {L:other-modes} {goal:T6} A bus stop stays at the station clicked
   - Context: Survey 12-14 (row 5). A street stop joining a station built near it later is wanted (her 12-14: 'the existing stop can just use the brt station'), and stays. Left: a stop clicked onto one station moves to another built closer, and a click within 50 m of another stop does nothing without saying why.
@@ -456,7 +456,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: Choose modes is shown again and polished, as she asked for after 0.5
 - T-7299 [P3] {L:other-modes} {after:T-4485} Every fleet is one list in saves and recovery
   - Context: Split from notes/T-4485-plan.md (its second landing): WASM fleets()/set_fleets() replace the 8 per-fleet setters; a FLEET_FIELDS header table with fleetMonorail; crash recovery, load, new game, withAutoFast and debugCash use the list. Also fixes newGame zeroing only 5 of 8 fleets (read, not run). About 50-60 min, Neon.
-  - Goal: No fleet can be left out of recovery, load or a new game; a new empty game has no spare buses or boats
+  - Goal: No fleet can be left out of a save, recovery, load or a new game, so owned monorail trains survive a reload (from T-4485); a new empty game has no spare buses or boats
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
