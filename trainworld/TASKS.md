@@ -609,7 +609,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The ?patch=check run is quiet on a correct stop drop.
   - Other: trainworld/notes/T-6807-diagnosis.md (tree t6807)
 - T-6838 [P2] {L:track-rework} Her North America save trips three model checks at load
-  - Context: Found 12-17 (play check, na640.save with ?patch=check, before any edit): T-1029 network built from cache differs from a full build (lines.seg, colour, edge, level and more), T-6077 kept line slots differ from a whole pass (lines 8, 10, 11, 21, 134), T-6673 crowding x184. NYC loads clean. Needs a diagnosis: real drift a player could see, or a stale check.
+  - Context: Found 12-17 (play check, na640.save with ?patch=check, before any edit): T-1029 network built from cache differs from a full build (lines.seg, colour, edge, level and more), T-6077 kept line slots differ from a whole pass (lines 8, 10, 11, 21, 134), T-6673 crowding x184. NYC loads clean. 12-21 (T-7371): T-6673 crowding x70 on New York too, after copying line 62 (LinesTab.tsx cached linesPeriods against a fresh query); not compared with master. Needs a diagnosis: real drift a player could see, or a stale check.
   - Goal: Her North America save loads with no check errors, or each remaining one is fixed or removed.
   - Other: trainworld/notes/play-check-2026-12-17.md
 - T-6856 [P3] {L:track-rework} Return-run riders on asymmetric lines with unequal stop counts
