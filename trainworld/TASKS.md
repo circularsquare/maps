@@ -280,7 +280,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 10e of notes/T-6565-plan.md. Automatic turnback crossovers cut the host with blueprint nodes; middle-piece readers read the stretch, and finalizing makes the nodes real. Estimate 90 minutes, builder Neon.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
   - Other: Plan: notes/T-6565-plan.md
-- T-7231 [P2] {L:edit-speed} {after:T-7312} {goal:P1} An unbuilt station on built track leaves it uncut
+- T-7231 [P2] {L:edit-speed} {after:T-7320} {goal:P1} An unbuilt station on built track leaves it uncut
   - Context: Landing 11b of notes/T-6566-plan.md: an unbuilt station on built track stops cutting the track into the parts trains run on. A read-only Opus plan first (which stations, past 15 such stops on a piece without a refusal, old saves, a save level), then about 100 + 90 min of Neon.
   - Goal: A station placed on a busy trunk is as fast as one on empty track
 - T-7236 [P2] {L:edit-speed} {after:a-2026-12-20-23} {goal:P1} Construct and New line show up at the click
@@ -307,8 +307,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: notes/T-7231-plan.md
-- T-7312 [P2] {L:edit-speed} {after:T-7311} {goal:P1} Only built stations cut track into trains' parts
-  - Context: Landing 11b2 of notes/T-7231-plan.md: a running line's run joins back the two parts beside each unbuilt station. Starts with a 10 minute probe that no running line turns at an unbuilt station, and stops if one does. Neon, about 90 min.
+- T-7312 [P2] {L:edit-speed} {after:T-7311 and T-7319} {goal:P1} Only built stations cut track into trains' parts
+  - Context: Landing 11b2a of notes/T-7231-plan.md: trains' parts of track are cut only by built stations, worked out beside the path parts. Nothing a player sees. Neon, about 75 min.
   - Goal: An unbuilt station changes no running line's parts
   - Other: notes/T-7231-plan.md
 - T-7313 [P2] {L:edit-speed} {after:T-7316} {goal:P1} Track capacity after an edit reads only its lines
@@ -331,10 +331,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 3b of notes/T-7237-plan.md: the weekend half of T-7314. A save keeps its weekend answer while any line anywhere runs its own weekend. Neon, about 70 min.
   - Goal: Weekend settling after an edit grows with the lines it reached
   - Other: trainworld/notes/T-7237-plan.md
-- T-7318 [P1] {L:edit-speed} A second click may lose a line's new train count
+- T-7318 [P1] {L:edit-speed} A second click may lose a line's new train count (taking, 2026-12-20, agent t7318)
   - Context: Found by reading, 12-20 (notes/T-7237-plan.md, possible bug): since T-6567, a stop edit that changes a line's trains, then a second click once the first has settled, may put the old count back (put_back_run). Not seen in play. Test first; if it doesn't fail on master, close it with the test's result. Neon, about 40 min.
   - Goal: Two edits in a row keep the train count the first one set
   - Other: trainworld/notes/T-7237-plan.md
+- T-7320 [P2] {L:edit-speed} {after:T-7312} {goal:P1} Trains' routes are joined across unbuilt stations
+  - Context: Landing 11b2b of notes/T-7231-plan.md, split from T-7312: starts with the 10 minute probe that no running line turns at an unbuilt station. Nothing a player sees. Neon, about 85 min.
+  - Goal: An unbuilt station changes no running line's route
+  - Other: trainworld/notes/T-7231-plan.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -973,6 +977,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7292 [P2] {L:track-rework} Two across edits leave rails parted 2 m apart
   - Context: From t7198's NYC game check 12-20 (report r-3a3bc0c7): on paused NYC, two 1 km 'across' edits at [-73.89,40.74] and [-73.89,40.76] raise the red invariant banner 'I5 parted rails, found later', four places, worst drawn 2.00 m apart, pieces 6 -> 6, run 0 (pair). Not caused by T-7198. Diagnosis first; about 30 min.
   - Goal: Laying track across built track never leaves its rails drawn apart; the I5 banner stays quiet on these edits
+- T-7319 [P1] {L:track-rework} {after:a-2026-12-20-54} A blueprint station never stops a running line
+  - Context: Landing 11b0 of notes/T-7231-plan.md: placing a blueprint station inside a running line's turnback stretch breaks that line at the click, before Construct (in the code since 12-18, not tried in the beta). Running lines keep their route until Construct. Changes rule R33, asked in a-2026-12-20-54. Neon, about 90 min.
+  - Goal: Placing a blueprint station changes no running line before Construct
+  - Other: trainworld/notes/T-7231-plan.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

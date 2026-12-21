@@ -1,18 +1,10 @@
 [
   {
-    "id": "a-2026-12-18-47",
-    "title": "T-7067: track placement bar with Advanced open, narrower with one more line?",
-    "text": "With Advanced open (your screenshot), its four settings fit about 930 px on one line. Two per line makes the bar about 520 px but adds one line. Your note said narrower without more lines; that isn't possible here. Default: two per line.",
-    "since": "2026-12-18",
-    "by": "trainworld orchestrator 19",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-18-48",
-    "title": "T-7067: OK to lose two things with the 1/2/3 track buttons?",
-    "text": "Dropping the 1/2/3 buttons and Add a track also drops: (1) changing a box selection's track count in one go (the red/blue + works one place at a time, the Delete tool's One track one stretch at a time); (2) doubling a built single line giving its stations a second platform (the + track runs past stations without one). Also the red/blue + now shows on single track too, so a single can get a second track from the selection bar. Default: drop both.",
-    "since": "2026-12-18",
-    "by": "trainworld orchestrator 19",
+    "id": "a-2026-12-20-54",
+    "title": "Rule R33: a blueprint station leaves running lines alone",
+    "text": "Fixes: placing a blueprint station can stop a running line straight away, before you press Construct. It happens when trains turn back using a crossover further along and the new station sits on that stretch. Found by reading the code (a test in the code even expects it); not tried in the beta.\nOld: 'A touched line is routed again; a new station or platform lays the crossovers lines then need where they fit, else a line with no route is broken.'\nNew: 'A touched line is routed again; a new station or platform lays the crossovers lines then need, but a built line keeps its route until they are constructed.'\nIn play: trains keep running after you place it. A crossover the line will need still appears in blueprint. A line left with nowhere to turn breaks when you construct the station, not when you place it. OK?",
+    "since": "2026-12-20",
+    "by": "orch21",
     "role": "main"
   }
 ]
