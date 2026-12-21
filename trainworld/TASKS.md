@@ -106,7 +106,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {after:T-7080} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
-- T-7265 [P2] {L:loading} {goal:P2} On Auto the first load solves zones on one worker
+- T-7265 [P2] {L:loading} {goal:P2} On Auto the first load solves zones on one worker (taking, 2026-12-21, agent t7265cmp)
   - Context: Lead from d7252 (notes/T-7252.md), not measured: on Auto, the first load never copies a zone (capped units count as unsized), so the biggest zone, New York's, is solved by one worker on the setting she plays. The bench always passes 3 demand workers, so it can't see this. Measure on Auto first.
   - Goal: On Auto, the first load shares the biggest zone across workers when that is faster
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
@@ -907,9 +907,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7325 [P3] {L:checks} Repair standing check smoke.mjs
   - Context: smoke.mjs failed on 722e972e04a802eb3ca748af3b4682e48fe7f8f2, last passed never. Log artifacts/trainworld/standing/2026-12-21T02-48-39-557Z/smoke.mjs.retry.log cores: 3 (4,5,15, mask 0x8030), from the ledger, demandWorkers 2 FAIL smoke check ran readdir is not defined SMOKE FAILED: 5 of 20 checks, 708 s
   - Goal: Each listed check passes on master or is deleted if nothing needs it.
-- T-7328 [P3] {L:checks} A rebase settles files master already deleted (taking, 2026-12-21, agent t7328)
-  - Context: A worker can't delete files, so a rebase that stops on a file master deleted and the tree only touched waits for the orchestrator (net/copy.rs, t756-reach.mjs, three benches, all on 12-21). agent-tree.mjs continue should offer to take master's deletion and print what the tree's change to it was.
-  - Goal: A worker settles a deleted-on-master conflict itself, and the dropped change is printed so nothing is lost unseen
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
