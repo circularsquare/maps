@@ -75,7 +75,11 @@ impl Network {
         }
         let &c = p.ends().iter().find(|&&c| c >> 1 != from)?;
         let (i, j) = (from as usize, (c >> 1) as usize);
-        (self.edge_tracks[i] == self.edge_tracks[j] && self.edge_kind[i] == self.edge_kind[j]).then_some(c)
+        (self.edge_tracks[i] == self.edge_tracks[j]
+            && self.edge_kind[i] == self.edge_kind[j]
+            && !self.edge_recs[i].is_crossover()
+            && !self.edge_recs[j].is_crossover())
+            .then_some(c)
     }
 
     /// T-4024: the segment through piece `edge`: its pieces in order (piece, whether it runs b to a), starting with
@@ -218,8 +222,10 @@ fn piece_reach(news: Sides, net: &Network, n: u32, e: u32, l: f64) -> (f64, f64)
 
 /// Piece `e` takes passing tracks: two tracks or more or one-way single, room for two more, not a busway or street track.
 fn fits(net: &Network, e: u32) -> bool {
-    let k = net.edge_kind[e as usize];
-    net.edge_ok(e) && (net.edge_recs[e as usize].n() >= 2 || net.one_way_single(e)) && (net.edge_recs[e as usize].n() as usize) + 2 <= MAX_TRACKS && !k.is_busway() && k != TrackKind::StreetTram
+    net.can_add_track(e).is_ok()
+        && (net.edge_recs[e as usize].n() >= 2 || net.one_way_single(e))
+        && (net.edge_recs[e as usize].n() as usize) + 2 <= MAX_TRACKS
+        && net.edge_kind[e as usize] != TrackKind::StreetTram
 }
 
 // Compare sides and running directions along the node's axis, but keep local slots for track_on.
@@ -510,6 +516,9 @@ impl Network {
     pub(crate) fn can_add_track(&self, e: u32) -> Result<(), Issue> {
         if !self.edge_ok(e) || self.edge_kind[e as usize].is_busway() || self.edge_recs[e as usize].n() as usize >= MAX_TRACKS {
             return Err(Issue::AddTrack { edge: e, why: "NoFit" });
+        }
+        if self.edge_recs[e as usize].is_crossover() {
+            return Err(Issue::AddTrack { edge: e, why: "Crossover" });
         }
         Ok(())
     }

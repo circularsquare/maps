@@ -552,7 +552,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   end and ends them apart, as quad drawn through points does (T-3261, below).
 - **Add a track** also lays the station stretch for Passing tracks, one side per running direction. From a station's platform picture (`TrackApi::add_platform_track`, T-7175, R107), `+` lays the new track only along the station's platform box (`platform_reach + STATION_TRIM_MARGIN_M`, 4 m past each platform end, snapped to piece ends within `CUT_ROOM_M` or where a cut cannot be made) with loose ends; Shift-click runs `add_track` across the whole segment. The bar (T-4024, her 11-21 call, `TrackApi::add_track`; it replaced doubling up, T-708): one more track
   record on every piece of each picked segment (through plain joints and stations into pieces of the same track
-  count and kind, stopping at a junction, a crossover's end, a track end or another count or kind). No limit of the
+  count and kind, stopping at a junction, a crossover's end, a track end or another count or kind); crossovers in the
+  pick stay as they are, and a crossover picked alone is refused with `AddTrack` "Crossover". No limit of the
   game's own (her 11-23 call, T-4085): the model holds 16 a piece (`tracks::MAX_TRACKS`, a path entry's 4-bit track
   key), and past that it is refused as any track that does not fit. A busway takes none; street tram track takes one
   and stays street tram (Anita 12-03, T-5355). One undoable blueprint edit for the whole pick; a segment that cannot take one is skipped and named

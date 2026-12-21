@@ -217,6 +217,7 @@ fn t4024_side_and_refusals() {
     assert!(a.w.net.by_track(st_w));
     t7157_a_bent_stretch_keeps_its_side();
     t7157_same_side_branches_do_not_carry_side();
+    t7345_crossovers_left_alone();
 }
 
 #[test]
@@ -637,4 +638,79 @@ fn t7175_ramp_box_end_uses_nudged_cut() {
     let want_len = 2.0 * (100.0 + STATION_TRIM_MARGIN_M);
     assert!((net.edge_len[box_e as usize] - want_len).abs() <= 2.5 + 1e-3, "box len {} should be nudged within 2.5 m of {want_len}, not run to piece end", net.edge_len[box_e as usize]);
     assert_eq!(net.edge_tracks[box_e as usize], 3);
+}
+
+fn t7345_crossovers_left_alone() {
+    use crate::track::wasm::test_util::{draw_xo, scenes};
+
+    for built in [false, true] {
+        let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+        a.set_auto_crossovers(false);
+        draw_xo(&mut a, 1080.0, 2.0, 1200.0, -2.0);
+        draw_xo(&mut a, 2800.0, 2.0, 2920.0, -2.0);
+        let id = line(&mut a, &stations);
+        if built {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        let status0 = (a.line_broken(id), a.w.svc.lines[id as usize].running);
+        assert!(!status0.0, "built={built}: line should start unbroken");
+
+        let all: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+        let (xos, main): (Vec<u32>, Vec<u32>) = all.iter().copied().partition(|&e| a.w.net.edge_recs[e as usize].is_crossover());
+        assert_eq!(xos.len(), 2, "built={built}: two crossovers");
+        assert!(main.len() >= 3, "built={built}: main pieces split at crossovers");
+
+        let xo_before: Vec<_> = xos.iter().map(|&e| (e, a.w.net.edge_recs[e as usize].clone(), a.w.net.edge_cost[e as usize])).collect();
+
+        // Picked alone: refused with Crossover and nothing changes.
+        let xo0 = xos[0];
+        let p_xo = a.preview_add_track(&[xo0], 0);
+        assert_eq!(p_xo, vec![-1.0, 0.0, 0.0], "built={built}");
+        assert_eq!(a.issue_kinds(), "AddTrack:Crossover", "built={built}");
+        assert_ne!(a.add_track(&[xo0], 0), 0, "built={built}");
+        assert_eq!(a.issue_kinds(), "AddTrack:Crossover", "built={built}");
+        assert_eq!(a.w.net.edge_recs[xo0 as usize], xo_before[0].1, "built={built}");
+
+        // Two adds with crossovers in the pick: crossovers untouched and uncharged, line status kept.
+        let main_double: f64 = main.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum();
+        for want in [3u8, 4] {
+            let main_cost0: f64 = main.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum();
+            let bp0 = a.blueprint_cost();
+            let p_main = a.preview_add_track(&main, 0);
+            let p = a.preview_add_track(&all, 0);
+            assert_eq!(p, p_main, "built={built} want={want}: crossovers add nothing to preview");
+            assert_eq!(p.len(), 3, "built={built} want={want}: {p:?}");
+            assert!(p[0] > 0.0, "built={built} want={want}: {p:?}");
+            assert_eq!(&p[1..3], &[main.len() as f64, main.len() as f64], "built={built} want={want}: {p:?}");
+            assert_eq!(a.add_track(&all, 0), 0, "built={built} want={want}: {}", a.issues());
+            for &e in &main {
+                assert_eq!(a.w.net.edge_tracks[e as usize], want, "built={built} edge {e}");
+            }
+            for (e, rec0, cost0) in &xo_before {
+                assert_eq!(&a.w.net.edge_recs[*e as usize], rec0, "built={built} want={want} xo {e} record changed");
+                assert_eq!(a.w.net.edge_cost[*e as usize], *cost0, "built={built} want={want} xo {e} cost changed");
+            }
+            let main_rise: f64 = main.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum::<f64>() - main_cost0;
+            assert!((main_rise - 0.4 * main_double).abs() < 1e-5, "built={built} want={want}: main rise {main_rise} vs 0.4 * {main_double}");
+            assert!((a.blueprint_cost() - bp0 - p[0]).abs() < 1e-5, "built={built} want={want}: bp rise vs preview");
+            assert_eq!((a.line_broken(id), a.w.svc.lines[id as usize].running), status0, "built={built} want={want}: line status changed");
+        }
+    }
+
+    // Crossover picked first: side follows the first picked piece's direction (both same-way and reversed).
+    for (rev_xo, want_slot) in [(false, 0usize), (true, 2usize)] {
+        let scenes::Straight { mut a, .. } = scenes::straight(2, 4000.0, &[]);
+        a.set_auto_crossovers(false);
+        if rev_xo {
+            draw_xo(&mut a, 1200.0, -2.0, 1080.0, 2.0);
+        } else {
+            draw_xo(&mut a, 1080.0, 2.0, 1200.0, -2.0);
+        }
+        let xo = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_recs[e as usize].is_crossover()).unwrap();
+        let main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_recs[e as usize].is_crossover()).unwrap();
+        assert_eq!(a.same_way(xo, main), !rev_xo, "rev_xo={rev_xo}");
+        assert_eq!(a.add_track(&[xo, main], 1), 0, "rev_xo={rev_xo}: {}", a.issues());
+        assert_eq!(new_keys(&a, main, &[0, 1]), vec![(2, want_slot)], "rev_xo={rev_xo}: side should follow leading crossover");
+        assert!(a.w.net.edge_recs[xo as usize].is_crossover() && a.w.net.edge_tracks[xo as usize] == 1);
+    }
 }

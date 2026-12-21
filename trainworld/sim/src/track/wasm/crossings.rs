@@ -4,7 +4,6 @@ use super::*;
 use crate::track::addtrack::{added_track_way, Addition, Laying, NewTrack};
 use crate::track::ends::MEET_M;
 use crate::track::lateral::{ramp_lens, Shape, TrackEase};
-use crate::track::tracks::MAX_TRACKS;
 
 /// T-4024: what `TrackApi::add_track` would do: the ops of one edit (tracks, lines moved),
 /// each picked segment's piece ids and outcome (`None` when it takes a track, `Some(issue)` when skipped).
@@ -155,7 +154,7 @@ impl TrackApi {
         let net = &self.w.net;
         let mut out: Vec<(Vec<(u32, bool)>, Vec<u32>)> = vec![];
         for &e in edges {
-            if !net.edge_ok(e) || out.iter().any(|s| s.0.iter().any(|r| r.0 == e)) {
+            if !net.edge_ok(e) || net.edge_recs[e as usize].is_crossover() || out.iter().any(|s| s.0.iter().any(|r| r.0 == e)) {
                 continue;
             }
             out.push(net.track_segment(e));
@@ -171,14 +170,21 @@ impl TrackApi {
         let total = segs.len();
         if total == 0 {
             let edge = edges.iter().copied().find(|&e| self.w.net.edge_ok(e)).ok_or(Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(0) })?;
+            self.w.net.can_add_track(edge)?;
             return Err(Issue::AddTrack { edge, why: "NoFit" });
         }
         // Carry the side across shared end nodes where the two segments run through (opposite port sides);
         // segments not reached start their own walk from the heading rule.
-        let first = segs[0].0[0].0;
+        let (first, first_rev) = segs[0].0[0];
         let left = match side {
             0 => self.roomier_left(first),
-            s => s > 0,
+            s => {
+                let l = s > 0;
+                match edges.first().copied().filter(|&e| self.w.net.edge_ok(e) && self.w.net.edge_recs[e as usize].is_crossover()) {
+                    Some(pick0) => l == (self.same_way(pick0, first) != first_rev),
+                    None => l,
+                }
+            }
         };
         let port_side = |node: u32, c: u32| -> Option<u8> {
             let p = self.w.net.ports_at(node);
@@ -551,12 +557,11 @@ impl TrackApi {
         let pt0 = &net.node_ports[n0 as usize];
         for &c in pt0.ends() {
             let (p, w0) = (c >> 1, (c & 1) as usize);
-            if !net.edge_ok(p)
+            if net.can_add_track(p).is_err()
                 || net.end_node(p, 1 - w0 as u32) != n1
                 || net.edge_kind[p as usize] != want_kind
                 || !net.platforms_on(p, 0.0).is_empty()
                 || net.host_run(p).is_some()
-                || (net.edge_tracks[p as usize] as usize) >= MAX_TRACKS
             {
                 continue;
             }
