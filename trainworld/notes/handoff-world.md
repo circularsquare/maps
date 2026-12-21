@@ -4,7 +4,8 @@ Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch
 Updated: 2026-12-21 01:56
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
-trainworld orchestrator 0 (local_fb382839-9db2-4640-b99b-03f76e85c9a6), which takes priority on cores.
+trainworld orchestrator 1 (local_cce26f8e-9b2a-4127-a106-2560dbfefe19), which takes priority on cores. 12-21 02:35: world stays at one
+4-core job (queue at `cores 4`) and no side trials until it messages; the Venezuela reach trial is paused for that.
 
 ## Next
 
@@ -13,7 +14,9 @@ trainworld orchestrator 0 (local_fb382839-9db2-4640-b99b-03f76e85c9a6), which ta
    (trips a person, share over 10 km, commuters to another zone per 100): VE 2.41, 0.112, 2.07; EG 2.42, 0.168, 5.01; VN 2.78, 0.194, 7.47.
    - **Venezuela**: now 2.30, 0.087, 1.22. The player's Valles del Tuy complaint (T-3706, closed as fixed by this) gets worse: commuters
      leaving Ocumare del Tuy's zone 17,057 to 12,030, Charallave's 14,959 to 12,757. Ocumare to Caracas is now 2,184, Charallave to
-     Caracas 5,680. Next: a scratch solve at 10 km reach once the queue is done, then both sets of figures go to her. Don't run
+     Caracas 5,680. Paused trial at 10 and 7.5 km (setup checked, no solve done): once the main orchestrator
+     frees cores, run `ve_reach.py --cores 2 10 7.5` detached in artifacts/trainworld/scratch/t5548-ve-reach/, then all three go to her. No published
+     commuter count exists; the Caracas-Cua railway's 100,000-140,000 rides a day (undated) suggest the real flow is several times ours. Don't run
      `fit_board.py yes VE` before her answer. While it is held, no freeze passes, so Egypt's and Vietnam's json don't sync either.
      Old packs kept: artifacts/trainworld/scratch/t5548-ve-before/.
    - After each: fit result, backup deleted, changelog, notes/no-cut-plan.md. Then reaches and fit measures for Bangladesh (farming
