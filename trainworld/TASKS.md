@@ -386,7 +386,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track (taking, 2026-12-21, agent t7193r)
+- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track
   - Context: On hold (her 12-19 ~21:00: "okay we can hodl the assing track thing i guess", after her doubt "it seems hard"): no plan; look again after T-7185 lands, if players still report expresses stuck where both stop. Her 12-19 yes (a-2026-12-19-63): at a passing station where the express and the local both stop, the slower line takes the passing track and the express keeps the through platform, so it can pass. From notes/passing-tracks-sweep-2026-12-19.md and T-7119's plan 'Not asked for'.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-7200 [P3] {L:passing-tracks} The line panel shows each end's wait
@@ -395,6 +395,10 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7203 [P2] {L:passing-tracks} On full shared track both kinds of line give way
   - Context: Her 12-19 (a-2026-12-19-71): 'we ca have them behave consistently and both run a little less often.' Today, where shared track is full, a headway line keeps its trains and a train count line is the one cut back (notes/count-vs-headway-2026-12-19-audit.md). After T-7202 stores end waits once. Moves figures: NYC diff at landing.
   - Goal: Where shared track is full, headway and train count lines both run a little less often, by the same rule.
+- T-7403 [P1] {L:passing-tracks} Locals move onto passing tracks built after them
+  - Context: natteru's save, Discord 12-21: Line 20 keeps the inner platforms it got before its 24 stations had passing tracks, so expresses queue behind it (IC1 loses 76 min a round trip). With its automatic platforms picked again it uses the passing track at 23 of 24, and IC1 loses 4 min. Platforms the player picked stay. Opus.
+  - Goal: A stopping line with no platform picked uses the passing track, whichever was built first, old saves included
+  - Other: Diagnosis: notes/discord-2026-12-21.md A.3, A.5
 - T-3838 [P3] {L:islands} Reggio Calabria counts as part of Sicily
   - Context: Cosenza to Reggio (10,000 trips each way) can't go by car, the Isle of Wight can drive to London, and Naval (Biliran) has no road to Leyte. Still so 12-21, and no rebuild fixes it: market_zones.py looks the landmass up from one world-map point. Fix: read it from the pack's own land part. notes/T-2216.md
   - Goal: The three are on the right landmass after their countries' next market step
