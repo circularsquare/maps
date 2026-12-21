@@ -492,7 +492,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   among its stops is a tram line (`line_tram`, T-3889); it may stop at rail stations and run on regular and
   high-speed track, its trams capped at 75 km/h wherever they run (`line_top`; slower track and limits still apply),
   and shares that track's capacity as a train does. A line with no tram stop is a train line, routed over rail
-  track only (`find_path_side`'s `tram`; a line's whole stops decide), and a stop edit that would need tram track is refused (`TramTrack`: "Trains can't run on tram track."), as is an edit that would leave a train line on tram track. A train or tram line takes no station without track as a stop, a ferry port or a BRT station (`NoTrackStop`, `"PortStop"`: "Ferry ports are for ferry lines."; `"BrtStop"`: "BRT stations are for bus lines."; checked in `TrackWorld::check`, so an edit is refused when it adds such a stop and `set_stops` refuses while the stop stays; a save that has one drops that stop when it loads, and a line left with no route is routed again on its track where that works; the line tool's tier 10 draws it as unreachable). A stop
+  track only (`find_path_side`'s `tram`; a line's whole stops decide), and a stop edit that would need tram track is refused (`TramTrack`: "Trains can't run on tram track."), as is an edit that would leave a train line on tram track. A train or tram line takes no station without track as a stop, a ferry port or a bus station (`NoTrackStop`, `"PortStop"`: "Ferry ports are for ferry lines."; `"BrtStop"`: "Trains and trams can't stop at bus stations."; checked in `TrackWorld::check`, so an edit is refused when it adds such a stop and `set_stops` refuses while the stop stays; a save that has one drops that stop when it loads, and a line left with no route is routed again on its track where that works; the line tool's tier 10 draws it as unreachable). A stop
   edit that adds a line's first tram stop or takes its last changes its kind (`Network::fit_kind`, not on undo):
   high-speed trains go, over 4 cars become 2, and the dwell and turnaround follow where they were the old kind's
   defaults. A tram line
@@ -825,7 +825,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   cross-node track count across a staying `by_track` node station). A removal is refused with
   `StationTrack` only when nothing would be removed; removing the station too takes all of it.
   Removing a selection (`TrackApi::delete_pick`, T-6441) also removes every platform standing on the
-  removed track (and any station left with no platform, plus BRT stops beside selected busways), in
+  removed track (and any station left with no platform, plus bus stations beside selected busways), in
   the same edit; the delete tool still stops at stations.
   The map draws it there, at its true length and bent as the track is, from
   zoom 14 ([ui-map.md](ui-map.md) "Stations"). Platform length caps train length (20 m cars).
@@ -843,7 +843,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   too. An edit that takes a pair out of joining range (a move) lets it go, inside the same edit. A station
   removed takes its passages and pairs with it, inside the same edit.
   Riders change between any two stations of a complex on foot, however far apart (4.4, T-161),
-  through a passage along the straight line at 2 m/s. A bus stop takes no passage (its stops place themselves again with every edit); a BRT station does, and there it saves the minute a change on foot without one takes (T-4079, demand-worldwide.md "Bus connections without a passage"). A **station building** joins stations too
+  through a passage along the straight line at 2 m/s. A bus stop takes no passage (its stops place themselves again with every edit); a bus station does, and there it saves the minute a change on foot without one takes (T-4079, demand-worldwide.md "Bus connections without a passage"). A **station building** joins stations too
   (below).
 - **Station templates** (T-3963, T-6316, notes/T-3963.md; `TrackApi::add_station_as`, `pick_plan` in `wasm/across.rs`): the
   station bar picks **Side platforms** (the default), **Island platform**, **Single platform** or **Side platforms on outer tracks** (remembered in the browser).
@@ -1045,7 +1045,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     reaching a little past its sides, like buffer stops (T-1416).
   - **Passing tracks** (T-2231, T-3972, T-4796; `track/passing.rs`, notes/T-3972.md): the button runs Add a track at the station
     on each running direction’s side. At any station on two or more tracks or on one-way single track (rail or off-street tram, up to 16 tracks; refused on two-way single track,
-    a passing loop, a port, a BRT stop, a busway, street tram or a station joined across pieces), Add a track cuts the
+    a passing loop, a port, a bus station, a busway, street tram or a station joined across pieces), Add a track cuts the
     track past each platform end by the longest of the turnback distance (`loops::run_out`), the stored curve's reach
     plus `SPREAD_CLEAR_M` + 1 m and the distance needed to part by one track pitch (80 m for 4 m spacing)
     or around an outward-facing platform. Passing tracks cross plain joints and seek that full distance beyond
@@ -1223,7 +1223,7 @@ track with no platform there runs past it: a line stopping there from that track
 lines, links, demand rows, platform ids and the app still name it by a stop node, a field set through one stop node is
 every one's, and a station left with none is freed. Join to station (T-3964, `join_station`) puts every stop node of
 one station into another within the change walk (300 m between stop nodes, `WAY_WALK_M`), both built or both
-blueprints, neither a port nor a BRT station (and not combining a terminal with a one-track stop node); it takes the
+blueprints, neither a port nor a bus station (and not combining a terminal with a one-track stop node); it takes the
 other's name, fare and the rest they share, unions their upgrades across every stop node (T-5273: free and undoable for
 blueprints or matching upgrades; paid at once for the newly applied upgrades when both are built), and lets go any pair
 of them the player separated (T-4048). Make a separate station
@@ -3046,7 +3046,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   the next 30 minutes would take (this train's room each; the gap since the last train stands for
   the headway), at most what the stop holds, 5 m deep at 0.3 m² a rider: 5,000 on a station's or a port's
   platform side (300 m, `WAITING_CAP`, whatever its platform), 200 at a bus stop, which has no platform (a
-  bus's 12 m, `BUS_STOP_WAITING`), 667 for a BRT line at a BRT station (its 40 m platform). Whoever comes when it is full is
+  bus's 12 m, `BUS_STOP_WAITING`), 667 for a BRT line at a bus station (its 40 m platform). Whoever comes when it is full is
   turned away, the latest arrivals first. Demand holds its riders to the same queue, though not to what the
   stop holds (docs/demand-kernel.md step 7), so on a line
   short of trains the platforms fill and every peak train leaves full, and the riders beyond those
@@ -3193,7 +3193,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   line. A line with its own spacing or stops by hand keeps its own stops (below); a line crossing it
   still stops at the crossing, where a hand stop placed at it is shared.
   An edit places again the stops of the bus lines it can move (T-4249, `bus::lines_touched`): those within 200 m of a
-  station made, removed, constructed, made a BRT station or moved (constructed lines see constructed stations and all BRT stations),
+  station made, removed, constructed, made a bus station or moved (constructed lines see constructed stations and all bus stations),
   and every bus line crossing one of those (each reads the stations the other reaches); those crossing a bus route
   set, as it was and as it is; those within 50 m of a kept stop made, moved or removed. Every stop is on the route
   (T-2982): a station's stop where the route passes nearest the station, never on the station's
@@ -3275,7 +3275,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   edit; the buses it needs beyond that size's spares are bought, the old ones stay as spares. Demand tells a bus line
   by its vehicle holding less than a tram section (`Network::bus_line`), so every bus size stays under one; the
   boarding account keeps no platform crowd at its stops that are no station, and a stop holds at most 200
-  waiting each way, or 667 for a BRT line at a BRT station (6.6, T-4052). The riders full buses leave at a stop (the line panel, the
+  waiting each way, or 667 for a BRT line at a bus station (6.6, T-4052). The riders full buses leave at a stop (the line panel, the
   issues list's crowding row) count once each, however many buses they miss, and not those turned away from a
   full stop (6.6 "What the panels show").
 - **Street speeds**: a zone's pack gives its cells' people and jobs, the zone of each cell and the zones'
@@ -3310,8 +3310,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   deleting a bus line charges nothing, though the lanes it shared are then counted on the other line. A level-34
   game loads with its overlapping lanes shared, its upkeep lower there and its cash as saved. Removing or redrawing
   a constructed route is final and refunds nothing.
-- **BRT stations** (T-3378 stage 3, Anita 11-21; `StationData::road`, `TrackApi::add_brt_station`): a station on no
-  track, placed with the Station tool's BRT station kind (T-3999) beside a bus line's route within 80 screen pixels of
+- **Bus stations** (T-3378 stage 3, Anita 11-21; `StationData::road`, `TrackApi::add_brt_station`): a station on no
+  track, placed with the Station tool's Bus station kind (T-3999) beside a bus line's route within 80 screen pixels of
   ground (146 m at zoom 15 at 40° latitude; 50 m to 400 m), else beside the nearest road a bus may use within 50 m
   (the app's road tiles, `BusRoads::kerb`; the sim knows no roads); a pointer within 8 m of another road, the route
   more than 8 m further, takes that road (`brtSpot` in app/src/map/stationTool.ts). 10 m off the route's or road's
@@ -3321,21 +3321,21 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   it is sold no upgrade (Anita 11-21, T-4012: the waiting room is built in, shown in the station's upgrades as bought and
   not removable; no park and ride, though one from an older save still loads and can be removed; a waiting room an
   older save bought is dropped on load), a passage joins it as any station, no building, no platform or track rows. Any
-  bus line can stop there. A constructed line lists unbuilt BRT stations in `Plan::reach` with `unbuilt` set so
+  bus line can stop there. A constructed line lists unbuilt bus stations in `Plan::reach` with `unbuilt` set so
   its panel and Manual hover can say what to build. On saves before level 109, `keep_hand_stops` preserves
-  placed Manual stops that would newly snap to a BRT station by pinning street stops and moving train station
+  placed Manual stops that would newly snap to a bus station by pinning street stops and moving train station
   clicks to the station's route point. Neither bus type adds line dwell here. A BRT bus's stop costs 18 s
   (`BRT_STATION_STOP_S`) in place of 28: the hop arriving there is 10 s shorter and the bus stands the 18 s inside it
   (`bus::profile_cut`). People reach it as any station (walk, car, 6 nearest); in demand's snapshot it carries
-  `upgrades::BRT_STATION`, so a wait there counts 0.8 as in a waiting room (`wait_factor`), and a station of BRT
+  `upgrades::BRT_STATION`, so a wait there counts 0.8 as in a waiting room (`wait_factor`), and a station of bus
   stations alone takes a tram stop's slot (`TRAM_SLOTS`, `tram_stops`). Removed as any station; a bus line never
   holds it among its stops, so it can be removed while a line stops there, as a train station a bus passes can.
 - **Busways** (T-3378 stage 4, Anita 11-21; `TrackKind::Busway`, kind 4 in an edge's flag bits 8-10, save level 37):
   an off-road road for buses only, the track tool's fourth type after Tram. Drawn and built as off-street tram track
   (`set_route_kind(4)`: tram's curves and leads, levels, bridges, blueprint and Construct, no street or real-network
   snap, always double, no ramp switch, 12 m smallest radius); join group 1, so it joins only busways (R109)
-  (`JoinsOwnOnly:Busway`: "Busways can only join other busways."), holds no station (`BuswayStation`: "Stations can't go on
-  busways. Place a BRT station beside one."; the station tool never snaps to one, so a click on a busway places a BRT station beside it, and Auto picks the bus kind there; the station tool's road graph includes busways like the bus tool's), takes no crossover and is never retyped (`KeepsKind:Busway`: "Trains and
+  (`JoinsOwnOnly:Busway`: "Busways can only join other busways."), holds no station (`BuswayStation`: "Train and tram stations can't go on
+  busways. Bus stations go beside them."; the station tool never snaps to one, so a click on a busway places a bus station beside it, and Auto picks the bus kind there; the station tool's road graph includes busways like the bus tool's), takes no crossover and is never retyped (`KeepsKind:Busway`: "Trains and
   trams can't run on busways."); every train and tram path search keeps off it (`Network::edge_barred`), and it
   crosses rail and tram flat, giving way as a tram does. Price: off-street tram track's level table times two thirds
   (`BUSWAY_COST`: US$25M a km at ground, 30 at +1 and -1), its terrain and water shares, its own Construct row
@@ -3390,7 +3390,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   level 11) lists the lines whose loop runs the other way from their mode's default (a train line one way, a
   bus or ferry line both ways); a save without it loads every bus and ferry loop one way. A trailing `LBR1` block
   (T-3907, save level 34) lists the bus lines on BRT; without it none is. A trailing `LBT1` block (T-3378, save
-  level 35) lists the BRT stations and their road headings; without it none is. A trailing `LBQ1` block (T-3944,
+  level 35) lists the bus stations and their road headings; without it none is. A trailing `LBQ1` block (T-3944,
   level 36) lists the constructed lines whose BRT lanes are in the blueprint; without it a constructed line on BRT
   has its lanes built. A trailing `LBZ1` block (T-5565) lists the bus lines whose buses are other than Standard (line
   index, `BusSize::code`: 1 Articulated); without it every bus line's are Standard.

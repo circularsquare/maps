@@ -52,6 +52,7 @@ use/avoid pairs.
 
 | Use | Not | Note |
 |---|---|---|
+| bus station | BRT station | BRT describes lanes and lines. A street stop is a bus stop. |
 | trips | rides, riders | what people want to take, by any means (demand) |
 | rides, riders | trips, passengers | only what happens on the player's lines; her "passenger" hover shipped as "rider" (11-29) |
 | board, boarding | get on | |

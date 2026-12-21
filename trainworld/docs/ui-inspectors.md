@@ -1013,7 +1013,7 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   node, each with an icon button beside its upper platform at the right (adding no extra row, T-5272), hover tag "Make a separate station"; `+` Add a track buttons show only at the outermost top and bottom of the picture (at most 2, none between groups), adding a track only along the platform box (4 m past each platform end, loose ends; Shift-click runs it to the next junctions, T-7175). **Copy layout** beside it (hover "Set the station tool to this station's platforms and length", T-3982; train stations and tram stops): the Station tool is picked with the station's kind, length, template and track count, as `station_layout` reads them (Single for one platform, Outer for two outer-facing platforms with bare tracks between them and their track span, Island where the leftmost platform has its edge toward the tracks beside it, else Side platforms; the count is the tracks with a platform), so the next station placed is laid like it, in this game or another (the bar's settings are the browser's). **Join to station** under the picture: the next station
   clicked takes this one's station and name (tool notes "Joining {station} to a station"; upgrades are unioned across
   both stations, charging the diff when both are built or adding it to the blueprint; refusals "Stations join
-  within 300 m.", built and blueprint, a port or BRT station, or a terminal with a one-track station; a pick of the
+  within 300 m.", built and blueprint, a port or bus station, or a terminal with a one-track station; a pick of the
   same station keeps picking). And
   **Waiting now** [T-164, T-238]: each line and direction ("To Norwood-205 St") with the riders on the
   platform now in red; under it, in red, how many full trains left riders behind this hour and the
@@ -1123,11 +1123,11 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
 including ferry ports. After a click on it the next station clicked is joined to the selected one (the pointer a
 crosshair, a hand over a station); a click on anything else, Esc, the icon again, another
 selection or a tool stops it. Refused with a notice, still picking: the same station, one already
-in this complex, one more than 1 km away centre to centre, or a bus stop ("Bus stops can't have passages. Use Add connection in the bus stop's panel.", T-4079, T-4083). At a BRT station the icon's hover has "Saves 1 minute on transfers" under what it does. Between two constructed stations it
+in this complex, one more than 1 km away centre to centre, or a bus stop ("Bus stops can't have passages. Use Add connection in the bus stop's panel.", T-4079, T-4083). At a bus station the icon's hover has "Saves 1 minute on transfers" under what it does. Between two constructed stations it
 is paid at once (US$10M plus US$90M a km, a notice), else it is built with the second of them.
 "Passages", after the closest stations, lists each passage touching the complex with its two stations,
 their chips, its length and Remove (nothing refunded once built). While a passage is being placed, from
-zoom 14, each join the map draws (a passage's or the distance rule's bridge, a BRT station's dashed join)
+zoom 14, each join the map draws (a passage's or the distance rule's bridge, a bus station's dashed join)
 has a small cross button (`map/joinButtons.ts`, T-4048): at the join's middle, else moved along it or just
 beside its middle, never over another button, a station's name or a capacity dot, and left out where
 none of those fit; hovered, it takes the delete tool's ring (2 px, the accent). A click removes the join and

@@ -1197,7 +1197,7 @@ notes/T-420.md has the tables.
   and crowds that slow them below 2 m/s, and riders dislike them more than their minutes say.
   Check: a few published passage times against the rule.
 - **Bus connections without a passage** (T-4079, Anita 2026-11-23: "raw connections lose 1
-  minute"). A change on foot touching a bus stop or a BRT station, through no passage, takes 1 real
+  minute"). A change on foot touching a bus stop or a bus station, through no passage, takes 1 real
   minute more than its walk (`network::CONNECTION_MIN`, in the walk edge, so the walking rule counts it
   too), so a passage there saves that minute; train-to-train walks are unchanged. A judgement figure,
   the size of a station building's saving. Why it may not carry over: a kerbside change between two

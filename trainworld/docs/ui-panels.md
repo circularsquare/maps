@@ -1710,7 +1710,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   - **Per-station eligible upgrades and bulk actions**: one row per upgrade type (`Terminal`, `Parking lot`, `Waiting
     room`, `Passing tracks`) with at least one eligible or existing station on the line, sharing `upgradeEligibility.ts`
     with `StationUpgrades.tsx` (plain bus stops render no button and plain bus lines omit the section; ferry ports show
-    `Waiting room` only; BRT stations show built-in `Waiting room` and legacy removable `Parking lot` only; one-track,
+    `Waiting room` only; bus stations show built-in `Waiting room` and legacy removable `Parking lot` only; one-track,
     non-double-track, and two-platforms-a-way passing restrictions match the station panel; loop closing stops are
     blank and deduplicated). Each row's sticky left cell holds **Build all** (**Build at ends** for `Terminal`, building at the line's end stations; showing immediate total price when built
     stations are included) and **Remove all** buttons; both confirm via `ask.value` by default (`Shift+click` skips

@@ -593,7 +593,7 @@ stops that connect but are drawn apart get a **connector** from zoom 13 (T-3890,
 alone), over the routes and under the stops, never picked. One joins two lines' stops within 100 m of each
 other, one place for demand, by the shortest joins of the place (none between two on one spot); one joins two
 places within the change walk (150 m where either has no train station, else 300 m) from their nearest stops,
-where either has a line the other has not and no bus line stops at both (its route joins them already). A BRT
+where either has a line the other has not and no bus line stops at both (its route joins them already). A bus
 station's joins by the complex distance rule with no passage are dashed the same way (`brtJoins`), from zoom
 13, in place of the stations' white connector and bridge. A bus or ferry loop run one way has small arrowheads in its colour from zoom 13, pointing the way
 its vehicles go and sticking out both sides of the route, twice as wide as they are long (their casing only
@@ -632,7 +632,7 @@ number) and shows n as its symbol.
   of an ordinary dot's white radius either side of its middle, drawn in the same passes, so dots
   and connectors are one white shape. Connectors join the stations the complex distance rule groups (less pairs the player kept apart, T-4048)
   (`dotGroups` in `game/complexView.ts`) by the shortest set of joins, and each player link between
-  two groups [T-225]. A connector is blue like a blueprint station when either station is a blueprint. A BRT
+  two groups [T-225]. A connector is blue like a blueprint station when either station is a blueprint. A bus
   station's joins with no passage are none of these: the bus layer dashes them (above, T-4079).
 - **Each dot is its own station** [T-249, T-305]: a click picks the dot whose centre is nearest
   among those under the pointer and selects its complex; the delete and line tools take that
