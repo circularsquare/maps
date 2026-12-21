@@ -22,6 +22,8 @@
 
 **Call made mid-build, 12-21 14:55 (orchestrator, to t7227d):** Review findings in C:\Users\anita\projects\maps\artifacts\trainworld\review\t7227-T-7227-code-written-20261221144459750619-opus.md. Check each against the code, fix the real ones and name the others.
 
+**Call made mid-build, 12-21 14:55 (orchestrator, to t7227d):** Change of plan from the orchestrator. Do not fix finding 1 of the 14:44 review yourself: it is the third fault from one cause (a note taken against the uncut piece is read after the cut), so it gets a short design round first, and the store_joins guard will probably go with it. Undo anything you have started for it. Only do finding 2: put t7329_prices_joined_passage_and_scissors back beside the new entry in row E32 of docs/track-rules.md, run gates.mjs, and report. In the report add one short list for the designer: every place you know of that notes something against a piece before apply_host_edit or an Op::Split and reads it after.
+
 Written 12-20 against master ef134b8e2 by p6565 (Opus, read-only). Design: notes/edit-independent-of-save-size-2026-12-14.md section 2 "Planned cuts"; landing 9 as built: notes/T-6564-plan.md, notes/T-6703.md. Paths are under `trainworld/sim/src/track/`. No code changed or run.
 
 **Plan check** (Neon, notes/T-6565-check.md, PASS WITH FIXES): all four gaps were right and are folded into 10a below (capacity's scissors alignment, the four `chain` readers, the multi-hop walk, three text slips); none disputed.
