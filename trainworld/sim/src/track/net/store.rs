@@ -221,6 +221,7 @@ impl Network {
             faces_old: false,
             conns_old: false,
             links_old: false,
+            old_side_joins: vec![],
             move_plan: MovePlan::default(),
         }
     }

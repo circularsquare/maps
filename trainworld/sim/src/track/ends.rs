@@ -3,8 +3,7 @@
 //! (`TrackWorld::store_missing_ends`), so the map draws only stored profiles (`drawn.rs`). "Joined" means paired or
 //! hand-linked, ways aside. A track end already on a rail it joins stays; one that is not is eased onto one, in this
 //! order:
-//! - **Join**: single track whose end has a join that counts meets the outermost track across on the join's side.
-//! - **One track**: a track that connects (or is linked by hand) to one track only of the straightest piece across meets it.
+//! - **One track**: a track that connects (or is linked) to one track only of the straightest piece across meets it.
 //! - **Rank**: a piece meeting one of as many tracks meets it track for track, in order across the node.
 //! - **Nearest**: single track meeting several tracks of a piece whose end there it does not lay meets the nearest.
 //!
@@ -13,11 +12,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::compile::{TrackId, WAY_AB, WAY_BA};
+use super::compile::TrackId;
 use super::drawn::Lead;
 use super::lateral::{ease_sum, min_ramp_len, old_ramp, q, ramp_lens, Shape, TrackEase};
-use super::net::{EdgeData, EndsState, Join, Network};
-use super::params::TRACK_PITCH_M;
+use super::net::{EdgeData, EndsState, Network};
 
 /// Placement precision, m: rails this close meet.
 pub(crate) const MEET_M: f64 = 1e-3;
@@ -391,36 +389,16 @@ impl Network {
         v
     }
 
-    /// Whether single track `t`, at its end `c`, holds an adjacent wider piece's other tracks apart when laid
-    /// (`end_target`): a two-way single whose side join counts.
-    fn holds_double_apart(&self, c: u32, t: TrackId) -> bool {
-        self.track(t).way == WAY_AB | WAY_BA && self.side_join_applies(c)
-    }
-
     /// Where track end `x` of node `n` should meet across it (node heading), None where it stays.
     fn end_target(&self, n: u32, x: usize, pairs: &super::bundle_ways::At, ends: &HashSet<u32>, owed: &Owed) -> Option<f64> {
         let (p, nt) = (self.ports_at(n), self.node_compiled(n));
         let (j, t) = (self.end_at(n, &nt.ends[x]).port as usize, nt.ends[x].track);
-        let (c, tr) = (p.end[j], self.track(t));
         let at = |q: usize, u: TrackId| self.port_sign(n, q) * self.end_off(n, u, (p.end[q] & 1) as usize, owed);
         let count = |q: usize| self.edge_tracks[(p.end[q] >> 1) as usize];
         let cands = self.reached(n, x, Some(pairs));
         let mine = at(j, t);
         if cands.is_empty() || cands.iter().any(|&(q, u)| (at(q, u) - mine).abs() <= MEET_M) {
             return None;
-        }
-        if count(j) == 1 && !tr.linked[(c & 1) as usize] && self.side_join_applies(c) {
-            let left = self.end_join(c) == Join::Left;
-            let side = if p.side[j] == 1 { 1.0 } else { -1.0 };
-            let picked = (0..self.port_count(n) as usize)
-                .filter(|&q| p.side[q] != p.side[j] && count(q) >= 2)
-                .flat_map(|q| self.piece_tracks(p.end[q] >> 1).map(move |u| (q, u)))
-                .map(|(q, u)| side * at(q, u))
-                .reduce(|a, b| if (left && b > a) || (!left && b < a) { b } else { a });
-            return Some(match picked {
-                Some(val) => side * val,
-                None => side * if left { TRACK_PITCH_M / 2.0 } else { -TRACK_PITCH_M / 2.0 },
-            });
         }
         let q = self.straightest(n, j, cands.iter().map(|c| c.0))?;
         let on_q: Vec<TrackId> = cands.iter().filter(|c| c.0 == q).map(|c| c.1).collect();
@@ -430,13 +408,7 @@ impl Network {
             v
         };
         if let [u] = on_q[..] {
-            let onto = at(q, u);
-            // (a two-way side-joined single holds a wider piece's other tracks apart when one is already on it;
-            // otherwise it closes onto the single, as a passing loop beside the single it was laid off)
-            let none = Owed::new();
-            let stored = |o: TrackId| self.port_sign(n, j) * self.end_off(n, o, (c & 1) as usize, &none);
-            let kept = count(j) >= 2 && count(q) == 1 && self.holds_double_apart(p.end[q], u) && self.piece_tracks(p.end[j] >> 1).any(|o| (stored(o) - onto).abs() <= MEET_M);
-            (!kept).then_some(onto)
+            Some(at(q, u))
         } else if count(q) == count(j) {
             let r = ranked(j).iter().position(|v| v.0 == t)?;
             ranked(q).get(r).map(|&(_, off)| off)

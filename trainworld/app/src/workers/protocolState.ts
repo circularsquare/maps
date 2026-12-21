@@ -177,8 +177,8 @@ export interface ClockEdge {
   kind: number;
   /** one-way single track (T-3094): 0 both ways, 1 a to b only, 2 b to a only */
   oneWay: 0 | 1 | 2;
-  /** T-3137: the track of double track single track's ends join (`TrackApi::join_edges`), a's + 4 x b's: 0 none, 1
-   * left, 2 right, looking out from the node along the piece; only joins that count */
+  /** T-3137 / T-7286: the track of double track single track's linked ends join (`TrackApi::join_edges`), a's + 4 x b's:
+   * 0 none, 1 left, 2 right, looking out from the node along the piece; only joins that count */
   join: number;
   /** T-3137 C4: the way the player stored (`TrackApi::edge_oneway`): 0 automatic, 1 a to b, 2 b to a, 3 both ways pinned */
   setWay: 0 | 1 | 2 | 3;

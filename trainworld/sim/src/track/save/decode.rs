@@ -292,8 +292,13 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
         }
         let (pis, thru) = pis_in(r, &net, a as usize, tb & 8 != 0, bytes.len(), false)?;
         // the old model wrote 0 to 2 (left and right of a double); nothing was ever loose
-        let mut join = |c: u64| if c == 3 { join_in(4, unknown) } else { join_in(c, unknown) };
-        let tracks = if tracks == 1 { Tracks::single(oneway, [join(tb >> 13 & 3), join(tb >> 15 & 3)]) } else { Tracks::new(tracks) };
+        let mut join = |end: u32, c: u64| {
+            if matches!(c, 1 | 2) {
+                net.old_side_joins.push((id << 1 | end, c == 1));
+            }
+            if c == 3 { join_in(4, unknown) } else { join_in(c, unknown) }
+        };
+        let tracks = if tracks == 1 { Tracks::single(oneway, [join(0, tb >> 13 & 3), join(1, tb >> 15 & 3)]) } else { Tracks::new(tracks) };
         net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built, off, thru, kind, sep, day: 0, limit: if crossover { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
         if crossover {
             net.loaded_crossovers.push(id);
@@ -475,12 +480,13 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
                 *unknown += 1;
             }
             let j = if joined { r.u()? } else { 0 };
-            let mut ends = [join_in(j & 3, unknown), join_in(j >> 2 & 3, unknown)];
+            let raw = [j & 3, j >> 2 & 3];
+            let mut ends = [join_in(raw[0], unknown), join_in(raw[1], unknown)];
             let mut end_ids = [0u32; 2];
             for (end, at) in ends.iter_mut().enumerate() {
                 if level >= 7 && j >> (6 + end) & 1 != 0 {
                     let k = if level < CONNS_BODY_LEVEL as u64 { Some(r.u()?) } else { None };
-                    if *at != Join::Auto || k.is_some_and(|k| k > u16::MAX as u64) {
+                    if raw[end] != 0 || k.is_some_and(|k| k > u16::MAX as u64) {
                         *unknown += 1;
                     } else {
                         *at = Join::Link;
@@ -488,6 +494,8 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
                             old_links.push((id, joins.len(), end, k as u16));
                         }
                     }
+                } else if joins.is_empty() && matches!(raw[end], 1 | 2) {
+                    net.old_side_joins.push((id << 1 | end as u32, raw[end] == 1));
                 }
             }
             for (end, i) in end_ids.iter_mut().enumerate() {
@@ -543,7 +551,13 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         }
         let crossover = level >= XO_BODY_LEVEL && n == 1 && fl >> 10 & 1 != 0;
         if level < 4 && n == 1 {
-            joins = vec![[join_in(fl >> 8 & 3, unknown), join_in(fl >> 10 & 3, unknown)]];
+            let raw = [fl >> 8 & 3, fl >> 10 & 3];
+            for (end, &c) in raw.iter().enumerate() {
+                if matches!(c, 1 | 2) {
+                    net.old_side_joins.push((id << 1 | end as u32, c == 1));
+                }
+            }
+            joins = vec![[join_in(raw[0], unknown), join_in(raw[1], unknown)]];
         } else if level >= 4 && fl >> 10 & 3 != crossover as u64 {
             *unknown += 1;
         }

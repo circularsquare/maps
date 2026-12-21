@@ -647,5 +647,193 @@ fn t6551_old_save_0502_passing_tracks_stay_joined() {
     }
 }
 
+/// T-7286: legacy Left/Right side join codes (1/2) in an encoded save decode as `Join::Auto`, keeping stored pairs,
+/// player-set one-way directions, and running lines; pre-level-94 saves without stored ids also load cleanly as `Auto`.
+#[test]
+fn t7286_old_side_joins_convert_to_link_on_load() {
+    use crate::track::tracks::Join;
+    let mut a = api_rich_side(true);
+    // Double trunk a -> ja -> jb -> b, loop b -> c -> a, and a single bypass d1 -> pass -> d3 off ja..jb.
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n_a = node_near(&a, 0.0, 0.0);
+    let ja = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, ja), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let jb = node_near(&a, 5000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, jb), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n_b = node_near(&a, 6000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n_b), free(6800.0, 1500.0)), &[6800.0, 0.0, 120.0, 0.0], 2, false), 0, "{}", a.issues());
+    let n_c = node_near(&a, 6800.0, 1500.0);
+    assert_eq!(
+        a.add_route(&ends(at_node(&a, n_c), at_node(&a, n_a)), &[6800.0, 8000.0, 120.0, 0.0, -800.0, 8000.0, 120.0, 0.0, -800.0, 0.0, 120.0, 0.0], 2, false),
+        0,
+        "{}",
+        a.issues()
+    );
+    assert_eq!(a.add_route(&ends(at_node(&a, ja), free(2000.0, -400.0)), &[], 1, false), 0, "{}", a.issues());
+    let p1 = node_near(&a, 2000.0, -400.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, p1), free(4000.0, -400.0)), &[], 1, false), 0, "{}", a.issues());
+    let p2 = node_near(&a, 4000.0, -400.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, p2), at_node(&a, jb)), &[], 1, false), 0, "{}", a.issues());
+    let a_ja = piece(&a, n_a, ja);
+    let jb_b = piece(&a, jb, n_b);
+    let d1 = piece(&a, ja, p1);
+    let d3 = piece(&a, p2, jb);
+    for (p, x, y, name) in [(a_ja, 500.0, 0.0, "A"), (jb_b, 5500.0, 0.0, "B")] {
+        assert_eq!(a.add_station_as(2, p, x, y, 200, name.into(), 0, 2, x, y), 0, "{}", a.issues());
+    }
+    let sa = node_near(&a, 500.0, 0.0);
+    let sb = node_near(&a, 5500.0, 0.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[sa, sb], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+
+    // Reset d1 end a and d3 end b to Auto (no Link bit) and give each a fan pair to BOTH tracks of the 2+ piece
+    // across, then patch legacy side join codes directly into the encoded TWT7 save: d1 end a = Right (2), d3 end b = Left (1).
+    a.w.net.edge_recs[d1 as usize].set_join(0, Join::Auto);
+    a.w.net.edge_recs[d3 as usize].set_join(1, Join::Auto);
+    let across_2plus = |api: &TrackApi, n: u32, sgl_e: u32, sgl_w: usize| -> Vec<(u32, usize)> {
+        let p = api.w.net.ports_at(n);
+        let my_side = p.side[p.find(sgl_e, sgl_w as u32).unwrap()];
+        (0..p.n as usize)
+            .filter(|&k| p.side[k] != my_side && api.w.net.edge_tracks[(p.end[k] >> 1) as usize] >= 2)
+            .map(|k| (p.end[k] >> 1, (p.end[k] & 1) as usize))
+            .collect()
+    };
+    for (n, sgl_e, sgl_w) in [(ja, d1, 0usize), (jb, d3, 1usize)] {
+        let sid = a.w.net.edge_recs[sgl_e as usize].recs()[0].end[sgl_w];
+        let mut conns = a.w.net.conns_at(n).to_vec();
+        for (dbl_e, dbl_w) in across_2plus(&a, n, sgl_e, sgl_w) {
+            for r in a.w.net.edge_recs[dbl_e as usize].recs() {
+                let oid = r.end[dbl_w];
+                conns.push((sid.min(oid), sid.max(oid)));
+            }
+        }
+        a.w.net.set_conns(n, conns);
+    }
+    let base = a.save();
+    let patch_byte = |api: &mut TrackApi, base_bytes: &[u8], e: u32, end: usize, mask: u8| -> usize {
+        let orig = api.w.net.edge_recs[e as usize].recs()[0].join[end];
+        api.w.net.edge_recs[e as usize].set_join(end, Join::Loose);
+        let loose = api.save();
+        api.w.net.edge_recs[e as usize].set_join(end, orig);
+        let diffs: Vec<usize> = (0..base_bytes.len().min(loose.len())).filter(|&i| base_bytes[i] != loose[i]).collect();
+        assert_eq!(diffs.len(), 1, "single join code byte differs");
+        let idx = diffs[0];
+        assert_eq!(loose[idx], base_bytes[idx] | mask);
+        idx
+    };
+    let idx_d1 = patch_byte(&mut a, &base, d1, 0, 3);
+    let idx_d3 = patch_byte(&mut a, &base, d3, 1, 3 << 2);
+    let mut legacy = base.clone();
+    legacy[idx_d1] |= 2; // d1 end a: Right
+    legacy[idx_d3] |= 1 << 2; // d3 end b: Left
+
+    // 1. Legacy side join codes load as Join::Auto, keeping stored fan pairs, automatic way (0), and running line.
+    let mut b = api_rich_side(true);
+    b.set_load_level(crate::track::save::LEVEL);
+    assert!(b.load(&legacy), "legacy side-join save loads cleanly");
+    assert!(b.w.net.old_side_joins.is_empty(), "old_side_joins cleared after load pair repair");
+    let ja_b = node_near(&b, 1000.0, 0.0);
+    let jb_b_n = node_near(&b, 5000.0, 0.0);
+    let p1_b = node_near(&b, 2000.0, -400.0);
+    let p2_b = node_near(&b, 4000.0, -400.0);
+    let d1_b = piece(&b, ja_b, p1_b);
+    let pass_b = piece(&b, p1_b, p2_b);
+    let d3_b = piece(&b, p2_b, jb_b_n);
+    assert_eq!(b.w.net.end_join(d1_b << 1), Join::Auto, "d1 end a loads as Auto");
+    assert_eq!(b.w.net.end_join(d3_b << 1 | 1), Join::Auto, "d3 end b loads as Auto");
+    let d1_links: Vec<_> = b.w.net.linked_ends(d1_b << 1, 0).into_iter().filter(|&(o, _)| b.w.net.edge_tracks[(o >> 1) as usize] >= 2).collect();
+    let d3_links: Vec<_> = b.w.net.linked_ends(d3_b << 1 | 1, 0).into_iter().filter(|&(o, _)| b.w.net.edge_tracks[(o >> 1) as usize] >= 2).collect();
+    assert_eq!(d1_links.len(), 2, "d1 keeps its stored pairs");
+    assert_eq!(d3_links.len(), 2, "d3 keeps its stored pairs");
+    assert_eq!([b.w.net.edge_way(d1_b), b.w.net.edge_way(pass_b), b.w.net.edge_way(d3_b)], [0, 0, 0]);
+    let joins = b.join_edges();
+    let code_of = |e: u32| joins.chunks_exact(2).find(|c| c[0] == e).map_or(0, |c| c[1]);
+    assert_eq!(code_of(d1_b), 0, "Auto end reports 0 join code");
+    assert_eq!(code_of(d3_b), 0, "Auto end reports 0 join code");
+    assert!(!b.line_broken(0), "line keeps running");
+
+    // 2. Player-set one-way single (`way = 2`) with legacy Right side join loads as Auto and keeps its player-set way.
+    a.w.net.edge_recs[d1 as usize].set_way(2);
+    let rev_base = a.save();
+    let idx_rev = patch_byte(&mut a, &rev_base, d1, 0, 3);
+    let mut rev_legacy = rev_base.clone();
+    rev_legacy[idx_rev] |= 2;
+    let mut c = api_rich_side(true);
+    assert!(c.load(&rev_legacy), "player one-way legacy save loads cleanly");
+    let d1_c = piece(&c, node_near(&c, 1000.0, 0.0), node_near(&c, 2000.0, -400.0));
+    assert_eq!(c.w.net.end_join(d1_c << 1), Join::Auto);
+    assert_eq!(c.w.net.edge_way(d1_c), 2, "player-set way stays in the record");
+
+    // 3. Pre-STORED_JOINS_LEVEL path: node `ja` has no end ids/conns yet; load pair repair uses the load-only
+    // `old_side_joins` lock to pair `d1` onto its saved Right side (slot 1) as `Auto`, then clears `old_side_joins`.
+    a.w.net.edge_recs[d1 as usize].set_way(0);
+    a.w.net.edge_recs[d1 as usize].recs_mut()[0].end[0] = 0;
+    for (dbl_e, dbl_w) in across_2plus(&a, ja, d1, 0) {
+        for r in a.w.net.edge_recs[dbl_e as usize].recs_mut() {
+            r.end[dbl_w] = 0;
+        }
+    }
+    a.w.net.set_conns(ja, vec![]);
+    let old_base = a.save();
+    let idx_old = patch_byte(&mut a, &old_base, d1, 0, 3);
+    let mut old_legacy = old_base.clone();
+    old_legacy[idx_old] |= 2;
+    let mut d = api_rich_side(true);
+    d.set_load_level(crate::track::save::STORED_JOINS_LEVEL - 1);
+    assert!(d.load(&old_legacy), "pre-level-94 side-join save loads cleanly");
+    assert!(d.w.net.old_side_joins.is_empty(), "old_side_joins cleared after load repair");
+    let d1_d = piece(&d, node_near(&d, 1000.0, 0.0), node_near(&d, 2000.0, -400.0));
+    assert_eq!(d.w.net.end_join(d1_d << 1), Join::Auto);
+    let d1_d_links: Vec<_> = d.w.net.linked_ends(d1_d << 1, 0).into_iter().filter(|&(o, _)| d.w.net.edge_tracks[(o >> 1) as usize] >= 2).collect();
+    assert_eq!(d1_d_links.len(), 1, "load pair repair locked branch to saved Right side");
+    assert_eq!(d1_d_links[0].1, 1, "paired to eastbound slot 1");
+    assert!(!d.line_broken(0), "line keeps running on pre-level-94 load");
+}
+
+/// T-7286: drawing a single one-way onto a double's end (`finish_single_way`) links it to the carrying track with
+/// the matching side code, and reversing it with One way keeps its link as laid (R12 / T-6487).
+#[test]
+fn t7286_laying_oneway_single_links_to_carrying_track() {
+    use crate::track::tracks::Join;
+    let mut a = api_rich_side(true);
+    // Double 0..1000 meeting a single at j so j has port_count == 2 (not widened by R105 and not beside_through),
+    // then a second single drawn one-way forward (1) from j through `finish_single_way`.
+    assert_eq!(a.add_route(&ends(free(1000.0, 0.0), free(1800.0, 300.0)), &[], 1, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), at_node(&a, j)), &[], 2, false), 0, "{}", a.issues());
+    let dbl = piece(&a, node_near(&a, 0.0, 0.0), j);
+    a.set_route_ways(&[1]);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, -300.0)), &[], 1, false), 0, "{}", a.issues());
+    a.set_route_ways(&[]);
+    let sgl = piece(&a, j, node_near(&a, 2000.0, -300.0));
+
+    assert_eq!(a.w.net.edge_tracks[sgl as usize], 1, "drawn route is single track");
+    assert_eq!(a.w.net.end_join(sgl << 1), Join::Link, "laid one-way single is Link at double end");
+    let links = a.w.net.linked_ends(sgl << 1, 0);
+    assert_eq!(links, vec![(dbl << 1 | 1, 1)], "paired only to eastbound slot 1");
+    let code_of = |api: &TrackApi, e: u32| api.join_edges().chunks_exact(2).find(|c| c[0] == e).map_or(0, |c| c[1]);
+    assert_eq!(code_of(&a, sgl), 2, "right-hand eastbound slot 1 reports right (2)");
+
+    // Add a station on the double and a station on the single: one-way line W -> E runs.
+    assert_eq!(a.add_station_as(2, dbl, 400.0, 0.0, 120, "W".into(), 0, 2, 400.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(1, sgl, 1600.0, -180.0, 120, "E".into(), 2, 1, 1600.0, -180.0), 0, "{}", a.issues());
+    let sw = node_near(&a, 400.0, 0.0);
+    let se = (0..a.w.net.node_count() as u32).find(|&n| n != sw && a.w.net.station_data(n).is_some()).expect("station on single");
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[sw, se], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
+    assert!(!a.line_broken(l), "one-way line W -> E runs");
+
+    // Reversing the single with One way (2) keeps its link on slot 1 as laid (R12 / T-6487).
+    let before_rev = a.w.net.linked_ends(sgl << 1, 0);
+    assert_eq!(before_rev.len(), 1);
+    assert_eq!(before_rev[0].1, 1);
+    assert_eq!(a.set_edge_oneway(sgl, 2), 0, "{}", a.issues());
+    assert_eq!(a.w.net.end_join(sgl << 1), Join::Link);
+    assert_eq!(a.w.net.linked_ends(sgl << 1, 0), before_rev, "R12: One way keeps link on slot 1");
+    assert_eq!(code_of(&a, sgl), 2, "side code stays right (2)");
+}
+
 #[path = "join_tests.rs"]
 mod join_tests;

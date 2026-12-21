@@ -347,9 +347,12 @@ impl Network {
             return None;
         }
         if let Some(r) = carries_on {
-            let join_side = (ranks.port_count[pn] == 1).then(|| self.end_join(p.end[pn]).side()).flatten();
+            // Load-only: lock an old save's side-joined single to its saved side during the load pair repair.
+            let join_side = (ranks.port_count[pn] == 1)
+                .then(|| self.old_side_joins.iter().find(|&&(c, _)| c == p.end[pn]).map(|&(_, left)| left))
+                .flatten();
             let high_pos = match join_side {
-                Some(side) => (side == Side::Left) == (p.side[pn] == 1),
+                Some(left) => left == (p.side[pn] == 1),
                 None => p.rank[pn] > p.rank[r],
             };
             let auto_w0 = if high_pos { cw.saturating_sub(cn) } else { 0 };
@@ -457,12 +460,11 @@ impl Network {
 
     /// T-6111 / T-6146 / T-6150 (R13, I6): stored pairs in sorted `pairs` at `p` that break R13:
     /// - where `pair_window` is a branch (a narrower piece beside a continuing wider piece): their
-    ///   meetings must be 1-to-1 except for a linked fan, and in within-port `pos` order (a counted Left/Right join must meet
-    ///   its join's track);
+    ///   meetings must be 1-to-1 except for a linked fan, and in within-port `pos` order;
     /// - where `pair_window` allows a fan (equal counts or a taper): their meetings must form a fan (no two cross in
     ///   within-port `pos` order, and no meeting joins two tracks that each meet another track of the other piece).
-    /// For each broken piece pair, picks the window holding the most stored meetings (ties to Auto's window; locked for
-    /// a single's counted Left/Right join) and returns the stored pairs outside it (plus merges at a taper), sorted and deduped.
+    /// For each broken piece pair, picks the window holding the most stored meetings (ties to Auto's window) and
+    /// returns the stored pairs outside it (plus merges at a taper), sorted and deduped.
     pub fn off_track_in(&self, p: &Ports, ends: &[EndAt], pairs: &[(u32, u32)]) -> Vec<(u32, u32)> {
         if p.n < 2 {
             return vec![];

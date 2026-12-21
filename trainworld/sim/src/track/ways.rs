@@ -4,7 +4,7 @@
 //! past crossover ends, by the edit that sets it (`track_trace`, T-3957); a double's track takes a way
 //! of its own the same way, by its slot (T-4038, `set_tracks_way`).
 
-use super::net::{Join, Network, Side};
+use super::net::{Join, Network};
 
 pub(crate) fn fits_single(single_leaves: bool, end: usize, way: u8) -> bool {
     use super::compile::{WAY_AB, WAY_BA};
@@ -35,105 +35,10 @@ impl Network {
         self.edge_recs.get((c >> 1) as usize).map_or(Join::Auto, |t| t.single_join((c & 1) as usize))
     }
 
-    /// Single track `e`'s joins at a and b as file codes (`Join::code`), for tests.
-    #[cfg(test)]
-    pub fn join_codes(&self, e: u32) -> [u8; 2] {
-        [self.end_join(e << 1).code(), self.end_join(e << 1 | 1).code()]
-    }
-
-    /// Whether edge end `c` (`edge << 1 | end`) has a counted `Join::Left` or `Join::Right` join (a multi-track piece
-    /// lies across the node). Stays true when the joined track runs both ways.
-    pub fn side_join_applies(&self, c: u32) -> bool {
-        self.end_join(c).side().is_some() && self.join_applies(c)
-    }
-
-    /// Whether edge end `c` (`edge << 1 | end`) is joined by `Join::Left`/`Join::Right` to one track of a multi-track
-    /// piece across the node, and then whether trains run from the node into the piece there (else out of it into the
-    /// node). None when unjoined, when no multi-track piece is across, or when the joined track(s) carry trains both
-    /// ways (two-way, or two pieces across whose joined tracks disagree). Reads the joined track's real way
-    /// (`slot_ways`), not the running side alone (T-4039).
-    pub fn join_away(&self, c: u32) -> Option<bool> {
-        use super::compile::{WAY_AB, WAY_BA};
-        let side = self.end_join(c).side()?;
-        let p = &self.ports_at(self.end_node(c >> 1, c & 1));
-        let i = p.find(c >> 1, c & 1)?;
-        if p.n < 2 {
-            return None;
-        }
-        let (mut into, mut out) = (false, false);
-        for k in 0..p.n as usize {
-            if p.side[k] == p.side[i] {
-                continue;
-            }
-            let o = p.end[k];
-            let q = o >> 1;
-            let m = self.edge_tracks[q as usize] as usize;
-            if m < 2 {
-                continue;
-            }
-            // Looking out along `c`, piece `q` arrives at end `o & 1`: end b runs a -> b in the same direction
-            // (slot 0 is left), end a opposite (slot m - 1 is left).
-            let slot = if (side == Side::Left) == (o & 1 == 1) { 0 } else { m - 1 };
-            let way = self.slot_ways(q).get(slot).copied().unwrap_or(0);
-            let (arrive, leave) = if o & 1 == 1 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
-            into |= way & arrive != 0;
-            out |= way & leave != 0;
-        }
-        match (into, out) {
-            (true, false) => Some(true),
-            (false, true) => Some(false),
-            _ => None,
-        }
-    }
-
-    /// T-4039: the `Join::Left`/`Join::Right` at edge end `c` whose track across the node carries `away` (from the
-    /// node into `c` when true, else out of `c` into the node). Reads the multi-track pieces across (`slot_ways`),
-    /// keeping `c`'s current side join when both sides carry `away`, and falling back to `join_for(away, right_hand)`.
-    pub fn join_for_end(&self, c: u32, away: bool) -> Join {
-        use super::compile::{WAY_AB, WAY_BA};
-        let p = &self.ports_at(self.end_node(c >> 1, c & 1));
-        let Some(i) = p.find(c >> 1, c & 1) else { return join_for(away, self.right_hand) };
-        let carries = |side: Side| -> bool {
-            for k in 0..p.n as usize {
-                if p.side[k] == p.side[i] {
-                    continue;
-                }
-                let o = p.end[k];
-                let q = o >> 1;
-                let m = self.edge_tracks[q as usize] as usize;
-                if m < 2 {
-                    continue;
-                }
-                let slot = if (side == Side::Left) == (o & 1 == 1) { 0 } else { m - 1 };
-                let way = self.slot_ways(q).get(slot).copied().unwrap_or(0);
-                let need = if away {
-                    if o & 1 == 1 { WAY_AB } else { WAY_BA }
-                } else if o & 1 == 1 {
-                    WAY_BA
-                } else {
-                    WAY_AB
-                };
-                if way & need != 0 {
-                    return true;
-                }
-            }
-            false
-        };
-        match (carries(Side::Left), carries(Side::Right)) {
-            (true, false) => Join::Left,
-            (false, true) => Join::Right,
-            (true, true) => match self.end_join(c) {
-                j @ (Join::Left | Join::Right) => j,
-                _ => join_for(away, self.right_hand),
-            },
-            (false, false) => join_for(away, self.right_hand),
-        }
-    }
-
     /// T-3297: the single track to reverse when the running side changes: every piece the player set
     /// one way (1 or 2) on a run (single, non-crossover pieces through 2-end nodes of two such pieces)
-    /// that meets double track where a join counts (`join_applies`) at any of its ends. Joins are
-    /// ground left or right and stay; on the other side their tracks carry the other way, so such a
+    /// that meets double track where a join counts (`join_applies`) at any of its ends. Linked tracks stay
+    /// paired to the same physical track; on the other running side those tracks carry the other way, so such a
     /// run's set way must turn round with them: a flyover's legs then still meet the tracks that run
     /// their way, and the leg that crosses the main is again the one that ramps over it.
     pub fn flip_reversals(&self) -> Vec<u32> {
@@ -199,33 +104,28 @@ impl Network {
             // continues one track of the double (T-3190)
             _ => match self.end_join(c) {
                 Join::Loose => Vote::None,
-                // T-4067: linked by hand, the run takes the way of the tracks it is linked to
+                // T-4067: linked to specific tracks, the run takes the way of the tracks it is linked to
                 Join::Link => self.link_vote(c, ignore),
-                _ => self.join_away(c).map_or(Vote::Both, Vote::Joined),
+                Join::Auto => Vote::Both,
             },
         }
     }
 
-    /// T-4067: what the tracks across the node that run end `c` is linked to (`linked_ends`) say about its way: trains
-    /// from the node into the run where they all bring trains in, out of it where they all take trains away, else
-    /// both; nothing where none is paired with it. A single track linked to is taken as running both ways (its own way
-    /// is still being worked out here); any 2+ track is read from `slot_ways` (unless in `ignore`, used only by the
-    /// one-time `store_old_votes` load step).
+    /// T-4067: what the 2+ tracks across the node that run end `c` is linked to (`linked_ends`) say about its way:
+    /// trains from the node into the run where they all bring trains in, out of it where they all take trains away,
+    /// else both; nothing where no 2+ track is paired with it. Single-track pieces across are ignored; any 2+ track is
+    /// read from `slot_ways` (unless in `ignore`, used only by the one-time `store_old_votes` load step).
     fn link_vote(&self, c: u32, ignore: &std::collections::HashSet<(u32, usize)>) -> Vote {
         use super::compile::{WAY_AB, WAY_BA};
         let (mut into, mut out, mut any) = (false, false, false);
         let linked = self.linked_ends(c, 0);
         for &(o, slot) in &linked {
             let q = o >> 1;
-            if ignore.contains(&(q, slot)) {
+            if self.edge_tracks[q as usize] < 2 || ignore.contains(&(q, slot)) {
                 continue;
             }
             any = true;
-            let way = if self.edge_tracks[q as usize] == 1 {
-                WAY_AB | WAY_BA
-            } else {
-                self.slot_ways(q).get(slot).copied().unwrap_or(0)
-            };
+            let way = self.slot_ways(q).get(slot).copied().unwrap_or(0);
             // trains come into the node on a track running towards the piece end there
             let (arrive, leave) = if o & 1 == 1 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
             into |= way & arrive != 0;
@@ -605,8 +505,8 @@ impl Network {
         way
     }
 
-    /// T-5172: whether run end `c` joins one track of a multi-track piece (either legacy `Join::Left`/`Right`
-    /// or `Join::Link`), and whether trains leave the node into the run (`true`) or arrive from it (`false`).
+    /// T-5172: whether run end `c` is linked (`Join::Link`) to one track of a multi-track piece, and whether trains
+    /// leave the node into the run (`true`) or arrive from it (`false`).
     fn end_joined_away(&self, c: u32, ignore: &std::collections::HashSet<(u32, usize)>) -> Option<bool> {
         match self.end_vote(c, ignore) {
             Vote::Joined(away) => Some(away),
@@ -763,9 +663,4 @@ enum Vote {
     Both,
     /// A join: whether trains run from the node into the run.
     Joined(bool),
-}
-
-/// The join (`TrackRec::join`) that sends trains from the node into the piece (`away`) or out of it.
-pub fn join_for(away: bool, right_hand: bool) -> Join {
-    if away == right_hand { Join::Right } else { Join::Left }
 }

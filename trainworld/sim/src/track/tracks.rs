@@ -6,10 +6,9 @@
 //!
 //! A piece holds 1 to 16 tracks, each with a way of its own or the default (single track's from `ways.rs`, a
 //! bundle's A B A B by the running side, `compile::default_way`). Line paths name a track by its key (`net::entry`,
-//! T-4033). Partners follow 01-model's bracket rule (`repair`). Left and right joins are single track's (T-3137); a
-//! track end of any piece may be loose (`Join::Loose`) or linked by hand (`Join::Link`, T-4067). Each track end has an id of its own
-//! (`TrackRec::end`, T-4826) and a node holds its connections as pairs of those ids (`conns.rs`), so a junction
-//! says which track meets which.
+//! T-4033). Partners follow 01-model's bracket rule (`repair`). A track end of any piece may be loose (`Join::Loose`)
+//! or linked to specific tracks (`Join::Link`, T-4067). Each track end has an id of its own (`TrackRec::end`, T-4826)
+//! and a node holds its connections as pairs of those ids (`conns.rs`), so a junction says which track meets which.
 
 use super::compile::{default_way, WAY_AB, WAY_BA};
 
@@ -20,79 +19,49 @@ pub const MAX_TRACKS: usize = 16;
 /// What a track end meets at its node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Join {
-    /// Every track end across the node whose way fits (today's rule for an unjoined end; old saves rely on it).
+    /// Meets what its node's pairs name.
     #[default]
     Auto,
-    /// Single track only (T-3137): the track of the double across to the left, looking out from the node along this
-    /// piece. Feeds the way rule (`ways.rs`) and the drawing (`drawn.rs`); moves stay `Auto`'s until stage c.
-    Left,
-    /// The same, the track to the right.
-    Right,
     /// Connects to nothing across its node. The node's turn moves (a station's, a bare
     /// end's to its partner) are kept: they stand for turnbacks no track is drawn for yet (stage 8), and the route
     /// search tests a turn at its first stop by side alone. That search also leaves a stop by any end without asking
     /// for a move from the arriving track, so an edit making an end loose at a station must check its lines itself
     /// (notes/T-4031.md).
     Loose,
-    /// T-4067: connected by hand (the track tool's connect: a single drawn from a loose end, `draw.rs` `link_pick`): its
-    /// moves are only to the ends its node's pairs name (`Network::node_conns`), and its way comes from them
-    /// (`ways.rs`). Its turns stay, as a loose end's. An end with no pair connects to nothing, unless its rail on a
-    /// 2+ track piece meets a rail of another 2+ track piece across, which R9 joins (`meet_pairs`).
+    /// T-4067: connected to specific tracks across its node: its moves are only to the ends its node's pairs name
+    /// (`Network::node_conns`), and its way comes from them (`ways.rs`). Its turns stay, as a loose end's. An end with
+    /// no pair connects to nothing, unless its rail on a 2+ track piece meets a rail of another 2+ track piece across,
+    /// which R9 joins (`meet_pairs`).
     Link,
 }
 
 impl Join {
-    /// The file's code (TWT7): 0 auto, 1 left, 2 right, 3 loose. A link writes 0 here and its number apart (`save.rs`).
+    /// The file's code (TWT7): 0 auto/link, 3 loose (legacy 1/2 side joins decode as `Auto`). A link writes 0 here
+    /// and its bit apart (`save.rs`).
     pub fn code(self) -> u8 {
         match self {
             Join::Auto | Join::Link => 0,
-            Join::Left => 1,
-            Join::Right => 2,
             Join::Loose => 3,
         }
     }
 
     pub fn of_code(c: u8) -> Option<Join> {
         Some(match c {
-            0 => Join::Auto,
-            1 => Join::Left,
-            2 => Join::Right,
+            0 | 1 | 2 => Join::Auto,
             3 => Join::Loose,
             _ => return None,
         })
     }
 
-    /// Left or right of the double across (single track's join), else none.
-    pub fn side(self) -> Option<Side> {
-        match self {
-            Join::Left => Some(Side::Left),
-            Join::Right => Some(Side::Right),
-            _ => None,
-        }
-    }
-
-    /// T-4067: linked by hand.
+    /// T-4067: linked to specific tracks.
     pub fn is_link(self) -> bool {
         self == Join::Link
     }
 
-    /// T-4067: an end that takes none of `Auto`'s moves across its node: loose, or linked by hand.
+    /// T-4067: an end that takes none of `Auto`'s moves across its node: loose, or linked.
     pub fn apart(self) -> bool {
         matches!(self, Join::Loose | Join::Link)
     }
-
-    pub fn of_side(s: Side) -> Join {
-        match s {
-            Side::Left => Join::Left,
-            Side::Right => Join::Right,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Side {
-    Left,
-    Right,
 }
 
 /// One track of a piece.
@@ -529,7 +498,6 @@ impl Tracks {
         let mut recs = self.0.clone();
         if let [single] = recs.as_mut_slice() {
             single.way = net.slot_way(e, 0);
-            single.join = single.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
         } else {
             for (r, way) in recs.iter_mut().zip(self.ways(net.right_hand)) {
                 r.way = way;

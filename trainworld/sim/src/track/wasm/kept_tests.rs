@@ -106,7 +106,7 @@ fn kept_flags_match_join_and_one_track_getters() {
     a.set_auto_crossovers(false);
     a.set_cash(1e6);
     // Two contiguous double-track pieces, then remove one track from the east piece so it becomes a single-track
-    // piece with a counted side join (`join_edges`) onto the west double-track piece.
+    // piece with a counted link join (`join_edges`) onto the west double-track piece.
     assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
     let join_node = a.route_end();
     assert_eq!(a.add_route(&[1.0, join_node as f64, 4000.0, 0.0, 0.0, 0.0, 0.0, 8000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());

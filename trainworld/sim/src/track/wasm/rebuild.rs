@@ -467,10 +467,9 @@ fn one_way_leg(net: &Network, e: u32) -> bool {
     matches!(net.oneway_of(e), 1 | 2) && (0..2).any(|w| joined_to(net, e << 1 | w, |o| net.edge_tracks[o as usize] >= 2))
 }
 
-/// T-3321, T-5439: single track end `c` joined to one track across its node: a side join that counts, or a link to a
-/// track of a piece `to` takes.
+/// T-3321, T-5439: single track end `c` linked to a track of a piece `to` takes.
 fn joined_to(net: &Network, c: u32, to: impl Fn(u32) -> bool) -> bool {
-    net.side_join_applies(c) || net.end_join(c) == Join::Link && net.linked_ends(c, 0).iter().any(|&(o, _)| to(o >> 1))
+    net.end_join(c) == Join::Link && net.linked_ends(c, 0).iter().any(|&(o, _)| to(o >> 1))
 }
 
 /// T-3321, T-5009, T-5220: wider track reduced to fewer tracks (`n > t`). What keeps a piece from going single is

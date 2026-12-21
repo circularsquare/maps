@@ -275,11 +275,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   track for both directions unless it runs one way (below), with sections split at stations; a
   station on it with a platform each way stands on its passing loop, real double track ("Station templates", T-3971), and a one-track
   station is a stop where trains cannot pass. Built or blueprint single track can be rebuilt as double ("Rebuilding constructed track", 6.4).
-- **Single track meeting double track** (T-3137, notes/T-3137.md "C2 as built"; T-5172): where a single-track
-  piece's end meets a picked track at a junction, it **joins that track alone**
-  (`Join::Link` plus a track-to-track `Op::Conns` pair on new joins; older saves keep legacy `EdgeData.join`
-  1 left / 2 right in edge flag bits 13-14 and 15-16, or 0 for none). A join counts only at a node of three or more ends, or the loose end of the double track itself (two ends, T-3190), with double track on the
-  end's other side (`Network::join_away` / `Join::Link` pairs); one left at a node that stops qualifying is kept and ignored.
+- **Single track meeting double track** (T-3137, notes/T-3137.md "C2 as built"; T-5172; T-7286): where a single-track
+  piece's end meets one track at a junction, it **joins that track alone** (`Join::Link` plus a track-to-track
+  `Op::Conns` pair; older saves' legacy left/right join codes load as `Join::Auto`, keeping stored pairs and player-set
+  ways). A join counts only at a node of three or more ends, or the loose end of the double track itself (two ends,
+  T-3190), with double track on the end's other side (`Join::Link` pairs); one left at a node that stops qualifying is
+  kept and ignored.
   The drawing tool sets it: `set_route_pick` names the picked track identity `(piece, slot, chainage[, slot2])` at each end (the track
   nearer the pointer while double track is drawn as two, ui-building.md "Drawing track"). At a joint, a pick on the
   outgoing side follows its straightest actual connection across. Without a pick, drawing fewer tracks on from a wider
@@ -368,8 +369,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station at an end of a piece that gets ways of its own keeps its platforms on the tracks of its home piece, whatever
   track counts meet there, and they serve the ways those run now (T-5861). A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
   now runs only the other way. A station whose every track runs the same one way is a station on one-way track
-  (`leg_heading`), served once a round trip. A single track joined to such a double reads the joined track's real way (`join_away` /
-  `link_vote`), with the edit's own line pass (T-5417) checking lines on affected singles in the same
+  (`leg_heading`), served once a round trip. A single track joined to such a double reads the joined track's real way
+  (`link_vote`), with the edit's own line pass (T-5417) checking lines on affected singles in the same
   edit (T-4039). Removing one track names it by slot and keeps the other's way; a station on a piece made single keeps both platforms on the surviving track (`anchor_followed`, T-5041). T-4797, T-5041: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station on its home piece keeps every surviving platform by key (one left with none re-lays onto the surviving tracks).
   **Stored ways and lay-time copying on 2+ tracks** (R55, T-6080, T-6082, T-6108, T-6827, `net/conns.rs` `carried_ways`,
   `world/reroute.rs` `end_ops`): every track on a piece of 2 or more stores its laid way once in

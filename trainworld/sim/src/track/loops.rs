@@ -9,7 +9,7 @@
 use super::net::conns::EndAt;
 use super::net::{EdgeData, Network, PlatformAt};
 use super::params::TrackKind;
-use super::tracks::{Join, TrackRec, Tracks};
+use super::tracks::{TrackRec, Tracks};
 use super::world::{Op, TrackWorld};
 
 /// Margin past a station's spread push for `passing.rs#legacy_windows` and `addtrack.rs#station_stretch`, and Add a
@@ -344,7 +344,7 @@ pub fn loop_plans(net: &Network, stations: &[u32]) -> Vec<LoopPlan> {
 /// blueprint beside it, the old one running both ways until Construct (T-4520).
 fn loop_tracks(net: &Network, p: u32, single: &Tracks, hold: bool) -> Tracks {
     let r = single.recs()[0];
-    let join = r.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
+    let join = r.join;
     let key = if r.key == 0 { 1 } else { 0 };
     // T-6551: widening 1 -> 2 clears the old single's end ids (as `rebuild`'s `1 -> 2+` does) so `store_joins_ops`
     // replaces any 1-to-2 fan with clean 1-to-1 joins at the loop's ends.
@@ -455,7 +455,7 @@ pub(crate) fn loop_link_ops(net: &Network, nodes: &[u32], doubled: &[u32]) -> Ve
 /// `only`, `set`); the old track stays where it lies and the new one is laid beside it (R3, `laid_beside`).
 pub(crate) fn extend_tracks(single: &Tracks, target: &Tracks) -> Tracks {
     let r = single.recs()[0];
-    let join = r.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
+    let join = r.join;
     // T-6551: widening 1 -> 2 clears both end ids so `store_joins` replaces any 1-to-2 fan at either end.
     let end = [0; 2];
     let key = if r.key == 0 { 1 } else { 0 };
@@ -562,18 +562,9 @@ impl TrackWorld {
                 }
             }
         }
-        // T-4932: link every loop end node (newly laid and any saved real loop still on Auto joins)
-        let mut loop_pieces = laid_parts.clone();
-        for n in 0..self.net.node_count() as u32 {
-            if on_loop(&self.net, n, false) {
-                match self.net.anchor_of(n) {
-                    Some((e, _)) => loop_pieces.extend(loop_run(&self.net, e, false)),
-                    None => loop_pieces.extend(self.net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)),
-                }
-            }
-        }
-        if !loop_pieces.is_empty() {
-            let nodes: Vec<u32> = loop_pieces.iter().filter(|&&e| self.net.edge_ok(e)).flat_map(|&e| [self.net.edge_a[e as usize], self.net.edge_b[e as usize]]).collect();
+        // T-4932: link every newly laid loop's end nodes
+        if !laid_parts.is_empty() {
+            let nodes: Vec<u32> = laid_parts.iter().filter(|&&e| self.net.edge_ok(e)).flat_map(|&e| [self.net.edge_a[e as usize], self.net.edge_b[e as usize]]).collect();
             let link_ops = loop_link_ops(&self.net, &nodes, &laid_parts);
             if !link_ops.is_empty() {
                 let _ = self.apply_rerouted(Op::Batch(link_ops), true);

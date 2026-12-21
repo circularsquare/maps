@@ -13,7 +13,7 @@ use super::cross::{self, Grid};
 use super::frame::{Frame, FrameKind};
 use super::geom::{self, GeomIssue, Lv, Pi, Piece};
 use super::compile::Compiled;
-pub use super::tracks::{Join, Side, TrackRec, Tracks};
+pub use super::tracks::{Join, TrackRec, Tracks};
 use super::params::*;
 use super::roads::{self, Roads};
 use std::cmp::Ordering;
@@ -1465,6 +1465,9 @@ pub struct Network {
     pub conns_old: bool,
     /// Below `save::LINKED_ENDS_LEVEL` until the first resettle or paste.
     pub links_old: bool,
+    /// Legacy Left/Right side joins decoded from older saves (`edge << 1 | end`, `left`), used only by the load pair
+    /// repair (`pair_window`/`off_track_in`) and cleared right after. Never saved.
+    pub old_side_joins: Vec<(u32, bool)>,
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,
     /// Older saves need the restored joins to identify crossovers once on load. Never saved.

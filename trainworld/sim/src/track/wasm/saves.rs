@@ -325,6 +325,7 @@ impl TrackApi {
                         link_broken.dedup();
                     }
                 }
+                self.w.net.old_side_joins.clear();
                 if level < save::MEETING_JOINS_LEVEL {
                     self.w.net.meet_old_joins();
                 }

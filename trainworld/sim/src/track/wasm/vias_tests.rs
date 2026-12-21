@@ -503,11 +503,19 @@ fn t6022_runs_once_moves_or_refuses_return_via() {
     let d1 = single_edge(&mut w, ja, p1, &[(1500.0, 0.0), (1500.0, -1000.0)]);
     let pass = single_edge(&mut w, p1, p2, &[]);
     let d3 = single_edge(&mut w, p2, jb, &[(4500.0, -1000.0), (4500.0, 0.0)]);
-    // T-6146: bypass lies on the double's centre line past RANK_D; record its south (eastbound) side joins as drawn.
-    for (e, end, join) in [(d1, 0, crate::track::tracks::Join::Right), (d3, 1, crate::track::tracks::Join::Left)] {
+    // T-6146 / T-7286: bypass lies on the double's centre line past RANK_D; link its ends to the south (eastbound) track.
+    for (e, end, target_e, target_end) in [(d1, 0, a_ja, 1), (d3, 1, jb_b, 0)] {
         let mut d = w.net.edge_data(e).unwrap();
-        d.tracks.recs_mut()[0].join[end] = join;
+        d.tracks.recs_mut()[0].join[end] = crate::track::tracks::Join::Link;
         w.apply(lay_piece(&w.net, e, d)).unwrap();
+        let n = w.net.end_node(e, end as u32);
+        let eid = w.net.edge_recs[e as usize].recs()[0].end[end];
+        let recs = w.net.edge_recs[target_e as usize].recs();
+        let keep = recs[1].end[target_end];
+        let drop = recs[0].end[target_end];
+        let mut conns: Vec<(u32, u32)> = w.net.conns_at(n).iter().copied().filter(|&p| p != (eid.min(drop), eid.max(drop))).collect();
+        conns.push((eid.min(keep), eid.max(keep)));
+        w.apply(Op::Conns { node: n, conns }).unwrap();
     }
     edge(&mut w, b, c, &[(6800.0, 0.0)], 0).unwrap();
     edge(&mut w, c, a, &[(6800.0, 8000.0), (-800.0, 8000.0), (-800.0, 0.0)], 0).unwrap();
@@ -569,15 +577,25 @@ fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
     let d1 = single_edge(&mut w, ja, p1, &[(1500.0, 0.0), (1500.0, -1000.0)]);
     let pass = single_edge(&mut w, p1, p2, &[]);
     let d3 = single_edge(&mut w, p2, jb, &[(4500.0, -1000.0), (4500.0, 0.0)]);
-    // T-6146: bypass lies on the double's centre line past RANK_D; record its south (eastbound) side joins as drawn,
-    // pinned two-way so the side joins don't infer one-way.
-    for (e, end) in [(d1, Some((0, crate::track::tracks::Join::Right))), (pass, None), (d3, Some((1, crate::track::tracks::Join::Left)))] {
+    // T-6146 / T-7286: bypass lies on the double's centre line past RANK_D; link its ends to the south (eastbound) track,
+    // pinned two-way so the links don't infer one-way.
+    for (e, link) in [(d1, Some((0, a_ja, 1))), (pass, None), (d3, Some((1, jb_b, 0)))] {
         let mut d = w.net.edge_data(e).unwrap();
         d.tracks.recs_mut()[0].way = 3;
-        if let Some((k, join)) = end {
-            d.tracks.recs_mut()[0].join[k] = join;
+        if let Some((k, _, _)) = link {
+            d.tracks.recs_mut()[0].join[k] = crate::track::tracks::Join::Link;
         }
         w.apply(lay_piece(&w.net, e, d)).unwrap();
+        if let Some((k, target_e, target_end)) = link {
+            let n = w.net.end_node(e, k as u32);
+            let eid = w.net.edge_recs[e as usize].recs()[0].end[k];
+            let recs = w.net.edge_recs[target_e as usize].recs();
+            let keep = recs[1].end[target_end];
+            let drop = recs[0].end[target_end];
+            let mut conns: Vec<(u32, u32)> = w.net.conns_at(n).iter().copied().filter(|&p| p != (eid.min(drop), eid.max(drop))).collect();
+            conns.push((eid.min(keep), eid.max(keep)));
+            w.apply(Op::Conns { node: n, conns }).unwrap();
+        }
     }
     edge(&mut w, b, c, &[(6800.0, 0.0)], 0).unwrap();
     let arc = single_edge(&mut w, c, a, &[(6800.0, 8000.0), (-800.0, 8000.0), (-800.0, 0.0)]);

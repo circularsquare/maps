@@ -1282,8 +1282,11 @@ impl TrackApi {
             conn_ops.push(net.pick_pairs(node, [left_e, right_e], [&mut left.1.tracks, &mut right.1.tracks], &mut next_end, false));
         }
 
+        let start = ops.len();
         ops.extend(edge_edits.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }));
         ops.extend(conn_ops);
+        let narrowed = self.way_conns(&ops[start..]);
+        ops.extend(narrowed);
 
         // Bare nodes left with no edges and no staying station go too.
         let mut tail = vec![];

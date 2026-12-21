@@ -170,6 +170,7 @@ impl TrackApi {
                 src.derive(&t);
             }
         }
+        src.old_side_joins.clear();
         if src.faces_old {
             src.faces_onto_pieces();
         }
