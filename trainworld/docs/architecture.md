@@ -367,7 +367,7 @@ Web first, so it can be shared as a link.
   the edges' list are patched by those ids; a whole read among them, or a state built before a later read, compares every
   row [T-4291]. The simulation gives each station its complex and distance group on its row, numbered
   by the lowest node id in each group [T-7310]. `Kept` retests near pairs for touched stations and groups
-  them with the current links, shared stops and buildings. Name groups exclude ports. The page patches
+  them with the current links, shared stops and buildings. The page patches
   two `GroupIndex` maps from `worldDiff`, with `complexChanges` naming affected members for labels and achievements.
   The demand snapshot keeps consecutive numbers. A line's drawn runs are sampled again only where the
   model says they lie anywhere new on the track (`take_moved_lines`: their entries, offsets or length

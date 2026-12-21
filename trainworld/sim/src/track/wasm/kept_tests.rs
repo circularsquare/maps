@@ -101,7 +101,7 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
     t7310_distance_chain_and_edits();
     t7335_cut_drawn_join();
     t7310_reshape_and_building();
-    t7310_port_bridges_complex_but_not_names();
+    t7348_port_bridges_complex_and_names();
     t7310_only_nearby_pairs_tested();
     t7310_line_turns_old_junction_platform_into_building();
 }
@@ -242,13 +242,13 @@ fn t7310_links_leave_dots_separate_and_flag_both_sides_of_a_split() {
     same(&mut a, "constructed");
     assert_eq!(a.link_stations(p, q), 0, "{}", a.issues());
     same(&mut a, "linked");
-    assert_eq!(a.kept.groups[&q], [p, q, p]);
+    assert_eq!(a.kept.groups[&q], [p, q]);
     a.take_flag_changes();
     assert_eq!(a.unlink_stations(p, q), 0);
     same(&mut a, "unlinked");
     let flags = a.peek_flag_nodes();
     assert!(flags.contains(&p) && flags.contains(&q));
-    assert_eq!(a.kept.groups[&q], [q; 3]);
+    assert_eq!(a.kept.groups[&q], [q; 2]);
 }
 
 fn group_route(a: &mut TrackApi, y: f64) -> u32 {
@@ -273,18 +273,18 @@ fn t7310_distance_chain_and_edits() {
     let r = group_station(&mut a, e, 990.0, 0.0);
     let s = group_station(&mut a, f, 500.0, 90.0);
     same(&mut a, "chain");
-    assert_eq!(a.kept.groups[&q], [p; 3], "30 m end gap");
-    assert_eq!(a.kept.groups[&s], [p; 3], "90 m between centres");
-    assert_eq!(a.kept.groups[&r], [r; 3], "60 m end gap");
+    assert_eq!(a.kept.groups[&q], [p; 2], "30 m end gap");
+    assert_eq!(a.kept.groups[&s], [p; 2], "90 m between centres");
+    assert_eq!(a.kept.groups[&r], [r; 2], "60 m end gap");
     assert_eq!(a.move_node(r, 960.0, 0.0), 0, "{}", a.issues());
     same(&mut a, "moved");
-    assert_eq!(a.kept.groups[&r], [p; 3]);
+    assert_eq!(a.kept.groups[&r], [p; 2]);
     assert_eq!(a.separate(p, q, &[p, q]), 0);
     same(&mut a, "separate");
-    assert_eq!(a.kept.groups[&r], [q; 3]);
+    assert_eq!(a.kept.groups[&r], [q; 2]);
     assert_eq!(a.undo(), 0);
     same(&mut a, "undo");
-    assert_eq!(a.kept.groups[&r], [p; 3]);
+    assert_eq!(a.kept.groups[&r], [p; 2]);
     assert_eq!(a.redo(), 0);
     same(&mut a, "redo");
     assert_eq!(a.remove_station(q), 0, "{}", a.issues());
@@ -302,24 +302,24 @@ fn t7310_reshape_and_building() {
     let q = group_station(&mut a, f, 2050.0, 120.0);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     same(&mut a, "parallel");
-    assert_eq!(a.kept.groups[&q], [q; 3]);
+    assert_eq!(a.kept.groups[&q], [q; 2]);
     let hall = |y| [1800.0, -30.0, 2200.0, -30.0, 2200.0, y, 1800.0, y];
     assert_eq!(a.add_building(&hall(150.0), String::new()), 0, "{}", a.issues());
     same(&mut a, "added hall");
-    assert_eq!(a.kept.groups[&q], [p, q, p]);
+    assert_eq!(a.kept.groups[&q], [p, q]);
     let b = a.last_building();
     assert_eq!(a.reshape_building(b, &hall(30.0)), 0);
     same(&mut a, "reshaped hall");
-    assert_eq!(a.kept.groups[&q], [q; 3]);
+    assert_eq!(a.kept.groups[&q], [q; 2]);
     assert_eq!(a.remove_building(b), 0);
     same(&mut a, "removed hall");
     assert_eq!(a.set_edge_pis(e, &[2000.0, 90.0, 0.0, 0.0]), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     same(&mut a, "reshaped track");
-    assert_eq!(a.kept.groups[&q], [p; 3]);
+    assert_eq!(a.kept.groups[&q], [p; 2]);
 }
 
-fn t7310_port_bridges_complex_but_not_names() {
+fn t7348_port_bridges_complex_and_names() {
     let mut a = TrackApi::new(0.0, 0.0, true);
     a.set_cash(1e9);
     let e = group_route(&mut a, 0.0);
@@ -327,10 +327,34 @@ fn t7310_port_bridges_complex_but_not_names() {
     let p = group_station(&mut a, e, 500.0, 0.0);
     let q = group_station(&mut a, f, 500.0, 180.0);
     same(&mut a, "before port");
+    assert_eq!(a.kept.groups[&q], [q; 2]);
+    a.take_flag_changes();
     assert_eq!(a.add_port(500.0, 90.0, 600.0, 90.0, "Port".into()), 0, "{}", a.issues());
+    let port = a.last_port();
     same(&mut a, "port");
-    assert_eq!(a.kept.groups[&q], [p, p, q]);
-    assert_eq!(a.name_groups(&[p, q]), [p, p, q, q]);
+    let flags = a.peek_flag_nodes();
+    assert!(flags.contains(&p) && flags.contains(&q));
+    assert_eq!(a.kept.groups[&q], [p; 2]);
+    assert_eq!(a.complex_members(&[p, q]), [p, p, p, q, p, port]);
+    a.take_flag_changes();
+    assert_eq!(a.remove_station(port), 0, "{}", a.issues());
+    same(&mut a, "port removed");
+    let flags = a.peek_flag_nodes();
+    assert!(flags.contains(&p) && flags.contains(&q));
+    assert_eq!(a.kept.groups[&q], [q; 2]);
+    assert_eq!(a.complex_members(&[p, q]), [p, p, q, q]);
+    a.take_flag_changes();
+    assert_eq!(a.undo(), 0);
+    same(&mut a, "undo remove port");
+    let flags = a.peek_flag_nodes();
+    assert!(flags.contains(&p) && flags.contains(&q));
+    assert_eq!(a.kept.groups[&q], [p; 2]);
+    a.take_flag_changes();
+    assert_eq!(a.redo(), 0);
+    same(&mut a, "redo remove port");
+    let flags = a.peek_flag_nodes();
+    assert!(flags.contains(&p) && flags.contains(&q));
+    assert_eq!(a.kept.groups[&q], [q; 2]);
 }
 
 fn t7310_only_nearby_pairs_tested() {

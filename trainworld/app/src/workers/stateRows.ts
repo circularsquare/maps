@@ -676,7 +676,7 @@ export class StateRows {
   private nameGroups(a: TrackApi, ids: Iterable<number>) {
     const wanted = Uint32Array.from(ids), groups = new Map<number, number[]>();
     if (wanted.length) {
-      const g = a.name_groups(wanted);
+      const g = a.complex_members(wanted);
       for (let i = 0; i < g.length; i += 2) {
         const rows = groups.get(g[i]);
         if (rows) rows.push(g[i + 1]);

@@ -77,16 +77,16 @@ impl TrackApi {
     /// Station id, map complex and distance group, in node order.
     pub fn station_groups(&mut self) -> Vec<u32> {
         self.kept_now();
-        self.kept.groups.iter().flat_map(|(&v, &[c, d, _])| [v, c, d]).collect()
+        self.kept.groups.iter().flat_map(|(&v, &[c, d])| [v, c, d]).collect()
     }
 
-    /// Name group and station id for each member of the requested groups, in node order.
-    pub fn name_groups(&mut self, ids: &[u32]) -> Vec<u32> {
+    /// Complex id and station id for each member of the requested complexes, in node order.
+    pub fn complex_members(&mut self, ids: &[u32]) -> Vec<u32> {
         self.kept_now();
         let groups = &self.kept.groups;
-        let wanted: std::collections::HashSet<_> = ids.iter().filter_map(|id| groups.get(id).map(|g| g[2])).filter(|&g| g != u32::MAX).collect();
+        let wanted: std::collections::HashSet<_> = ids.iter().filter_map(|id| groups.get(id).map(|g| g[0])).collect();
         if wanted.is_empty() { return vec![]; }
-        groups.iter().filter(|(_, g)| wanted.contains(&g[2])).flat_map(|(&v, g)| [g[2], v]).collect()
+        groups.iter().filter(|(_, g)| wanted.contains(&g[0])).flat_map(|(&v, g)| [g[0], v]).collect()
     }
 
     pub fn complex_epoch(&mut self) -> u32 {

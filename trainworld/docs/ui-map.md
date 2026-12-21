@@ -720,7 +720,7 @@ number) and shows n as its symbol.
 the node at a dead end (`workers/platformLines.ts`). Stations whose
 centres are within 100 m (demand's merge distance) are linked too, whatever their levels; a complex is everything linked
 directly or through others, plus the player's links [T-197] and every station touching one station
-building [T-2217]. Each station row carries its complex and distance group. Names use the same rule with ports left out.
+building [T-2217]. Each station row carries its complex and distance group. A port keeps its own name and is left out when stations pick their shared complex name (T-7353 covers complex titles that still read the port).
 Riders change between any two stations of a complex on foot [T-161, [demand-kernel.md](demand-kernel.md) 4.4].
 A complex has one name [T-3288, T-3750]: its oldest typed name, else its oldest station's, bound stations or not
 (`game/complexLead.ts` `nameSource`, applied in `workers/stateRows.ts` `foldComplex`; the model keeps each station's

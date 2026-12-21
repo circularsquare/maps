@@ -206,8 +206,8 @@ pub(super) struct Kept {
     near: Vec<[u32; 2]>,
     links: Vec<[u32; 2]>,
     apart: Vec<[u32; 2]>,
-    /// Lowest station id for the map, dots and names respectively. Ports have no name group.
-    pub(super) groups: BTreeMap<u32, [u32; 3]>,
+    /// Lowest station id for the map and dots respectively.
+    pub(super) groups: BTreeMap<u32, [u32; 2]>,
     pub(super) complex_epoch: u32,
     empty: Fx,
 }
@@ -757,12 +757,7 @@ impl Kept {
         self.apart.clone_from(&n.apart);
         let cx = n.grouped(&stations, &self.near, Some(&self.members));
         let dots = n.grouped(&stations, &self.near, None);
-        let rail: Vec<_> = stations.iter().copied().filter(|&v| n.station_berth(v).is_none()).collect();
-        let mut names = n.grouped(&rail, &self.near, Some(&self.members)).into_iter();
-        let next: BTreeMap<_, _> = stations.into_iter().zip(cx).zip(dots).map(|((v, c), d)| {
-            let name = if n.station_berth(v).is_none() { names.next().unwrap() } else { u32::MAX };
-            (v, [c, d, name])
-        }).collect();
+        let next: BTreeMap<_, _> = stations.into_iter().zip(cx).zip(dots).map(|((v, c), d)| (v, [c, d])).collect();
         if next == self.groups { return; }
         self.complex_epoch += 1;
         // A remaining member may keep its number but lose the station that supplied its name.
@@ -771,7 +766,7 @@ impl Kept {
             for (from, to) in [(&self.groups, &next), (&next, &self.groups)] {
                 for (v, group) in from {
                     if to.get(v) != Some(group) {
-                        moved.extend(group.iter().copied().enumerate().filter(|&(_, g)| g != u32::MAX));
+                        moved.extend(group.iter().copied().enumerate());
                     }
                 }
             }
