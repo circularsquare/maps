@@ -2,6 +2,8 @@
 
 **Calls (orchestrator 23, 12-20 23:43):** yes to both open points, for the three-day trial. A ready simulation tree waits up to 30 minutes for others, app trees never wait, and a fix Anita is waiting on lands at once. A tree that fails its own checks is set aside and the rest of the call goes on, with the failed one named last and a non-zero exit.
 
+**Calls (orchestrator 1, 12-21 01:50, after the Neon check, notes/T-7324-check.md):** all five of its fixes are part of this plan, and each gets a test on a throwaway repository: (1) keep each tree's own commit when the chain is built and check every one before publishing, so an edit made to a tree during the test is never dropped; (2) no early test of the first tree when a call has two or more simulation trees; (3) `holders` always answers with a text line on Windows, so look only at real processes; (4) rebuild the WASM when the search for the bad tree steps back to an earlier commit, let the lock go when no tree is left, and go on with the other trees when removing or archiving one fails; (5) its corrected line numbers.
+
 Second of two landings, after T-7322. The model, the invariant and why nothing simpler works are in notes/T-7322-plan.md, "Model and invariant"; `testCommit`, `recordStands` and `publish` are its functions in `checks/lib/landing.mjs`. Line numbers here are from before T-7322: grep again. Paths are under `trainworld/`.
 Track rules: 0 rows added, 0 removed. Player text: none. Goals: none made less true.
 
