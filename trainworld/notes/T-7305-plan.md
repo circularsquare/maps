@@ -1,0 +1,4 @@
+# T-7305 plan
+
+**Call made mid-build, 12-20 21:52 (orchestrator, answering t7305's question 1):** Yes, remove both eager startFocus calls (stationsAhead, and submitNetwork in demandClient.ts) and make startFocus private. focusSoon keeps starting it lazily, and refinement after the load must work as it does now: check that the first pan to another city after a load still gets its focus solve. demandClient.ts is fine to change; name it in your report. Question: "T-7305: Camera explanation holds for a bare Toronto view with no reached selection. focusTarget checks reached view early, then solveNeed for view and different selected city. Section 4 omits a second eager startFocus in demandClient.ts submitNetwork on gameLoad with stations. Remove both eager calls and make startFocus private, keeping lazy focusSoon and post-load refinement, or remove only stationsAhead as named? I recommend both to meet no eager startFocus and avoid an idle worker."
+
