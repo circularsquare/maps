@@ -516,7 +516,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
 - T-7368 [P1] {L:track-drawing} {goal:L3} Redraw 1a first half, neighbours in Rust
   - Context: Her 12-21: 'we should just start on the rust rebuilt for line drawing, and taht whole chain. lets try it.' Landing 1a, first half: the tracks, places only where something changes, the neighbour search and a first timing stop. Behind a switch that is off. Neon, about 80 min.
-  - Goal: Rust finds which lines run beside which, inside the first timing stop
+  - Goal: Rust finds which lines run beside each other, and a count says whether the whole can fit in half of today's time
   - Other: Plan: notes/T-7368-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7369 [P1] {L:track-drawing} {goal:L3} Redraw S, one stored place reaches the drawn stroke
   - Context: Landing S of the build plan: every stroke point of New York gets one constant place from Rust, read in the shader and on the CPU by the same rule. Behind a switch that is off. Astra, about 120 min.
