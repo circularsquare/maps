@@ -1,5 +1,7 @@
 # T-6596 plan, first-map half: a load builds each line's drawn rows once
 
+**Call made mid-build, 12-21 03:50 (orchestrator, to t6596):** Both Helium reads and the Neon review passed with nothing to fix (artifacts/trainworld/review/t6596-neon-review.md). Run the closing steps in full and fix what fails. T-6596 itself stays open for the rest of its goal: end with Fate: left: <the first map of later loads against v0.4.7 on Tokyo and New York, and station removal on all three saves, both to be measured in one paired session>. No changelog item: about half a second is not measured yet.
+
 ## Fixes from the plan check (orchestrator 2, 12-21; notes/T-6596-check.md; they win over the text below)
 - `polylines.rs` counts nothing today: add the test-only `scans::count` where it builds the lines' rows, so test 1 can show they are built once.
 - The fallback for missing rows stays, but for another reason than the text gives: an earlier focused whole read, the row log rolling over, and bus, ferry and broken lines.
