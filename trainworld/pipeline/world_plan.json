@@ -28264,7 +28264,7 @@
    "order": 299,
    "id": "van",
    "name": "Vancouver",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -28377,7 +28377,7 @@
    "run": {
     "run_batch": "20261221-135433",
     "built": "2026-12-21T14:15:23",
-    "shipped": "2026-10-26T15:31:06",
+    "shipped": "2026-12-21T18:19:40",
     "steps": {
      "build": 316.8,
      "stations": 32.3,
@@ -28396,9 +28396,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "9f5998c5a620a3c2769b7505746dc7e2786366a8528f32e023429ff91b72cf3f",
-     "bin_sha256": "e2568212c1528397688f54ef426ebc262e7eb28c63119b26f956c522b15a8166"
-    }
+     "json_sha256": "3cad986b8cb6d183da118310874720be0c07410474b6a216a1accb909fcb9526",
+     "bin_sha256": "125cb91861d90c7d2b3c2ff5184ea31b9c57d3172dc26f605dbd9e3659a78bb6"
+    },
+    "claim": "20261221-172709"
    }
   },
   {
@@ -35677,7 +35678,7 @@
    "order": 391,
    "id": "cag",
    "name": "Calgary",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -35772,7 +35773,7 @@
    "run": {
     "run_batch": "20261221-135433",
     "built": "2026-12-21T14:36:17",
-    "shipped": "2026-10-26T15:31:07",
+    "shipped": "2026-12-21T18:19:41",
     "steps": {
      "build": 249.9,
      "stations": 6.9,
@@ -35791,9 +35792,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "9ae16c342565bf9615ebf94c92ea119e7a57a6018ba6e101eaad906211235bea",
-     "bin_sha256": "f7d13d83e3ac17a4654a8a95bf944f9c4ad2c5ece8c8ba9eba79e1c5412780e1"
-    }
+     "json_sha256": "1327cd8615f01ee6bfa3f8d99d9b8863393e897ee76f82c83fde3663e4e2e958",
+     "bin_sha256": "fdf5bc515340d354132c837815d3879260a83908aa00d2807a07d7b97fb83a4a"
+    },
+    "claim": "20261221-172709"
    }
   },
   {
@@ -39420,7 +39422,7 @@
    "order": 435,
    "id": "edm",
    "name": "Edmonton",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -39536,7 +39538,7 @@
    "run": {
     "run_batch": "20261221-135433",
     "built": "2026-12-21T14:37:25",
-    "shipped": "2026-10-26T15:31:07",
+    "shipped": "2026-12-21T18:19:42",
     "steps": {
      "build": 241.7,
      "stations": 41.9,
@@ -39555,9 +39557,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "d7a58762e8f9bd8cf6f5c19e3fdc2cd76df325d4f2415de2cfc79eaa18d470b9",
-     "bin_sha256": "77c7ab8c33bb01402167f69f8d03159a9ce642578ab4c8a9bfd5045ba81c3388"
-    }
+     "json_sha256": "041233d843ae870d06cd30b8478dffa816cf2116367eb722d653b7c5047375c8",
+     "bin_sha256": "2ac686f81333429c55a348be8150ef3394d613ebb08fbc7b4c309670cb7691b6"
+    },
+    "claim": "20261221-172709"
    }
   },
   {
@@ -448645,7 +448648,7 @@
    "id": "qeb",
    "name": "Québec",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -449246,9 +449249,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "3677938a1a5c5df950233c34b5f212433bc28eeaac69c0c3c19a028a41962eee",
-     "bin_sha256": "504708df60ab70776794edb118224a12c5e5a646eb6d900ad38f51d498441fac"
-    }
+     "json_sha256": "06d89930d6f75c9675a618e4f37344312499b2d2d2c60a8281f532e3d0abe463",
+     "bin_sha256": "047d289384e0c1f3192c9ffb81635b70671345ab166a1eaad7312c172c12fdcc"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:43"
    }
   },
   {
@@ -449256,7 +449261,7 @@
    "id": "skf",
    "name": "Sherbrooke",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -449825,9 +449830,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "e21980ab9789e6a84f932d9429aeee998eac4b6636f83a6f4edddef9edb67bc7",
-     "bin_sha256": "6c9bef2f1c1bbfcef684d2f50c6b6be2e7251c124f5c1806ff06e8c7d0489787"
-    }
+     "json_sha256": "3351b80a2ff21810a0e4d32d02c415b44a3c8ed32224a6b79ebcf7f21aa0d67a",
+     "bin_sha256": "4df0a90bba34f99155fc12bf860957f508ea2a2ed691ce8c57897df653be22df"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:44"
    }
   },
   {
@@ -449835,7 +449842,7 @@
    "id": "wnn",
    "name": "Winnipeg",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -450097,9 +450104,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "7cb73e809d2d19e4349fb9e50ed5c3bc7c42a50e09a9061c104f33642c4491e0",
-     "bin_sha256": "e04114251c8bb0ddcac9d68d03d259ef72c4fc8ce7caf2bd71cfb8df9877b354"
-    }
+     "json_sha256": "729567de063239ff819c142e632922ab494b8d8e4755608167576f62b6dabfa0",
+     "bin_sha256": "327f84db061be1d8e9ff8a703dc1b6f0f50794fd248fcc4173d52c1891740d41"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:45"
    }
   },
   {
@@ -450107,7 +450116,7 @@
    "id": "kte",
    "name": "Kitchener",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -450216,9 +450225,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "cec0826afe2db7a3e0e8a76dba279e0708c6f7241ff1b134da40076c90829a33",
-     "bin_sha256": "1e68c83b521ad4353c317b53549eb96d27755fdd53a76fcf3144e24eae2876d6"
-    }
+     "json_sha256": "f36c2753dae1499889da4bbe3d3f5a9b11aead7fec3aea65b724e72297aeafb9",
+     "bin_sha256": "cac9a17cfba664636fc5a560d45eda06eb296c3c4be7bf5fd856785c1dd4c868"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:46"
    }
   },
   {
@@ -450226,7 +450237,7 @@
    "id": "vct",
    "name": "Victoria",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -450533,9 +450544,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ce3e4f5b62ab162595fb835ba8e47dbc3661d70d7d516bf0a5cf47f2e78f901b",
-     "bin_sha256": "089b5ef129583a4361a538507fa7c4cd6dfb0fbc0f070eb246e70de895df18a3"
-    }
+     "json_sha256": "93b5c9862d01d6c76ce2eb8d7b70a244360e4fbc586f20a184f31e5baef746b0",
+     "bin_sha256": "2031ec0a8d9d3ece45125732d3c1652f6c541a4639b9b9d2fbef6ba05f07cc78"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:47"
    }
   },
   {
@@ -450543,7 +450556,7 @@
    "id": "bew",
    "name": "Barrie",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -450750,9 +450763,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "12422240435f629625ee727518d14302f96bce41e14d377120e26949a85f92a3",
-     "bin_sha256": "8c0584d8d87753f5702d871227c102ad131a7c01166bf3a82a23e68da7fc11f7"
-    }
+     "json_sha256": "ff997bb6892ce4f34aa053ec12f9262b4631048ca1600a7c26dcdce5b5fc3503",
+     "bin_sha256": "80c2fccb6806d3febf3b5fbaf227f7ce40dc2ab61ccedd2a69cbd6fa91fdd781"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:48"
    }
   },
   {
@@ -450760,7 +450775,7 @@
    "id": "ldo",
    "name": "London",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -450879,9 +450894,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "e4af9ec75ef31acbb5d232af134199158ee23cb2c4be610fff73c4577692e1fe",
-     "bin_sha256": "6474d96e57733ff13b39630fa2d4852c9df00e4ad124d4b1570088d73344e264"
-    }
+     "json_sha256": "c6191c89cf27538d825e1564db43cb71b9c30142668a1c085dc69792b98a80cb",
+     "bin_sha256": "f67674281e1f9eb7cc40ea0946df1fa79d35f56f5cc43a5c8aad18f4a8c8eaa9"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:48"
    }
   },
   {
@@ -450889,7 +450906,7 @@
    "id": "kgo",
    "name": "Kingston",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -451030,9 +451047,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "03452386796d0960cbafdaa40ac605cf47075b8c5a4b28c5915c7cf4fc2468ba",
-     "bin_sha256": "6b74af37fd793103989859469436ce524fe6ea6205c14069ebefb8e9c0deb057"
-    }
+     "json_sha256": "57c659d6a0085a7d590ce80515de5dbb3cb2bff3bbd66d248d425e2055941b6b",
+     "bin_sha256": "8b06a85ef134fb1311388c7b7b3ebc46003744a95cfe47db20eb8af216f40de3"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:49"
    }
   },
   {
@@ -451040,7 +451059,7 @@
    "id": "wir",
    "name": "Windsor",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -451147,9 +451166,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "977ed3aeab371c838fecad23bd2b936b1308afe339e09ff150b7c1129074064d",
-     "bin_sha256": "9ddc8c49c58ff9805de64406369b11f0dd45d4e965600d4576b8b588b4494bea"
-    }
+     "json_sha256": "6b4cf745ce7dce6196256de460c0b5a5b72d97f41c83ed2aae65f8e4ccfb22d4",
+     "bin_sha256": "a59cb8b1cc8e055eaf24eff043006abb9b910d26bd39cf0de6864c435fa85edb"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:50"
    }
   },
   {
@@ -451157,7 +451178,7 @@
    "id": "kew",
    "name": "Kelowna",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -451536,9 +451557,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "6e978888ae5471a5b0507057b6fc0c075d7661daa300b85fccb2026c56b3905c",
-     "bin_sha256": "ea03634c40697833f6b6ce56a3ba6b8433694f90916dadcf9a407a60a1701bfc"
-    }
+     "json_sha256": "d115f1b218091062f0e437ef3b31a41795c3ae81a2599eb71755a50dadd49b1a",
+     "bin_sha256": "ca01b44c19c53ac7130444aa183bcaa7e28526a396994f9bdcb2eecdb2dcf153"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:51"
    }
   },
   {
@@ -451546,7 +451569,7 @@
    "id": "hlf",
    "name": "Halifax",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -451687,9 +451710,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "8ccc8903a2320ecc9f470c1c28464379963bb54fdb93e7de31624e73132aed86",
-     "bin_sha256": "eabf8711c23773dc8e53e3022737bca0a8cfc7fb0a70ff2db9e13a1ad78631ab"
-    }
+     "json_sha256": "d93b08e68a4f86230422bf70f0c15676d37bff2815848658b9735fffaf6609fd",
+     "bin_sha256": "893c01bffcddab353aebd37898acc4fbcaa1fa0984651bb1608396a9d58a6dfe"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:52"
    }
   },
   {
@@ -451697,7 +451722,7 @@
    "id": "skj",
    "name": "Saskatoon",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -452336,9 +452361,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "c2e9c42894d3c877f7fcb0ce6f3c6a110458fc876dd11854519113c03be10973",
-     "bin_sha256": "b8cb33b7b9261f345dd01ea853ebcbba178a9d34bd624ebb9ea4f7b3371a9924"
-    }
+     "json_sha256": "73856c800d7ed69939baa357aec0b83d41eba39920a28e0d808b5109e1b4b0a7",
+     "bin_sha256": "4b7d975c01c6c728a850b82031debbc8ad019f6080aa276fbe5971fcf24cc503"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:53"
    }
   },
   {
@@ -452346,7 +452373,7 @@
    "id": "rgn",
    "name": "Regina",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -452967,9 +452994,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "3fa86790b04be4760fa0c28235ee01ea3bac13218481bf65f790018fed93da11",
-     "bin_sha256": "cb25cb8c3b94c479d71548fdb0e0a7c6ae67ad3182dd2912bddadc56d764cadf"
-    }
+     "json_sha256": "7a13fcf5e2eaa1c0c03e83bfeef512b23cfe0087b652c2147da1a3fa23a6d676",
+     "bin_sha256": "8500abbac9c93b7907fd06162505ce66bdd5ac716893b1f37af9846e5831e9c4"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:54"
    }
   },
   {
@@ -452977,7 +453006,7 @@
    "id": "skl",
    "name": "Saint John",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -453342,9 +453371,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "14619f19e5e81f428a4f5d4d6f1f774581ab024ffcd14c1375865fb13fb895a8",
-     "bin_sha256": "bad0ef49cbd4c80be7ad73d4aa991bcd8847a15bfae744aa2b943b4b8377d0ec"
-    }
+     "json_sha256": "9a50e7edaea85a78ad5e34c47fb0c1f158ceecb8d96b6d1824428e5ddb2afcc8",
+     "bin_sha256": "220e3e816eb856208493ed8de475d33239ae315253c13e751084ca010f919645"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:55"
    }
   },
   {
@@ -453352,7 +453383,7 @@
    "id": "rdd",
    "name": "Red Deer",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -453551,7 +453582,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-171744",
     "run_batch": "20261221-171744",
     "steps": {
      "build": 215.3,
@@ -453576,9 +453606,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "098ab1601e71e5ab33803a449d019f1d9093059f0f6bc5e0271effb4cad11bc7",
-     "bin_sha256": "d316d549b2960c60efa915872a402a264002c2e5ff4a0716343d03706d93d1c2"
-    }
+     "json_sha256": "619ed9f3f51d986fd145efdeedbd6c2848ae0dfba46a845d95d64a883aa6ed16",
+     "bin_sha256": "2db32b938ea6ea7974ed507f6567de1435f432e9cd07e71dd7c5c1bb593fbc66"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:56"
    }
   },
   {
@@ -453586,7 +453618,7 @@
    "id": "ged",
    "name": "Sudbury",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -453768,9 +453800,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "f477a5754596c1a83274588a8b807994496dd4267ffbb1a6c6a9670b969af7dc",
-     "bin_sha256": "631ee8ed67f1a4c28a97f9d531419fd3c1b4f818f5644464b3479c3f3e962c43"
-    }
+     "json_sha256": "00f39429ba0040d4032c7fc43c6806c4d3f1321666a607e1adca8466873149d4",
+     "bin_sha256": "1c7683664353d887ba515b126a235e9290c3c5c15350f1cc093e027eabd18fd4"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:56"
    }
   },
   {
@@ -454017,7 +454051,7 @@
    "id": "abf",
    "name": "Abbotsford",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -454167,9 +454201,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "9e2cd45c8920fbb2c5fb6c6fc87766920fdef717f7a8343fc2454fb01a1a648d",
-     "bin_sha256": "6d8cdb9ee727babc447c60c529f4ab1ac5346279bf84d77741d2abe147ce01a6"
-    }
+     "json_sha256": "4f587baf48248a47582f5a283b4e385539a41f043e2bf67e8ff09f64b18f21aa",
+     "bin_sha256": "e672b23b13685f697aad1bf6ede53cee16aa2fab21bc5d8e4a7cf52ed111bf78"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:57"
    }
   },
   {
@@ -454323,7 +454359,7 @@
    "id": "lth",
    "name": "Lethbridge",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -454452,7 +454488,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-171744",
     "run_batch": "20261221-171744",
     "steps": {
      "build": 234.0,
@@ -454475,9 +454510,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ba145e2d851e475cfa90fcec48980950fff48c1227a14652c3c474bfb045b997",
-     "bin_sha256": "7227db5c65e2f40ab0ca20919d972e6b9996555254fc69ff18417e89f32a728a"
-    }
+     "json_sha256": "ac6795f8430d3126d4eacbba3da80c078eb5ab8019cfabb6e6436d393baff2b0",
+     "bin_sha256": "9eb8255f9ca9fb1ebedb19eb260dc34db96ae5edf31b6ba7fa5b6e1227b99fbf"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:58"
    }
   },
   {
@@ -454485,7 +454522,7 @@
    "id": "skq",
    "name": "St. John's",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -454766,9 +454803,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "84a61295cee95144ffc55e3a1ab5fa53c167247ff0c9abd8f0836d480bceb685",
-     "bin_sha256": "4a33bfb7ad53318227b1c9dd2cbb3458cb5b5df83997af9e13358967e17c9cf5"
-    }
+     "json_sha256": "923da7330852235d1835227c16503a9f858a07d1c62135957656b21a71e65982",
+     "bin_sha256": "f7458068a08799a8e78620e65d84fe999617a77392d5772d3bb035b8ba6dc146"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:19:59"
    }
   },
   {
@@ -454776,7 +454815,7 @@
    "id": "mdz",
    "name": "Moncton",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -454927,9 +454966,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "124f5d641824fb04a8e0057037a1368a2738a590075b8d53b1f565b81b611732",
-     "bin_sha256": "21c30f1beaf468ac4e29207985189078759604cf6ac322d6937f11680c1b37a3"
-    }
+     "json_sha256": "18b2be78065efdb8bcfc38edb2692a7775e45ca80399ceb2881fedfedc201672",
+     "bin_sha256": "81e4ff6f8495a4268b5eda365ba50bdd8314edd28cde52da153914a41a0c421c"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:00"
    }
   },
   {
@@ -454937,7 +454978,7 @@
    "id": "ris",
    "name": "Rimouski",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -455222,9 +455263,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "d840253ab7d83b9ae2592a07908b1719c3ac8cd270ccaf6f9f2ee77aeb7896d5",
-     "bin_sha256": "069103e72cf831628c6fb06f05719e9f95a27fc493003ae3a0f8ea31856bf82a"
-    }
+     "json_sha256": "9f4c4c565ab4d03f53ba96f10383e0401ba8b67e1cca304775e58e8d60fa8b0a",
+     "bin_sha256": "a21ce4267c21736b95b7084cd4adbf9c22e933110665177d589352f96da990b9"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:01"
    }
   },
   {
@@ -455232,7 +455275,7 @@
    "id": "pce",
    "name": "Prince George",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -455399,9 +455442,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "d761f416f0dac2f21714d5ef9146a9d0802ce304b0221239d39c7ea70757c3d3",
-     "bin_sha256": "cd7f8337ba64233566f84e927e693ecc1bdcae3f078ce8fdcf20b4d5c489d298"
-    }
+     "json_sha256": "5fb55d69433042f15deb3dfbaa132db99dc1f4aa377543540ceb70355bb34378",
+     "bin_sha256": "3b2af59c336e0026f759a24eb47b7fb671a3eeeccca9b29e5b3963cbdc4a24ff"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:02"
    }
   },
   {
@@ -455409,7 +455454,7 @@
    "id": "mef",
    "name": "Medicine Hat",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -455524,7 +455569,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-171744",
     "run_batch": "20261221-171744",
     "steps": {
      "build": 215.4,
@@ -455549,9 +455593,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "95f5e43306942166127b2dc8b9f5000a5662aa9b0583df58e9d697153fb7e697",
-     "bin_sha256": "94f4b678f01fbfad0bcabec2937469eba54b2243acf276dd5ca2c46bc1eb9fad"
-    }
+     "json_sha256": "57b1a18db8ce481814cb6f7e38b0b375cb2b61b094beb43e3583b358c6a2281c",
+     "bin_sha256": "36130bc49256d53e9f05dfd85b1c9f44e07917b8d3de750c091c7e249430a53b"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:03"
    }
   },
   {
@@ -455717,7 +455763,7 @@
    "id": "gnp",
    "name": "Grande Prairie",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -455842,9 +455888,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "c0b68946db7f4a131b998f0dc651f669d4b908c8afcd8de45b5ab0fc9175dd2c",
-     "bin_sha256": "9a7dc0de7c71deec7c0a316af6c26d0f01aa8f72e7423e4a0e7877ed10a914d8"
-    }
+     "json_sha256": "752a716db097471f6912341fba956a0e1600b041c2c1238aa8cf763242773a44",
+     "bin_sha256": "1b81767ca7986bd3aa7d5ebc8a55b454f980bc3f1b274230e5a56d6f83a43336"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:04"
    }
   },
   {
@@ -455852,7 +455900,7 @@
    "id": "lly",
    "name": "Lloydminster (Part)",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -456002,9 +456050,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "d6b5e987bda7bc3f067cfea1b68edbc2652e4312369849ae032156291ce0d926",
-     "bin_sha256": "d18ca299db9c2e04d4cb76ac52c43eaff2883a0e5998b688633b362548ff69ca"
-    }
+     "json_sha256": "01278cae9eda635abc50b80697472262380c16074e25e827804c6c2c4ea8a993",
+     "bin_sha256": "227e20d0ef71bb8b4d7dae06a995bfc4e8caa1d1bc5219d1e33dc1a4b6d73f55"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:05"
    }
   },
   {
@@ -456216,7 +456266,7 @@
    "id": "pkl",
    "name": "Lac Ste. Anne County",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -456329,9 +456379,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "d3a43d4a20b94ce1d22cdbcd19ef56f0e08cc8e1d81d060836af178d7befc694",
-     "bin_sha256": "a232c47c2a52ce45b990137f7d69c358bfcc4da306b8dcc0a40d8beacf8c8661"
-    }
+     "json_sha256": "9729f5255ae6d7f498b9ec1a0ef89ce042d37bed3c827dd4d6b52f3ba41973f9",
+     "bin_sha256": "6b2554905e176fe2ed70a6013251448878f3f60c172dcd5fb311bbe9223b4b28"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:06"
    }
   },
   {
@@ -456339,7 +456391,7 @@
    "id": "mmc",
    "name": "Miramichi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -456533,9 +456585,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "59523132f28eda35d07982c3f9c0106e817f29769b1e880406a4294ad8bc6305",
-     "bin_sha256": "6bfef65ae327a42c2efc12caff05f241498770ad14bde354f2bfeea81da03d92"
-    }
+     "json_sha256": "3cb9daa1319dac5cbe3934f6a3d1a52d4def20c77807af7bde03c5b8aaf0828d",
+     "bin_sha256": "95a385b1673bbe5769c195ade9869208c4ee7ca2db27a99f7b669f0ab38da9bc"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:07"
    }
   },
   {
@@ -456817,7 +456871,7 @@
    "id": "bfa",
    "name": "Brandon",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -456973,9 +457027,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "ea44f717725bb3de6ecc520d09547eb800475ecf92db499319d7c5a4c05286e1",
-     "bin_sha256": "5d86b2b2464f79f366a48f2b8bd2974e165e232318a99dab16ce09152260a09e"
-    }
+     "json_sha256": "3aac14ca757f8ba6c38263b3d5a1b194c7ec67041d91b836bc1cef845e70ddc9",
+     "bin_sha256": "1bc41695d4c66a40d4c255f9972910b02720722f3fdc9b36aafbb56be45619b0"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:08"
    }
   },
   {
@@ -456983,7 +457039,7 @@
    "id": "ssm",
    "name": "Sault Ste. Marie",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -457144,9 +457200,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "09ecc65dec09bd7a94bc6d0f7bcba2e27bf5b74752a82b38991dbad98b98b0ff",
-     "bin_sha256": "d3db5776f463f30e501e9e83a0b6ed6f68e48d50e6b2893936872bf4ca4010d7"
-    }
+     "json_sha256": "36089bc979eb43ac98b006298a531edbdf6e6c87b3152ddc507dc16d33fb41c9",
+     "bin_sha256": "d6ec73b48307f16f88f379838606962b87b1057a7a51752705af138c1b9c2de0"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:09"
    }
   },
   {
@@ -457154,7 +457212,7 @@
    "id": "msj",
    "name": "Moose Jaw",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -457552,9 +457610,11 @@
     },
     "gated": "2026-12-21T17:17:10",
     "gate_sha": {
-     "json_sha256": "14751a6a0e3035032140cfb4799a92b3a453ab3aa10a311ba0b2c4443a970a19",
-     "bin_sha256": "56b86603dab3b5b06943ae3801e66cc60105e116cb4c1f05e8892e6ed43bd383"
-    }
+     "json_sha256": "1f53234c3ac23c5a1be438e6cf7107bab65d4fa1b3155993c98cd1ac6009ba2b",
+     "bin_sha256": "0d3da8adc914284503b112eedd52450afa19e5b124563c95caa68da89c3f83c7"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:10"
    },
    "gate_relax": {
     "school_rate": "T-6995: 0.0502, real: 57% of its pupils live within 500 m of their school (prairie villages) and trips under 500 m are left out (T-5980); pupils are 13.5% of residents as in every Canadian zone"
@@ -457565,7 +457625,7 @@
    "id": "tde",
    "name": "Thunder Bay",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -457662,9 +457722,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "b4867d459e2a04d737bbf23f486e37f8a2829d488a65338d2afd08ee39ec809d",
-     "bin_sha256": "b18627f11cb534aab4d32abdd4ff2b9e2cd8bb4a0c3b06a3737c0bbe4e8e85bd"
-    }
+     "json_sha256": "8d0f01e92423141a5ba69a5e47307189fa87e560b57eea36b64f39129ec56ccc",
+     "bin_sha256": "e35156ed1a08a25bc9d3f0ddff7cd4c7b011e1721536edcf2788bcf2e645dbb0"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:11"
    }
   },
   {
@@ -457672,7 +457734,7 @@
    "id": "grw",
    "name": "Grand Falls-Windsor",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -457928,9 +457990,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "39b15721ec1727c079dcea0e1bb5faec35070d2345aefc12700fc37a9bf11454",
-     "bin_sha256": "b1b52cc372a58426cc485adffb16af8f0a7b8672f96fb3b18d17354b3be090c0"
-    }
+     "json_sha256": "50867fa8de0fefd567da223816c439d69dc34c339ce6308508989d8a9d6cb953",
+     "bin_sha256": "a69a4e91fdb58b06f009cecf01f6e6ae681d2aad40fb17762620f306d0e2895e"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:12"
    }
   },
   {
@@ -458007,7 +458071,7 @@
    "id": "kcf",
    "name": "Kenora",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "CAN"
@@ -458157,9 +458221,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "47b017bae88d393791bec34ebd9b415a09843e5aa34322b2009be3931e31e584",
-     "bin_sha256": "be0497f2e5d32938206da0824c1089631889785d7d951a889c28e61945736ba2"
-    }
+     "json_sha256": "a516f671025f97aff7c55580f2089dcb441b89fbf1f4455d87ec442d66372e2a",
+     "bin_sha256": "0d951482a1d273cff50376d0dc10b6ec0d64046462d7fa9f072841a6740508c5"
+    },
+    "claim": "20261221-172709",
+    "shipped": "2026-12-21T18:20:12"
    }
   }
  ],
