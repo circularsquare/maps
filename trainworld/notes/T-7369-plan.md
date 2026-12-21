@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-21 15:41 (orchestrator, to t7369):** The failing test is your own new test in line_places_tests.rs, and its setup asks for construction twice without anything new to build. Fixing your own new test setup so it lays and builds track the way the game does is allowed without asking (trainworld/CLAUDE.md, A failing test); only expected results in existing tests need asking. Fix the fixture, keep what it proves, then finish the outstanding verification: the post-edit stroke digests for both cities equal with the switch off, the enabled save checks, WASM, typecheck, the full Rust suite and gates. Report Code written.
 
+**Call made mid-build, 12-21 16:08 (orchestrator, to t7369):** Review findings in C:\Users\anita\projects\maps\artifacts\trainworld\review\t7369-T-7369-code-written-20261221160035365056-neon.md. Check each against the code, fix the real ones and name the others.
+
 Planned 12-21 against master b7ad42684, from reading only; nothing here was run. Neon's check (notes/T-7369-check.md: pass with fixes) is folded in. Design: notes/T-7302-build-plan.md ("The model", "One owner, and its readers", landing S). Anita 12-21: "we should just start on the rust rebuilt for line drawing, and taht whole chain. lets try it."
 App paths are under `trainworld/app/src/`, Rust under `trainworld/sim/src/track/`. Builder: Astra. About 120 minutes (guess). If one run isn't enough, stop after step 4 and go on in the same tree.
 
