@@ -499,7 +499,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7369 [P1] {L:track-drawing} {goal:L3} Redraw S, one stored place reaches the drawn stroke
+- T-7369 [P1] {L:track-drawing} {goal:L3} Redraw S, one stored place reaches the drawn stroke (taking, 2026-12-21, agent t7369)
   - Context: Landing S of the build plan: every stroke point of New York gets one constant place from Rust, read in the shader and on the CPU by the same rule. Behind a switch that is off. Astra, about 120 min.
   - Goal: A place worked out in Rust is what the map draws, with nothing changed while the switch is off
   - Other: Plan: notes/T-7369-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -531,7 +531,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
   - Other: Plan: notes/T-7376-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7379 [P1] {L:track-drawing} {goal:L3} Redraw 1a second half, bundles in Rust
+- T-7379 [P1] {L:track-drawing} {goal:L3} Redraw 1a second half, bundles in Rust (taking, 2026-12-21, agent t7379)
   - Context: Landing 1a, second half, in notes/T-7368-plan.md: which neighbours make one bundle, trams and planned track included, then the real timing stop. The stop may trip on New York; the plan lists three things to try first. Neon, about 90 min.
   - Goal: Rust finds the bundles on New York and Asia in at most half the time the drawing players have takes now
   - Other: Plan: notes/T-7368-plan.md, part B
