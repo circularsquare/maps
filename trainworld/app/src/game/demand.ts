@@ -79,6 +79,8 @@ export interface DemandView {
    * where nothing final is shown yet (T-232); a re-solve after an edit keeps the last final
    * result until its own final round */
   final: boolean;
+  /** A fillNewZones estimate keeps the zone eligible for its own solve until a fresh view replaces it. */
+  estimate?: true;
   /** Mode split, % of legs: network-wide here, all modelled local purposes in cityDemandViews. */
   split: ModeSplit;
   trainShareByPeriod: [string, number][];

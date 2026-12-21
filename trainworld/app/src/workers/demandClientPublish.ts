@@ -416,7 +416,7 @@ export class DemandClientPublish {
           const v = ests[k]?.cities.get(id);
           if (!v) continue;
           if (cities === d.cities) cities = new Map(d.cities);
-          cities.set(id, { ...d.view, final: false, tripsPerDay: v.tripsPerDay, railTripsPerDay: v.railTripsPerDay, trainShareByPeriod: v.trainShareByPeriod, split: v.split });
+          cities.set(id, { ...d.view, final: false, estimate: s.rough ? undefined : true, tripsPerDay: v.tripsPerDay, railTripsPerDay: v.railTripsPerDay, trainShareByPeriod: v.trainShareByPeriod, split: v.split });
           filled.add(id);
           any = true;
         }
@@ -514,11 +514,15 @@ export class DemandClientPublish {
     demandAskTurn.value++;
   }
 
-  /** T-2453: `zone` shows no settled figures: a game load's (every figure then is the load's
-   * estimates, the focus pool's, or those of a zone left unsettled when the hold ended), or none at all */
+  ownFigures(zone: CityId): boolean {
+    const view = cityDemandViews.peek().get(zone);
+    return !!view && !view.estimate;
+  }
+
+  /** T-2453: A zone can still be loading after the hold ends if it has no figures or only an estimate. */
   unsettledZone(zone: CityId): boolean {
     const focus = focusZones.peek().get(zone);
-    return focus === undefined ? !!this.h.hold || !!this.unsettled?.has(zone) || !cityDemandViews.peek().has(zone) : !focus;
+    return focus === undefined ? !!this.h.hold || !!this.unsettled?.has(zone) || !this.ownFigures(zone) : !focus;
   }
 
   /** T-2453: a round of a cluster solved ahead (T-402) while other figures are shown (the zone in

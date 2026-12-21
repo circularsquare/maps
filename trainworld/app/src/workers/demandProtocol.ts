@@ -292,8 +292,6 @@ export type ToDemand =
       /** T-2045: the focus pool's solve of `only`: kept once solved, though its free flow was
        * estimated (no whole solve ever reuses it there), so its zone answers after the next solve */
       keep?: boolean;
-      /** T-1538 `?perfOff=estimate`: no period's first figures estimated from another's */
-      exact0?: boolean;
       /** T-1543: this solving worker's part k of n: a free-flow round shown before it is solved (a
        * rough solve's, the zone in view's preview after an edit) is one period solved in n parts of
        * its origins, every period estimated from each part, sent as `result`s with `part` that the

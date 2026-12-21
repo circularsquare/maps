@@ -869,7 +869,7 @@ export class DemandAside {
     this.h.log.push(s);
     if (this.h.log.length > 50) this.h.log.shift();
     this.flog.push({ version, zone: id, sentAt: now, openAt: this.fopened.get(id), roundAt: [] });
-    p.solve({ kind: "solve", version, net, rounds: ROUNDS, barrier: true, first: id, only: [id], keep: true, ids, ...(perfOff("estimate") ? { exact0: true } : {}) });
+    p.solve({ kind: "solve", version, net, rounds: ROUNDS, barrier: true, first: id, only: [id], keep: true, ids });
     this.wakeFocusAsks();
     this.h.pub.lengthsAhead(); // T-2476: the city view's graph of the zone, of round 0
   }

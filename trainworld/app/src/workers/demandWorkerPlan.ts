@@ -557,7 +557,7 @@ export function setupWork(r: Plan) {
   // (the zone in view's cluster solved whole shows its free flow first, its round 0 split between the
   // workers by origins, `splitRound`, the market alone solved in this worker's own periods: those
   // periods' round 0 then leave the market out)
-  const splits = !job.exact0 && !!job.part && job.part[1] > 1 && state.mine.length > 0;
+  const splits = !!job.part && job.part[1] > 1 && state.mine.length > 0;
   const previews = (c: JobCluster) => splits && job.rounds > 0 && c === early[0] && !!job.first && c.cities.includes(job.first) && !editOf.has(c) && !localOf.has(c);
   const roundExp = (c: JobCluster, q: number, round: number) => expOf(c, `${q}:${round}`, () => passPrior(round === 0 && previews(c) ? c.pops.filter((p) => p !== c.part) : c.pops, q, round, job.rounds));
   // (a part of period 0's origins, timed by this worker's own periods' passes: it may hold no pass of period 0)
@@ -636,6 +636,6 @@ export function setupWork(r: Plan) {
   sumsByRound.clear();
   state.stageRound = -1;
   answerWaiting(); // an older version's get nulls; this one's wait on
-  const share = !job.exact0 && job.part && job.part[1] > 1 && state.mine.length ? job.part : null;
+  const share = job.part && job.part[1] > 1 && state.mine.length ? job.part : null;
   return { ...r, periodsKept: 0, stale: false, estimated: false, endHere: false, snapping: false, shownOf, inOf, localExp, previews, roundExp, splitExp, roundSize, splitSize, inView, books, groupView, planWhole, sizeB, keptSums, share };
 }

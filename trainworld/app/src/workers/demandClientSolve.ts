@@ -204,7 +204,7 @@ export class DemandClientSolve {
     if (this.rough?.svc === svc && this.rough.id === id) return;
     // a zone with figures is solved rough only for lines new since them, which take its free-flow
     // round's figures as a whole solve's would (T-324); its other figures stay
-    const shown = cityDemandViews.peek().has(id);
+    const shown = this.h.pub.ownFigures(id);
     if (shown && !this.hasNewLines(svc)) return;
     this.rough = { svc, id };
     const { net, layout, ids } = packService(svc);
@@ -218,7 +218,7 @@ export class DemandClientSolve {
     if (this.h.log.length > 50) this.h.log.shift();
     demandUpdating.value = true;
     demandScope.value = 0;
-    const msg: ToDemand = { kind: "solve", version, net, rounds: ROUNDS, barrier: true, first: id, only: [id], ids, ...(perfOff("estimate") ? { exact0: true } : {}) };
+    const msg: ToDemand = { kind: "solve", version, net, rounds: ROUNDS, barrier: true, first: id, only: [id], ids };
     this.postSolve(msg);
   }
 
@@ -294,7 +294,7 @@ export class DemandClientSolve {
     // cluster goes ahead of it
     const focused = barrier && next.length > 0 && this.h.asides.focusSolves(svc, activeCity.peek());
     if (focused) this.h.cur.focused = true;
-    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(perfOff("estimate") ? { exact0: true } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}) };
+    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}) };
     if (!barrier && this.snapOn()) msg.snap = this.h.cur.snap = true;
     this.postSolve(msg);
     if (barrier) this.h.pub.askTurn();

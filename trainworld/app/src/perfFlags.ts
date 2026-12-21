@@ -4,8 +4,6 @@
 // `?perfOff=a,b` turns the named parts off. A name that is not listed here does nothing, but the demand
 // cache's key holds the whole string, so any made-up name (`nocache`) makes the cache miss.
 //
-// Demand solve, each against the normal path (the check named in notes/T-045.md or the task's note):
-//   estimate a worker's first figures wait for every one of its periods' free flow, none estimated
 // (dev server: `window.twPerfOff`, the set of names, switches them in a running game, for paired runs in one game)
 //
 // Loading and memory:
@@ -24,4 +22,4 @@ const q = new URLSearchParams(location.search);
 const off = new Set((q.get("perfOff") ?? "").split(",").filter(Boolean));
 if (import.meta.env.DEV) (globalThis as { twPerfOff?: Set<string> }).twPerfOff = off;
 
-export const perfOff = (part: "keepSlack" | "estimate" | "bays" | "focus" | "carryWasm" | "fareHold") => off.has(part);
+export const perfOff = (part: "keepSlack" | "bays" | "focus" | "carryWasm" | "fareHold") => off.has(part);

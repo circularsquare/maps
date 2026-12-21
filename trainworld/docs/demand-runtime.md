@@ -437,7 +437,9 @@ result of the solve was shown, the page shows them as the local
 result's steps (below), a line priced at other fares than shown (a fare edit) keeping its shown figures until the final (T-3303). A
 zone of that cluster no shown solve covers (reached since, its bare copy's figures with no rail: `solvedShown`) takes
 the preview in its own view, then each step's periods over the preview's others (`fillNewZones`, T-4614; never final,
-so a star waits); its bubbles stay its bare copy's until a final covers it. Each cluster but the last is sent as soon as it is
+so a star waits). These views are marked as estimates, so the zone still needs figures of its own and the focus pool
+takes it when it comes into view. Its bubbles stay those of its bare copy until the focus pool shows figures for it
+or a final covers it. Each cluster but the last is sent as soon as it is
 done, as one result per period with that cluster's figures alone (`result.cluster`), and the page
 puts its lines, their stations, its zones' views and, if the market is in it, the regional market's
 into the shown result at once. The network-wide totals wait for the solve's final: once every
@@ -694,7 +696,7 @@ last round ends that city's bar and wait (`focusZones`). Outside the hold, the l
 counts only the viewed set, so other zones and markets open in the background. The card and clock
 still follow the game load rules above.
 **The city view's zone** (`focusTarget`). The pool solves the reached zone in view first, then a
-selected city that still needs figures. Moving the view can supersede the current solve.
+selected city that has no figures or only an estimate. Moving the view can supersede the current solve.
 A side job in progress or about to start takes precedence. An idle side pool gives way.
 Questions about a zone shown from the focus pool go to its workers (`ask`, `target`, `cellModes`).
 It holds at most three zones (`FOCUS_MAX_ZONES`), oldest closed first. Figures survive eviction,
@@ -722,7 +724,7 @@ Those figures stay over any solve that covers the zone coarse or is of an older 
 and the pool ends when a solve of the main pool of that network shows the zone (its local result or final), at a
 newer edit, or as an edit's side pool starts (T-4220); it waits while a side job is in hand or about to be decided, and
 ends a side pool kept for a later edit. They carry the same lie as during a load; the main pool's solves are untouched.
-**One period first** (T-1538, `?perfOff=estimate` off). A worker holds two or three of the five
+**One period first** (T-1538). A worker holds two or three of the five
 periods (the pool is at most 3), and on a big network each period's free flow takes seconds. So
 in a rough solve, and in that free-flow round after an edit, a worker solves its first period
 and estimates its others from it (`DemandApi::estimate`, `EverydayApi::estimate`, a few ms a

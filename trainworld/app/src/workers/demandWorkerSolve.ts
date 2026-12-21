@@ -678,7 +678,7 @@ async function runEarly(r: RunState) {
           release_skims();
           if (round > 0 || !preview) continue;
           // T-1538: the other periods estimated from the first one's free flow, as round after round
-          if (i === 0 && !previewed && !job.exact0) {
+          if (i === 0 && !previewed) {
             const rest = ahead.slice(1);
             if (rest.every((rd) => { const d = new Set<Population>(); done.set(rd, d); return estimate(c, q, rd, d); })) { sendPreview(); previewed = true; continue; }
           }
@@ -733,7 +733,7 @@ async function runEarly(r: RunState) {
         release_skims();
         // T-1538: the other periods estimated from the first one's free flow, so the preview
         // goes now; they are solved after it, replacing the estimates
-        if (preview && round === 0 && !previewed && !job.exact0 && todo.length > 1) {
+        if (preview && round === 0 && !previewed && todo.length > 1) {
           const rest = todo.filter((rd) => rd !== q);
           if (rest.every((rd) => { const d = new Set<Population>(); done.set(rd, d); return estimate(c, q, rd, d); })) { sendPreview(); previewed = true; }
         }
@@ -827,7 +827,7 @@ async function runBarrier(r: RunState) {
         // T-1538: a rough solve's free flow is the worker's first period alone, its others
         // estimated from it
         const from = state.mine.find((rd) => !(late.some((c) => c.reuse & (1 << rd))));
-        const est = round === 0 && !!only && !job.exact0 && from !== undefined && from !== q;
+        const est = round === 0 && !!only && from !== undefined && from !== q;
         for (const c of late) {
           if (c.reuse & (1 << q) || !sideOf(c, q)) continue;
           if (est && estimate(c, from, q, new Set())) { r.estimated = true; state.work?.begin(1, roundExp(c, q, round), groupView(g), q, sizeB(c, round), round > 0); state.work?.end(false); continue; }
