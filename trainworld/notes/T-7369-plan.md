@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-21 16:08 (orchestrator, to t7369):** Review findings in C:\Users\anita\projects\maps\artifacts\trainworld\review\t7369-T-7369-code-written-20261221160035365056-neon.md. Check each against the code, fix the real ones and name the others.
 
+**Call made mid-build, 12-21 16:09 (orchestrator, answering t7369's question 1):** Yes to your recommendation: the player toggle decides. Keep the existing lineBands and paint gates ahead of placesOn, and set u_places from c.bandOn > 0, so one value decides both and the toggle turns movement and narrowing off whatever the switch says. With the toggle on, bandOn stays 1 at every zoom as plan step 8 says. Drop the unconditional override. Fix finding 1 too, and check that clicking a line picks it with the switch off and on. Question: "T-7369 review 2 is real: placesOn overrides lineBands and paint. Plan step 8 says bandOn is 1 at every zoom. May I keep the existing lineBands and paint gates ahead of placesOn, and use c.bandOn > 0 for u_places in place of the separate traffic check? I recommend this so the toggle still turns both movement and narrowing off, with 1 at every zoom when enabled. Alternative is keeping the unconditional debug override."
+
 Planned 12-21 against master b7ad42684, from reading only; nothing here was run. Neon's check (notes/T-7369-check.md: pass with fixes) is folded in. Design: notes/T-7302-build-plan.md ("The model", "One owner, and its readers", landing S). Anita 12-21: "we should just start on the rust rebuilt for line drawing, and taht whole chain. lets try it."
 App paths are under `trainworld/app/src/`, Rust under `trainworld/sim/src/track/`. Builder: Astra. About 120 minutes (guess). If one run isn't enough, stop after step 4 and go on in the same tree.
 
