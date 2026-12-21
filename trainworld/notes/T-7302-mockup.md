@@ -95,3 +95,73 @@ with the shift needed.
 Now -> D, swaps: Line 14 690 -> 290, Line 15 816 -> 369, Traffic 14 738 -> 273, Traffic 15 841 -> 361. Hidden km: 101 -> 62, 98 -> 45,
 123 -> 98, 108 -> 66. The numbers improve even where Woodside looks worse, so a build can't be judged on them alone: look at Woodside too.
 Rerun: `SAVE_DIR=nyc CLIP="lng,lat,km;..."` before cells.mjs and measure.mjs; `nyc.mjs` loads the save, `nyc_shots.mjs` takes the pictures.
+
+# Round F: one centre line per bundle (12-21)
+**It fixes Woodside.** Sheets: `artifacts/trainworld/review/line-mockup-nyc-f.png` (now, D, F) and `line-mockup-warsaw-f.png` (D, F). Scripts:
+`artifacts/trainworld/scratch/line-mockup-f/` (`f.mjs` is the rule; `all.sh`, `merge.py`, `sheets.py`, `meas.sh` remake everything). New cells and
+measures only near the places on the sheets, not whole saves.
+
+## The rule
+1. At a zoom, tracks running within about 32 degrees of each other whose lines, thinned and side by side, would overlap become one bundle, over and
+   over until nothing overlaps (LOOM, the usual method for transit maps, uses the same distance test). Everything else stays on its own track, as in D.
+2. The bundle's centre is its steadiest long track, smoothed over 45 m or 45 px, moved to the middle of its lines' tracks. Hooks, gaps and ladder
+   tracks inside the bundle's width don't show.
+3. Every line is the centre plus its place in one order. A line with two tracks in the bundle shows once.
+4. The order: wherever a track leaves, joins or splits off, that is a vote for the side its line should lie on. Each pair gets the sides with the
+   fewest crossings over all the bundles the two share (a smallest cut); one sort per bundle puts the pairs together. Pairs only change sides at such
+   a place, or where their tracks really cross. No sorting by small offsets, so E's flipping on rounding is gone.
+5. The order is worked out over a ladder of zooms, out to in and back, so it stays the same between zooms unless a crossing is saved.
+6. Easing: every line's path is averaged over the same window at the same place, wide enough for the biggest shift there (1 in 5 for small
+   shifts, up to 1 in 2.5 for large). Lines that stay together shift by the same amount, so they stay parallel while they ease. That is also why it avoids T-1848's
+   sideways step: a change of centre or place is never drawn at one point.
+
+## Numbers (within 1 km of each place; now / D / F)
+gap = most the gap between two neighbours changes, 75 px or more from where the set of tracks changes. crossings = pairs changing sides there.
+hidden = km where a line covers another. off = furthest from its own track.
+
+| Place, view, zoom | gap px | crossings | hidden km | off, F |
+|---|---|---|---|---|
+| Woodside line 13 | 18.2 / 12.9 / 0.1 | 10 / 0 / 0 | 12.86 / 20.54 / 0.84 | 46 px, 333 m |
+| Woodside line 14 | 49.3 / 27.9 / 0.1 | 99 / 39 / 0 | 13.31 / 18.11 / 0.45 | 58 px, 210 m |
+| Woodside line 15 | 75.5 / 53.2 / 0.2 | 149 / 54 / 0 | 13.53 / 14.41 / 0.5 | 74 px, 133 m |
+| Woodside traffic 14 | 46.4 / 28.3 / 0.2 | 97 / 33 / 0 | 12.21 / 18.85 / 0.64 | 59 px, 214 m |
+| Woodside traffic 15 | 71.2 / 54.4 / 0.2 | 146 / 57 / 0 | 12.68 / 15.12 / 0.67 | 74 px, 134 m |
+| Times Square line 14 | 19.9 / 19.8 / 0.1 | 28 / 9 / 0 | 7.7 / 7.2 / 5.58 | 28 px, 103 m |
+| Times Square line 15 | 14.2 / 18.7 / 0.1 | 34 / 8 / 0 | 7.03 / 4.05 / 2.15 | 28 px, 50 m |
+| Times Square traffic 14 | 49.2 / 14.1 / 15.2 | 28 / 1 / 0 | 13.53 / 17.13 / 9.27 | 55 px, 199 m |
+| Times Square traffic 15 | 98.3 / 73.2 / 53.1 | 70 / 23 / 5 | 11.37 / 10.79 / 4.04 | 60 px, 108 m |
+| Warsaw, all three, 14 to 16 | up to 20.4 / 12.7 / 0.1 | up to 8 / 2 / 0 | up to 5.23 / 0.94 / 0.85 | up to 21 px, 32 m |
+
+The outermost line at Woodside is far off mostly because 17 lines at 6.9 px need 117 px, over tracks 28 to 60 m wide. D is 28 to 53 px off there and still covers lines.
+Traffic at Times Square: not looked into; probably the easing at Herald Square, where Sixth Avenue and Broadway cross.
+
+## Between zooms (Woodside, Line, half-zoom steps)
+- 13 to 15.5: nothing jumps over 11 px. 15.5 to 16: up to 16 px on 3 of 31 km.
+- **16 to 16.5 is the one real jump**: the big bundle comes apart into groups, up to 83 px on 15 of 31 km, half of it lines changing order. It needs an
+  animated change, or a zoom range where the two pictures blend. No other place or view was swept.
+- **Zoom 17 is not fully apart at Woodside.** Within 500 m, bundles of different tracks still cover 1,740 m at 17, 850 at 18, 120 at 19, 6 at 19.5 and none at 20.
+  Four or five lines share one track there and the next track is 2 to 9 m away, so at 5.9 px each they can't fit sooner. Meeting Anita's "everything on
+  the actual track" by 17 there needs thinner lines close in (about 2 px each at 17), or the overlap. Warsaw East: 66 m left at 17 within 400 m, about none (1 m) at 18; its picture at 17 is right.
+
+## Still wrong
+- Prymasa 14 and 15: yellow crosses red and green at the fork. D shows red and yellow twice there, with no crossing, and looks better.
+- Warsaw East 14: green and yellow cross where green's north track joins. East's order differs from D's and changes between 14, 15 and 16.
+- Traffic at Times Square 14: three avenues become one band, up to 199 m off (D 164 m).
+- Woodside's order is a free choice where lines share all their track, so two lines of one colour can lie side by side.
+- Crossing lines (the 7 at Woodside) show through the gaps: the mock-up draws all outlines first.
+- The new zoom 13 and 17 backgrounds were taken before the map had finished loading, so they are greyer. Stations, trams and planned track not checked.
+- Results depend on where the clip cuts lines (E's note holds).
+
+## If built
+- **Replaces:** the slot and pull parts of a line's shift and what computes them: `lineBands.ts` (1,239 lines), `trafficBands.ts` (245), `ribbonSlots.ts`, `bandRuns.ts`,
+  probably `corridors.ts` (1,154), and the bends and shift half of `bandConstants.ts` and `rendererShaders.ts`. From a grep, not a read: `corridor` may have other users. New: about 260 dense lines here,
+  perhaps 700 written properly.
+- **Stored:** per zoom step (half zooms, 13 to about 19) and view, a sideways offset and width per point of line. Traffic needs its own, redone when riders' figures change.
+- **After an edit:** the bundles the edited track is in or comes within a bundle's width of, and for the order every bundle those line pairs share. That second part can
+  reach across the city: hold the order fixed outside the edited bundles and accept a crossing at the edge until the next full pass.
+- **Time, plain JavaScript, one thread, busy machine:** Woodside with 3.5 km around it, per zoom and pass: 1.5 s at 13, 2.4 at 14, 4.7 at 15, 11.7 at 16, 31 at 17. The ladder is two
+  passes. Too slow for an edit as it is: it needs a few bundles at the zoom on screen first, the rest in a worker, and most likely Rust. Not tried.
+- **Hover and picking** can use the same places: each point has one drawn position and width. `pick.ts`, `drawnJoins.ts`, `oneWayMarks.ts` and the trains (`networkEval.ts`) each add up today's
+  shift themselves and would read the stored offset. Where a line shows once for two tracks, a click has to choose a track.
+
+Found on the way: `trainworld/checks/lib.mjs` calls `readdir` without importing it, so any check on a machine that finds Playwright in the npx cache fails; `PLAYWRIGHT_MODULE` gets around it.
