@@ -1,8 +1,8 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session a6f801b9-a50b-400d-910c-f037c2ddf1c3, name trainworld orchestrator 20, account 1 (app), since 2026-12-20 20:29
-Previous: session 2f1caf6e-9a5a-4bb0-8f10-9c9e92f120d9, name trainworld orchestrator 18, handed over 2026-12-20 20:29, finishing in-flight work
-Updated: 2026-12-20 21:37
+Orchestrator: session a3085c3f-11a8-4934-9ae0-5e5bba57270f, name trainworld orchestrator 21, account 1 (app), since 2026-12-20 21:39
+Previous: session a6f801b9-a50b-400d-910c-f037c2ddf1c3, name trainworld orchestrator 20, handed over 2026-12-20 21:39, finishing in-flight work
+Updated: 2026-12-20 21:39
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.5, live 0.4.7.4; no hotfixes unless she calls one. Keep 5-7 slots full, one always a simplification (her 12-20 trial). Her words 12-20: scratch/orchestrator/her-words-orch{8,10,12,14,18,20}-2026-12-20.md. World data holds nothing back over ~30 min: message it "pause for T-x", then "landed" (docs/orchestrator.md).
