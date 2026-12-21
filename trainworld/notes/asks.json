@@ -8,11 +8,51 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-21-4",
-    "title": "Round G of the line pictures: good to build?",
-    "text": "Two looks with a quick swap between them. At Woodside the lines stay parallel up to zoom 16.2, then come apart onto their tracks by 16.4. C:/Users/anita/projects/maps/artifacts/trainworld/review/line-mockup-g-zoom.png shows the zoom, line-mockup-nyc-g.png New York and line-mockup-warsaw-g.png Warsaw. I'd build it with this short swap. In Traffic at zoom 14 the Midtown avenues still touch, because their lines really are that wide; I'd leave that.",
+    "id": "a-2026-12-21-7",
+    "title": "New line drawing: build it as round G shows?",
+    "text": "C:/Users/anita/projects/maps/artifacts/trainworld/review/line-mockup-g-stations.png has today above and the new drawing below, stations and trains on. Lines that would overlap run as one tidy band, and each band comes apart onto its tracks within a fifth of a zoom step. Two of your goals get less true in places. 'Lines get as close to covering their own track as they can, spreading out only where they would overlap': just before a band comes apart, a line can sit 51 px off a free track (38 today), 98 in Traffic. 'Trains are always drawn on the track they run on': trains follow their line, so they sit beside their track there too, and across a busy station box like Woodside. Halfway through the swap (Woodside, zoom 16.3) it is still a tangle. In Traffic at zoom 14 the Midtown avenues stay one wide band. I'd build it: around Midtown at zoom 17, lines hiding each other fall from 521 km to 24.",
     "since": "2026-12-21",
-    "by": "orch0",
+    "by": "orch1",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-8",
+    "title": "Should 0.5.1 wait for the new line drawing?",
+    "text": "You said you'd prefer it in 0.5.1. Measured since: about 20 hours of agent work, at least 13 of them one after another, and loading Asia fast enough is still a guess until the first two pieces are timed. I'd let 0.5.1 go without it: the merge is risky enough, and a new look on the same day would mix two kinds of complaints. The small fix for the lone green line that thins for no reason could go into 0.5.1 instead.",
+    "since": "2026-12-21",
+    "by": "orch1",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-9",
+    "title": "First time Traffic is opened: a short wait?",
+    "text": "With the new line drawing, may the map stay in Line view the first time you open Traffic on a big save, until Traffic is ready? A guess: 3-5 seconds on New York, under half a second on most saves. The other way is preparing it after every load, which costs everyone that time and about 12 MB. I'd take the short wait.",
+    "since": "2026-12-21",
+    "by": "orch1",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-10",
+    "title": "Ferry port joining two stations: one name?",
+    "text": "Where a ferry port joins two stations that are too far apart to join by themselves, the map treats all three as one station complex, but the two stations keep separate names. Should they share one name, like any other complex? I'd say yes. It would be a small change after T-7310, and nothing waits on it.",
+    "since": "2026-12-21",
+    "by": "orch2",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-11",
+    "title": "Plan check: check every 'as on master' claim?",
+    "text": "Should the check every plan gets before it is built have one more line: 'Every claim that something works as on master is checked against the code'? T-7319's design said the game refuses a line with no room to turn back, 'as on master'. Nobody had checked, and the game saves that line as broken instead, which cost a failed run and a diagnosis. I'd add it.",
+    "since": "2026-12-21",
+    "by": "orch2",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-12",
+    "title": "Show players their kept 0.4 save?",
+    "text": "When 0.5.1 converts a 0.4 save, the game keeps the original but doesn't show it anywhere. Should it appear under the game's other versions, so a player can download it? I'd say yes: it lets someone who dislikes the conversion get their old save back. It isn't in the build, and nothing waits on it.",
+    "since": "2026-12-21",
+    "by": "orch2",
     "role": "main"
   }
 ]

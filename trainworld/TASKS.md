@@ -92,7 +92,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6260 [P2] {L:loading} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2
   - Context: Measured 12-14: splitting markets across workers costs nothing; late November's master (about 70 s) is the fair base. Bench 12-16 (notes/T-6269-bench-resaved-2026-12-16.md, 2 runs): master takes 122.6 s on the re-saved NYC save against 79.2 s on the 0.4 save, same rail trips, more CPU, 72.7 vs 52.0 MB down. Players have re-saved saves: find that gap first.
   - Goal: NYC's load calculates trips within 20% of late November's 70 s
-- T-6596 [P2] {L:loading} {goal:P2} Tokyo loads and edits within 20% of v0.4.7
+- T-6596 [P2] {L:loading} {goal:P2} Tokyo loads and edits within 20% of v0.4.7 (taking, 2026-12-21, agent t6596)
   - Context: Her yes 12-12: 'first map, loads and edits within 20% of 0.4.7 on the three test saves'. Ledger: Tokyo first map 6.9 to 19.8 s; station removal Tokyo 0.7 to 1.3 s, Belgrade 1.9 to 2.6 s, NYC 0.4 to 1.1 s. T-6269 covers NYC's load only.
   - Goal: First map and station removal on NYC, Tokyo and Belgrade are each within 20% of v0.4.7
 - T-6926 [P3] {L:loading} A loading question can stay unanswered behind an older job
@@ -106,7 +106,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {after:T-7080} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
-- T-7265 [P2] {L:loading} {goal:P2} On Auto the first load solves zones on one worker (taking, 2026-12-21, agent t7265bench)
+- T-7265 [P2] {L:loading} {goal:P2} On Auto the first load solves zones on one worker
   - Context: Lead from d7252 (notes/T-7252.md), not measured: on Auto, the first load never copies a zone (capped units count as unsized), so the biggest zone, New York's, is solved by one worker on the setting she plays. The bench always passes 3 demand workers, so it can't see this. Measure on Auto first.
   - Goal: On Auto, the first load shares the biggest zone across workers when that is faster
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
@@ -206,7 +206,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7236 [P2] {L:edit-speed} {after:a-2026-12-20-23} {goal:P1} Construct and New line show up at the click
   - Context: Landing 12b of notes/T-6567-plan.md: Construct and New line take the answered path, one pricing helper shared with the whole path; trains bought after the answer. Neon, about 90 min.
   - Goal: Construct and New line show up at the click on big saves
-- T-7237 [P2] {L:edit-speed} {after:T-7192 and T-4485} {goal:P1} Train work after an edit reads only reached lines
+- T-7237 [P2] {L:edit-speed} {after:T-4485} {goal:P1} Train work after an edit reads only reached lines
   - Context: Landing 12c of notes/T-6567-plan.md: the owed follow-up still reads every line (before_edit, note_changes, line_rates_all, ahead, demand_view, capacity walks, cars_needed). A 60 min read-only Opus plan first, then about two Neon landings.
   - Goal: Train work after an edit grows with the lines it reached, not the save
 - T-7244 [P3] {L:edit-speed} {after:T-7229} Passing loops and planned track wait for Construct
@@ -219,7 +219,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
-- T-7313 [P2] {L:edit-speed} {after:T-7316 and T-7192} {goal:P1} Settling and timing after an edit cover only its lines
+- T-7313 [P2] {L:edit-speed} {after:T-7316} {goal:P1} Settling and timing after an edit cover only its lines
   - Context: Four landings of notes/T-7237-plan.md, in order: 2, capacity questions read only the asked lines' track; 3 (was T-7314), train times settle over the edit's lines only, Opus review; 3b (was T-7317), the same for weekends, Opus review; 4 (was T-7315), timing and gaps skip groups the edit didn't touch. Neon, 85, 80, 70 and 90 min.
   - Goal: Capacity, settling and timing after an edit grow with the lines and groups it reached, weekends included
   - Other: Plan: notes/T-7237-plan.md
@@ -470,17 +470,13 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7192 [P2] {L:passing-tracks} Lines set by train count overtake in both directions
-  - Context: Her 12-20 yes to whole gaps at the ends (a-2026-12-20-1); tree t7192 kept. From the passing-track sweep (notes/passing-tracks-sweep-2026-12-19.md, notes/T-4369.md): on lines set by number of trains, or with moved trains, the overtake wait is kept in one direction only, so expresses pass locals one way and not the other. Steady player complaint; after T-7185.
-  - Goal: On a line set by train count, an express passes a waiting local at a passing station in both directions.
-  - Other: Plan: notes/T-7192-plan.md (the 12-20 rewrite to stored end waits; T-7192-design.md is older)
 - T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track
   - Context: On hold (her 12-19 ~21:00: "okay we can hodl the assing track thing i guess", after her doubt "it seems hard"): no plan; look again after T-7185 lands, if players still report expresses stuck where both stop. Her 12-19 yes (a-2026-12-19-63): at a passing station where the express and the local both stop, the slower line takes the passing track and the express keeps the through platform, so it can pass. From notes/passing-tracks-sweep-2026-12-19.md and T-7119's plan 'Not asked for'.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
-- T-7200 [P3] {L:passing-tracks} {after:T-7192} The line panel shows each end's wait
+- T-7200 [P3] {L:passing-tracks} The line panel shows each end's wait
   - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
   - Goal: A line's panel shows the wait at each end of the line.
-- T-7202 [P2] {L:passing-tracks} {after:T-7192} End waits stored once for headway and train count lines
+- T-7202 [P2] {L:passing-tracks} End waits stored once for headway and train count lines
   - Context: From the Fable survey (her 12-19 question on the two kinds drifting): the wait at each end is kept in three parts and added up separately in six places, the source of six overtake bugs. Store it once per line, level and kind of day; only the settle knows the kind. No figure should change on NYC. About 90 min.
   - Goal: Headway and train count lines read the end wait through one function, with no figure change on NYC.
   - Other: notes/count-vs-headway-2026-12-19-audit.md
@@ -720,10 +716,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7168 [P3] {L:track-rework} Doubling a single main line beside a double platform
   - Context: Report 1797591059-b06e3a0e (12-18, Chinese, picture): the platform is double and the main line single; after the main line is doubled, a bottleneck is left where they meet. Reach: few. Picture not looked at yet.
   - Goal: Doubling a main line beside a double platform joins both tracks through, with no single gap.
-- T-7219 [P3] {L:track-rework} Single track ways read the stored branch marks
-  - Context: Stage 2 of T-7128 (notes/T-7128-plan.md, stage 2 and its plan check fixes): ways read the branch marks stage 1 stores, and run_group, group_ways and single_junction are deleted. Read marks only at all-single nodes (old-save marking handles only those; notes/T-7128-review.md point 3). R55's new wording approved 12-20 (a-2026-12-20-4). About 90 min, Neon.
-  - Goal: Laying or deleting a branch, siding or crossover off a single changes no other track's way; a way the player set is never changed automatically.
-  - Other: notes/T-7128-plan.md
 - T-7222 [P2] {L:track-rework} {goal:T4} Draw refusals that goal T4 doesn't list
   - Context: T-6492's close check (12-20): drawing track can still be refused in cases goal T4 doesn't list: no room for a branch (BranchNoRoom), a split on a ramp (SplitRamp), a stroke too short (StrokeTooShort), water too long (WaterTooLong). Her 12-20 answers (a-2026-12-20-20, -21): the 30 km water limit stays and joins T4's list; a branch beside a platform and a branch clicked on a ramp keep their refusals. Plan first; keeping one needs her yes.
   - Goal: A track you draw is refused only in the cases goal T4 lists
@@ -791,14 +783,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7294 [P3] {L:cleanup} Track networks start in Mercator
+- T-7294 [P3] {L:cleanup} Track networks start in Mercator (taking, 2026-12-21, agent t7294)
   - Context: Landing L2 of notes/T-7289-plan.md: new and loaded networks are always Mercator; set_empty_frame and the Equirect branches go. Calls (orch 14, 12-20, reversible): realsave.rs builds real starts in Mercator (held-saves pins redone with the reason); bench.rs moves too, its perf figures start a new baseline. Neon, about 60-90 min. A test whose value moves beyond float noise is reported.
   - Goal: No live track network is ever in an old frame, and about 100 lines of frame code are gone
 - T-7310 [P3] {L:cleanup} Station complexes are worked out in one place (taking, 2026-12-21, agent t7310)
   - Context: Item 3 of the 12-20 deletions survey: the app works out station complexes in TypeScript beside the same rule in the simulation, kept matching by hand. Have the simulation hand over its answer and delete the copy, about 800 lines. Needs a plan: edits away from stations must stay as fast.
   - Goal: The app reads complexes from the simulation and its own copy is deleted
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
-- T-7331 [P3] {L:cleanup} Demand setup loses two settings nothing turns off (taking, 2026-12-21, agent t7331)
+- T-7331 [P3] {L:cleanup} Demand setup loses two settings nothing turns off
   - Context: Left by T-7309: the app only ever passes true to set_chunked and set_sampled in sim/src/demand/api/setup.rs, and a comment there names a deleted switch. Delete both settings and their off sides. Helium, about 20 min; the demand tests prove it.
   - Goal: One path for grouping and sampling pairs; no figure moves
   - Other: notes/T-7309.md

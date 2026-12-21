@@ -1153,3 +1153,8 @@
 {"t":"2026-12-21T02:50Z","n":349,"area":{"demand":84,"ops":75,"performance":45,"interface":32,"schedule":22,"track":71,"community":16,"schematic":4},"pri":{"P3":228,"P2":111,"P1":10},"opened":2,"closed":7}
 {"t":"2026-12-21T03:42Z","n":362,"area":{"demand":84,"ops":79,"performance":53,"interface":32,"schedule":22,"track":72,"community":16,"schematic":4},"pri":{"P3":230,"P2":120,"P1":12},"opened":14,"closed":1}
 {"t":"2026-12-21T04:33Z","n":354,"area":{"demand":84,"ops":75,"performance":53,"interface":32,"schedule":22,"track":69,"community":15,"schematic":4},"pri":{"P3":227,"P2":116,"P1":11},"opened":3,"closed":11}
+{"t":"2026-12-21T05:24Z","n":352,"area":{"demand":84,"ops":73,"performance":54,"interface":32,"schedule":22,"track":68,"community":15,"schematic":4},"pri":{"P3":227,"P2":114,"P1":11},"opened":3,"closed":5}
+{"t":"2026-12-21T06:14Z","n":268,"area":{"ops":60,"demand":49,"performance":42,"interface":31,"schedule":21,"community":14,"track":48,"schematic":3},"pri":{"P2":85,"P3":179,"P1":4},"opened":2,"closed":94}
+{"t":"2026-12-21T07:04Z","n":267,"area":{"ops":59,"demand":49,"performance":42,"interface":31,"schedule":21,"community":14,"track":48,"schematic":3},"pri":{"P2":85,"P3":179,"P1":3},"opened":1,"closed":2}
+{"t":"2026-12-21T07:55Z","n":265,"area":{"ops":59,"demand":49,"performance":43,"interface":31,"schedule":20,"community":14,"track":46,"schematic":3},"pri":{"P2":83,"P3":178,"P1":4},"opened":2,"closed":4}
+{"t":"2026-12-21T08:45Z","n":264,"area":{"ops":61,"demand":49,"performance":41,"interface":31,"schedule":20,"community":14,"track":45,"schematic":3},"pri":{"P2":82,"P3":177,"P1":5},"opened":2,"closed":3}

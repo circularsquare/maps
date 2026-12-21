@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c939",
+      "text": "Laying or deleting a branch no longer changes the direction of the track it leaves",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7219",
+      "by": "trainworld orchestrator 3",
+      "at": "2026-12-21T09:01:43Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c938",
+      "text": "On lines set by number of trains, express trains pass local trains at passing stations in both directions.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7192",
+      "by": "t7192b",
+      "at": "2026-12-21T08:59:49Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c937",
       "text": "monorail can cross other tracks at the same level or ramp over them",
       "edited": null,

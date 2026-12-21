@@ -1933,3 +1933,22 @@
 {"t": "2026-12-21T04:56:41Z", "name": "t7060", "tasks": ["T-7060"], "tree": "t7060", "diagnosis": "Premise: lanes.t > 0 covers every case the narrowest term did. Disproved by the review: with muted or thin lines it hides unused crossovers at New York zoom 15.7-16.7. Changes: the old condition comes back with a comment.", "trivial": "one condition put back and a few tags, from the review, about 15 minutes"}
 {"t": "2026-12-21T04:56:57Z", "name": "t7309", "tasks": ["T-7309"], "tree": "t7309", "trivial": "deletes named switches with no caller, from the deletions survey, about 40 minutes"}
 {"t": "2026-12-21T05:06:22Z", "name": "t7322", "tasks": ["T-7322"], "tree": "t7322", "diagnosis": "Premise: trees of a round can land one by one after one test of the top. Disproved by the builder: a stop in between leaves an untested tree alone on master. Changes: each landing builds and tests its finished commit first, then moves master there in one step; groups are T-7324."}
+{"t": "2026-12-21T05:32:31Z", "name": "t7243", "tasks": ["T-7243"], "tree": "t7243"}
+{"t": "2026-12-21T05:44:10Z", "name": "t926", "tasks": ["T-926"], "tree": "t926", "trivial": "deletes an unread layer Anita approved; every reader is already listed in the brief"}
+{"t": "2026-12-21T05:45:48Z", "name": "t7305bench", "tasks": ["T-7305"], "tree": "t7305", "readonly": "bench", "bench_only": "Tokyo and Belgrade memory and CPU, before and after T-7305"}
+{"t": "2026-12-21T06:37:14Z", "name": "t7238bench", "tasks": ["T-7238"], "tree": "t7238", "readonly": "bench", "bench_only": "NYC edit benchmark of the rebased tree, its budget row"}
+{"t": "2026-12-21T06:43:04Z", "name": "t7324", "tasks": ["T-7324"], "tree": "t7324"}
+{"t": "2026-12-21T06:53:39Z", "name": "t7309b", "tasks": ["T-7309"], "tree": "t7309b", "trivial": "second pass of a deletion whose switches, files and callers notes/T-7309.md already lists, about 20 minutes"}
+{"t": "2026-12-21T06:54:48Z", "name": "t7238base", "tasks": ["T-7238"], "tree": "t7238base", "readonly": "bench", "bench_only": "Same-night NYC edit benchmark of master before T-7238, for the slower ghost figures"}
+{"t": "2026-12-21T07:01:20Z", "name": "t7319", "tasks": ["T-7319"], "tree": "t7319"}
+{"t": "2026-12-21T07:21:57Z", "name": "t7330bench", "tasks": ["T-7330"], "tree": "t7330bench", "readonly": "bench", "bench_only": "0.5.0.5 against tonight's master, production builds in turns, for the slower drawing preview"}
+{"t": "2026-12-21T07:22:30Z", "name": "t7330bench", "tasks": ["T-7330"], "tree": "t7330bench", "readonly": "bench", "bench_only": "0.5.0.5 against tonight's master, production builds in turns, for the slower drawing preview"}
+{"t": "2026-12-21T07:52:54Z", "name": "t7331", "tasks": ["T-7331"], "tree": "t7331", "trivial": "deletes two settings with one caller each, about 20 minutes, proved by the demand tests"}
+{"t": "2026-12-21T07:53:03Z", "name": "t7319diag", "tasks": ["T-7319"], "tree": "t7319", "readonly": "review"}
+{"t": "2026-12-21T08:00:40Z", "name": "t7328", "tasks": ["T-7328"], "tree": "t7328", "trivial": "one conflict case in the rebase helper and one line in the lock check, about 40 minutes, proved by tests on throwaway repos"}
+{"t": "2026-12-21T08:15:13Z", "name": "t7319c", "tasks": ["T-7319"], "tree": "t7319", "diagnosis": "Premise: the last two failing tests show faults in the new code. Disproved (notes/T-7319-diagnosis.md in the tree, 2 test runs with prints): one passes with its current layout, the other expected a refusal where master saves the line as broken, on a layout with room for a crossover. Changes: the test and the design note are corrected, and the four places that compare seconds alone are checked."}
+{"t": "2026-12-21T08:16:44Z", "name": "t7265bench", "tasks": ["T-7265"], "tree": "t7265bench", "readonly": "bench", "bench_only": "One build on Auto and on 3 workers, New York day 489, to see whether T-7265 is worth building"}
+{"t": "2026-12-21T08:22:13Z", "name": "t7333", "tasks": ["T-7333"], "tree": "t7333"}
+{"t": "2026-12-21T08:22:18Z", "name": "t7310", "tasks": ["T-7310"], "tree": "t7310"}
+{"t": "2026-12-21T08:29:54Z", "name": "t7265", "tasks": ["T-7265"], "tree": "t7265"}
+{"t": "2026-12-21T08:30:01Z", "name": "t6596", "tasks": ["T-6596"], "tree": "t6596"}
