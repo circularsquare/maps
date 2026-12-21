@@ -88,10 +88,11 @@ Player text (nothing new):
 - trainworld/sim/src/track/wasm/edit_table_tests.rs#Edit#branch_off_a_station
 - trainworld/app/src/game/issues.ts#TEXT
 - trainworld/app/src/i18n/context.json
-- trainworld/app/src/i18n/messages/en.json (this and the other languages' messages and sources only through `l10n.mjs drop`)
+- trainworld/app/src/i18n/messages/en.json
 - trainworld/docs/track-and-service.md
 
-**Overlap:** start after T-7227 lands. Tree t5900 also changes net.rs. T-7228 will change the tail merge in route.rs, which this plan leaves alone.
+## Overlap
+The messages and sources of every language change only through `l10n.mjs drop`. Start after T-7227 lands. Tree t5900 also changes net.rs. T-7228 will change the tail merge in route.rs, which this plan leaves alone.
 
 ## Tests, fixture, done
 - **Fixture:** wasm/edit_table_tests.rs `Shape`, outer template, 2 and 4 tracks, `Past::Fork(8)`. The platform ends 8 m before a built fork, so its 5 m clearance ends 3 m short of the fork, inside the 8 m within which the walk takes a node.
