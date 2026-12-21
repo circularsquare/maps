@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-21 16:56 (orchestrator, answering t7390's question 1):** No: :6135 keeps the modules it read for your baseline, and nobody restarts it while you run. When your edits, unit tests and typecheck are finished, start a second server as a background command of its own, node trainworld/checks/dev-nowatch.mjs 6190 (allowed for your tree), and run the final check once with that address: node trainworld/checks/t3162-branch-hit.mjs http://localhost:6190/. If you edit the app again after that, use a new port (6191). Stop the servers you started before you report. If your session can't keep a background server alive, don't work around it: finish everything else, report with the line 'waiting for a fresh server for t3162', and I resume you with one. Question: "Baseline t3162 reproduced six misses on hosted :6135. Plan requires fresh Vite after app edits but brief prohibits restarting it and dev-nowatch caches modules. Does hosted :6135 refresh edits automatically or can you refresh it before the final t3162? I prefer the hosted URL with fresh modules."
 
+**Call made mid-build, 12-21 17:02 (orchestrator, to t7390):** The server on port 6190 is gone (checked: nothing answers there), so nothing is left. Change nothing and run nothing: send the same report again without the blocker line, ending with 'Fate: done'. The code review starts from that report.
+
 Revised after `notes/T-7390-check.md`. Written against master. All paths are under `trainworld/`. Serves Goal Track 5 ("Drawing or extending track starts and ends on the track you actually clicked."). No goal is made less true, and the plan matches what Anita asked.
 
 ## Real drawn rail width vs. the six `t3162` misses
