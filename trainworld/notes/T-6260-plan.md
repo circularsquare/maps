@@ -1,5 +1,7 @@
 # T-6260 plan: a load starts calculating trips when the track shows, not when the lines do
 
+**Call made mid-build, 12-21 06:22 (orchestrator, to t6260):** Review PASS (Neon, artifacts/trainworld/review/t6260-neon-review.md): nothing to fix. Finish the task: the player-path and kept-trip checks of the plan (one New York load without kept trips and one with them, plus one empty new game and one save with stations but no lines: the clock starts and the loading card goes in each), held saves, the full closing steps, your notes and a changelog item only if the plan says a player notices. Rebase onto master first (T-7202 just landed in sim/, so build your tree's WASM after it). No benchmark: name the exact perf_bench command and the stop rule from the plan in your report, and a builder will run it.
+
 **From the plan check (orchestrator 3, 12-21; notes/T-6260-check.md):** keep `onTrackShown` listeners persistent, not one-shot: `DemandClient` registers once, in its constructor. Starts after T-6596 and T-7310 land.
 
 Written 12-21 against master e45622dee, read only (nothing built, run or timed). App paths are under `trainworld/app/src/`.
