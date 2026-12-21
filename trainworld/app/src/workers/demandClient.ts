@@ -183,7 +183,6 @@ export class DemandClient {
   status = "loading";
   get failed() { return this.status.startsWith("failed"); }
 
-  /** a loaded game's clock hold: released when this version has its first estimate */
   hold: { version?: number } | null = null;
   /** T-2560: the network of a cached result whose hold went at the cache, until its solve's final or a newer
    * network: that solve keeps the hold's barrier, and the levels of detail wait for it */
@@ -247,7 +246,6 @@ export class DemandClient {
 
   constructor(_city: string) {
     effect(() => { activeCity.value; this.queries.syncFocus(); });
-    // T-2045: a zone newly in view during a game load is solved first, in the focus pool
     effect(() => { activeCity.value; viewedZone.value; zonesLoadForView.value; this.asides.focusSoon(); });
     const n = (this.computeN = this.memCtrl.poolN = poolSize(this.memCtrl.picked));
     // the memory floor is recorded by an estimate, which only runs once Settings is open: also when the page goes
@@ -273,6 +271,7 @@ export class DemandClient {
     effect(() => {
       if (gameLoadSeq.value === loadSeen) return;
       loadSeen = gameLoadSeq.peek();
+      this.asides.endFocus();
       this.packs.endKeeping(); // A game without stations sends no stationsAhead.
       if (this.packs.stateHold) return;
       this.packs.stateHold = true;
@@ -287,7 +286,6 @@ export class DemandClient {
     effect(() => { nearbyZones.value; this.packs.ensure(); });
     // T-801: a selected zone's market opens for its partner bubbles
     // T-2453: and the zone the city view shows goes first after the zone in view
-    // T-4501: and during a load the focus pool takes it once the zone in view has its first figures from it
     effect(() => { selection.value; this.selectedFirst(); if (this.loadSolveAhead()) this.levels.selectedInLoad(); this.packs.ensure(); this.levels.lodSoon(); this.asides.focusSoon(); queueMicrotask(() => this.pub.lengthsAhead()); });
     // T-1223: the zone in view goes fine once it has been in view VIEW_SETTLE_MS
     effect(() => {
@@ -468,6 +466,11 @@ export class DemandClient {
     const s = this.cur;
     if (!this.hold || !s || this.hold.version !== s.version || this.waiting) return false;
     return this.viewHasFinal(s) && [...this.packs.viewedSet()].every((id) => this.packs.isOpen(id));
+  }
+
+  /** Only an estimate filling a gap in a shown cache can help dismiss the card. */
+  canEstimateZone(pool: "main" | "focus"): boolean {
+    return !this.hold || (pool === "main" && this.cache.cacheShown());
   }
 
   /** T-421: the zone in view has its final: the solve's, or its cluster's solved ahead (T-402). */
@@ -675,14 +678,13 @@ export class DemandClient {
     else this.pub.uncovered.push({ svc, minute: clock.minute.peek() });
     if (this.pub.uncovered.length > 50) this.pub.uncovered.splice(1, 1); // (the oldest's minute is what counts)
     demandBehindFrom.value = this.pub.uncovered[0]?.minute ?? null;
-    // Edits invalidate focus figures. A game load can reuse its prewarmed pool.
-    if (!gameLoad) this.asides.endFocus();
-    else { this.asides.endAside(); this.asides.dropSide(); if (svc.stations.length) this.asides.startFocus(); }
     if (gameLoad) {
+      this.asides.endAside();
+      this.asides.dropSide();
       this.versionBeforeGame = this.version;
       this.shownSnap.clear(this.version);
       this.pub.pushed.clear();
-    }
+    } else this.asides.endFocus();
     demandUpdating.value = true;
     demandStep.value = { done: 0, of: 1 }; // T-1790: no count until the solve's own steps are known
     // T-1223: a game loaded with no stations ahead makes its fine set afresh; an edit marks its zones

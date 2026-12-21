@@ -236,10 +236,8 @@ export class DemandClientPacks {
     this.h.holding?.seed(costs);
     queueMicrotask(() => this.releaseView()); // after the camera's move to the save's view, which follows this call
     if (this.h.failed || xy.length < 2) { this.ahead = null; return; }
-    this.h.asides.endFocus(); // (a game picked while another loaded)
     this.h.asides.endAside();
     this.h.asides.dropSide();
-    this.h.asides.startFocus();
     const stations: Service["stations"] = [];
     for (let k = 0; k + 1 < xy.length; k += 2) stations.push({ id: "", x: xy[k], y: xy[k + 1] });
     const svc: Service = { fare: { base: 0, perKm: 0 }, stations, lines: [] };

@@ -122,7 +122,7 @@ export class DemandClientSolve {
         const w = this.h.waiting;
         this.h.waiting = null;
         this.dispatch(w.svc, w.arrivedAt);
-      } else this.roughSoon(this.h.waiting.svc, need);
+      } else if (this.h.canEstimateZone("main")) this.roughSoon(this.h.waiting.svc, need);
       return;
     }
     const s = this.h.cur;
@@ -199,7 +199,6 @@ export class DemandClientSolve {
    */
   private roughSoon(svc: Service, need: Set<CityId> | null) {
     const id = activeCity.peek();
-    // (T-2045: during a game load the focus pool solves the zone in view, to its last round)
     // (T-3373 B: under `?split=1` the zone in view's holder solves it alone; `postSolve`)
     if (this.h.asides.fpool?.alive || !need?.has(id) || !this.h.packs.viewedSet().has(id) || !this.h.memCtrl.allReady() || !this.h.packs.opened.has(id)) return;
     if (this.rough?.svc === svc && this.rough.id === id) return;

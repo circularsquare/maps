@@ -426,6 +426,7 @@ export class DemandClientPublish {
       if (!any) return;
       this.days = next;
       this.h.levels.lodShown([...filled], s.coarse);
+      this.h.checkHold();
     });
   }
 

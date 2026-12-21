@@ -228,7 +228,11 @@ export class DemandClientCache {
     this.cachedStandIn = standIn;
     this.cachedLocal = !!stored.local;
     if (stored.local) this.h.pub.noteCachedLocal();
-    if (this.h.cur?.svc === svc) this.h.cur.showEstimates = false;
+    const cur = this.h.cur;
+    if (cur?.svc === svc) {
+      cur.showEstimates = false;
+      cur.newZones = cur.cities.some((id) => !own.has(id));
+    }
     // A stand-in can lack zones already shown by the focus pool.
     this.h.asides.hideFocus();
     // T-1533: a rough solve under way gives way, so the packs it holds back open at once (a rough
@@ -246,6 +250,7 @@ export class DemandClientCache {
     // T-2560: the card and the held clock go now, once the network is in (`cacheDone`)
     this.h.bars.progress();
     this.h.checkHold();
+    if (this.h.hold && this.h.waiting) this.h.solver.flush();
   }
 
   cacheShown(): boolean {

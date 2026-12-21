@@ -710,8 +710,7 @@ export class DemandAside {
     return !!this.fpool?.alive && this.asideOver(s);
   }
 
-  /** A game load can warm the workers before its network arrives. */
-  startFocus() {
+  private startFocus() {
     // (none on a small device: its workers would be a second copy of the zone in the tab's memory, T-2122)
     if (this.fpool || perfOff("focus") || smallDevice() || addressLimited() || this.h.failed) return;
     // (at most FOCUS_WORKERS solving workers: each worker is memory of its own, T-2045's follow-up)
@@ -828,13 +827,15 @@ export class DemandAside {
       } else if (this.focusFinal(id, svc)) {
         if (!this.shownFocus(id)) return id;
         held ??= id;
-      } else if (early || this.h.pub.unsettledZone(id)) return id;
+      } else if (!early && this.h.canEstimateZone("focus") && this.h.pub.unsettledZone(id)) return id;
     }
     return held;
   }
 
   focusSoon() {
-    const a = this.h.packs.ahead, early = gameLoadArmed() && !!a && !a.arrived;
+    const a = this.h.packs.ahead, early = gameLoadArmed();
+    // Until the new stations arrive, latest() still belongs to the preceding game.
+    if (early && (!a || a.arrived)) return;
     const svc = early ? null : this.h.latest();
     const id = this.focusTarget(svc, early);
     if (!id) return this.retireFocus();

@@ -647,8 +647,9 @@ open in every worker and with no figures yet, is solved alone with no market (`s
 free-flow round, and its rounds show as estimates (never final: the card, the held clock and the
 cache wait for the whole solve, whose figures replace them): over the whole view while nothing final
 is shown, and over a final result in that zone's own view alone, no line's figures (T-2793: its riders
-per line are that one zone's, so a long line would read near zero). A cached result shown beats it. During
-a game load and afterward the focus pool (below) can do this through the last round. After
+per line are that one zone's, so a long line would read near zero). Behind the loading card the main
+workers skip this estimate unless a cached result is showing. An estimate can fill a gap in that
+result and let the card close sooner. After
 an edit the zone in view's cluster sends its free-flow round as soon as it has it, which gives new
 lines their first figures (T-324) without waiting for its last round, over a rough solve's or an older preview's (T-4614); only when a line is new or has other stops
 than the shown figures' solve gave it (T-2624, `noPreview`, `?perfOff=preview` off: else its parts are work for
@@ -677,20 +678,18 @@ view's zone at each round's start (`lengthsAhead`; a focus solve of that zone, o
 sent, T-2476) and hands the graph the round shown's answer when it opens on it, with the next round's
 asked at once (a question that waits for a round is kept by its solve and round, whatever view is shown
 meanwhile); a round put in without the shown version or round
-changing bumps `demandAskTurn`, and the graph and the top bar's hover ask again. On the Tokyo save
-(Tokyo in view, Seoul selected, 2 workers) Seoul's figures and graph come with its cluster's round 0,
-about 30 s after the load, where they came with the load's final at about 70 s. A zone selected while
+changing bumps `demandAskTurn`, and the graph and the top bar's hover ask again. A zone selected while
 a solve runs reorders the opens at once, but the solve itself only from the next one.
 **The focus pool** (T-6594, `workers/demandFocus.ts`, `?perfOff=focus` disables it). The zone in
-view has a pool of its own during and after a game load (except on a phone, tablet or
+view gets a pool on demand (except on a phone, tablet or
 device of 4 GB or less, `smallDevice`, where its workers would be a few hundred MB more in a tab of about
 2 GB, T-2122):
-one solving worker (`FOCUS_WORKERS`, `?focusWorkers=n` for more, never more than the main pool's;
-each worker is about 0.1 GB during a load, and a second showed the zone's first figures no sooner,
-T-2495), holding every period, and no aux worker of its own: the
+one solving worker (`FOCUS_WORKERS`, `?focusWorkers=n` for more, never more than the main pool's),
+holding every period, and no aux worker of its own. The
 questions an aux worker answers go to its first solving worker, between its populations. It opens the zone in view's
-pack (downloaded for it; T-2533: as soon as the save's stations are known to reach the zone, before the network
-is in) and, once the network is in, solves that zone as a rough solve does (no market, the free-flow round from
+pack. Before the network arrives and while the loading card is up, only a zone with cached figures
+can request this pool for questions. Once the card closes, a viewed or selected zone needing figures
+can get its own solve. It runs like a rough solve (no market, the free-flow round from
 one period in parts and estimates), but through every round and the capacity fit, kept as solved
 (`solve.keep`). The main pool goes on solving and opening meanwhile, so the zone takes about its own
 time, however big the save (holding the main pool's workers meanwhile settled the zone little
@@ -718,7 +717,7 @@ are the same to the bit.
 **The zone in view aside** (T-2605, `refineAside`). Outside a load, while a whole
 solve without the barrier runs (`firm`), the zone in view gone fine waits for that solve's final, which covers it
 coarse. On a big game that is a minute or more (an edit held meanwhile is solved aside by T-4220, above; an edit of the
-zone in view whose side job shows nothing is refined here, as before T-4220). So a focus pool of one worker is started for that zone alone, solving it as during a load with
+zone in view whose side job shows nothing is refined here, as before T-4220). So a focus pool of one worker is started for that zone alone, solving it with
 the newest network (fine), each round shown as the zone's figures and bubbles, and as the figures of lines
 the shown result has none at all for (T-2793: new ones only; a line whose stops changed keeps its shown figures,
 carried onto the new stops). Every other line and station keeps the shown figures (`withZone`, `aside`):
