@@ -3,6 +3,54 @@
   "line": "",
   "items": [
     {
+      "id": "c957",
+      "text": "when zoomed in, you can click anywhere across a track to branch from it or extend it at the end",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7390",
+      "by": "t7390",
+      "at": "2026-12-21T22:08:49Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c956",
+      "text": "0.4 saves: single tracks off a double keep their direction",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7360",
+      "by": "t7360",
+      "at": "2026-12-21T21:18:08Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c955",
+      "text": "The price of disabled blueprints is no longer too low when Construct has to move a crossover",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7342",
+      "by": "t7342",
+      "at": "2026-12-21T20:07:08Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c954",
+      "text": "a station complex with a ferry port shows the same name everywhere",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7353",
+      "by": "agent",
+      "at": "2026-12-21T19:45:36Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
       "id": "c953",
       "text": "Any bus line can stop at a BRT station it passes. Lines with automatic stops do this by themselves; stops placed manually stay where they are.",
       "edited": null,
