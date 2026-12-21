@@ -220,7 +220,16 @@ Confirm `git status` shows only `trainworld/notes/T-7355.md` modified.
 
 ## Production files
 
-none
+Changed only in the tree for counters and restored before the report; none of them lands.
+
+- trainworld/sim/src/bin/demand_mem.rs#*
+- trainworld/sim/src/demand/kernel/search.rs#*
+- trainworld/sim/src/demand/kernel/subzones.rs#*
+- trainworld/sim/src/demand/api/solve.rs#*
+- trainworld/sim/src/demand/api/pass.rs#*
+- trainworld/sim/src/demand/everyday.rs#*
+- trainworld/sim/src/demand/intercity/api.rs#*
+- trainworld/sim/src/demand/intercity/exports.rs#*
 
 ## What the player will see
 
