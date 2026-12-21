@@ -6,5 +6,21 @@
     "since": "2026-12-20",
     "by": "orch21",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-20-55",
+    "title": "Trial: one Rust test run per landing round",
+    "text": "From Fable's look at how we work (trainworld/notes/fast-agents-2026-12-20.md): each simulation change runs the full Rust tests by itself before landing, about 15 minutes, one after another. Trial for 3 days: land several changes together with one test run at the end. Saves about 10% of a task's time and about 4 hours a day of 3 cores. If the run fails, the whole round waits until the bad change is found and taken out. OK to build and try?",
+    "since": "2026-12-20",
+    "by": "orch21",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-20-56",
+    "title": "Trial: Helium reads simulation plans before building",
+    "text": "From the same piece: nearly half of the reviews that find something say the plan had missed a case. Trial on 20 simulation plans: three quick Helium reads of the plan before anything is built, each looking for one kind of miss (undo and redo, old saves, other places that use what changes). Keep it only if reviews blaming the plan drop from 30% to under 20%; otherwise delete it. OK to try, or one step too many?",
+    "since": "2026-12-20",
+    "by": "orch21",
+    "role": "main"
   }
 ]
