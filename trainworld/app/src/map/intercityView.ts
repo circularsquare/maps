@@ -51,7 +51,6 @@ import { BUBBLE_BASE, bubbleLevel, LINE, splitEdge, type DemandOverlay } from ".
 import { labelFont, type LabelFont } from "./labelLayout";
 import { anchor, kAtLat, pxPerUnitAt, toLocal, toLngLat, type Anchor } from "./geo";
 import { hiddenOnGlobe } from "./live";
-import { perfOff } from "../perfFlags";
 
 /** A bubble selection's longer trips, for the commuters inspector; null while unknown. */
 export const intercityPick = signal<{ sel: Selection; data: IntercitySelection; own: number } | null>(null);
@@ -360,7 +359,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     const inputs = [pairsIn, own, row, local, opened, tiered, loads, day, shownRealms.peek()];
     const zoom = map.getZoom();
     const zq = Math.round(zoom * 10);
-    if (!cityPoints || perfOff("overviewCache") || inputs.some((x, k) => x !== cityPoints!.inputs[k])) {
+    if (!cityPoints || inputs.some((x, k) => x !== cityPoints!.inputs[k])) {
       cityPoints = { inputs, all: CITIES.flatMap((c) => {
       const isOwn = c === own;
       let t = { walk: 0, ...(!own || isOwn ? total(c.place) : pair(own.place, c.place)), none: 0 };

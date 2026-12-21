@@ -19,7 +19,6 @@
 import { t } from "../i18n";
 import { levelLabel } from "../game/format";
 import { BAD_RED, LOOSE_AMBER, rgbf } from "../game/palette";
-import { perfOff } from "../perfFlags";
 import { shadeColours } from "../game/shades";
 import { display, tool } from "../game/ui";
 import { LEVEL_MAX } from "../game/types";
@@ -33,9 +32,6 @@ import { elevationFact } from "./trackTagRows";
 import { flatLoadRow } from "./capacityMarkers";
 import type { WorldView } from "../game/types";
 import { hidden, LEVEL_HIDDEN_GLSL, levelHidden, pickSkip } from "./visibility";
-
-/** ?perfOff=marks (measurement only, src/perfFlags.ts) */
-const NO_MARKS = perfOff("marks");
 
 /** Blueprint and drawing badge radius by zoom, CSS px (the track is 0.85 px wide at zoom 9 and 6.6
  * at 15); a built badge's is `quietBadgeRadius`. */
@@ -349,7 +345,7 @@ export class GradeMarks {
   /** `which`: the built network's marks or the drawing tool's (T-4136: those are drawn over the strokes' cache) */
   draw(lc: LocalCamera, vp: readonly [number, number], zoom: number, dpr: number, levelColours: Float32Array, flat: 0 | 1 | 2, ramps: boolean, ends: { w: readonly number[]; thick: number } | null, which: "built" | "drawing") {
     const s = which === "built" ? this.built : this.drawing;
-    if (!s || NO_MARKS) return;
+    if (!s) return;
     const [loud, quiet, ramp] = markRadii(zoom);
     if (!loud && !quiet && !ramp) return;
     const gl = this.gl, u = this.u, shades = shadeColours();

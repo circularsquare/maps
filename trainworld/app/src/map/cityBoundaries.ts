@@ -9,7 +9,6 @@ import type { GeoJSONSource, Map as MlMap } from "maplibre-gl";
 import { cityBoundary } from "../game/boundaries";
 import { activeCity, zonesTouching } from "../game/cities";
 import { ZONE_LOAD_ZOOM } from "../game/zones";
-import { perfOff } from "../perfFlags";
 import { mapBlank } from "../game/loading";
 import { outsidePaint, SHADES, shadeColours } from "../game/shades";
 import { mapShade } from "../game/ui";
@@ -31,7 +30,7 @@ export const OUTLINES = "tw-city-boundaries";
 const OUTLINE_MAX_ZOOM = 10.5;
 /** below this zoom a view spans so many zones that their exact outlines are not fetched for it; the
  * coarse ones stand (T-871: the zoom zones load at, game/zones.ts) */
-const OUTLINE_MIN_ZOOM = Math.max(5, ZONE_LOAD_ZOOM);
+const OUTLINE_MIN_ZOOM = ZONE_LOAD_ZOOM;
 /** zones' outlines sent to the map in one task (T-1026) */
 const OUTLINES_A_TASK = 100;
 const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -204,7 +203,7 @@ export function startCityBoundaries(map: MlMap): () => void {
   let pushing = 0;
   const drawn = () => {
     // T-3491: none behind the start menu, where the layer is hidden
-    const only = mapBlank.peek() ? new Set<string>() : perfOff("zoneZoom") ? undefined : around;
+    const only = mapBlank.peek() ? new Set<string>() : around;
     const lines = edges.lines(activeCity.peek(), only);
     if (coarseEdges) lines.features.push(...coarseEdges.lines(activeCity.peek(), only));
     want = new Map(lines.features.map((f) => [f.properties!.id as string, f]));

@@ -8,20 +8,19 @@
  */
 
 /** T-3373 B (on by default from stage 9): each zone and the market go to their solving holders (`Holding`,
- * demandPlan.ts). `?perfOff=split` (or `?split=0`) keeps the old unsplit pool; `?split=all` holds everything in
+ * demandPlan.ts). `?split=0` keeps the old unsplit pool; `?split=all` holds everything in
  * every worker through the same code. */
 export const SPLIT: "off" | "all" | "plan" = (() => {
   if (typeof location === "undefined") return "off";
   const q = new URLSearchParams(location.search);
-  const off = new Set((q.get("perfOff") ?? "").split(",").filter(Boolean));
   const v = q.get("split");
-  if (v === "0" || off.has("split")) return "off";
+  if (v === "0") return "off";
   if (v === "all") return "all";
   return "plan";
 })();
 
 /** What a solving worker's `init` carries: exact whole-step sums on by default with the split pool (and with
- * `?exactSum=1` when `?perfOff=split`); dev `?sumOrder=reverse` takes every such sum's populations in reverse order */
+ * `?exactSum=1` when `?split=0`); dev `?sumOrder=reverse` takes every such sum's populations in reverse order */
 export const SUM_FLAGS: { exactSum?: true; reverseSums?: true } = (() => {
   if (typeof location === "undefined") return {};
   const q = new URLSearchParams(location.search), dev = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;

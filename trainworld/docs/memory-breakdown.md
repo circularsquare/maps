@@ -115,7 +115,7 @@ the memory-infra table below shows `malloc` and the partitions moving most.
 ## Code facts the T-5382 stages stand on
 
 - **`snapOn()` is false by default** (`demandClientSolve.ts` `snapOn`): it needs `!this.h.holding`, and the client
-  makes a `Holding` whenever `SPLIT === "plan"` (`exactSum.ts`: the default unless `?split=0` or `?perfOff=split`),
+  makes a `Holding` whenever `SPLIT === "plan"` (`exactSum.ts`: the default unless `?split=0`),
   except a phone's one-worker pool, where `smallDevice()` turns it off instead. So no solve carries `snap`, no worker
   sends `shown`, and `ShownStore` stays empty on every default pool; the T-4220 edit aside finds no snapshot and does
   nothing (`demandAside.ts`, `asideNothing`). The worker side is shaped for the period split too: a local result's

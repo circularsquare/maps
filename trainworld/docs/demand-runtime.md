@@ -19,7 +19,7 @@ any line's load, fare or crowding: leaving it unloaded changes no number elsewhe
 bit-identical, notes/T-149.md). Packs arrive in `open` messages after the
 WASM starts, the viewed city's first; a solve covers the cities open when it starts, and the
 client sends one only when every city its network needs is open in its solving holders (the dedicated aux worker
-holds only zones on or near screen, plus zones open bare, and under `?perfOff=split` every solving worker holds every zone). A city that
+holds only zones on or near screen, plus zones open bare, and under `?split=0` every solving worker holds every zone). A city that
 construction reaches later joins at the next solve, which the client sends at once; a city only
 viewed or on screen opens bare instead (below). Opening a commute pack is cheap; the cost is each
 city's everyday purposes (timings: notes/demand-measurements.md). A zone's **market pack** (T-377, `<id>.market.json`) opens in the
@@ -52,7 +52,7 @@ composition holds its open places' pair rules and zones, 12-25 MB for a few plac
 world's corridor figures (34 MB, worked out at the worker's first composition and kept, T-1204,
 [demand-market.md](demand-market.md)). A new game
 opens only New York; a save with construction in several cities pays
-each of their openings once, in its holders (every worker under `?perfOff=split`). Only the cells with a budget for a purpose hold its
+each of their openings once, in its holders (every worker under `?split=0`). Only the cells with a budget for a purpose hold its
 destination samples and their pair indices (T-395; about half of all cells x purposes have none),
 and a cell holds one sample per 8 of its trips (T-397), a school or university one per 30, at most
 100 (T-1874). A zone opened coarse (`DemandApi::at_level`,
@@ -218,11 +218,11 @@ does (65-80 MB less; a bare zone's figures and the bubbles wait behind a populat
 no figure changed; the smaller count is kept for the tab's session (`sessionStorage`, so the reload of "Play without
 intercity trips" keeps it) and caps every later pool unless `?demandWorkers` says (T-2867, T-3072). Only the last solving
 worker running out shows the out of memory notice (during a load that ran more than one, the page first saves and
-opens the game again with half: T-3933, [ui-panels.md](ui-panels.md) "Loading"). **Split zones and the holding plan** (T-3373 B, `workers/demandPlan.ts` `Holding`; `?perfOff=split` keeps the old
+opens the game again with half: T-3933, [ui-panels.md](ui-panels.md) "Loading"). **Split zones and the holding plan** (T-3373 B, `workers/demandPlan.ts` `Holding`; `?split=0` keeps the old
 unsplit pool). Each zone and the regional market is assigned to one solving worker (costliest first to the least
 loaded worker within each worker's room), so adding a solving worker costs only `SPLIT_EXTRA` (0.2 GB for its JS
 isolate and WASM floor) instead of another full copy of every pack. Solving workers together may take `SPLIT_SHARE`
-(25% of `memBudget`, 2 GB on a reported 8 GB; `SOLVING_SHARE` 17.5% under `?perfOff=split`), and the 3.5 GB
+(25% of `memBudget`, 2 GB on a reported 8 GB; `SOLVING_SHARE` 17.5% under `?split=0`), and the 3.5 GB
 per-worker refusal (`memoryCheck.ts`) judges the largest solving worker under the plan. When a dominant city or the
 market leaves the busiest worker more than 15% over the even share and room allows, the planner copies that unit onto
 another solving worker and splits its five periods by `PERIOD_COST` (`planAll`). A copy costs the unit's held bytes
@@ -242,7 +242,7 @@ period (`addParts`). Questions go by the shown solve's plan (`demandQueries.ts` 
 to its holder(s), the market's to its holder(s), transfers to every solving worker, and `covered` accepts a set of
 answers only when they cover every requested population and period once.
 
-**Exact sums** (T-3373 B, `workers/exactSum.ts`, on by default with the split pool; `?perfOff=split` returns to f32
+**Exact sums** (T-3373 B, `workers/exactSum.ts`, on by default with the split pool; `?split=0` returns to f32
 sums unless `?exactSum=1` is set). Every cross-population sum (round loads, capacity-fit inputs, riders coming,
 per-node result arrays, purpose blocks, summaries, `fareRaw`, `addParts`, and transfer pairs) rounds each term to a
 whole number of power-of-two steps held in a `Float64Array` (`2^-20` of a rider for loads, boardings, transfers and
@@ -250,7 +250,7 @@ summaries; `2^-24` of a dollar for fare extras; `2^-32` for `load_of_crush`), ad
 stay under `2^53` steps and rounding once to f32. Figures are therefore identical to the bit across worker counts,
 holding plans and population orders.
 
-**Unsplit fallback and a market set apart** (`?perfOff=split`; T-124, T-1607, `periodsOfWorker`, `marketsOfWorkers`). Under `?perfOff=split`, every solving worker holds every zone and the market, and periods go to
+**Unsplit fallback and a market set apart** (`?split=0`; T-124, T-1607, `periodsOfWorker`, `marketsOfWorkers`). Under `?split=0`, every solving worker holds every zone and the market, and periods go to
 workers by index (worker i of n: periods q with q mod n = i, or level by level for 2 workers: 0, 1, 2, 3, 4 to 0, 1,
 0, 1, 0). With 3 workers in a barrier solve (never a rough solve), the evening's market may run on the worker holding
 the evening peak alone (`marketsOfWorkers`), exchanging `loads` and `result` parts through the page (`forget_period`).
@@ -590,7 +590,7 @@ period they need, against stand-ins of the rest made from that snapshot, the mai
 It starts `ASIDE_QUIET_MS` (1 s) after the last edit, once the running solve's snapshot is in from every solving worker
 and its time left is known; one at a time, for the newest network, so edits arriving together, or during one, share the
 next. Refused, the wait staying as before: a small or
-address-limited device, the split pool (default; active under `?perfOff=split`), fares changed since the figures on screen, an intercity edit, more than 5 zones
+address-limited device, the split pool (default; active under `?split=0`), fares changed since the figures on screen, an intercity edit, more than 5 zones
 fresh, a fresh zone held at another level now, an edit that joins or splits clusters, memory (the pool's worker, the
 snapshot and the fresh zones' `zoneGB` past 95% of the budget, as `memShort` counts), and an expected time (the
 snapshot's pass times of the periods it solves, plus opening its zones) not under 0.7 (`ASIDE_GAIN`) of the main
@@ -738,9 +738,9 @@ scaled by the two periods' trips (commutes by the periods' shares, everyday trip
 purpose); the market, which has no estimate, is solved (accuracy: notes/T-1538.md). After an edit the estimates go out as the preview, then the worker solves those periods, which
 replaces them whole, so the cluster's rounds and final are the same to the bit. A rough solve
 crowds on from its estimates, and is never kept for a whole solve to reuse.
-**One period in parts** (T-1543, unsplit fallback `?perfOff=split` only). Under the split pool every
+**One period in parts** (T-1543, unsplit fallback `?split=0` only). Under the split pool every
 solve is sent whole with its holding plan (each worker solves its own populations' free flow in
-parallel, and copied populations already split their periods). Under `?perfOff=split` with two or
+parallel, and copied populations already split their periods). Under `?split=0` with two or
 more solving workers, both free-flow rounds shown first are instead one period (the morning peak)
 solved by every solving worker together, each a part of its origins:
 the commutes' origin zones and the everyday layer's pairs dealt round-robin (`set_part(k, n)`,

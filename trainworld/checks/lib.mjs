@@ -39,7 +39,7 @@ export async function playwright() {
   if (process.env.PLAYWRIGHT_MODULE) return import(process.env.PLAYWRIGHT_MODULE);
   try { return await import('playwright'); } catch { /* not installed here */ }
   const npx = join(process.env.LOCALAPPDATA ?? '', 'npm-cache', '_npx');
-  for (const d of existsSync(npx) ? await readdir(npx) : []) {
+  for (const d of existsSync(npx) ? readdirSync(npx) : []) {
     const p = join(npx, d, 'node_modules', 'playwright', 'index.mjs');
     if (existsSync(p)) return import(pathToFileURL(p).href);
   }

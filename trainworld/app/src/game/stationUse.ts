@@ -7,7 +7,6 @@
 // boards at. Origins are the rest. Every purpose together: the transfer pairs are not kept by purpose.
 
 import { effect, signal } from "@preact/signals";
-import { perfOff } from "../perfFlags";
 import { complexTransfers, demandView, type DemandView } from "./demand";
 import { display, type StationUseMode } from "./ui";
 import { CACHE_VERSION } from "../workers/demandCache";
@@ -35,7 +34,6 @@ export function useFigure(dv: DemandView | null, m: StationUseMode, id: string):
 
 /** The split the view itself carries (T-1530), or null where a station has no transfers figure. */
 function carried(dv: DemandView): Map<string, StationUse> | null {
-  if (perfOff("splitAhead")) return null;
   const at = new Map<string, StationUse>();
   for (const [id, s] of dv.stations) {
     if (s.transfers === undefined) return null;

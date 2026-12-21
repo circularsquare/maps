@@ -388,7 +388,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   run on the band of the stroke they are on, in either view and either way along it (`sampleOnStroke` in
   `map/bandConstants.ts`, read into `sampleBand` or the Traffic view's; `tripAt`'s `bandM`). `CORRIDORS` in
   `map/bandConstants.ts` turns tracks side by side off (only lines on one edge then). Not yet: the
-  Elevation and Speed views are drawn as below; `?perfOff=bands` turns the bands off whatever Settings says.
+  Elevation and Speed views are drawn as below.
 - **Lines sharing track drawn over each other** [T-190, T-533] where they are not side by side
   (the setting off, zoomed out, close in, the other views): one order for all lines: a line with no trains (fleet
   zero) goes under every line that runs trains; within each group the shorter route (end to end,
@@ -863,7 +863,7 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   dropped past 20 minutes does not reserve the stretch). At a station on single track a train is drawn
   on its own track of the split ("Close in, trains keep right"; its lane is the drawn track's,
   T-3212), so two meeting there stand side by side.
-  Drawing only: no figure moves. `?perfOff=singleWait` or `renderer.guard.singles` turns the wait off.
+  Drawing only: no figure moves.
 - **Waiting at flat crossings** [T-1966, `map/trainGuard.ts`]: zoomed in to `CONFLICT_ZOOM` (14,
   where trains are drawn as cars at about their true length), trains in or near the view wait for
   each other at flat crossings and at junction moves that cross (the track model's conflicting
@@ -883,7 +883,6 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   waits no more: past either it is let over, drawn through whatever is there. Zoomed out further, trains are drawn through each other at
   crossings. The timetable already carries the average wait at each conflict as a hold
   (track-and-service.md 6.2), so the drawn wait changes no run time, boarding or demand.
-  `?perfOff=crossWait` or `renderer.guard.crossings` turns it off.
 - **How full** [T-103, T-207, T-218, T-230, T-2186]: the core fills from its back like a gauge across the
   whole consist, in the dark shade of the line colour (48% of the line RGB) over an 18% white tint.
   Half full is every seat taken, full is the rated load (160 a car, 100%), from the boarding account

@@ -60,7 +60,6 @@ import { FerryDraw } from "./ferryDraw";
 import { BuildingDraw } from "./buildingDraw";
 import type { DrawTool } from "./drawTool";
 import { startBuildingFloors } from "./buildingFloors";
-import { perfOff } from "../perfFlags";
 import { type LngLatish, type Snap, type Spot, type Verdict, type Placed } from "./toolParts";
 import { nearTouch, touchConfirm, touchBack, touchStop, dragHandle, placeTouch } from "./toolTouch";
 import { autoPick } from "./stationAuto";
@@ -273,7 +272,7 @@ export class Tools {
     // asked again when more of them land
     let roadsSent = false;
     const sendRoadTiles = () => {
-      if (!roadsSent && !perfOff("roads")) void roadTileTemplate(map).then((t) => {
+      if (!roadsSent) void roadTileTemplate(map).then((t) => {
         if (t && !roadsSent) client.post({ kind: "roadTiles", template: t });
         roadsSent ||= !!t;
       });

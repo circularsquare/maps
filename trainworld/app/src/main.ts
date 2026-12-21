@@ -377,7 +377,7 @@ groupHover.subscribe(() => overlay.invalidate());
 live.map = map;
 live.overlay = overlay;
 effect(() => {
-  renderer.lineBands = display.value.lineBands && !perfOff("bands"); // T-1886
+  renderer.lineBands = display.value.lineBands; // T-1886
   overlay.invalidate();
 });
 watchReach();
@@ -767,8 +767,7 @@ effect(() => {
   const s = selection.value, from = linking.value;
   if (from !== null && (tool.value !== "select" || !linkHolds(from, s))) linking.value = null;
 });
-if (!perfOff("hover")) // ?perfOff=hover: T-045 measurement only
-  map.on("mousemove", (e) => {
+map.on("mousemove", (e) => {
     if (e.originalEvent.buttons) return; // dragging the map: no hover
     if (touchInput.peek()) return; // the mouse events a browser makes of a tap (T-1260)
     if (tool.peek() === "trip") {

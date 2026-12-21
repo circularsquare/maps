@@ -29,7 +29,7 @@
 // train due onto it while one coming the other way is on it, or is due on it first, stands at its stop
 // until that one has reached its own. The timetable already charges the stretch's wait as delay; this
 // only draws where it is spent. The two meet at a station, drawn there as on two tracks
-// (terminalBays.ts `singleSplitEnds`, its track split there, T-3212, and `terminalEnds` for a line's ends). `?perfOff=singleWait` turns it off.
+// (terminalBays.ts `singleSplitEnds`, its track split there, T-3212, and `terminalEnds` for a line's ends).
 
 import { arriveS, profileS, trainFrame, trainFrameInto } from "./networkEval";
 import { CameraKey, type LocalCamera } from "./gl";
@@ -39,7 +39,6 @@ import { BAY_STRIDE, bayP } from "./terminalBays";
 
 /** T-2980, T-7086: the place a trip leaving an end starts from (same frame as arrival codes), -1 none. */
 const leftFrom = (v: number) => (v < 4 ? -1 : v);
-import { perfOff } from "../perfFlags";
 import type { EditTouched } from "../workers/protocol";
 import { META_PER_LINE, profileLine, profileRun, TRAIN_TIME_EPS_S, tripDrawn, tripsByLine } from "./profiles";
 import { sameNumbers } from "../same";
@@ -222,11 +221,6 @@ export class TrainGuard {
   placeLog: unknown[] | null = null;
   /** checks: when an array, each train let over at CONFLICT_WAIT_MAX is noted in it */
   log: unknown[] | null = null;
-  /** trains also wait for each other at flat crossings and crossing junction moves (T-1966) */
-  crossings = !perfOff("crossWait");
-  /** trains of opposite directions take two-way single track in turn (T-3202); set before the network
-   * is read, since it also guards the lines on single track */
-  singles = !perfOff("singleWait");
   /** the trips standing at their stop for single track this frame */
   private singleWait = new Set<number>();
   /** T-5801: `NetworkBuffers.platforms` indexed by `line * 2 + run` -> first span offset & span count */
@@ -344,29 +338,27 @@ export class TrainGuard {
         this.moveIdx = new Map();
         this.readConflicts(n.conflicts);
       }
-      if (this.singles) {
-        if (!sameNumbers(n.singles ?? NO_LIST, was!.singles ?? NO_LIST)) {
+      if (!sameNumbers(n.singles ?? NO_LIST, was!.singles ?? NO_LIST)) {
+        const os = this.singleOn;
+        this.singleOn = new Map();
+        this.singleWaitRes.fill(-1);
+        singleMaps = this.readSingles(n.singles, lines);
+        for (const l of os.keys()) if (!this.singleOn.has(l)) dirty.add(lineOf(l));
+        for (const l of this.singleOn.keys()) if (!os.has(l)) dirty.add(lineOf(l));
+      } else if (singleMaps) {
+        let reorient = false;
+        for (const ln of singleDirty) for (const r of rowsOf(ln)) {
+          if (this.singleOn.has(r)) { reorient = true; break; }
+          const f = T[2 * r], c = T[2 * r + 1];
+          for (let k = f; k < f + c; k++) if (singleMaps.of.has(E[k] >> 1)) { reorient = true; break; }
+          if (reorient) break;
+        }
+        if (reorient) {
           const os = this.singleOn;
           this.singleOn = new Map();
-          this.singleWaitRes.fill(-1);
           singleMaps = this.readSingles(n.singles, lines);
           for (const l of os.keys()) if (!this.singleOn.has(l)) dirty.add(lineOf(l));
           for (const l of this.singleOn.keys()) if (!os.has(l)) dirty.add(lineOf(l));
-        } else if (singleMaps) {
-          let reorient = false;
-          for (const ln of singleDirty) for (const r of rowsOf(ln)) {
-            if (this.singleOn.has(r)) { reorient = true; break; }
-            const f = T[2 * r], c = T[2 * r + 1];
-            for (let k = f; k < f + c; k++) if (singleMaps.of.has(E[k] >> 1)) { reorient = true; break; }
-            if (reorient) break;
-          }
-          if (reorient) {
-            const os = this.singleOn;
-            this.singleOn = new Map();
-            singleMaps = this.readSingles(n.singles, lines);
-            for (const l of os.keys()) if (!this.singleOn.has(l)) dirty.add(lineOf(l));
-            for (const l of this.singleOn.keys()) if (!os.has(l)) dirty.add(lineOf(l));
-          }
         }
       }
       this.guardedTrack = this.trackBase.slice();
@@ -385,7 +377,7 @@ export class TrainGuard {
       this.readConflicts(n.conflicts);
       this.singleOn = new Map();
       this.singleWaitRes.fill(-1);
-      if (this.singles) singleMaps = this.readSingles(n.singles, lines);
+      singleMaps = this.readSingles(n.singles, lines);
       this.guardedTrack = new Uint8Array(lines);
       this.guardedAll = new Uint8Array(lines);
       for (let ln = 0; ln < lines; ln++) dirty.add(ln);
@@ -450,7 +442,6 @@ export class TrainGuard {
     const n = this.net;
     if (!n || !this.kept) return null;
     const g = new TrainGuard();
-    g.singles = this.singles;
     g.setNetwork(n);
     const bad: string[] = [];
     const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.prototype.every.call(a, (v: number, i: number) => v === b[i] || (v !== v && b[i] !== b[i]));
@@ -741,8 +732,8 @@ export class TrainGuard {
     const n = this.net;
     if (!n) return false;
     // Even at a fixed time the view selects candidates and service edits replace tables in place.
-    const conflicts = this.crossings && f.close !== false;
-    if (this.view.same(lc, f.w, f.h, +conflicts, +this.singles, version) &&
+    const conflicts = f.close !== false;
+    if (this.view.same(lc, f.w, f.h, +conflicts, version) &&
         f.time === this.lastTime && f.epoch === this.epoch && f.trips === this.trips &&
         (f.bays ?? null) === this.baysFor && f.ends === this.ends && f.nexts === this.nexts &&
         n.phases === this.phases && n.meta === this.meta) return false;
@@ -849,7 +840,7 @@ export class TrainGuard {
       // (a line on single track in view has all its trains looked at: the one coming the other way
       // onto a stretch in view is often far out of it, T-3202)
       const { geo, d } = trainFrameInto(n, p, s, sc.frame);
-      if (f.project && !(this.singles && (this.singleOn.has(line) || this.singleOn.has(geo)))) {
+      if (f.project && !(this.singleOn.has(line) || this.singleOn.has(geo))) {
         // the nearest sample of the row it is drawn along is near enough for the view
         const first = n.lineTable[geo * 4], count = n.lineTable[geo * 4 + 1], step = n.lineTable[geo * 4 + 3];
         const si = first + Math.max(0, Math.min(count - 1, Math.round(d / step)));
@@ -877,7 +868,7 @@ export class TrainGuard {
     if (!cand.length) return this.clampHolds(f, uTime) || changed;
     const sNew = sc.sNew;
     if (cand.length >= 2) {
-      if (this.singles && this.singleOn.size && this.holdOnSingles(f, cand, cs, half, tauOf)) changed = true;
+      if (this.singleOn.size && this.holdOnSingles(f, cand, cs, half, tauOf)) changed = true;
       if (conflicts && (this.crossOn.size || this.moveRes.length)) {
         if (this.holdAtConflicts(f, cand, cs, half, tauOf)) changed = true;
       }

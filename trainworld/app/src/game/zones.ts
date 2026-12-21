@@ -6,7 +6,6 @@
 
 import { signal } from "@preact/signals";
 import { cityNear, hashView, zonesTouching, type CityId } from "./cities";
-import { perfOff } from "../perfFlags";
 import { distanceTo, footprintOf, touchesBox, type Footprint } from "../workers/cityReach";
 import { around, footprintsOf, nearestZone, onZonesIn, zonesIn } from "./zonePlace";
 
@@ -21,7 +20,7 @@ export const nearbyZones = signal<CityId[]>([]);
 /** T-871: zones load for viewing (their packs, their exact outlines) only above this zoom, one level
  * out from where their own bubbles show (`OVERVIEW_ZOOM`, map/intercityView.ts); further out the
  * overview's per-zone bubbles need no pack. */
-export const ZONE_LOAD_ZOOM = perfOff("zoneZoom") ? -1 : 7.5;
+export const ZONE_LOAD_ZOOM = 7.5;
 
 /** The view is zoomed in past `ZONE_LOAD_ZOOM` (map/zoneFocus.ts sets it after each move). */
 export const zonesLoadForView = signal((() => { const v = hashView(); return !v || v.zoom > ZONE_LOAD_ZOOM; })());

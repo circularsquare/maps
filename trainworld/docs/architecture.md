@@ -438,7 +438,7 @@ Web first, so it can be shared as a link.
   own timer meanwhile, and a MapLibre frame, `invalidate` or a display change plans the next frame
   again (`Overlay.replan`), so zooming in to the trains, selection, hover and edits draw at once.
   The camera moving, the complex map's snapshot and the 10 fps unfocused rate are unchanged.
-  `?perfOff=stillThrottle` (or `overlay.throttle = false`) draws every frame. The demand views have a canvas of their own over
+  The demand views have a canvas of their own over
   it, drawn only on MapLibre's frames and after their data changes, never by the clock; bubbles and
   a selection's far end are summed in their own worker (`workers/commuters.worker.ts`).
 - **The stroke cache** [T-1638; `map/strokeCache.ts`, notes/T-1618.md]: everything the renderer

@@ -4,7 +4,7 @@
 // two lines must solve as two clusters, and each line's loads, its city's figures and its part of
 // the market must equal those of the network holding that line alone, to the bit; the market's
 // rail is the two parts' added, its trips counted once. Then an edit to the Boston line, timed to
-// the worker's done, split and with the market's zones as one (`oneMarket`, `?perfOff=split`).
+// the worker's done, split and with the market's zones as one (`oneMarket`).
 // Run from the maps root: node trainworld/checks/t409-worker-check.mjs
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
