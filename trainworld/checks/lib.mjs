@@ -5,7 +5,7 @@
 import { spawn } from 'node:child_process';
 import { placeStationEdit } from './lib/actions.mjs';
 import { progress } from './lib/progress.mjs';
-import { readdir, mkdtemp, mkdir, rm, stat } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -69,19 +69,6 @@ export async function tempProfile(prefix = 'tw-check-') {
     for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129], ['SIGBREAK', 149]]) process.on(sig, () => process.exit(code));
   }
   return { dir, remove: async () => { await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); TEMP_PROFILES.delete(dir); } };
-}
-
-/** how many `tw-*` folders in the temp folder are over a day old: profiles an older check left behind */
-export async function staleTempProfiles(days = 1) {
-  const cutoff = Date.now() - days * 86400000;
-  const names = await readdir(tmpdir(), { withFileTypes: true }).catch(() => []);
-  let n = 0;
-  for (const d of names) {
-    if (!d.isDirectory() || !d.name.startsWith('tw-')) continue;
-    const s = await stat(join(tmpdir(), d.name)).catch(() => null);
-    if (s && s.mtimeMs < cutoff) n++;
-  }
-  return n;
 }
 
 /**

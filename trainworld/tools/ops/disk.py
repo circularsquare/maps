@@ -3,7 +3,7 @@
     python trainworld/tools/ops/disk.py                       one line: free space and its level
     python trainworld/tools/ops/disk.py --notify              also chime and show a Windows notification if low
     python trainworld/tools/ops/disk.py --warn-gb 2000        fake thresholds, to see it fire
-    python trainworld/tools/ops/disk.py --prune --dry-run    preview daily transcript, scratch, Rust and Git cleanup
+    python trainworld/tools/ops/disk.py --prune --dry-run    preview the daily cleanup
 
 C: ran out on 2026-11-23 and builds failed. Levels: "low" under 30 GB free, "urgent" under 10 GB.
 serve.py runs board/watch.py tick every minute; it checks free space every 5 minutes and sends a [watch, automatic]
@@ -30,6 +30,9 @@ import twpaths  # noqa: E402
 
 TRANSCRIPT_DAYS = 7
 CLAUDE_TEMP_DAYS = 2
+SCRATCH_DAYS = 7
+RUN_DAYS = 7
+TEMP_DAYS = 2
 INC_DAYS = 3
 ROOT = Path(os.path.abspath(__file__)).parents[3]          # the maps root
 WARN_GB, URGENT_GB = 30, 10
@@ -165,6 +168,40 @@ def _seed_available(lock, readers, dry_run, stack):
     return not agent_cargo._live_readers(readers, read_only=True)
 
 
+def _scratch_references(tw):
+    import tasks
+
+    names = {}
+    pattern = re.compile(r"\bscratch[/\\]+([\w.-]+)", re.I)
+
+    def read(path):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for match in pattern.finditer(text):
+            names.setdefault(match[1].rstrip(".").casefold(), path.relative_to(tw))
+        return text
+
+    def scan(folder):
+        for path in folder.iterdir():
+            if path.name == "__pycache__":
+                continue
+            if stat.S_ISDIR(_inspect(path).st_mode):
+                scan(path)
+            else:
+                read(path)
+
+    heads = tasks.heads_of(read(tw / "TASKS.md"))
+    if not heads:
+        raise OSError("no task headings found")
+    read(tw / "DECISIONS.md")
+    for folder in ("docs", "tools", "checks"):
+        scan(tw / folder)
+    for path in (tw / "notes").iterdir():
+        match = re.fullmatch(r"(T-\d+).*\.md", path.name)
+        if match and match[1] in heads and not heads[match[1]].startswith("P4 "):
+            read(path)
+    return names
+
+
 class _Prune:
     def __init__(self, dry_run):
         self.dry_run = dry_run
@@ -189,7 +226,7 @@ class _Prune:
             self.skip(path, exc)
         return []
 
-    def group(self, paths, cutoff):
+    def group(self, paths, cutoff, keep=()):
         try:
             # Finish the whole scan before unlinking even the first sibling.
             entries = [list(_walk(path, cutoff)) for path in paths]
@@ -199,6 +236,8 @@ class _Prune:
             return False
         links = defaultdict(int)
         for index, (path, order) in enumerate(zip(paths, entries)):
+            if path.name.casefold() in keep:
+                continue
             if self.dry_run:
                 print(f"delete {path}")
             try:
@@ -263,6 +302,53 @@ class _Prune:
             elif (entry.match("cache-break-state-*.json") and entry.is_file()
                   or re.fullmatch(r"[a-fA-F0-9]+", entry.name) and entry.is_dir()):
                 self.group([entry], scratch_cutoff)
+
+    def scratch(self, root, cutoff):
+        folder = root / "artifacts/trainworld/scratch"
+        entries = self.children(folder)
+        if not entries:
+            return
+        try:
+            names = _scratch_references(root / "trainworld")
+        except OSError as exc:
+            self.skip(folder, exc)
+            return
+        for entry in entries:
+            try:
+                if not stat.S_ISDIR(_inspect(entry).st_mode):
+                    continue
+                source = names.get(entry.name.casefold())
+                if source:
+                    self.skip(entry, f"named in {source}")
+                    continue
+                try:
+                    (root / ".tw-trees" / entry.name).lstat()
+                except FileNotFoundError:
+                    self.group([entry], cutoff)
+                else:
+                    self.skip(entry, "matching tree")
+            except OSError as exc:
+                self.skip(entry, exc)
+
+    def world_runs(self, root, cutoff):
+        reports = ("report.txt", "report.json")
+        for batch in self.children(root / "artifacts/trainworld/world_run"):
+            if batch.name.casefold() == "memory":
+                continue
+            entries = self.children(batch)
+            if any(path.name.casefold() not in reports for path in entries):
+                # A fresh report protects even the earliest logs of a long batch.
+                self.group(entries, cutoff, keep=reports)
+
+    def temp(self, temp, cutoff):
+        for entry in self.children(temp):
+            name = entry.name.casefold()
+            if name == "tw-sim-cache" or name.startswith("tw-frozen-"):
+                continue
+            if name == "tw-vite-cache":
+                self.container(entry, cutoff, keep=True)
+            elif re.match(r"(tw|playwright-artifacts|t[0-9]+)-", name):
+                self.group([entry], cutoff)
 
     def git(self, root):
         repo = root / ".git"
@@ -331,13 +417,20 @@ def prune_all(*, home=None, temp=None, maps_root=None, transcript_days=TRANSCRIP
     now = time.time() if now is None else now
     run = _Prune(dry_run)
     root = Path(maps_root or twpaths.maps())
-    with progress.Progress("prune", total=3) as status:
-        run.transcripts(Path(home or Path.home()), Path(temp or tempfile.gettempdir()),
+    temp = Path(temp or tempfile.gettempdir())
+    with progress.Progress("prune", total=6) as status:
+        run.transcripts(Path(home or Path.home()), temp,
                         now - transcript_days * 86400, now - CLAUDE_TEMP_DAYS * 86400)
         status.count = 1
         run.rust(root, now - inc_days * 86400)
         status.count = 2
         run.git(root)
+        status.count = 3
+        run.scratch(root, now - SCRATCH_DAYS * 86400)
+        status.count = 4
+        run.world_runs(root, now - RUN_DAYS * 86400)
+        status.count = 5
+        run.temp(temp, now - TEMP_DAYS * 86400)
     return run.removed, run.freed, run.skipped
 
 

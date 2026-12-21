@@ -3,8 +3,7 @@
 //   node trainworld/checks/smoke.mjs [url]       (from the maps root)
 // With no url it starts its own Vite (checks/dev-nowatch.mjs, SMOKE_PORT or a free port) and stops it
 // at the end; or pass a running one, e.g. http://localhost:8800/trainworld/ for the served build.
-// Headless Chrome with a throwaway profile (deleted afterwards; a WARN line when over 20 tw-* folders
-// older than a day sit in the temp folder); Playwright from PLAYWRIGHT_MODULE,
+// Headless Chrome with a throwaway profile (deleted afterwards). Playwright from PLAYWRIGHT_MODULE,
 // else `playwright`, else the npx cache.
 //
 // Browser: a plain load with no saved game shows the new game sheet, which starts a game with Homes on in a fresh profile, whose tutorial asks for Destinations next (T-677, T-1441, T-2685); a ?new=1 game
@@ -18,7 +17,7 @@ import { runChild } from './lib/progress.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { GAME_NAVIGATION, HERE, MAPS, REAL_SAVE, NOISE, SMOKE_FIGURES, staleTempProfiles, launchChrome, collectErrors, importSave, keepLegacyButton, demandFinal, acrossLine, buildLine, pickFreePort, startVite } from './lib.mjs';
+import { GAME_NAVIGATION, HERE, MAPS, REAL_SAVE, NOISE, SMOKE_FIGURES, launchChrome, collectErrors, importSave, keepLegacyButton, demandFinal, acrossLine, buildLine, pickFreePort, startVite } from './lib.mjs';
 import { PROFILES_PER_LINE } from './lib/profiles.mjs';
 
 const EXPECT = { lines: 109, stations: 1756, trackKm: 4510.3, kmTolerance: 1 };
@@ -312,9 +311,6 @@ async function browserChecks(BASE) {
 const given = process.argv[2];
 let vite = null;
 try {
-  // T-1213: Chrome profiles an older check left in the temp folder (23.9 GB once filled the disk)
-  const stale = await staleTempProfiles();
-  if (stale > 20) console.log(`WARN  ${stale} tw-* folders over a day old in ${tmpdir()}: old check profiles, safe to delete`);
   // T-2831: the Node checks read the working tree, not the build under test, so on 8800 they only repeat the dev pass
   const only = process.env.SMOKE_ONLY === 'phone';
   const served = only || /:8800\b/.test(given ?? '');

@@ -62,7 +62,7 @@ failure. A different job cannot reuse the stage. Named runs settle fit only for 
   `packs/place-index`, `data/built` minus `solve/`, `data/work` minus `pre-T*`, `target`, `zone_outlines_cache`, `shape_cache`, and
   `world_run/locks`, and `run_commit.PIPELINE_OUTPUTS`; plus `data/raw` minus `osm/` and `osmdata/`, `data/sources`,
   `data/terrain`, and `data/terrain-world-v2` to Drive only), moving replaced/deleted files into `old/<stamp>/` (keep
-  7). Restore from the maps root (packs from `current\freeze\packs` to `trainworld\data\packs` with no run live):
+  the newest 3 on disk and 7 on Drive). Restore from the maps root (packs from `current\freeze\packs` to `trainworld\data\packs` with no run live):
   missing folder with `rclone copy "%USERPROFILE%\backups\trainworld\current\<dir>" trainworld\<dir> --ignore-existing`
   (or `gdrive:trainworld-backup/current/...`); overwritten folder or older version from `old/<stamp>/` with
   `rclone copy "<backup>\<dir>" trainworld\<dir> --backup-dir <scratch>` (moves the bad live copy aside); single file
