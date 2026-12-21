@@ -56,7 +56,7 @@ $PY -V
 step "imports"
 cd $W/trainworld
 $PY -I -c "import sys; sys.path[:0] = ['pipeline', 'checks']
-import build_city, usa, tier0, routes, merge_cells, nocar, everyday_rates, coarse_zones, places, osm_features
+import build_city, usa, tier0, routes, merge_cells, everyday_rates, coarse_zones, places, osm_features
 import world_run, shared_lock, register, pack_gate
 print('imports OK')"
 

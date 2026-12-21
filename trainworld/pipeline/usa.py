@@ -223,7 +223,7 @@ def population(cid, counties, sig):
     rb = row_blocks(cid, counties)
     out, whole = rb.spread("pop", sig, sig["pop_ghsl"])
     d = rb.d
-    # the block table build_city keeps beside a US pack, which nocar.py reads for each cell's tract
+    # the block table build_city keeps beside a US pack, whose presence marks a US pack (plan_config.country_of)
     sel = (d["pop"] > 0) | (d["jobs"] > 0)
     pd.DataFrame({k: d[k][sel] for k in ("geoid", "pop", "pop_census", "gq_inst", "jobs", "lat", "lon")}).to_csv(
         os.path.join(b.WORK, f"{cid}.blocks.csv.gz"), index=False)

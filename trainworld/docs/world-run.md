@@ -52,7 +52,7 @@ failure. A different job cannot reuse the stage. Named runs settle fit only for 
   fresh name with `shared_lock.publish_dir`; checks/gates.mjs refuses a raw swap, T-6185) and never rewrites it in place (`open(..., "wb")` on the pack itself, `r+b`, `np.save` onto it).
   Freezes (`pipeline/freeze.py`), 8800's snapbuild, solve stages, backups and terrain-world in every build hold those files as hard links, so
   an in-place write changes the served game, the stage or the freeze too. Every writer today replaces (`packio.write`,
-  `put_arrays`, `merge_cells.write_stamp`, `nocar.append_array`, `realnet.py ship`, `joint_gravity`, `cross_everyday`, `market_zones`, `zone_outlines`,
+  `put_arrays`, `merge_cells.write_stamp`, `realnet.py ship`, `joint_gravity`, `cross_everyday`, `market_zones`, `zone_outlines`,
   `realgraph`, `world_terrain`'s blocks and its `index.bin`, since T-3372; `market_drives`' table).
 - A pack rebuild backs up to `data/work/pre-T###/` first; the backup goes, without asking, once a later
   state is checked clean. A rebuild-queue job deletes its own backup when it ends clean (the 2 newest backups
@@ -199,7 +199,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 
 - **Country inputs** (T-1979): at the run's start `pipeline/netget.py <ISO2>...` caches the national
   figures every planned row's build reads (World Bank employment and age shares, tertiary
-  enrolment, vulnerable employment; nocar's GDP and income groups), seconds when cached; a failure
+  enrolment, vulnerable employment and rural people), seconds when cached; a failure
   only goes in the report's notes. Every network request a build makes (those, GHSL tiles,
   `build_city.fetch`, ArcGIS layers, Wikidata) goes through `netget.request`: a reset connection, a
   timeout, a 429 or a 5xx waits 5, 20, 60, 120 and 240 s and asks again, so a server's bad minute
@@ -756,7 +756,7 @@ sources. Each field comes from the row or a rule:
   only (a typed-in table, a survey, a fitted curve, an airport's judgement) stays out. A module
   without `plan_hooks` stops the config: add one, `{}` if nothing carries. The keys join on the
   config's first lookup in `CITIES` (`build_city.Cities`), since the modules import build_city.
-  After the build, `everyday_rates.py` takes a planned pack's country from its row (via `nocar.country_of`).
+  After the build, `everyday_rates.py` takes a planned pack's country from its row (via `plan_config.country_of`).
 
   | Module | Keys | For |
   |---|---|---|

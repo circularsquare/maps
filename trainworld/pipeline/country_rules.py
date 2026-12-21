@@ -492,8 +492,8 @@ NATIONAL = {
                                  "Interior household registration end 2024, 2,742,386 aged 0-14 of 23,400,220 (T-897)"),
 }
 
-# T-3762: places the World Bank does not list take a stand-in's employment and age shares, vulnerable employment and
-# GDP (nocar): Guadeloupe, Martinique and Saint-Barthelemy France's; French Guiana its neighbour Suriname's (closer in
+# T-3762: places the World Bank does not list take a stand-in's employment and age shares and vulnerable employment:
+# Guadeloupe, Martinique and Saint-Barthelemy France's; French Guiana its neighbour Suriname's (closer in
 # age and employment than France's: a third of its people are under 15); the Caribbean Netherlands Curacao's; Anguilla
 # and Montserrat Antigua's. No tertiary figure is borrowed (tertiary_share: None)
 WB_STANDIN = {"GP": "FR", "MQ": "FR", "BL": "FR", "GF": "SR", "BQ": "CW", "AI": "AG", "MS": "AG"}

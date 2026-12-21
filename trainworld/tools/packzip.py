@@ -13,7 +13,7 @@ whole read back to it (demandClient's downloadPack) and maps a Range read onto t
 `market-drives.bin` is only ever read whole: it is gzipped as one file, and the game inflates it on seeing the gzip
 magic. No Content-Encoding on either: a range into a stream the browser inflates is not a range into the file.
 
-The pipeline's writers and readers (nocar, enrich_*, merge_cells, pack_gravity) keep working on raw packs in
+The pipeline's writers and readers (enrich_*, merge_cells, pack_gravity) keep working on raw packs in
 data/packs; this runs on a copy at publish time (tools/deploy.py). A pack whose arrays leave non-zero bytes
 uncovered, or whose header points into the .bin from outside `arrays`, is refused.
 

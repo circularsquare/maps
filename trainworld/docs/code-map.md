@@ -595,7 +595,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `places.py`, `place_index.py`: per-zone OSM place lists and sharded world name index
 - `attractions_json.py`, `attractions_osm.py`: world attractions JSON (Wikidata + OSM)
 - `holidays_json.py`, `china_holidays_pattern.py`, `china_holidays.json`: public holidays JSON
-- `glyphs.py`, `nocar.py`: PBF glyphs, legacy no-car layer
+- `glyphs.py`: PBF glyphs
 
 ### World plan, runner and market
 

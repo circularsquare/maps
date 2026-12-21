@@ -31,6 +31,23 @@ BAR = .4
 REGIONS = census.read(Path(__file__).with_name("fit_ranges.json"))
 RANGES = {cc: region["ranges"] for region in REGIONS.values() for cc in region["countries"]}
 DEFAULT_RANGES = {**REGIONS["Europe"]["ranges"], "between": [0.6, 10]}
+# national GDP per head and cars per 1,000 people, the traits a country's row shows beside its fit
+WB_GDP = "https://api.worldbank.org/v2/country/all/indicator/NY.GDP.PCAP.PP.KD?format=json&per_page=400&mrnev=1"
+EUROSTAT_CARS = "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/road_eqs_carhab?format=SDMX-CSV&startPeriod=2015"
+
+
+def national_file(name, url):
+    """data/raw/t562/<name>, fetched first if it is not on disk."""
+    path = census.RAW / "t562" / name
+    if not path.exists():
+        import netget
+        path.parent.mkdir(parents=True, exist_ok=True)
+        content = netget.request(url, timeout=600).content  # before the .part file, so a failure leaves none
+        tmp = f"{path}.{os.getpid()}.part"  # fits at once may fetch the same file
+        with open(tmp, "wb") as f:
+            f.write(content)
+        netget.settle(tmp, str(path))
+    return path
 
 
 def records(root=ROOT):
@@ -196,7 +213,7 @@ def geography(cc, root=ROOT, *, window=False, ids=None):
         target = census.target_data(cc) if window else census.load(cc, root)
     if window and target is None:
         return ids, target, scope, card, None
-    bank = next((r for r in census.read(census.RAW / "t562/worldbank_NY.GDP.PCAP.PP.KD.json")[1]
+    bank = next((r for r in census.read(national_file("worldbank_NY.GDP.PCAP.PP.KD.json", WB_GDP))[1]
                  if r["country"]["id"] == cc), None)
     if target is None:
         if not ids and not window:
@@ -244,7 +261,7 @@ def traits(cc, bank, headers, folder):
         zones = np.bincount(load("zone", np.uint32), weights=load("pop", np.float32))
         dense += zones[zones >= 1500 * (h["gravity"]["zone_m"] / 1000) ** 2].sum()
         total += zones.sum()
-    with (census.RAW / "t562/eurostat_road_eqs_carhab.csv").open(encoding="utf-8") as f:
+    with national_file("eurostat_road_eqs_carhab.csv", EUROSTAT_CARS).open(encoding="utf-8") as f:
         cars = {int(r["TIME_PERIOD"]): float(r["OBS_VALUE"]) for r in csv.DictReader(f)
                 if r["geo"].replace("UK", "GB") == cc and r["OBS_VALUE"]}
     year = min(cars, key=lambda y: abs(y - 2019), default=None)
