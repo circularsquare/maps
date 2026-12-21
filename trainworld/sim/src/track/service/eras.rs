@@ -220,7 +220,7 @@ impl Service {
         on
     }
 
-    /// A line's trip lengths (run, turnaround and `end_wait`) per run and slot.
+    /// A line's trip lengths (run, turnaround and stored overtake wait) per run and slot.
     fn trip_lens(&self, net: &Network, l: usize) -> [f64; 2 * SLOTS] {
         let ls = &self.lines[l];
         std::array::from_fn(|k| if ls.ok && l < net.line_count() && net.slot_worked(k % SLOTS) { ls.trip_len_var(net, l as u32, k / SLOTS, k % SLOTS, 0) } else { 0.0 })

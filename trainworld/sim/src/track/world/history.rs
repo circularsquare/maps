@@ -670,8 +670,12 @@ impl TrackWorld {
         let before = self.line_rates_all();
         let solved = self.net.rest_solved;
         self.restore_to = back.and_then(|b| self.found(b, &before));
+        if let (None, Some(b)) = (&self.restore_to, back) {
+            self.end_k_owed = b.searched.clone();
+        }
         let r = self.commit_with(op, back.is_none(), bill);
         self.restore_to = None;
+        self.end_k_owed.clear();
         let (r, inv) = r?;
         let lines = rates_moved(&before, &self.line_rates_all());
         Ok((r, (inv, Rates { lines, rest_solved: (self.net.rest_solved, solved), ..Default::default() })))
@@ -980,8 +984,8 @@ impl TrackWorld {
                 true
             }
             Some(p) if !p.stale => {
-                let dirty = self.services_time(p.begun, &o.t, o.der, &p.ahead);
-                self.owed_worked(&o.from, o.run, o.later, o.trains, &p.before, p.solved, dirty);
+                let (dirty, searched) = self.services_time(p.begun, &o.t, o.der, &p.ahead);
+                self.owed_worked(&o.from, o.run, o.later, o.trains, &p.before, p.solved, dirty, searched);
                 false
             }
             p => {
@@ -1030,7 +1034,7 @@ impl TrackWorld {
                         true
                     }
                     Err(dirty) => {
-                        self.owed_worked(&o.from, o.run, o.later, o.trains, &before, solved, dirty);
+                        self.owed_worked(&o.from, o.run, o.later, o.trains, &before, solved, dirty, vec![]);
                         false
                     }
                 }
@@ -1040,7 +1044,7 @@ impl TrackWorld {
 
     /// T-4442: owed train work worked out (`settle_owed_step`): what it moved on the run's entry, what it
     /// touched for `take_owed_done`.
-    fn owed_worked(&mut self, from: &OwedFrom, run: u64, later: u32, trains: bool, before: &[Option<LineRates>], solved: bool, dirty: Dirty) {
+    fn owed_worked(&mut self, from: &OwedFrom, run: u64, later: u32, trains: bool, before: &[Option<LineRates>], solved: bool, dirty: Dirty, searched: Vec<u32>) {
         let after = self.line_rates_all();
         let out = if later > 0 { after.iter().map(rates_print).collect() } else { vec![] };
         let lines = rates_moved(before, &after);
@@ -1056,7 +1060,10 @@ impl TrackWorld {
         if let Some(r) = target {
             // A run's first entry carries the whole run's Rates, so drop `local` if any click in the run read trains.
             let local = r.local && !trains;
-            *r = Rates { lines, rest_solved: (self.net.rest_solved, solved), unknown: false, run, out, local };
+            *r = Rates { lines, rest_solved: (self.net.rest_solved, solved), unknown: false, run, out, local, searched: vec![] };
+        }
+        if later > 0 && !searched.is_empty() && matches!(from, OwedFrom::Click { .. }) {
+            self.undo.iter_mut().filter(|b| b.step.1.run == run).for_each(|b| b.step.1.searched = searched.clone());
         }
         match &mut self.owed_done {
             Some(d) => merge_dirty(d, dirty),
@@ -1172,7 +1179,7 @@ impl TrackWorld {
     }
 
     /// T-3646: `restore_to`'s rates, pacing, trains and what the settle kept put back; the lines.
-    fn put_rates(&mut self, set: &[(u32, LineRates)]) -> Vec<u32> {
+    pub(super) fn put_rates(&mut self, set: &[(u32, LineRates)]) -> Vec<u32> {
         let count = self.net.line_count();
         let lines: Vec<u32> = set.iter().map(|e| e.0).filter(|&l| (l as usize) < count).collect();
         for (l, r) in set.iter().filter(|e| (e.0 as usize) < count) {
@@ -1204,7 +1211,7 @@ impl TrackWorld {
     }
 
     /// T-3646: the departures `put_rates` left to the placing, as they were.
-    fn put_phases(&mut self, set: &[(u32, LineRates)]) {
+    pub(super) fn put_phases(&mut self, set: &[(u32, LineRates)]) {
         let count = self.net.line_count();
         let n = &mut self.net;
         for (l, r) in set.iter().filter(|e| (e.0 as usize) < count) {
@@ -1708,7 +1715,7 @@ impl TrackWorld {
     /// The rest of `services_after`: the settle and the placing (`services_settle`), then the timing (`services_time`).
     fn services_end(&mut self, mut b: Begun, t: &super::net::Touch, der: super::net::Derived, a: &Ahead) -> Dirty {
         self.services_settle(&mut b, t, a);
-        self.services_time(b, t, der, a)
+        self.services_time(b, t, der, a).0
     }
 
     /// `services_end` up to the timing: the settle and the departures placed. T-4442: it sets rates, so a click owed
@@ -1811,7 +1818,7 @@ impl TrackWorld {
     }
 
     /// The rest of `services_end`: the timing, and what the edit touched.
-    fn services_time(&mut self, b: Begun, t: &super::net::Touch, der: super::net::Derived, a: &Ahead) -> Dirty {
+    fn services_time(&mut self, b: Begun, t: &super::net::Touch, der: super::net::Derived, a: &Ahead) -> (Dirty, Vec<u32>) {
         #[cfg(test)]
         let mut t_step = crate::track::scans::start();
         let mut direct = b.lines;
@@ -1819,8 +1826,9 @@ impl TrackWorld {
         direct.sort_unstable();
         direct.dedup();
         if self.svc.timing_held.is_none() && b.restored.is_none() {
-            self.owe_end_k(&b.changed, &a.nudged, b.was_end_k);
+            self.owe_end_k(&b.changed, &t.weekend, &a.nudged, b.was_end_k);
         }
+        let searched = self.end_k_owed.clone();
         let svc = b.svc;
         self.retime();
         #[cfg(test)]
@@ -1843,7 +1851,7 @@ impl TrackWorld {
         }
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.resources");
-        Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, resources, lines, service: svc }
+        (Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, resources, lines, service: svc }, searched)
     }
 
     /// Lines to rebuild after an edit: set directly, on track whose change they read (`Derived::moved`), stopping at a

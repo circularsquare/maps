@@ -1516,35 +1516,34 @@ and its number in it (`Run::pattern`, into `Trip::var`; the renderer, boarding, 
 the train's stops read the trip's). Weekends of a line's own run the slot's timetable (the versions
 were worked out against weekday trains). A train whose own version runs longer than the slot's stands
 less at its last stop, down to 60 s (`timing::TURN_MIN_S`), so it still takes its next departure.
-**Round trips on the trains' own waits** (T-3931, Anita 2026-11-21; count lines T-7192, Anita 2026-12-20): on a headway
+**Round trips on the trains' own waits** (T-3931, Anita 2026-11-21; count lines T-7192, Anita 2026-12-20; unified T-7202): on a headway
 line or an eligible count line (sharing no merge with another line, not on a daily timetable, not mixed across period
-counts, and with enough trains for the whole headways needed, `k0 + k1 < N`), where some
+counts, and with enough trains for the whole gaps needed, `k0 + k1 < N`), where some
 train's own version still reaches an end too late for the departure the slot's train takes there (at
 10/30 one local in three waits about 6 min for its express, more than any split of the spare time
-covers), every train of that run and slot stands whole headways more at that end, as many as the latest
-train misses by (`LineSvc::end_wait`, `timing::own_ends` on headway lines; `Network::line_end_k` solved into
-`LineSvc::end_wait` by `LineSvc::solve_round_trip` on count lines, over the reference weekday; a departure whose
+covers), every train of that run and slot stands whole gaps more at that end, as many as the latest
+train misses by (stored once per line, slot and end in `Network::line_end_k`, converted to seconds at the slot's weekday
+rate by `LineSvc::gaps_s`, over the reference weekday; a departure whose
 next is in another stretch of the day is left out, as the fleet changes there anyway, and so is a moved
 train, which fits its move into its own stand or runs the slot's timetable (the floor below), so moving one never changes
 the line's stand, round trip or fleet, T-5536; a run and slot whose every departure is moved has none to size it on and
-stands none, and its moved trains go through the per-train floor below). A whole headway
-moves no departure, so the waits stand: on a headway line the round trip grows by it, and the settle buys the trains
-(at 10/30, 11 trains to 12; at an express phase where both directions miss, a headway at each end); on an eligible count
-line the fleet is fixed, so the round trip is solved once as `base * N / (N - k)` (`LineSvc::round_trip_at`) and the
-rate falls. On headway lines `end_wait` is derived after each retime (`TrackWorld::retime`, at most two rounds), never
-saved; an existing stand that is already long enough,
-under a headway over what is wanted, and within 5% of it rests across edits (and survives a rebuild whose ends did not
-change, T-4442) so small headway drifts do not re-settle every line, while a real headway change still moves it. On
-count lines `line_end_k` is part of the timetable: searched once from `[0, 0]` upward (`timing::search_end_k`) when an
-edit touches the line or a line sharing its passing stations or a merge, saved in `LEK1`, restored on undo/redo/rollback
-(`LineRates::end_k`), and read unchanged on load (an older save without `LEK1` searches once on its first load). **The floor**: on a count line sharing a merge, on a daily timetable, mixed across period counts, or with too few trains for the whole headways needed, a run whose trains on their own versions would on average stand less than that at their last
+stands none, and its moved trains go through the per-train floor below). A whole gap
+moves no departure, so the waits stand: `LineSvc::round_trip_at` adds `k * gap` (`kept_headway` on a headway slot, where
+the settle buys the trains: at 10/30, 11 trains to 12, and at an express phase where both directions miss, a gap at each
+end; or `base / (N - k)` on an eligible count slot, solved once as `base * N / (N - k)`, where the rate falls). For both
+kinds `line_end_k` is part of the timetable: searched once (`timing::search_end_k`: from `[0, 0]` upward for count slots,
+and after `tail_follow` on the timed variants for headway slots) when an edit touches the line or a line sharing its
+passing stations or a merge, saved in `LEK1`, restored on undo/redo/rollback (`LineRates::end_k`), and read unchanged on
+load (a save below `save::END_GAPS_LEVEL` searches once on its first load). When a search moves `line_end_k`,
+`TrackWorld::retime` resolves those lines, settles their `sharing_closure` and weekends once, and times once more; weekend
+trains stand the same seconds as weekday trains (`Network::weekday_tph`). **The floor**: on a count line sharing a merge, on a daily timetable, mixed across period counts, or with too few trains for the whole gaps needed, a run whose trains on their own versions would on average stand less than that at their last
 stop (the round trip is sized on the averages, and the trains run at another phase than the plan's
 best, as the two directions of a pair can) keeps the slot's timetable for that slot, as before; so
 does a pair of lines only one of which runs its own weekends. On any line, a moved train, or one whose next departure is
 moved, whose own version leaves it less than that at its last stop before the departure it really takes next (without
 counting stand a move adds, matching `hand_over`'s unmoved pairing) runs the slot's timetable alone (T-4546;
 `LineSvc::stand_left`, the same test as a move's range); every moved train is checked,
-one moved earlier too, as `end_wait` is sized without its own waits. `end_wait` is in `timing::cluster_key`, so the second round after a load
+one moved earlier too, as `line_end_k` is sized without its own waits. `line_end_k` is in `timing::cluster_key`, so the second timing pass after a search
 times the moved trains on it. The lie (DECISIONS 2026-11-19): riders
 choose, and fleets are sized, on the averages, so in a direction whose phase is not the plan's best the
 figures can differ from the drawn trains by the difference in waits. When the headways are multiples
@@ -2209,8 +2208,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   one track take even turns there and the other meetings choose only among phases nearly as good at
   the merge. **Where the spare time stands** (T-2972, T-7106): a headway line's share of its spare time at its
   last stop sets its reverse departures without a train more or less. Each end has room for
-  `(end_places - others) * headway - (close_stand + end_wait + 60 s)` of spare per train (at least 0,
-  `others` counting whole places `ceil((stand + 60 s) / headway)` for each other running rail line turning
+  `(end_places - others) * headway - (end_stand + 60 s)` of spare per train (at least 0,
+  `end_stand = close_stand + gaps_s`, `others` counting whole places `ceil((whole_stand + 60 s) / headway)` for each other running rail line turning
   at that station from the same end track, `TERMINUS_MARGIN_S = 60 s`). The share stays inside the range
   `[min(lo, hi), max(lo, hi)]` (`hi = min(1, room(last) / spare)`, `lo = max(0, 1 - room(first) / spare)`)
   that leaves the least spare beyond those rooms. Where only one end's track is shared with another running

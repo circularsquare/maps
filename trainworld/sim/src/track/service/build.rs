@@ -760,7 +760,7 @@ thread_local! {
 fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
     let LineSvc {
         ok: _, running: _, stops: _, kind: _, carries_on: _, ends: _, dwell_stops: _, one_way: _, asymmetric: _, runs: _,
-        cars: _, train_len: _, round_trip: _, loop_meet: _, end_wait: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
+        cars: _, train_len: _, round_trip: _, loop_meet: _, trains: _, delay: _, shift: _, bus: _, ferry: _,
         boat: _, bus_size: _, timed: _, only: _,
     } = a;
     let run = |x: &Run, y: &Run| {
@@ -887,12 +887,9 @@ impl Service {
         // the rebuilt lines that are `week`'s builds, ascending
         let mut taken: Vec<u32> = vec![];
         for &l in rebuilt {
-            let (old_ok, old_run, old_kind, old_one_way) = (self.lines[l as usize].ok, self.lines[l as usize].running, self.lines[l as usize].kind, self.lines[l as usize].one_way);
-            let old_end_wait = self.lines[l as usize].end_wait;
-            let old_carries = self.lines[l as usize].carries_on;
+            let (old_ok, old_run, old_carries) = (self.lines[l as usize].ok, self.lines[l as usize].running, self.lines[l as usize].carries_on);
             let old_stops = std::mem::take(&mut self.lines[l as usize].stops);
             let old_only = std::mem::take(&mut self.lines[l as usize].only);
-            let old_ends = (old_stops.first().copied(), old_stops.last().copied());
             if let Some(held) = &mut self.timing_held {
                 if !held.iter().any(|h| h.0 == l) {
                     held.extend(crate::track::timing::take(&mut self.lines[l as usize]).map(|h| (l, h)));
@@ -907,18 +904,7 @@ impl Service {
                 taken.push(l);
             }
             self.lines[l as usize] = built.unwrap_or_else(|| build_line(net, l));
-            let now = &mut self.lines[l as usize];
-            // T-4442: keep a line's `own_ends` stand across a rebuild whose ends did not change
-            // (so edits along a running line do not reset it to 0 and re-settle every line);
-            // `svc_rest`'s `old_end_wait` is always zero, so `week`'s never leaks into weekends.
-            let same_ends = now.ok && old_ok && now.running && old_run
-                && now.kind == old_kind && now.one_way == old_one_way && now.carries_on == old_carries
-                && (now.stops.first().copied(), now.stops.last().copied()) == old_ends;
-            now.end_wait = if same_ends {
-                std::array::from_fn(|lev| if net.auto_at(l as usize, lev).is_some_and(|a| a > 0) { old_end_wait[lev] } else { [0.0; 2] })
-            } else {
-                [[0.0; 2]; SLOTS]
-            };
+            let now = &self.lines[l as usize];
             if now.ok != old_ok || now.running != old_run || now.stops != old_stops || now.only != old_only || now.carries_on != old_carries {
                 demand.push(l);
             }
@@ -1015,7 +1001,7 @@ impl Service {
                 for lev in net.slots() {
                     let (a, b) = (&ls.runs[0].prof[lev], &ls.runs[1].prof[lev]);
                     ls.delay[lev] = a.hold + if ls.one_way { 0.0 } else { b.hold };
-                    ls.solve_round_trip(net, l, lev, a.duration, b.duration, stand);
+                    ls.round_trip[lev] = ls.round_trip_at(net, l, lev, a.duration, b.duration, stand);
                     ls.trains[lev] = ls.fleet(ls.round_trip[lev], net.line_tph[l][lev] as f64);
                 }
             }

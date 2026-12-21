@@ -380,9 +380,15 @@ impl Network {
     pub fn line_phase_of(&self, l: u32) -> [f32; SLOTS] {
         self.line_phase.get(l as usize).copied().unwrap_or([0.0; SLOTS])
     }
-    /// T-7192: a count line's stored whole-headway end stand per slot (`line_end_k`; `None` past the end).
+    /// T-7192/T-7202: a line's stored whole-gap end stand per slot (`line_end_k`; `None` past the end).
     pub fn end_k_of(&self, l: usize) -> [Option<[u32; 2]>; SLOTS] {
         self.line_end_k.get(l).copied().unwrap_or([None; SLOTS])
+    }
+    /// T-7202: weekday rate (trains/h) of line `l` in slot `lev`, reading `line_tph_rest` while
+    /// `placing_rest` has swapped the weekend rates into `line_tph` (as `offset_at` does).
+    pub fn weekday_tph(&self, l: usize, lev: usize) -> f64 {
+        let v = if self.placing_rest { &self.line_tph_rest } else { &self.line_tph };
+        v.get(l).map_or(0.0, |t| t[lev] as f64)
     }
     /// T-3742: the offset line `l`'s departures in slot `s` are held at (`line_offset`), None where the spacing places them.
     pub fn offset_at(&self, l: u32, s: usize) -> Option<f32> {

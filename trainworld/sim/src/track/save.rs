@@ -481,6 +481,10 @@ const _: () = assert!(LEVEL >= MET_PAIRS_LEVEL);
 /// lines that take a passing stretch's side track without stopping there again once on load (no new bytes).
 pub const THROUGH_TRACK_LEVEL: u32 = 104;
 const _: () = assert!(LEVEL >= THROUGH_TRACK_LEVEL);
+/// T-7202: first level whose `LEK1` rows include headway lines as well as count lines; saves below it
+/// search every line's whole-gap end stands once on load (`Network::end_k_old`, no new bytes).
+pub const END_GAPS_LEVEL: u32 = 108;
+const _: () = assert!(LEVEL >= END_GAPS_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.

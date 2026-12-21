@@ -1353,12 +1353,13 @@ pub struct Network {
     /// T-1925: `line_phase` is placed (a save carried it, or a load placed every line), so a
     /// reload keeps it rather than placing every line
     pub phases_placed: bool,
-    /// T-7192: by line id and slot, whole headways a count line stands longer at each run's end
-    /// (`Some([k0, k1])`), or `None` (floor where its stand is short). Written only by the search
-    /// an edit triggers (`TrackWorld::retime`), read unchanged by everything else; saved in `LEK1`.
+    /// T-7192/T-7202: by line id and slot, whole gaps a line stands longer at each run's end
+    /// (`Some([k0, k1])`), or `None` (no gaps on headway slots; `floor` on count slots). Written
+    /// only by the search an edit owes (`TrackWorld::retime`), read unchanged by everything else;
+    /// saved in `LEK1`.
     pub line_end_k: Vec<[Option<[u32; 2]>; SLOTS]>,
-    /// T-7192: loaded from a save without `LEK1`; `rebuild_service` takes it and owes every line
-    /// one search on its first load.
+    /// T-7192/T-7202: loaded from a save below `save::END_GAPS_LEVEL`; `rebuild_service` takes it
+    /// and owes every line one search on its first load.
     pub end_k_old: bool,
     /// T-3542: the slot serving each period (`period_slot`). Every line sets three rows, so it is
     /// `PERIOD_SLOT_3`; a test may set every period its own slot to work all five out

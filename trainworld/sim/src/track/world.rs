@@ -39,7 +39,7 @@ use ops::{collect_set_rates, merge_results, op_lines, pairs_as_set, plan_spread_
 use reroute::{merge_derived, same_issue};
 pub use settle::{auto_trains, fleet_for, SETTLE_UPDATES};
 pub(crate) use settle::AUTO_SLACK;
-use settle::{PaceIn, OWN_END_ROUNDS, SETTLED};
+use settle::{PaceIn, SETTLED};
 #[cfg(test)]
 use settle::{hold_circles, repeat_period, Swing, CYCLE_MAX, SETTLE_ROUNDS, SWING_NEAR, SWING_SHARE};
 
@@ -184,7 +184,7 @@ struct LineRates {
     phases: [[f32; SLOTS]; 4],
     /// its `settle_kept` and `settle_kept_rest` entries
     kept: [Vec<(u32, usize, u32, u64, u32)>; 2],
-    /// T-7192: count-line whole-headway end stands (`Network::line_end_k`)
+    /// T-7192/T-7202: stored whole-gap end stands (`Network::line_end_k`)
     end_k: [Option<[u32; 2]>; SLOTS],
 }
 
@@ -207,6 +207,9 @@ struct Rates {
     out: Vec<u64>,
     /// T-6560: the edit changed nothing running trains read, so its undo or redo is answered (`step_local`).
     local: bool,
+    /// T-7202: lines searched for `line_end_k` in a multi-click run (`owed_worked`), so undoing one
+    /// click as an edit owes them too.
+    searched: Vec<u32>,
 }
 
 #[cfg(test)]
@@ -496,7 +499,7 @@ pub struct TrackWorld {
     pub(crate) impact: Vec<LineImpact>,
     /// T-5417: one-shot flag set around `add_route` when the route is a player-drawn crossover.
     pub(crate) manual_xo: bool,
-    /// T-7192: lines owed a count-line `line_end_k` search in the next `retime` (set by `services_time` or old-save load).
+    /// T-7192/T-7202: lines owed a `line_end_k` search in the next `retime` (set by `services_time`, `commit_recorded`, or old-save load).
     pub(crate) end_k_owed: Vec<u32>,
     /// Tests: whether edits and drop assert the rule checks (`invariants_tests.rs`; off for a test that breaks them on purpose).
     #[cfg(test)]

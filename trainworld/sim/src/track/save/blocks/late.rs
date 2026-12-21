@@ -758,7 +758,6 @@ pub(crate) fn write_lek1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
 
 pub(crate) fn read_lek1(r: &mut R, c: &mut DecodeCtx, tag: &[u8; 4]) -> Result<(), String> {
     if !r.take_tag(tag) {
-        c.net.end_k_old = true;
         return Ok(());
     }
     for _ in 0..r.u()? {

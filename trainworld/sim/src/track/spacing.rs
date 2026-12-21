@@ -233,12 +233,12 @@ fn end_room(net: &Network, svc: &Service, split: &[[f32; SLOTS]], l: u32, r: usi
         for or in 0..ols.live_runs() {
             if !ols.carries_on[or] && ols.runs[or].nodes.last() == Some(&end_node) {
                 let oshare = split.get(o as usize).map_or(0.5, |s| s[lev] as f64);
-                let ostand = super::timing::stand_at(net, svc, o as usize, or, lev, oshare) + ols.end_wait[lev][or];
+                let ostand = super::timing::whole_stand(net, svc, o as usize, or, lev, oshare);
                 others += ((ostand + TERMINUS_MARGIN_S) / oh - 1e-6).ceil().max(0.0);
             }
         }
     }
-    ((places - others) * h - (ls.close_stand(net, l, r) + ls.end_wait[lev][r] + TERMINUS_MARGIN_S)).max(0.0)
+    ((places - others) * h - (ls.end_stand(net, l as usize, lev, r) + TERMINUS_MARGIN_S)).max(0.0)
 }
 
 /// T-7106: the range `[a, b]` of shares at the last stop that leave the least spare beyond both

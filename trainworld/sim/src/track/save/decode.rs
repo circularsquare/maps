@@ -68,6 +68,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     net.legacy_old = level < super::LEGACY_LEVEL;
     net.conns_old = level < super::STORED_JOINS_LEVEL;
     net.links_old = level < super::LINKED_ENDS_LEVEL;
+    net.end_k_old = level < super::END_GAPS_LEVEL;
     let n_lines = r.ux()?;
     let mut dead_node = None;
     for _ in 0..n_lines {

@@ -232,12 +232,6 @@ pub struct LineSvc {
     /// both laps traverse in the same direction, used to space lap 1 half a headway after lap 0
     /// there. `None` for circles (no shared same-direction track) and open/one-way lines.
     pub loop_meet: Option<[f64; 2]>,
-    /// T-3931/T-7192: per slot and run, whole headways more its trains stand at the end of that
-    /// run (s), so the one whose own timetable runs longest still makes its next departure there.
-    /// Headway slots: written by `timing::own_ends`. Count slots: a solve output written only by
-    /// `solve_round_trip` from `Network::line_end_k` (`k * hw`). In the round trip and each trip's
-    /// length, never in the departure pattern (a whole headway moves no departure). Derived, never saved.
-    pub end_wait: [[f64; 2]; SLOTS],
     pub trains: [u32; SLOTS],
     /// Per slot: capacity delay over the round trip.
     pub delay: [f64; SLOTS],
@@ -528,21 +522,43 @@ impl LineSvc {
             v => r.vars[level].get(v as usize - 1).map_or(&r.prof[level], |x| &x.prof),
         }
     }
+    /// T-7202: stored whole-gap overtake wait at run `r`'s end in slot `lev` (s), at the slot's
+    /// weekday rate (`Network::weekday_tph`); exactly 0.0 when none is stored or the rate is 0.
+    pub fn gaps_s(&self, net: &Network, l: usize, lev: usize, r: usize) -> f64 {
+        let Some([k0, k1]) = net.end_k_of(l)[lev] else { return 0.0 };
+        let k = [k0, k1][r];
+        if k == 0 {
+            return 0.0;
+        }
+        let tph = net.weekday_tph(l, lev);
+        if tph > 0.0 { k as f64 * (3600.0 / tph) } else { 0.0 }
+    }
+    /// T-7202: turnaround at run `r`'s end plus its stored overtake wait (s).
+    pub fn end_stand(&self, net: &Network, l: usize, lev: usize, r: usize) -> f64 {
+        self.close_stand(net, l as u32, r) + self.gaps_s(net, l, lev, r)
+    }
+    /// T-7202: trains of line `l` busy in slot `lev` at rate `tph` (trains/h) and round trip `trip`
+    /// (s), counting standing overtake-wait trains whole (`k`) and scaling the rest by `tph / 3600`.
+    /// With no stored gaps this is `tph * trip / 3600.0`.
+    pub fn busy_trains(&self, net: &Network, l: usize, lev: usize, trip: f64, tph: f64) -> f64 {
+        let k = net.end_k_of(l)[lev].map_or(0, |[a, b]| a + b);
+        if k == 0 {
+            return tph * trip / 3600.0;
+        }
+        let gap = if let Some(hw) = net.auto_at(l, lev).filter(|&a| a > 0) {
+            hw as f64
+        } else {
+            let n = net.trains_at(l, lev) as f64;
+            if (k as f64) < n { trip / n } else { 0.0 }
+        };
+        let run = (trip - k as f64 * gap).max(0.0);
+        tph * run / 3600.0 + k as f64
+    }
     /// `trip_len` for a trip with variant `var`: a train that ran its own timetable still takes
     /// its next departure as the slot's would, standing less at the end where it waited longer on
-    /// the way, down to `params::TURN_MIN_S` (T-3346 stage 2); with the end's `end_wait` on
-    /// (snapped to whole headways at the current rate so a stand kept slightly over by T-4442
-    /// never pushes a `var == 0` train past its next departure when `split == 0`).
+    /// the way, down to `params::TURN_MIN_S` (T-3346 stage 2); with the end's stored overtake wait on.
     pub fn trip_len_var(&self, net: &Network, line: u32, run: usize, level: usize, var: u8) -> f64 {
-        let mut ew = self.end_wait[level][run];
-        if ew > 0.0 && net.auto_at(line as usize, level).is_some_and(|a| a > 0) {
-            let tph = net.line_tph.get(line as usize).map_or(0.0, |t| t[level] as f64);
-            if tph > 0.0 {
-                let hw = 3600.0 / tph;
-                ew = ((ew / hw + 1e-6).floor() * hw).min(ew);
-            }
-        }
-        let mean = self.trip_len(net, line, run, level) + ew;
+        let mean = self.trip_len(net, line, run, level) + self.gaps_s(net, line as usize, level, run);
         if var == 0 {
             return mean;
         }
@@ -554,51 +570,33 @@ impl LineSvc {
     pub fn stand_left(&self, t: &Trip) -> Option<f64> {
         Some(t.next? - t.draw - self.prof_of(t.run as usize, t.level as usize, t.var).duration)
     }
-    /// `round_trip_of` at slot `lev`, with its ends' stand: on a count slot with stored
-    /// `Network::line_end_k` whole headways `k < N`, solved once as `base * N / (N - k)`; on a
-    /// headway slot, `base + end_wait[0] + end_wait[1]`.
+    /// `round_trip_of` at slot `lev`, with its ends' stored whole-gap stand (`Network::line_end_k`):
+    /// on a headway slot, `base + k * kept_headway`; on a count slot with `k < N`,
+    /// `base * N / (N - k)`. With no gaps, returns `base` untouched.
     pub fn round_trip_at(&self, net: &Network, l: usize, lev: usize, a: f64, b: f64, stand: [f64; 2]) -> f64 {
         let base = self.round_trip_of(a, b, stand);
-        if !net.auto_at(l, lev).is_some_and(|a| a > 0) {
-            if let Some([k0, k1]) = net.end_k_of(l)[lev] {
-                let k = k0 as f64 + k1 as f64;
-                let n = net.trains_at(l, lev) as f64;
-                if k > 0.0 && k < n {
-                    return base * n / (n - k);
-                }
-            }
+        let Some([k0, k1]) = net.end_k_of(l)[lev] else { return base };
+        let k = k0 as f64 + k1 as f64;
+        if k == 0.0 {
             return base;
         }
-        base + self.end_wait[lev][0] + self.end_wait[lev][1]
-    }
-    /// Sets `round_trip[lev]` from `round_trip_at`, and on a count slot writes `end_wait[lev]`
-    /// as the solve output `k * base / (N - k)`.
-    pub fn solve_round_trip(&mut self, net: &Network, l: usize, lev: usize, a: f64, b: f64, stand: [f64; 2]) {
-        let base = self.round_trip_of(a, b, stand);
-        if !net.auto_at(l, lev).is_some_and(|a| a > 0) {
-            // Solve output for count lines (T-7192): the sole writer of `end_wait` on count slots.
-            if let Some([k0, k1]) = net.end_k_of(l)[lev] {
-                let k = k0 as f64 + k1 as f64;
-                let n = net.trains_at(l, lev) as f64;
-                if k > 0.0 && k < n {
-                    let hw = base / (n - k);
-                    self.end_wait[lev] = [k0 as f64 * hw, k1 as f64 * hw];
-                    self.round_trip[lev] = base * n / (n - k);
-                    return;
-                }
-            }
-            self.end_wait[lev] = [0.0, 0.0];
-            self.round_trip[lev] = base;
+        if let Some(hw) = net.auto_at(l, lev).filter(|&a| a > 0) {
+            base + k * hw as f64
         } else {
-            self.round_trip[lev] = base + self.end_wait[lev][0] + self.end_wait[lev][1];
+            let n = net.trains_at(l, lev) as f64;
+            if k < n {
+                base * n / (n - k)
+            } else {
+                base
+            }
         }
     }
-    /// Re-solve `round_trip` (and count-slot `end_wait`) for every worked slot from current profiles.
+    /// Re-solve `round_trip` for every worked slot from current profiles.
     pub fn resolve(&mut self, net: &Network, l: usize) {
         let stand = self.close_stands(net, l as u32);
         for lev in net.slots() {
             let (a, b) = (self.runs[0].prof[lev].duration, self.runs[1].prof[lev].duration);
-            self.solve_round_trip(net, l, lev, a, b, stand);
+            self.round_trip[lev] = self.round_trip_at(net, l, lev, a, b, stand);
         }
     }
     pub fn after(&self, r: usize) -> usize {

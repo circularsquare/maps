@@ -83,14 +83,6 @@ fn same_as_global(w: &TrackWorld, what: &str) {
         for r in 0..2 {
             assert_eq!((&x.runs[r].holds, &x.runs[r].stop_holds), (&y.runs[r].holds, &y.runs[r].stop_holds), "{what}: line {l} run {r}");
         }
-        // (a headway line's stand at its ends for its trains' own timetables, `timing::own_ends`, is worked out after the
-        // trains are timed, which `update_all` does not do)
-        let mut y = y.clone();
-        y.end_wait = x.end_wait;
-        let stand = y.close_stands(&w.net, l as u32);
-        for lev in w.net.slots() {
-            y.round_trip[lev] = y.round_trip_at(&w.net, l, lev, y.runs[0].prof[lev].duration, y.runs[1].prof[lev].duration, stand);
-        }
         assert_eq!((x.round_trip, x.delay), (y.round_trip, y.delay), "{what}: line {l}");
     }
 }
@@ -422,11 +414,11 @@ fn passing_tracks_where_express_never_catches_local_change_nothing() {
             }
         }
         let rt0 = w.svc.lines[local as usize].round_trip[HIGH];
-        let ew0 = w.svc.lines[local as usize].end_wait[HIGH];
+        let ew0 = [0, 1].map(|r| w.svc.lines[local as usize].gaps_s(&w.net, local as usize, HIGH, r));
         let ert0 = w.svc.lines[express as usize].round_trip[HIGH];
         set_passing(&mut w, &[n[2]], true);
         let rt1 = w.svc.lines[local as usize].round_trip[HIGH];
-        let ew1 = w.svc.lines[local as usize].end_wait[HIGH];
+        let ew1 = [0, 1].map(|r| w.svc.lines[local as usize].gaps_s(&w.net, local as usize, HIGH, r));
         let vars: Vec<Vec<f64>> = (0..2).map(|r| w.svc.lines[local as usize].runs[r].vars[HIGH].iter().map(|v| v.prof.duration).collect()).collect();
         let durs = [w.svc.lines[local as usize].runs[0].prof[HIGH].duration, w.svc.lines[local as usize].runs[1].prof[HIGH].duration];
         let ph = (w.net.line_phase_of(local)[HIGH], w.net.line_phase_of(express)[HIGH]);

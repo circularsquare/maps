@@ -168,9 +168,6 @@ const PACE_SLACK: f64 = 0.002;
 /// T-2973: a merge this full is shared out evenly.
 const PACE_FULL_RHO: f64 = 0.98;
 const PACE_ROUNDS: usize = 3;
-/// T-3931: most rounds of "round trip from the trains' own timetables, settle, time again" per
-/// retime (`TrackWorld::retime`).
-pub(super) const OWN_END_ROUNDS: usize = 2;
 /// T-3388: a count line's headway moving by no more than this share keeps its merge's pacing, while
 /// the line can still run its pace. A line on the edge of a set moves its own round trip by about
 /// 0.2% as it joins or leaves it.
@@ -670,7 +667,7 @@ impl TrackWorld {
                 let n = counts[k];
                 let keep = slots.iter().map(|&lev| {
                     if worst[l][lev].0 > 2.0 - FULL_RHO { return n; }
-                    let fit = self.net.line_tph[l][lev] as f64 * trip[lev] / 3600.0;
+                    let fit = self.svc.lines[l].busy_trains(&self.net, l, lev, trip[lev], self.net.line_tph[l][lev] as f64);
                     if self.net.running_trains(l, lev, trip[lev]) - fit <= 1e-4 { return n; }
                     n.min(each * (fit / each as f64 - 1e-6).ceil().max(0.0) as u32)
                 }).max().unwrap_or(n);
