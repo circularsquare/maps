@@ -3,9 +3,7 @@
 // members are every station whose platform touches it, at any level: the platform's centre line as
 // the complexes see it (`platformOffsets`, the drawn box's line) inside the outline or within
 // BUILDING_TOUCH_M of an edge. Members are worked out again whenever stations or outlines change, never
-// saved. A building joins its members into one complex as a passage would (`buildingLinks`, passed
-// with the player's links to `buildComplexes` and `ComplexBuilder`); unlike a passage it does not
-// make the walk faster. The track model applies the same rule over its own track for its refusals.
+// saved. A building joins its members into one complex without speeding up the walk.
 //
 // Pure geometry, no signals (checks/t2217-buildings.mjs runs it in node).
 
@@ -109,7 +107,7 @@ export function buildingLinks(buildings: readonly BuildingInput[], stations: rea
 let lastStations: readonly Geo[] | null = null;
 let lastKey = "";
 let lastLinks: [StationId, StationId][] = [];
-/** `links` with the buildings' pairs after them, for the complexes; the buildings' pairs worked out
+/** `links` with the buildings' pairs after them, for removing a join in `cutPairs`; the buildings' pairs worked out
  * again only when the stations list or an outline changed. `links` itself when there are none. */
 export function withBuildingLinks<T extends readonly (readonly [StationId, StationId])[]>(links: T, buildings: readonly BuildingInput[] | undefined, stations: readonly Geo[], kAt: (y: number) => number): T | (readonly [StationId, StationId])[] {
   if (!buildings?.length) return links;

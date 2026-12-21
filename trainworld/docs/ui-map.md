@@ -714,16 +714,16 @@ number) and shows n as its symbol.
   complex view every member, bridge and connector is drawn selected. A click on a station picks it
   even over bubbles [T-1515].
 
-**Station complexes** [T-146, T-1859, `game/complexes.ts`; the same rule in the track model,
-`sim/src/track/complexes.rs`, gives demand's, T-3962]: stations whose platforms come within
-50 m, centre line to centre line, are linked. The drawn box follows the track, starting at
+**Station complexes** [T-146, T-1859, T-3962, T-7310]. The track model
+(`sim/src/track/complexes.rs`) links stations whose platforms come within
+50 m, centre line to centre line. The drawn box follows the track, starting at
 the node at a dead end (`workers/platformLines.ts`). Stations whose
 centres are within 100 m (demand's merge distance) are linked too, whatever their levels; a complex is everything linked
 directly or through others, plus the player's links [T-197] and every station touching one station
-building [T-2217]. Worked out whenever stations or links change; only links and buildings are saved.
+building [T-2217]. Each station row carries its complex and distance group. Names use the same rule with ports left out.
 Riders change between any two stations of a complex on foot [T-161, [demand-kernel.md](demand-kernel.md) 4.4].
 A complex has one name [T-3288, T-3750]: its oldest typed name, else its oldest station's, bound stations or not
-(`game/complexLead.ts` `nameSource`, applied in `workers/stateRows.ts` `foldNames`; the model keeps each station's
+(`game/complexLead.ts` `nameSource`, applied in `workers/stateRows.ts` `foldComplex`; the model keeps each station's
 stored name). Every station bound to it shows it, so the map labels it once, and so does a station building nobody
 named; an unbound station shows its own name [T-3759, ui-inspectors.md "Renaming"], beside its building's name too.
 Far out (below zoom 13, where buildings' names start) a complex has one label, its complex's name, at its name with

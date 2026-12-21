@@ -315,12 +315,17 @@ impl TrackApi {
         ids.iter().filter(|&&e| self.w.net.edge_ok(e)).flat_map(|&e| std::iter::once(e).chain(super::kept::edge_flags(&self.w.net, e))).collect()
     }
 
-    /// T-4299: per live node among `ids`, 9 numbers: id, off, named, unbound, one track (0, 1, 2), one platform, fare zone,
-    /// upgrades, upgrade upkeep a game day US$M (`kept::node_flags`, `station_upgrade_upkeep`).
+    pub fn peek_flag_nodes(&mut self) -> Vec<u32> {
+        self.kept_now();
+        self.kept.peek_flag_nodes()
+    }
+
+    /// T-4299: per live node among `ids`, 11 numbers: id, off, named, unbound, one track (0, 1, 2), one platform, fare zone,
+    /// upgrades, upgrade upkeep a game day US$M, complex, distance group.
     pub fn node_flags_of(&mut self, ids: &[u32]) -> Vec<f64> {
         self.kept_now();
         let n = &self.w.net;
-        ids.iter().filter(|&&v| n.node_ok(v)).flat_map(|&v| std::iter::once(v as f64).chain(super::kept::node_flags(n, v).map(|x| x as f64)).chain([self.kept.up_of(v)])).collect()
+        ids.iter().filter(|&&v| n.node_ok(v)).flat_map(|&v| std::iter::once(v as f64).chain(super::kept::node_flags(n, v).map(|x| x as f64)).chain([self.kept.up_of(v)]).chain(self.kept.groups.get(&v).map_or([v, v], |g| [g[0], g[1]]).map(f64::from))).collect()
     }
 
     /// T-4214: `take_touched` without taking: what the edits since the last take touched, for the page's clickable map

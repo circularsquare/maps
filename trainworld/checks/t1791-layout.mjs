@@ -3,26 +3,15 @@
 // synthetic cases for the rules: termini and meetings named, skip-stop drawn apart, express stops
 // named, branches continuous with their stops together. Prints each diagram as text. From the maps root:
 //   node trainworld/checks/t1791-layout.mjs
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
-import init, { TrackApi } from '../app/src/wasm/track/sim.js';
-import { loadApp, REAL_SAVE } from './lib.mjs';
+import { openTrack } from './diagram-saves.mjs';
+import { loadApp } from './lib.mjs';
 
-const { buildComplexes } = await loadApp('src/game/complexes.ts');
 const { groupLayout, pathPlaces, PITCH, SPREAD, NAME_H } =await loadApp('src/game/groupLayout.ts');
 
-await init({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
-
-function open(file, lng, lat) {
-  const raw = gunzipSync(readFileSync(file));
-  const api = new TrackApi(lng, lat, true);
-  if (!api.load(raw.subarray(8 + raw.readUInt32LE(4)))) throw new Error(`${file} did not load`);
-  const ni = api.nodes_info(), geo = [];
-  for (let i = 0; i < ni.length; i += 10) if (ni[i + 7] > 0) geo.push({ id: String(ni[i]), x: ni[i + 1], y: ni[i + 2], heading: ni[i + 9], length: ni[i + 7] });
-  const fl = api.station_links(), links = [];
-  for (let k = 0; k + 1 < fl.length; k += 2) links.push([String(fl[k]), String(fl[k + 1])]);
-  const cx = buildComplexes(geo, links);
-  const key = (s) => { const c = cx.of.get(s); return c === undefined ? s : `c${c}`; };
+function open(name) {
+  const api = openTrack(name);
+  const cx = api.node_complexes();
+  const key = (s) => { const c = cx[Number(s)]; return c === undefined || c === 0xffffffff ? s : `c${c}`; };
   const li = api.lines_info(), ids = [];
   for (let i = 0; i < li.length; i += 25) ids.push(li[i]);
   const byName = (n) => ids.find((x) => api.line_name(x).replace(/^subway /, '') === n);
@@ -154,7 +143,7 @@ const seqOf = (str) => str.split(' ').map((s) => (s.startsWith('(') ? P(s.slice(
 
 // ---- New York: the 4, 5, 6 and a copy of the 4
 {
-  const ny = open(REAL_SAVE, -73.985, 40.758);
+  const ny = open('nyc');
   const ls = ['4', '5', '6'].map(ny.byName);
   check(ls.every((l) => l !== undefined), 'the 4, 5 and 6 are in the save');
   const lines = [...ls.map((l) => ({ num: l, places: ny.placesOf(l) })), { num: 999, places: ny.placesOf(ls[0]) }];
@@ -174,7 +163,7 @@ const seqOf = (str) => str.split(' ').map((s) => (s.startsWith('(') ? P(s.slice(
 }
 // ---- Tokyo: the Tokaido, Yokosuka, Shonan-Shinjuku and Ueno-Tokyo lines, which meet and part
 {
-  const ty = open(new URL('../data/packs/real/tyo.save', import.meta.url), 139.7, 35.68);
+  const ty = open('tyo');
   const names = ['東海道本線', '横須賀線', '湘南新宿ライン', '上野東京ライン（1）'];
   const ls = names.map(ty.byName);
   check(ls.every((l) => l !== undefined), 'the Tokyo lines are in tyo.save');

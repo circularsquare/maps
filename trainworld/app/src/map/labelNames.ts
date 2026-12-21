@@ -103,7 +103,7 @@ export interface NamePlan {
 }
 
 /** T-4150 stage 2: what changed since the stations and complexes the index holds (`from`, `fromCx`): the stations that
- * differ, each before and after, and those whose complex may (game/complexBuilder.ts `complexChanges`). The stations
+ * differ, each before and after, and those whose complex may (game/complexes.ts `complexChanges`). The stations
  * keep their order (the model's, by id). */
 export interface NameHint {
   from: readonly StationInput[];

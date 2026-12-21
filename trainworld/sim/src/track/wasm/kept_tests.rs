@@ -97,6 +97,12 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
     same(&mut a, "an edit after the load");
     kept_flags_match_join_and_one_track_getters();
     t6837_end_stop_drop_meta_matches_phases_while_owed();
+    t7310_links_leave_dots_separate_and_flag_both_sides_of_a_split();
+    t7310_distance_chain_and_edits();
+    t7310_reshape_and_building();
+    t7310_port_bridges_complex_but_not_names();
+    t7310_only_nearby_pairs_tested();
+    t7310_line_turns_old_junction_platform_into_building();
 }
 
 /// T-7056: incremental edge join and one-track station flags match the WASM getters (`join_edges`,
@@ -142,7 +148,7 @@ fn kept_flags_match_join_and_one_track_getters() {
     assert_eq!(ef[4], a.w.net.edge_join_code(single_join_edge));
     let nf = a.node_flags_of(&[st_double, st_single]);
     assert_eq!(nf[4] as u32, 1);
-    assert_eq!(nf[13] as u32, 2);
+    assert_eq!(nf[11 + 4] as u32, 2);
     same(&mut a, "initial join and one-track stations");
 
     // Incremental toggle -> undo -> redo reports dirty nodes and stays in sync with getters.
@@ -224,4 +230,160 @@ fn t6837_end_stop_drop_meta_matches_phases_while_owed() {
     assert!(a.svc_geom(l0).is_some(), "settled line {l0} regains service geometry");
     assert_ne!(a.line_phase_stamp(l0), empty_stamp, "settled line {l0} must regain a non-empty phase stamp");
     check_step(&mut a, &l1_before, l1_stamp_before, "settled after drop");
+}
+
+fn t7310_links_leave_dots_separate_and_flag_both_sides_of_a_split() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    let (_, x) = rail(&mut a, 2, 1000.0, 0.0, true);
+    let (_, y) = rail(&mut a, 2, 1000.0, 400.0, true);
+    let (p, q) = (x[1], y[1]);
+    same(&mut a, "constructed");
+    assert_eq!(a.link_stations(p, q), 0, "{}", a.issues());
+    same(&mut a, "linked");
+    assert_eq!(a.kept.groups[&q], [p, q, p]);
+    a.take_flag_changes();
+    assert_eq!(a.unlink_stations(p, q), 0);
+    same(&mut a, "unlinked");
+    let flags = a.peek_flag_nodes();
+    assert!(flags.contains(&p) && flags.contains(&q));
+    assert_eq!(a.kept.groups[&q], [q; 3]);
+}
+
+fn group_route(a: &mut TrackApi, y: f64) -> u32 {
+    let ends = [0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    a.w.net.node_ports[a.route_end() as usize].ends()[0] >> 1
+}
+
+fn group_station(a: &mut TrackApi, e: u32, x: f64, y: f64) -> u32 {
+    assert_eq!(a.add_station(2, e, x, y, 200, "S".into()), 0, "{}", a.issues());
+    a.last_stations()[0]
+}
+
+fn t7310_distance_chain_and_edits() {
+    let mut a = TrackApi::new(0.0, 0.0, true);
+    a.set_cash(1e9);
+    let e = group_route(&mut a, 0.0);
+    let f = group_route(&mut a, 90.0);
+    let p = group_station(&mut a, e, 500.0, 0.0);
+    same(&mut a, "placed");
+    let q = group_station(&mut a, e, 730.0, 0.0);
+    let r = group_station(&mut a, e, 990.0, 0.0);
+    let s = group_station(&mut a, f, 500.0, 90.0);
+    same(&mut a, "chain");
+    assert_eq!(a.kept.groups[&q], [p; 3], "30 m end gap");
+    assert_eq!(a.kept.groups[&s], [p; 3], "90 m between centres");
+    assert_eq!(a.kept.groups[&r], [r; 3], "60 m end gap");
+    assert_eq!(a.move_node(r, 960.0, 0.0), 0, "{}", a.issues());
+    same(&mut a, "moved");
+    assert_eq!(a.kept.groups[&r], [p; 3]);
+    assert_eq!(a.separate(p, q, &[p, q]), 0);
+    same(&mut a, "separate");
+    assert_eq!(a.kept.groups[&r], [q; 3]);
+    assert_eq!(a.undo(), 0);
+    same(&mut a, "undo");
+    assert_eq!(a.kept.groups[&r], [p; 3]);
+    assert_eq!(a.redo(), 0);
+    same(&mut a, "redo");
+    assert_eq!(a.remove_station(q), 0, "{}", a.issues());
+    same(&mut a, "removed");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    same(&mut a, "construct");
+}
+
+fn t7310_reshape_and_building() {
+    let mut a = TrackApi::new(0.0, 0.0, true);
+    a.set_cash(1e9);
+    let e = group_route(&mut a, 0.0);
+    let f = group_route(&mut a, 120.0);
+    let p = group_station(&mut a, e, 1900.0, 0.0);
+    let q = group_station(&mut a, f, 2050.0, 120.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    same(&mut a, "parallel");
+    assert_eq!(a.kept.groups[&q], [q; 3]);
+    let hall = |y| [1800.0, -30.0, 2200.0, -30.0, 2200.0, y, 1800.0, y];
+    assert_eq!(a.add_building(&hall(150.0), String::new()), 0, "{}", a.issues());
+    same(&mut a, "added hall");
+    assert_eq!(a.kept.groups[&q], [p, q, p]);
+    let b = a.last_building();
+    assert_eq!(a.reshape_building(b, &hall(30.0)), 0);
+    same(&mut a, "reshaped hall");
+    assert_eq!(a.kept.groups[&q], [q; 3]);
+    assert_eq!(a.remove_building(b), 0);
+    same(&mut a, "removed hall");
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 90.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    same(&mut a, "reshaped track");
+    assert_eq!(a.kept.groups[&q], [p; 3]);
+}
+
+fn t7310_port_bridges_complex_but_not_names() {
+    let mut a = TrackApi::new(0.0, 0.0, true);
+    a.set_cash(1e9);
+    let e = group_route(&mut a, 0.0);
+    let f = group_route(&mut a, 180.0);
+    let p = group_station(&mut a, e, 500.0, 0.0);
+    let q = group_station(&mut a, f, 500.0, 180.0);
+    same(&mut a, "before port");
+    assert_eq!(a.add_port(500.0, 90.0, 600.0, 90.0, "Port".into()), 0, "{}", a.issues());
+    same(&mut a, "port");
+    assert_eq!(a.kept.groups[&q], [p, p, q]);
+    assert_eq!(a.name_groups(&[p, q]), [p, p, q, q]);
+}
+
+fn t7310_only_nearby_pairs_tested() {
+    use crate::track::scans::take_steps;
+    let pairs = || take_steps().iter().filter(|s| s.name == "complex.pairs").map(|s| s.count).sum::<u64>();
+    let place = |distant| {
+        let mut a = TrackApi::new(0.0, 0.0, true);
+        a.set_cash(1e9);
+        if distant { rail(&mut a, 24, 1000.0, 10000.0, false); }
+        let e = group_route(&mut a, 0.0);
+        group_station(&mut a, e, 500.0, 0.0);
+        a.kept_now();
+        let epoch = a.complex_epoch();
+        take_steps();
+        group_route(&mut a, 5000.0);
+        assert_eq!(a.complex_epoch(), epoch);
+        assert_eq!(pairs(), 0);
+        group_station(&mut a, e, 730.0, 0.0);
+        a.kept_now();
+        pairs()
+    };
+    let local = place(false);
+    assert!(local > 0);
+    assert_eq!(local, place(true));
+}
+
+fn t7310_line_turns_old_junction_platform_into_building() {
+    use crate::track::tests::{edge, node, old_station, set_old_station, station};
+    let mut a = TrackApi::new(0.0, 0.0, true);
+    a.set_cash(1e9);
+    a.set_auto_crossovers(false);
+    let j = node(&mut a.w, 0.0, 0.0, 0);
+    let [w, e, n] = [(-2000.0, 0.0), (2000.0, 0.0), (80.0, 2000.0)].map(|(x, y)| node(&mut a.w, x, y, 0));
+    // The lowest edge id breaks ties, first among all three, then between the two the line uses.
+    edge(&mut a.w, j, e, &[], 0).unwrap();
+    edge(&mut a.w, j, n, &[(80.0, 0.0)], 0).unwrap();
+    edge(&mut a.w, j, w, &[], 0).unwrap();
+    let other = node(&mut a.w, 300.0, 90.0, 0);
+    let end = node(&mut a.w, 2300.0, 90.0, 0);
+    edge(&mut a.w, other, end, &[], 0).unwrap();
+    for v in [w, n, other] { station(&mut a.w, v, 200); }
+    // A station on a junction node can only predate the current placement rules.
+    set_old_station(&mut a.w, j, old_station(200, "J", true, 0));
+    assert_eq!(a.add_building(&[-30.0, 50.0, 330.0, 50.0, 330.0, 120.0, -30.0, 120.0], String::new()), 0);
+    let b = a.last_building();
+    assert_eq!(a.building_members(b), vec![other]);
+    assert_eq!(a.building_first(b), Some(other));
+    let upkeep = a.kept.up_of(other);
+    assert!(upkeep > 0.0);
+    let line = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(line, &[n, w], 6, 4, 2, 30.0, 180.0, 0, 0, "NW".into()), 0, "{}", a.issues());
+    assert_eq!(a.building_members(b), vec![j, other]);
+    assert_eq!(a.building_first(b), Some(j));
+    assert_eq!(a.kept.up_of(other), upkeep / 2.0);
+    assert_eq!(a.kept.up_of(j), upkeep / 2.0);
+    same(&mut a, "line past junction");
 }

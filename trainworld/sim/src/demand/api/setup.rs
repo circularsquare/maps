@@ -121,7 +121,7 @@ impl DemandApi {
     }
 
     /// The station complex of each station of the networks `set_network` is given from now on
-    /// (T-161): one number per station, equal numbers one complex (game/complexes.ts, with the
+    /// (T-161): one number per station, equal numbers one complex (sim/src/track/complexes.rs, with the
     /// player's links). Riders change between any two stations of a complex on foot, the walk
     /// costed by distance like any walking transfer. Empty (the default) or a list of another
     /// length: no complexes, only the walks within `xfer_walk_m`.

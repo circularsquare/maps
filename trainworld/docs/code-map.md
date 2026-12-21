@@ -295,7 +295,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 
 #### Stations, lines and helpers
 
-- `complexes.ts`, `complexBuilder.ts`, `complexView.ts`, `complexLead.ts`: incremental station complexes, selection, lead name
+- `complexes.ts`, `complexView.ts`, `complexLead.ts`: incremental station complexes, selection, lead name
 - `buildings.ts`, `buildingView.ts`, `buildingLayout.ts`: station buildings, offers, interior halls
 - `links.ts`, `busLinks.ts`, `busConnections.ts`: station passages and bus stop links/places
 - `stationBinding.ts`, `stationLayout.ts`, `upgrades.ts`, `upgradeEligibility.ts`: station naming, layouts, upgrades

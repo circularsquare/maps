@@ -28,7 +28,7 @@ import { placeAt, zonesLoaded } from "./zones";
 import { modeOf } from "./vehicle";
 import type { LineInput, LineStats, StationInput, TrackEdge, WorldView } from "./types";
 import type { Complexes } from "./complexes";
-import { complexChanges } from "./complexBuilder";
+import { complexChanges } from "./complexes";
 import { checkPatches, freshly, freshNow, PerLine, sameBuilt, worldDiff } from "./worldDiff";
 import { gameStamp, postAchievements, queryClock } from "../workers/clockClient";
 import type { Achieved } from "../workers/saveFile";

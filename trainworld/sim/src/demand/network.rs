@@ -56,7 +56,7 @@ pub struct Network {
     /// Riders a train holds at crush, the most it takes (the queue, the wait for room).
     pub line_crush: Vec<f32>,
     /// The station complex of each station (T-161): stations with the same number are one complex
-    /// (game/complexes.ts, including the player's links, T-197), and a rider may change between any
+    /// (sim/src/track/complexes.rs, including the player's links, T-197), and a rider may change between any
     /// two of them on foot whatever the distance (`kernel::build_graph`). Empty: no complexes.
     pub st_group: Vec<u32>,
     /// Where each stop's platform is (parallel to `line_stops`): the snapshot station the stop is

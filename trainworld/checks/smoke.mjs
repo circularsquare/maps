@@ -32,10 +32,6 @@ const report = (name, ok, detail = '') => {
 const t0 = Date.now();
 const secs = () => ((Date.now() - t0) / 1000).toFixed(0) + ' s';
 
-function runNode(file, flags = [], args = []) {
-  return runChild(file, process.execPath, [...flags, join(HERE, file), ...args], { cwd: MAPS });
-}
-
 /** the last meaningful line of a failed check's output (bundled code comes out as huge data: urls) */
 const tail = (out) => out.split('\n').filter((l) => l.trim() && !l.startsWith('data:') && l.length < 400).slice(-3).join(' | ');
 
@@ -315,10 +311,9 @@ try {
   const only = process.env.SMOKE_ONLY === 'phone';
   const served = only || /:8800\b/.test(given ?? '');
   if (served && !only) console.log('      Node checks skipped: they read the working tree, not the build on 8800');
-  for (const f of served ? [] : ['picking-stacking.mjs', 'station-geometry.mjs', 'preview-strokes.mjs', 'station-complexes.mjs', 'removed-zone-ids.mjs', ['incremental-complexes.mjs', 'args:5'], 'incremental-labels.mjs', 'incremental-strokes.mjs', 'incremental-state-rows.mjs', 'recent-builds-lod.mjs', 'fare-multiplier.mjs', ['loan-schedule.mjs', '--experimental-strip-types'], ['load-bar-model.mjs', '--experimental-strip-types'], ['demand-local-steps.mjs', '--experimental-strip-types'], ['i18n.mjs', '--experimental-strip-types'], 'shader-varyings.mjs', 't5495-clock-msg-table.mjs']) {
-    // 'args:x' entries go after the file (incremental-complexes gets 5 seeds here; its default is 30)
-    const [file, ...rest] = [f].flat();
-    const r = await runNode(file, rest.filter((x) => !x.startsWith('args:')), rest.filter((x) => x.startsWith('args:')).map((x) => x.slice(5)));
+  for (const f of served ? [] : ['picking-stacking.mjs', 'station-geometry.mjs', 'preview-strokes.mjs', 'station-complexes.mjs', 'removed-zone-ids.mjs', 'incremental-labels.mjs', 'incremental-strokes.mjs', 'incremental-state-rows.mjs', 'recent-builds-lod.mjs', 'fare-multiplier.mjs', ['loan-schedule.mjs', '--experimental-strip-types'], ['load-bar-model.mjs', '--experimental-strip-types'], ['demand-local-steps.mjs', '--experimental-strip-types'], ['i18n.mjs', '--experimental-strip-types'], 'shader-varyings.mjs', 't5495-clock-msg-table.mjs']) {
+    const [file, ...flags] = [f].flat();
+    const r = await runChild(file, process.execPath, [...flags, join(HERE, file)], { cwd: MAPS });
     report(file.replace('.mjs', ''), r.code === 0, r.code === 0 ? '' : tail(r.out));
   }
   if (!served) {

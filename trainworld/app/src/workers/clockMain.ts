@@ -18,7 +18,7 @@ import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineR
 import { lineRailsOf, linesById, railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
-import { buildSnapshot, busRow, complexInputs, complexOfNodes, demandState, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
+import { buildSnapshot, busRow, complexOfNodes, demandState, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
 import { forgetWorked } from "./clockWorked";
 import { moneyState } from "./clockMoney";
@@ -328,10 +328,9 @@ export function previewMarkRows(rows: Float64Array): Float32Array {
   return out;
 }
 
-/** T-1859: each station's platform line, for the complexes */
 const platformLines = new PlatformLines();
-export const platformLineOf = (a: TrackApi, id: number, x: number, y: number, platform: number) => platformLines.of(a, id, x, y, platform, mercK(y));
-export const rowEnv: RowEnv = { lngLat: packLngLat, periodHours: PERIOD_HOURS, busRow, platformLine: platformLineOf, complexInputs,
+const platformLineOf = (a: TrackApi, id: number, x: number, y: number, platform: number) => platformLines.of(a, id, x, y, platform, mercK(y));
+export const rowEnv: RowEnv = { lngLat: packLngLat, periodHours: PERIOD_HOURS, busRow, platformLine: platformLineOf,
   platformLineNow: (a, id, x, y, platform, changed) => platformLines.peekOf(a, id, x, y, platform, mercK(y), changed) };
 /** the rows of the last states, read again only where the track model says something changed (T-1382) */
 export const stateRows = new StateRows();

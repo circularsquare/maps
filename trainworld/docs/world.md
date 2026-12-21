@@ -125,7 +125,7 @@ like Toronto's. A Europe market later is a second market entry in the registry (
 world-sampler.md, open call 4); the registry's single `market` becomes a list then, not before.
 
 App code that compares world metres with a metre figure goes through `groundScale` or
-`groundDist` (`game/coords.ts`, T-306): station complexes (`buildComplexes` takes the scale),
+`groundDist` (`game/coords.ts`, T-306): station complexes (`Network::near_shapes` takes the scale),
 links' 1 km limit, the nearest station. `cityReach.ts` and the walks already measure in longitude
 and latitude. Float32 arrays that hold world metres (`commuterView`'s `cellsWorld`) are millions
 of metres in Mercator, too large for Float32, so they hold offsets from an anchor (next section,

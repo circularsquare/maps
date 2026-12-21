@@ -130,7 +130,7 @@ pub(crate) fn merge_stations(st_xy: &[f32], line_off: &[u32], stops: &[u32], mer
 }
 
 /// Each demand station's complex (T-161): the snapshot stations' complexes (`complex`, one
-/// number per snapshot station, game/complexes.ts with the player's links) carried over to the
+/// number per snapshot station, sim/src/track/complexes.rs with the player's links) carried over to the
 /// demand stations they were merged into (`st_map`); two complexes sharing a demand station become
 /// one. Numbered by the complex's first demand station. Empty when `complex` does not match.
 pub(crate) fn demand_groups(st_map: &[u32], n: usize, complex: &[u32]) -> Vec<u32> {

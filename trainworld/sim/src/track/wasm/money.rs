@@ -234,6 +234,7 @@ impl TrackApi {
         let same = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits());
         let near = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1e-6));
         let (k, h) = (&mut self.kept, &self.w);
+        if k.groups != whole.groups { out.push("station groups".into()); }
         let costs = k.costs(h).to_vec();
         let (t, b) = h.net.total_and_built_cost();
         let pairs: [(&str, Vec<f64>, Vec<f64>); 10] = [

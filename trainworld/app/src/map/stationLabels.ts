@@ -13,7 +13,7 @@
 import type { FeatureCollection } from "geojson";
 import type { GeoJSONSource, Map as MlMap } from "maplibre-gl";
 import { complexes } from "../game/complexView";
-import { complexChanges } from "../game/complexBuilder";
+import { complexChanges } from "../game/complexes";
 import { ascendingBy, worldDiff } from "../game/worldDiff";
 import { PATCH_MODE } from "../game/patchMode";
 import type { StationId, StationInput, WorldView } from "../game/types";

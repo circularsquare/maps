@@ -74,6 +74,38 @@ pub(super) struct PlannedMid {
 
 #[wasm_bindgen]
 impl TrackApi {
+    /// Station id, map complex and distance group, in node order.
+    pub fn station_groups(&mut self) -> Vec<u32> {
+        self.kept_now();
+        self.kept.groups.iter().flat_map(|(&v, &[c, d, _])| [v, c, d]).collect()
+    }
+
+    /// Name group and station id for each member of the requested groups, in node order.
+    pub fn name_groups(&mut self, ids: &[u32]) -> Vec<u32> {
+        self.kept_now();
+        let groups = &self.kept.groups;
+        let wanted: std::collections::HashSet<_> = ids.iter().filter_map(|id| groups.get(id).map(|g| g[2])).filter(|&g| g != u32::MAX).collect();
+        if wanted.is_empty() { return vec![]; }
+        groups.iter().filter(|(_, g)| wanted.contains(&g[2])).flat_map(|(&v, g)| [g[2], v]).collect()
+    }
+
+    pub fn complex_epoch(&mut self) -> u32 {
+        self.kept_now();
+        self.kept.complex_epoch
+    }
+
+    pub fn node_complexes(&mut self) -> Vec<u32> {
+        self.kept_now();
+        let mut out = vec![u32::MAX; self.w.net.node_count() as usize];
+        for (&v, g) in &self.kept.groups { out[v as usize] = g[0]; }
+        out
+    }
+
+    pub fn building_first(&mut self, id: u32) -> Option<u32> {
+        self.kept_now();
+        self.kept.members.get(id as usize)?.iter().copied().find(|&v| self.w.net.station_berth(v).is_none())
+    }
+
     /// A blueprint station: on an existing node (kind 1, `id`, placed as an anchor at that end of an incident piece),
     /// or inside edge `id` near (x, y) (kind 2, 3, or 4) as an anchor, leaving the track whole (a station within a
     /// split's reach of a bare track end slides onto that end).

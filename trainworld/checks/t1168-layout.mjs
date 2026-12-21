@@ -2,30 +2,13 @@
 // mockups (t1168-*.png in the maps root, artifacts/trainworld/t1168/): the 2, the 4 and the 6X.
 // Prints each line's columns and checks the ones the mockups show. Run from the maps root:
 //   node trainworld/checks/t1168-layout.mjs
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
-import init, { TrackApi } from '../app/src/wasm/track/sim.js';
-import { loadApp, REAL_SAVE } from './lib.mjs';
+import { openTrack } from './diagram-saves.mjs';
+import { loadApp } from './lib.mjs';
 
-const { buildComplexes } = await loadApp('src/game/complexes.ts');
 const { decodeRelated } = await loadApp('src/game/relatedLines.ts');
 const { relatedLayout } = await loadApp('src/game/relatedLayout.ts');
 
-await init({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
-const raw = gunzipSync(readFileSync(REAL_SAVE));
-const api = new TrackApi(-73.985, 40.758, true);
-if (!api.load(raw.subarray(8 + raw.readUInt32LE(4)))) throw new Error('save did not load');
-const ni = api.nodes_info(), geo = [];
-let top = 0;
-for (let i = 0; i < ni.length; i += 10) {
-  top = Math.max(top, ni[i]);
-  if (ni[i + 7] > 0) geo.push({ id: String(ni[i]), x: ni[i + 1], y: ni[i + 2], heading: ni[i + 9], length: ni[i + 7] });
-}
-const fl = api.station_links(), links = [];
-for (let k = 0; k + 1 < fl.length; k += 2) links.push([String(fl[k]), String(fl[k + 1])]);
-const cx = buildComplexes(geo, links);
-const of = new Uint32Array(top + 1).fill(0xffffffff);
-for (const g of geo) of[Number(g.id)] = cx.of.get(g.id);
+const api = openTrack('nyc');
 
 const li = api.lines_info(), ids = [];
 for (let i = 0; i < li.length; i += 25) ids.push(li[i]);
@@ -42,7 +25,7 @@ const check = (ok, what) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${what}`); if
 const layoutOf = (name, width = 340) => {
   const l = ids.find((x) => short(api.line_name(x)) === short(name));
   const t = performance.now();
-  const lay = relatedLayout(decodeRelated(api.line_related(l, of)), opts(l, width));
+  const lay = relatedLayout(decodeRelated(api.line_related(l)), opts(l, width));
   const ms = performance.now() - t;
   const nm = (i) => opts(l, width).stopName(lay.rows[i].ref.line, lay.rows[i].ref.stop);
   console.log(`\n== ${name}: ${lay.rows.length} rows (${lay.rows.filter((r) => r.lStop < 0).length} side-only), ${lay.columns.length} columns, ${lay.width} px wide, ${ms.toFixed(1)} ms`);
@@ -85,7 +68,7 @@ const layoutOf = (name, width = 340) => {
   // T-1894: drawn last stop first, the same columns with the rows the other way up; no side rows
   // where `sideStop` turns them all away
   const l = ids.find((x) => short(api.line_name(x)) === '2');
-  const groups = decodeRelated(api.line_related(l, of));
+  const groups = decodeRelated(api.line_related(l));
   const a = relatedLayout(groups, opts(l, 340)), b = relatedLayout(groups, { ...opts(l, 340), flip: true });
   const stopsA = a.rows.map((r) => r.lStop).filter((s) => s >= 0), stopsB = b.rows.map((r) => r.lStop).filter((s) => s >= 0);
   check(stopsB.join() === [...stopsA].reverse().join(), 'the 2 flipped: its stops bottom to top');

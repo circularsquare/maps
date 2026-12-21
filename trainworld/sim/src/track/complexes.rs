@@ -3,8 +3,7 @@
 //! directly or through others (single linkage); a pair the player separated (`Network::apart`, T-4048) is not joined by
 //! distance, only by a link or a building. Levels are ignored. The one rule: demand's snapshot reads the
 //! partition (`complexes`, `TrackApi::demand_stations`, T-3962), and `complex_of` reads one station's complex from it
-//! (T-5814: a caller asking of many stations works the partition out once and asks it). The app's
-//! game/complexes.ts keeps the rule for the map's complex views, which have no track model at hand.
+//! (T-5814: a caller asking of many stations works the partition out once and asks it).
 
 use super::building::{self, platform_line, seg_gap};
 use super::net::Network;
@@ -25,8 +24,7 @@ pub type ComplexesOnce = std::cell::OnceCell<Complexes>;
 pub struct Complexes {
     /// The stations, in node order.
     pub stations: Vec<u32>,
-    /// Each one's complex, numbered by its first station in `stations` (as game/complexes.ts `buildComplexes`, so
-    /// demand's packed `complex` is the app's byte for byte).
+    /// Each one's complex, numbered by its first station in `stations`.
     pub of: Vec<u32>,
 }
 
@@ -115,8 +113,59 @@ impl Network {
         #[cfg(test)]
         crate::track::scans::note(crate::track::scans::Scan::Complexes);
         let stations: Vec<u32> = (0..self.node_count() as u32).filter(|&m| self.is_station(m) && keep(m)).collect();
+        let pairs = self.near_pairs(&stations, None);
+        let buildings: Vec<_> = self.buildings.iter().flatten().map(|b| building::members(self, &b.corners)).collect();
+        let roots = self.grouped(&stations, &pairs, Some(&buildings));
+        // Demand uses consecutive numbers in first-station order.
+        let mut index = std::collections::HashMap::new();
+        let of = roots.into_iter().map(|r| {
+            let next = index.len() as u32;
+            *index.entry(r).or_insert(next)
+        }).collect();
+        Complexes { stations, of }
+    }
+
+    pub(super) fn near_pairs(&self, stations: &[u32], only: Option<&std::collections::BTreeSet<u32>>) -> Vec<[u32; 2]> {
+        let mut pairs = vec![];
         let n = stations.len();
         let shapes: Vec<Shape> = stations.iter().map(|&m| self.complex_shape(m)).collect();
+        // a grid as wide as the farthest two linked centres can be: candidates in the 3 x 3 block
+        let mut cell = 0f64;
+        for s in &shapes {
+            let k = self.k_at(s.y);
+            cell = cell.max(MERGE_M * k).max(2.0 * s.reach + PLATFORM_GAP_M * k);
+        }
+        if n > 0 && cell > 0.0 {
+            let key = |s: &Shape| ((s.x / cell).floor() as i64, (s.y / cell).floor() as i64);
+            let mut grid: std::collections::HashMap<(i64, i64), Vec<usize>> = std::collections::HashMap::new();
+            for (i, s) in shapes.iter().enumerate() {
+                grid.entry(key(s)).or_default().push(i);
+            }
+            for i in 0..n {
+                if only.is_some_and(|ids| !ids.contains(&stations[i])) { continue; }
+                let (cx, cy) = key(&shapes[i]);
+                for gx in cx - 1..=cx + 1 {
+                    for gy in cy - 1..=cy + 1 {
+                        for &j in grid.get(&(gx, gy)).map_or(&[][..], |v| &v[..]) {
+                            if j <= i && only.is_none_or(|ids| ids.contains(&stations[j])) { continue; }
+                            // Keep node order even when only the later station moved.
+                            let (a, b) = (i.min(j), i.max(j));
+                            #[cfg(test)]
+                            crate::track::scans::count("complex.pairs", 1);
+                            if self.near_shapes(&shapes[a], &shapes[b]) {
+                                pairs.push([stations[a], stations[b]]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        pairs
+    }
+
+    /// Without buildings only distance joins count (zoomed-out dots).
+    pub(super) fn grouped(&self, stations: &[u32], pairs: &[[u32; 2]], joins: Option<&[Vec<u32>]>) -> Vec<u32> {
+        let n = stations.len();
         let mut parent: Vec<usize> = (0..n).collect();
         fn find(p: &mut [usize], mut i: usize) -> usize {
             while p[i] != i {
@@ -131,32 +180,14 @@ impl Network {
                 p[a.max(b)] = a.min(b);
             }
         };
-        // a grid as wide as the farthest two linked centres can be: candidates in the 3 x 3 block
-        let mut cell = 0f64;
-        for s in &shapes {
-            let k = self.k_at(s.y);
-            cell = cell.max(MERGE_M * k).max(2.0 * s.reach + PLATFORM_GAP_M * k);
-        }
-        if n > 0 && cell > 0.0 {
-            let key = |s: &Shape| ((s.x / cell).floor() as i64, (s.y / cell).floor() as i64);
-            let mut grid: std::collections::HashMap<(i64, i64), Vec<usize>> = std::collections::HashMap::new();
-            for (i, s) in shapes.iter().enumerate() {
-                grid.entry(key(s)).or_default().push(i);
-            }
-            for i in 0..n {
-                let (cx, cy) = key(&shapes[i]);
-                for gx in cx - 1..=cx + 1 {
-                    for gy in cy - 1..=cy + 1 {
-                        for &j in grid.get(&(gx, gy)).map_or(&[][..], |v| &v[..]) {
-                            if j > i && !self.is_apart(stations[i], stations[j]) && self.near_shapes(&shapes[i], &shapes[j]) {
-                                join(&mut parent, i, j);
-                            }
-                        }
-                    }
-                }
-            }
-        }
         let at = |m: u32| stations.binary_search(&m).ok();
+        let roots = |mut p: Vec<usize>| (0..n).map(|i| stations[find(&mut p, i)]).collect();
+        for &[a, b] in pairs {
+            if !self.is_apart(a, b) {
+                if let (Some(i), Some(j)) = (at(a), at(b)) { join(&mut parent, i, j); }
+            }
+        }
+        let Some(buildings) = joins else { return roots(parent) };
         // T-4043: a station's stop nodes are one complex
         for (i, &m) in stations.iter().enumerate() {
             let Some(s) = self.station_of(m) else { continue };
@@ -169,9 +200,9 @@ impl Network {
                 join(&mut parent, i, j);
             }
         }
-        for b in self.buildings.iter().flatten() {
+        for members in buildings {
             let mut first = None;
-            for m in building::members(self, &b.corners) {
+            for &m in members {
                 if let Some(j) = at(m) {
                     match first {
                         None => first = Some(j),
@@ -180,17 +211,7 @@ impl Network {
                 }
             }
         }
-        let (mut of, mut index) = (Vec::with_capacity(n), vec![u32::MAX; n]);
-        let mut next = 0;
-        for i in 0..n {
-            let r = find(&mut parent, i);
-            if index[r] == u32::MAX {
-                index[r] = next;
-                next += 1;
-            }
-            of.push(index[r]);
-        }
-        Complexes { stations, of }
+        roots(parent)
     }
 
     /// Every station's complex, from `cx` once it holds them.

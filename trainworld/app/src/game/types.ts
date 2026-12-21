@@ -43,6 +43,8 @@ export type Tph = Record<Demand, number>;
 // ---------- the save: player inputs ----------
 
 export interface StationInput {
+  complex?: number;
+  dots?: number;
   id: StationId;
   /** the track model's node id */
   num: number;

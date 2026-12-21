@@ -224,6 +224,8 @@ export interface ClockEdge {
 }
 
 export interface ClockNode {
+  complex?: number;
+  dots?: number;
   id: number;
   x: number;
   y: number;

@@ -12,7 +12,7 @@
 //     tokyo: lines timed train by train, T-3896, 12 seeds of 10 steps; asia: the 2,647-station Asia save, T-4113)
 // T-4113: the incremental read is the bounded one (workers/regions.ts): only records in the regions an edit dirtied,
 // the records it touched and those whose bulk numbers moved are read again, with the worker's platform lines and
-// complexes as the env, so their neighbour effects are covered. Every few steps a read with a focus (a rows state's)
+// the model's groups, so their neighbour effects are covered. Every few steps a read with a focus (a rows state's)
 // comes first and leaves regions dirty, which the read after must take. After each read the regions must be the
 // ones a fresh build from the same nodes and edges makes. CAP=n sets the regions' station cap, BUDGET=n the focus
 // budget (low here, so focus reads defer); the work line reports the records read again against the whole.
@@ -43,7 +43,6 @@ import init, { TrackApi } from '../app/src/wasm/track/sim.js';
 import { loadApp, REAL_SAVE, ARTIFACTS } from './lib.mjs';
 
 const { StateRows, upgradesOf, Regions, PlatformLines } = await loadApp("export { StateRows, upgradesOf } from '@app/src/workers/stateRows.ts'; export { Regions } from '@app/src/workers/regions.ts'; export { PlatformLines } from '@app/src/workers/platformLines.ts';");
-const NO_APART = new Set();
 await init({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 const { nearestNode, toLocal } = await loadApp("export { nearestNode } from '@app/src/map/snapIndex.ts'; export { toLocal } from '@app/src/map/geo.ts';");
 
@@ -57,18 +56,13 @@ const saveBytes = raw.subarray(8 + raw.readUInt32LE(4));
 
 if (process.env.CAP) StateRows.regionCap = Number(process.env.CAP);
 StateRows.focusBudget = Number(process.env.BUDGET ?? 200);
-/** T-4113: the worker's platform lines (one per model, as the worker keeps one) and complexes, beside the env */
+/** T-4113: the worker's platform lines (one per model, as the worker keeps one), beside the env */
 function envFor(api) {
   const pl = new PlatformLines();
   return {
     ...env,
     pl,
     platformLine: (a, id, x, y, platform) => pl.of(a, id, x, y, platform, 1),
-    complexInputs: (a) => {
-      const fl = a.station_links(), links = [];
-      for (let k = 0; k + 1 < fl.length; k += 2) links.push([String(fl[k]), String(fl[k + 1])]);
-      return { links, apart: NO_APART, buildings: [], kAt: () => 1, frame: 'flat' };
-    },
   };
 }
 const env = {

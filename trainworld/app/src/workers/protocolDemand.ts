@@ -37,7 +37,7 @@ export interface SnapshotStation {
   level: Level;
   /** platform length, m */
   platform: number;
-  /** its station complex among the snapshot's stations (T-161, game/complexes.ts with the
+  /** its station complex among the snapshot's stations (T-161, sim/src/track/complexes.rs with the
    * player's links): stations with the same number are one complex, and demand lets riders change
    * between any two of them on foot. Absent in snapshots made before T-161: no complexes. */
   complex?: number;

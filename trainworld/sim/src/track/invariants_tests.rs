@@ -490,7 +490,7 @@ fn t5540_no_i0_dead_derived_across_edits_and_previews() {
     assert!(d.w.owes() && !d.w.owes_trains());
     let _ = d.line_polylines();
     let _ = d.line_stretch_speeds(l2);
-    let _ = d.line_related(l2, &[]);
+    let _ = d.line_related(l2);
     assert_no_i0("delete_edge on a planned line");
     d.w.settle_owed();
     assert!(!d.w.owes());

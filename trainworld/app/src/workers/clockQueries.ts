@@ -3,7 +3,7 @@ import type { TrackApi } from "../wasm/track/sim";
 import { packStationUpgradeCost, packUpgradeCosts } from "../game/upgrades";
 import { lineProfile, type WaterDepth } from "./lineProfile";
 import type { ToClock } from "./protocol";
-import { busQuoteLL, complexOfNodes } from "./clockDemand";
+import { busQuoteLL } from "./clockDemand";
 import { addTrackAnswer, buildingQuoteAnswer, rebuildQuoteAnswer, removalSpansAnswer } from "./clockEdits";
 import { fetchWater, fetchWaterDepth, quoteGroundIn, WaterRaster, zonesOfPoints } from "./clockGround";
 import { linesPeriods, today } from "./clockMoney";
@@ -75,7 +75,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineDaily: (a, q) => a.line_daily_deps(q.line, !!q.weekend),
   trainRoom: (a, q) => a.train_room(q.line, q.run, q.dep),
   lineMarks: (a, q) => a.line_marks(q.line),
-  lineRelated: (a, q) => a.line_related(q.line, complexOfNodes()),
+  lineRelated: (a, q) => a.line_related(q.line),
   // T-2603: the line's timetable and chart, `TRIP_STRIDE` numbers a trip (`TrackApi.line_trips`, ui/inspector/lineTrips.ts)
   lineTrips: (a, q) => a.line_trips(q.line, q.t0, q.t1),
   // T-3346: a station's departures board, three numbers a departure (`TrackApi.station_departures`)

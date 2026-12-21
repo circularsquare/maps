@@ -1,8 +1,6 @@
 //! Station buildings (T-2208, T-2217; notes/T-2208.md 3): an outline the player draws round
-//! stations. It joins every station whose platform touches it into one complex, at any level
-//! (`game/buildings.ts` works the members out for the app's complexes from the drawn platform
-//! lines; `members` here is the same rule over the track model's own track, for the refusals and
-//! the panel). Paid at once and outside the undo history, as passages are (`wasm/buildings.rs`);
+//! stations. It joins every station whose platform touches it into one complex, at any level.
+//! Paid at once and outside the undo history, as passages are (`wasm/buildings.rs`),
 //! saved in the network's `BLD1` block. Members are never saved.
 
 use super::geom;

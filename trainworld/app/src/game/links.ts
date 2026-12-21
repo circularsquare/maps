@@ -1,7 +1,7 @@
 // Linking stations into one complex by hand (T-197, SPEC 8): the station inspector's "Link to
 // another station" starts it, the next station clicked on the map is linked, and a linked pair is
 // undone from the inspector. The links are saved with the network (the track model's
-// `link_stations`); complexes take them in (game/complexes.ts), and so does demand, which lets
+// `link_stations`); complexes take them in (sim/src/track/complexes.rs), and so does demand, which lets
 // riders change between any two stations of a complex (T-161). While a passage is being placed, each
 // join drawn has a remove button (map/joinButtons.ts, T-4048): a passage's removes it, a join the
 // distance rule makes keeps the stations on either side of it apart (`removeJoin`). T-4083: the same pick from a bus

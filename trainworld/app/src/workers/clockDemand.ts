@@ -10,18 +10,16 @@ import type { BusSize } from "../game/buses";
 import { NEIGHBOUR_FARE_M } from "../game/fareZones";
 import { assignBays, BAY_LOOKBACK_S, profileTimes, type ProfileTimes } from "../map/terminalBays";
 import { baysKept } from "./clockBays";
-import { NO_PAIRS, pairKey, type Complexes } from "../game/complexes";
-import { ComplexBuilder, complexChanges, complexesDiffer, type ComplexInputs } from "../game/complexBuilder";
-import { buildingsFrom, type BuildingInput } from "../game/buildings";
+import { buildingsFrom } from "../game/buildings";
 import { BRT_STATION, IN_BUILDING } from "../game/upgrades";
 import { type NewHeadways } from "./saveFile";
-import { rowGeo, upgradesOf, type StationGeo } from "./stateRows";
+import { upgradesOf } from "./stateRows";
 import { NO_KEEP, type KeepInput } from "../game/types";
 import type { ClockBus, ClockNode, EditOp, FerryPortIn, FerryRow, NetworkSnapshot } from "./protocol";
 import { TRAITS } from "./editTraits";
 import { demandFares, tidyLineFares } from "./clockFares";
 import { followUp, followUpState, whenNoneWaits } from "./clockFollowUp";
-import { platformLineOf, stateRows, termEnds, version } from "./clockMain";
+import { stateRows, termEnds, version } from "./clockMain";
 import { gameNow, moneyNow, shapeHour, todayState } from "./clockMoney";
 import { dayEntry, hourEntry, regionEntries } from "./ledgerStore";
 import { quiet } from "./clockPanic";
@@ -325,29 +323,21 @@ export function bookCharge(seq: number, charge: number, trains: number) {
 
 // ---------------------------------------------------------------- the snapshot demand runs on
 
-/** T-1380: the complexes of every station (`complexOfNodes`), kept up to date from the stations that changed since
- * they were last asked for. */
-const nodeComplexes = new ComplexBuilder();
 /** T-3962: `TrackApi::demand_stations`' numbers per row, and its flag for a platform touching a station building */
 const DEMAND_ROW = 7, ROW_IN_BUILDING = 1;
-export type { StationGeo };
-function stationGeo(a: TrackApi, ni: ArrayLike<number>, i: number): StationGeo {
-  const line = platformLineOf(a, ni[i], ni[i + NODE_COL.x], ni[i + NODE_COL.y], ni[i + NODE_COL.platform])?.line;
-  return { id: String(ni[i]), x: ni[i + NODE_COL.x], y: ni[i + NODE_COL.y], heading: ni[i + NODE_COL.heading], length: ni[i + NODE_COL.platform], ...(line ? { line } : {}) };
-}
 /** T-2217: the station buildings as the track model lists them; "" for a name nobody gave (T-3750) */
 function buildingsOf(a: TrackApi) {
   return buildingsFrom(a.buildings_info(), (id) => (a.building_named(id) ? a.building_name(id) : ""));
 }
 /** The station buildings as shown: one nobody named shows its first member's complex's name (`StateRows.complexName`;
- * T-4300: its members kept with the complexes, `buildingFirst`, as the last rows read them), the part before any slash,
+ * T-4300: its members kept with the complexes, `building_first`, as the last rows read them), the part before any slash,
  * as the track model's own default. */
 export function shownBuildings(a: TrackApi) {
   const blds = buildingsOf(a);
   if (!blds.some((b) => !b.name)) return blds;
   return blds.map((b) => {
     if (b.name) return b;
-    const m = stateRows.buildingFirst(b.id);
+    const m = a.building_first(b.id);
     const name = (m !== undefined ? stateRows.complexName(m) : undefined) ?? a.building_name(b.id);
     return { ...b, name: name.split("/")[0].trim() };
   });
@@ -404,7 +394,7 @@ export function keptStops(a: TrackApi): KeepInput[] {
   keepsRead = { epoch, list };
   return list;
 }
-export const forgetKeeps = () => { keepsRead = null; };
+export const forgetKeeps = () => { keepsRead = null; nodeArr = null; };
 /** T-3793: an edit that changes only what a station or line is called (asked before it is applied): no train's run
  * changes, and the network drawn has no names in it. T-4147: and a new line with no stops. */
 export function nameOnly(op: EditOp): boolean {
@@ -422,57 +412,6 @@ function nameOnlyWhen(op: EditOp): boolean {
     case "lineLook": return op.colour === undefined && op.letter === undefined;
     default: return false;
   }
-}
-let apartFlat = "", apartKeys: ReadonlySet<string> = NO_PAIRS;
-/** T-4048: the pairs the player separated, as `pairKey`s; the same set while they stay the same */
-export function apartNow(a: TrackApi): ReadonlySet<string> {
-  const fl = a.station_apart(), k = fl.join();
-  if (k !== apartFlat) {
-    apartFlat = k;
-    const s = new Set<string>();
-    for (let i = 0; i + 1 < fl.length; i += 2) s.add(pairKey(String(fl[i]), String(fl[i + 1])));
-    apartKeys = s.size ? s : NO_PAIRS;
-  }
-  return apartKeys;
-}
-const NO_LINKS: readonly (readonly [string, string])[] = [];
-let linksFlat: ArrayLike<number> = [], linkPairs = NO_LINKS;
-/** T-3964: the passages and each joined station's stop node pairs (`station_stop_joins`): what the complexes join */
-let joinsFlat: ArrayLike<number> = [], cxPairs = NO_LINKS;
-let bldFlat: ArrayLike<number> = [], bldShapes: readonly BuildingInput[] = [];
-/** T-4300: what the complexes are made of besides the stations (the player's links T-197, the pairs separated T-4048, the
- * station buildings' outlines T-2217), each the same object while the model's numbers for it are the same */
-export function complexInputs(a: TrackApi): ComplexInputs {
-  const fl = a.station_links();
-  if (!sameNumbers(fl, linksFlat)) {
-    linksFlat = fl;
-    const p: [string, string][] = [];
-    for (let k = 0; k + 1 < fl.length; k += 2) p.push([String(fl[k]), String(fl[k + 1])]);
-    linkPairs = p.length ? p : NO_LINKS;
-    joinsFlat = [];
-  }
-  const fj = a.station_stop_joins();
-  if (!fj.length) { cxPairs = linkPairs; joinsFlat = []; }
-  else if (!sameNumbers(fj, joinsFlat)) {
-    joinsFlat = fj;
-    const p: (readonly [string, string])[] = [...linkPairs];
-    for (let k = 0; k + 1 < fj.length; k += 2) p.push([String(fj[k]), String(fj[k + 1])]);
-    cxPairs = p;
-  }
-  const bi = a.buildings_info();
-  if (!sameNumbers(bi, bldFlat)) { bldFlat = bi; bldShapes = buildingsFrom(bi, () => ""); }
-  return { links: cxPairs, apart: apartNow(a), buildings: bldShapes, kAt: mercK, frame: cs.frame.kind };
-}
-
-/** The complexes of `geo` (each station once) kept by `builder` from the stations that changed since its last call. */
-function complexesOf(builder: ComplexBuilder, geo: StationGeo[]): Complexes {
-  const c = complexInputs(cs.api!);
-  const cx = builder.update(geo, c.links, mercK, c.frame, c.apart, c.buildings);
-  if (postCfg.patchMode === "check") {
-    const d = complexesDiffer(cx, geo, c.links, mercK, c.apart, c.buildings);
-    if (d) console.error(`T-1380 check: the complexes patched from changes differ from a whole build (${d})`);
-  }
-  return cx;
 }
 
 export function buildSnapshot(): NetworkSnapshot {
@@ -503,9 +442,8 @@ export function buildSnapshot(): NetworkSnapshot {
   }
   // T-1281: the links are passages, walked faster; between constructed stations only
   const built = new Set(stations.map((s) => String(s.id)));
-  // (`complexInputs` brings `linkPairs` up to date; its `links` hold the joined stations' pairs too, which are no passages)
-  complexInputs(a);
-  const passages = linkPairs.filter(([p, q]) => built.has(p) && built.has(q)).map(([p, q]) => [Number(p), Number(q)] as [number, number]);
+  const passagePairs = a.station_links(), passages: [number, number][] = [];
+  for (let i = 0; i < passagePairs.length; i += 2) if (built.has(String(passagePairs[i])) && built.has(String(passagePairs[i + 1]))) passages.push([passagePairs[i], passagePairs[i + 1]]);
   // T-4048: the pairs the player separated, between constructed stations only
   const fa = a.station_apart(), apart: [number, number][] = [];
   for (let k = 0; k + 1 < fa.length; k += 2) if (built.has(String(fa[k])) && built.has(String(fa[k + 1]))) apart.push([fa[k], fa[k + 1]]);
@@ -889,80 +827,11 @@ export function stationsMoved(op: EditOp["op"]): boolean {
   return connectionsMoved;
 }
 
-/** T-1168, T-4300: each node's station complex for `line_related`, the drawn network and the schematic, over every
- * station (blueprints and ports too, unlike the snapshot's: a planned express is related before it is built),
- * 0xffffffff for none; a new array for each change, which only the stations whose complex changed differ in. The
- * complexes follow the state's rows by the reads' changes (`nodeRead`), with the stations edits since the last read
- * touched taken from the model (`nodeLive`, given again from the rows once a read has them). */
-let nodeRead = -1;
-const nodeLive = new Set<number>();
-let nodeArr: { cx: Complexes; of: Uint32Array } | null = null;
-const NO_COMPLEX = 0xffffffff;
+let nodeArr: { epoch: number; of: Uint32Array } | null = null;
 export function complexOfNodes(): Uint32Array {
-  const a = cs.api!, c = complexInputs(a);
-  // T-4299: between an edit and its state the stations it touched are read from the model in their place (review21);
-  // after a read that left regions for the next one (a rows state's focus: review25) every station is
-  const t = a.peek_touched(), whole = stateRows.behind || t[0] === 0xffffffff;
-  let cx: Complexes;
-  if (whole) {
-    const ni = a.nodes_info(), geo: StationGeo[] = [];
-    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + NODE_COL.platform] > 0) geo.push(stationGeo(a, ni, i));
-    cx = complexesOf(nodeComplexes, geo);
-    nodeRead = -1;
-    nodeLive.clear();
-  } else {
-    const touched = new Set(t.subarray(1 + t[0])), since = nodeRead >= 0 && nodeComplexes.ready(c.frame) ? stateRows.changedSince(nodeRead, 1) : null;
-    const changes: [string, StationGeo | null][] = [];
-    // the stations the reads since changed, and those taken from the model before that no edit since touched, as the rows
-    // have them (every one when that is not known)
-    const rows = since ? null : complexesOf(nodeComplexes, stateRows.modelNodes().filter((r) => r.platform > 0).map(rowGeo));
-    if (since) {
-      const put = (id: number) => { const r = stateRows.nodeNow(id); changes.push([String(id), r && r.platform > 0 && !r.bus ? rowGeo(r) : null]); };
-      for (const id of since) if (!touched.has(id)) put(id);
-      for (const id of nodeLive) if (!since.has(id) && !touched.has(id)) put(id);
-    }
-    nodeRead = stateRows.lastRead;
-    nodeLive.clear();
-    // (a touched node the model has no numbers for is gone)
-    if (touched.size) {
-      const ids = Uint32Array.from(touched), ni = a.nodes_info_of(ids), now = new Map<number, StationGeo>();
-      for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + NODE_COL.platform] > 0) now.set(ni[i], stationGeo(a, ni, i));
-      for (const id of ids) { changes.push([String(id), now.get(id) ?? null]); nodeLive.add(id); }
-    }
-    cx = rows && !changes.length ? rows : nodeComplexes.patch(changes, c.links, c.kAt, c.frame, c.apart, c.buildings);
-  }
-  if (postCfg.patchMode === "check" && !whole) {
-    const ni = a.nodes_info(), geo: StationGeo[] = [];
-    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + NODE_COL.platform] > 0) geo.push(stationGeo(a, ni, i));
-    const d = complexesDiffer(cx, geo, c.links, c.kAt, c.apart, c.buildings);
-    if (d) console.error(`T-4300 check: every station's complexes kept from the rows and the edits since differ from a whole build of the model's (${d})`);
-  }
-  return nodeArray(cx);
-}
-
-/** each node's complex in `cx` as an array: the last one copied with the stations `complexChanges` names laid in */
-function nodeArray(cx: Complexes): Uint32Array {
-  if (nodeArr?.cx === cx) return nodeArr.of;
-  const ch = nodeArr ? complexChanges(nodeArr.cx, cx) : null;
-  let of: Uint32Array;
-  if (ch && nodeArr) {
-    let top = nodeArr.of.length - 1;
-    for (const id of ch) top = Math.max(top, Number(id));
-    if (top < nodeArr.of.length) of = nodeArr.of.slice();
-    else { of = new Uint32Array(top + 1).fill(NO_COMPLEX); of.set(nodeArr.of); }
-    for (const id of ch) of[Number(id)] = cx.of.get(id) ?? NO_COMPLEX;
-  } else {
-    let top = 0;
-    for (const id of cx.of.keys()) top = Math.max(top, Number(id));
-    of = new Uint32Array(top + 1).fill(NO_COMPLEX);
-    for (const [id, k] of cx.of) of[Number(id)] = k;
-  }
-  if (postCfg.patchMode === "check") {
-    const bad = [...cx.of].find(([id, k]) => of[Number(id)] !== k) ?? Array.from(of).findIndex((k, n) => k !== NO_COMPLEX && cx.of.get(String(n)) !== k);
-    if (bad !== -1) console.error(`T-4300 check: each node's complex laid from changes differs from the complexes (${bad})`);
-  }
-  nodeArr = { cx, of };
-  return of;
+  const a = cs.api!, epoch = a.complex_epoch();
+  if (nodeArr?.epoch !== epoch) nodeArr = { epoch, of: a.node_complexes() };
+  return nodeArr.of;
 }
 
 /** T-4585: what asked for the snapshot on its way, for the diagnostics (`why`) */
