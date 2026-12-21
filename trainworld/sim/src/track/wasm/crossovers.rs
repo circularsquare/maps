@@ -58,7 +58,7 @@ pub(super) fn crossover_single_data(
     let mid_cm = ((off_a + off_b) * 50.0).round() as i16;
     tracks.recs_mut()[0].off = (mid_cm != 0).then_some(mid_cm);
     let day = if built { DAY_UNKNOWN } else { 0 };
-    EdgeData { a, b, tracks, pis, built, off: false, thru: vec![], kind, sep: false, day, limit: 0, ramp, bundle: Default::default() }
+    EdgeData { a, b, tracks, pis, built, off: false, kind, sep: false, day, limit: 0, ramp, bundle: Default::default() }
 }
 
 /// Metadata recorded for an auto-laid turnback crossover so cleanup only removes game-laid crossovers

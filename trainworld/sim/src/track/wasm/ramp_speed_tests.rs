@@ -194,7 +194,7 @@ fn a_curve_on_a_ramp_shows_the_lower_of_the_two() {
     // the curve's row in a preview (`preview_route`'s vertex rows) and in the built piece's `edge_pis`
     let curve_kmh = |pv: &[f64]| pv[5..5 + 4 * pv[3] as usize].chunks_exact(4).find(|r| r[2] > 0.0).map(|r| r[3]).unwrap();
     let ramp_kmh = |a: &TrackApi| a.preview_ramp_labels().chunks_exact(3).map(|r| r[2]).collect::<Vec<_>>();
-    let built_kmh = |a: &TrackApi| a.edge_pis(alive(a)[0])[6];
+    let built_kmh = |a: &TrackApi| a.edge_pis(alive(a)[0])[5];
     for (b, c, r, want, ramp) in [
         // 90 degrees at 700 m: the 188 m ramp lies on the curve
         ((1000.0, 0.0), (1000.0, 1000.0), 700.0, (1.1f64 * 700.0).sqrt() * 3.6, vec![]),

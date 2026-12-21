@@ -607,7 +607,7 @@ impl TrackApi {
             };
             let edge = self.w.net.alloc_edge();
             edges.push(edge);
-            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: laid.clone(), pis: p[1..p.len() - 1].to_vec(), built: false, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default() }) });
+            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: laid.clone(), pis: p[1..p.len() - 1].to_vec(), built: false, off: false, kind, sep: false, day: 0, limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default() }) });
             from = to;
         }
         if let Some((ex_left, true)) = quad_half {

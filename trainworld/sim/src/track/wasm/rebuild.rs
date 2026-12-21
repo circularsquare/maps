@@ -252,43 +252,41 @@ fn ramp_in_at(net: &Network, e: u32, p: u32, l: Lv, reach: f64, reach_m: f64) ->
         take(v, false);
     }
     // two new vertices holding the ramp on a straight, from just past the platform or a curve's end
-    if d.thru.is_empty() {
-        let radius = if d.kind.is_hsr() { quant(design_radius(V_HSR * 3.6)) } else { 0.0 };
-        for (j, q) in f0.pieces.iter().enumerate() {
-            if q.k != 0.0 {
-                continue;
-            }
-            let i = f0.piece_at_vertex[j] as usize;
-            if old[i].level != old[i + 1].level {
-                continue;
-            }
-            let u = (q.s0 + 1.0).max(reach + PAST_PLATFORM);
-            let w = u + geom::ramps().per_level * l.diff(old[i].level) + 0.01;
-            if w > q.s0 + q.len - 1.0 {
-                continue;
-            }
-            let at = |s: f64, level: Lv| {
-                let (x, y, _) = q.at(s - q.s0);
-                Pi::new(quant(x), quant(y), radius, level)
-            };
-            let mut v: Vec<Pi> = base[..=i].to_vec();
-            for p in &mut v[1..] {
-                p.level = l;
-            }
-            v.push(at(u, l));
-            v.push(at(w, old[i].level));
-            v.extend_from_slice(&old[i + 1..]);
-            // the corners either side keep the curve their legs gave them
-            for k in [i, i + 3] {
-                if k > 0 && k < v.len() - 1 && v[k].radius == 0.0 {
-                    let src = if k == i { i } else { i + 1 };
-                    if f0.radius[src] > 0.0 {
-                        v[k].radius = floor_mm(f0.radius[src]);
-                    }
+    let radius = if d.kind.is_hsr() { quant(design_radius(V_HSR * 3.6)) } else { 0.0 };
+    for (j, q) in f0.pieces.iter().enumerate() {
+        if q.k != 0.0 {
+            continue;
+        }
+        let i = f0.piece_at_vertex[j] as usize;
+        if old[i].level != old[i + 1].level {
+            continue;
+        }
+        let u = (q.s0 + 1.0).max(reach + PAST_PLATFORM);
+        let w = u + geom::ramps().per_level * l.diff(old[i].level) + 0.01;
+        if w > q.s0 + q.len - 1.0 {
+            continue;
+        }
+        let at = |s: f64, level: Lv| {
+            let (x, y, _) = q.at(s - q.s0);
+            Pi::new(quant(x), quant(y), radius, level)
+        };
+        let mut v: Vec<Pi> = base[..=i].to_vec();
+        for p in &mut v[1..] {
+            p.level = l;
+        }
+        v.push(at(u, l));
+        v.push(at(w, old[i].level));
+        v.extend_from_slice(&old[i + 1..]);
+        // the corners either side keep the curve their legs gave them
+        for k in [i, i + 3] {
+            if k > 0 && k < v.len() - 1 && v[k].radius == 0.0 {
+                let src = if k == i { i } else { i + 1 };
+                if f0.radius[src] > 0.0 {
+                    v[k].radius = floor_mm(f0.radius[src]);
                 }
             }
-            take(v, true);
         }
+        take(v, true);
     }
     let (c, mut v) = best?;
     if flip {
@@ -301,7 +299,7 @@ fn ramp_in_at(net: &Network, e: u32, p: u32, l: Lv, reach: f64, reach_m: f64) ->
 /// `e` whole on level `l`.
 fn whole_at(net: &Network, e: u32, l: Lv) -> Option<EdgeData> {
     let mut d = net.edge_data(e)?;
-    for p in d.pis.iter_mut().chain(d.thru.iter_mut()) {
+    for p in &mut d.pis {
         p.level = l;
     }
     Some(d)
@@ -663,7 +661,7 @@ fn movable(net: &Network, cand: &[u32], w: Want, n: u32) -> bool {
 }
 
 fn cornerless(net: &Network, e: u32) -> bool {
-    net.edge_data(e).is_some_and(|d| d.pis.is_empty() && d.thru.is_empty())
+    net.edge_data(e).is_some_and(|d| d.pis.is_empty())
 }
 
 /// T-4914: preserve track end ids and node pairs when rebuild replaces a piece's tracks (`1 -> 2` or `2+ -> 1`),
@@ -832,8 +830,8 @@ fn edge_ops(net: &Network, w: Want, e: u32) -> Vec<Op> {
     let (wider, fewer) = (wider_ok(net, &d, w, e), fewer_ok(&d, w) && w.stay.binary_search(&e).is_err());
     let retype = w.kind.filter(|&k| kind_ok(&d, w) && d.kind != k);
     if let Some(level) = w.level {
-        if !d.pis.iter().chain(d.thru.iter()).all(|p| p.level == level) {
-            for p in d.pis.iter_mut().chain(d.thru.iter_mut()) { p.level = level; }
+        if !d.pis.iter().all(|p| p.level == level) {
+            for p in &mut d.pis { p.level = level; }
             changed = true;
         }
     }
@@ -1750,7 +1748,7 @@ impl TrackApi {
         // T-4518: a station on a piece (an anchor) changes with it: charged where its piece goes to another level
         // (its corners, or both its ends), changes type or is made double
         let moved_nodes: Vec<u32> = plan.take.iter().filter_map(|op| match op { Op::Node { id, data: Some(_) } => Some(*id), _ => None }).collect();
-        let levels = |d: &EdgeData| d.pis.iter().chain(d.thru.iter()).map(|p| p.level).collect::<Vec<Lv>>();
+        let levels = |d: &EdgeData| d.pis.iter().map(|p| p.level).collect::<Vec<Lv>>();
         for &e in &changed {
             if in_cut(e) || !net.edge_ok(e) {
                 continue;

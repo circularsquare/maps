@@ -69,7 +69,7 @@ impl TrackApi {
         // T-3027: its ramps laid again as its own are
         let _ramps = geom::ramps_scope(net.edge_ramps(e));
         let mut d = net.edge_data(e)?;
-        if d.built || !d.thru.is_empty() || d.a == d.b || d.pis.iter().any(|p| !(Lv::GROUND..=Lv::of(1)).contains(&p.level)) {
+        if d.built || d.a == d.b || d.pis.iter().any(|p| !(Lv::GROUND..=Lv::of(1)).contains(&p.level)) {
             return None;
         }
         let at_b = d.b == n;

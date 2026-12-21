@@ -158,12 +158,6 @@ pub struct EdgeData {
     /// A blueprint the player switched off (T-333): Construct and the blueprint quote skip it. It
     /// changes nothing else, and building it by hand (a piece's or a line's Construct) clears it.
     pub off: bool,
-    /// Kept only for track drawn while the track ran through the clicked points (T-079, saves
-    /// from then until T-092): the points clicked, which its PIs were fitted through. Geometry
-    /// never reads them. Such an edge keeps its shape until it is reshaped; the first reshape
-    /// (a PI drag, a radius, a node drag) makes these points its PIs with auto radius and clears
-    /// them (`TrackApi::editable`). Empty for every edge drawn before T-079 or after T-092.
-    pub thru: Vec<Pi>,
     /// The kind of track (`TrackKind`): high speed (T-817) is always double.
     pub kind: TrackKind,
     /// Grade-separated from every edge with this set, itself included (T-1751): where two meet there is no
@@ -1165,8 +1159,6 @@ pub struct Network {
     /// The blueprint edge is switched off (T-333).
     pub edge_off: Vec<bool>,
     pub edge_pis: Vec<Span>,
-    /// Per edge: the points a T-079 edge was drawn through (`EdgeData::thru`), else empty.
-    pub edge_thru: Vec<Vec<Pi>>,
     pub edge_kind: Vec<TrackKind>,
     pub edge_sep: Vec<bool>,
     /// T-4031: `EdgeData::tracks`; `edge_tracks` is their count.

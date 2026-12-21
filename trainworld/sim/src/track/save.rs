@@ -28,9 +28,8 @@ use decode::decode_read_at;
 /// TWT4 (T-104) is the oldest format read (TWT2 and TWT3 stopped loading, T-1146). A line carries
 /// its whole-line train allocation; derived frequencies are not saved for allocated lines. A line
 /// saved without one (a flag of 0, then its trains per hour) is given trains from them when the
-/// network is derived (`TrackWorld::allocate_unallocated`). An edge may carry the points it was
-/// drawn through (tracks | 8, then count and points like PIs, no radius; `EdgeData::thru`): kept
-/// so such an edge reshapes from its clicks, and written back as long as it is unchanged.
+/// network is derived (`TrackWorld::allocate_unallocated`). An old edge may carry drawn-through
+/// points (tracks | 8, then count and points like PIs, no radius): read and dropped on load, never written.
 /// Optional trailing blocks follow the lines: `LUI1` (line numbers and symbols) and, when the
 /// player linked stations, `LNK1` (T-197: count, then node pairs in the dense ids). A save without
 /// them loads with none. An edge's flags `| 32` marked a crossover's diagonal (T-338; never written now, and read as a plain piece limited to

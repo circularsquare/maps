@@ -154,7 +154,7 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
                 V::Node(n) => {
                     if let Some(a) = from {
                         let id = net.alloc_edge();
-                        net.set_edge(id, Some(EdgeData { a, b: n, tracks: Tracks::new(2), pis: std::mem::take(&mut pis), built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+                        net.set_edge(id, Some(EdgeData { a, b: n, tracks: Tracks::new(2), pis: std::mem::take(&mut pis), built: true, off: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
                     }
                     from = Some(n);
                     pis.clear();

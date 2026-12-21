@@ -156,17 +156,10 @@ impl Network {
     }
 
     fn tight_for(&self, e: u32, d: &EdgeData, slots: &[(u8, usize)], spans: &[(f64, f64)]) -> Result<(), Issue> {
-        if d.pis.is_empty() && d.thru.is_empty() {
+        if d.pis.is_empty() {
             return Ok(());
         }
-        let editable;
-        let shape = if d.thru.is_empty() {
-            d
-        } else {
-            editable = self.editable_edge(e).ok_or(Issue::NoSuchEdge { edge: e })?;
-            &editable
-        };
-        let fit = self.fit(&vertices_of(self, shape, &[]));
+        let fit = self.fit(&vertices_of(self, d, &[]));
         let was = self.edge_recs[e as usize].outer_off_m();
         let min = d.kind.spec().min_radius - 1e-6;
         for (arc, &vertex) in fit.pieces.iter().zip(&fit.piece_at_vertex) {

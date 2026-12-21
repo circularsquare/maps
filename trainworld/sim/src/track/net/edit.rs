@@ -4,7 +4,7 @@ use super::*;
 
 impl EdgeData {
     pub(crate) fn built_view(self) -> Option<Self> {
-        let Self { built: _, tracks: _, a: _, b: _, pis: _, kind: _, sep: _, limit: _, ramp: _, bundle: _, off: _, day: _, thru: _ } = self;
+        let Self { built: _, tracks: _, a: _, b: _, pis: _, kind: _, sep: _, limit: _, ramp: _, bundle: _, off: _, day: _ } = self;
         if !self.built {
             return None;
         }
@@ -23,7 +23,7 @@ impl EdgeData {
         laid.set_eases(self.tracks.eases().iter().filter(|e| laid.recs().iter().any(|r| r.key == e.key)).cloned().collect());
         #[cfg(test)]
         assert!(laid.blueprint_nodes().is_empty());
-        Some(Self { tracks: laid, bundle: Bundle::NONE, off: false, day: 0, thru: vec![], ..self })
+        Some(Self { tracks: laid, bundle: Bundle::NONE, off: false, day: 0, ..self })
     }
 }
 
@@ -355,7 +355,6 @@ impl Network {
                 self.edge_built[i] = d.built;
                 self.edge_off[i] = d.off && !d.built;
                 self.edge_pis[i] = self.pis.replace(self.edge_pis[i], &d.pis);
-                self.edge_thru[i] = d.thru;
                 self.edge_kind[i] = d.kind;
                 self.edge_sep[i] = d.sep;
                 self.edge_recs[i] = d.tracks;
@@ -382,7 +381,6 @@ impl Network {
                 self.edge_off[i] = false;
                 self.pis.free(self.edge_pis[i]);
                 self.edge_pis[i] = Span::default();
-                self.edge_thru[i] = vec![];
                 self.edge_kind[i] = TrackKind::Regular;
                 self.edge_sep[i] = false;
                 self.edge_recs[i] = Tracks::new(2);

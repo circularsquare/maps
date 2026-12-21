@@ -191,7 +191,7 @@ fn single_edge(w: &mut crate::track::world::TrackWorld, a: u32, b: u32, pts: &[(
     let id = w.net.alloc_edge();
     let pis = pts.iter().map(|&(x, y)| Pi::new(x, y, 0.0, Lv::of(0))).collect();
     w.apply(lay_piece(&w.net, id, EdgeData {
-        a, b, tracks: crate::track::tracks::Tracks::new(1), pis, built: true, off: false, thru: vec![],
+        a, b, tracks: crate::track::tracks::Tracks::new(1), pis, built: true, off: false,
         kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(),
     }))
     .unwrap();

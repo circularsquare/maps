@@ -748,20 +748,9 @@ impl Network {
         let (node, p1, p2, s) = self.cut_vertices(&v, s, planned, self.edge_kind[e as usize].spec().min_radius, e)?;
         let i = e as usize;
         let (built, off, kind, sep) = (self.edge_built[i], self.edge_off[i], self.edge_kind[i], self.edge_sep[i]);
-        // A T-079 edge's clicked points go with the half they lie on; one at the split is the
-        // node now.
-        let (mut t1, mut t2) = (vec![], vec![]);
-        for p in &self.edge_thru[i] {
-            let sp = self.project(e, p.x, p.y).0;
-            if sp < s - 5.0 {
-                t1.push(*p);
-            } else if sp > s + 5.0 {
-                t2.push(*p);
-            }
-        }
         let (tracks, limit, ramp) = (&self.edge_recs[i], self.edge_limit[i], self.edge_ramp[i]);
-        let mut a = EdgeData { a: self.edge_a[i], b: u32::MAX, tracks: tracks.cleared_at(1), pis: p1[1..p1.len() - 1].to_vec(), built, off, thru: t1, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
-        let mut b = EdgeData { a: u32::MAX, b: self.edge_b[i], tracks: tracks.cleared_at(0), pis: p2[1..p2.len() - 1].to_vec(), built, off, thru: t2, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
+        let mut a = EdgeData { a: self.edge_a[i], b: u32::MAX, tracks: tracks.cleared_at(1), pis: p1[1..p1.len() - 1].to_vec(), built, off, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
+        let mut b = EdgeData { a: u32::MAX, b: self.edge_b[i], tracks: tracks.cleared_at(0), pis: p2[1..p2.len() - 1].to_vec(), built, off, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
         if let Some(bp) = nodes.iter().find(|x| x.s == q64(s)) {
             a.b = bp.node;
             b.a = bp.node;

@@ -226,8 +226,6 @@ pub enum Unmerged {
     EndOrJunction,
     /// Both pieces leave on one side, or one piece is both (a loop).
     Loop,
-    /// A piece drawn through its points (T-079), whose PIs are not yet fitted.
-    Drawn,
     /// The two pieces differ in what `unjoin_near` joins on: built or off, track count, kind, way, limit, ramp, a
     /// loose end; or their stored eases would not fit on one piece.
     Unlike,
@@ -323,9 +321,6 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
         return Err(Unmerged::Loop);
     }
     let (Some(d), Some(od)) = (net.edge_data(keep), net.edge_data(gone)) else { return Err(Unmerged::NotTrack) };
-    if !d.thru.is_empty() || !od.thru.is_empty() {
-        return Err(Unmerged::Drawn);
-    }
     // `unjoin_near`'s rule (`join_across`), `gone` joined at `keep`'s end `end`
     let flip = end == which;
     let along = if flip { od.tracks.reversed() } else { od.tracks.clone() };

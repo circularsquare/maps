@@ -29,9 +29,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   track each side (`SPLIT_ROOM`), so a route end on track within 5 m of a piece's end goes where
   a click could put it (T-3690, `split_room`): on a plain joint (it becomes the junction), on a
   bare end the route carries on past, else 5 m in from the node (a junction, a station's node, a
-  bare end the route heads back from). Track in a save that
-  keeps the points it was drawn through (T-079) keeps its shape; its first reshape makes those
-  points its PIs (auto radius).
+  bare end the route heads back from).
 - **Drawing through points** (T-418, T-422; the only way to draw, Anita 2026-10-15): click
   where the track starts (open ground, a track end, a node, or track: a new junction, built flat),
   then where it goes, at the level selected. The second click places the segment at once and later

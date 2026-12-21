@@ -846,7 +846,7 @@ impl TrackApi {
         let shapes: Vec<Vec<Pi>> = run
             .iter()
             .map(|&(e, rev)| {
-                let mut d = self.editable(e).expect("a live edge");
+                let mut d = self.w.net.edge_data(e).expect("a live edge");
                 if rev {
                     d.pis.reverse();
                     std::mem::swap(&mut d.a, &mut d.b);
@@ -909,7 +909,7 @@ impl TrackApi {
             let id = self.w.net.alloc_edge();
             ne.push(id);
             let (na, nb) = (a.map_or(nodes[i], |o| o.0), b.map_or(nodes[i + 1], |o| o.0));
-            ops.extend(Op::lay(id, EdgeData { a: na, b: nb, tracks: Tracks::new(2), pis: ex[1..ex.len() - 1].to_vec(), built: false, off: false, thru: vec![], kind: pair_kind(self.w.net.edge_kind[run[i].0 as usize]), sep: false, day: 0, limit: 0, ramp: 0, bundle: pair[1] }));
+            ops.extend(Op::lay(id, EdgeData { a: na, b: nb, tracks: Tracks::new(2), pis: ex[1..ex.len() - 1].to_vec(), built: false, off: false, kind: pair_kind(self.w.net.edge_kind[run[i].0 as usize]), sep: false, day: 0, limit: 0, ramp: 0, bundle: pair[1] }));
         }
         Ok((Op::Batch(ops), nn, ne))
     }

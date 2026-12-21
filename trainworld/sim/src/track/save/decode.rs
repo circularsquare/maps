@@ -209,8 +209,8 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     Ok((net, bytes.len() - r.1 + unknown))
 }
 
-/// A piece's PIs and drawn-through points (`pis_out`); `thru` from its flags.
-fn pis_in(r: &mut R, net: &Network, a: usize, thru: bool, cap: usize, fifths: bool) -> Result<(Vec<Pi>, Vec<Pi>), String> {
+/// A piece's PIs (`pis_out`); `thru` skips an old save's drawn-through points.
+pub(super) fn pis_in(r: &mut R, net: &Network, a: usize, thru: bool, cap: usize, fifths: bool) -> Result<Vec<Pi>, String> {
     let n = r.ux()?;
     let (mut px, mut py) = (net.node_x[a], net.node_y[a]);
     let mut pis = Vec::with_capacity(n.min(cap));
@@ -221,16 +221,14 @@ fn pis_in(r: &mut R, net: &Network, a: usize, thru: bool, cap: usize, fifths: bo
         let level = lv_in(r, fifths)?;
         pis.push(Pi { x, y, radius, level });
     }
-    let mut points = vec![];
     if thru {
-        let (mut px, mut py) = (net.node_x[a], net.node_y[a]);
         for _ in 0..r.u()? {
-            let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
-            (px, py) = (x, y);
-            points.push(Pi { x, y, radius: 0.0, level: lv_in(r, fifths)? });
+            r.mm()?;
+            r.mm()?;
+            lv_in(r, fifths)?;
         }
     }
-    Ok((pis, points))
+    Ok(pis)
 }
 
 /// A node's or vertex's level: in fifths (`fifths`, TWT7 body level 10 up), else whole.
@@ -290,7 +288,7 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
         if a < 0 || b < 0 || a as usize >= n_nodes || b as usize >= n_nodes {
             return Err("bad edge".into());
         }
-        let (pis, thru) = pis_in(r, &net, a as usize, tb & 8 != 0, bytes.len(), false)?;
+        let pis = pis_in(r, &net, a as usize, tb & 8 != 0, bytes.len(), false)?;
         // the old model wrote 0 to 2 (left and right of a double); nothing was ever loose
         let mut join = |end: u32, c: u64| {
             if matches!(c, 1 | 2) {
@@ -299,7 +297,7 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
             if c == 3 { join_in(4, unknown) } else { join_in(c, unknown) }
         };
         let tracks = if tracks == 1 { Tracks::single(oneway, [join(0, tb >> 13 & 3), join(1, tb >> 15 & 3)]) } else { Tracks::new(tracks) };
-        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built, off, thru, kind, sep, day: 0, limit: if crossover { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
+        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built, off, kind, sep, day: 0, limit: if crossover { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
         if crossover {
             net.loaded_crossovers.push(id);
         }
@@ -617,8 +615,8 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         if a < 0 || b < 0 || a as usize >= n_nodes || b as usize >= n_nodes {
             return Err("bad edge".into());
         }
-        let (pis, thru) = pis_in(r, &net, a as usize, fl & 4 != 0, bytes.len(), fifths)?;
-        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built: fl & 1 != 0, off: fl & 2 != 0, thru, kind, sep: fl & 16 != 0, day: 0, limit: if fl & 8 != 0 { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
+        let pis = pis_in(r, &net, a as usize, fl & 4 != 0, bytes.len(), fifths)?;
+        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built: fl & 1 != 0, off: fl & 2 != 0, kind, sep: fl & 16 != 0, day: 0, limit: if fl & 8 != 0 { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
         if fl & 8 != 0 {
             net.loaded_crossovers.push(id);
         }

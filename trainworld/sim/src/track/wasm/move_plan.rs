@@ -274,7 +274,7 @@ impl TrackApi {
     pub(super) fn add_point_move_plan(&mut self, id: u32, x: f64, y: f64) -> u32 {
         let flat = self.try_with_planned_view(true, |this| {
             let net = &this.w.net;
-            let Some(mut d) = this.editable(id) else {
+            let Some(mut d) = net.edge_data(id) else {
                 return Err(Issue::NoSuchEdge { edge: id });
             };
             let len = net.edge_len[id as usize];

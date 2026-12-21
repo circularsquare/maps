@@ -358,7 +358,6 @@ fn t6945_an_old_crossing_under_a_platform_blocks_nothing() {
             pis: vec![],
             built: false,
             off: false,
-            thru: vec![],
             kind: TrackKind::Regular,
             sep: false,
             day: 0,

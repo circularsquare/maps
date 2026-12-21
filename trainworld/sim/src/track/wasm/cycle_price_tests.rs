@@ -84,7 +84,7 @@ fn t7161_router_prices_a_blueprint_end_start_once() {
     }
     let blueprint = w.net.alloc_edge();
     w.apply(lay_piece(&w.net, blueprint, EdgeData {
-        a: b, b: c, tracks: Tracks::new(2), pis: vec![], built: false, off: false, thru: vec![],
+        a: b, b: c, tracks: Tracks::new(2), pis: vec![], built: false, off: false,
         kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(),
     })).unwrap();
     let mut api = api_no_auto();

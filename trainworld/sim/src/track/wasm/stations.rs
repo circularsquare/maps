@@ -1599,7 +1599,7 @@ impl TrackApi {
         let mut by_piece: Vec<(u32, Vec<(f64, f64)>, crate::track::tracks::Tracks)> = vec![];
         for &(e, side_k, need) in &extends {
             let Some(ed) = net.edge_data(e) else { continue };
-            if !ed.thru.is_empty() || ed.tracks.n() != 2 {
+            if ed.tracks.n() != 2 {
                 continue;
             }
             let mut cur = e;

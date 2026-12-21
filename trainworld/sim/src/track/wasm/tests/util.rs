@@ -565,7 +565,7 @@ fn append_copy(net: &mut Network, base: &Copy0, k: usize, step: f64) {
         if d.bundle.is_some() {
             d.bundle.id += b_off;
         }
-        for p in d.pis.iter_mut().chain(&mut d.thru) {
+        for p in &mut d.pis {
             p.x += dx;
         }
         net.set_edge(e + e_off, Some(d)).expect("copy edge");

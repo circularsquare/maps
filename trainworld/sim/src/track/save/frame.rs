@@ -57,9 +57,6 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         for p in &mut net.pis.data[s.off as usize..(s.off + s.len) as usize] {
             (p.x, p.y) = at(p.x, p.y);
         }
-        for p in &mut net.edge_thru[e] {
-            (p.x, p.y) = at(p.x, p.y);
-        }
     }
     for bus in net.line_bus.iter_mut().flatten() {
         for p in &mut bus.points {

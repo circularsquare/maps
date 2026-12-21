@@ -325,7 +325,6 @@ impl TrackApi {
                 if let Some((pis, kind)) = applying.edges.get(&e) {
                     d.pis = pis.clone();
                     d.kind = *kind;
-                    d.thru.clear();
                     changed = true;
                     ops.push(Op::Laid(LaidEnds::of(&[e])));
                 }

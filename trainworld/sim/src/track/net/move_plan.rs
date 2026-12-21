@@ -301,7 +301,6 @@ impl Network {
                     ed.tracks.rescale_eases(old, new);
                 }
                 ed.kind = *kind;
-                ed.thru.clear();
                 if laid { ops.extend(Op::lay(e, ed)) } else { ops.push(Op::Edge { id: e, data: Some(ed) }) }
             }
         }

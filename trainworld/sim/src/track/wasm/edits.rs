@@ -510,7 +510,7 @@ impl TrackApi {
     }
 
     pub(super) fn reshaped_inner(&self, id: u32, pis: &[f64], built_ok: bool) -> Result<Reshape, Issue> {
-        let Some(mut d) = self.editable(id) else { return Err(Issue::NoSuchEdge { edge: id }) };
+        let Some(mut d) = self.w.net.edge_data(id) else { return Err(Issue::NoSuchEdge { edge: id }) };
         if !built_ok && d.built {
             return Err(Issue::NodeInUse { node: d.a });
         }
@@ -522,7 +522,6 @@ impl TrackApi {
         }
         let old_radii = net.fit(&vertices_of(net, &d, &[])).radius;
         let old = std::mem::replace(&mut d.pis, next_pis);
-        d.thru.clear();
         // T-2927: street tram track shaped by hand no longer follows the street
         if d.kind == TrackKind::StreetTram {
             d.kind = TrackKind::Tram;
@@ -600,7 +599,7 @@ impl TrackApi {
             return None;
         }
         let (o, which) = p.ends().iter().map(|&c| (c >> 1, c & 1)).find(|&(o, _)| o != e)?;
-        if !net.edge_thru[o as usize].is_empty() || net.end_node(o, 1 - which) == node {
+        if net.end_node(o, 1 - which) == node {
             return None;
         }
         let od = net.edge_data(o)?;
@@ -622,26 +621,16 @@ impl TrackApi {
         (t > 0.0 && t < 1.0 && off < 0.05).then_some((o, which, od, far, t))
     }
 
-    pub(super) fn editable(&self, id: u32) -> Option<EdgeData> {
-        self.w.net.editable_edge(id)
-    }
-
-    /// An edge's PIs for editing (T-064): `[drawn through its points (T-079: 1, else 0), then per
-    /// PI (`EDGE_PI_N` numbers) x, y, set radius (0 = auto), level, the radius the fit uses (0 = no
-    /// curve), the curve's speed limit km/h (`vertex_kmh`), x, y of the middle of its curve, x, y of
-    /// its reshape square (`corner_spots`)]`. A T-079 edge lists the points it was drawn through, with
-    /// the curves they will make once it is reshaped (`editable`).
+    /// An edge's PIs for editing (T-064): per PI (`EDGE_PI_N` numbers) x, y, set radius (0 = auto),
+    /// level, the radius the fit uses (0 = no curve), the curve's speed limit km/h (`vertex_kmh`),
+    /// x, y of the middle of its curve, x, y of its reshape square (`corner_spots`).
     pub fn edge_pis(&self, id: u32) -> Vec<f64> {
-        let Some(mut d) = self.editable(id) else { return vec![] };
+        let Some(mut d) = self.w.net.edge_data(id) else { return vec![] };
         let net = &self.w.net;
-        let has_plan = if let Some((pis, kind)) = net.move_plan.edges.get(&id) {
+        if let Some((pis, kind)) = net.move_plan.edges.get(&id) {
             d.pis = pis.clone();
             d.kind = *kind;
-            d.thru.clear();
-            true
-        } else {
-            false
-        };
+        }
         let mut verts = vertices_of(net, &d, &[]);
         if let Some(&(x, y, lv)) = net.move_plan.nodes.get(&d.a) {
             if let Some(v) = verts.first_mut() {
@@ -655,7 +644,7 @@ impl TrackApi {
         }
         let f = net.fit_edge(id, &verts);
         let ramps: Vec<(f64, f64, f64)> = geom::ramp_limits(&f.vert, net.edge_ramps(id).old).collect();
-        let mut out = vec![(!has_plan && !net.edge_thru[id as usize].is_empty()) as u8 as f64];
+        let mut out = Vec::with_capacity(d.pis.len() * EDGE_PI_N);
         // T-1898: high-speed track's curves are labelled up to its own cap, not 160
         let top = d.kind.v_cap_on(&f.vert);
         let spots = net.corner_spots(id, &verts, &f);
@@ -675,7 +664,7 @@ impl TrackApi {
         if d.built {
             return self.refuse(Issue::NodeInUse { node: d.a });
         }
-        for p in d.pis.iter_mut().chain(d.thru.iter_mut()) {
+        for p in &mut d.pis {
             p.level = Lv::of_levels(level);
         }
         self.run(Op::Batch(Op::lay(id, d).to_vec()))
@@ -960,7 +949,7 @@ impl TrackApi {
                         continue;
                     }
                     done.push(e);
-                    let Some(d) = self.editable(e) else { continue };
+                    let Some(d) = net.edge_data(e) else { continue };
                     shapes.push((e, vertices_of(net, &d, &[]), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                 }
             }
@@ -982,14 +971,13 @@ impl TrackApi {
                     continue;
                 }
                 done.push(e);
-                let Some(mut d) = self.editable(e) else { continue };
+                let Some(mut d) = net.edge_data(e) else { continue };
                 if moving(net.end_node(e, 1 - which)) {
                     // both ends move: the whole stretch shifts
                     for p in &mut d.pis {
                         p.x = quant(p.x + dx);
                         p.y = quant(p.y + dy);
                     }
-                    d.thru.clear();
                     rigid.push(e);
                     shapes.push((e, vertices_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                     ops.push(Op::Edge { id: e, data: Some(d) });
@@ -1043,7 +1031,6 @@ impl TrackApi {
                     made.reverse();
                 }
                 d.pis = v;
-                d.thru.clear();
                 let made: Vec<(usize, f64)> = made.into_iter().enumerate().filter_map(|(k, r)| r.map(|r| (k, r))).collect();
                 design_corners(net, &mut d, &moves, &made, cap);
                 let v_new = vertices_of(net, &d, &moves);
