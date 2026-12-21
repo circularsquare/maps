@@ -5,8 +5,12 @@ Updated: 2026-12-20 23:50
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
-**Hold (12-20 23:45):** the machine is full (test builds and a landing queued). Start no core work, Canada's job
-included, until trainworld orch 23 (local_790394d3-4aa4-45e2-9e7b-1dbdc02c64b4) says it is clear (asked 23:45).
+**Canada HELD (12-21 00:30): do not queue t6995-ca until she has looked at the current plan on the map**
+(http://localhost:8800/zonediff/, Canada). Her rules of 11-30 (DECISIONS: "dont want to start rebuilding / rearranging
+zones without me eyeballing the changes"; a modest improvement keeps today's zones), and 12-20 again: "we should maybe
+be a bit more cautious about these region redraws. they might annoy some people". What she saw 11-30 was an older plan,
+and her note on it (Marathon into Thunder Bay, notes/T-5056.md) is NOT in the current one: kcf runs Kenora to Marathon
+round a 3-unit Thunder Bay (tde). Fix that before the job runs.
 
 **Now (12-20 23:50):** orch 8 holds world data since 08:55. The Windows watchdog task is off (her 12-20, handover.md
 "Watchdog"). Main orchestrator is trainworld orch 23 (local_790394d3). Nothing queued or running in the world queue
