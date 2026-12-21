@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-21 09:32
+Updated: 2026-12-21 10:29
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 8 (local_5de4780d-9a97-43c8-8c8d-c20bdae7aa6e, since 08:40). Its track landings come first: it writes
@@ -11,17 +11,18 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
 
 ## Next
 
-1. **T-5548 (no cut, solve-only on today's zones)**: Egypt and Vietnam accepted 12-21. **Venezuela runs again at 7 km** (her 12-21: "lets do 7";
-   queue job t5548-ve7 since 09:29, 4 cores, about an hour, runner live). When it ends "fit held" with figures near the 7.5 km trial's
-   (trips 2.30, share over 10 km 0.098, 1.71 between per 100): `fit_board.py yes VE`; until then the newest publishable freeze is 20261220-192931.
-   Then widen changelog c940 to Venezuela, update notes/no-cut-plan.md "Where the cut is left", delete data/work/pre-T5548 (6.8 GB) and
-   artifacts/trainworld/scratch/t5548-ve-before/.
-   - Next: reaches and fit measures for Bangladesh (farming 44%), Iran (13.6%) and Russia (5.1%, off the farm share); 91 countries left.
-2. **Canada (T-6995): the full redraw** (her 12-21: "this full redraw looks pretty good lets do it"), 10 km. Helper canada-prep (Agent tool, started
-   09:30) finishes the kit: Thunder Bay edit in, retire spec and waves redone, backup steps reviewed, dry run. On its report: end it on the board
-   (`helpers.py end canada-prep`), `rebuildq.py add` scratch/t6995prep/t6995-ca-job.json (the four older Canadian jobs are dropped), start after Venezuela.
-   Queue it at `cores` 4 (orchestrator 8, 12-21: 4 while Anita is up, 6 once she is in bed or when 5+ cores stay free for 15 minutes; a pause and
-   `-From` is how to change it mid-run). Details: notes/T-6995.md. Delete data/work/pre-refill (920 MB) once Canada has built.
+**Anita is away about 24 h from 11:30 on 12-21** (her: "is there stuff we can work on in that time?"). World data may take 6 cores then. Order: 1, 2, then the rest of 1.
+1. **T-5548 (no cut, solve-only on today's zones)**: Egypt and Vietnam accepted 12-21. **Venezuela solved at 7 km** (her "lets do 7"; job t5548-ve7,
+   freezing at 10:28): 2.30 trips, 0.096 over 10 km, 1.61 between per 100; to Caracas from Ocumare 3,721, Charallave 7,101, Guarenas 12,929. As the trial
+   said, so once the job ends: `fit_board.py yes VE`, widen changelog c940 to Venezuela, no-cut-plan.md "Where the cut is left", delete
+   data/work/pre-T5548 (6.8 GB) and scratch/t5548-ve-before/. Until the yes the newest publishable freeze is 20261220-192931.
+   - Next, back to back after Canada: Taiwan, Malaysia, Bangladesh, North Korea, then the rest. Helper reach-next is setting their reaches (scratch/reach-next/).
+   - Ask a-2026-12-21-26: may world data accept a country whose only miss is a share over 10 km of 0.09 or more. Without a yes, or on a stranger miss, put the
+     country back to its before copy so nothing blocks a publish, and show her when she is back.
+2. **Canada (T-6995): the full redraw** (her 12-21: "this full redraw looks pretty good lets do it"), 10 km. Kit ready and matches the approved map; Neon is
+   reviewing it (scratch/t6995prep/review-neon.md). On a PASS: `rebuildq.py add` scratch/t6995prep/t6995-ca-job.json, starting at 4 cores while she is up
+   (orchestrator 8: 6 once she is gone; her track landings pause it), about 8 h on 6. Restart steps: notes/T-6995.md. Delete data/work/pre-refill (920 MB) after.
+   Seen on the way: indonesia.ps1 and brazil.ps1 end a failed build with exit 4, which the queue reads as "stopped", and backup.py leaves out .places.json.
 3. **Queue leftovers** t4722-spikes and t4722-outlines name closed T-4722: decide whether the 115 spiky outlines still need
    recutting (ride along with each country's next rebuild, or drop).
 4. **Open world tasks**, 50 after the 12-21 sweep. Ready: T-7178 (no-cut docs), T-3838 (Reggio's landmass, small), T-6814 (US code
