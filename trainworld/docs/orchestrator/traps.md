@@ -19,7 +19,8 @@ notes/T-4088.md. The lasting fix for creep is T-7269.
   duplicate or drop a task: count the ids in `git show HEAD:trainworld/TASKS.md` after staging.
 - `git commit -- <paths>` commits the paths' whole working copy, not the staged hunks: after keep_hunks, commit with no paths.
 - Persistent processes, never kill: `serve.py` (8800, restart only with `tools/ops/restart_serve.py`) and `rebuildq.py run`.
-- Never clear `trainworld/data/work/pre-T5548`: Anita wants it kept indefinitely (her 12-14). The queue's disk limit is 40 GB.
+- Never clear the pre-T5548 world copy: Anita wants it kept indefinitely (her 12-14). It is `C:\Users\anita\backups\trainworld\keep\world-before-2026-12-09`
+  (6.8 GB) and `gdrive:trainworld-backup/keep/world-before-2026-12-09.tar.gz` (3.6 GB); `data/work/pre-T5548` no longer exists. The queue's disk limit is 40 GB.
 - A leftover worktree with a data junction inside (a scratch figdiff folder): never delete recursively; a ghost entry for a gone folder is cleared by `git worktree prune`.
 - A review diff misses untracked files: append `git diff --no-index -- /dev/null <file>` for each, or name them in the brief.
 
