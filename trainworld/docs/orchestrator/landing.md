@@ -55,8 +55,18 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
 `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2 --outcome "..." --change <kind>` (its header lists every
 option, the checks it runs and what it refuses; `--dry-run` first when unsure, `--coauthor` for a contributor's PR, `--and` for a round).
 
-- Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing` on ten saves before
-  the lock and check that set's verdict again after rebase. Release prep checks all 40. Dry runs print the trigger.
+- Each tree rebases, rebuilds the wiki when needed and makes its finished commit before running the applicable
+  checks. An app tree waits for the main WASM before testing. Under `landing.lock`, checks stand if the tree
+  stayed clean at that commit and master moved only through unrelated notes or docs. Otherwise the checks run
+  again. A changed simulation hash for a simulation landing releases the lock for another full run.
+  The fast-forward targets the verified commit id. Use `--skip-checks` only for a known failure on master.
+- A round lands trees without simulation changes first. Each tree after the first tests at its turn, on top of
+  the earlier landings. A failure stops the round and leaves those earlier commits on master. From the first
+  simulation landing through the WASM handoff the lock stays held, including while later trees run their tests.
+  After an interruption before publication, retry with the same arguments. The tree may already hold its finished commit.
+- Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing` on ten saves.
+  Approvals always recheck the verdict under the lock because the reference lives outside Git.
+  Release prep checks all 40. Dry runs print the trigger.
   A refusal lists losses, affected lines and the verdict file. Compare
   with `--new <main tree's app/src/wasm/track>` to see whether master already fails. The reference preserves routes
   from before T-6551 plus the approved changes recorded in its pin history. With approval for specific routes,
