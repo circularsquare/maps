@@ -1,5 +1,8 @@
 # T-7347 plan: lines thin gradually, and only near a real overlap
 
+**Step 0 is answered, 12-21 (planner, from notes/T-7347.md in the t7347 tree). The model holds and is unchanged. Start at step 1; don't measure again.** This replaces "Step 0 stays
+mandatory" in the call below. Changed here: step 0, the first line for Anita, why 250 m, the Zachodnia numbers, the "lone line thin" fault and the stop rules.
+
 **Call made mid-build, 12-21 09:58 (orchestrator, answering t7347's question 1):** Yes to all the expected-result changes the plan names under 'Changed on purpose': parting, touching, shared, tied, the lone fold, the straight trunk's 300 to 250, and strokePost's move count 6 to 0, with the z15 json's width-loss column. Its slot and metres columns must not change. List each old and new value with one line why in the report. Any other expected value still asks first. Pictures: take the plan's whole list in its one game run, not Woodside z14 only. The plan wins over the brief's one screenshot line: Anita wants a zoom sweep for a change to how lines are drawn, and before and after pictures. So both sweeps (Warszawa Zachodnia and Woodside, zoom 14 to 18 every 0.2, master beside the tree), the best shot, and the builder-only spots. Claim cores as usual. Step 0, the plan's unit tests and the packing-off comparison stay mandatory. No benchmarks. Question: "T-7347 plan also names changed test expectations for parting, touching, shared, tied, lone fold, straight trunk 300 to 250 and move count 6 to 0. May I update those as planned along with the approved JSON losses? Brief limits pictures to one and no extra measuring so I propose Woodside z14 only, plus mandatory step 0 and plan unit tests and packing off parity. OK?"
 
 **Call made mid-build, 12-21 10:05 (orchestrator, to t7347):** One more thing to look for in your Woodside pictures, both sides: a line in loose pieces. Anita saw a blue line with loose ends under the station in the old round G mock-up at zoom 16.3 (left of the Roosevelt Avenue crossing) and doesn't want that at any zoom. Say in the report whether master or your tree shows a line that stops short, has a gap or sticks out anywhere in the sweep, with the zoom. If your change causes one, fix it; if master already has it, just report it.
@@ -9,7 +12,8 @@ notes/T-7302-plan.md. Basis: notes/T-7302-diagnosis.md, notes/T-7347-check.md. A
 builds and on 8800, off in every published build (`localExtras()`); this lands there only.
 
 ## For Anita first
-- **"Only thin when bundled" and "more gradual" meet here.** A line is fully thin where full-width lines would overlap, then widens evenly over 250 m of track.
+- **"Only thin when bundled" and "more gradual" meet here.** A line is fully thin where even thinned lines would touch, partly thin where only full-width ones
+  would overlap, and then widens over 250 m of track. So it is still a little thin for a while after the lines have parted.
 - **Sideways slide: 250 m for most changes, longer when many lines part at once.** At a flat 250 m the outer line of a 13-line New York bundle would turn 38 degrees at
   zoom 14 (14 today). So the length follows how far lines can move: 250 m when up to 4 lines leave or join, 745 m when 12 do (800 today). Past 4 lines (New York)
   or 5 (Warsaw) the slide still starts before the narrowing does; T-7347's Goal should say so.
@@ -22,6 +26,8 @@ overlap there) x (1 - distance / 250 m). With packing on, nothing else in the bu
 - **Gradual at every zoom:** 25 m of track changes at most a tenth. **No flicker:** Budki's gaps (14.2, 9.8, 19.3 m over 50 m) give one shallow dip.
 - **Why it was sudden:** the knot stores the distance at which lines touch, and easing runs it from 5 m to a stand-in of 242 m, so the part that matters passes in 25 m.
 - **Nothing simpler works:** local overlap alone brings the wobble back; one touch distance per knot can't hold a loose neighbour here and a tight one 100 m on.
+- **Why 250 m:** it is the length lines already ease over (`SMOOTH_M`), and the slide's own length for small bundles. The mock-up she liked allowed 5 px of width per 100 px of line
+  (T-7302-mockup.md, rule 2). In Warsaw 250 m gives 4.9 at zoom 14, 2.8 at 15 and 1.4 at 16; New York at 14 gives about 6. Anything shorter goes over that limit in Warsaw too.
 - **Slide:** its length comes from the lines that leave or join, not from the size of the bundle. One owner, `easeChain`.
 - Track rules: 0 rows added, 0 removed, 0 reworded. The rules go in docs/ui-map.md.
 
@@ -35,8 +41,20 @@ overlap there) x (1 - distance / 250 m). With packing on, nothing else in the bu
   (b) The old plan said ribbonSlots.test.ts mostly runs with packing off. It runs with it **on** (vite-node is a dev build), so ribbonSlots.z15.json will change.
 
 ## Changes, by file and function
-0. **Before coding (read only):** her save, z15: green's own merge distance (`placeAt`, before `runWidths`) at each sample of pieces 441-477. Expected over 15.7 m on most of
-   441-472 (full-width lines touch there). If it is under 10.1 m (bundled lines touch), the cause is another one: stop and report.
+0. **Measured, nothing left to do.** Green runs west to east through 441 (315 m), 442 (162), 467 (117), 472 (11), 477 (57). Its neighbor is Line 6, light blue: a different line, on its own
+   track and drawn beside green, so it counts. The next line is over 80 m away, and a line's own other track never sets its touch distance (`placeAt` needs two different lines).
+   At zoom 15 in Warsaw thinned lines touch at 10.1 m and full-width ones at 15.7 m. So 441 (5.2-9.8 m) is a real overlap, 442 (11.5-19.9 m) is where it ends, and on 467 and 472
+   (20-43 m) nothing touches. Today `runWidths` carries 441's 5.17 m through 472, and green snaps wide on 477. That stretch, 442 to 477, is what she complained about.
+   Green's width in px, worked out from the measured distances and the invariant (0 m = east end of 441):
+
+   | Zoom | Full / thin | Today, 441 to 472 | 441 end, 0 m | 442 middle, 81 m | 442-467 joint, 162 m | 467 middle, 220 m | 472, 283 m | 477 middle, 317 m |
+   |---|---|---|---|---|---|---|---|---|
+   | 14 | 9.2 / 5.0 | 5.0 | 5.0 | 5.0 | 5.5 | 6.4 | 7.4 | 7.9 |
+   | 15 | 10.6 / 5.9 | 5.9 | 5.9 | 7.3 | 8.9 | 9.8 | 10.2 | 10.4 |
+   | 16 | 10.6 / 5.9 | 6.2 | 8.9 | 9.8 | 10.5 | 10.6 | 10.6 | 10.6 |
+
+   Full-width lines last overlap at about 210 m (zoom 14), 135 m (15) and 50 m before the end of 441 (16). Compare the Zachodnia pictures with this table. If a width is off by over
+   half a pixel, look for the fault in `lineThinning` or its bends and fix it; it is no reason to stop.
 1. **Thinning is carried by the zoom bends** (bandConstants.ts). A `Bend` is a *move* (pitch, slope change) or a *thinning* (pitch where full widths touch, pitch where bands
    touch, weight for a second line, weight for a third), told apart by the weights. Four numbers everywhere a bend is read; reversing a stroke turns moves, never thinnings.
    - Each knot and band end keeps its loss at zoom 15 (Traffic reads this) and, in the old touch-distance field, the part no zoom changes: lines sharing a track, and everything
@@ -92,7 +110,7 @@ overlap there) x (1 - distance / 250 m). With packing on, nothing else in the bu
 ## What the player will see
 Published builds: nothing. On 8800, a line on its own is full width, and stays so past tracks it doesn't touch. Coming up to a place where lines would overlap at that zoom, it narrows evenly over
 250 m (about 170 px at zoom 15 in Warsaw) and widens the same way after. Lines stay on their own track until about 250 m before a small bundle; big splits start sooner, so the angle stays gentle. When
-one line leaves a big bundle, the rest settle in 250 m instead of 800. Her green line at Warszawa Zachodnia is full width wherever it is over 250 m from a real overlap. The Traffic view on 8800 gets
+one line leaves a big bundle, the rest settle in 250 m instead of 800. Her green line at Warszawa Zachodnia starts widening where light blue moves away and is within half a pixel of full width where it snaps today (zoom 15); it is full wherever it is over 250 m from a real overlap. The Traffic view on 8800 gets
 the same slide, and the 1 px gap between lines fades instead of switching. Nothing unasked is built. No player text, no changelog item (packing is off for players).
 
 ## Edit time, derived state, other trees
@@ -123,11 +141,11 @@ the same slide, and the 1 px gap between lines fades instead of switching. Nothi
   - Woodside [-73.9012, 40.7450], about 17 lines, `trainworld/T-007-real-nyc.save`: `t7347-woodside-z14-18.png`.
   - **Best shot, the one to show her:** `C:\Users\anita\projects\maps\artifacts\trainworld\review\t7347-lone-green-before-after-z15.png` (Zachodnia, zoom 15, before and after).
   - For the builder only: Budki [20.9317, 52.21162] and Warsaw East [21.05795, 52.25264] at 14, 15, 16; Woodside in Traffic at 15; Zachodnia with `?published=1` at 15, the same picture on both sides.
-  - Look for: a lone line thin, a step in width, a sharp angle at z14, wide lines covering each other, the wobble or order swaps back. Print the most bends at one knot and `lines.slots` beside master's.
-- **Stop rules:** step 0 fails; anything differs with packing off; a slot or metres value in the z15 file changes; a load throws; an I5 banner master doesn't have; one of the faults above.
+  - Look for: a lone line thin over 250 m from any overlap (partly thin nearer than that is the plan), a step in width, a sharp angle at z14, wide lines covering each other, the wobble or order swaps back. Print the most bends at one knot and `lines.slots` beside master's.
+- **Stop rules:** anything differs with packing off; a slot or metres value in the z15 file changes; a load throws; an I5 banner master doesn't have; one of the faults above.
 
 ## Estimate and builder
 About 100 min, +40/-40, one run. Astra's runs in this code were shorter (T-7174 27 min, T-7188 20, T-7258 12), but this is about twice T-7174's change plus 84 pictures. Builder: Astra, which built all three.
-If it runs long, steps 0-5 are a safe place to stop; step 7 stands alone.
+If it runs long, steps 1-5 are a safe place to stop; step 7 stands alone.
 
 VERDICT: simplest
