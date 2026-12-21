@@ -708,6 +708,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Player HWTra, Discord 12-21: a two-way single drawn off a double joins only the nearer track, with no crossover, so trains run the wrong way on one track (2 stops) or have no route (3 stops). Doubling past a single's end joins both. The game lays a crossover at the junction when a line needs one (D1, no rule change).
   - Goal: A line on a two-way single that joins a double runs both ways without the player working out a crossover
   - Other: Diagnosis: notes/discord-2026-12-21.md B.1, B.2; design: last section of notes/T-7400-plan.md, needs its own plan
+- T-7405 [P3] {L:track-rework} {after:T-7389} Making a double single asks about blueprint branches
+  - Context: Found by T-7389 (12-21): with a one-way blueprint branch joined in the middle of a built double, Make single turns the whole piece single and ignores the branch. If the piece were really split there, the half the branch joins would be refused. single_refusal reads only the end nodes. A drawn crossover probably does the same (not tried).
+  - Goal: Making a double single treats a blueprint branch or crossover in its middle as it treats a built one
+  - Other: notes/T-7389.md 'Still untrue'
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
