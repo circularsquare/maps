@@ -170,6 +170,14 @@ class LostCover(unittest.TestCase):
         self.assertGreater(lost[0][2], pz.LOST_KM2)
         self.assertTrue(pz.check_cover({}, [{**base, "cover": [b1]}], pop))
 
+    def test_sliver_empty_only_after_projection_counts_as_zero(self):
+        import plan_zones as pz
+        sliver = box(0, 0, 0.1, 0.1)
+        pop = types.SimpleNamespace(inside=lambda g: self.fail("pop.inside called for an empty projection"))
+        changes = [{"iso": "XXX", "old": {"shp": ["u1"]}, "shipped": ["shp"], "before": {"shp": sliver}, "cover": []}]
+        with mock.patch.object(pz, "to_moll", lambda g: shapely.Polygon()):
+            self.assertEqual(pz.lost_cover({}, changes, pop), [("XXX", "shp", 0.0, 0)])
+
 
 if __name__ == "__main__":
     unittest.main()

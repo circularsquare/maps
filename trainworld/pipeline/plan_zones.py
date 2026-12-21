@@ -1494,10 +1494,10 @@ def lost_cover(pk_all, changes, pop):
                 continue
             near = [feats[i] for i in tree.query(g, predicate="intersects")]
             left = polygonal(overlay(g, "difference", unite(near))) if near else g
-            if left is None or left.is_empty:
+            m = None if left is None or left.is_empty else polygonal(to_moll(left))  # may empty once projected
+            if m is None or m.is_empty:  # (a sliver gives Pop.pixels NaN bounds)
                 out.append((c["iso"], k, 0.0, 0))
                 continue
-            m = polygonal(to_moll(left))
             out.append((c["iso"], k, m.area / 1e6, round(float(pop.inside(m)[2].sum()))))
     return out
 
