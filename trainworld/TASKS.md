@@ -440,9 +440,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Split from notes/T-4485-plan.md (its second landing): WASM fleets()/set_fleets() replace the 8 per-fleet setters; a FLEET_FIELDS header table with fleetMonorail; crash recovery, load, new game, withAutoFast and debugCash use the list. Also fixes newGame zeroing only 5 of 8 fleets (read, not run). About 50-60 min, Neon.
   - Goal: No fleet can be left out of a save, recovery, load or a new game, so owned monorail trains survive a reload (from T-4485); a new empty game has no spare buses or boats
 - T-7341 [P3] {L:other-modes} The app's track kinds come from the simulation
-  - Context: First landing of notes/T-4486-plan.md, before monorail's tools: the app treats any kind it doesn't know as tram in about 15 places, so its table is written from the simulation's by a Rust test, with one stored track type and snapping by which kinds join. Neon, about 85 min.
+  - Context: First landing of notes/T-4486-plan.md, before monorail's tools: the app treats any kind it doesn't know as tram in about 15 places, so its table is written from the simulation's by a Rust test, with one stored track type and snapping by which kinds join. Astra, about 95 min.
   - Goal: A new track kind can't be priced or drawn as another one; train or tram track drawn over a busway passes across instead of being refused
-  - Other: notes/T-4486-plan.md
+  - Plan: notes/T-4486-plan.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -883,7 +883,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7325 [P3] {L:checks} Repair standing check smoke.mjs
   - Context: smoke.mjs failed on 722e972e04a802eb3ca748af3b4682e48fe7f8f2, last passed never. Log artifacts/trainworld/standing/2026-12-21T02-48-39-557Z/smoke.mjs.retry.log cores: 3 (4,5,15, mask 0x8030), from the ledger, demandWorkers 2 FAIL smoke check ran readdir is not defined SMOKE FAILED: 5 of 20 checks, 708 s
   - Goal: Each listed check passes on master or is deleted if nothing needs it.
-- T-7340 [P3] {L:checks} The load check says what its page errors are
+- T-7340 [P3] {L:checks} The load check says what its page errors are (taking, 2026-12-21, agent t7340)
   - Context: Every load check since 12-19 counts 1-2 page errors on New York and Tokyo and prints only the number. Print each error's text once, find what they are, and say whether a player meets them. Helium, about 20 min.
   - Goal: A page error in the load check can be read in its output, and today's one or two are explained or fixed
 
