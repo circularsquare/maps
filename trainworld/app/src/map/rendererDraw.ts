@@ -19,7 +19,7 @@ import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, STROKE_STATION_UNITS as units, setTrackPaint, type TrackPaint } from "./rendererShaders";
 import { headingTable } from "./directionColour";
-import { bpRailsPx, bpTrackPx, LINE_PX, lineRampPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
+import { bpRailsPx, bpTrackPx, casingPx, railHalfPx, LINE_PX, lineRampPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
 import { flatMode } from "./gradeMarks";
 import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, MUTE, smoothstep, laneState, laneOffPx, laneModes, viewStrokeSetup, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
@@ -68,7 +68,7 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   const wLine = lineRampPx(zoom, dpr, k);
   const wTrack = trackRampPx(zoom, dpr, k, false);
   const wSel = interp(zoom, [[9, 0.5], [12, 2.1], [15, 3]]) * dpr * k;
-  const casing = interp(zoom, [[9, 0.6], [12, 2], [15, 2.4]]) * dpr * k;
+  const casing = casingPx(zoom, dpr, k);
   // the stations' sizes this frame, which the track through their boxes needs (T-236)
   const boxes = zoom >= STATION_BOX_ZOOM;
   const hidden = zoom < STATIONS_ZOOM;
@@ -238,7 +238,10 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   // (track-rules R38) every track lies at its true offset; a double is drawn track by track once its two no longer
   // touch (`bareApart`), before which one stroke covers the same pixels. It moves nothing: it decides how a double is
   // drawn and when each track's own chevrons and Direction colours show.
-  const singlePx = trackPx(zoom, dpr, k, !!opt.paint), bareApart = G > singlePx; // view: trackOverlay
+  const byOverlay = !!opt.paint; // view: trackOverlay
+  const singlePx = trackPx(zoom, dpr, k, byOverlay), bareApart = G > singlePx; // view: trackOverlay
+  rnd.builtRailHalfPx = railHalfPx(zoom, dpr, k, lanes, false, byOverlay); // view: trackOverlay
+  rnd.bpRailHalfPx = railHalfPx(zoom, dpr, k, lanes, true, byOverlay); // view: trackOverlay
   rnd.laneOffPx = laneOffPx(lanes, bareApart);
   gl.uniform1f(u.u_lane_off, rnd.laneOffPx * dpr);
   gl.uniform4f(u.u_lanes, G, lanes.t, lanes.grow, lanes.share * G);

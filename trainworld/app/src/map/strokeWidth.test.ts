@@ -10,7 +10,7 @@ import { F_PAIR_XO, LANE_ONE } from "./networkTypes";
 import "./testLocation";
 import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, smoothstep, viewStrokeSetup } from "./rendererParts";
 import { STROKE_FS, STROKE_VS } from "./rendererShaders";
-import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
+import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
 import { kAtLat, kAtY } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M, StrokeBuilder } from "./trackStrokes";
@@ -127,6 +127,23 @@ const env = (o: { kind: number; traffic: number; z: number; flags: number; lane:
   hsr: o.hsr !== undefined, striped: o.hsr !== undefined, u_hsr: { x: o.hsr ?? 1, y: HSR_STRIPE_PX[0], z: HSR_STRIPE_PX[1] },
   ghost: !!o.ghost, placement: !!o.ghost, u_ghost_layer: o.ghost ? 1 : -1, u_ghost_min: ghostMin,
 });
+
+for (let i = 100; i <= 210; i++) {
+  const zoom = i / 10, lanes = laneState(zoom);
+  for (const [dpr, lineScale] of [[1, 1], [2, 1.5]]) {
+    const G = lanes.gap * dpr, line = lineRampPx(zoom, dpr, lineScale);
+    for (const [blueprint, overlay] of [[true, false], [false, false], [false, true]]) {
+      const width = trackRampPx(zoom, dpr, lineScale, overlay);
+      const uniforms = env({ kind: 0, traffic: 0, flags: 0, lane: 1, mode: 2, blueprint, overlay,
+        width, G, t: lanes.t, z: lanes.grow, lt: lanes.share * G * width / line,
+        bp: bpRailsPx(line, dpr), casing: casingPx(zoom, dpr, lineScale) });
+      uniforms.u_lanes.w = lanes.share * G;
+      const drawn = drawnOf(uniforms), half = railHalfPx(zoom, dpr, lineScale, lanes, blueprint, overlay);
+      assert(drawn && Math.abs(half - drawn.w / (2 * dpr)) < 1e-8,
+        `rail half width ${half} vs shader ${drawn?.w} device px at ${zoom}, dpr ${dpr}, blueprint ${blueprint}, overlay ${overlay}`);
+    }
+  }
+}
 
 for (const lat of [0, 41, 60]) for (let i = 0; i <= 220; i++) {
   const zoom = i / 10, lanes = laneState(zoom, kAtLat(lat));

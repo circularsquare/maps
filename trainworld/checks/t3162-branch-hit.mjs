@@ -44,7 +44,12 @@ try {
     ui.setTrackType(2); ui.setSingleTrack(true); ui.designSpeed.value = 60;
   });
   const box = await (await page.$('#map')).boundingBox();
-  const lanes = () => page.evaluate(async () => (({ gap, t, share }) => ({ gap, t, share }))((await import('/src/map/renderer.ts')).laneState(window.tw.map.getZoom())));
+  const lanes = () => page.evaluate(async () => {
+    const zoom = window.tw.map.getZoom();
+    const L = (await import('/src/map/renderer.ts')).laneState(zoom);
+    const { railHalfPx } = await import('/src/map/strokeWidth.ts');
+    return { ...L, half: railHalfPx(zoom, window.devicePixelRatio, 1, L, true, false) };
+  });
   // The main runs west to east, so its left slot is north.
   const hover = () => page.evaluate(() => {
     const h = window.tw.tools.hover;
@@ -61,7 +66,7 @@ try {
     await settle();
     const L = await lanes();
     const [cx, cy] = await page.evaluate(() => { const q = window.tw.map.project(window.__j.ll(window.__j.P(-900, 0))); return [q.x, q.y]; }).then(([x, y]) => [box.x + x, box.y + y]);
-    const centre = (L.gap * L.t) / 2, half = (L.share * L.gap) / 2, outer = centre + half;
+    const centre = (L.gap * L.t) / 2, half = L.half, outer = centre + half;
     console.log(`zoom ${zoom}: gap ${L.gap.toFixed(1)} px, t ${L.t.toFixed(2)}, track centre ${centre.toFixed(1)} px off the line, half width ${half.toFixed(1)}`);
     if (!(L.t > 0.9)) { console.log('  (tracks not fully apart, skipped)'); continue; }
     for (const [side, sg] of [['up', -1], ['down', 1]]) {
@@ -122,7 +127,7 @@ try {
   for (const zoom of [19, 20.5]) {
     await endAt(zoom);
     const L = await lanes();
-    const centre = (L.gap * L.t) / 2, half = (L.share * L.gap) / 2;
+    const centre = (L.gap * L.t) / 2, half = L.half;
     for (const [side, sg] of [['up', -1], ['down', 1]]) {
       for (const [what, off] of [['middle', centre], ['outer part', centre + half - 2]]) {
         const { h } = await endHover(sg * off);

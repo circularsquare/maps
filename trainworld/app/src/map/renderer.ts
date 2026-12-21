@@ -226,6 +226,8 @@ export class NetworkRenderer {
   laneReachPx = 0;
   /** T-5460, T-5836: `laneOffPx` at the last draw: picking and the build snap measure to the track drawn */
   laneOffPx = 0;
+  builtRailHalfPx = 0;
+  bpRailHalfPx = 0;
   /** T-1799: CSS px a band's shift of one line width (`Strokes.band`) is drawn at the last draw, 0
    * where lines sharing track are drawn as one stroke (picking); the same in metres for trains */
   bandPx = 0;

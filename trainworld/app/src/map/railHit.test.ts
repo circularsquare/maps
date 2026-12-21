@@ -2,6 +2,10 @@
 // station) the track under the pointer, the empty middle out of reach; a double drawn as one stroke zoomed out, its
 // middle with no one track told; once its tracks part on screen (`laneOffPx`), each.
 // Run with: npx vite-node src/map/railHit.test.ts
+import "./testLocation";
+import { laneState, LANE_M } from "./rendererParts";
+import { pxPerUnitAt } from "./geo";
+import { railHalfPx, railHitPx } from "./strokeWidth";
 import { LANE_ONE } from "./networkTypes";
 import { putShownNet, railHit, setPatchedNetReader } from "./trackStrokes";
 
@@ -38,6 +42,19 @@ r = railHit(plainPts, plain, -50, -1, perPx, 0);
 assert(r && r.same && near(r.x, -50) && near(r.y, 1), `one-stroke end vertex with laneOffPx 0 gives same on the stroke: ${JSON.stringify(r)}`);
 r = railHit(plainPts, plain, -50, -1, perPx, 3);
 assert(r && !r.same && r.slot === 0 && near(r.x, -50) && near(r.y, -0.5), `one-stroke end vertex with laneOffPx 3 gives that end's slot: ${JSON.stringify(r)}`);
+
+// A 100 CSS px gap at zoom 20.5, as in the New York branch check.
+const scale = 100 / (LANE_M * pxPerUnitAt(20.5));
+const reach = (zoom: number, blueprint: boolean) => railHitPx(8, railHalfPx(zoom, 1, 1, laneState(zoom, scale), blueprint, false));
+assert(reach(17.5, true) === 8, "thin rails keep the minimum hit area");
+const planned = reach(20.5, true), built = reach(20.5, false);
+assert(near(planned, 24) && Math.abs(built - 9.59) < 0.01, "built and planned rails have distinct widths");
+assert(Math.abs(reach(22, false) - 24.9) < 0.1, "built rails grow at close zoom");
+for (const [offset, onPlan, onBuilt] of [[22, true, false], [-22, true, false], [32, false, false], [7.6, true, true], [12, true, false]] as const) {
+  const hit = railHit(plainPts, plain, 0, 1 - (50 + offset) * perPx, perPx, 50);
+  assert(hit && hit.slot === 0 && (hit.px <= planned) === onPlan && (hit.px <= built) === onBuilt,
+    `rail pick ${offset} px from the upper track`);
+}
 
 // a single drawn off its centre line (eased into a lead): hit where it is drawn
 const leadPts = line(0), lead = { id: 3, tracks: 1 };
