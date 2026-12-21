@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7327 [P2] {L:world-tooling} The no-code guard covers the world orchestrator too (2026-12-21): The code guard refuses the world data orchestrator's code edits too (2d31cb001); pipeline .json stays open. Rebuild scripts in scratch aren't guarded (her pick 12-21): docs/orchestrator-world.md makes them a worker's job. Anita chose to leave scratch unblocked, so the goal's rebuild scripts are held by the written rule.
 - T-2292 [P4] {L:schematic-layout} Diagram bundle for lines that swap sides (2026-12-21): closed without code: Dropped in the 12-21 task sweep; her answer: "i agree with all the keep/drop judgements".
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph (2026-12-21): closed without code: Dropped in the 12-21 task sweep; her answer: "i agree with all the keep/drop judgements".
 - T-7220 [P3] {L:timetables} A train move stops before meeting a new express (2026-12-21): closed without code: Dropped in the 12-21 task sweep; her answer: "i agree with all the keep/drop judgements".

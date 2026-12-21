@@ -22,12 +22,9 @@ No figure should move from it; if the first solve after it shows one, tell the m
    09:30) finishes the kit: Thunder Bay edit in, retire spec and waves redone, backup steps reviewed, dry run. On its report: end it on the board
    (`helpers.py end canada-prep`), `rebuildq.py add` scratch/t6995prep/t6995-ca-job.json (the four older Canadian jobs are dropped), start after Venezuela.
    Cores: 4 unless orchestrator 8 says 6 (asked 09:30). Details: notes/T-6995.md. Delete data/work/pre-refill (920 MB) once Canada has built.
-3. **T-7327** (no-code guard covers this role): with "settings changer" (local_d759d2b7-072a-409d-a8c1-4f4b897130a9), which
-   is asking her; scope agreed (guard only, pipeline .json open, scratch scripts left out). It messages this file's
-   orchestrator. On her yes, add to docs/orchestrator-world.md that rebuild scripts and kits are a worker's job; close the task.
-4. **Queue leftovers** t4722-spikes and t4722-outlines name closed T-4722: decide whether the 115 spiky outlines still need
+3. **Queue leftovers** t4722-spikes and t4722-outlines name closed T-4722: decide whether the 115 spiky outlines still need
    recutting (ride along with each country's next rebuild, or drop).
-5. **Open world tasks**, 50 after the 12-21 sweep. Ready: T-7178 (no-cut docs), T-3838 (Reggio's landmass, small), T-6814 (US code
+4. **Open world tasks**, 50 after the 12-21 sweep. Ready: T-7178 (no-cut docs), T-3838 (Reggio's landmass, small), T-6814 (US code
    clean-up), T-7217 (outlier check), T-4020 (measure four airports). T-6730 and T-6846 (tree t6846 kept for its builder).
 - Per-country zone, place and missing-land fixes: notes/zone-fixes-by-country.md, read before any country's run.
 - **Kept for good** (T-5548's before-copy): gdrive:trainworld-backup/keep/world-before-2026-12-09.tar.gz (3.6 GB).

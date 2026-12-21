@@ -61,9 +61,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7201 [P3] {L:world-tooling} Landmarks the attractions list misses
   - Context: A player in Japan asked for Tottori Sand Dunes and Amanohashidate. Nature counts only for a few scenic classes; dunes, sandbars, gorges, waterfalls and caves are missed. Bangkok's Wat Arun, Wat Pho, Wat Saket and Wat Benchamabophit are missed the same way: their Wikidata classes reach no counted kind.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules.
-- T-7327 [P2] {L:world-tooling} The no-code guard covers the world orchestrator too
-  - Context: Anita 12-21: 'u shouldnt be making code edits. why are u even allowed to do that?' The guard in .claude/hooks/orchestrator.py finds orchestrators only through notes/handoff.md, so the world data orchestrator (notes/handoff-world.md) is never refused. It also misses scripts outside the code folders, such as rebuild scripts in artifacts/trainworld/scratch, which it edited this week.
-  - Goal: The world orchestrator's own edits to code or a rebuild script are refused, as the main one's are
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, batch 4 next
   - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), the Levant and Yemen (63M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
@@ -673,6 +670,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7351 [P3] {L:track-rework} Set selected track to single or double
   - Context: Her 12-21: consider bringing back selecting track and clicking Single or Double, "unless this adds a lot of complexity". Some players want it back. Neon is working out what it would cost before she decides.
   - Goal: She has the cost and the hard cases, and says build or not
+- T-7352 [P2] {L:track-rework} {after:T-7334} Stop edits keep a running line on built track
+  - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, or switching the driving side, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 60 min; needs a short plan.
+  - Goal: Editing a running line's stops never moves it onto track that isn't built while a built way exists
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -880,8 +880,8 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: US solved with no cut at 25 km on 12-19 (freeze 20261219-110022): between 4.21 to 3.64, far 0.234 to 0.219, trips flat; headers, airports, water and NYC riders checked, hospital pool rerun. Left: the plan's deletes (old US curve and TIGER water code), docs, notes.
   - Goal: No US-only commute curve or TIGER water code is left, and the docs and data register say the US runs with no cut at 25 km.
   - Other: notes/T-6293-us.md; template notes/T-6793-plan.md
-- T-6995 [P2] {L:borders} Canada no-cut fit prepared, its held fixes riding along
-  - Context: Reach 10 km (2.14 commuters between zones per 100, census 1.93-2.20). Held 12-21 until she picks from the map (/zonediff/#ca1221): the full redraw (T-1375's), or today's zones with a few changes. Either way Okotoks, Parkland County, Marathon and Vancouver's and Halifax's airport staff ride along. notes/T-6995.md, state in notes/handoff-world.md
+- T-6995 [P2] {L:borders} Canada redrawn and solved with no commuter cut
+  - Context: Her 12-21: 'this full redraw looks pretty good lets do it'. The full redraw (T-1375's) at a 10 km reach (2.14 commuters between zones per 100, census 1.93-2.20), with Okotoks, Parkland County, Marathon and Vancouver's and Halifax's airport staff riding along. Kit being finished, runs after Venezuela. notes/T-6995.md
   - Goal: Canada solves with no cut at its fitted reach, with its held fixes in the same queue job.
 - T-7178 [P3] {L:borders} No-cut docs for the ten countries solved in December
   - Context: Country docs and data register rows still say the old reach. At 5 km: Ukraine, Turkey, Thailand, Myanmar, Cambodia, India, Pakistan, Haiti, Brazil, Indonesia; Saudi Arabia at 10 km. The farm and family share at a half: Turkey, Myanmar, India, Pakistan, Haiti, Brazil, Indonesia. Figures: DECISIONS.md and the archive lines of T-6988 to T-6997 and T-7235.

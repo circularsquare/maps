@@ -32,8 +32,10 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   messages come to you directly as `[board, automatic]` messages; apply and mark them with `watch.py pending` /
   `watch.py handled` (pad notes still come over through `notes/handoff-world.md`; reports arrive directly as `[report, automatic]` messages; your tasks' quiet, clash and land lines arrive as `[watch, automatic]` messages).
 - Only it runs what reads notes/handoff.md's Orchestrator line: the board's
-  orchestrator name, the code guard, the reminder after compacting. So re-read this
-  doc and notes/handoff-world.md after compacting, and never edit code yourself (brief a worker in a tree).
+  orchestrator name, the reminder after compacting. So re-read this doc and notes/handoff-world.md after compacting.
+- Never edit code yourself (brief a worker in a tree). The code guard refuses it for you too, except .json settings in
+  pipeline/ (her 12-21: "yes lets bolck world data from editing code and leave scratch unblocked"). Rebuild scripts and
+  kits are a worker's or helper's job as well, though the guard leaves scratch folders open.
 - Builders are tw-builder subagents started through builder.py (claude_agent.py is the fallback), or Gemini ones
   through gemini_agent.py (`reports.py list`); helpers are Agent-tool subagents
   (docs/orchestrator/agents.md "Helpers"), off the board, reporting to you.
