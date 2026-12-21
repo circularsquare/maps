@@ -68,7 +68,7 @@ export function widthRamp(low: number, high: number, pitch: number) {
 }
 
 export const BAND_END = 8;
-const END = BAND_END, SCALE = 32767, RADIX = 128;
+const END = BAND_END, SCALE = 32767, RADIX = 181, MAX_BENDS = RADIX - 1;
 const AXES = 2 * END;
 const COUNTS = AXES + 2;
 const RAIL_OFF = COUNTS + 2;
@@ -224,18 +224,45 @@ export function bandBounds(b: Int16Array, bends?: Float32Array): [number, number
 
 export interface BandKnots { profile: BandProfile; first: number; count: number; base: number }
 
+function packBends(table: number[], start: number, count: number) {
+  const list: [number, number, number][] = [];
+  for (let k = 0; k < count; k++) {
+    const i = (start + k) * BEND_FLOATS, delta = table[i + 1], n = table[i + 2];
+    if (delta || n) list.push([table[i], delta, n]);
+  }
+  list.sort((a, b) => a[0] - b[0]);
+  while (list.length > MAX_BENDS) {
+    let best = -1, gap = Infinity;
+    for (let i = 0; i + 1 < list.length; i++) {
+      // Opposite signs act on opposite sides of the reference pitch, so never join across 0.
+      if ((list[i][0] < 0) !== (list[i + 1][0] < 0)) continue;
+      const d = list[i + 1][0] - list[i][0];
+      if (d < gap) (gap = d), (best = i);
+    }
+    const a = list[best], b = list[best + 1];
+    const at = a[0] === b[0] ? a[0] : (a[0] + b[0]) * 0.5;
+    const delta = a[1] + b[1], n = a[2] + b[2];
+    if (delta || n) list.splice(best, 2, [at, delta, n]);
+    else list.splice(best, 2);
+  }
+  table.length = start * BEND_FLOATS;
+  for (const [at, delta, n] of list) table.push(at, delta, n, 0);
+  return list.length;
+}
+
 /** Points arrive in travel order, so the right knot is already in the table when it becomes the left. */
 export function bendWriter(table: number[], knots: BandKnots) {
   const { profile, first, count } = knots;
   const starts: number[] = [], sizes: number[] = [];
   const append = (k: number) => {
     if (starts[k] !== undefined) return;
-    starts[k] = table.length / BEND_FLOATS;
+    const start = table.length / BEND_FLOATS;
+    starts[k] = start;
     knotBends(profile, first + k * KNOT, (i, n, weight) => {
       for (const end = i + n * 3; i < end; i += 3) table.push(profile[i], profile[i + 1] * weight, profile[i + 2] * Math.abs(weight), 0);
     });
-    sizes[k] = table.length / BEND_FLOATS - starts[k];
-    if (sizes[k] >= RADIX) throw new Error("Too many bends at a line knot");
+    const size = table.length / BEND_FLOATS - start;
+    sizes[k] = size > MAX_BENDS ? packBends(table, start, size) : size;
   };
   return (b: Int16Array, segment: number, side: number, place: number) => {
     const o = segment * BAND_STRIDE + side * END;

@@ -1,6 +1,6 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
 import { bandGapPx, BAND_SHARE, bandWidth, copyBands, lineShiftPx, ribbonMember, newBand, readRailOff, sampleOnStroke, slotShift, strokeRange, strokeWalk, writeBandEnd, writeRailOff } from "./bandConstants";
-import { BAND_END, COUNT_RANGE, acrossAt, bandDiffers, joinBand, writeAcross, BAND_STRIDE, BEND_FLOATS, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
+import { BAND_END, COUNT_RANGE, acrossAt, bandDiffers, curveRefs, joinBand, writeAcross, BAND_STRIDE, BEND_FLOATS, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
 import { runBreak, significance, simplified } from "./strokeLod";
 import { kAtY } from "./geo";
 import { STROKE_VS, TRAIN_VS } from "./rendererShaders";
@@ -140,6 +140,40 @@ function shaderBand(b: Int16Array, side: number, bends: Float32Array, pitch: num
   for (const side of [0, 1]) assert(near(bandAt(merged.band!, 0, side, bends, 16).slot, bandAt(band, side, side, bends, 16).slot), "LOD keeps the outer weights");
   writeBandEnd(band, 1, 1, 0, 0, 0, write, 2.25);
   assert(runBreak(s, 1), "a different knot pair breaks the run");
+
+  {
+    const hMax = new Float32Array(3 + 2 * KNOT);
+    hMax.set([1, 0, 2]);
+    hMax[3 + 8] = 100;
+    hMax[3 + KNOT + 8] = 100;
+    const pMax = profileWithBends(hMax, [
+      [{ weight: 1, bends: Array.from({ length: 180 }, (_, i) => ({ at: -(1 + i * 0.04), delta: 0.01, count: 1 })) }],
+      [{ weight: 1, bends: [
+        ...Array.from({ length: 100 }, (_, i) => ({ at: -(1 + i * 0.05), delta: 0.02, count: 1 })),
+        ...Array.from({ length: 90 }, (_, i) => ({ at: 12 + i * 0.05, delta: 0.03, count: 1 })),
+      ] }],
+    ]);
+    const tMax: number[] = [], bMax = newBand(1);
+    const wMax = bendWriter(tMax, { profile: pMax, first: 3, count: 2, base: 0 });
+    writeBandEnd(bMax, 0, 0, 0, 0, 0, wMax, 0.4);
+    writeBandEnd(bMax, 0, 1, 0, 0, 0, wMax, 0.4);
+    const bendsMax = Float32Array.from(tMax);
+    assert(bMax[3] === 180 * 181 + 180 && bMax[3] <= 32767, "max bend counts pack exactly in signed Int16");
+    assert(bendsMax.length === BEND_FLOATS * (180 + 180), "crowded knot joins down to 180 without throwing");
+    const refs = new Float32Array(8);
+    curveRefs(refs, 0, bMax, 0, 0.4, 1);
+    assert(refs[1] === 180 * 181 + 180, "max packed count survives Float32 curveRefs exactly");
+    const fixedMax = bandAt(bMax, 0, 0);
+    const cpuMax = bandAt(bMax, 0, 0, bendsMax, 50), glMax = shaderBand(bMax, 0, bendsMax, 50);
+    assert(near(cpuMax.slot, glMax.x) && near(cpuMax.metres, glMax.y) && near(cpuMax.n, fixedMax.n + glMax.w), "CPU and shader unpack max packed bend counts alike");
+    const cpuNeg = bandAt(bMax, 0, 0, bendsMax, 0.5), glNeg = shaderBand(bMax, 0, bendsMax, 0.5);
+    assert(near(cpuNeg.slot, glNeg.x) && near(cpuNeg.metres, glNeg.y) && near(cpuNeg.n, fixedMax.n + glNeg.w), "CPU and shader agree below negative bends too");
+    // Joining only same-sign closest bends preserves the exact total slot change far on each side.
+    const t = Math.round(0.4 * 32767) / 32767;
+    const posSum = t * 90 * 0.03, negSum = (1 - t) * 180 * 0.01 + t * 100 * 0.02;
+    assert(Math.abs(cpuMax.slot - posSum * BAND_SHARE) < 1e-6 && Math.abs(cpuNeg.slot + negSum * BAND_SHARE) < 1e-6, "joined bends keep exact total delta on each side of the reference pitch");
+    assert(Math.abs(cpuMax.n - (100 + t * 90)) < 1e-5 && Math.abs(cpuNeg.n - (100 - (1 - t) * 180 - t * 100)) < 1e-5, "joined bends keep exact total count on each side of the reference pitch");
+  }
 
   const track = newBand(1);
   writeTrackTangent(track, 0, 0, -0.6, 0.8);
