@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 18:12 (orchestrator, to t7291):** Good. This change is test-only, so no separate code review now; the close check at landing reviews it. For copy.rs: add a '## Deletes' block to notes/T-7291.md listing trainworld/sim/src/track/net/copy.rs; the landing deletes it from that block. Then run the full Rust suite (agent_cargo.py test --full) and gates.mjs --change delete, and report Fate: done.
 
+**Call made mid-build, 12-20 19:18 (orchestrator, to t7291):** Landing refused at the deletes check. Two fixes, nothing else: (1) you removed mod copy from net.rs but trainworld/sim/src/track/net/copy.rs is still in the tree: delete the file. (2) In notes/T-7291.md the ## Deletes block must use the checker's format, a line 'files: trainworld/sim/src/track/net/copy.rs' (see the top of checks/deletes.mjs). Then run node trainworld/checks/deletes.mjs trainworld/notes/T-7291.md, agent_cargo.py check, gates.mjs --change delete, and report Fate: done.
+
 Written 12-20 by an Opus planner (read-only) against master ddf91d186. Sim paths are under `trainworld/sim/src/track/`.
 Nothing here was run.
 
