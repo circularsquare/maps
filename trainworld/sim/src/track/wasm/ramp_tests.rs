@@ -34,16 +34,20 @@ fn span(a: &TrackApi, before: &[u32]) -> (f64, f64) {
     }
     (lo, hi)
 }
-/// A line across x = 1500 at `level`, then a route along y = 0 at the same level, drawn with the
+/// A line across x = 1500 at ground, then a route along y = 0 at the same level, drawn with the
 /// switch `on`: the heights the route reaches, the flat crossings, and the preview's price against
 /// the built one.
-fn cross(level: i8, on: bool, from: f64, tracks: u8) -> ((f64, f64), usize, f64, f64) {
+fn cross(kind: u8, on: bool, tracks: u8, blocked: bool) -> ((f64, f64), usize, f64, f64) {
     let mut a = api();
-    assert_eq!(a.add_route(&ends(&a, (1500.0, -1500.0), (1500.0, 1500.0), level), &[], 2, false), 0, "{}", a.issue_kinds());
+    assert_eq!(a.add_route(&ends(&a, (1500.0, -1500.0), (1500.0, 1500.0), 0), &[], 2, false), 0, "{}", a.issue_kinds());
+    if blocked {
+        assert_eq!(a.add_route(&ends(&a, (1520.0, -1500.0), (1520.0, 1500.0), 1), &[], 2, false), 0, "{}", a.issue_kinds());
+    }
+    a.set_route_kind(kind);
     let before = alive(&a);
     let c0 = cost(&a);
     a.set_route_ramp(on);
-    let e = ends(&a, (from, 0.0), (3000.0, 0.0), level);
+    let e = ends(&a, (0.0, 0.0), (3000.0, 0.0), 0);
     let pv = a.preview_route(&e, &[], tracks, false);
     assert_eq!(pv[0], 1.0, "{}", a.issue_kinds());
     assert_eq!(a.add_route(&e, &[], tracks, false), 0, "{}", a.issue_kinds());
@@ -52,15 +56,27 @@ fn cross(level: i8, on: bool, from: f64, tracks: u8) -> ((f64, f64), usize, f64,
 
 #[test]
 fn at_grade_the_route_ramps_over_and_off_it_crosses_flat() {
-    let ((lo, hi), n, pv, built) = cross(0, true, 0.0, 2);
+    let ((lo, hi), n, pv, built) = cross(0, true, 2, false);
     assert_eq!((lo, hi, n), (0.0, LEVEL_H, 0));
     assert!((pv - built).abs() < 1e-6, "preview {pv} built {built}");
-    let ((lo, hi), n, _, _) = cross(0, false, 0.0, 2);
+    let ((lo, hi), n, _, _) = cross(0, false, 2, false);
     assert_eq!((lo, hi, n), (0.0, 0.0, 1));
     // quad: both pairs go over
-    let ((lo, hi), n, pv, built) = cross(0, true, 0.0, 4);
+    let ((lo, hi), n, pv, built) = cross(0, true, 4, false);
     assert_eq!((lo, hi, n), (0.0, LEVEL_H, 0));
     assert!((pv - built).abs() < 1e-6, "preview {pv} built {built}");
+}
+
+#[test]
+fn t4484_monorail_ramps_over_rail_and_never_under() {
+    let (span, n, _, _) = cross(5, true, 2, false);
+    assert_eq!((span, n), ((0.0, LEVEL_H), 0));
+    let (span, n, _, _) = cross(5, false, 2, false);
+    assert_eq!((span, n), ((0.0, 0.0), 1));
+    let (span, n, _, _) = cross(0, true, 2, true);
+    assert_eq!((span, n), ((-LEVEL_H, 0.0), 0));
+    let (span, n, _, _) = cross(5, true, 2, true);
+    assert_eq!((span, n), ((0.0, 0.0), 1));
 }
 
 fn ends_lv(a: &TrackApi, from: (f64, f64), l0: f64, to: (f64, f64), l1: f64) -> [f64; 10] {

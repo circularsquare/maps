@@ -135,7 +135,7 @@ impl Network {
                 _ if edges.binary_search(&c.e2).is_ok() && edges.binary_search(&c.e1).is_err() => c.e2,
                 _ => c.e1,
             };
-            self.edge_kind[e as usize].ramp_floor().round() as u16
+            self.edge_kind[e as usize].spec().ramp_floor.round() as u16
         };
         Issue::Crossing { e1: c.e1, e2: c.e2, x: c.x, y: c.y, overlap, ramp }
     }

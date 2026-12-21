@@ -460,7 +460,7 @@ impl TrackApi {
         let mut aims: Vec<(f64, f64)> = (0..).map(|s| v_aim - AIM_STEP * s as f64).take_while(|&v| v >= 2.0 * AIM_STEP).map(|v| (v, design_radius(v))).filter(|&(_, r)| r > leg_min).collect();
         aims.push(((A_LAT * leg_min).sqrt() * 3.6, leg_min));
         let mut alloc: Option<(u32, u32, u32)> = None;
-        // T-6484: try all aimed speeds at `ramp_aim_floor` (160 m) first; only if nothing fits,
+        // T-6484: try all aimed speeds at `ramp_aim` (160 m) first; only if nothing fits,
         // retry the aimed speeds at `ramp_floor` (120 m) with a fresh `RAMP_TRIES` budget.
         for tight in [false, true] {
             let mut tries = 0;
@@ -469,9 +469,9 @@ impl TrackApi {
                     break;
                 }
                 let ramp_m = if tight {
-                    kind.ramp_floor() as u16
+                    kind.spec().ramp_floor as u16
                 } else {
-                    ramp_for(aim_kmh.min(kind.spec().v_cap_kmh), kind.ramp_aim_floor())
+                    ramp_for(aim_kmh.min(kind.spec().v_cap_kmh), kind.spec().ramp_aim)
                 };
                 let stored = super::draw::stored_ramp(ramp_m, kind);
             let ramps = geom::Ramps::of(stored, kind);

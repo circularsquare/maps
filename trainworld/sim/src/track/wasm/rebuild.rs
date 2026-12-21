@@ -1346,12 +1346,12 @@ impl TrackApi {
             if let Some((_, is)) = why.iter().rev().find(|x| x.0 == n) {
                 last_issues = is.clone();
             } else if let Some(&(_, e)) = no_room.iter().find(|x| x.0 == n) {
-                last_issues = vec![Issue::Geom { edge: e, issue: GeomIssue::RampTooShort(0, self.w.net.edge_kind[e as usize].ramp_floor() as u16) }];
+                last_issues = vec![Issue::Geom { edge: e, issue: GeomIssue::RampTooShort(0, self.w.net.edge_kind[e as usize].spec().ramp_floor as u16) }];
             }
         } else if last_issues.is_empty() && !refused.is_empty() {
             // a piece with no corners refused at a station that could not move has no problem of its own
             if let Some(&(_, e)) = no_room.iter().find(|x| !moved_node(x.0)) {
-                last_issues = vec![Issue::Geom { edge: e, issue: GeomIssue::RampTooShort(0, self.w.net.edge_kind[e as usize].ramp_floor() as u16) }];
+                last_issues = vec![Issue::Geom { edge: e, issue: GeomIssue::RampTooShort(0, self.w.net.edge_kind[e as usize].spec().ramp_floor as u16) }];
             }
         }
         // T-3321, T-5439: what keeps a piece from its new count or type is named beside the track model's problems

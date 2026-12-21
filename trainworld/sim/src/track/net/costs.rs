@@ -294,7 +294,7 @@ impl Network {
         let mut c = 0.0;
         for v in shapes {
             let f = geom::with_ramps(geom::Ramps::of(0, kind), || self.fit(v));
-            let (wet, ground, cross) = self.ground_along(&f, kind.spec().road_crossings);
+            let (wet, ground, cross) = self.ground_along(&f, !kind.spec().on_sight);
             c += cost::track_cost_t(f.len, &f.vert, &wet, &ground, 2, kind) + roads::charge(&f.vert, &cross).1;
         }
         let mut on = beside.to_vec();

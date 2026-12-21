@@ -86,8 +86,8 @@ enum Tag {
     Node,
     /// A terminus at `Resource::node`; `cross`: `CROSS_TURN_S` applied (another line runs through a platform track a turn stands on).
     Terminus { cross: bool },
-    /// A flat crossing of `Resource::edge` with `other`. `yields`: a tram route crossing a train route
-    /// (T-3032): its non-owners, the train passes, load it but are never limited by it.
+    /// A flat crossing of `Resource::edge` with `other`. `yields`: an on-sight route crossing rail or monorail
+    /// (T-3032): non-owners load it but are never limited by it.
     Crossing { other: u32, yields: bool },
     /// T-1924: line `line`'s following loss on one stretch (`build_follow`); rebuilt whenever any
     /// edge the line runs over is.
@@ -799,10 +799,11 @@ fn push_crossing_tracks(
     let on = |e: u32| &on_edge[on_edge.partition_point(|o| o.0 < e)..on_edge.partition_point(|o| o.0 <= e)];
     // T-4032: of a track cut inside its piece, only the part the crossing lies on
     let along = |o: &PieceUse, s: f64| lines[o.2 as usize].runs[o.3 as usize].along(net, o.4 as usize, s);
-    // T-3032: a tram yields to a train at a flat crossing; the train's resource is not loaded by trams
-    let (fam_own, fam_other) = (net.edge_kind[own as usize].spec().family, net.edge_kind[other as usize].spec().family);
-    if fam_own == 0 && fam_other != 0 { return; }
-    let yields = fam_own != 0 && fam_other == 0;
+    // Only the on-sight route loses capacity when it crosses rail or monorail.
+    let on_sight = |e: u32| net.edge_kind[e as usize].spec().on_sight;
+    let (ours, theirs) = (on_sight(own), on_sight(other));
+    if !ours && theirs { return; }
+    let yields = ours && !theirs;
     let (conflict, other_conflict) = (net.edge_conflict_s(own), net.edge_conflict_s(other));
     // T-1805: a crossing no train runs over the other way holds nothing
     if !on(other).iter().any(|o| other_track.is_none_or(|t| o.5 == t) && along(o, s_other).is_some()) { return; }
@@ -829,9 +830,8 @@ fn push_crossing_tracks(
 }
 
 /// Flat crossings `sel` accepts: each direction of each route, loaded by the other route. A train
-/// route crossed by a tram route has none: the tram route's holds the tram passes at the tram's
-/// figure and the train passes at the train's (T-3032). `cand` must hold every running line on
-/// both edges of those crossings.
+/// route crossed by an on-sight route has none because only the latter gives way. Its resource
+/// counts both routes at their own figures. `cand` must hold every running line on both edges.
 fn build_crossings(net: &Network, lines: &[LineSvc], cand: &[u32], sel: &dyn Fn(&Crossing) -> bool, cap: &mut Capacity) {
     let on_edge = piece_users(net, lines, cand);
     let mut users = vec![];

@@ -126,11 +126,11 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
 }
 
 /// A tram line across a train line at a flat crossing, built (the tram line's id, the train line's).
-fn tram_over_train(tram_line: bool) -> (TrackApi, u32, u32) {
+fn tram_over_train(tram_line: bool, vertical_kind: u8) -> (TrackApi, u32, u32) {
     let mut a = api();
     a.set_route_kind(3);
     assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0);
-    a.set_route_kind(0);
+    a.set_route_kind(vertical_kind);
     assert_eq!(route(&mut a, (1000.0, -1000.0), (1000.0, 1000.0), 2), 0, "{}", a.issues());
     let mut stops = vec![];
     for (x, y, platform) in [(300.0, 0.0, 40u16), (1700.0, 0.0, 40), (1000.0, -600.0, 100), (1000.0, 600.0, 100)] {
@@ -171,7 +171,7 @@ fn fill_tram_crossing(a: &mut TrackApi, want: [(u32, f64); 2]) -> Vec<f64> {
 fn held_crossing_train(seconds_per_place: f64) -> (TrackApi, u32, u32) {
     use crate::track::capacity::turn_places;
     use crate::track::params::TERMINUS_MARGIN_S;
-    let (mut a, tram, train) = tram_over_train(true);
+    let (mut a, tram, train) = tram_over_train(true, 0);
     let stops = a.line_stops(train);
     let turn = seconds_per_place * turn_places(&a.w.net, stops[0]) as f64 - TERMINUS_MARGIN_S;
     assert_eq!(a.set_line_with_trains(train, &stops, 6, 3, 1, 20.0, turn as f32, 4, 0x00ff00, "Train".into()), 0, "{}", a.issues());
@@ -213,7 +213,7 @@ fn t6736_tram_gets_room_after_train_rate_rounds_down() {
 #[test]
 fn t6736_train_cut_to_zero_leaves_crossing_inactive() {
     use crate::track::capacity::{ResKind, User};
-    let (mut a, tram, train) = tram_over_train(true);
+    let (mut a, tram, train) = tram_over_train(true, 0);
     // A fixed service fills one train terminus without using the crossing.
     let fixed = a.w.net.alloc_line();
     a.w.net.line_tph[fixed as usize][0] = 15.0;
@@ -239,12 +239,16 @@ fn t6736_train_cut_to_zero_leaves_crossing_inactive() {
 /// tram's 45 s and each train pass at the train's 120 s.
 #[test]
 fn a_tram_yields_to_a_train_at_a_flat_crossing() {
+    check_tram_yields(0, 120.0);
+}
+
+fn check_tram_yields(vertical_kind: u8, pass_s: f64) {
     use crate::track::capacity::ResKind;
-    let (alone, _, train_alone) = tram_over_train(false);
+    let (alone, _, train_alone) = tram_over_train(false, vertical_kind);
     let limit = |a: &TrackApi, l: u32| a.w.svc.cap.line_limits(&a.w.net)[l as usize][0];
     let base = limit(&alone, train_alone);
     for trams in [(1, 1, 1), (6, 3, 1), (40, 20, 10)] {
-        let (mut a, tram, train) = tram_over_train(true);
+        let (mut a, tram, train) = tram_over_train(true, vertical_kind);
         assert_eq!(a.set_train_counts(tram, trams.0, trams.1, trams.2), 0, "{}", a.issues());
         let cap = &a.w.svc.cap;
         assert_eq!(limit(&a, train).0, base.0, "train capacity with {trams:?} trams");
@@ -255,21 +259,39 @@ fn a_tram_yields_to_a_train_at_a_flat_crossing() {
             let us = cap.users_of(r);
             assert!(us.iter().all(|u| u.line == tram || !u.owner), "a train owns a crossing a tram crosses");
             assert!(us.iter().filter(|u| u.owner).all(|u| u.occ == 45.0));
-            assert!(us.iter().filter(|u| !u.owner).all(|u| u.occ == 120.0 && u.line == train));
+            assert!(us.iter().filter(|u| !u.owner).all(|u| u.occ == pass_s && u.line == train));
             let tph = |l: u32| a.w.net.line_tph[l as usize][0] as f64;
-            // one direction of the tram line: its trams at 45 s, the train line's passes at 120 s (T-3894: none, where
+            // one direction of the tram line: its trams at 45 s, the other line's passes at its own rate (T-3894: none, where
             // the trains have cut the trams to none)
-            let want = if tph(tram) > 0.0 { (tph(tram) * 45.0 + 2.0 * tph(train) * 120.0) / 3600.0 } else { 0.0 };
+            let want = if tph(tram) > 0.0 { (tph(tram) * 45.0 + 2.0 * tph(train) * pass_s) / 3600.0 } else { 0.0 };
             assert!((cap.rho[r][0] - want).abs() < 1e-9, "{trams:?}: {}", cap.rho[r][0]);
         }
     }
 }
 
+#[test]
+fn t4484_a_tram_gives_way_to_monorail_and_monorail_to_no_one() {
+    use crate::track::capacity::ResKind;
+    check_tram_yields(5, 150.0);
+    let (a, rail, monorail) = train_over_train(true, 5);
+    let net = &a.w.net;
+    let c = net.crossings.iter().find(|c| matches!(c.kind, CrossKind::Flat(_))).unwrap();
+    assert_eq!(net.crossing_trams(c.e1, c.e2), 0);
+    let cap = &a.w.svc.cap;
+    for line in [rail, monorail] {
+        assert!(cap.res.iter().enumerate().any(|(r, res)| {
+            res.kind == ResKind::Crossing && cap.users_of(r).iter().any(|u| u.owner && u.line == line)
+                && cap.track_edges(net, r).len() == 2
+        }));
+    }
+}
+
 /// Two train lines over a flat crossing, built (the horizontal line's id, the vertical one's). `vertical` false builds the
 /// horizontal line alone.
-fn train_over_train(vertical: bool) -> (TrackApi, u32, u32) {
+fn train_over_train(vertical: bool, vertical_kind: u8) -> (TrackApi, u32, u32) {
     let mut a = api();
     assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0);
+    a.set_route_kind(vertical_kind);
     assert_eq!(route(&mut a, (1000.0, -1000.0), (1000.0, 1000.0), 2), 0, "{}", a.issues());
     let mut stops = vec![];
     for (x, y) in [(300.0, 0.0), (1700.0, 0.0), (1000.0, -600.0), (1000.0, 600.0)] {
@@ -295,7 +317,7 @@ fn train_over_train(vertical: bool) -> (TrackApi, u32, u32) {
 /// as many on weekends is capped higher then than on weekdays, and the same where both run alike.
 #[test]
 fn a_weekend_limit_counts_the_other_lines_weekend_trains() {
-    let (mut a, east, north) = train_over_train(true);
+    let (mut a, east, north) = train_over_train(true, 0);
     let week = a.w.svc.cap.line_limits(&a.w.net)[east as usize][0];
     assert_eq!(a.w.weekend_limits(true)[east as usize][0], week, "no line other on weekends: the weekdays' limit");
     assert_eq!(a.set_line_weekend_share(north, 20), 0, "{}", a.issues());
@@ -317,8 +339,8 @@ fn a_weekend_limit_counts_the_other_lines_weekend_trains() {
 fn a_line_with_no_trains_caps_no_line_crossing_it() {
     use crate::track::capacity::ResKind;
     let limit = |a: &TrackApi, l: u32| a.w.svc.cap.line_limits(&a.w.net)[l as usize][0];
-    let (alone, east_alone, _) = train_over_train(false);
-    let (mut a, east, north) = train_over_train(true);
+    let (alone, east_alone, _) = train_over_train(false, 0);
+    let (mut a, east, north) = train_over_train(true, 0);
     let busy = limit(&a, east);
     assert!(busy.0 < limit(&alone, east_alone).0, "a running line crossing it caps it: {busy:?}");
     assert_eq!(a.set_train_counts(north, 0, 0, 0), 0, "{}", a.issues());

@@ -125,11 +125,11 @@ pub const RAMP_PER_LEVEL: f64 = LEVEL_H / MAX_GRADE;
 /// for about 65 km/h at 200 m (DECISIONS.md).
 pub const RAMP_KMH_PER_M: f64 = 0.8;
 /// T-3027, T-6484: the shortest ramp per level where there is no room for a longer one, m: 120 m
-/// on rail (6.67%, 96 km/h), 80 m on tram and busway track (10%, 64 km/h).
+/// on rail (6.67%, 96 km/h), 80 m on tram and busway track (10%, 64 km/h), 100 m on monorail (8%, 80 km/h).
 pub const RAMP_FLOOR: f64 = 120.0;
 pub const TRAM_RAMP_FLOOR: f64 = 80.0;
 /// T-6484: the least ramp length per level tools and automatic flyovers aim for where there is
-/// room, m: 5% on rail (128 km/h), 8% on tram and busway track (80 km/h).
+/// room, m: 5% on rail (128 km/h), 8% on tram and busway track (80 km/h), about 6% on monorail (135 m).
 pub const RAMP_AIM_FLOOR: f64 = 160.0;
 pub const TRAM_RAMP_AIM_FLOOR: f64 = 100.0;
 
@@ -361,6 +361,8 @@ pub const BUSWAY_MATCH_DEG: f64 = 30.0;
 
 pub const MONORAIL_MIN_RADIUS: f64 = 30.0;
 pub const MONORAIL_KMH: f64 = 80.0;
+pub const MONORAIL_RAMP_FLOOR: f64 = 100.0;
+pub const MONORAIL_RAMP_AIM_FLOOR: f64 = 135.0;
 const MONORAIL_MULT: [f64; LEVELS] = {
     let mut prices = scaled(LEVEL_MULT, 0.75);
     prices[TABLE_REACH as usize] = 0.6;
@@ -405,8 +407,11 @@ pub struct TrackSpec {
     pub price_scale: f64,
     /// Upkeep over ground rail's.
     pub upkeep: f64,
-    pub road_crossings: bool,
-    pub ramps_over: bool,
+    /// Vehicles drive on sight like road traffic, so they pay no road crossing charges,
+    /// give way at flat crossings and turn onto streets when drawing routes.
+    pub on_sight: bool,
+    pub ramp_floor: f64,
+    pub ramp_aim: f64,
     pub section_s: f64,
     pub conflict_s: f64,
     pub platform_margin_s: f64,
@@ -447,8 +452,9 @@ const REGULAR: TrackSpec = TrackSpec {
     water_mult: 1.0,
     price_scale: 1.0,
     upkeep: 1.0,
-    road_crossings: true,
-    ramps_over: true,
+    on_sight: false,
+    ramp_floor: RAMP_FLOOR,
+    ramp_aim: RAMP_AIM_FLOOR,
     section_s: SECTION_BASE_S,
     conflict_s: CONFLICT_S,
     platform_margin_s: PLATFORM_MARGIN_S,
@@ -473,8 +479,9 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         water_mult: HSR_COST,
         price_scale: HSR_COST,
         upkeep: HSR_COST,
-        road_crossings: true,
-        ramps_over: true,
+        on_sight: false,
+        ramp_floor: RAMP_FLOOR,
+        ramp_aim: RAMP_AIM_FLOOR,
         section_s: SECTION_BASE_S,
         conflict_s: CONFLICT_S,
         platform_margin_s: PLATFORM_MARGIN_S,
@@ -497,8 +504,9 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         water_mult: 0.5,
         price_scale: 1.0,
         upkeep: STREET_TRAM_UPKEEP,
-        road_crossings: false,
-        ramps_over: false,
+        on_sight: true,
+        ramp_floor: TRAM_RAMP_FLOOR,
+        ramp_aim: TRAM_RAMP_AIM_FLOOR,
         section_s: 60.0,
         conflict_s: 45.0,
         platform_margin_s: 60.0,
@@ -521,8 +529,9 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         water_mult: 1.0,
         price_scale: 1.0,
         upkeep: 1.0,
-        road_crossings: false,
-        ramps_over: false,
+        on_sight: true,
+        ramp_floor: TRAM_RAMP_FLOOR,
+        ramp_aim: TRAM_RAMP_AIM_FLOOR,
         section_s: 60.0,
         conflict_s: 45.0,
         platform_margin_s: 60.0,
@@ -546,8 +555,9 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         water_mult: 1.0,
         price_scale: 1.0,
         upkeep: 1.0,
-        road_crossings: false,
-        ramps_over: false,
+        on_sight: true,
+        ramp_floor: TRAM_RAMP_FLOOR,
+        ramp_aim: TRAM_RAMP_AIM_FLOOR,
         section_s: 60.0,
         conflict_s: 45.0,
         platform_margin_s: 60.0,
@@ -566,6 +576,8 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         min_radius: MONORAIL_MIN_RADIUS,
         level_mult: MONORAIL_MULT,
         terrain_mult: 0.5,
+        ramp_floor: MONORAIL_RAMP_FLOOR,
+        ramp_aim: MONORAIL_RAMP_AIM_FLOOR,
         conflict_s: 150.0,
         platform: (40, 120),
         ..REGULAR
@@ -607,16 +619,6 @@ impl TrackKind {
     /// Tram track, street or off-street (family 1).
     pub fn is_tram(self) -> bool {
         self.spec().family == 1
-    }
-
-    /// T-3027, T-6484: the shortest ramp per level this kind takes where room is tight, m.
-    pub fn ramp_floor(self) -> f64 {
-        if self.spec().family != 0 { TRAM_RAMP_FLOOR } else { RAMP_FLOOR }
-    }
-
-    /// T-6484: the least ramp length per level this kind aims for where there is room, m.
-    pub fn ramp_aim_floor(self) -> f64 {
-        if self.spec().family != 0 { TRAM_RAMP_AIM_FLOOR } else { RAMP_AIM_FLOOR }
     }
 
     /// The kind a high-speed flag stands for.
@@ -895,6 +897,19 @@ mod kind_tests {
     use super::*;
 
     #[test]
+    fn t4484_on_sight_and_ramps_are_row_values() {
+        for kind in TrackKind::ALL {
+            let s = kind.spec();
+            let expected = match kind {
+                TrackKind::Regular | TrackKind::HighSpeed => (false, 120.0, 160.0),
+                TrackKind::StreetTram | TrackKind::Tram | TrackKind::Busway => (true, 80.0, 100.0),
+                TrackKind::Monorail => (false, 100.0, 135.0),
+            };
+            assert_eq!((s.on_sight, s.ramp_floor, s.ramp_aim), expected, "{kind:?}");
+        }
+    }
+
+    #[test]
     fn regular_and_high_speed_rows_are_the_old_constants() {
         let (r, h) = (TrackKind::Regular.spec(), TrackKind::HighSpeed.spec());
         assert_eq!(r.level_mult, LEVEL_MULT);
@@ -905,7 +920,7 @@ mod kind_tests {
         for s in [r, h] {
             assert_eq!((s.section_s, s.conflict_s, s.platform_margin_s), (SECTION_BASE_S, CONFLICT_S, PLATFORM_MARGIN_S));
             assert_eq!(s.platform, (PLATFORM_MIN, PLATFORM_MAX));
-            assert!(s.road_crossings && s.ramps_over && s.family == 0);
+            assert!(!s.on_sight && s.family == 0);
         }
         assert_eq!((r.upkeep, h.upkeep), (1.0, HSR_COST));
     }
@@ -929,7 +944,7 @@ mod kind_tests {
         assert_eq!(t.level_mult, [2.4, 2.0, 1.6, 1.2, 0.6, 0.5, 0.6, 1.1, 1.6, 2.1, 2.6]);
         assert_eq!((s.upkeep, t.upkeep), (0.6, 1.0));
         assert_eq!((s.v_cap_kmh, t.v_cap_kmh), (60.0, 75.0));
-        assert!(!s.road_crossings && !t.road_crossings);
+        assert!(s.on_sight && t.on_sight);
         assert!(s.family == 1 && t.family == 1);
 
         assert_eq!(TrackKind::of_real_line(false, true), TrackKind::Tram);

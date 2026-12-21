@@ -1070,7 +1070,7 @@ impl TrackWorld {
 
     /// The roads a fitted alignment crosses at ground level, weighted, and their price, US$M (T-1929).
     pub fn road_charge_of(&self, f: &super::geom::Fit, kind: TrackKind) -> (f64, f64) {
-        if !kind.spec().road_crossings {
+        if kind.spec().on_sight {
             return (0.0, 0.0);
         }
         let mut cross = vec![];

@@ -130,7 +130,7 @@ impl Network {
                 continue;
             }
             let f = self.fit_edge(e, &self.edge_vertices(e));
-            let (wet, ground, cross) = self.ground_along(&f, self.edge_kind[i].spec().road_crossings);
+            let (wet, ground, cross) = self.ground_along(&f, !self.edge_kind[i].spec().on_sight);
             self.edge_len[i] = f.len;
             self.edge_cost[i] = self.edge_price(i, &f.vert, &wet, &ground, &cross);
             self.edge_terrain[i] = self.terrain_spans.replace(self.edge_terrain[i], &ground);
@@ -596,10 +596,9 @@ impl Network {
         }
     }
 
-    /// T-3062: the tram tracks (0 to 2) of a crossing of edges `e1` and `e2`. At a flat crossing a tram
-    /// gives way to a train, and the map draws its stroke of the mark broken (a busway's as a tram's, T-3378).
+    /// The map breaks the stroke of tracks that give way (trams and busways).
     pub fn crossing_trams(&self, e1: u32, e2: u32) -> u8 {
-        [e1, e2].into_iter().filter(|&e| self.edge_kind[e as usize].spec().family != 0).count() as u8
+        [e1, e2].into_iter().filter(|&e| self.edge_kind[e as usize].spec().on_sight).count() as u8
     }
 
     pub(super) fn rebuild_edge_lines(&mut self) {

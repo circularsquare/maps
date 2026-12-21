@@ -244,7 +244,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   stay on +3 to -3. **Ramp
   length per level** is the piece's (`EdgeData::ramp`, saved in `LRA1`): the drawing tool's is the
   target max speed's (`ramp_for`: 200 m at 160, 400 m at 320 on high-speed track; ordinary track at
-  most its 160's 200 m, tram track 100 m), stored as 0 where it is 200 m off high-speed track.
+  most its 160's 200 m, tram and busway track 100 m, monorail 135 m), stored as 0 where it is 200 m off high-speed track.
   Automatic flyovers follow the same rule (`ramp_for` at each aimed speed, capped at the track's
   speed cap, down to the 160 m / 5% aimed floor; only if nothing fits at any aimed speed do they
   retry at the 120 m / 6.7% floor); other tools keep the piece's own (a rebuild's, a split's,
@@ -253,11 +253,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   side at its two levels, as near its centre as they allow, so it starts sooner and a corner
   inside it is part way up (T-1895). Where those legs together are too short it takes all they
   have, steeper and slower, down to the **floor: 120 m a level on rail (6.7%, 96 km/h), 80 m on
-  tram track (10%, 64)** (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`); shorter is refused ("Not enough room to
+  tram and busway track (10%, 64), 100 m on monorail (8%, 80, its top speed)**
+  (`RAMP_FLOOR`, `TRAM_RAMP_FLOOR`, `MONORAIL_RAMP_FLOOR`). Shorter ramps are refused ("Not enough room to
   change level. Each level up or down needs at least 120 m of ramp."). A route with a level change
   that its ramps' length gets refused (a platform or crossing on a long ramp, no room for a bridge's
-  or an over-track ramp) is laid again with 200 m ramps, then the aimed floor (160 m / 100 m), then
-  the floor (120 m / 80 m), before it is refused or a ramp over track gives way to a flat crossing
+  or an over-track ramp) is laid again with 200 m ramps, then the aimed floor (160 m / 100 m / 135 m), then
+  the floor (120 m / 80 m / 100 m), before it is refused or a ramp over track gives way to a flat crossing
   (`draw.rs` `route_op`, `ramp_tries`). The preview
   colours the ramp by its speed and labels, as a curve is, each stretch of 10 m or more where a ramp
   is the lowest limit (`geom::ramp_stretches`; none under a tighter curve); a curve's label takes a
@@ -1315,11 +1316,12 @@ route conflict with every move on the other, and holds one resource per track an
 pieces do; the other route's trains all load each of them); one with no train on its other route (blueprint, or
 constructed track no line runs on) holds nothing, and so does one in a period where a line on either side has no trains (T-3894:
 no load, delay or limit on the lines across it; the idle line itself is still held to what the other's trains leave). A junction's
-crossing moves are the same. A **tram** crossing a train route at a flat
-crossing yields (T-3032): the train route's crossing resource is loaded by trains only, so tram passes
-never count against a train's capacity, delay or warnings. The tram route's resource holds each tram
-pass for 45 s and each train pass for 120 s: a tram's capacity through the crossing is what the trains
-leave, `(3600 - 120 x trains an hour) / 45`, and the trains over it are never cut back for the tram.
+crossing moves are the same. A **tram or a bus on a busway** runs on sight and gives way to a train
+or monorail at a flat crossing (T-3032). Monorail yields to no one. Where rail and monorail cross,
+each counts against the other's capacity. Where a tram or bus gives way, only its route has a
+crossing resource. Each tram or bus pass takes 45 s, each train pass 120 s and each monorail
+pass 150 s. For example, a tram crossing rail has room for `(3600 - 120 x trains an hour) / 45`
+trams an hour. Tram passes never count against the train's capacity, delay or warnings.
 On the map a train never waits for a tram there and a tram waits for any train due over the
 crossing while it would be. A node where only two edge ends carry running
 lines is plain track for capacity: a branch no train uses yet does not cut the section through it

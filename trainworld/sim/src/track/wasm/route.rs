@@ -1194,15 +1194,15 @@ impl TrackApi {
         let outer_m = outer_offset_at(if quad { 2 } else { tracks } as usize, self.route_pitch);
         let r_min = r_min.max(self.route_kind_of(tracks).spec().min_radius + if outer_m > TRACK_PITCH_M / 2.0 + 1e-6 { outer_m } else { 0.0 });
         let cap = self.route_cap.max(r_min);
-        let is_tram = self.route_kind.spec().family != 0 && !self.beside_on && !through;
+        let street_leads = self.route_kind.spec().on_sight && !self.beside_on && !through;
         let tram_r = self.route_kind.spec().min_radius;
         let lay_verts = |ra: &Resolved, rb: &Resolved, pis: &[Pi], aim: [f64; 2], widen: f64, route_arc: &mut Vec<f64>| -> Result<(Vec<Pi>, Vec<Pi>, usize, Resolved, Resolved, Option<Pi>, Option<Pi>), Issue> {
             route_arc.clear();
             let cap = cap.max(r_min + widen.abs());
             let sa = on_track(ra, aim[0], pis.first().map_or((rb.x, rb.y), |p| (p.x, p.y)), scaled);
             let sb = on_track(rb, -aim[1], pis.last().map_or((ra.x, ra.y), |p| (p.x, p.y)), scaled);
-            // T-2997: a street tram route turns onto the street at min_radius, dropping corners inside the curve.
-            let (used_pis, lead_a, lead_b) = if is_tram && !pis.is_empty() {
+            // T-2997: an on-sight route turns onto the street at min_radius, dropping corners inside the curve.
+            let (used_pis, lead_a, lead_b) = if street_leads && !pis.is_empty() {
                 tram_ends(&sa, &sb, pis.to_vec(), scaled, tram_r, cap)
             } else {
                 let plain = |r: &Resolved, toward| lead_in(r, toward, scaled, cap).filter(|_| !self.beside_on);

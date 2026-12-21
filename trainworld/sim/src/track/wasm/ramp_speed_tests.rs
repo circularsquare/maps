@@ -45,6 +45,26 @@ fn high_speed_track_at_320_gets_400_m_ramps_and_keeps_its_speed() {
 }
 
 #[test]
+fn t4484_monorail_ramps_aim_for_135_m_down_to_100() {
+    for room in [600.0, 100.0] {
+        let mut a = api();
+        a.set_route_kind(5);
+        let e = ends(&a, 0.0, room, 0, 1);
+        assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
+        let (slow, ramps) = built(&a);
+        if room == 600.0 {
+            assert_eq!(ramps, vec![135]);
+        }
+        assert!((slow - 80.0).abs() < 1e-6, "{slow}");
+    }
+    let mut a = api();
+    a.set_route_kind(5);
+    let e = ends(&a, 0.0, 95.0, 0, 1);
+    assert_eq!(a.preview_route(&e, &[], 2, false)[0], 0.0);
+    assert!(a.issue_kinds().contains("Geom:RampTooShort:100"), "{}", a.issue_kinds());
+}
+
+#[test]
 fn a_short_ramp_is_steeper_and_slower_down_to_the_floor() {
     // 250 m of room on high-speed track at 320: the ramp takes all of it, 200 km/h
     let mut a = api();

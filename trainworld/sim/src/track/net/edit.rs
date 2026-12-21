@@ -763,7 +763,7 @@ impl Network {
         for e in edges {
             let i = e as usize;
             // (as `derive`: a crossover's price has no crossings, and track off the ground keeps none)
-            if !self.edge_ok(e) || !self.edge_kind[i].spec().road_crossings || roads::off_ground(self.verts.get(self.edge_vert[i])) {
+            if !self.edge_ok(e) || self.edge_kind[i].spec().on_sight || roads::off_ground(self.verts.get(self.edge_vert[i])) {
                 continue;
             }
             let pieces = self.pieces.get(self.edge_pieces[i]);
@@ -841,7 +841,7 @@ impl Network {
     /// T-3961: what piece `e` would cost fitted as `f` (its kind and tracks as they are), the ground read along `f`.
     pub fn price_of_fit(&self, e: u32, f: &geom::Fit) -> f64 {
         let i = e as usize;
-        let (wet, ground, cross) = self.ground_along(f, self.edge_kind[i].spec().road_crossings);
+        let (wet, ground, cross) = self.ground_along(f, !self.edge_kind[i].spec().on_sight);
         self.price_at(i, f.len, &f.vert, &wet, &ground, &cross)
     }
 }
