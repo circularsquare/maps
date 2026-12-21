@@ -119,6 +119,11 @@ At every report, sweep and free slot, pick in this order:
 
 - **A release cut holds landings, never starts** (her 12-20, again: "you should still be starting work. for after the cut. i dont know why i have to tell you this every time"): work for the next update keeps starting and finishing in trees while the cut is held. A finished tree that is only waiting for the cut is released from the board so its files don't hold back other starts, and its next stage is planned and started on top of it.
 
+- **World data holds nothing back for more than about 30 minutes** (her 12-20, after T-7253 and the 0.5.0.5 cut waited 2 h on an
+  Indonesia run: "in general do not wait for world data more than like 30 minutes. i think we are able to pause all world data runs
+  and not lose that much"): when a landing or a release step would wait longer on a world run, ask world data to pause it, land, and
+  tell it to resume (target: T-7301, so a landing need not wait at all).
+
 Only these hold a task back: agent count, file overlap (`tasks.py launch --files`), cores, the
 tooling freeze, a call that is hers. A blocker held back only by a non-blocker that started less than about 15 minutes ago takes
 its slot: stop that one, and it goes back to Up next.
