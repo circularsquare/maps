@@ -1,3 +1,5 @@
+**Call made mid-build, 12-20 20:02 (orchestrator, to t7292):** Build 2 failed review (artifacts/trainworld/review/t7292-review2.md). The plan is rewrite 3 on master: git -C C:/Users/anita/projects/maps show HEAD:trainworld/notes/T-7292-plan.md (checked: notes/T-7292-check3.md). Your tree's diff stays; add its three fixes (a dropped end row passes its outer node to the row beside it; both stop_stands_in picks step off a zero-length segment through one helper; split_row_at keeps a break only when more than SAME_S from both neighbours) and extend the W, M, E test with a line ending at M from each side. Then agent-tree.mjs rebase t7292, agent_cargo.py test, npm run check, gates, and report. Ask before changing any other test's expected result, loosening a check or changing a rule.
+
 Rewrite 3 (12-20, second design round): the empty part stays in routing; build 2 is finished with review2's three fixes under one rule.
 
 # T-7292 plan: no drawn line row has zero length, and nothing names a dropped one
