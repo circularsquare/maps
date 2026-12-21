@@ -28378,7 +28378,6 @@
     "run_batch": "20261221-135433",
     "built": "2026-12-21T14:15:23",
     "shipped": "2026-10-26T15:31:06",
-    "claim": "20261221-135433",
     "steps": {
      "build": 316.8,
      "stations": 32.3,
@@ -28399,7 +28398,8 @@
     "gate_sha": {
      "json_sha256": "9f5998c5a620a3c2769b7505746dc7e2786366a8528f32e023429ff91b72cf3f",
      "bin_sha256": "e2568212c1528397688f54ef426ebc262e7eb28c63119b26f956c522b15a8166"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -35774,7 +35774,6 @@
     "run_batch": "20261221-135433",
     "built": "2026-12-21T14:36:17",
     "shipped": "2026-10-26T15:31:07",
-    "claim": "20261221-135433",
     "steps": {
      "build": 249.9,
      "stations": 6.9,
@@ -35795,7 +35794,8 @@
     "gate_sha": {
      "json_sha256": "9ae16c342565bf9615ebf94c92ea119e7a57a6018ba6e101eaad906211235bea",
      "bin_sha256": "f7d13d83e3ac17a4654a8a95bf944f9c4ad2c5ece8c8ba9eba79e1c5412780e1"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -39539,7 +39539,6 @@
     "run_batch": "20261221-135433",
     "built": "2026-12-21T14:37:25",
     "shipped": "2026-10-26T15:31:07",
-    "claim": "20261221-135433",
     "steps": {
      "build": 241.7,
      "stations": 41.9,
@@ -39560,7 +39559,8 @@
     "gate_sha": {
      "json_sha256": "d7a58762e8f9bd8cf6f5c19e3fdc2cd76df325d4f2415de2cfc79eaa18d470b9",
      "bin_sha256": "77c7ab8c33bb01402167f69f8d03159a9ce642578ab4c8a9bfd5045ba81c3388"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -449227,7 +449227,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 559.1,
@@ -449252,7 +449251,8 @@
     "gate_sha": {
      "json_sha256": "3677938a1a5c5df950233c34b5f212433bc28eeaac69c0c3c19a028a41962eee",
      "bin_sha256": "504708df60ab70776794edb118224a12c5e5a646eb6d900ad38f51d498441fac"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -449809,7 +449809,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 615.1,
@@ -449832,7 +449831,8 @@
     "gate_sha": {
      "json_sha256": "e21980ab9789e6a84f932d9429aeee998eac4b6636f83a6f4edddef9edb67bc7",
      "bin_sha256": "6c9bef2f1c1bbfcef684d2f50c6b6be2e7251c124f5c1806ff06e8c7d0489787"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -450079,7 +450079,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 363.4,
@@ -450105,7 +450104,8 @@
     "gate_sha": {
      "json_sha256": "7cb73e809d2d19e4349fb9e50ed5c3bc7c42a50e09a9061c104f33642c4491e0",
      "bin_sha256": "e04114251c8bb0ddcac9d68d03d259ef72c4fc8ce7caf2bd71cfb8df9877b354"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -450202,7 +450202,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 428.7,
@@ -450225,7 +450224,8 @@
     "gate_sha": {
      "json_sha256": "cec0826afe2db7a3e0e8a76dba279e0708c6f7241ff1b134da40076c90829a33",
      "bin_sha256": "1e68c83b521ad4353c317b53549eb96d27755fdd53a76fcf3144e24eae2876d6"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -450516,7 +450516,6 @@
     "drive_factor_median": "2.08 against 2.0: the zone is Vancouver Island's east coast from Victoria to Campbell River, roads round inlets and over the Malahat (T-1239, 2026-10-26) (carried by a replan from six, which shared 118 of this zone's 122 units)"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 1089.8,
@@ -450543,7 +450542,8 @@
     "gate_sha": {
      "json_sha256": "ce3e4f5b62ab162595fb835ba8e47dbc3661d70d7d516bf0a5cf47f2e78f901b",
      "bin_sha256": "089b5ef129583a4361a538507fa7c4cd6dfb0fbc0f070eb246e70de895df18a3"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -450736,7 +450736,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 956.4,
@@ -450761,7 +450760,8 @@
     "gate_sha": {
      "json_sha256": "12422240435f629625ee727518d14302f96bce41e14d377120e26949a85f92a3",
      "bin_sha256": "8c0584d8d87753f5702d871227c102ad131a7c01166bf3a82a23e68da7fc11f7"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -450868,7 +450868,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 379.0,
@@ -450891,7 +450890,8 @@
     "gate_sha": {
      "json_sha256": "e4af9ec75ef31acbb5d232af134199158ee23cb2c4be610fff73c4577692e1fe",
      "bin_sha256": "6474d96e57733ff13b39630fa2d4852c9df00e4ad124d4b1570088d73344e264"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -451020,7 +451020,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 410.8,
@@ -451043,7 +451042,8 @@
     "gate_sha": {
      "json_sha256": "03452386796d0960cbafdaa40ac605cf47075b8c5a4b28c5915c7cf4fc2468ba",
      "bin_sha256": "6b74af37fd793103989859469436ce524fe6ea6205c14069ebefb8e9c0deb057"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -451138,7 +451138,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 388.7,
@@ -451161,7 +451160,8 @@
     "gate_sha": {
      "json_sha256": "977ed3aeab371c838fecad23bd2b936b1308afe339e09ff150b7c1129074064d",
      "bin_sha256": "9ddc8c49c58ff9805de64406369b11f0dd45d4e965600d4576b8b588b4494bea"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -451525,7 +451525,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 379.0,
@@ -451551,7 +451550,8 @@
     "gate_sha": {
      "json_sha256": "6e978888ae5471a5b0507057b6fc0c075d7661daa300b85fccb2026c56b3905c",
      "bin_sha256": "ea03634c40697833f6b6ce56a3ba6b8433694f90916dadcf9a407a60a1701bfc"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -451680,7 +451680,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 613.1,
@@ -451703,7 +451702,8 @@
     "gate_sha": {
      "json_sha256": "8ccc8903a2320ecc9f470c1c28464379963bb54fdb93e7de31624e73132aed86",
      "bin_sha256": "eabf8711c23773dc8e53e3022737bca0a8cfc7fb0a70ff2db9e13a1ad78631ab"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -452326,7 +452326,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 377.9,
@@ -452353,7 +452352,8 @@
     "gate_sha": {
      "json_sha256": "c2e9c42894d3c877f7fcb0ce6f3c6a110458fc876dd11854519113c03be10973",
      "bin_sha256": "b8cb33b7b9261f345dd01ea853ebcbba178a9d34bd624ebb9ea4f7b3371a9924"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -452958,7 +452958,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 311.0,
@@ -452985,7 +452984,8 @@
     "gate_sha": {
      "json_sha256": "3fa86790b04be4760fa0c28235ee01ea3bac13218481bf65f790018fed93da11",
      "bin_sha256": "cb25cb8c3b94c479d71548fdb0e0a7c6ae67ad3182dd2912bddadc56d764cadf"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -453338,7 +453338,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 377.9,
@@ -453361,7 +453360,8 @@
     "gate_sha": {
      "json_sha256": "14619f19e5e81f428a4f5d4d6f1f774581ab024ffcd14c1375865fb13fb895a8",
      "bin_sha256": "bad0ef49cbd4c80be7ad73d4aa991bcd8847a15bfae744aa2b943b4b8377d0ec"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -453731,7 +453731,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 2137.8,
@@ -453757,7 +453756,8 @@
     "gate_sha": {
      "json_sha256": "f477a5754596c1a83274588a8b807994496dd4267ffbb1a6c6a9670b969af7dc",
      "bin_sha256": "631ee8ed67f1a4c28a97f9d531419fd3c1b4f818f5644464b3479c3f3e962c43"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -454132,7 +454132,6 @@
     "drive_factor_median": "2.08 against 2.0: the Fraser Valley zone runs from Abbotsford up the Fraser canyon to Hope and over the Sea-to-Sky country to Whistler and Pemberton, mountain roads round the valley (T-1239, 2026-10-26) (carried by a replan from chw, which shared 38 of this zone's 45 units)"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 278.0,
@@ -454157,7 +454156,8 @@
     "gate_sha": {
      "json_sha256": "9e2cd45c8920fbb2c5fb6c6fc87766920fdef717f7a8343fc2454fb01a1a648d",
      "bin_sha256": "6d8cdb9ee727babc447c60c529f4ab1ac5346279bf84d77741d2abe147ce01a6"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -454705,7 +454705,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 804.5,
@@ -454728,7 +454727,8 @@
     "gate_sha": {
      "json_sha256": "84a61295cee95144ffc55e3a1ab5fa53c167247ff0c9abd8f0836d480bceb685",
      "bin_sha256": "4a33bfb7ad53318227b1c9dd2cbb3458cb5b5df83997af9e13358967e17c9cf5"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -454867,7 +454867,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 246.0,
@@ -454890,7 +454889,8 @@
     "gate_sha": {
      "json_sha256": "124f5d641824fb04a8e0057037a1368a2738a590075b8d53b1f565b81b611732",
      "bin_sha256": "21c30f1beaf468ac4e29207985189078759604cf6ac322d6937f11680c1b37a3"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -455163,7 +455163,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 377.9,
@@ -455186,7 +455185,8 @@
     "gate_sha": {
      "json_sha256": "d840253ab7d83b9ae2592a07908b1719c3ac8cd270ccaf6f9f2ee77aeb7896d5",
      "bin_sha256": "069103e72cf831628c6fb06f05719e9f95a27fc493003ae3a0f8ea31856bf82a"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -455338,7 +455338,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 503.9,
@@ -455364,7 +455363,8 @@
     "gate_sha": {
      "json_sha256": "d761f416f0dac2f21714d5ef9146a9d0802ce304b0221239d39c7ea70757c3d3",
      "bin_sha256": "cd7f8337ba64233566f84e927e693ecc1bdcae3f078ce8fdcf20b4d5c489d298"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -455750,7 +455750,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 251.1,
@@ -455777,7 +455776,8 @@
     "gate_sha": {
      "json_sha256": "c0b68946db7f4a131b998f0dc651f669d4b908c8afcd8de45b5ab0fc9175dd2c",
      "bin_sha256": "9a7dc0de7c71deec7c0a316af6c26d0f01aa8f72e7423e4a0e7877ed10a914d8"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -455912,7 +455912,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 270.8,
@@ -455938,7 +455937,8 @@
     "gate_sha": {
      "json_sha256": "d6b5e987bda7bc3f067cfea1b68edbc2652e4312369849ae032156291ce0d926",
      "bin_sha256": "d18ca299db9c2e04d4cb76ac52c43eaff2883a0e5998b688633b362548ff69ca"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -456239,7 +456239,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 188.5,
@@ -456266,7 +456265,8 @@
     "gate_sha": {
      "json_sha256": "d3a43d4a20b94ce1d22cdbcd19ef56f0e08cc8e1d81d060836af178d7befc694",
      "bin_sha256": "a232c47c2a52ce45b990137f7d69c358bfcc4da306b8dcc0a40d8beacf8c8661"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -456448,7 +456448,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 414.7,
@@ -456471,7 +456470,8 @@
     "gate_sha": {
      "json_sha256": "59523132f28eda35d07982c3f9c0106e817f29769b1e880406a4294ad8bc6305",
      "bin_sha256": "6bfef65ae327a42c2efc12caff05f241498770ad14bde354f2bfeea81da03d92"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -456886,7 +456886,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 171.1,
@@ -456912,7 +456911,8 @@
     "gate_sha": {
      "json_sha256": "ea44f717725bb3de6ecc520d09547eb800475ecf92db499319d7c5a4c05286e1",
      "bin_sha256": "5d86b2b2464f79f366a48f2b8bd2974e165e232318a99dab16ce09152260a09e"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -457059,7 +457059,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 994.7,
@@ -457084,7 +457083,8 @@
     "gate_sha": {
      "json_sha256": "09ecc65dec09bd7a94bc6d0f7bcba2e27bf5b74752a82b38991dbad98b98b0ff",
      "bin_sha256": "d3db5776f463f30e501e9e83a0b6ed6f68e48d50e6b2893936872bf4ca4010d7"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -457092,7 +457092,7 @@
    "id": "msj",
    "name": "Moose Jaw",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CAN"
@@ -457465,7 +457465,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 236.2,
@@ -457481,19 +457480,23 @@
      "bin_sha256": "56b86603dab3b5b06943ae3801e66cc60105e116cb4c1f05e8892e6ed43bd383"
     },
     "built_on": "b07b7ecab2a3f923",
-    "reason": "gate: school_rate 0.0502",
     "gate": {
-     "fail": [
-      "school_rate 0.0502"
-     ],
      "warn": [
+      "school_rate 0.0502",
       "area_km2 87121.47229943908",
       "road_snap_median_m 390.5",
       "fleet_range 3"
      ]
     },
-    "parked": "2026-12-21T16:46:34",
-    "ran_on": "6acf41acfa42fd4a"
+    "claim": "20261221-170608",
+    "gated": "2026-12-21T17:17:10",
+    "gate_sha": {
+     "json_sha256": "14751a6a0e3035032140cfb4799a92b3a453ab3aa10a311ba0b2c4443a970a19",
+     "bin_sha256": "56b86603dab3b5b06943ae3801e66cc60105e116cb4c1f05e8892e6ed43bd383"
+    }
+   },
+   "gate_relax": {
+    "school_rate": "T-6995: 0.0502, real: 57% of its pupils live within 500 m of their school (prairie villages) and trips under 500 m are left out (T-5980); pupils are 13.5% of residents as in every Canadian zone"
    }
   },
   {
@@ -457578,7 +457581,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 574.9,
@@ -457601,7 +457603,8 @@
     "gate_sha": {
      "json_sha256": "b4867d459e2a04d737bbf23f486e37f8a2829d488a65338d2afd08ee39ec809d",
      "bin_sha256": "b18627f11cb534aab4d32abdd4ff2b9e2cd8bb4a0c3b06a3737c0bbe4e8e85bd"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -457842,7 +457845,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 1093.1,
@@ -457868,7 +457870,8 @@
     "gate_sha": {
      "json_sha256": "39b15721ec1727c079dcea0e1bb5faec35070d2345aefc12700fc37a9bf11454",
      "bin_sha256": "b1b52cc372a58426cc485adffb16af8f0a7b8672f96fb3b18d17354b3be090c0"
-    }
+    },
+    "claim": "20261221-170608"
    }
   },
   {
@@ -458072,7 +458075,6 @@
     "rebuilt_for": "T-6995"
    },
    "run": {
-    "claim": "20261221-135433",
     "run_batch": "20261221-135433",
     "steps": {
      "build": 1044.7,
@@ -458098,7 +458100,8 @@
     "gate_sha": {
      "json_sha256": "47b017bae88d393791bec34ebd9b415a09843e5aa34322b2009be3931e31e584",
      "bin_sha256": "be0497f2e5d32938206da0824c1089631889785d7d951a889c28e61945736ba2"
-    }
+    },
+    "claim": "20261221-170608"
    }
   }
  ],
