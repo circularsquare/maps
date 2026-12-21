@@ -11,7 +11,7 @@
 // `complexChanges` which stations moved. A member list is replaced, never changed. `?patch=check` and
 // checks/incremental-complexes.mjs compare it with a whole build.
 
-import { DEMAND_MERGE_M, NO_PAIRS, PLATFORM_GAP_M, buildComplexes, nearEnough, offsetsReach, pairKey, platformOffsets, straightOffsets, type Complexes } from "./complexes";
+import { DEMAND_MERGE_M, NO_PAIRS, PLATFORM_GAP_M, buildComplexes, nearEnough, offsetsReach, pairKey, platformOffsets, type Complexes } from "./complexes";
 import { buildingShape, touchesShape, withBuildingLinks, type BuildingShape } from "./buildings";
 import type { BuildingInput, StationId, StationInput } from "./types";
 import { sameNumbers } from "../same";
@@ -48,9 +48,8 @@ interface Rec {
   /** metres per ground metre at its y */
   k: number;
   line: ArrayLike<number> | undefined;
-  /** its platform as offsets from x, y, drawn (`platformOffsets`) and straight, and how far they reach */
+  /** its drawn platform as offsets from x, y and how far they reach */
   pts: ArrayLike<number>;
-  seg: ArrayLike<number>;
   ext: number;
   /** the call that last saw it; the pass that has it among those worked out again */
   seen: number;
@@ -366,7 +365,7 @@ export class ComplexBuilder {
   }
 
   private make(s: Geo, kAt: (y: number) => number): Rec {
-    const r = { id: s.id, num: Number(s.id), x: 0, y: 0, heading: 0, length: 0, k: 1, line: undefined, pts: [], seg: [], ext: 0, seen: 0, mark: 0, comp: null, cell: 0, gone: false, blds: null } as unknown as Rec;
+    const r = { id: s.id, num: Number(s.id), x: 0, y: 0, heading: 0, length: 0, k: 1, line: undefined, pts: [], ext: 0, seen: 0, mark: 0, comp: null, cell: 0, gone: false, blds: null } as unknown as Rec;
     r.parent = r;
     this.fill(r, s, kAt);
     return r;
@@ -379,9 +378,8 @@ export class ComplexBuilder {
     r.length = s.length;
     r.k = kAt(s.y);
     r.line = s.line;
-    r.seg = straightOffsets(s, r.k);
-    r.pts = platformOffsets(s, r.k, r.seg);
-    r.ext = Math.max(offsetsReach(r.pts), offsetsReach(r.seg));
+    r.pts = platformOffsets(s, r.k);
+    r.ext = offsetsReach(r.pts);
   }
 
   /** The farthest a station can be linked to another, m. */
@@ -498,7 +496,7 @@ const sameLine = (p: ArrayLike<number> | undefined, q: ArrayLike<number> | undef
 /** Whether `a` and `b` are one complex's: `a` is the earlier in node order, as in `buildComplexes`
  * (the platform gap is not bit-for-bit symmetric). */
 function linked(a: Rec, b: Rec): boolean {
-  return nearEnough(a, a.pts, a.seg, b, b.pts, b.seg, (a.k + b.k) / 2);
+  return nearEnough(a, a.pts, b, b.pts, (a.k + b.k) / 2);
 }
 
 /** `?patch=check`: `got` against a whole build of the same stations and inputs; what differs, or null. */

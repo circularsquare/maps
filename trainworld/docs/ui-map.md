@@ -717,9 +717,8 @@ number) and shows n as its symbol.
 
 **Station complexes** [T-146, T-1859, `game/complexes.ts`; the same rule in the track model,
 `sim/src/track/complexes.rs`, gives demand's, T-3962]: stations whose platforms come within
-50 m, centre line to centre line, are linked: the drawn box's line (along the track, curved, from
-the node at a dead end; `workers/platformLines.ts`) or the straight segment of the platform's length
-through the node along the track heading (the older rule, kept so no complex splits). Stations whose
+50 m, centre line to centre line, are linked. The drawn box follows the track, starting at
+the node at a dead end (`workers/platformLines.ts`). Stations whose
 centres are within 100 m (demand's merge distance) are linked too, whatever their levels; a complex is everything linked
 directly or through others, plus the player's links [T-197] and every station touching one station
 building [T-2217]. Worked out whenever stations or links change; only links and buildings are saved.

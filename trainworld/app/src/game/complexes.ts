@@ -1,10 +1,10 @@
 // Station complexes (T-146, SPEC 8): stations whose platforms nearly touch, taken together, and
-// stations the player linked by hand (T-197). Derived from the save's station geometry and links
+// stations joined by saved links (T-197). Derived from the save's station geometry and links
 // whenever the world changes; only the links are saved (with the network, sim/src/track/save.rs).
 //
 // Two stations are linked when their platforms come within PLATFORM_GAP_M of each other, when
 // their centres are within DEMAND_MERGE_M (the distance at which the demand model already counts
-// two stations as one, `station_merge_m` in sim/src/demand/kernel.rs), or when the player linked
+// two stations as one, `station_merge_m` in sim/src/demand/kernel.rs), or when a saved link joins
 // them, unless the player separated them (`apart`, T-4048: the distance rule only; a link or building
 // still joins them). A complex is everything linked, directly or through other stations (single linkage). A
 // station on its own is a complex of one. The second rule keeps every demand station inside one
@@ -13,9 +13,8 @@
 // (T-161): the clock worker sends each constructed station's complex with the network snapshot.
 //
 // A platform is the centre line of its drawn box (`StationInput.line`: along its track, curved as
-// the track is, from the node at a dead end; T-1859), and also the straight segment of its length
-// through the station along the track heading (the rule before T-1859, kept so no complex splits);
-// levels are ignored, so lines crossing over or under each other form a complex too.
+// the track is, from the node at a dead end). Levels are ignored, so lines crossing over or under
+// each other form a complex too.
 //
 // Stations are taken in node order (their ids are node numbers) and a complex is numbered by its first station's node
 // number (T-4300), so a complex keeps its number while no change touches it.
@@ -42,25 +41,17 @@ export const NO_PAIRS: ReadonlySet<string> = new Set();
 
 /** A station's platform as offsets from its node (x, y pairs, world units): its `line`, or the
  * straight segment of its length along its heading. */
-export function platformOffsets(s: Geo, k: number, straight?: ArrayLike<number>): ArrayLike<number> {
-  return s.line && s.line.length >= 4 ? s.line : straight ?? straightOffsets(s, k);
-}
-
-/** The straight segment of a station's platform length through its node along its heading, as
- * offsets: the rule before T-1859, kept beside the drawn line so no complex it made splits (at a
- * terminal it reaches past the buffers, where the concourse is). */
-export function straightOffsets(s: Geo, k: number): number[] {
+export function platformOffsets(s: Geo, k: number): ArrayLike<number> {
+  if (s.line && s.line.length >= 4) return s.line;
   const h = Math.max(0, s.length) / 2 * k, dx = Math.cos(s.heading) * h, dy = Math.sin(s.heading) * h;
   return [-dx, -dy, dx, dy];
 }
 
 /** Whether two stations are linked by distance: centres within DEMAND_MERGE_M, or platforms within
- * PLATFORM_GAP_M, drawn (`pa`, `pb`, from `platformOffsets`) or straight (`sa`, `sb`). `kk`: world
- * units per ground metre. */
-export function nearEnough(a: { x: number; y: number }, pa: ArrayLike<number>, sa: ArrayLike<number>, b: { x: number; y: number }, pb: ArrayLike<number>, sb: ArrayLike<number>, kk: number): boolean {
+ * PLATFORM_GAP_M along their drawn lines. `kk` is world units per ground metre. */
+export function nearEnough(a: { x: number; y: number }, pa: ArrayLike<number>, b: { x: number; y: number }, pb: ArrayLike<number>, kk: number): boolean {
   return Math.hypot(a.x - b.x, a.y - b.y) <= DEMAND_MERGE_M * kk ||
-    polylineGap(a.x, a.y, pa, b.x, b.y, pb) <= PLATFORM_GAP_M * kk ||
-    ((pa !== sa || pb !== sb) && polylineGap(a.x, a.y, sa, b.x, b.y, sb) <= PLATFORM_GAP_M * kk);
+    polylineGap(a.x, a.y, pa, b.x, b.y, pb) <= PLATFORM_GAP_M * kk;
 }
 
 /** The farthest a platform's offsets reach from its node. */
@@ -137,11 +128,10 @@ export function buildComplexes(given: readonly Geo[], links: readonly (readonly 
     return i;
   };
   const k = stations.map((s) => kAt(s.y));
-  const seg = stations.map((s, i) => straightOffsets(s, k[i]));
-  const pts = stations.map((s, i) => platformOffsets(s, k[i], seg[i]));
+  const pts = stations.map((s, i) => platformOffsets(s, k[i]));
   let reach = DEMAND_MERGE_M * k.reduce((m, v) => Math.max(m, v), 1);
   stations.forEach((_, i) => {
-    reach = Math.max(reach, 2 * Math.max(offsetsReach(pts[i]), offsetsReach(seg[i])) + PLATFORM_GAP_M * k[i]);
+    reach = Math.max(reach, 2 * offsetsReach(pts[i]) + PLATFORM_GAP_M * k[i]);
   });
   // a grid as wide as the farthest two linked centres can be: candidates in the 3 x 3 block
   const key = (i: number) => `${Math.floor(stations[i].x / reach)},${Math.floor(stations[i].y / reach)}`;
@@ -160,7 +150,7 @@ export function buildComplexes(given: readonly Geo[], links: readonly (readonly 
           if (j <= i) continue;
           const a = stations[i], b = stations[j];
           const kk = (k[i] + k[j]) / 2;
-          if (!nearEnough(a, pts[i], seg[i], b, pts[j], seg[j], kk) || (apart.size && apart.has(pairKey(a.id, b.id)))) continue;
+          if (!nearEnough(a, pts[i], b, pts[j], kk) || (apart.size && apart.has(pairKey(a.id, b.id)))) continue;
           const ra = find(i), rb = find(j);
           if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
         }

@@ -1,5 +1,5 @@
 //! Station complexes (T-146, T-161, T-197, T-1859, T-2217): stations whose centres are within `MERGE_M`, whose
-//! platforms come within `PLATFORM_GAP_M`, that the player linked, or whose platforms touch one station building,
+//! drawn platforms come within `PLATFORM_GAP_M`, with a saved link, or whose platforms touch one station building,
 //! directly or through others (single linkage); a pair the player separated (`Network::apart`, T-4048) is not joined by
 //! distance, only by a link or a building. Levels are ignored. The one rule: demand's snapshot reads the
 //! partition (`complexes`, `TrackApi::demand_stations`, T-3962), and `complex_of` reads one station's complex from it
@@ -48,14 +48,12 @@ impl Complexes {
     }
 }
 
-/// A station's platform as the rule reads it: its drawn centre line and the straight segment of its length along
-/// its heading through the node (the rule before T-1859, kept so no complex it made splits).
+/// A station's drawn platform and its search bounds.
 pub(crate) struct Shape {
     n: u32,
     x: f64,
     y: f64,
-    straight: [P; 2],
-    /// the farthest either reaches from the node, plane units
+    /// the farthest the line reaches from the node, plane units
     reach: f64,
     /// the drawn line, worked out only once a pair is near enough to need it
     line: std::cell::OnceCell<Vec<P>>,
@@ -80,20 +78,18 @@ impl Network {
     pub(crate) fn complex_shape(&self, n: u32) -> Shape {
         let i = n as usize;
         let (x, y) = (self.node_x[i], self.node_y[i]);
-        // the straight segment at the station's own scale, as the app's `straightOffsets`
         let h = self.platform_len(n) as f64 / 2.0 * self.k_at(y);
-        let (dx, dy) = (self.node_heading[i].cos() * h, self.node_heading[i].sin() * h);
         // a line runs half its length each way through the node, or its whole length from a dead end (1% for the
         // scale changing along it)
         let reach = if self.port_count(i as u32) == 1 { 2.0 * h } else { h } * 1.01;
-        Shape { n, x, y, straight: [[x - dx, y - dy], [x + dx, y + dy]], reach, line: std::cell::OnceCell::new() }
+        Shape { n, x, y, reach, line: std::cell::OnceCell::new() }
     }
 
     fn shape_line<'a>(&self, s: &'a Shape) -> &'a [P] {
         s.line.get_or_init(|| platform_line(self, s.n))
     }
 
-    /// Whether two stations are one complex by distance: centres within `MERGE_M`, or platforms, drawn or straight,
+    /// Whether two stations are one complex by distance: centres within `MERGE_M`, or drawn platforms
     /// within `PLATFORM_GAP_M`, at the mean of their scales (game/complexes.ts `nearEnough`).
     pub(crate) fn near_shapes(&self, a: &Shape, b: &Shape) -> bool {
         let k = (self.k_at(a.y) + self.k_at(b.y)) / 2.0;
@@ -104,7 +100,7 @@ impl Network {
         if d > a.reach + b.reach + PLATFORM_GAP_M * k {
             return false;
         }
-        polyline_gap(&a.straight, &b.straight) <= PLATFORM_GAP_M * k || polyline_gap(self.shape_line(a), self.shape_line(b)) <= PLATFORM_GAP_M * k
+        polyline_gap(self.shape_line(a), self.shape_line(b)) <= PLATFORM_GAP_M * k
     }
 
     /// Whether stations `a` and `b` are one complex by distance (the pairs `complexes` joins before links and buildings;

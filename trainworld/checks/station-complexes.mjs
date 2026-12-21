@@ -45,6 +45,7 @@ assert.deepEqual([...buildComplexes([S('7',0,0),S('3',0,40),S('5',5000,0)]).of],
 // T-1859: a drawn platform line counts, not the straight segment centred on the node: a dead end's
 // platform runs back from its node (130-330 m: 30 m from 1's end), a curved one bends towards 1
 const dead=[...Array(7)].map((_,i)=>[-200*i/6,0]).flat();
+assert.deepEqual(groups(buildComplexes([{...S('1',0,0),line:dead},S('2',230,0)])),['1','2'],'no platform beyond the buffers');
 assert.deepEqual(groups(buildComplexes([S('1',0,0),{...S('2',330,0),line:dead}])),['1,2'],'dead end from its node');
 assert.deepEqual(groups(buildComplexes([S('1',0,0),S('2',330,0)])),['1','2'],'the same, straight and centred');
 const bent=[...Array(7)].map((_,i)=>{const t=-100+200*i/6;return [t,t<0?0.8*t:0];}).flat();

@@ -226,7 +226,7 @@ pub(crate) fn seg_gap(p0: P, p1: P, q0: P, q1: P) -> f64 {
     (w[0] + s * u[0] - t * v[0]).hypot(w[1] + s * u[1] - t * v[1])
 }
 
-/// A station's platform centre line, plane points: along its track from the node, half its length
+/// A station's platform centre line, plane points: centred on its anchor across joints, or half its length
 /// each way through the node, its whole length from the node at a dead end, straight on past the end
 /// of the track where it stops short (as the app draws it, map/stationGeometry.ts `platformShape`);
 /// with no track, its length along its heading centred on the node.
@@ -249,6 +249,30 @@ pub fn platform_line(net: &Network, n: u32) -> Vec<P> {
         let past = (d - len).max(0.0) * net.k_at(py);
         [px + past * th.cos(), py + past * th.sin()]
     };
+    let step = |j: usize| j as f64 / (PLATFORM_POINTS - 1) as f64;
+    if let Some((piece, mid)) = net.anchor_of(n) {
+        let len = net.edge_len[piece as usize];
+        let half = plat / 2.0;
+        let walk = if half > mid.min(len - mid) {
+            let keys = net.anchor_keys(n, piece);
+            net.platform_walk_from(piece, mid, &keys, half).map(|sides| (keys[0], sides))
+        } else {
+            None
+        };
+        return (0..PLATFORM_POINTS).map(|j| {
+            let t = plat * (step(j) - 0.5);
+            let side = usize::from(t >= 0.0);
+            if let Some((key, sides)) = &walk {
+                // After a split only the first platform track determines the centre line.
+                if let Some(h) = sides[side].hops.iter().rev().find(|h| {
+                    h.covered <= t.abs() && Network::key_on(&h.own, &h.keys, *key).is_some()
+                }) {
+                    return way(h.piece << 1 | h.end, t.abs() - h.covered);
+                }
+            }
+            if t < 0.0 { way(piece << 1 | 1, len - mid - t) } else { way(piece << 1, mid + t) }
+        }).collect();
+    }
     let mut ends = net.node_ports[i].ends().to_vec();
     if ends.len() > 2 {
         // T-3962: at a junction, as the app draws it: along the edge most lines use (then the lowest id), on through
@@ -267,7 +291,6 @@ pub fn platform_line(net: &Network, n: u32) -> Vec<P> {
         let back = *ends.iter().filter(|&&c| c != first).min_by(|&&a, &&b| (head(a) - h0).cos().total_cmp(&(head(b) - h0).cos())).unwrap();
         ends = vec![first, back];
     }
-    let step = |j: usize| j as f64 / (PLATFORM_POINTS - 1) as f64;
     match ends.len() {
         0 => {
             let (dx, dy) = (net.node_heading[i].cos() * plat / 2.0 * k, net.node_heading[i].sin() * plat / 2.0 * k);

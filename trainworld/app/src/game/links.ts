@@ -9,7 +9,7 @@
 
 import { t } from "../i18n";
 import { signal } from "@preact/signals";
-import { BOX_TOUCH_M, LINK_MAX_M, nearEnough, pairKey, platformOffsets, polylineGap, straightOffsets } from "./complexes";
+import { BOX_TOUCH_M, LINK_MAX_M, nearEnough, pairKey, platformOffsets, polylineGap } from "./complexes";
 import { withBuildingLinks } from "./buildings";
 import { groundDist, groundScale } from "./coords";
 import { complexOf } from "./complexView";
@@ -209,12 +209,12 @@ export function cutPairs(a: StationId, b: StationId, joins: readonly (readonly [
   const clicked = pairKey(a, b);
   for (const [x, y] of joins) if (pairKey(x, y) !== clicked) join(x, y);
   for (const [x, y] of withBuildingLinks(w.save.links, w.save.buildings, w.save.stations, groundScale)) if (pairKey(x, y) !== clicked) join(x, y);
-  const k = geo.map((s) => groundScale(s.y)), seg = geo.map((s, i) => straightOffsets(s, k[i])), pts = geo.map((s, i) => platformOffsets(s, k[i], seg[i]));
+  const k = geo.map((s) => groundScale(s.y)), pts = geo.map((s, i) => platformOffsets(s, k[i]));
   for (let i = 0; i < geo.length; i++)
     for (let j = i + 1; j < geo.length; j++)
       if (polylineGap(geo[i].x, geo[i].y, pts[i], geo[j].x, geo[j].y, pts[j]) <= BOX_TOUCH_M * (k[i] + k[j]) / 2) join(geo[i].id, geo[j].id);
   const apart = new Set((w.save.apart ?? []).map(([x, y]) => pairKey(x, y)));
-  const near = (i: number, j: number) => !apart.has(pairKey(geo[i].id, geo[j].id)) && nearEnough(geo[i], pts[i], seg[i], geo[j], pts[j], seg[j], (k[i] + k[j]) / 2);
+  const near = (i: number, j: number) => !apart.has(pairKey(geo[i].id, geo[j].id)) && nearEnough(geo[i], pts[i], geo[j], pts[j], (k[i] + k[j]) / 2);
   const ia = at.get(a)!, ib = at.get(b)!;
   if (top(ia) === top(ib)) return near(ia, ib) ? [[a, b]] : [];
   const out: [StationId, StationId][] = [];
