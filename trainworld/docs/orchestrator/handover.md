@@ -45,7 +45,7 @@ orchestrator compacts instead of handing over (trial, 12-21; `docs/orchestrator.
 
 1. **Start the successor.** If `list_sessions` shows a `standby: trainworld A` or `B` (her messenger tab is never one), take A when there is
    one, else B, and SendMessage it by its session id "Please run /takeover trainworld now (Skill takeover, args trainworld)." Otherwise
-   `venv\Scripts\python.exe trainworld/tools/ops/next_orchestrator.py trainworld --advisor fable`, which starts it where "Current
+   `venv\Scripts\python.exe trainworld/tools/ops/next_orchestrator.py trainworld`, which starts it where "Current
    settings" says (it follows `PLACE` and `APP_ACCOUNT` at its top, as do the watchdog and the questions tab). In the app it prints the
    `start_session` call to make; make it. The same when she asks for a handover.
 2. **Move it to the top level.** The app nests the successor under you and wakes you at each of its turns: once it has claimed the handoff,

@@ -47,11 +47,11 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
   - Read-only investigation (disk, triage, digging through logs or a slow load): Neon through `gemini_audit.py`, never a Claude
     helper (her 12-20: "i'd like it going forward").
   - Plans and specs: an Opus planner; the plan check by the other model (Neon on an Opus plan, Opus on a Gemini one).
-  - Major designs and plans before they go to her, and architecture questions she asks: Fable
-    (`claude_audit.py --model claude-fable-5-2`); Carbon (`gemini_audit.py --model gemini-4-carbon-high --effort high`) when Fable wrote it.
+  - Major designs and plans before they go to her, and architecture questions she asks: Opus
+    (`claude_audit.py --model opus`); Carbon (`gemini_audit.py --model gemini-4-carbon-high --effort high`) when Opus wrote it.
   - Code reviews: Neon on Astra and Opus builds, Opus on Neon builds (which changes get one: `landing.md`). The close check: Neon on
     Astra and Opus builds, Astra on Neon builds (her 12-21).
-  - Fable building code (`claude_agent.py --model claude-fable-5-2`): only when she asks.
+  - No Fable for anything (her 12-21: "lets not use fable for anything we can just use opus 5.6 in its place").
   - A run that spins: a diagnosis first; it moves to Opus only with that diagnosis, and she is told.
 - **Tooling freeze** (her 12-07, until 12-14): a tooling change only if it deletes more than it adds or closes a real data-loss
   risk. Filed tooling tasks that fail that wait (T-5757, T-5752, T-5760).
@@ -183,7 +183,7 @@ its slot: stop that one, and it goes back to Up next.
   12-18 on R33: "i do want context. it's just that you presented it as a block when it should have been on more lines").
 - **In the same message as the act**: an ack you file, on its own line starting "Ack filed:", with what it acks in plain words;
   what you settled from her words (the question, what you settled, the words); each task you file, what it is and why; each agent
-  you start on a task, its model (Neon, Helium, Astra, Opus, Fable) and, when it isn't the default above, why.
+  you start on a task, its model (Neon, Helium, Astra, Opus) and, when it isn't the default above, why.
 - **World data stays out of your messages** (her 12-16: "dont messae me about world data stuff"): its asks, findings and
   status are its own orchestrator's to raise; leave them out of your messages and For you block, even when they show in `asks.py list`.
 - **What's next**: now and then, end a message with a few bullets of what you would start next; after a publish, always.

@@ -181,7 +181,7 @@ When the hook's note says context passed 500k (never an estimate: the `handoff` 
 `standby: world data A` or `B` session from `list_sessions`, by its session id, "Please run /takeover trainworld world now (Skill takeover, args
 trainworld world).", and keep two standbys ("Two standbys always" in docs/orchestrator/handover.md, which
 holds for this role too: `next_orchestrator.py trainworld --role world --standby` prints the call). With none left,
-start your own successor: `next_orchestrator.py trainworld --role world --advisor fable` prints the app's
+start your own successor: `next_orchestrator.py trainworld --role world` prints the app's
 `start_session` call (prompt `/takeover trainworld world`); make it. Never ask her to start it
 (her 12-09 ~09:35: "its extremely important that you do that on your own without me telling you. sometimes i will not
 be here and you absolutely need to ensure that that happens without me here"). Wind down as `/handoff` says once the
