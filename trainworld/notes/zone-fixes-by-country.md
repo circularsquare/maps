@@ -81,3 +81,14 @@ Isfahan's strip (51.624, 32.739) is still in neither isf nor bcs.
 Of 28 over 25 km, the rest already carry the name of the town their centre is in (zone-names.json). Look at these at their
 country's next rebuild: THA phi Phimai 28 km.
 Centre in no zone: PRK sms Samsu, IRN bcs Barkhar (T-3843's strip).
+
+## Handed over by the trainworld orchestrator, not yet in a rebuild
+
+- 12-15, T-5059's five calls (Greater Cairo's new cities, Al-Kharga, Lesosibirsk, Trairao; ask a-2026-12-15-3), her words: "zone
+  pieces: i dont particularly care about these places. we should do them on next rebuild of these regions." (Egypt, Russia, Brazil)
+- 12-12, players' place requests, her "yeah we can add these as build queue, none that high prio": Scranton and Wilkes-Barre
+  (1797019689, US), Palau and Micronesia (1797045625), Sakhalin north of Poronaysk (1796725019, Russia), Chicago's real network in
+  sandbox (1796695391).
+- 12-12, data bugs (artifacts/trainworld/scratch/orchestrator/feedback-sort-2026-12-12.md 11-13): Shanghai's and Nanjing's real
+  networks differ (1796716289, 1796717491); Macau's land mostly in Zhuhai's zone (1796956127); North Korea's Chagang shows as
+  Jeogang-do (Discord 1581283195847049350).
