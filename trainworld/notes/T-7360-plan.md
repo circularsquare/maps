@@ -1,5 +1,7 @@
 # T-7360 plan, landing 2 of 2: split singles from 0.4 keep their direction, and their lines keep running
 
+**Call made mid-build, 12-21 12:13 (orchestrator, to t7360):** Your new test has failed three times on its setup, not on your fix. Start from the setup t7286_laying_oneway_single_links_to_carrying_track already uses and change one thing at a time, printing the edges and their directions once instead of guessing. If two more tries fail, cut the shape out of the Singapore save (L87) for the fixture instead. Good find on the 0.4 saves re-saved in the beta: put it in your report as its own task, with what it would take.
+
 **From the check (12-21, T-7360-check.md, passed with these fixes; they win over the steps below):** Part A also makes `ways.rs#end_joined_away` read `old_side_joins`. Part A acts only at levels 19 to 41 (`OLD_STATION_WAYS` < level <= `LEGACY_04_LEVEL`) and takes its flag once, so the second `reload_with` can't run it again. The flag "written by a 0.4 build" is one bool on `Network` set in `save/decode.rs` (net.rs and net/store.rs too); T-7350 reuses it. Part B needs a node with no stored pairs or end ids and neither single `Loose` or `Link`. If the probe gives row 3, stop and report before Part B.
 
 After landing 1 (`T-7350-plan.md`). Paths are under `trainworld/sim/src/track/` unless noted. Nothing was built or run for this
