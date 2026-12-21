@@ -96,16 +96,32 @@ async function loadOne(games, url, tally, name) {
     });
     const asked = new Map();
     for (const k of tally.packs) asked.set(k, (asked.get(k) ?? 0) + 1);
+    const rawErrors = g.pageErrors();
     return {
       solves: solves.length, aborted: solves.filter((s) => !s.final).map((s) => s.v),
       twice: [...asked].filter(([k, n]) => n > (PACK_HEADER_RE.test(k) ? MAX_HEADER_FETCHES : 1)).map(([k, n]) => k + ' x' + n),
       missing: [...tally.missing],
-      packs: tally.packs.length, errors: g.pageErrors().length, s: Math.round((Date.now() - t) / 1000),
+      packs: tally.packs.length, errors: rawErrors.length, errorTexts: tallyErrors(rawErrors), s: Math.round((Date.now() - t) / 1000),
     };
+  } catch (e) {
+    throw Object.assign(e, { errorTexts: tallyErrors(g.pageErrors()) });
   } finally { await g.close(); }
 }
 
 const firstLine = (e) => String(e?.message ?? e).split('\n')[0].slice(0, 300);
+const MAX_ERROR_TEXTS = 10;
+
+function tallyErrors(raw) {
+  const counts = new Map();
+  for (const e of raw) {
+    const text = String(e).replace(/\s+/g, ' ').trim().slice(0, 300);
+    counts.set(text, (counts.get(text) ?? 0) + 1);
+  }
+  const all = [...counts].map(([text, count]) => ({ text, count }));
+  if (all.length <= MAX_ERROR_TEXTS) return all;
+  const rest = all.slice(MAX_ERROR_TEXTS);
+  return [...all.slice(0, MAX_ERROR_TEXTS), { text: `and ${rest.length} more`, count: rest.reduce((s, e) => s + e.count, 0), more: true }];
+}
 
 /** A proxy on 127.0.0.1 in front of the server at `base` (a dev server), calling `onRequest({ path, range, status })` as
  * each answer comes, paths as `serveStatic` gives them; the packs are sent no-store, as the site sends them. */
@@ -160,7 +176,7 @@ async function check(ran) {
           // every version whose final the page showed: a solve with none was thrown away (or never ended)
           await games.chrome.ctx.addInitScript(() => { const seen = (window.__twFinals = {}); setInterval(() => { const v = window.twDemand?.view?.(); if (v?.final) seen[v.version] = true; }, 50); });
           ran.saves[n] = await loadOne(games, srv.url, tally, n);
-        } catch (e) { ran.saves[n] = { failed: firstLine(e) }; } finally { await games?.close().catch(() => {}); }
+        } catch (e) { ran.saves[n] = { failed: firstLine(e), ...(e?.errorTexts ? { errorTexts: e.errorTexts } : {}) }; } finally { await games?.close().catch(() => {}); }
       }
     } finally { srv.close(); }
   } finally { rmSync(dist, { recursive: true, force: true }); }
@@ -185,7 +201,10 @@ async function run() {
   const problems = [...failures, ...unsure];
   const code = failures.length ? 1 : unsure.length ? 2 : 0;
   const result = { commit: ran.commit, at: new Date().toISOString(), ok: !code, code, inconclusive: !!unsure.length, failures: problems, saves: ran.saves };
-  for (const [n, r] of Object.entries(ran.saves)) console.log(n.padEnd(6) + (r.failed ? ' COULD NOT LOAD ' + r.failed : ' ' + r.solves + ' solves, ' + r.aborted.length + ' never final, ' + r.packs + ' pack requests, ' + r.twice.length + ' twice, ' + r.missing.length + ' missing, ' + r.errors + ' page errors, ' + r.s + ' s'));
+  for (const [n, r] of Object.entries(ran.saves)) {
+    console.log(n.padEnd(6) + (r.failed ? ' COULD NOT LOAD ' + r.failed : ' ' + r.solves + ' solves, ' + r.aborted.length + ' never final, ' + r.packs + ' pack requests, ' + r.twice.length + ' twice, ' + r.missing.length + ' missing, ' + r.errors + ' page errors, ' + r.s + ' s'));
+    for (const { text, count, more } of r.errorTexts ?? []) console.log(more ? '  ' + text : '  page error x' + count + ': ' + text);
+  }
   console.log(['ok', 'FAILED: ', 'INCONCLUSIVE: '][code] + problems.join('; '));
   if (!record) return code;
   const st = readState();

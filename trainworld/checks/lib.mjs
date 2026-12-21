@@ -112,7 +112,10 @@ export async function launchChrome({ prefix = 'tw-check-', profile, fresh = true
 export function collectErrors(page, errors, ignore = NOISE, ignoreUrl = null) {
   // the stack's first app frames, so a rare error can be placed (T-1544)
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message + (e.stack ? ' @ ' + e.stack.split('\n').slice(1, 4).map((l) => l.trim().replace(/^at /, '').replace(/https?:\/\/[^/]+\//, '')).join(' < ') : '')));
-  page.on('console', (m) => { if (m.type() === 'error' && !ignore?.test(m.text()) && !ignoreUrl?.test(m.location()?.url ?? '')) errors.push(m.text()); });
+  page.on('console', (m) => {
+    const text = m.text(), url = m.location()?.url ?? '';
+    if (m.type() === 'error' && !ignore?.test(text) && !ignoreUrl?.test(url)) errors.push(/^Failed to load resource/.test(text) && url ? `${text} (${url})` : text);
+  });
 }
 
 /** post the bytes of a save to the page as an import; the page's performance.now() as it posts */
