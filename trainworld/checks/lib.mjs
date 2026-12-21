@@ -9,7 +9,7 @@ import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { corePlan, chromeAffinity, watchChrome, workersInit } from './cores.mjs';
@@ -22,6 +22,8 @@ export const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const MAPS = fileURLToPath(new URL('../../', import.meta.url));
 /** where checks write screenshots and outputs */
 export const ARTIFACTS = fileURLToPath(new URL('../../artifacts/trainworld/', import.meta.url));
+// Agent trees share the artifacts junction, so their screenshots must stay in their own scratch directory.
+export const SHOTS = basename(dirname(MAPS)) === '.tw-trees' ? join(ARTIFACTS, 'scratch', basename(MAPS)) : ARTIFACTS;
 /** the real New York save, read from this tree (an agent worktree has its own) */
 export const REAL_SAVE = fileURLToPath(new URL('../T-007-real-nyc.save', import.meta.url));
 /** smoke's figures by url (T-1135), for checks that compare against the current data */
