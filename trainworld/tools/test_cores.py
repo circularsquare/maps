@@ -279,7 +279,7 @@ class ReusedPid(unittest.TestCase):
         claims = json.loads(twpaths.ledgers()["cores"].read_text())["claims"]
         self.assertEqual(claims[0]["born"], self.cores_mod.born(pid))
 
-    def test_locked_fast_exits_on_sandbox_permission_error_only(self):
+    def test_locked_exits_after_sustained_sandbox_permission_error_only(self):
         from unittest import mock
         with mock.patch.dict(os.environ, {twpaths.SANDBOXED_RUN: "1"}), \
                 mock.patch.object(twpaths, "worker_tree", return_value=str(Path("trees") / "t6231")), \
@@ -288,24 +288,37 @@ class ReusedPid(unittest.TestCase):
             with self.assertRaises(SystemExit) as cm:
                 with self.cores_mod.Locked():
                     pass
-            attempt.assert_called_once()
-            wait.assert_not_called()
+            self.assertEqual(attempt.call_count, 20)
+            self.assertEqual(wait.call_count, 19)
+            self.assertTrue(all(c == mock.call(0.1) for c in wait.call_args_list))
             msg = str(cm.exception)
+            self.assertIn(self.cores_mod.SANDBOX_REFUSED, msg)
             self.assertIn("as a command of its own", msg)
             self.assertIn("(t6231)", msg)
             self.assertIn("--ignored, --nocapture, --save and --secs with no bare --", msg)
 
-        # Normal lock contention (FileExistsError or PermissionError while lock file exists) retries instead of fast-exiting.
+        # Transient missing-lock PermissionError clears and keeps going; FileExistsError or an existing-lock
+        # PermissionError resets the consecutive count.
         lock_path = self.cores_mod.ledger_path().with_name(self.cores_mod.ledger_path().name + ".lock")
-        lock_path.write_text("", encoding="utf-8")
         real_open = os.open
         calls = {"n": 0}
 
         def flaky_open(path, flags, *a, **kw):
             calls["n"] += 1
-            if calls["n"] == 1:
+            if calls["n"] <= 19:
+                lock_path.unlink(missing_ok=True)
+                raise PermissionError("pending delete")
+            if calls["n"] == 20:
+                lock_path.write_text("", encoding="utf-8")
                 raise FileExistsError()
-            if calls["n"] == 2:
+            if calls["n"] <= 39:
+                lock_path.unlink(missing_ok=True)
+                raise PermissionError("pending delete")
+            if calls["n"] == 40:
+                lock_path.write_text("", encoding="utf-8")
+                raise PermissionError("pending delete")
+            if calls["n"] <= 59:
+                lock_path.unlink(missing_ok=True)
                 raise PermissionError("pending delete")
             lock_path.unlink(missing_ok=True)
             return real_open(path, flags, *a, **kw)
@@ -314,7 +327,7 @@ class ReusedPid(unittest.TestCase):
                 mock.patch.object(os, "open", side_effect=flaky_open), \
                 mock.patch.object(time, "sleep"):
             with self.cores_mod.Locked():
-                self.assertEqual(calls["n"], 3)
+                self.assertEqual(calls["n"], 60)
 
 
 if __name__ == "__main__":
