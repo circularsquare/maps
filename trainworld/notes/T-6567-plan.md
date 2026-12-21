@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-20 10:37 (orchestrator, to t6567):** Orchestrator 10: landing stopped on a rebase conflict in trainworld/sim/src/track/wasm/tests/answer_tests.rs (the rebase is in progress in your tree; master gained T-5802 and others). Resolve it keeping both sides' tests, then node trainworld/checks/agent-tree.mjs continue t6567 (git add is refused). Then agent_cargo.py test --full, held-saves.mjs, gates.mjs --change feature, and report Fate: done. A failing test: fix your own code; ask (question.py) before changing an expected result, loosening a check or changing a rule.
 
+**Call made mid-build, 12-20 22:42 (orchestrator, to t7238):** t7286 (deletes the old left and right side joins) also changes struct Network in sim/src/track/net.rs and new() in net/store.rs, and it lands first. Keep your changes there as small as they are and carry on; you rebase onto it after you report. If you are adding stored state to Network, say in your report what keeps it in step with edits and why working it out isn't simpler.
+
 Written 12-20 against master 8d6678300 by p6567 (Opus, read-only). Paths are under `trainworld/sim/src/track/` unless they
 start with `app/` or `docs/`. Design: notes/edit-independent-of-save-size-2026-12-14.md sections 2, 4 and 5; guard:
 notes/edit-speed-guard-plan.md; landings 5 and 10-11 as planned: notes/T-6560-plan.md, T-6565-plan.md, T-6566-plan.md. Nothing run.
