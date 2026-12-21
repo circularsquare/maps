@@ -1,5 +1,7 @@
 # T-6837 plan: a line's speed table is kept when only its trains' times moved
 
+**Call made mid-build, 12-20 21:44 (orchestrator, to t6837):** Review findings: C:\Users\anita\projects\maps\artifacts\trainworld\review\t6837-review.md. Read it and fix its one finding; everything else passed. PLAN CHANGE accepted by the orchestrator: remove bit 9 (has_geom) from LineMoney::flags in sim/src/track/wasm/kept.rs (and its comment), and keep only the svc_geom check in meta_rows_of. The noted list already names every line that can go stale, and bit 9 adds a scan of every line's segments on refreshes while an edit is owed. The drop_stop test must still pass without bit 9. If it fails, stop and report which line was not noted; don't put a flag back. Extend that test to compare line_phase_stamp too, since the review found nothing checks it.
+
 Read-only plan against master (after T-6807's e2ce05abb). Serves Performance (the Edit speed line, goal P2 as tagged).
 Makes no goal less true: no refusal, no rollback, nothing drawn changes.
 
