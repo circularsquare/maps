@@ -311,7 +311,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b2 of notes/T-7231-plan.md: a running line's run joins back the two parts beside each unbuilt station. Starts with a 10 minute probe that no running line turns at an unbuilt station, and stops if one does. Neon, about 90 min.
   - Goal: An unbuilt station changes no running line's parts
   - Other: notes/T-7231-plan.md
-- T-7313 [P2] {L:edit-speed} {after:T-7237} {goal:P1} Track capacity after an edit reads only its lines
+- T-7313 [P2] {L:edit-speed} {after:T-7316} {goal:P1} Track capacity after an edit reads only its lines
   - Context: Landing 2 of notes/T-7237-plan.md: capacity questions read only the asked lines' stretches of track instead of the whole save. Nothing a player sees but speed. Neon, about 75 min.
   - Goal: Capacity work after an edit grows with the lines it reached
   - Other: trainworld/notes/T-7237-plan.md
@@ -319,9 +319,21 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 3 of notes/T-7237-plan.md: the loops that settle train times run over the edit's lines. One effect on figures: an edit no longer finishes leftover pacing on unrelated lines. Neon with an Opus review, about 90 min.
   - Goal: Settling after an edit grows with the lines it reached
   - Other: trainworld/notes/T-7237-plan.md
-- T-7315 [P2] {L:edit-speed} {after:T-7314 and T-7192} {goal:P1} Train timing after an edit skips groups it didn't reach
+- T-7315 [P2] {L:edit-speed} {after:T-7317 and T-7192} {goal:P1} Train timing after an edit skips groups it didn't reach
   - Context: Landing 4 of notes/T-7237-plan.md: the timing and gap steps skip groups of lines the edit didn't touch, counting the groups a changed line used to be in. Neon, about 90 min.
   - Goal: Timing work after an edit grows with the groups it reached
+  - Other: trainworld/notes/T-7237-plan.md
+- T-7316 [P2] {L:edit-speed} {after:T-7237} {goal:P1} The before reading after an edit covers changed lines only
+  - Context: Landing 1b of notes/T-7237-plan.md: the run reads old trains only for lines it changes, through the one call that keeps the old copy. Closes T-7267 with it. Neon, about 90 min.
+  - Goal: Reading the old trains grows with the lines an edit changed
+  - Other: trainworld/notes/T-7237-plan.md
+- T-7317 [P2] {L:edit-speed} {after:T-7314} {goal:P1} Weekend settling covers only the lines an edit reached
+  - Context: Landing 3b of notes/T-7237-plan.md: the weekend half of T-7314. A save keeps its weekend answer while any line anywhere runs its own weekend. Neon, about 70 min.
+  - Goal: Weekend settling after an edit grows with the lines it reached
+  - Other: trainworld/notes/T-7237-plan.md
+- T-7318 [P1] {L:edit-speed} A second click may lose a line's new train count
+  - Context: Found by reading, 12-20 (notes/T-7237-plan.md, possible bug): since T-6567, a stop edit that changes a line's trains, then a second click once the first has settled, may put the old count back (put_back_run). Not seen in play. Test first; if it doesn't fail on master, close it with the test's result. Neon, about 40 min.
+  - Goal: Two edits in a row keep the train count the first one set
   - Other: trainworld/notes/T-7237-plan.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
@@ -1181,7 +1193,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7269 [P1] {L:checks} Disk stays at 120 GB free without manual clearing
   - Context: Her 12-20: 'the storage we've been using has been creeping up continuously. have someone find an actual solution. we should be able to have at least like 120gb free cuz thats what we had before.' C: is at 34.5 GB and world data's Brazil rerun is blocked (needs 44). notes/T-4088.md lists what can go by hand today.
   - Goal: C: holds 120 GB free in normal work, with each growing store kept in bounds automatically
-- T-7273 [P3] {L:checks} asks.py add stops when an earlier ask matches (taking, 2026-12-20, agent t7273)
+- T-7273 [P3] {L:checks} asks.py add stops when an earlier ask matches
   - Context: Her 12-20 yes. Today asks.py add filed with --new and printed matching earlier asks only after, so a settled question was asked again. It should print the matches and refuse; --new then passes only on a second call naming the ids it read.
   - Goal: An ask is never filed before its earlier matches have been shown
 - T-7300 [P2] {L:checks} {after:T-7269} Old scratch, run and temp folders clear themselves
