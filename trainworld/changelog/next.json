@@ -70,10 +70,12 @@
       "task": "T-5548",
       "by": "world data orch 0",
       "at": "2026-12-21T09:13:16Z",
-      "rev": 1,
+      "rev": 3,
       "area": "demand",
       "fix": false,
-      "note": "both re-solved with no cut at 5 km reach and half of farm and family workers off the commute, 12-21; add Venezuela once its reach is settled"
+      "note": "all three re-solved with no cut 12-21 (EG, VN at 5 km, VE at 7 km) and half of farm and family workers off the commute",
+      "reworded": "commutes in Egypt, Vietnam and Venezuela are shorter: fewer people commute to other zones, and many farmers and family workers work where they live",
+      "changed": "2026-12-21T15:32:44Z"
     },
     {
       "id": "c939",

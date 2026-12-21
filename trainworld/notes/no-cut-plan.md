@@ -110,22 +110,20 @@ Iraq 38, Argentina 41, Algeria 55, Afghanistan 48, Uzbekistan 36, Morocco 39, Ca
 North Korea 29, Australia 29, Taiwan 12, Nigeria 4, Chile 16, Kazakhstan 28, Ecuador 18, Guatemala 17, and 69 smaller ones.
 They need a solve on today's zones only, no redraw and no zone built again.
 
-Solved 12-21 at a 5 km reach, half of farm and family workers off the commute (trips a person, share over 10 km, commuters
+Solved 12-21, at a 5 km reach but for Venezuela, half of farm and family workers off the commute (trips a person, share over 10 km, commuters
 to another zone per 100; with cut -> no cut):
 - Egypt: 2.42 -> 2.36, 0.168 -> 0.142, 5.01 -> 3.14. Accepted.
 - Vietnam: 2.78 -> 2.54, 0.194 -> 0.146, 7.47 -> 4.49. Accepted.
-- Venezuela: 2.41 -> 2.30, 0.112 -> 0.087, 2.07 -> 1.22. **Held for Anita**: the share over 10 km is under the range, and
-  commuting from the Valles del Tuy cities to Caracas falls, where a player already said it looks low (T-3706). The 5 km is
-  borrowed from Mexico, Brazil and Turkey. Trial 12-21 (scratch only; artifacts/trainworld/scratch/t5548-ve-reach/results.json):
+- Venezuela, at 7 km (her 12-21: "lets do 7"): 2.41 -> 2.30, 0.112 -> 0.096, 2.07 -> 1.61. Accepted, freeze 20261221-103004.
+  5 km sent too few people from the Valles del Tuy cities to Caracas, where a player already said it looked low (T-3706).
 
-  | | with cut | 5 km (live) | 7.5 km | 10 km |
-  |---|---|---|---|---|
-  | trips a person | 2.41 | 2.30 | 2.30 | 2.30 |
-  | share over 10 km | 0.112 | 0.087 | 0.098 | 0.106 |
-  | commuters to another zone per 100 | 2.07 | 1.22 | 1.71 | 2.11 |
-  | leaving Ocumare del Tuy (of them to Caracas) | 17,057 | 12,010 (2,184) | 17,029 (4,149) | 21,478 (6,338) |
-  | leaving Charallave | 14,959 | 12,752 (5,680) | 16,747 (7,451) | 20,070 (9,201) |
-  | leaving Guarenas | 31,179 | 21,045 (10,098) | 28,423 (13,670) | 34,767 (17,987) |
+  | | with cut | 5 km | 7 km (live) | 7.5 km | 10 km |
+  |---|---|---|---|---|---|
+  | share over 10 km | 0.112 | 0.087 | 0.096 | 0.098 | 0.106 |
+  | commuters to another zone per 100 | 2.07 | 1.22 | 1.61 | 1.71 | 2.11 |
+  | leaving Ocumare del Tuy (of them to Caracas) | 17,057 | 12,010 (2,184) | 16,059 (3,721) | 17,029 (4,149) | 21,478 (6,338) |
+  | leaving Charallave | 14,959 | 12,752 (5,680) | 15,985 (7,101) | 16,747 (7,451) | 20,070 (9,201) |
+  | leaving Guarenas | 31,179 | 21,045 (10,098) | 26,978 (12,929) | 28,423 (13,670) | 34,767 (17,987) |
 
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 
@@ -139,6 +137,6 @@ priority (docs/orchestrator-world.md). Done countries leave the table.
 | Country | Task | Held jobs | Reach | Fit board | Combined job |
 |---|---|---|---|---|---|
 | Indonesia | T-7235 | none queued; T-5059's IDN plan edit (Tana Tidung to ktt, Salatiga to sem); T-5275 done by T-6053 | 5 km, Sakernas 2.7 per 100 a ceiling (T-6293); in borders.json; vulnerable_at_home ID 0.5 added 12-20 | live 12-17 already no cut on 191 of 207 packs (Papua's koy unit missed 12-15): trips 2.69, far 0.142, between 3.24; with cut 12-15: 2.70, 0.180, 4.70 | t7235-id (notes/T-7235.md), running since 12-20 17:15 |
-| Canada | T-6995 | t1375-ca-replan, t5059-ca-*, t4876-tor-ca: all folded (t5059-ca-edm with the four units inside Parkland County added) | 10 km: all 52 packs with no cut give 2.142 per 100 between, census 1.93-2.20 (12-20, notes/T-6995.md). Not in vulnerable_at_home (advised); no work-from-home entry yet | with cut 12-18: trips 2.70, far 0.178, between 1.74 | t6995-ca written (redone 12-20 on T-7282's units with gat sre sth gup ota kept: 37 ids retire, 36 rows in two waves, est 480 min; notes/T-6995.md), not queued: needs the kit's dry run (CA 10 is in borders.json); the replan's crash (T-7281) and Cardston County's shape (T-7282) are fixed |
+| Canada | T-6995 | t1375-ca-replan, t5059-ca-*, t4876-tor-ca: all folded (t5059-ca-edm with the four units inside Parkland County added) | 10 km: all 52 packs with no cut give 2.142 per 100 between, census 1.93-2.20 (12-20, notes/T-6995.md). Not in vulnerable_at_home (advised); no work-from-home entry yet | with cut 12-18: trips 2.70, far 0.178, between 1.74 | t6995-ca ready to queue (her 12-21 yes to the full redraw; gat sre sth gup ota kept, Okotoks, Parkland County, Manitoulin and Marathon moved: 37 ids retire, 36 rows in two waves, est 480 min on 6 cores, need_gb 10; notes/T-6995.md) |
 | Brazil | T-6996 | T-3747's 178 rows (folded in) | 5 km, census 2010 centre-west (T-6293) | shipped 12-20 (freeze 20261220-171308): trips 1.39 to 1.59, far 0.230 to 0.149, between 2.56 to 1.20, fit accepted | done (t6996-br); docs in T-7178 |
 | (all zones) | T-4722 | t4722-spikes, t4722-outlines | outlines only, no solve: not a no-cut job | | |

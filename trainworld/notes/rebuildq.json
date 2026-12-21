@@ -2,37 +2,6 @@
   "world_cores": 4,
   "jobs": [
     {
-      "id": "t5548-ve7",
-      "task": "T-5548",
-      "what": "Venezuela solved again with no cut at her 7 km commute reach on today's zones, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "VE",
-        "--jobs",
-        "{cores}"
-      ],
-      "cores": 4,
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 2,
-      "est_min": 60,
-      "asked": {
-        "on": "2026-12-21",
-        "words": "lets do 7"
-      },
-      "note": "Replaces t5548-ve (5 km, never accepted). No zone built again; the farm share is already in the packs. The trial put 7.5 km at trips 2.30, share over 10 km 0.098, 1.71 commuters to another zone per 100 (notes/no-cut-plan.md), so the board will hold it for the share, which she knew when she picked: fit_board.py yes VE if the figures land near those. Carora still waits (needs a zone edit and her look)."
-    },
-    {
       "id": "t4722-spikes",
       "task": "T-4722",
       "what": "the 115 pack outlines with a hairline spike (Karbala's runs 59 km across the zone) written again without it, no area change",
