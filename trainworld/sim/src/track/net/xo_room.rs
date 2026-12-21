@@ -118,9 +118,39 @@ impl Network {
         self.other_platform_split_spans(e, slots).iter().any(|&(u, v)| s > u && s < v)
     }
 
+    /// Forbidden chainage spans on piece `e` from its blueprint nodes (`node_clear` on each side,
+    /// matching real piece ends) and any blueprint crossover whose host stretch lies on `e`.
+    pub(crate) fn blueprint_busy_spans(&self, e: u32, node_clear: f64, out: &mut Vec<(f64, f64)>) {
+        let bps = self.edge_recs[e as usize].blueprint_nodes();
+        if bps.is_empty() {
+            return;
+        }
+        for b in bps {
+            let s = b.chainage();
+            out.push((s - node_clear, s + node_clear));
+            for &c in self.node_ports[b.node as usize].ends() {
+                let single = c >> 1;
+                if !self.edge_ok(single) || self.edge_tracks[single as usize] != 1 {
+                    continue;
+                }
+                if c & 1 == 1 && self.host_at(self.edge_a[single as usize], e).is_some() {
+                    continue;
+                }
+                if let Some(run) = self.crossover(single) {
+                    for step in run.chain {
+                        if step.piece == e {
+                            out.push((step.lo, step.hi));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// T-5208: tight forbidden chainage spans on piece `e` for aggressive crossover fitting: only own-track platforms
-    /// (+ `AGGRESSIVE_PLAT_CLEAR`), `SPLIT_ROOM` at non-station end nodes (when `with_split_ends`), and ramps.
-    /// Flat crossings and other-track platform spans are allowed (split points still obey `split_blocked_by_other_platform`).
+    /// (+ `AGGRESSIVE_PLAT_CLEAR`), `SPLIT_ROOM` at non-station end nodes and blueprint nodes (when `with_split_ends`),
+    /// blueprint crossover stretches, and ramps. Flat crossings and other-track platform spans are allowed (split points
+    /// still obey `split_blocked_by_other_platform`).
     pub(crate) fn busy_spans_aggressive(&self, e: u32, slots: Option<[usize; 2]>, with_split_ends: bool) -> Vec<(f64, f64)> {
         let len = self.edge_len[e as usize];
         let mut busy = vec![];
@@ -144,6 +174,7 @@ impl Network {
             }
         }
         if with_split_ends {
+            self.blueprint_busy_spans(e, SPLIT_ROOM, &mut busy);
             for (a, b) in self.ramp_spans(e) {
                 busy.push((a - 2.0, b + 2.0));
             }

@@ -565,13 +565,41 @@ impl Network {
         geom::with_ramps(self.edge_ramps(e), || self.split_plan_in(e, s))
     }
 
-    pub(super) fn split_plan_in(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData, f64), Issue> {
+    /// Host stretch between chainages `lo` and `hi` on piece `e` without applying a split or sketch.
+    /// Returns the stretch's vertex list (both endpoints and interior PIs).
+    pub fn stretch_plan(&self, e: u32, lo: f64, hi: f64) -> Result<Vec<Pi>, Issue> {
         use crate::track::lateral::q64;
-        let v = self.edge_vertices(e);
-        let f = self.fit(&v);
-        let nodes = self.edge_recs[e as usize].blueprint_nodes();
-        let planned = nodes.iter().find(|b| b.s == q64(s));
-        let mut s = planned.map_or(s, |b| b.chainage());
+        if !self.edge_ok(e) {
+            return Err(Issue::NoSuchEdge { edge: e });
+        }
+        let len = self.edge_len[e as usize];
+        if lo < -1e-6 || hi > len + 1e-6 || hi <= lo {
+            return Err(Issue::SplitPoint { edge: e });
+        }
+        geom::with_ramps(self.edge_ramps(e), || {
+            let mut v = self.edge_vertices(e);
+            let min_r = self.edge_kind[e as usize].spec().min_radius;
+            let nodes = self.edge_recs[e as usize].blueprint_nodes();
+            let planned = |s: f64| nodes.iter().find(|b| b.s == q64(s)).map(|b| b.chainage());
+            let mut s_lo = 0.0;
+            if lo > 1e-6 {
+                let (_, _, p2, at) = self.cut_vertices(&v, lo, planned(lo), min_r, e)?;
+                v = p2;
+                s_lo = at;
+            }
+            if hi < len - 1e-6 {
+                let planned_hi = planned(hi).map(|ps| ps - s_lo);
+                let (_, p1, _, _) = self.cut_vertices(&v, hi - s_lo, planned_hi, min_r, e)?;
+                v = p1;
+            }
+            Ok(v)
+        })
+    }
+
+    fn cut_vertices(&self, v: &[Pi], s: f64, planned: Option<f64>, min_radius: f64, e: u32) -> Result<(NodeData, Vec<Pi>, Vec<Pi>, f64), Issue> {
+        use crate::track::lateral::q64;
+        let f = self.fit(v);
+        let mut s = planned.unwrap_or(s);
         let room = SPLIT_ROOM..=f.len - SPLIT_ROOM;
         if !room.contains(&s) {
             return Err(Issue::SplitPoint { edge: e });
@@ -580,7 +608,7 @@ impl Network {
         // fixed point without moving the cut to another one on a reshaped host.
         for p in &f.pieces {
             for b in [p.s0, p.s0 + p.len] {
-                if planned.map_or_else(|| (s - b).abs() < 2.0, |n| n.s == q64(b)) {
+                if planned.map_or_else(|| (s - b).abs() < 2.0, |ps| q64(ps) == q64(b)) {
                     s = b;
                 }
             }
@@ -624,7 +652,7 @@ impl Network {
             let r2 = fits((node.x, node.y), &pi2, (v[m + 1].x, v[m + 1].y), to_node(&pi2));
             let end = if s - piece.s0 < piece.s0 + piece.len - s { piece.s0 } else { piece.s0 + piece.len };
             if planned.is_none() && r1.min(r2) < 0.99 * rt && room.contains(&end) {
-                return self.split_plan_in(e, end);
+                return self.cut_vertices(v, end, None, min_radius, e);
             }
             let radius = |fit: f64, a, b| floor_mm(rt.min(fit) / piece.scale_mid(a, b, scaled));
             pi1.radius = radius(r1, 0.0, ds);
@@ -703,12 +731,21 @@ impl Network {
         for (part, s0, s1) in [(&mut p1, 0.0, s), (&mut p2, s, f.len)] {
             let want = geom::profile_between(&f.vert, s0, s1);
             if !geom::same_profile(&self.fit(part).vert, &want, 1.0) {
-                let held = crate::track::bridge::with_min_radius(self.edge_kind[e as usize].spec().min_radius, || crate::track::bridge::hold_ramps(part, scaled, &want));
+                let held = crate::track::bridge::with_min_radius(min_radius, || crate::track::bridge::hold_ramps(part, scaled, &want));
                 if let Some(v) = held {
                     *part = v;
                 }
             }
         }
+        Ok((node, p1, p2, s))
+    }
+
+    pub(super) fn split_plan_in(&self, e: u32, s: f64) -> Result<(NodeData, EdgeData, EdgeData, f64), Issue> {
+        use crate::track::lateral::q64;
+        let v = self.edge_vertices(e);
+        let nodes = self.edge_recs[e as usize].blueprint_nodes();
+        let planned = nodes.iter().find(|b| b.s == q64(s)).map(|b| b.chainage());
+        let (node, p1, p2, s) = self.cut_vertices(&v, s, planned, self.edge_kind[e as usize].spec().min_radius, e)?;
         let i = e as usize;
         let (built, off, kind, sep) = (self.edge_built[i], self.edge_off[i], self.edge_kind[i], self.edge_sep[i]);
         // A T-079 edge's clicked points go with the half they lie on; one at the split is the

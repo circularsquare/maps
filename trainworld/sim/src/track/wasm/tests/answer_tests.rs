@@ -512,3 +512,118 @@ fn t6567_line_delete_and_new_are_answered() {
     assert_eq!(a.cash(), b.cash());
     assert_eq!(a.fleet(), b.fleet());
 }
+
+#[test]
+fn t7226_auto_crossover_clears_blueprint_nodes_and_stretch() {
+    use crate::track::geom;
+
+    let world_ends = |api: &TrackApi, e: u32, span: [f64; 2]| -> [(f64, f64); 2] {
+        span.map(|s| {
+            let (x, y, _) = geom::pos_at(api.w.net.edge_pieces(e), s);
+            (x, y)
+        })
+    };
+    let assert_same_ends = |api: &TrackApi, p: [(f64, f64); 2], q: [(f64, f64); 2], label: &str| {
+        for i in 0..2 {
+            let dist_m = (p[i].0 - q[i].0).hypot(p[i].1 - q[i].1) / api.w.net.k_at(p[i].1);
+            assert!(dist_m < 1e-3, "{label} end {i} mismatch: {dist_m} m ({:?} vs {:?})", p[i], q[i]);
+        }
+    };
+
+    // 1. Automatic crossover beside a blueprint crossover lands where it lands beside the split twin.
+    let (mut a, _) = line_and_blueprint();
+    let (mut twin, _) = line_and_blueprint();
+    let e = edge_under(&a, 2000.0, 0.0);
+    let plan = twin.plan_crossover(e, [2000.0, 2150.0], [0, 1], 3, false).unwrap();
+    let twin_single = plan.ops.iter().find_map(|op| match op {
+        Op::Edge { id, data: Some(d) } if *id == plan.single => Some(d.clone()),
+        _ => None,
+    }).unwrap();
+    assert_eq!(twin.run_answered(Op::Batch(plan.ops)), 0, "{}", twin.issues());
+    twin.settle_owed();
+
+    let (xo_a, _) = add_blueprint_crossover(&mut a, &twin_single, e, [2000.0, 2150.0], [0, 1]);
+    assert!(a.w.net.crossover(xo_a).is_some());
+
+    let edge_at_s = |src: &TrackApi, src_e: u32, s: f64, dst: &TrackApi| -> u32 {
+        let (x, y, _) = geom::pos_at(src.w.net.edge_pieces(src_e), s);
+        edge_under(dst, x, y)
+    };
+    let e_left = edge_at_s(&a, e, 1500.0, &twin);
+    let e_mid = edge_at_s(&a, e, 2075.0, &twin);
+    let e_right = edge_at_s(&a, e, 2500.0, &twin);
+    let right_len = twin.w.net.edge_len[e_right as usize];
+
+    let spot_a_l = a.spot_on_piece(e, (1000.0, 2200.0), [0, 1], true, None).expect("left spot on blueprint host");
+    let spot_t_l = twin.spot_on_piece(e_left, (1000.0, twin.w.net.edge_len[e_left as usize]), [0, 1], true, None).expect("left spot on twin");
+    assert_same_ends(&a, world_ends(&a, e, spot_a_l), world_ends(&twin, e_left, spot_t_l), "beside blueprint xo (left)");
+
+    let spot_a_r = a.spot_on_piece(e, (2000.0, 3000.0), [0, 1], false, None).expect("right spot on blueprint host");
+    let spot_t_r = twin.spot_on_piece(e_right, (0.0, right_len.min(850.0)), [0, 1], false, None).expect("right spot on twin");
+    assert_same_ends(&a, world_ends(&a, e, spot_a_r), world_ends(&twin, e_right, spot_t_r), "beside blueprint xo (right)");
+
+    assert!(a.spot_on_piece(e, (2000.0, 2150.0), [0, 1], false, None).is_none(), "no auto xo inside blueprint xo stretch");
+    assert_eq!(a.w.net.xo_room(e, (2000.0, 2150.0), [0, 1]), 0.0, "aggressive xo_room inside blueprint xo stretch is 0");
+    let room_a_l = a.w.net.xo_room(e, (1000.0, 2150.0), [0, 1]);
+    let room_t_l = twin.w.net.xo_room(e_left, (1000.0, twin.w.net.edge_len[e_left as usize]), [0, 1]);
+    assert!((room_a_l - room_t_l).abs() < 1e-3, "aggressive xo_room left mismatch: {room_a_l} vs {room_t_l}");
+    let room_a_r = a.w.net.xo_room(e, (2000.0, 3000.0), [0, 1]);
+    let room_t_r = twin.w.net.xo_room(e_right, (0.0, 850.0), [0, 1]);
+    assert!((room_a_r - room_t_r).abs() < 1e-3, "aggressive xo_room right mismatch: {room_a_r} vs {room_t_r}");
+
+    // 2. Automatic crossover keeps clear of a blueprint branch node, matching the split twin.
+    let (mut b, _) = line_and_blueprint();
+    let (mut b_twin, _) = line_and_blueprint();
+    let eb = edge_under(&b, 2000.0, 0.0);
+    let sb = b.w.net.project(eb, 2000.0, 0.0).0;
+    let (_, b_ops) = b.blueprint_node_ops(eb, sb, (3500.0, 1500.0));
+    assert_eq!(b.run_answered(Op::Batch(b_ops)), 0, "{}", b.issues());
+    let path = [2.0, eb as f64, 2000.0, 5.0, 0.0, 0.0, 0.0, 3500.0, 1500.0, 0.0];
+    assert_eq!(b_twin.add_route(&path, &[], 2, false), 0, "{}", b_twin.issues());
+    b_twin.split_twin(eb, sb);
+
+    let b_left = edge_at_s(&b, eb, sb - 500.0, &b_twin);
+    let b_right = edge_at_s(&b, eb, sb + 500.0, &b_twin);
+    assert!(b.spot_on_piece(eb, (sb - 35.0, sb + 35.0), [0, 1], false, None).is_none(), "no auto xo across blueprint branch node");
+
+    let sb_a_l = b.spot_on_piece(eb, (sb - 1000.0, sb + 35.0), [0, 1], true, None).expect("left spot beside blueprint branch");
+    let sb_t_l = b_twin.spot_on_piece(b_left, (sb - 1000.0, b_twin.w.net.edge_len[b_left as usize]), [0, 1], true, None).expect("left spot beside real branch");
+    assert_same_ends(&b, world_ends(&b, eb, sb_a_l), world_ends(&b_twin, b_left, sb_t_l), "beside blueprint branch (left)");
+
+    let sb_a_r = b.spot_on_piece(eb, (sb - 35.0, sb + 1000.0), [0, 1], false, None).expect("right spot beside blueprint branch");
+    let sb_t_r = b_twin.spot_on_piece(b_right, (0.0, 1000.0), [0, 1], false, None).expect("right spot beside real branch");
+    assert_same_ends(&b, world_ends(&b, eb, sb_a_r), world_ends(&b_twin, b_right, sb_t_r), "beside blueprint branch (right)");
+
+    // 3. stretch_plan matches the split twin's middle piece vertices (straight and curved).
+    let assert_same_pis = |api: &TrackApi, got: &[Pi], want: &[Pi], label: &str| {
+        assert_eq!(got.len(), want.len(), "{label} vertex count mismatch");
+        for (i, (g, w)) in got.iter().zip(want).enumerate() {
+            let dist_m = (g.x - w.x).hypot(g.y - w.y) / api.w.net.k_at(g.y);
+            assert!(dist_m < 1e-3 && (g.radius - w.radius).abs() < 1e-2 && g.level == w.level, "{label} vertex {i} mismatch: {g:?} vs {w:?}");
+        }
+    };
+    let stretch_straight = a.w.net.stretch_plan(e, 2000.0, 2150.0).unwrap();
+    assert_same_pis(&a, &stretch_straight, &twin.w.net.edge_vertices(e_mid), "stretch_plan straight");
+
+    let mut c = api();
+    c.set_cash(6000.0);
+    let curved_ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(2000.0, 1000.0).iter()).copied().collect();
+    assert_eq!(c.add_route(&curved_ends, &[1000.0, 0.0, 500.0, 0.0], 2, false), 0, "{}", c.issues());
+    let ec = c.route_pieces[0];
+    let len_c = c.w.net.edge_len[ec as usize];
+    let (lo_c, hi_c) = (len_c * 0.35, len_c * 0.65);
+    let stretch_curved = c.w.net.stretch_plan(ec, lo_c, hi_c).unwrap();
+    let half_lo = c.w.net.stretch_plan(ec, 0.0, hi_c).unwrap();
+    let half_hi = c.w.net.stretch_plan(ec, lo_c, len_c).unwrap();
+    let (_, _, second_edge, s_lo) = c.w.net.split_plan_at(ec, lo_c).unwrap();
+    let (_, first_hi, _, _) = c.w.net.split_plan_at(ec, hi_c).unwrap();
+    assert_eq!(half_lo[1..half_lo.len() - 1], first_hi.pis[..], "stretch_plan(0, hi) matches split_plan_at first half");
+    assert_eq!(half_hi[1..half_hi.len() - 1], second_edge.pis[..], "stretch_plan(lo, len) matches split_plan_at second half");
+
+    let (n1, e1, n2, e2) = (c.w.net.alloc_node(), c.w.net.alloc_edge(), c.w.net.alloc_node(), c.w.net.alloc_edge());
+    assert_eq!(c.run(Op::Batch(vec![
+        Op::Split { edge: ec, s: lo_c, node: n1, new_edge: e1 },
+        Op::Split { edge: e1, s: hi_c - s_lo, node: n2, new_edge: e2 },
+    ])), 0, "{}", c.issues());
+    assert_same_pis(&c, &stretch_curved, &c.w.net.edge_vertices(e1), "stretch_plan curved");
+}

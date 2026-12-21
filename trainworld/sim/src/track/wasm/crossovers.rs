@@ -130,6 +130,7 @@ pub(super) fn busy_spans(net: &Network, e: u32, slots: Option<[usize; 2]>, for_a
         }
     }
     if for_auto {
+        net.blueprint_busy_spans(e, BRANCH_CLEAR, &mut busy);
         for (a, b) in net.ramp_spans(e) {
             busy.push((a - 2.0, b + 2.0));
         }
