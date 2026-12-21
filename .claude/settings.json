@@ -183,6 +183,7 @@
       "C:\\Users\\anita\\projects\\maps\\mapspam"
     ]
   },
+  "bashOutputMaxChars": 8000,
   "disableClaudeAiConnectors": true,
   "deniedMcpServers": [
     { "serverName": "aws-mcp" },
