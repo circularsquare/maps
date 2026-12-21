@@ -1,0 +1,129 @@
+# T-7347 plan: lines thin gradually, and only near a real overlap
+
+Planner, 12-21, against master 1e8ab4886 (T-7295, T-7254 and T-7060 are in). Nothing here was run; angles are worked out from the constants. Replaces
+notes/T-7302-plan.md. Basis: notes/T-7302-diagnosis.md, notes/T-7347-check.md. App paths are under `trainworld/app/src/map/`. "Packing" is the drawing on in dev
+builds and on 8800, off in every published build (`localExtras()`); this lands there only.
+
+## For Anita first
+- **"Only thin when bundled" and "more gradual" meet here.** A line is fully thin where full-width lines would overlap, then widens evenly over 250 m of track.
+- **Sideways slide: 250 m for most changes, longer when many lines part at once.** At a flat 250 m the outer line of a 13-line New York bundle would turn 38 degrees at
+  zoom 14 (14 today). So the length follows how far lines can move: 250 m when up to 4 lines leave or join, 745 m when 12 do (800 today). Past 4 lines (New York)
+  or 5 (Warsaw) the slide still starts before the narrowing does; T-7347's Goal should say so.
+- **Island platforms (step 6) stay as they are**: on 12-19 (a-2026-12-19-29) she okayed the widening there. Nothing waits on it.
+
+## Simplest model and invariant
+**Invariant: at any zoom, how thin a line is at a place = the largest, over places on the same line within 250 m along its track, of (how far full-width strokes would
+overlap there) x (1 - distance / 250 m). With packing on, nothing else in the bundle code thins a line.**
+- One owner: a new `lineThinning` in ribbonSlots.ts reads the overlaps `placeAt` already finds and writes each knot's thinning. The whole-walk rule goes.
+- **Gradual at every zoom:** 25 m of track changes at most a tenth. **No flicker:** Budki's gaps (14.2, 9.8, 19.3 m over 50 m) give one shallow dip.
+- **Why it was sudden:** the knot stores the distance at which lines touch, and easing runs it from 5 m to a stand-in of 242 m, so the part that matters passes in 25 m.
+- **Nothing simpler works:** local overlap alone brings the wobble back; one touch distance per knot can't hold a loose neighbour here and a tight one 100 m on.
+- **Slide:** its length comes from the lines that leave or join, not from the size of the bundle. One owner, `easeChain`.
+- Track rules: 0 rows added, 0 removed, 0 reworded. The rules go in docs/ui-map.md.
+
+## The five gaps in the check, against the code
+1. **Real:** trains add `curveShift` to two numbers (`laneSample` in `TRAIN_VS`), so returning three won't compile. rendererShaders.ts joins the files; trains take the first two.
+2. **Real:** `curveRefs` doesn't carry a chevron's stored width loss; only `a_ramp` does. It shrinks to one number, it doesn't go (step 1).
+3. **Real:** the table has four numbers per bend, but the profile, both shader reads and the test's stand-in use three. `bandBounds`, `offset` and `turned` must skip thinning.
+4. **Dropped:** the knot stays 9 numbers. Its touch-distance field is reused (step 1), so the count doesn't move and drawnJoins.test.ts needs no edit.
+5. **Real:** step 3 walks T-7295's `joints` and `jointAt`; strokePost.test.ts's 6 goes with the count on a move; the table below is fresh.
+- **Two more, found here.** (a) A thinning bend can be half done at zoom 15, so it can't be added to the zoom 15 value as counts are today: step 1 stores both parts.
+  (b) The old plan said ribbonSlots.test.ts mostly runs with packing off. It runs with it **on** (vite-node is a dev build), so ribbonSlots.z15.json will change.
+
+## Changes, by file and function
+0. **Before coding (read only):** her save, z15: green's own merge distance (`placeAt`, before `runWidths`) at each sample of pieces 441-477. Expected over 15.7 m on most of
+   441-472 (full-width lines touch there). If it is under 10.1 m (bundled lines touch), the cause is another one: stop and report.
+1. **Thinning is carried by the zoom bends** (bandConstants.ts). A `Bend` is a *move* (pitch, slope change) or a *thinning* (pitch where full widths touch, pitch where bands
+   touch, weight for a second line, weight for a third), told apart by the weights. Four numbers everywhere a bend is read; reversing a stroke turns moves, never thinnings.
+   - Each knot and band end keeps its loss at zoom 15 (Traffic reads this) and, in the old touch-distance field, the part no zoom changes: lines sharing a track, and everything
+     with packing off. At a real zoom, loss = that part + the thinnings. The knot's count is likewise the part no zoom changes.
+   - `curveShift` also returns thinning. A chevron gets one stored number, its unchanging loss, in place of `a_ramp`'s four, so packing off keeps its chevron width.
+2. **`placeAt`** records per line where a second and a third line join its pool, each with both pitches from real half-widths: a lone line's own (train 1.24, tram 0.93 of the base
+   width), a pool of two or more its bands. `ribbonSlots` takes each line's lone width share from its caller.
+3. **`lineThinning`** replaces `runWidths` and `widthOrder`. Per line, before pins and chains: gather joins within 250 m along each stroke, from the edge of the overlapping stretch
+   (not its middle), through `joints` with the distance travelled. Tightest first; a looser one counts only where nearer, and adds only its extra. Pitches are compared
+   in steps of a tenth of a zoom level, so an even corridor keeps one entry. All ends at a joint read the same places, so they meet at one width.
+4. **`easeChain`, `sweepKnots`, `sampleAt`:** with packing on they move lines only; each knot takes its thinning from `lineThinning`, and places where it changes slope become knots.
+5. **`WIDTH_CHANGES`** (strokeWidth.ts): `plannedDouble` becomes `planned` (single and double), and the width test compares planned with built. `parting` and `stationBox` stay.
+6. **Held:** the island widening (`lineSpreadPx`'s `g - W`).
+7. **The slide** (`easeChain`, where the ease's length is chosen; packing on only). Length = 10 m of track per metre the furthest line can move at zoom 15, between 250 m and today's
+   length. That move is half a bundled line's spacing (zoom 15, at that latitude) per line that leaves or joins, counted from the two walks' line lists, so all lines of a bundle get
+   one length and stay parallel. Bends and nearby changes still cut it short (`straight`, never under 30 m). `context` keeps each walk's line list by its number.
+
+## The slide: what the code does today, and the numbers
+- **Confirmed:** an ease is 250 m + 50 m per line past two, at most 800 m, all on the side with fewer lines. So a line that has left a 13-line walk is still off its own track 800 m out,
+  and the 12 that stay also take 800 m to shift half a place. **Not a plain one-line change:** published builds use the same line, so it must ask for packing.
+- Steepest angle to the track, outer line, New York (at S-curve's middle, 1.5 x move / length). One bundled line is 12.4 m wide on the ground at z15, 21.5 at z14:
+
+| Bundle, lines leaving | Today: length, z14 / 15 / 16 | Flat 250 m | This plan: length, z14 / 15 / 16 |
+|---|---|---|---|
+| 2, 1 leaves | 250 m, 3.7 / 2.1 / 1.1 | 3.7 / 2.1 / 1.1 | 250 m, 3.7 / 2.1 / 1.1 |
+| 5, 4 leave | 400 m, 9.1 / 5.3 / 2.7 | 14.5 / 8.5 / 4.3 | 250 m, 14.5 / 8.5 / 4.3 |
+| 8, 7 leave | 550 m, 11.6 / 6.8 / 3.4 | 24.3 / 14.6 / 7.4 | 435 m, 14.5 / 8.5 / 4.3 |
+| 13, 1 leaves | 800 m, 1.2 / 0.7 / 0.3 | 3.7 / 2.1 / 1.1 | 250 m, 3.7 / 2.1 / 1.1 |
+| 13, 12 leave | 800 m, 13.6 / 8.0 / 4.0 | 37.7 / 24.1 / 12.6 | 745 m, 14.6 / 8.5 / 4.3 |
+
+- **Why 10 to 1:** it is 8.5 degrees at zoom 15, the turn limit in the mock-up she liked (T-7302-mockup.md, C and D). Zoom 14 gets up to 14.6, about a degree over today's worst here, but 5
+  over today for a 5-line split. If the z14 pictures look sharp, 17 to 1 gives 8.5 degrees there and nearly today's lengths. Report that; don't tune it.
+- Warsaw's spacing is smaller (10.0 m): 250 m up to 5 lines, 600 m for 12. On the equator (16.4 m) today's length is the cap from about 7 lines.
+
+## Readers, from a search (master)
+| Thing | Owner | Readers |
+|---|---|---|
+| touch distance (`contact`, `SOLO_CONTACT`) | `placeAt` ribbonSlots.ts:416, 478, 489, 504 | ribbonSlots.ts:550, 579, 916, 930, 970, 1052, 1101, 1206; networkLines.ts:555; bandConstants.ts:63, 249-254, 445-447 |
+| `widthRamp`, `rampStart` | bandConstants.ts:58, 64, 302 | bandConstants.ts:183, 196, 254, 308, 319, 446; oneWayMarks.ts:457; strokeWidth.test.ts:129-136 |
+| width loss | `bandAt` :185, `knotBand` :446 | networkLines.ts:529, 555; drawnJoins.ts:78; pick.ts:242, 252; rendererShaders.ts:300, 302, 324, 469 |
+| bends, three numbers | `profileWithBends` :406, `bendWriter` :235 | bandConstants.ts:174, 187-188, 211, 315, 335, 343, 441; ribbonSlots.ts:943, 980, 1053; bandConstants.test.ts:59 |
+| bends, whole entries copied | `BEND_FLOATS` :152 | strokePost.ts:79-86, 233; lineAhead.ts:233-239; rendererTrains.ts:173-180; rendererStrokes.ts:122 |
+| `curveRefs`, `curveShift`, `a_ramp` | bandConstants.ts:285, 328 | oneWayMarks.ts:415, 457, 474, 611-613; rendererTrains.ts:166; rendererShaders.ts:1530 |
+| `runWidths`, `widthOrder` | ribbonSlots.ts:549, 564 | ribbonSlots.ts:571, 576, 743 |
+| ease length | `easeChain` ribbonSlots.ts:841 | ribbonSlots.ts:728, 835-836 (published, untouched); ribbonSlots.test.ts:366, 379, 678 |
+| `WIDTH_CHANGES` | strokeWidth.ts:131 | strokeWidth.test.ts:829-835; docs/ui-map.md:122 |
+
+## Deletes
+- `runWidths`, `widthOrder`, `SOLO_CONTACT`, the constant `rampStart` share, the signed low/high touch pair on a band end, the count on a move, three of `a_ramp`'s four numbers.
+- ui-map.md: the tightest place setting a whole stretch's width, and the slide's old length for packing on.
+- **Kept, with its follow-up:** the packing-off path and its 250 to 800 m slide, since players still see them. T-7302 deletes both when her new drawing replaces them.
+
+## What the player will see
+Published builds: nothing. On 8800, a line on its own is full width, and stays so past tracks it doesn't touch. Coming up to a place where lines would overlap at that zoom, it narrows evenly over
+250 m (about 170 px at zoom 15 in Warsaw) and widens the same way after. Lines stay on their own track until about 250 m before a small bundle; big splits start sooner, so the angle stays gentle. When
+one line leaves a big bundle, the rest settle in 250 m instead of 800. Her green line at Warszawa Zachodnia is full width wherever it is over 250 m from a real overlap. The Traffic view on 8800 gets
+the same slide, and the 1 px gap between lines fades instead of switching. Nothing unasked is built. No player text, no changelog item (packing is off for players).
+
+## Edit time, derived state, other trees
+- Per edited line, over its own strokes: a 250 m window each way per 25 m sample, and one comparison of two short line lists per ease. No scan over stops, pairs or other lines, no cache skipped, nothing
+  per frame. The shader reads a few more bends inside a fade; `bendWriter` throws past 127 per knot.
+- Derived state: none kept. Thinning is worked out with the line's slots and dropped with them.
+- Other trees: t7341 is open in networkLines.ts and lineAhead.ts, in other functions: rebase. No open tree touches ribbonSlots.ts, bandConstants.ts, oneWayMarks.ts or rendererShaders.ts.
+
+## Production files
+- `trainworld/app/src/map/bandConstants.ts#Bend#widthRamp#rampStart#SOLO_CONTACT#bandAt#addHinge#visitBends#bandBounds#bendWriter#writeBandEnd#curveRefs#bandGLSL#BAND_GLSL#trainBandGLSL#KNOT#profileWithBends#knotBends#knotBand#SMOOTH_M`
+- `trainworld/app/src/map/ribbonSlots.ts#ribbonSlots#context#members#placeAt#valAt#runWidths#widthOrder#lineThinning#lineSlots#easeChain#turned#sampleAt#offset#sweepKnots`
+- `trainworld/app/src/map/oneWayMarks.ts#*`, `trainworld/app/src/map/rendererShaders.ts#TRAIN_VS`, `trainworld/app/src/map/networkLines.ts#bandPoints#buildLines`
+- `trainworld/app/src/map/strokeWidth.ts#WIDTH_CHANGES#WidthCase`
+- `trainworld/app/src/map/ribbonSlots.test.ts#*`, `trainworld/app/src/map/bandConstants.test.ts#*`, `trainworld/app/src/map/strokeWidth.test.ts#*`, `trainworld/app/src/map/strokePost.test.ts#*`
+- `trainworld/app/src/map/ribbonSlots.z15.json`, `trainworld/docs/ui-map.md`, `trainworld/DECISIONS.md` (thinning belongs to the overlap and fades over 250 m, replacing T-7258's one width per walk; the slide's 10 to 1)
+
+## Tests and done command
+- **New, packing on:** (a) no overlap within 250 m means no thinning, train and tram; (b) full where bands touch, at most a tenth of change over 25 m, every pitch; (c) every end at a three-way joint has the same
+  thinning, also with a tight place 100 m up one branch; (d) a wobbling gap gives one dip; (e) forward and reversed agree; (f) the slide is 250 m when one line leaves a 13-line trunk, and
+  no steeper than 10 to 1 at zoom 15 when 12 do (cap aside); (g) two lines leaving together stay parallel.
+- **Changed on purpose, one question.py at launch:** `parting`, `touching`, `shared`, `tied` and the lone fold (T-7258's one width per walk); the straight trunk's 300 m slide becomes 250; the width loss
+  column of ribbonSlots.z15.json where tracks part inside one walk (expected: "splay in one walk" and "pack move in departure"). Its slot and metres columns must not change.
+- **Packing off comes out the same:** the cases that pass `pack: false` go unedited. One scratch script runs every scene with packing off on master and the tree: equal slot, loss, metres, count, bends and Traffic table.
+- bandConstants.test.ts and strokeWidth.test.ts: CPU and shader agree on thinning, half done at zoom 15 included; planned is compared with built. strokePost.test.ts: a move's third number is 0.
+- `npm run check --prefix trainworld/app`; `npm run test:ts --prefix trainworld/app -- src/map/<each of the four>.test.ts`, plus drawnJoins.test.ts; `node trainworld/checks/gates.mjs --change fix`.
+- **Pictures, one game run,** own Vite, master beside the tree, `wait.final()`, Line view, zoom 14 to 18 every 0.2. Folder `C:\Users\anita\projects\maps\artifacts\trainworld\review\`:
+  - Warszawa Zachodnia [20.9604, 52.2193], `C:\Users\anita\Downloads\trainsworld-trainsworld-warsaw-day-356-day-382.save`: `t7347-warszawa-zachodnia-z14-18.png`.
+  - Woodside [-73.9012, 40.7450], about 17 lines, `trainworld/T-007-real-nyc.save`: `t7347-woodside-z14-18.png`.
+  - **Best shot, the one to show her:** `C:\Users\anita\projects\maps\artifacts\trainworld\review\t7347-lone-green-before-after-z15.png` (Zachodnia, zoom 15, before and after).
+  - For the builder only: Budki [20.9317, 52.21162] and Warsaw East [21.05795, 52.25264] at 14, 15, 16; Woodside in Traffic at 15; Zachodnia with `?published=1` at 15, the same picture on both sides.
+  - Look for: a lone line thin, a step in width, a sharp angle at z14, wide lines covering each other, the wobble or order swaps back. Print the most bends at one knot and `lines.slots` beside master's.
+- **Stop rules:** step 0 fails; anything differs with packing off; a slot or metres value in the z15 file changes; a load throws; an I5 banner master doesn't have; one of the faults above.
+
+## Estimate and builder
+About 100 min, +40/-40, one run. Astra's runs in this code were shorter (T-7174 27 min, T-7188 20, T-7258 12), but this is about twice T-7174's change plus 84 pictures. Builder: Astra, which built all three.
+If it runs long, steps 0-5 are a safe place to stop; step 7 stands alone.
+
+VERDICT: simplest

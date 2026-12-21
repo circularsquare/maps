@@ -125,7 +125,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5873 [P3] {L:edit-speed} Edit bench's ghost trail reads the drawn ghost
   - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
   - Goal: The ghost-lag figure matches what the player sees on screen
-- T-6558 [P2] {L:edit-speed} {goal:P1} A guard that times one edit at three save sizes
+- T-6558 [P2] {L:edit-speed} {goal:P1} A guard that times one edit at three save sizes (taking, 2026-12-21, agent t6558c)
   - Context: The simulation half landed 12-21: node trainworld/checks/edit-size.mjs, run by hand when planning a release, against checks/reach-known.json (26,172 pairs, worst first). Left: the same list for the clock worker's side (landing 3c, was T-7240). Neon, about 55 min.
   - Goal: One command times the same edit at three sizes and lists what still grows with the save, in the sim and the worker, worst first
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Plan: notes/edit-speed-guard-plan.md
@@ -158,11 +158,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: the guard still costs about 1.1 ms a frame on dense ground (single-track candidates allocate per frame, whole-buffer remap, line checks); the goal is about 1 ms less, this landing took 0.44 ms
   - Goal: Panning on a big save costs about 1 ms less per frame.
   - Other: notes/T-6946.md
-- T-6959 [P2] {L:edit-speed} {goal:P1} The Rebuild quote on a big selection takes a minute (taking, 2026-12-21, agent t6959bench)
-  - Context: Landing 2b (Neon, sim: stub-turn footprints and changed-node line views) and the first Asia bench figure for the 500-piece Rebuild quote.
-  - Goal: A Rebuild quote on a 500-segment selection shows up in a few seconds.
-  - Plan: notes/T-6959-plan2.md
-  - Other: notes/T-6954-plan.md
 - T-7103 [P2] {L:edit-speed} {goal:P1} Prove a stop order unroutable without a capped search
   - Context: 6 of 9 capped searches on Seoul clicks without a hover are unroutable slots searched before any best exists (notes/T-7103.md). Bounding or reordering them changes picks (notes/T-7103-plan-L2.md: L14 Geumjeong gets a 28 min longer trip), so picks stay master's. The 12-19 build (report r-03caae37) disproved notes/T-7103-design.md: all three capped Seoul slots do route on existing track past the 200k cap, so a reachability pass skips none. Plan 2 (notes/T-7103-plan2.md) found no exact way to skip the follow-on searches; only the 200k cap decides those clicks. Waits on her cap answer (ask a-2026-12-19-55); close if she keeps the cap.
   - Goal: A Seoul stop click without a hover first runs at most one capped search
@@ -202,7 +197,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Four landings of notes/T-7237-plan.md, in order: 2, capacity questions read only the asked lines' track; 3 (was T-7314), train times settle over the edit's lines only, Opus review; 3b (was T-7317), the same for weekends, Opus review; 4 (was T-7315), timing and gaps skip groups the edit didn't touch. Neon, 85, 80, 70 and 90 min. T-7316's review adds clamp_moves, spaced_pairs, lines_touched, trains_read and update_scoped's loop to the places that still read every line.
   - Goal: Capacity, settling and timing after an edit grow with the lines and groups it reached, weekends included
   - Other: Plan: notes/T-7237-plan.md
-- T-7316 [P2] {L:edit-speed} {goal:P1} The before reading after an edit covers changed lines only (taking, 2026-12-21, agent t7316)
+- T-7316 [P2] {L:edit-speed} {goal:P1} The before reading after an edit covers changed lines only (taking, 2026-12-21, agent t7316bench)
   - Context: Landing 1b of notes/T-7237-plan.md: the run reads old trains only for lines it changes, through the one call that keeps the old copy. Takes in T-7267 (the plan's section on it): the old rates get one owner and the line by line swap goes. Neon, about 90 min.
   - Goal: Reading the old trains grows with the lines an edit changed
   - Other: Plan: notes/T-7237-plan.md
@@ -488,6 +483,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5520 [P3] {L:community} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
+- T-7349 [P1] {L:community} Drop the "taking a while" lines when opening a save (taking, 2026-12-21, agent t7349)
+  - Context: T-7332 shows "This is taking a while" after 15 s, once with advice to reload. Her 12-21: "do we really think reloading wouldhepl them?" For a big save it only starts the wait again. Loading... stays. Helium, about 15 min.
+  - Goal: Opening a slow save shows Loading... and no advice that restarts the wait
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
@@ -570,6 +568,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-20 ~20:05 (Warsaw day 382, Warszawa Zachodnia; review/warsaw-lone-green-{1,2}-2026-12-20.png), about the 8th time: 'no reason for this green line to thicken here and unthicken shortly after ... lines should only be thin when they are bundled and bundling should only happen when they would overlap.' Her 12-20 ~20:55: bundling starts too early, thickness and angles change too suddenly, and Traffic view still pulls lines off their track; keep the 8800 drawing. Mockup on her save first; she judges it before any code (T-7302-mockup.md).
   - Goal: In every view and zoom a line sits on its own track at full width unless strokes would overlap, and width and angle change gradually
   - Other: Folded in, for the build to cover: Onsu's nested pairs still share one band at medium zoom (T-6495: notes/T-6495.md "Remaining work for L3"); on Berlin a tram and a high-speed line thin when a line on other tracks comes within 20 m (T-6568: notes/line-width-changes-2026-12-14.md); two lines on blueprint track drawn as wide as on built track, from one code path (T-6725, her 12-16: 'they should look the same as normal lines').
+- T-7347 [P1] {L:track-drawing} {goal:L3} Lines thin gradually, and only near a real overlap
+  - Context: Her 12-21: thickness changing gradually and lines not bundling too early 'should not require an entire rework'. The small fix in today's drawing (8800's), split from T-7302, which keeps the full redraw. Also stops lines sliding sideways long before a bundle. Astra, about 100 min.
+  - Goal: On 8800 a line alone is full width and narrows evenly over about 250 m before an overlap; it slides sideways only as early as a gentle turn (about 8.5 degrees at zoom 15) needs
+  - Other: Plan: notes/T-7347-plan.md
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -601,6 +603,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
+- T-7348 [P3] {L:schematic-layout} Stations joined by a ferry port share one name
+  - Context: A ferry port between two stations too far apart to join by themselves makes one complex, but they keep two names. Her 12-21: "do whatevers consistent". Neon, about 40 min; needs a short plan.
+  - Goal: Every station complex has one name, however it was joined
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
@@ -716,6 +721,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Selecting track that includes a crossover and clicking Add a track widens the crossover too, and charges for it. The second click can break a planned line. Found 12-21 by the standing check t3166, fault read in the code by Neon. Also bring that check's outdated counts up to date. Neon, about 50 min; needs a short plan.
   - Goal: Adding tracks to a stretch with a crossover never widens or charges for the crossover, and the line on it keeps its status
   - Other: notes/T-7345.md
+- T-7350 [P1] {L:track-rework} 0.4 saves where single track splits into double convert whole
+  - Context: Her 12-21: "people say that when they have this it breaks on conversion". Every 0.4 player meets this at the merge. Neon is finding the cause and the reports first.
+  - Goal: A 0.4 save with single track splitting into double opens with its lines still running
+- T-7351 [P3] {L:track-rework} Set selected track to single or double
+  - Context: Her 12-21: consider bringing back selecting track and clicking Single or Double, "unless this adds a lot of complexity". Some players want it back. Neon is working out what it would cost before she decides.
+  - Goal: She has the cost and the hard cases, and says build or not
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -890,6 +901,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7325 [P3] {L:checks} Repair standing check smoke.mjs
   - Context: smoke.mjs failed on 722e972e04a802eb3ca748af3b4682e48fe7f8f2, last passed never. Log artifacts/trainworld/standing/2026-12-21T02-48-39-557Z/smoke.mjs.retry.log cores: 3 (4,5,15, mask 0x8030), from the ledger, demandWorkers 2 FAIL smoke check ran readdir is not defined SMOKE FAILED: 5 of 20 checks, 708 s
   - Goal: Each listed check passes on master or is deleted if nothing needs it.
+- T-7346 [P3] {L:checks} {after:T-7341} Repair or delete outdated game checks
+  - Context: Run on master 12-21, t3137-single-join, t3162, t2232, t3007 and t2233 all fail: they read fields the game no longer has, or stop before their point. t3137-way-switch needs a look too. t3166 is in T-7345. Logs: artifacts/trainworld/scratch/orchestrator/*-on-master.log. Astra, about 60 min.
+  - Goal: Each of the six passes on master, or is deleted because a Rust test or nothing needs it, so a failing check means a fault again
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

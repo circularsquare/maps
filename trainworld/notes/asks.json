@@ -22,45 +22,5 @@
     "since": "2026-12-21",
     "by": "orch1",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-21-10",
-    "title": "Ferry port joining two stations: one name?",
-    "text": "Where a ferry port joins two stations that are too far apart to join by themselves, the map treats all three as one station complex, but the two stations keep separate names. Should they share one name, like any other complex? I'd say yes. It would be a small change after T-7310, and nothing waits on it.",
-    "since": "2026-12-21",
-    "by": "orch2",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-21-16",
-    "title": "ack: headway lines store their wait at the end",
-    "text": "Headway lines (set by minutes between trains) now keep the extra wait at each end that lets expresses pass, the way lines set by train count already do. It changes only when you edit the line, or a line sharing its passing stations or a merge. If an edit to another line on plain track shifts the timing so a train arrives too late for its next trip, that train leaves service there and a fresh one takes the trip; before, the line bought one more train. The line runs as often as before. Task T-7202, being built now; reversible.",
-    "since": "2026-12-21",
-    "by": "orch3",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-21-18",
-    "title": "Venezuela's commute reach: 10 km?",
-    "text": "Venezuela is solved with no commuter cut, but at a 5 km commute reach fewer people travel from the Valles del Tuy cities to Caracas, and a player had already said that looked too low. The 5 km was borrowed from Mexico, Brazil and Turkey. A test overnight solved it at 7.5 and 10 km. Commuters from Ocumare del Tuy to Caracas: 2,184 at 5 km, 4,149 at 7.5, 6,338 at 10. All commuters leaving Ocumare's zone: 17,057 with the old cut, then 12,010, 17,029 and 21,478. Trips a person stay at 2.30 at every reach. My pick is 10 km, the usual default for a country with no survey: official claims for the Caracas to Cua railway are 100,000 to 140,000 rides a day. The share of trips over 10 km (0.106) is still under the usual range (0.13 and up), but near the 0.112 it had with the cut. A yes means one more Venezuela solve, about an hour. Until it is settled, no newer world data can be published, Egypt and Vietnam included.",
-    "since": "2026-12-21",
-    "by": "world data orch 0",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-21-19",
-    "title": "Canada's zones: a few moves, or the full redraw?",
-    "text": "Canada is ready to lose its commuter cut. The map http://localhost:8800/zonediff/#ca1221 compares the full redraw with today's zones. Small version: today's zones stay, except Abbotsford joins Chilliwack, Whistler goes to Vancouver, Okotoks to Lethbridge, Parkland County to Edmonton and Marathon to Thunder Bay; about 3 hours. Full redraw: more zones change across the country, 5 to 8 hours. My pick is the small version, since you wanted to be more careful with region redraws that might annoy people.",
-    "since": "2026-12-21",
-    "by": "world data orch 0",
-    "role": "world"
-  },
-  {
-    "id": "a-2026-12-21-20",
-    "title": "Text to review: messages when a save won't open",
-    "text": "T-7332, eight strings. New: 'This is taking a while. If it doesn't finish, reload the page to try again.' / 'This is taking a while.' / 'Your saved games are still loading. If they don't show up, reload the page.' / 'Browser storage is full. Delete saved games you don't need or free up space on this device, then try again.' Longer than before: 'Browser storage is unavailable. Reload the page to try again.' / 'This game could not be read. Reload the page to try again.' / 'This game could not be downloaded. Check your connection and try again.' / 'This backup could not be downloaded. Check your connection and try again.' Answer 'text acknowledged' or name lines to change.",
-    "since": "2026-12-21",
-    "by": "orch3",
-    "role": "main"
   }
 ]
