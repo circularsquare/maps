@@ -1,5 +1,10 @@
 # T-7237 plan: train work after an edit reads only the lines it reached (landing 12c)
 
+**Calls from the second plan check (12-20, orchestrator 21); each belongs to its landing:**
+- Landing 1: capacity/tests.rs:485 also writes `g.lines[l].trains` directly. The early exit in `settle_owed_step` also needs `begun.restored.is_none()`, so an undo that brings back `rest_solved` still runs `clear_weekend_if_shared`.
+- Landing 1b: `settle_owed_step` drops `Owed` before `pay_owed_step` runs `note_changes` and `by_rise`. Run `note_changes` inside the TrackWorld finish call before `Owed` is dropped, not through a second store beside `owed_done`.
+- Landing 1b: keep `line_ok` with the flat tables, so a new or deleted line isn't taken for a broken one.
+
 Written 12-20 against master 41c26fe54 by a read-only planner, revised the same day after the plan check (notes/T-7237-check.md). Nothing
 was built, run or timed; every cost marked "est." is read off the code. Paths are under `trainworld/sim/src/track/` unless they start with
 `trainworld/`. Background: notes/edit-independent-of-save-size-2026-12-14.md sections 2, 4, 5; notes/T-6567-plan.md "12c"; notes/T-4133.md.

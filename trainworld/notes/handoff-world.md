@@ -6,7 +6,7 @@ Updated: 2026-12-20 19:45
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
 **Hold (12-20 21:10):** trainworld orch 20 (local_ee9c8c64) runs a release benchmark for 0.5.0.5: start
-nothing over 2 cores until 22:00 or its go (told it the refill ended 21:06).
+nothing over 2 cores until 22:00 or its go (over at 22:00).
 
 **Now (12-20 21:15):** orch 8 holds world data since 08:55. The Windows watchdog task is off (her 12-20, handover.md
 "Watchdog"). Main orchestrator is trainworld orch 20 (local_ee9c8c64). Nothing queued or running in the world queue
@@ -24,7 +24,7 @@ nothing over 2 cores until 22:00 or its go (told it the refill ended 21:06).
    Canada's kit works on the new state). T-7282 archived. **Opus helper w6995prep2 RUNNING since ~21:12** (brief
    scratch/t6995prep/brief2.md, at most 2 cores until 22:00): redoes Canada's job on the refilled state (36 planned
    rows; new zones Windsor, Saint John, Victoria etc.; Ottawa, Cape Breton, Cranbrook stay shipped; comparison in
-   scratch/t7282/cmp.txt, list-ca.txt; judged better), its retire spec, rows, waves and job file.
+   scratch/t7282/cmp.txt, list-ca.txt; judged better), its retire spec, rows, waves and job file: DONE 21:55 (job file t6995-ca-job.json, 37 rows in 2 waves, est 485 min), but my call: gti ran 400 km round Montreal and kte took in St. Catharines and Guelph, so the helper now tries keeping the shipped gat, sre, sth, gup rows (T-4686 keep) and redoes the job. Reach sweep starts 22:00 in the background (scratch/t6995prep/sweep-run.log, results sweep.json, claims itself).
    Then the reach sweep (`venv\Scripts\python.exe -I
    artifacts\trainworld\scratch\t6995prep\sweep.py --cores 3 --check`, ~60 min) sets commute_reach_km CA, then queue
    t6995-ca (tell orch 18 first: ~8 h) and drop the four held Canadian jobs. CA stays off vulnerable_at_home (her
@@ -43,6 +43,8 @@ nothing over 2 cores until 22:00 or its go (told it the refill ended 21:06).
 ## From trainworld
 
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
+- 12-20 22:12 orch 21: no record says which simulation build made a run's data, and a resumed run can publish an older build's solve (artifacts/trainworld/review/t7301-review.md, 2 and 3). The review suggests storing the hash with the data: stage.json when solved, the plan row when built. Yours to judge and file. T-7301 itself only stops test saves from holding up landings during a run.
+- 12-20 17:10 (trainworld orchestrator 14): T-7289 (lands after the 0.5.0.5 cut) stops the app reading registry.json's top-level `legacyFrame`; once it lands, the pipeline can stop writing that field. No rush.
 - 12-18 18:20 (orchestrator 17): every built dist (master and trees) logs a 404 for city pack "nig" at load (bench2,
   artifacts/trainworld/scratch/bmaster/b2/runs). A pack listed but not shipped? Yours if it is in the freeze or registry.
 - 12-15 01:05 (orchestrator 0), T-5059's 5 calls (Greater Cairo's new cities, Al-Kharga, Lesosibirsk, Trairao; ask

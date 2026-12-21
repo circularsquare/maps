@@ -286,7 +286,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7236 [P2] {L:edit-speed} {after:a-2026-12-20-23} {goal:P1} Construct and New line show up at the click
   - Context: Landing 12b of notes/T-6567-plan.md: Construct and New line take the answered path, one pricing helper shared with the whole path; trains bought after the answer. Neon, about 90 min.
   - Goal: Construct and New line show up at the click on big saves
-- T-7237 [P2] {L:edit-speed} {goal:P1} Train work after an edit reads only reached lines
+- T-7237 [P2] {L:edit-speed} {after:T-7192 and T-4485} {goal:P1} Train work after an edit reads only reached lines
   - Context: Landing 12c of notes/T-6567-plan.md: the owed follow-up still reads every line (before_edit, note_changes, line_rates_all, ahead, demand_view, capacity walks, cars_needed). A 60 min read-only Opus plan first, then about two Neon landings.
   - Goal: Train work after an edit grows with the lines it reached, not the save
 - T-7238 [P2] {L:edit-speed} {goal:P1} Copy line and Construct's ground wait at the click (taking, 2026-12-20, agent t7238)
@@ -1056,7 +1056,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Item 1 and 5 of the 12-20 deletions survey: seven old speed programs and test harnesses in sim/ that run on made-up networks, and two debug-only comparison files. Nothing reads them. About 1,750 lines go, none added. Helium, about 40 min.
   - Goal: Those files are gone and every Rust test still passes
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
-- T-7308 [P2] {L:cleanup} Delete the 12 checks nobody has run since November (taking, 2026-12-20, agent t7308)
+- T-7308 [P2] {L:cleanup} Delete the 12 checks nobody has run since November
   - Context: Item 2 of the 12-20 deletions survey: one-off checks with no runs since 11-19, not in the smoke, skipped by the nightly run or replaced since. About 1,130 lines. Helium, about 25 min.
   - Goal: The 12 checks are gone and no other check or doc names them
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
