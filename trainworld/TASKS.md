@@ -159,13 +159,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {after:T-7080} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
-- T-7252 [P2] {L:loading} {goal:P2} A save keeps demand costs only from a whole solve
-  - Context: Diagnosis d7252 (notes/T-7252.md): the 12-16 re-saved NYC save was exported after the near-empty solve before lines arrive, so nyc's costs were stored as about 0 ms and one worker solved New York alone (133 s against 89 s without them). Warsaw and Leeds saves also have zero rows.
-  - Goal: Saved costs come only from a whole solve with lines; a zero row counts as a guess; a save with stations is no world-map start
 - T-7265 [P2] {L:loading} {goal:P2} On Auto the first load solves zones on one worker
   - Context: Lead from d7252 (notes/T-7252.md), not measured: on Auto, the first load never copies a zone (capped units count as unsized), so the biggest zone, New York's, is solved by one worker on the setting she plays. The bench always passes 3 demand workers, so it can't see this. Measure on Auto first.
   - Goal: On Auto, the first load shares the biggest zone across workers when that is faster
-- T-7305 [P1] {L:loading} {goal:P2} Opening a save no longer solves its own city twice (taking, 2026-12-20, agent t7305)
+- T-7305 [P1] {L:loading} {goal:P2} Opening a save no longer solves its own city twice
   - Context: Found in the 0.5.0.5 speed test, already in 0.5.0.4: while a save loads, a fourth demand worker solves the city in view beside the main workers, unseen (T-6594 deleted the early stop from T-2495). Up to 1 GB more peak memory (Belgrade 4.1 to 5.2 GB, Tokyo 2.5 to 3.1) and 170-770 s more CPU.
   - Goal: Opening a save starts no separate solve of a city the load is already solving; peak memory and CPU on Tokyo and Belgrade drop back
   - Other: notes/T-7305-diagnosis.md
@@ -220,7 +217,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Plan: notes/T-6807-plan.md
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6837 [P1] {L:edit-speed} Dropping an end stop never moves other lines' trains
+- T-6837 [P1] {L:edit-speed} Dropping an end stop never moves other lines' trains (taking, 2026-12-20, agent t6837)
   - Context: Diagnosed 12-20 (notes/T-6837-diagnosis.md): while the drop is still being worked out, the changed line's phases are left out but the table that says where each line's phases start is stale, so on NYC 108 of 109 lines read other lines' keyframes until it settles. Trains can be drawn in wrong places for a moment, and 106 speed tables are remade twice (40-49 ms).
   - Goal: After an end stop drop no other line's phases move at any moment, and only the changed line's speed table is remade.
 - T-6891 [P2] {L:edit-speed} Frame rate drops once the map draws everything
@@ -306,39 +303,39 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7311 [P2] {L:edit-speed} {after:T-7286} {goal:P1} Placing a station renumbers line paths in one step
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
-  - Other: notes/T-7231-plan.md
+  - Other: Plan: notes/T-7231-plan.md
 - T-7312 [P2] {L:edit-speed} {after:T-7311 and T-7319} {goal:P1} Only built stations cut track into trains' parts
   - Context: Landing 11b2a of notes/T-7231-plan.md: trains' parts of track are cut only by built stations, worked out beside the path parts. Nothing a player sees. Neon, about 75 min.
   - Goal: An unbuilt station changes no running line's parts
-  - Other: notes/T-7231-plan.md
+  - Other: Plan: notes/T-7231-plan.md
 - T-7313 [P2] {L:edit-speed} {after:T-7316} {goal:P1} Track capacity after an edit reads only its lines
   - Context: Landing 2 of notes/T-7237-plan.md: capacity questions read only the asked lines' stretches of track instead of the whole save. Nothing a player sees but speed. Neon, about 75 min.
   - Goal: Capacity work after an edit grows with the lines it reached
-  - Other: trainworld/notes/T-7237-plan.md
+  - Other: Plan: notes/T-7237-plan.md
 - T-7314 [P2] {L:edit-speed} {after:T-7313} {goal:P1} Settling after an edit covers only the lines it reached
   - Context: Landing 3 of notes/T-7237-plan.md: the loops that settle train times run over the edit's lines. One effect on figures: an edit no longer finishes leftover pacing on unrelated lines. Neon with an Opus review, about 90 min.
   - Goal: Settling after an edit grows with the lines it reached
-  - Other: trainworld/notes/T-7237-plan.md
+  - Other: Plan: notes/T-7237-plan.md
 - T-7315 [P2] {L:edit-speed} {after:T-7317 and T-7192} {goal:P1} Train timing after an edit skips groups it didn't reach
   - Context: Landing 4 of notes/T-7237-plan.md: the timing and gap steps skip groups of lines the edit didn't touch, counting the groups a changed line used to be in. Neon, about 90 min.
   - Goal: Timing work after an edit grows with the groups it reached
-  - Other: trainworld/notes/T-7237-plan.md
+  - Other: Plan: notes/T-7237-plan.md
 - T-7316 [P2] {L:edit-speed} {after:T-7237} {goal:P1} The before reading after an edit covers changed lines only
   - Context: Landing 1b of notes/T-7237-plan.md: the run reads old trains only for lines it changes, through the one call that keeps the old copy. Closes T-7267 with it. Neon, about 90 min.
   - Goal: Reading the old trains grows with the lines an edit changed
-  - Other: trainworld/notes/T-7237-plan.md
+  - Other: Plan: notes/T-7237-plan.md
 - T-7317 [P2] {L:edit-speed} {after:T-7314} {goal:P1} Weekend settling covers only the lines an edit reached
   - Context: Landing 3b of notes/T-7237-plan.md: the weekend half of T-7314. A save keeps its weekend answer while any line anywhere runs its own weekend. Neon, about 70 min.
   - Goal: Weekend settling after an edit grows with the lines it reached
-  - Other: trainworld/notes/T-7237-plan.md
+  - Other: Plan: notes/T-7237-plan.md
 - T-7318 [P1] {L:edit-speed} A second click may lose a line's new train count (taking, 2026-12-20, agent t7318)
   - Context: Found by reading, 12-20 (notes/T-7237-plan.md, possible bug): since T-6567, a stop edit that changes a line's trains, then a second click once the first has settled, may put the old count back (put_back_run). Not seen in play. Test first; if it doesn't fail on master, close it with the test's result. Neon, about 40 min.
   - Goal: Two edits in a row keep the train count the first one set
-  - Other: trainworld/notes/T-7237-plan.md
+  - Other: Plan: notes/T-7237-plan.md
 - T-7320 [P2] {L:edit-speed} {after:T-7312} {goal:P1} Trains' routes are joined across unbuilt stations
   - Context: Landing 11b2b of notes/T-7231-plan.md, split from T-7312: starts with the 10 minute probe that no running line turns at an unbuilt station. Nothing a player sees. Neon, about 85 min.
   - Goal: An unbuilt station changes no running line's route
-  - Other: trainworld/notes/T-7231-plan.md
+  - Other: Plan: notes/T-7231-plan.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -723,9 +720,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5520 [P3] {L:community} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
-- T-7250 [P2] {L:community} Community saves show their game version
-  - Context: Her 12-20, with a screenshot of the Community trains worlds detail (title, author, city, points, lines and stations): 'we should make it so that community saves show the save game version. somewhere in here.' Find where the shared save's version is stored (save header or server record) and show it in that detail. Needs a plan.
-  - Goal: A community save's detail shows which game version it was made on
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
@@ -817,15 +811,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6725 [P3] {L:track-drawing} Lines on blueprint track widen like built ones
   - Context: Her 12-16 on T-6176's two-line width: 'they should look the same as normal lines, dont want to have two different copies. consistenc would be good.' Two lines side by side on blueprint track keep the old width while built pairs widen.
   - Goal: Two lines side by side are drawn the same width on blueprint and built track, from one code path
-- T-7254 [P2] {L:track-drawing} Bundle swaps rotate lines instead of shearing them
-  - Context: Landing A of notes/T-7254-plan.md: the stroke quad is built on the shifted ends, so a line keeps its width across a swap or a double-to-single narrowing. Astra, about 45 min. Then T-7257 (one width per line, waits on her).
-  - Goal: Where lines swap places in a bundle, each keeps its width
-- T-7255 [P2] {L:track-drawing} Reach tool follows trains, turning back included
-  - Context: Her 12-20 on the reach tool (T-7205): 'i want it to work with turnarounds ... highlight all track that is reachable by any train from the starting point. should follow the same turning / other requirements as trains otherwise its not that useful'. Reuse routing's own turn and one-way rules, never a copy. Needs a plan.
-  - Goal: The reach tool marks every track a train could get to from the start, by the game's own rules
-- T-7295 [P2] {L:track-drawing} Her Warsaw save shows an I5 gap on Line 1
-  - Context: Seen since T-7258 landed (12-20): her Warsaw save (day 382) raises the red I5 drawn gap banner on opening, Line 1 piece 449 at z12. Present on master before T-7254, which changes no endpoint. Diagnosis first, about 30 min.
-  - Goal: Her Warsaw save opens with no invariant banner
 - T-7302 [P1] {L:track-drawing} Lines stay on their track and bundle only where they would overlap
   - Context: Her 12-20 ~20:05 (Warsaw day 382, Warszawa Zachodnia; review/warsaw-lone-green-{1,2}-2026-12-20.png), about the 8th time: 'no reason for this green line to thicken here and unthicken shortly after ... lines should only be thin when they are bundled and bundling should only happen when they would overlap.' Her 12-20 ~20:55: bundling starts too early, thickness and angles change too suddenly, and Traffic view still pulls lines off their track; keep the 8800 drawing. Mockup on her save first; she judges it before any code (T-7302-mockup.md).
   - Goal: In every view and zoom a line sits on its own track at full width unless strokes would overlap, and width and angle change gradually
@@ -887,7 +872,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
   - Other: notes/refusals-2026-12-14.md
-- T-7286 [P2] {L:track-simplify} Delete the old Auto and Left/Right join model
+- T-7286 [P2] {L:track-simplify} Delete the old Auto and Left/Right join model (taking, 2026-12-20, agent t7286)
   - Context: Joins were once inferred (Auto, Join::Left, Join::Right); stored per-end ids and node_conns replaced them (T-4826, T-6551). Old saves already convert on load (settle_old_joins). About 250 lines remain in ways.rs, ends.rs, net/conns.rs and wasm/saves.rs.
   - Goal: The old join model is deleted and old saves convert on load into stored joins.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
@@ -980,7 +965,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7319 [P1] {L:track-rework} {after:a-2026-12-20-54} A blueprint station never stops a running line
   - Context: Landing 11b0 of notes/T-7231-plan.md: placing a blueprint station inside a running line's turnback stretch breaks that line at the click, before Construct (in the code since 12-18, not tried in the beta). Running lines keep their route until Construct. Changes rule R33, asked in a-2026-12-20-54. Neon, about 90 min.
   - Goal: Placing a blueprint station changes no running line before Construct
-  - Other: trainworld/notes/T-7231-plan.md
+  - Other: Plan: notes/T-7231-plan.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1056,11 +1041,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Item 1 and 5 of the 12-20 deletions survey: seven old speed programs and test harnesses in sim/ that run on made-up networks, and two debug-only comparison files. Nothing reads them. About 1,750 lines go, none added. Helium, about 40 min.
   - Goal: Those files are gone and every Rust test still passes
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
-- T-7308 [P2] {L:cleanup} Delete the 12 checks nobody has run since November
-  - Context: Item 2 of the 12-20 deletions survey: one-off checks with no runs since 11-19, not in the smoke, skipped by the nightly run or replaced since. About 1,130 lines. Helium, about 25 min.
-  - Goal: The 12 checks are gone and no other check or doc names them
-  - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
-- T-7309 [P3] {L:cleanup} {after:T-7055 and T-7057} Delete the old speed comparison switches in the app
+- T-7309 [P3] {L:cleanup} Delete the old speed comparison switches in the app
   - Context: Item 4 of the 12-20 deletions survey: about 44 of 53 ?perfOff= switches have no caller left and keep older slower code paths alive in drawing and trip calculation. About 380 lines. Touches many app files, so after the drawing clean-ups land.
   - Goal: Only switches a check or tool still uses remain; the game draws and calculates as before
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
@@ -1106,18 +1087,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
-- T-7055 [P3] {L:code-health} Train drawing and train clicking cannot drift apart
-  - Context: networkEval.ts and terminalBays.ts repeat bay overhang, crossover, continuation and phase maths in TRAIN_VS without shared GLSL. PROBE_VS tests only trainDist and lineAt. arriveS exists twice. In sync today. About 60 lines. Neon fold (spare Gemini usage, her 12-18).
-  - Goal: The TS owners export the GLSL, arriveS has one copy, and parity tests cover bay overhangs and continuations.
-  - Other: notes/code-health-sweep-2026-12-18.md finding 6
-- T-7057 [P3] {L:code-health} Train crowding bar cannot differ from forecast
-  - Context: TRAIN_VS repeats the crowding gauge from game/boarding.ts and recovers boat and bus capacity from lineCars with float thresholds. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
-  - Goal: boarding.ts exports GAUGE_GLSL and each line passes its car-equivalent capacity, so live and forecast bars cannot disagree.
-  - Other: notes/code-health-sweep-2026-12-18.md finding 8
-- T-7059 [P3] {L:code-health} Grade badges drawn and clicked by one rule
-  - Context: gradeMarks.ts writes the badge visibility rule in both VS and markAt, writes the level-hide shift inline, and decodes tram crossings with magic numbers instead of CROSS_TRAM in markData.ts. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
-  - Goal: CROSS_TRAM and visibility.ts helpers are reused, with a test that markAt matches VS culling.
-  - Other: notes/code-health-sweep-2026-12-18.md finding 10
 - T-7060 [P3] {L:code-health} Every view difference is listed in VIEW_DIFFERENCES
   - Context: The strokeWidth.test.ts source check skips renderer.ts (pickBand, bandReach, fullTraffic). Paint overlay branches sit outside VIEW_DIFFERENCES, and rendererDraw.ts has separate linesApart and apart rules. In sync today. About 25 lines. Not covered by T-6456. Neon fold (spare Gemini usage, her 12-18).
   - Goal: The check covers renderer.ts, one apart rule is shared, and the remaining view branches are registered.
@@ -1198,18 +1167,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7182 [P3] {L:checks} Held saves swept for drawing banners after each 8800 build
   - Context: Landing 2 of notes/T-7149-plan.md: the clock worker's drawn sweep as one function shared by workers and a Node runner, run hidden after each 8800 build on held saves and her saves; new places go to the inbox. 0 s at landing (the gate form costs 15-40% of an app landing). About 45-60 min, Astra.
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
-- T-7269 [P1] {L:checks} Disk stays at 120 GB free without manual clearing
-  - Context: Her 12-20: 'the storage we've been using has been creeping up continuously. have someone find an actual solution. we should be able to have at least like 120gb free cuz thats what we had before.' C: is at 34.5 GB and world data's Brazil rerun is blocked (needs 44). notes/T-4088.md lists what can go by hand today.
-  - Goal: C: holds 120 GB free in normal work, with each growing store kept in bounds automatically
-- T-7273 [P3] {L:checks} asks.py add stops when an earlier ask matches
-  - Context: Her 12-20 yes. Today asks.py add filed with --new and printed matching earlier asks only after, so a settled question was asked again. It should print the matches and refuse; --new then passes only on a second call naming the ids it read.
-  - Goal: An ask is never filed before its earlier matches have been shown
-- T-7300 [P2] {L:checks} {after:T-7269} Old scratch, run and temp folders clear themselves
+- T-7300 [P2] {L:checks} Old scratch, run and temp folders clear themselves
   - Context: Landing B of notes/T-7269-plan.md: scratch folders over 7 days go unless a tree, doc or open task names them; world_run batches over 7 days keep only reports; Temp tw-* folders, Vite caches and Playwright leftovers go after 2 days; staleTempProfiles goes; nightly_backup keeps 3 days of old/ on disk, 7 on Drive (her a-46). About 9 GB now. Astra, 45-55 min.
   - Goal: These stores stay bounded with no manual clearing
-- T-7301 [P2] {L:checks} A world run never holds back a sim landing (taking, 2026-12-20, agent t7301)
-  - Context: 12-20: T-7253, the last 0.5.0.5 fix, was refused at 17:23 while world data's Indonesia run held the world lock; the cut and 13 finished trees waited about 2 h. Find what refused it and why; if the run can use its own copy of the solver, landings go ahead during runs.
-  - Goal: A sim landing during a world run goes ahead, or the reason it can't is written down
 - T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range
   - Context: Her 12-20: 'is there a reasonable way we could get consistent estimates, or like at leats specify a reasonable range? ... uneasy at watching the cycle of panic / reocnfirmation each time.' The release bench compares one run with a record from another day: the same 0.5.0.4 build read 74% more CPU on 12-20 than on 12-19. She wants it run rarely (update deploys, or a change likely to matter) and documented: docs/orchestrator/publish.md 'The full speed test'. Left: measure the range, have the tool print the verdict, the publish skill's step 10.
   - Goal: A release's speed verdict comes from both builds run in turns, and says slower only outside a range measured on one build against itself

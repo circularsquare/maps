@@ -1,6 +1,18 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7057 [P3] {L:code-health} Train crowding bar cannot differ from forecast (2026-12-20): The unused forecast gauge number is gone. Close check (Neon): done.
+- T-7301 [P2] {L:checks} A world run never holds back a sim landing (2026-12-20): Test saves no longer block landings; the income table the frozen build compiles in now does. Second Helium task. Close check (Neon): done.
+- T-7059 [P3] {L:code-health} Grade badges drawn and clicked by one rule (2026-12-20): markRadius and flatMode own it, end markers included. Close check (Neon): done.
+- T-7055 [P3] {L:code-health} Train drawing and train clicking cannot drift apart (2026-12-20): Parity tests cover walks, partner platforms and reversed runs. Close check (Neon): done.
+- T-7308 [P2] {L:cleanup} Delete the 12 checks nobody has run since November (2026-12-20): Three with no reader, plus startup-timing and t756-reach with their doc lines; the rest of the survey's list still has readers. Close check (Claude Opus): done. (on the worker's report; tree unchanged).
+- T-7273 [P3] {L:checks} asks.py add stops when an earlier ask matches (2026-12-20): asks.py add stops on earlier matches; report asks say when they are refused. First Helium task. Close check (Neon): done.
+- T-7255 [P2] {L:track-drawing} Reach tool follows trains, turning back included (2026-12-20): Reach shares the router's step function; stub turns and shunts count. Close check (Neon): done.
+- T-7269 [P1] {L:checks} Disk stays at 120 GB free without manual clearing (2026-12-20): Landing A: the existing watch jobs keep each store in bounds; landing B is T-7300. Close check (Neon): done.
+- T-7295 [P2] {L:track-drawing} Her Warsaw save shows an I5 gap on Line 1 (2026-12-20): Her Warsaw save opens with no gap banner. Close check (Claude Opus): done. (on the worker's report; tree unchanged).
+- T-7254 [P2] {L:track-drawing} Bundle swaps rotate lines instead of shearing them (2026-12-20): The stroke is built on the shifted ends. Widths over a whole bundle are T-7302's. Close check (Neon): done.
+- T-7250 [P2] {L:community} Community saves show their game version (2026-12-20): The community detail shows the saved game's version; older shares fall back to their share date. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-7252 [P2] {L:loading} {goal:P2} A save keeps demand costs only from a whole solve (2026-12-20): Saved costs need five timed periods from the current network; a zero row counts as a guess. Close check (Neon): done. goal P2 still untrue: loading (NYC/Tokyo/Auto first-load) and editing (undo, panel rows, end-stop drop, station removal) are not yet within 20% of 0.4.7; held by T-6260, T-6596, T-7265, T-6804, T-6805, T-6807 (on the worker's report; tree unchanged).
 - T-7304 [P1] {L:checks} The 0.5.0.5 text in all 15 languages (2026-12-20): Shipped in beta 0.5.0.5: its changelog and new interface text in all 15 languages.
 - T-7303 [P1] {L:checks} Track color buttons work while the reach tool is on (2026-12-20): Shipped in beta 0.5.0.5: the track color buttons work while the reach tool is on, and an edit or undo clears its old coloring.
 - T-6532 [P2] {L:fares} No rider pays more than a set limit (2026-12-20): done; after the 0.5.0.5 cut. Close check (Neon): done. (on the worker's report; tree unchanged).

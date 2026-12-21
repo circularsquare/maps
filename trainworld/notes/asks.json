@@ -22,5 +22,13 @@
     "since": "2026-12-20",
     "by": "orch21",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-20-58",
+    "title": "Yellow around red at Warsaw East: once, then both sides up close?",
+    "text": "In line drawing mockup D (artifacts/trainworld/review/line-mockup-c-vs-d-close.png), yellow is drawn once, beside red, at zooms 14 and 15. At zoom 16, where every line fits on its own track, it is on both sides of red, because its two tracks really do run around red's. Keep it that way? The alternative is once at every zoom, which would put yellow off one of its tracks up close. I'd keep it.",
+    "since": "2026-12-20",
+    "by": "orch21",
+    "role": "main"
   }
 ]

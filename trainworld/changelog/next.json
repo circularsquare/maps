@@ -3,6 +3,68 @@
   "line": "",
   "items": [
     {
+      "id": "c932",
+      "text": "The track reach eyedropper counts turning back, shunts and stub turns, as trains do",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7255",
+      "by": "t7255",
+      "at": "2026-12-21T03:27:18Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false,
+      "note": "extends T-7205"
+    },
+    {
+      "id": "c931",
+      "text": "lines no longer jog sideways where they come off a crossover",
+      "edited": null,
+      "hidden": true,
+      "task": "T-7295",
+      "by": "t7295",
+      "at": "2026-12-21T03:23:51Z",
+      "rev": 2,
+      "area": "schematic",
+      "fix": true,
+      "changed": "2026-12-21T03:24:20Z"
+    },
+    {
+      "id": "c930",
+      "text": "lines keep their width when they swap places on the map or when double track narrows to single track",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7254",
+      "by": "t7254",
+      "at": "2026-12-21T03:21:02Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
+      "id": "c929",
+      "text": "opened community networks show the game version they were shared from",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7250",
+      "by": "t7250",
+      "at": "2026-12-21T03:14:28Z",
+      "rev": 1,
+      "area": "community",
+      "fix": false
+    },
+    {
+      "id": "c928",
+      "text": "Loading a save made while trips were still calculating is as fast as loading any other save.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7252",
+      "by": "t7252",
+      "at": "2026-12-21T03:07:24Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": true
+    },
+    {
       "id": "c927",
       "text": "Fares: no rider pays more than $500 plus $5 per km for a trip, transfer fares aside.",
       "edited": null,
