@@ -26,7 +26,7 @@ export const reachOn = signal(false);
 export const pinned = signal<Pick | null>(null);
 export const calculating = signal(false);
 const hover = signal<Pick | null>(null);
-const reads = new OneRead();
+const reads = new OneRead(() => { calculating.value = false; });
 export const answer = signal<Reach | null>(null);
 export const offsets = signal<number[]>([]);
 
@@ -58,20 +58,16 @@ function useAnswer(a: Reach | null, w: Snapshot, p: Pick) {
   const s = Math.fround(position(w, p)), [lo, hi] = a.bounds;
   if (p.at !== a.start.at && (s > hi || (lo > 0 && s <= lo))) return false;
   offsets.value = [hi - s, s - lo, s, a.way];
-  calculating.value = false;
   return true;
 }
 
 export function watchReach() {
   effect(() => {
     if (tool.value !== "track") reachOn.value = false;
-    if (!reachOn.value) {
-      reads.drop();
-      pinned.value = hover.value = answer.value = null;
-      calculating.value = false;
-      return;
-    }
-    const w = world.value, p = pinned.value ?? hover.value;
+    const w = reachOn.value ? world.value : null;
+    if (!w) pinned.value = hover.value = null;
+    if (answer.peek()?.world !== w) answer.value = null;
+    const p = pinned.value ?? hover.value;
     if (!w || !p || useAnswer(answer.peek(), w, p)) {
       reads.drop();
       calculating.value = false;
@@ -86,7 +82,6 @@ export function watchReach() {
       const edge = edgeOf(w, p.edge);
       if (!data?.length || !edge) {
         answer.value = null;
-        calculating.value = false;
         return;
       }
       const rows = new Map<number, number[][]>();
