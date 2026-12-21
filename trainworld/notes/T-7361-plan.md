@@ -79,8 +79,9 @@ Budget row "UI, text, CSS": typecheck and one screenshot (a bus station's panel,
 
 ## Production files
 trainworld/app/src/i18n/messages/en.json, trainworld/app/src/i18n/context.json, trainworld/app/src/i18n/glossary.json, trainworld/checks/lib/actions.mjs, trainworld/changelog/next.json, trainworld/wiki/brt.md, trainworld/wiki/full-trains.md, trainworld/wiki/station-upgrades.md, trainworld/wiki/waiting-and-changing.md, trainworld/SPEC.md, trainworld/docs/track-and-service.md, trainworld/docs/ui-building.md, trainworld/docs/ui-inspectors.md, trainworld/docs/ui-panels.md, trainworld/docs/demand-plain.md, trainworld/docs/demand-worldwide.md, trainworld/docs/text-style.md
-Written by tools: the 15 languages' files in app/src/i18n/messages/ and sources/, and wiki/read/.
-**Overlap, text merges only:** t5900 and t6366 edit en.json and context.json; t7342 docs/ui-building.md; t7299 and t7360 docs/track-and-service.md; several trees next.json.
+
+## Also changed
+The tools write the 15 language files and the wiki pages that are generated. Text merges only with t5900, t6366, t7342 and t7360.
 
 ## Estimate
 **About 45 minutes:** Astra 20 (its text tasks mostly take 5-10, this one adds docs and wiki), Neon 25 (past catch-up translations took 7-8 a batch of languages, plus lint).

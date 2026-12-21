@@ -69,7 +69,9 @@ Edit time: the same groups are read; ports are added to the ids asked for, linea
 
 ## Production files
 trainworld/app/src/workers/stateRowsParts.ts#isStation#shows#complexSource (new), trainworld/app/src/workers/stateRows.ts#foldComplex#patchNames, trainworld/app/src/workers/clockDemand.ts#renameStation#renameComplex#renameStations, trainworld/app/src/map/stationCircles.ts#circleList, trainworld/app/src/game/achievements.ts#stationRowsOf, trainworld/app/src/ui/inspector/CityDetails.tsx, trainworld/app/src/game/complexLead.ts#complexTitle, trainworld/app/src/workers/stateRowsParts.test.ts, trainworld/docs/ui-map.md, trainworld/docs/ui-inspectors.md, trainworld/changelog/next.json
-**Overlap:** t7347 edits docs/ui-map.md; several trees next.json. No open tree edits the code files. T-7361 also edits docs/ui-inspectors.md, in other lines.
+
+## Overlap
+t7347 and T-7361 edit the same docs in other lines. No open tree edits the code files.
 
 ## Estimate
 **About 40 minutes, Astra** (the task said 30; the rename path and three more readers add about 10). T-7358, a larger change on neighbouring code, took Astra 25 minutes to build.

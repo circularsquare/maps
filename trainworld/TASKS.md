@@ -861,7 +861,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tool is in: simulation trees named in one finish call are stacked, tested once and landed in one step, and a failing tree is set aside by name. Left is the trial, 12-21 to 12-24: count full Rust runs per landed simulation change with artifacts/trainworld/scratch/t7324/count.py, then keep it or take it out.
   - Goal: Under 0.6 full Rust runs per landed simulation change over three days, or the group code is taken out
   - Other: Plan: notes/T-7324-plan.md
-- T-7325 [P2] {L:checks} The smoke check passes on master
+- T-7325 [P2] {L:checks} {after:T-7384} The smoke check passes on master
   - Context: The empty land point moved and the smoke passes all 14 checks on 8800 (12-21). Left: a run without a url on master, once T-7382 and T-7383 are in.
   - Goal: smoke.mjs passes on master with and without a url
 - T-7346 [P3] {L:checks} Repair or delete outdated game checks
