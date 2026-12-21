@@ -296,27 +296,14 @@ function StopsHead({ l, bus }: { l: LineInput; bus: ClockBus }) {
   );
 }
 
-/** Skipped BRT stations along this route, grouped by what is still to build (`Reach::why` bits 1 and 2). */
 function SkippedStations({ bus, names }: { bus: ClockBus; names: ReadonlyMap<string, string> }) {
-  const unbuilt: number[] = [], lanes: number[] = [];
-  const seen1 = new Set<number>(), seen2 = new Set<number>();
-  for (const r of bus.reach) {
-    if ((r.why & 1) && !seen1.has(r.node)) { seen1.add(r.node); unbuilt.push(r.node); }
-    if ((r.why & 2) && !seen2.has(r.node)) { seen2.add(r.node); lanes.push(r.node); }
-  }
-  if (!unbuilt.length && !lanes.length) return null;
+  const nodes = [...new Set(bus.reach.filter((r) => r.unbuilt).map((r) => r.node))];
+  if (!nodes.length) return null;
   const label = (n: number) => names.get(String(n)) ?? t("busInspector.station");
-  const line = (key: "busInspector.skipsUnbuilt" | "busInspector.skipsLanes", nodes: number[]) =>
-    nodes.length > 0 && (
-      <p class="note muted" data-tip={nodes.length > 1 ? nodes.map(label).join(", ") : undefined}>
-        {t(key, { count: nodes.length, name: label(nodes[0]) })}
-      </p>
-    );
   return (
-    <>
-      {line("busInspector.skipsUnbuilt", unbuilt)}
-      {line("busInspector.skipsLanes", lanes)}
-    </>
+    <p class="note muted" data-tip={nodes.length > 1 ? nodes.map(label).join(", ") : undefined}>
+      {t("busInspector.skipsUnbuilt", { count: nodes.length, name: label(nodes[0]) })}
+    </p>
   );
 }
 
@@ -531,8 +518,9 @@ export function BusInspector({ id }: { id: string }) {
   const handShown = flip ? handIdx.slice().reverse() : handIdx;
   // a bus stands the line's dwell at train stations and a short stand at its other stops; a boat the dwell at each port
   const mid = bus.stops.slice(1, -1);
-  const lap = mid.filter((s) => s.station >= 0).length * st.dwellS + (mid.filter((s) => s.station < 0).length + (bus.street.length >> 1)) * STREET_STAND_S;
-  const standing = ferry ? undefined : st.loop ? lap + st.dwellS : 2 * lap;
+  const stand = (s: ClockBus["stops"][number]) => s.station >= 0 && !w.nodes.get(s.station)?.brtStation ? st.dwellS : STREET_STAND_S;
+  const lap = mid.reduce((sum, s) => sum + stand(s), (bus.street.length >> 1) * STREET_STAND_S);
+  const standing = ferry ? undefined : st.loop ? lap + (first.station < 0 ? st.dwellS : stand(first)) : 2 * lap;
   const between = (r: StopRow & { kind: "street" }) => {
     const anchored = rows.filter((x) => x.kind === "end" || x.kind === "station");
     const from = anchored[r.from] as StopRow & { kind: "end" | "station" } | undefined;

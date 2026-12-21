@@ -608,8 +608,8 @@ lighter; at most 16 of each.
   (planned or constructed line) a Stop spacing row follows with a stepper from 400 m to 100 km. Its first step,
   400 m, is the automatic placing (track-and-service.md 6.7, T-2947): the stops are about that far apart and
   every station and crossing is one. A click on the value takes a typed distance in the shown unit (anything
-  under 400 m is 400). Under Manual there is no row. When a constructed bus line passes BRT stations it cannot stop at
-  yet (unbuilt station, blueprint BRT lanes, or both), a muted note under Stops says why and what to build (`SkippedStations`,
+  under 400 m is 400). Under Manual there is no row. When a constructed bus line passes unbuilt BRT stations,
+  a muted note under Stops says which stations it skips until construction (`SkippedStations`,
   hover lists names when more than one).
   Each step is one undoable edit, the map's stops and the list following at once, and the route tool's
   preview uses the line's stops.
@@ -620,7 +620,7 @@ lighter; at most 16 of each.
   click. Within 120 m of the point on the route nearest a station the line can serve, the
   marker snaps to that point and the tag names the station; a click there adds the station's stop, on the route (on a
   Manual line, a station passed twice at least 1 km apart along the road snaps and takes a stop on each pass). Near a
-  skipped BRT station the marker does not snap, the tag names it and adds why buses do not stop there yet, and a click
+  skipped BRT station the marker does not snap, the tag names it and says it is unbuilt, and a click
   adds a plain stop where clicked (which becomes the station's stop once built).
   Away from stations, within 60 m of where the route passes nearest another bus line's stop that is within
   100 m of the route (`BUS_XFER_M`, demand's station merge; T-2992), the marker snaps there and the tag names

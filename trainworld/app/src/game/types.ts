@@ -78,7 +78,7 @@ export interface StationInput {
   line?: ArrayLike<number>;
   /** T-2194: a port, for ferries (no track or platform), and its berth, longitude and latitude */
   port?: [number, number];
-  /** T-3378: a BRT station beside a road (no track), where only BRT lines stop */
+  /** T-3378: a BRT station beside a road (no track), where any bus line can stop */
   brt?: true;
   kind?: number;
   /** a tram stop: tram track's own 20-80 m platform (T-2926) */

@@ -967,9 +967,6 @@ fn brt_lane_has_no_bus_cap() {
     assert!(a.line_held(l1).iter().all(|&x| x == 0.0));
 }
 
-/// T-3378 stage 3: a BRT station beside the road, constructed for its flat price: only a BRT line stops there,
-/// standing no dwell, its stop costing `BRT_STATION_STOP_S`; a plain line passes it until it goes on BRT. It takes
-/// no upgrade (its waiting room is built in), pays a tram stop's upkeep, saves in `LBT1` and is removed with its node.
 /// T-4382: a BRT line stops at every BRT station it passes, however close two are, on automatic stops and by hand.
 #[test]
 fn a_brt_line_stops_at_each_of_two_close_brt_stations() {
@@ -996,7 +993,40 @@ fn a_brt_line_stops_at_each_of_two_close_brt_stations() {
 }
 
 #[test]
-fn a_brt_station_serves_brt_lines_only() {
+fn old_manual_plain_bus_stops_keep_their_places() {
+    let mut a = api();
+    let (_, stations) = rail(&mut a, 8, 2000.0);
+    let b = a.new_line_id();
+    assert_eq!(a.set_bus_line(b, &[500.0, 100.0, 1.0, 7500.0, 100.0, 3.0], 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0);
+    assert_eq!(a.set_bus_hand(b), 0);
+    assert_eq!(a.construct_line(b), 0);
+    for x in [3000.0, 4100.0] {
+        assert_eq!(a.set_bus_stop(b, x, 100.0, true), 0);
+    }
+    let places = |a: &TrackApi| stops(a, b).iter().map(|s| (s[1], s[5])).collect::<Vec<_>>();
+    let original = places(&a);
+    assert_eq!(original[1], (3000.0, -1.0));
+    assert_eq!(original[2], (4000.0, stations[2] as f64));
+    for x in [3030.0, 4100.0, 5000.0] {
+        assert_eq!(a.add_brt_station(x, 120.0, 0.0, "Road".into()), 0);
+    }
+    let road = a.last_brt_station();
+    assert_eq!(a.construct_all(), 0);
+    assert_ne!(places(&a), original);
+    let saved = a.save();
+    a.set_load_level(save::BUS_STATIONS_LEVEL - 1);
+    assert!(a.load(&saved));
+    assert_eq!(places(&a), original);
+    assert_eq!(a.set_bus_stop(b, 5000.0, 100.0, true), 0);
+    let now = places(&a);
+    assert_eq!(now[3], (5000.0, road as f64));
+    let saved = a.save();
+    assert!(a.load(&saved));
+    assert_eq!(places(&a), now);
+}
+
+#[test]
+fn a_brt_station_serves_all_bus_lines() {
     let mut a = api();
     let line = |a: &mut TrackApi, y: f64| {
         let l = a.new_line_id();
@@ -1017,18 +1047,23 @@ fn a_brt_station_serves_brt_lines_only() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!((cash - a.cash() - BRT_STATION_COST).abs() < 1e-9, "{}", cash - a.cash());
     let at = |a: &TrackApi, l: u32| stops(a, l).iter().position(|c| c[5] == s as f64);
-    assert!(at(&a, p).is_none(), "a plain line passes it: {:?}", stops(&a, p));
-    let k = at(&a, b).expect("the BRT line stops there");
-    assert_eq!(stops(&a, b)[k][4], KIND_STATION as f64);
-    // no dwell of the line's 30 s: it stands its stop's 18 s
-    let (arr, dep) = (a.stop_times(b, 0, 0), a.stop_departures(b, 0, 0));
-    assert!((dep[k] - arr[k] - BRT_STATION_STOP_S).abs() < 1e-6, "{} {}", arr[k], dep[k]);
-    // the plain line on BRT stops there once its lanes are built (T-3944: until then they are in the blueprint)
+    for (l, y, stand, cap) in [(p, 0.0, bus::STREET_DWELL_S, 200.0), (b, 5.0, BRT_STATION_STOP_S, 667.0)] {
+        let k = at(&a, l).expect("both lines stop there");
+        let stop = &stops(&a, l)[k];
+        assert_eq!((stop[1], stop[2], stop[4]), (3000.0, y, KIND_STATION as f64));
+        let (arr, dep) = (a.stop_times(l, 0, 0), a.stop_departures(l, 0, 0));
+        assert!((dep[k] - arr[k] - stand).abs() < 1e-6, "{} {}", arr[k], dep[k]);
+        let hop = bus::Pace::default().brt(l == b).auto_time(stops(&a, l)[k - 1][3], stop[3]);
+        let cost = crate::track::streets::BUS_STOP_S - (hop - (dep[k] - dep[k - 1]));
+        assert!((cost - if l == b { 18.0 } else { 28.0 }).abs() < 1e-6, "{cost}");
+        assert_eq!(a.w.svc.lines[l as usize].waiting_cap(&a.w.net, 0, k).round(), cap);
+    }
     assert_eq!(a.set_bus_brt(p, true), 0, "{}", a.issues());
-    assert!(a.bus_brt_bp(p) && at(&a, p).is_none());
+    assert!(a.bus_brt_bp(p) && at(&a, p).is_some());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.bus_brt(p) && at(&a, p).is_some());
     assert_eq!(a.set_bus_brt(p, false), 0, "{}", a.issues());
+    assert!(at(&a, p).is_some());
     // T-4012: the waiting room is built in, so no upgrade is sold
     assert_ne!(a.set_station_upgrade(&[s], crate::track::upgrades::PARK_RIDE, true), 0);
     assert_ne!(a.set_station_upgrade(&[s], crate::track::upgrades::WAITING_ROOM, true), 0);
@@ -1041,7 +1076,7 @@ fn a_brt_station_serves_brt_lines_only() {
     assert!(saved.windows(4).any(|w| w == b"LBT1"));
     assert!(a.load(&saved));
     let s = a.brt_stations()[0];
-    assert!(a.w.net.station_road(s) == Some(0.0) && at(&a, b).is_some() && at(&a, p).is_none());
+    assert!(a.w.net.station_road(s) == Some(0.0) && at(&a, b).is_some() && at(&a, p).is_some());
     // removed as any station a bus passes is (its node with it): the line stops there no more
     assert_eq!(a.remove_station(s), 0, "{}", a.issues());
     // (its services worked out after its answer, as the clock worker does before its state: T-4272)
@@ -1886,21 +1921,16 @@ fn a_built_bus_line_says_which_brt_stations_it_skips() {
     };
     let has_stop = |a: &TrackApi, l: u32, s: u32| stops(a, l).iter().any(|c| c[5] == s as f64);
 
-    assert_eq!(reach(&a, brt_built), vec![(s_built, 0), (s_bp, crate::track::bus::SKIP_STATION)]);
-    assert!(has_stop(&a, brt_built, s_built) && !has_stop(&a, brt_built, s_bp));
-
-    assert_eq!(reach(&a, brt_bp), vec![(s_built, crate::track::bus::SKIP_LANES), (s_bp, crate::track::bus::SKIP_STATION | crate::track::bus::SKIP_LANES)]);
-    assert!(!has_stop(&a, brt_bp, s_built) && !has_stop(&a, brt_bp, s_bp));
-
-    assert!(reach(&a, plain).is_empty(), "a plain line leaves BRT stations out: {:?}", reach(&a, plain));
-    assert!(!has_stop(&a, plain, s_built) && !has_stop(&a, plain, s_bp));
+    for l in [plain, brt_built, brt_bp] {
+        assert_eq!(reach(&a, l), vec![(s_built, 0), (s_bp, 1)]);
+        assert!(has_stop(&a, l, s_built) && !has_stop(&a, l, s_bp));
+    }
 
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert_eq!(reach(&a, brt_built), vec![(s_built, 0), (s_bp, 0)]);
-    assert_eq!(reach(&a, brt_bp), vec![(s_built, 0), (s_bp, 0)]);
-    assert!(has_stop(&a, brt_built, s_built) && has_stop(&a, brt_built, s_bp));
-    assert!(has_stop(&a, brt_bp, s_built) && has_stop(&a, brt_bp, s_bp));
-    assert!(reach(&a, plain).is_empty());
+    for l in [plain, brt_built, brt_bp] {
+        assert_eq!(reach(&a, l), vec![(s_built, 0), (s_bp, 0)]);
+        assert!(has_stop(&a, l, s_built) && has_stop(&a, l, s_bp));
+    }
 }
 
 #[test]

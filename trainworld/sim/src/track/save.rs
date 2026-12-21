@@ -485,6 +485,9 @@ const _: () = assert!(LEVEL >= THROUGH_TRACK_LEVEL);
 /// search every line's whole-gap end stands once on load (`Network::end_k_old`, no new bytes).
 pub const END_GAPS_LEVEL: u32 = 108;
 const _: () = assert!(LEVEL >= END_GAPS_LEVEL);
+/// Older Manual plain bus stops predate BRT station snapping.
+pub const BUS_STATIONS_LEVEL: u32 = 109;
+const _: () = assert!(LEVEL >= BUS_STATIONS_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.

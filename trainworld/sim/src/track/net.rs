@@ -304,7 +304,7 @@ pub struct StationData {
     /// stays its part in the complex's name (the app's `nameSource`) either way.
     pub own: String,
     /// T-3378: a BRT station: on no track, beside a road running on this heading (plane radians, the
-    /// platform's axis). Only BRT lines stop there (`bus::reach`). None for every other station.
+    /// platform's axis). Any bus line can stop there (`bus::reach`). None for every other station.
     pub road: Option<f64>,
     /// T-4035, T-5041: where each of its platforms lies by track (flat list, empty for a legacy station by its node's axis).
     pub at: PlatformsAt,
@@ -1100,8 +1100,8 @@ pub struct Touch {
     /// T-4080: where kept bus stops were made, moved or removed: the bus lines passing near place their stops again
     pub keeps: Vec<[f64; 2]>,
     /// T-4249: where a station was made or removed, built, made a BRT station or moved (from and to), and whether it
-    /// was constructed before or after: what a bus line's stops read of it (`bus::lines_touched`)
-    pub station_places: Vec<([f64; 2], bool)>,
+    /// was constructed or a BRT station before or after: what a bus line's stops read of it (`bus::lines_touched`)
+    pub station_places: Vec<([f64; 2], bool, bool)>,
     /// T-4249: the routes of bus lines set, as they were and as they are, where the route or its stops' rules
     /// changed or the line came or went: the bus lines crossing one place their stops again
     pub bus_routes: Vec<Vec<[f64; 2]>>,

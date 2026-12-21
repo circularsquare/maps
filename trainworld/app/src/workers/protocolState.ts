@@ -302,7 +302,7 @@ export interface ClockNode {
   bus?: true;
   /** T-2194: a port (a station for ferries, no track) and its berth, longitude and latitude */
   port?: [number, number];
-  /** T-3378: a BRT station: no track, beside a road along `heading`; only BRT lines stop there */
+  /** T-3378: a BRT station: no track, beside a road along `heading`; any bus line can stop there */
   brtStation?: true;
 }
 
@@ -462,8 +462,8 @@ export interface ClockBus {
   newM: number;
   /** T-3378: its part of the lanes' upkeep, road metres (a lane two lines share, half each); 0 off BRT */
   laneM: number;
-  /** Each pass of the route within reach of a station: node, the route point for that pass, and why it is skipped (0 stoppable, bit 1 unbuilt BRT station, bit 2 blueprint BRT lanes). */
-  reach: { node: number; x: number; y: number; lng: number; lat: number; why: number }[];
+  /** Each pass of the route within reach of a station: node, the route point for that pass, and whether construction is pending on a running line. */
+  reach: { node: number; x: number; y: number; lng: number; lat: number; unbuilt: boolean }[];
   /** `route` and `street` as longitude, latitude pairs, flat */
   routeLL: number[];
   streetLL: number[];

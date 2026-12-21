@@ -955,7 +955,8 @@ impl Network {
             let a = seen(self, n);
             if a != b {
                 let built = [a, b].iter().any(|x| x.is_some_and(|x| x.0));
-                self.touch.station_places.push(([self.node_x[n as usize], self.node_y[n as usize]], built));
+                let brt = [a, b].iter().any(|x| x.is_some_and(|x| x.1.is_some()));
+                self.touch.station_places.push(([self.node_x[n as usize], self.node_y[n as usize]], built, brt));
             }
         }
         let after = self.station_data(node).map(|d| StationData { id: self.station_of(node), ..d });

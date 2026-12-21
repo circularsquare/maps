@@ -25,7 +25,7 @@ import { pickOnRoute, type Meeting, type RouteHit, type RoutePoint, type RoutePo
 /** The route takes a click this near, CSS px. */
 const ROUTE_SLOP_PX = 8;
 
-/** What is under the pointer: a point of the route (`name` the station whose stop it would be; `why` non-zero when skipped) */
+/** What is under the pointer: a point of the route (`name` the station whose stop it would be; `unbuilt` true when skipped) */
 type Hit =
   | { kind: "end" }
   | { kind: "stop"; x: number; y: number; name: string | undefined; oneWay?: boolean }
@@ -87,8 +87,8 @@ export class BusStopMarkers {
   private size = 0;
   private scratch: [number, number] = [0, 0];
   private names = new Map<string, string>();
-  /** each pass of the route within reach of a station, at its route point, with skip reason (`why`, 0 = stoppable) */
-  private reachOn: { p: RoutePoint; node: number; why: number }[] = [];
+  /** each pass of the route within reach of a station, at its route point, including unbuilt stations */
+  private reachOn: { p: RoutePoint; node: number; unbuilt: boolean }[] = [];
   /** T-2992: other bus lines' stops near enough the route to change at, each at the route's point
    * nearest it, with the line's name */
   private meetOn: Meeting[] = [];
@@ -151,7 +151,7 @@ export class BusStopMarkers {
     this.span = { first: start.i + start.k, last: end.distance === Infinity ? Infinity : end.i + end.k };
     this.merc = merc;
     this.names = names;
-    this.reachOn = bus.reach.map((s) => ({ p: { x: s.x, y: s.y, lng: s.lng, lat: s.lat }, node: s.node, why: s.why }));
+    this.reachOn = bus.reach.map((s) => ({ p: { x: s.x, y: s.y, lng: s.lng, lat: s.lat }, node: s.node, unbuilt: s.unbuilt }));
     this.meetOn = [];
     const w = world.peek()!;
     for (const o of w.save.lines) {
@@ -259,8 +259,8 @@ export class BusStopMarkers {
     this.ghost.style.display = this.ghostAt ? "" : "none";
     this.map.getCanvas().style.cursor = hit && hit.kind !== "end" ? "pointer" : "crosshair";
     if (!hit || hit.kind === "end") return this.hideTag();
-    const skipLine = hit.kind === "route" && hit.why
-      ? [t("stopMarkers.busSkip", { why: hit.why === 1 ? "station" : hit.why === 2 ? "lanes" : "both" })]
+    const skipLine = hit.kind === "route" && hit.unbuilt
+      ? [t("stopMarkers.busUnbuilt")]
       : [];
     const lines = hit.kind === "stop" ? [...(hit.name ? [hit.name] : []), ...(hit.oneWay ? [t("stopMarkers.oneWay")] : []), t("stopMarkers.remove")]
       : [...(hit.name ? [hit.name] : []), ...skipLine, t("stopMarkers.add"), ...(hit.snapped && !touchInput.peek() ? [t("stopMarkers.addExact")] : [])];

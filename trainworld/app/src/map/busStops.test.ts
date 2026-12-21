@@ -24,8 +24,8 @@ const pass1 = pt(1000, 0);
 const pass2 = pt(1000, 150);
 const names = new Map([["42", "Elm St"], ["99", "Oak St"]]);
 const reachOn = [
-  { p: pass1, node: 42, why: 0 },
-  { p: pass2, node: 42, why: 0 },
+  { p: pass1, node: 42, unbuilt: false },
+  { p: pass2, node: 42, unbuilt: false },
 ];
 const stops: ClockBus["stops"] = [
   { id: 42, x: pass1.x, y: pass1.y, lng: pass1.lng, lat: pass1.lat, kind: 1, station: 42 },
@@ -35,21 +35,23 @@ const stops: ClockBus["stops"] = [
 const hit2 = pickOnRoute(stops, reachOn, [], names, pt(1000, 145), span);
 assert(hit2 !== null, "pass 2 should be pickable when pass 1 is 150 m away");
 assert(hit2.x === pass2.x && hit2.y === pass2.y && hit2.snapped, `expected snap to pass 2, got ${JSON.stringify(hit2)}`);
-assert(hit2.name === "Elm St" && hit2.why === undefined, `expected Elm St with no skip why, got ${JSON.stringify(hit2)}`);
+assert(hit2.name === "Elm St" && hit2.unbuilt === undefined, `expected Elm St without a skip, got ${JSON.stringify(hit2)}`);
 
 // Hovering pass 1 where the stop already exists must return null
 const hit1 = pickOnRoute(stops, reachOn, [], names, pt(1000, 5), span);
 assert(hit1 === null, `pass 1 already has a stop, expected null, got ${JSON.stringify(hit1)}`);
 
-// Hovering near a skipped BRT station gives name and why without snapping
+// Hovering near a skipped BRT station gives name and construction status without snapping
 const skipAt = pt(2000, 0);
 const hereSkip = pt(2000, 30);
-const hitSkip = pickOnRoute([], [{ p: skipAt, node: 99, why: 1 }], [], names, hereSkip, span);
+const hitSkip = pickOnRoute([], [{ p: skipAt, node: 99, unbuilt: true }], [], names, hereSkip, span);
 assert(hitSkip !== null, "skipped BRT station area should still allow adding a plain stop");
 assert(hitSkip.x === hereSkip.x && hitSkip.y === hereSkip.y && !hitSkip.snapped, `skipped BRT should not snap, got ${JSON.stringify(hitSkip)}`);
-assert(hitSkip.name === "Oak St" && hitSkip.why === 1, `expected Oak St with why 1, got ${JSON.stringify(hitSkip)}`);
+assert(hitSkip.name === "Oak St" && hitSkip.unbuilt === true, `expected Oak St to be unbuilt, got ${JSON.stringify(hitSkip)}`);
 
 const station = [reachOn[0]];
+const plain = [{ ...stops[0], ...pt(1000, 49), station: -1 }];
+assert(!pickOnRoute(plain, station, [], names, pt(1000, 110), span), "the snapped station point is within 50 m of a plain stop");
 const atStation = (d: number, exact = false) => pickOnRoute([], station, [], names, pt(1000, d), span, exact);
 const close = atStation(119.99);
 assert(close?.snapped && close.y === 0 && !("exact" in close), "just inside 120 m joins the station");
@@ -70,8 +72,8 @@ assert(transfer && !transfer.snapped && transfer.y === 60.01 && transfer.name ==
 assert(!atBus(101)?.name, "no transfer beyond 100 m");
 const conflict = pickOnRoute([], station, [meeting(110)], names, pt(1000, 155), span);
 assert(conflict && !conflict.snapped && conflict.y === 155 && conflict.name === "Crosstown" && !("exact" in conflict), "a bus snap cannot pull the stop onto a station");
-const future = pickOnRoute([], [...station, { p: pt(1000, 160), node: 99, why: 1 }], [], names, pt(1000, 150), span);
-assert(future?.why === 1 && !future.snapped && !("exact" in future), "an unopened BRT stop can join later beside another station");
+const future = pickOnRoute([], [...station, { p: pt(1000, 160), node: 99, unbuilt: true }], [], names, pt(1000, 150), span);
+assert(future?.unbuilt === true && !future.snapped && !("exact" in future), "an unopened BRT stop can join later beside another station");
 
 const inside = { first: 150, last: 850 };
 assert(!pickOnRoute([], [], [], names, pt(1000, 10), inside), "no marker before the first stop");

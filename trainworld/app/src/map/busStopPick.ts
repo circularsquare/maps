@@ -20,21 +20,21 @@ export interface RouteHit {
   mx: number;
   my: number;
   name?: string;
-  why?: number;
+  unbuilt?: true;
   snapped: boolean;
   exact?: true;
 }
 
 const metres = (a: { lng: number; lat: number }, b: { lng: number; lat: number }) => metresBetween(a.lng, a.lat, b.lng, b.lat);
 
-type Pass = { p: RoutePoint; node: number; why: number };
+type Pass = { p: RoutePoint; node: number; unbuilt: boolean };
 export interface Meeting { p: RoutePosition; stop: ClockBus["stops"][number]; name: string }
 
 /** Segment index plus fraction distinguishes nearby stretches on a winding route. */
 export interface RoutePosition extends RoutePoint { along: number }
 export interface StopSpan { first: number; last: number }
 
-const canStop = (s: Pass) => s.why === 0;
+const canStop = (s: Pass) => !s.unbuilt;
 
 export function pickOnRoute(
   stops: ClockBus["stops"],
@@ -80,5 +80,5 @@ export function pickOnRoute(
   const [mx, my] = toMerc01(p.lng, p.lat);
   const pass = station ?? skipped;
   const name = pass ? names.get(String(pass.node)) ?? t("stopMarkers.station") : (meet ?? join)?.name;
-  return { kind: "route", x: p.x, y: p.y, mx, my, ...(name ? { name } : {}), ...(pass?.why ? { why: pass.why } : {}), snapped: p !== here, ...(exact ? { exact } : {}) };
+  return { kind: "route", x: p.x, y: p.y, mx, my, ...(name ? { name } : {}), ...(pass?.unbuilt ? { unbuilt: true } : {}), snapped: p !== here, ...(exact ? { exact } : {}) };
 }

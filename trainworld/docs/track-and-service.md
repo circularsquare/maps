@@ -492,7 +492,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   among its stops is a tram line (`line_tram`, T-3889); it may stop at rail stations and run on regular and
   high-speed track, its trams capped at 75 km/h wherever they run (`line_top`; slower track and limits still apply),
   and shares that track's capacity as a train does. A line with no tram stop is a train line, routed over rail
-  track only (`find_path_side`'s `tram`; a line's whole stops decide), and a stop edit that would need tram track is refused (`TramTrack`: "Trains can't run on tram track."), as is an edit that would leave a train line on tram track. A train or tram line takes no station without track as a stop, a ferry port or a BRT station (`NoTrackStop`, `"PortStop"`: "Ferry ports are for ferry lines."; `"BrtStop"`: "BRT stations are for BRT lines."; checked in `TrackWorld::check`, so an edit is refused when it adds such a stop and `set_stops` refuses while the stop stays; a save that has one drops that stop when it loads, and a line left with no route is routed again on its track where that works; the line tool's tier 10 draws it as unreachable). A stop
+  track only (`find_path_side`'s `tram`; a line's whole stops decide), and a stop edit that would need tram track is refused (`TramTrack`: "Trains can't run on tram track."), as is an edit that would leave a train line on tram track. A train or tram line takes no station without track as a stop, a ferry port or a BRT station (`NoTrackStop`, `"PortStop"`: "Ferry ports are for ferry lines."; `"BrtStop"`: "BRT stations are for bus lines."; checked in `TrackWorld::check`, so an edit is refused when it adds such a stop and `set_stops` refuses while the stop stays; a save that has one drops that stop when it loads, and a line left with no route is routed again on its track where that works; the line tool's tier 10 draws it as unreachable). A stop
   edit that adds a line's first tram stop or takes its last changes its kind (`Network::fit_kind`, not on undo):
   high-speed trains go, over 4 cars become 2, and the dwell and turnaround follow where they were the old kind's
   defaults. A tram line
@@ -3046,7 +3046,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   the next 30 minutes would take (this train's room each; the gap since the last train stands for
   the headway), at most what the stop holds, 5 m deep at 0.3 m² a rider: 5,000 on a station's or a port's
   platform side (300 m, `WAITING_CAP`, whatever its platform), 200 at a bus stop, which has no platform (a
-  bus's 12 m, `BUS_STOP_WAITING`), 667 at a BRT station (its 40 m platform). Whoever comes when it is full is
+  bus's 12 m, `BUS_STOP_WAITING`), 667 for a BRT line at a BRT station (its 40 m platform). Whoever comes when it is full is
   turned away, the latest arrivals first. Demand holds its riders to the same queue, though not to what the
   stop holds (docs/demand-kernel.md step 7), so on a line
   short of trains the platforms fill and every peak train leaves full, and the riders beyond those
@@ -3193,7 +3193,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   line. A line with its own spacing or stops by hand keeps its own stops (below); a line crossing it
   still stops at the crossing, where a hand stop placed at it is shared.
   An edit places again the stops of the bus lines it can move (T-4249, `bus::lines_touched`): those within 200 m of a
-  station made, removed, constructed, made a BRT station or moved (a constructed line: of a constructed station only),
+  station made, removed, constructed, made a BRT station or moved (constructed lines see constructed stations and all BRT stations),
   and every bus line crossing one of those (each reads the stations the other reaches); those crossing a bus route
   set, as it was and as it is; those within 50 m of a kept stop made, moved or removed. Every stop is on the route
   (T-2982): a station's stop where the route passes nearest the station, never on the station's
@@ -3275,7 +3275,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   edit; the buses it needs beyond that size's spares are bought, the old ones stay as spares. Demand tells a bus line
   by its vehicle holding less than a tram section (`Network::bus_line`), so every bus size stays under one; the
   boarding account keeps no platform crowd at its stops that are no station, and a stop holds at most 200
-  waiting each way, a BRT station 667 (6.6, T-4052). The riders full buses leave at a stop (the line panel, the
+  waiting each way, or 667 for a BRT line at a BRT station (6.6, T-4052). The riders full buses leave at a stop (the line panel, the
   issues list's crowding row) count once each, however many buses they miss, and not those turned away from a
   full stop (6.6 "What the panels show").
 - **Street speeds**: a zone's pack gives its cells' people and jobs, the zone of each cell and the zones'
@@ -3320,11 +3320,11 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   game day), a tram stop's (`BRT_STATION_COST`, `UPKEEP_BRT_STATION`), its own Construct row (kind 17); the
   it is sold no upgrade (Anita 11-21, T-4012: the waiting room is built in, shown in the station's upgrades as bought and
   not removable; no park and ride, though one from an older save still loads and can be removed; a waiting room an
-  older save bought is dropped on load), a passage joins it as any station, no building, no platform or track rows. Only a
-  line on BRT stops there (`bus::reach` leaves BRT stations out for a plain line, which passes them; a line switched
-  to BRT stops there once its lanes are built; a constructed line that passes a BRT station it cannot stop at yet —
-  unbuilt station, blueprint BRT lanes, or both — lists it in `Plan::reach` with `why` so its panel note and Manual
-  hover tag say what to build). At a BRT station a BRT line stands no dwell, and its stop costs 18 s
+  older save bought is dropped on load), a passage joins it as any station, no building, no platform or track rows. Any
+  bus line can stop there. A constructed line lists unbuilt BRT stations in `Plan::reach` with `unbuilt` set so
+  its panel and Manual hover can say what to build. On saves before level 109, `keep_hand_stops` preserves
+  placed Manual stops that would newly snap to a BRT station by pinning street stops and moving train station
+  clicks to the station's route point. Neither bus type adds line dwell here. A BRT bus's stop costs 18 s
   (`BRT_STATION_STOP_S`) in place of 28: the hop arriving there is 10 s shorter and the bus stands the 18 s inside it
   (`bus::profile_cut`). People reach it as any station (walk, car, 6 nearest); in demand's snapshot it carries
   `upgrades::BRT_STATION`, so a wait there counts 0.8 as in a waiting room (`wait_factor`), and a station of BRT

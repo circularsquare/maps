@@ -273,7 +273,8 @@ impl Network {
                 // T-4249: a station moved (a blueprint's node) is seen by the bus lines near where it was and is
                 if old.is_some() && self.platform_len(id) > 0 && (self.node_x[i], self.node_y[i]) != (d.x, d.y) {
                     let built = self.station_built(id);
-                    self.touch.station_places.extend([([self.node_x[i], self.node_y[i]], built), ([d.x, d.y], built)]);
+                    let brt = self.is_brt_station(id);
+                    self.touch.station_places.extend([([self.node_x[i], self.node_y[i]], built, brt), ([d.x, d.y], built, brt)]);
                 }
                 self.node_alive[i] = true;
                 self.node_x[i] = d.x;

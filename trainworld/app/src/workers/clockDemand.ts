@@ -642,7 +642,7 @@ export function busRow(a: TrackApi, id: number, nodes: ClockNode[]): ClockBus {
   for (let k = 0; k + 5 < rs.length; k += 6) {
     reachAt.set(rs[k], [rs[k + 1], rs[k + 2]]);
     const [lng, lat] = packLngLat(rs[k + 3], rs[k + 4]);
-    reach.push({ node: rs[k], x: rs[k + 3], y: rs[k + 4], lng, lat, why: rs[k + 5] });
+    reach.push({ node: rs[k], x: rs[k + 3], y: rs[k + 4], lng, lat, unbuilt: rs[k + 5] === 1 });
   }
   const stops: ClockBus["stops"] = [];
   for (let k = 0; k + 7 < st.length; k += 8) {
