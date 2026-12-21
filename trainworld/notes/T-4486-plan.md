@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-21 08:19 (orchestrator, answering t7341's question 1):** Yes: --area track --fix. My mistake in the brief; there is no building area. Question: "T-7341 asks for area building, plan says build, but changelog.py AREAS only has track for this. Use --area track --fix? I would use track as the building area."
 
+**Call made mid-build, 12-21 08:22 (orchestrator, answering t7341's question 2):** Yes, update the field names in both: the same track type and four tracks asserted, only read from track and tracks. Take the kind numbers from the written table, not as bare 1 and 3, so the check follows the simulation. Name both lines, old and new, in your report, and say that master's quad:true reading was already stale. Question: "T-7341 check readers t3153:139 and t3166:171 expect hsr/tram and quad:true in previewKey. Master routeReq already sends tracks:4 and no quad field. OK to read track:1 or 3 and tracks:4 for the same high-speed/tram four-track expectation? I would update both stale field names, keeping all behavior assertions."
+
 Written 12-21 against master 85af5ee8a; revised the same day at af2e716c2 with the plan check (notes/T-4486-check.md and its three reads). By reading; nothing was run. In prose and tables, paths are under `trainworld/app/src/` unless they start with `sim/`, `docs/` or `checks/`. "The switch" is defined under "Hidden until the chain ends".
 
 **The ids:** landing A is T-7341. T-4486 is landing B; ARCHIVE.md has it as "closed without code: folded into T-4335 as stage M4" (T-4487 to T-4490 too), so reopen it or land it under T-4335.
