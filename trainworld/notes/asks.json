@@ -94,5 +94,13 @@
     "since": "2026-12-21",
     "by": "world data orch 0",
     "role": "world"
+  },
+  {
+    "id": "a-2026-12-21-20",
+    "title": "Text to review: messages when a save won't open",
+    "text": "T-7332, eight strings. New: 'This is taking a while. If it doesn't finish, reload the page to try again.' / 'This is taking a while.' / 'Your saved games are still loading. If they don't show up, reload the page.' / 'Browser storage is full. Delete saved games you don't need or free up space on this device, then try again.' Longer than before: 'Browser storage is unavailable. Reload the page to try again.' / 'This game could not be read. Reload the page to try again.' / 'This game could not be downloaded. Check your connection and try again.' / 'This backup could not be downloaded. Check your connection and try again.' Answer 'text acknowledged' or name lines to change.",
+    "since": "2026-12-21",
+    "by": "orch3",
+    "role": "main"
   }
 ]
