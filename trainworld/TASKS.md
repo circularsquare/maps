@@ -106,7 +106,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {after:T-7080} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
-- T-7265 [P2] {L:loading} {goal:P2} On Auto the first load solves zones on one worker (taking, 2026-12-21, agent t7265cmp)
+- T-7265 [P2] {L:loading} {goal:P2} On Auto the first load solves zones on one worker
   - Context: Lead from d7252 (notes/T-7252.md), not measured: on Auto, the first load never copies a zone (capped units count as unsized), so the biggest zone, New York's, is solved by one worker on the setting she plays. The bench always passes 3 demand workers, so it can't see this. Measure on Auto first.
   - Goal: On Auto, the first load shares the biggest zone across workers when that is faster
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
@@ -476,7 +476,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7200 [P3] {L:passing-tracks} The line panel shows each end's wait
   - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
   - Goal: A line's panel shows the wait at each end of the line.
-- T-7202 [P2] {L:passing-tracks} End waits stored once for headway and train count lines
+- T-7202 [P2] {L:passing-tracks} End waits stored once for headway and train count lines (taking, 2026-12-21, agent t7202)
   - Context: From the Fable survey (her 12-19 question on the two kinds drifting): the wait at each end is kept in three parts and added up separately in six places, the source of six overtake bugs. Store it once per line, level and kind of day; only the settle knows the kind. No figure should change on NYC. About 90 min.
   - Goal: Headway and train count lines read the end wait through one function, with no figure change on NYC.
   - Other: notes/count-vs-headway-2026-12-19-audit.md
@@ -722,6 +722,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 11b0 of notes/T-7231-plan.md: placing a blueprint station inside a running line's turnback stretch breaks that line at the click, before Construct (in the code since 12-18, not tried in the beta). Running lines keep their route until Construct. Changes rule R33, asked in a-2026-12-20-54. Neon, about 90 min.
   - Goal: Placing a blueprint station changes no running line before Construct
   - Other: Plan: notes/T-7231-plan.md
+- T-7334 [P2] {L:track-rework} {after:T-7319} Construct never sends a running line onto unbuilt track
+  - Context: From T-7319's third review: constructing a station or line that breaks a running line's route reroutes it over unbuilt track when that is quicker, so the line stops, and a crossover on that route is built and charged. Older behavior. The reroute should use built track, plus what is being constructed. About 60 min.
+  - Goal: A running line keeps running through any Construct that leaves it a built route
+  - Other: artifacts/trainworld/review/t7319-opus-review3.md item 3
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
