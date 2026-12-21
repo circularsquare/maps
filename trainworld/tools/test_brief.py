@@ -416,7 +416,7 @@ class CommittedPlan(unittest.TestCase):
         self.git("commit", "-q", "-m", "plan")
         diagnosis = 'tested "a b" against the old premise'
         messages = "T-100: marked\nboard: t100 on T-100\nup next: dropped T-100\nwarning: w\ncaution: c\nRECONSIDER x\n"
-        out, (launch, start) = self.invoke("--diagnosis", diagnosis, results=[(0, messages), (0, "worker")])
+        out, (launch, start) = self.invoke("--model", "astra", "--diagnosis", diagnosis, results=[(0, messages), (0, "worker")])
         path = self.maps / "artifacts/trainworld/scratch/orchestrator/brief-t100.md"
         files = "trainworld/sim/src/net/a.rs#Alias#one,trainworld/sim/src/net/new.rs#*,trainworld/app/src/i18n/en.json"
         common = ("--task", "T-100", "--tree", "t100", "--model", "gpt-6.3-astra")
@@ -437,13 +437,16 @@ class CommittedPlan(unittest.TestCase):
             self.write(rel, "x")
         self.git("add", "trainworld")
         self.git("commit", "-q", "-m", "code")
-        for files, model, kind in (("net/a.rs,tools/test_a.py,checks/a.mjs,docs/x.md", "Neon", "sim"),
-                                   ("app/src/a.ts", "Astra", "logic"), ("tools/a.py", "Astra", "tooling")):
+        for files, model, script, kind in (
+                ("net/a.rs,tools/test_a.py,checks/a.mjs,docs/x.md", "opus", "builder.py", "sim"),
+                ("app/src/a.ts", "opus", "builder.py", "logic"),
+                ("checks/a.mjs", "gpt-6.3-astra", "codex_agent.py", "tooling")):
             out, (launch, start) = self.invoke("--files", files)
-            self.assertIn(f"{model} on T-100, {kind} budget", out)
-            self.assertEqual(len(out.splitlines()), 2)
+            self.assertEqual(launch[launch.index("--model") + 1], model)
             self.assertNotIn("--trivial", launch)
-            self.assertEqual(start[0], "gemini_agent.py" if model == "Neon" else "codex_agent.py")
+            self.assertEqual(start[0], script)
+            brief_text = (self.maps / "artifacts/trainworld/scratch/orchestrator/brief-t100.md").read_text(encoding="utf-8")
+            self.assertIn({"sim": "Trip figures, sim", "logic": "App logic", "tooling": "Kind: Tooling"}[kind], brief_text)
 
     def test_refused_files_never_write(self):
         for entry in ("compile.rs", "sim/src/track/", "net/missing.rs", "tools/brief.py"):
