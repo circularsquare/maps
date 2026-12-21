@@ -178,15 +178,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
-- T-7313 [P2] {L:edit-speed} {after:T-7316} {goal:P1} Settling and timing after an edit cover only its lines
+- T-7313 [P2] {L:edit-speed} {goal:P1} Settling and timing after an edit cover only its lines
   - Context: Four landings of notes/T-7237-plan.md, in order: 2, capacity questions read only the asked lines' track; 3 (was T-7314), train times settle over the edit's lines only, Opus review; 3b (was T-7317), the same for weekends, Opus review; 4 (was T-7315), timing and gaps skip groups the edit didn't touch. Neon, 85, 80, 70 and 90 min. T-7316's review adds clamp_moves, spaced_pairs, lines_touched, trains_read and update_scoped's loop to the places that still read every line.
   - Goal: Capacity, settling and timing after an edit grow with the lines and groups it reached, weekends included
   - Other: Plan: notes/T-7237-plan.md
-- T-7316 [P2] {L:edit-speed} {goal:P1} The before reading after an edit covers changed lines only (taking, 2026-12-21, agent t7316)
-  - Context: Landing 1b of notes/T-7237-plan.md: the run reads old trains only for lines it changes, through the one call that keeps the old copy. Takes in T-7267 (the plan's section on it): the old rates get one owner and the line by line swap goes. Neon, about 90 min.
-  - Goal: Reading the old trains grows with the lines an edit changed
-  - Other: Plan: notes/T-7237-plan.md
-- T-7343 [P3] {L:edit-speed} {after:T-7316} {goal:P1} A forgotten per-line list stops the build
+- T-7343 [P3] {L:edit-speed} {goal:P1} A forgotten per-line list stops the build
   - Context: T-7316 keeps the old trains by copying each per-line list of the network by name, and forgot five of them, which review caught. The compiler then refuses a build that forgets one, and ten hand-copied rules get one owner. Neon, about 75 min.
   - Goal: A new per-line list can't be left out when an edit keeps or restores the old trains
   - Other: Plan: notes/T-7343-plan.md
@@ -388,7 +384,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-6597 [P3] {L:other-modes} Bring back the Choose modes gear
   - Context: Her 12-02: 'Hide Choose modes for v0.5 ... polish post-0.5'. 0.5 is out as a beta and the gear is still hidden (SHOW_MODES_GEAR is false). Only a Left line in notes/T-5257.md names it.
   - Goal: Choose modes is shown again and polished, as she asked for after 0.5
-- T-7299 [P3] {L:other-modes} Every fleet is one list in saves and recovery
+- T-7299 [P3] {L:other-modes} Every fleet is one list in saves and recovery (taking, 2026-12-21, agent t7299b)
   - Context: Split from notes/T-4485-plan.md (its second landing): WASM fleets()/set_fleets() replace the 8 per-fleet setters; a FLEET_FIELDS header table with fleetMonorail; crash recovery, load, new game, withAutoFast and debugCash use the list. Also fixes newGame zeroing only 5 of 8 fleets (read, not run). About 50-60 min, Neon.
   - Goal: No fleet can be left out of a save, recovery, load or a new game, so owned monorail trains survive a reload (from T-4485); a new empty game has no spare buses or boats
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):

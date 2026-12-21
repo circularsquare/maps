@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7316 [P2] {L:edit-speed} {goal:P1} The before reading after an edit covers changed lines only (2026-12-21): Timetable variants are shared by pointer and one snapshot replaces the per-line before tables. New York: 53 of 67 counted edits do less work and none more; undo in open ground -57%, delete -45%, bytes copied up to -88%. T-7267's swap of old rates is part of it. Close check (Neon): done. goal P1 still untrue: capacity, settling, timing, gap-pass scans, Construct/New line, and blueprint/station/pan work still scale with save size; held by T-7313, T-7236, T-7227, T-7228, T-7229, T-7231, T-7311, T-6946, T-6948, T-6953, T-7103.
 - T-7366 [P2] {L:checks} Unrelated commits don't make a landing start over (2026-12-21): Landing checks rerun only when a file that matters to that landing changed on master; the log names the first such file, and nobody has to hold commits or send a landed message. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7357 [P2] {L:buses} Bus stop snapping reaches 40% less far (2026-12-21): the simulation and the map share the 120 m reach; no stop moved in 40 held saves. Close check (Neon): done.
 - T-7345 [P2] {L:track-rework} Add a track leaves crossovers alone (2026-12-21): a marked crossover never takes a track, however it is picked. Close check (Astra): done. (on the worker's report; tree unchanged).
