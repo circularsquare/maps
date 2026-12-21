@@ -1,5 +1,7 @@
 # T-7371 plan: Redraw 2a, joins, zoomed-out copies and posting
 
+**Call made mid-build, 12-21 17:37 (orchestrator, answering t7371's question 1):** Report done, no more game runs. Your diff only touches map stroke files, so the 70 'T-6673 check: crowding' errors aren't from your change; T-6838 already tracks that same check and I'll add your New York case there. In the report give the save and exact step where they appear, and say plainly that you did not run master for comparison. Remove checks/t7371-probe.mjs and .codex/ from the tree first unless the plan keeps them. Question: "T-7371 all named checks passed including NYC copyLine 62 patch, identical whole PNG, GL 0, I5 0, T-1381/1028/4274 clean. My temporary probe additionally asserted zero console errors of ANY kind and got 70 T-6673 check: crowding errors from LinesTab.tsx:213 comparing cached linesPeriods with a fresh query. This is separate from strokes and the plan only names the three drawing errors. Should I report the extra failure as follow-up and mark done, or leave T-7371 or run a comparison? I recommend done with separate crowding follow-up and no more game runs under the budget. No expectation changed."
+
 Written against master after T-7369 (`dd8fa53e1`). Design: `notes/T-7302-build-plan.md` (landing 2a). Serves Goal Lines 3 (stays untrue until landings 1b–6 turn the new layout on); no goal is made less true, and nothing differs from what Anita asked. All paths are under `trainworld/`.
 
 ## What no longer fits `T-7302-build-plan.md`, and T-7390 overlap
