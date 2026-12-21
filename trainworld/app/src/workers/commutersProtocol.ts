@@ -1,7 +1,6 @@
 // Messages between the main thread (map/bubbles.ts, commuterView.ts, demandHover.ts, demandOverlay.ts,
 // intercityView.ts) and the commuter bubble worker (workers/commuters.worker.ts), T-097.
 
-import type { FrameSpec } from "../game/frame";
 import type { BubbleEnd } from "../game/types";
 import type { Anchor } from "../map/geo";
 /** H3 resolutions the bubbles are aggregated at, finest first (cells are resolution 9). */
@@ -24,7 +23,7 @@ export const BUBBLE_DENSITY = { home: 50000 / 0.75 ** 2 / 1e6, work: 160000 / 1e
 export type ToCommuters =
   /** `anchor`: the draw anchor positions are measured from (T-317, map/geo.ts); every answer says
    * which one its positions are relative to */
-  | { kind: "cells"; xy: Float32Array; h3: BigUint64Array; frame: FrameSpec; anchor: Anchor }
+  | { kind: "cells"; xy: Float32Array; h3: BigUint64Array; anchor: Anchor }
   /** the draw anchor moved: measure the cells from the new one and send them back (`Moved`) */
   | { kind: "anchor"; id: number; anchor: Anchor }
   /** `none`: T-2215's trips no way serves (No route) */

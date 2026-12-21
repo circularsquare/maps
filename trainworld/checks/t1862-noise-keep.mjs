@@ -8,6 +8,7 @@
 // again at another level beside Boston's noise is still solved; `exactKeep` (`?perfOff=noise`)
 // re-solves on noise. Run from the maps root: node trainworld/checks/t1862-noise-keep.mjs
 import assert from 'node:assert/strict';
+import { mercK } from '../app/src/game/frame.ts';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ARTIFACTS, bundleDemandWorker, startWorker, network, workerPack as pack, marketPacks, marketRows, lineService } from './lib.mjs';
@@ -66,7 +67,7 @@ const EDITS = {
   // one train less in period 0's day on Boston's route nodes (T-842, T-1764: steps of 0.05)
   'a span step': (n) => { const s = new Float32Array(PERIODS * 2 * 8).fill(1); for (let r = 0; r < NB; r++) s[r] = 0.95; n.span = s; },
   'a car more': (n) => { n.cars[0] += 1; },
-  'a stop moved 100 m': (n) => { n.stXY[2] += 100; },
+  'a stop moved 100 m': (n) => { n.stXY[2] += 100 * mercK(n.stXY[3]); },
 };
 
 const log = [], fail = [];

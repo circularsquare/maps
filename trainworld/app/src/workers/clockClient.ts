@@ -10,7 +10,7 @@ import { batch, effect, signal } from "@preact/signals";
 import type { DiagramGraph } from "../diagram/graph";
 import { backPathOf } from "../map/runRows";
 import { clock } from "../game/clock";
-import { activeCity, HOME_CITY, setWorldFrame, viewedZone } from "../game/cities";
+import { activeCity, HOME_CITY, viewedZone } from "../game/cities";
 import { setDemandFineSink, setGameOpened, setOpenedSink } from "../game/openedZones";
 import { setHandOrderSink, takeHandOrder } from "../game/handOrder";
 import { setLineShapeSink, takeLineShapes } from "../game/lineShapeState";
@@ -50,7 +50,6 @@ import { published } from "../game/localExtras";
 import { INVARIANTS_ON, clearInvariants, noteInvariants } from "../game/runtimeInvariants";
 import { writePending, type GuideSave } from "./saveFile";
 import type { CloudContext } from "./cloud";
-import type { FrameSpec } from "../game/frame";
 import { DATA_BASE, dataUrl, TERRAIN_BASE } from "../game/dataBase";
 import { serveDataFiles } from "../game/dataFiles";
 import { onOutlinesUpdate, outlinesUnavailable, packedOutlinesNow, type PackedOutlines } from "../map/coarseOutlines";
@@ -192,7 +191,7 @@ export function onNetworkSnapshot(f: (s: NetworkSnapshot) => void) {
   if (networkSnapshot.peek()) f(networkSnapshot.peek()!);
 }
 
-type StationsAheadSink = (frame: FrameSpec, xy: Float64Array, fine: string[] | null, built: string[][] | null, home: string | undefined, costs?: Record<string, number[]> | null) => void;
+type StationsAheadSink = (xy: Float64Array, fine: string[] | null, built: string[][] | null, home: string | undefined, costs?: Record<string, number[]> | null) => void;
 let trackAheadSink: ((net: NetworkBuffers) => void) | null = null;
 export function onTrackAhead(f: (net: NetworkBuffers) => void) {
   trackAheadSink = f;
@@ -1063,7 +1062,6 @@ export class ClockClient {
         clockWorkerStatus.value = `ready in ${msg.initMs.toFixed(0)} ms`; // i18n-ignore
         this.wasmReady = true;
         noteClockStep("track model ready"); // i18n-ignore
-        setWorldFrame(msg.frame);
         if (msg.drawParams) setDrawParams(msg.drawParams);
         break;
       case "loadStep":
@@ -1166,7 +1164,7 @@ export class ClockClient {
         if (!world.peek()?.save.stations.length) this.atAnchor(msg, () => trackAheadSink?.(msg.net));
         break;
       case "stationsAhead":
-        stationsAheadSink?.(msg.frame, msg.xy, msg.fine, msg.built, msg.home, msg.costs);
+        stationsAheadSink?.(msg.xy, msg.fine, msg.built, msg.home, msg.costs);
         break;
       case "home":
         home.value = msg.home;
@@ -1201,8 +1199,6 @@ export class ClockClient {
         break;
       case "loaded":
         if (msg.reason !== "rebuilt") clearInvariants();
-        // the game now in the worker may be in the other frame (T-125); first, before anything reads positions
-        setWorldFrame(msg.frame);
         this.post({ kind: "bindNew", on: bindNewStations.peek() });
         this.post({ kind: "levelReach", all: levelReach.peek() });
         this.post({ kind: "autoCrossovers", on: display.peek().autoCrossovers });

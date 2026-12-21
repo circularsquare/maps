@@ -3,11 +3,10 @@
 // selection's commuters and longer trips and a station's from the workers' answers. Pure functions
 // of their inputs, so the figures are the same wherever they run.
 
-import { makeFrame, type FrameSpec } from "../game/frame";
 import { EVERYDAY_KEYS, LONG_LEGS, membersOf, PURPOSES, shownKey, type PurposeFilter, type PurposeKey } from "../game/purposes";
 import { CROSS_KINDS, PURPOSE_KEYS } from "../game/purposeTable";
 import { PERIODS } from "../game/periods";
-import type { CityId } from "../game/cities";
+import { getWorldFrame, marketToWorld, type CityId } from "../game/cities";
 import { splitOf } from "../game/types";
 import { DEMAND_DAYS, type DemandDay } from "../game/days";
 import type { Corridors, DemandView, FarEnd, Flows, IntercityDemand, IntercitySelection, IntercityStation, LineDemand, PlaceFlows, PlaceTrips, PurposeDemand, PurposeLine, StationDemand, ZoneTrips } from "../game/demand";
@@ -76,35 +75,22 @@ export function signature(a: Float32Array | Float64Array): string {
   return `${a.length}:${h >>> 0}`;
 }
 
-/** What turns the market's numbers into the shown ones: the market's frame and the game's (a point
- * in the market frame as a world point is cities.ts `marketToWorld`), the market's place count, and
+/** What turns the market's numbers into the shown ones: the market's place count, and
  * for a selection the place it lies in (-1 none), each place's share of its longer trips not by rail
  * that fly and that drive on the corridor with that place (2 per place, NaN where the corridor has
  * none; null before any are known or with no place of its own: all by car), and each place's
  * registry centre as lon, lat (NaN for a place with no zone). */
 export interface SumsCtx {
-  market: FrameSpec;
-  world: FrameSpec;
   places: number;
   own?: number;
   modes?: Float64Array | null;
   centres?: Float64Array;
 }
 
-function toWorld(ctx: SumsCtx): (x: number, y: number) => { x: number; y: number } {
-  const from = makeFrame(ctx.market), to = makeFrame(ctx.world);
-  return (x, y) => {
-    if (from === to) return { x, y };
-    const [lon, lat] = from.toLonLat(x, y);
-    const [px, py] = to.fromLonLat(lon, lat);
-    return { x: px, y: py };
-  };
-}
-
 /** The longer trips of a bubble selection from its summed answer `v` (game/demand.ts
  * `IntercitySelection`, T-118), less its version. */
 export function selectionFlows(v: Float64Array, ctx: SumsCtx): Omit<IntercitySelection, "version"> {
-  const marketXY = toWorld(ctx), world = makeFrame(ctx.world);
+  const world = getWorldFrame();
   // per place, 8 numbers after the matched share: starts (all, rail, x, y) then ends; then
   // (T-276) the commutes between zones per place: the legs of commuters living in the selection (by
   // where they work) and of those working there (by where they live), all and rail. Starts take the
@@ -155,7 +141,7 @@ export function selectionFlows(v: Float64Array, ctx: SumsCtx): Omit<IntercitySel
       const c = pc + ca - cr + Math.max(0, (x?.[0] ?? 0) - (x?.[1] ?? 0) - w);
       all += a; rail += r; air += pa; car += c; walk += w;
       if (a > 0) {
-        const at = lo > 0 ? marketXY(v[o + 2] / v[o], v[o + 3] / v[o]) : x ? marketXY(x[3] / x[0], x[4] / x[0]) : centre(p) ?? marketXY(0, 0);
+        const at = lo > 0 ? marketToWorld(v[o + 2] / v[o], v[o + 3] / v[o]) : x ? marketToWorld(x[3] / x[0], x[4] / x[0]) : centre(p) ?? marketToWorld(0, 0);
         places.push({ place: p, all: a, rail: r, air: pa, car: c, ...(w > 0 ? { walk: w } : {}), ...at });
       }
     }
@@ -163,7 +149,7 @@ export function selectionFlows(v: Float64Array, ctx: SumsCtx): Omit<IntercitySel
       const r = r0 + w * z, l = r + 4 + 2 * dir, c = r + 8 + 2 * dir;
       const e = cz.get(z);
       const a = (longer ? LONG_LEGS * v[l] + v[c] : 0) + (e?.[0] ?? 0);
-      if (a > 0) zones.push({ ...marketXY(v[r + 1], v[r + 2]), place: v[r + 3], gid: v[r], all: a, rail: (longer ? LONG_LEGS * v[l + 1] + v[c + 1] : 0) + (e?.[1] ?? 0), ...(e && e[2] > 0 ? { walk: e[2] } : {}) });
+      if (a > 0) zones.push({ ...marketToWorld(v[r + 1], v[r + 2]), place: v[r + 3], gid: v[r], all: a, rail: (longer ? LONG_LEGS * v[l + 1] + v[c + 1] : 0) + (e?.[1] ?? 0), ...(e && e[2] > 0 ? { walk: e[2] } : {}) });
     }
     return { all, rail, air, car, ...(walk > 0 ? { walk } : {}), elsewhere: longer ? LONG_LEGS * (v[h - 2 + dir] ?? 0) : 0, places: places.sort((a, b) => b.all - a.all), zones: zones.sort((a, b) => b.all - a.all) };
   };
@@ -192,7 +178,6 @@ export function stationFlows(answers: (Float64Array | null)[], ctx: SumsCtx): Pi
     else v = addIntercity("icStation", v, a, ctx.places);
   }
   if (!v) return null;
-  const marketXY = toWorld(ctx);
   const n = ctx.places;
   // rows: counts by place for starts then ends, then those times x and y (starts x, y, ends x, y);
   // then the far zones (`intercityHead`), each gid, x, y, market, riders starting, ending
@@ -203,12 +188,12 @@ export function stationFlows(answers: (Float64Array | null)[], ctx: SumsCtx): Pi
     for (let p = 0; p < n; p++) {
       const c = v![dir * n + p];
       rail += c;
-      if (c > 0) places.push({ place: p, all: c, rail: c, air: 0, car: 0, ...marketXY(v![(2 + 2 * dir) * n + p] / c, v![(3 + 2 * dir) * n + p] / c) });
+      if (c > 0) places.push({ place: p, all: c, rail: c, air: 0, car: 0, ...marketToWorld(v![(2 + 2 * dir) * n + p] / c, v![(3 + 2 * dir) * n + p] / c) });
     }
     const zones: ZoneTrips[] = [];
     for (let z = 0; z < nz; z++) {
       const r = r0 + w * z, c = v![r + 4 + dir];
-      if (c > 0) zones.push({ ...marketXY(v![r + 1], v![r + 2]), place: v![r + 3], gid: v![r], all: c, rail: c });
+      if (c > 0) zones.push({ ...marketToWorld(v![r + 1], v![r + 2]), place: v![r + 3], gid: v![r], all: c, rail: c });
     }
     return { all: rail, rail, air: 0, car: 0, elsewhere: 0, places: places.sort((a, b) => b.all - a.all), zones: zones.sort((a, b) => b.all - a.all) };
   };

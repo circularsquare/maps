@@ -14,7 +14,6 @@ import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
 import type { PiInput, RouteAsk } from "../workers/protocol";
 import type { FromRouter, ToRouter } from "../workers/realRoute.worker";
 import type { Level } from "../game/types";
-import { getWorldFrame } from "../game/cities";
 import { metresBetween } from "../game/frame";
 import type { Overlay } from "./overlay";
 import { strokesFromPreview } from "./trackStrokes";
@@ -404,9 +403,8 @@ export class StreetSnap {
   private fit(s: Spot) {
     s.phase = "fit";
     this.redraw();
-    const fr = getWorldFrame();
     const rail = this.rail ? this.railOpts() : undefined;
-    this.post({ kind: "trace", seq: s.seq, line: s.line!.slice(), tol: this.tols[s.tol], track: STREET_TRAM, level: this.level(), frame: { kind: fr.kind, lon: fr.lon, lat: fr.lat }, rail });
+    this.post({ kind: "trace", seq: s.seq, line: s.line!.slice(), tol: this.tols[s.tol], track: STREET_TRAM, level: this.level(), rail });
   }
 
   private answer(m: FromRouter) {

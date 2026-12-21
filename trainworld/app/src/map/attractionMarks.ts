@@ -8,7 +8,7 @@
 
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
-import { activeCity, cityById, getWorldFrame, widenBox, worldFrameEpoch, zoneBox, type CityId } from "../game/cities";
+import { activeCity, cityById, getWorldFrame, widenBox, zoneBox, type CityId } from "../game/cities";
 import { ATTRACTION_KINDS, attractionName, EMPTY_ATTRACTIONS, loadAttractions, visitsOn, type Attractions } from "../game/attractions";
 import { cellModes, cityCells, demandView, type DemandView } from "../game/demand";
 import { count } from "../game/format";
@@ -235,7 +235,6 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
   overlay.afterMapFrame.push(place);
   map.on("moveend", ensure);
 
-  let epoch = -1;
   effect(() => {
     display.value.attractionsAndAirports;
     purposeFilter.value;
@@ -244,12 +243,6 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     activeCity.value;
     demandView.value;
     shownDay.value;
-    if (worldFrameEpoch.value !== epoch) {
-      epoch = worldFrameEpoch.peek();
-      cellsOf.clear();
-      modesOf.clear();
-      asked.clear();
-    }
     ensure();
     place();
   });

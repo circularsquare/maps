@@ -13,6 +13,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { corePlan, chromeAffinity, watchChrome, workersInit } from './cores.mjs';
+import { makeFrame, metresBetween } from '../app/src/game/frame.ts';
 
 // Let the game's ready wait cover cold Vite module loads.
 export const GAME_NAVIGATION = { waitUntil: 'commit', timeout: 90000 };
@@ -327,7 +328,9 @@ import {readFileSync} from 'node:fs';
 globalThis.onmessage=null;
 globalThis.location={search:'',hash:'',href:'http://localhost/'};
 globalThis.postMessage=(data,options={})=>parentPort.postMessage(data,options.transfer??[]);
-globalThis.fetch=async()=>new Response(readFileSync(${JSON.stringify(wasm)}),{headers:{'Content-Type':'application/wasm'}});
+globalThis.fetch=async url=>String(url).endsWith('/attractions.json')
+  ? new Response(readFileSync(${JSON.stringify(join(HERE, '../app/src/game/attractions.json'))}))
+  : new Response(readFileSync(${JSON.stringify(wasm)}),{headers:{'Content-Type':'application/wasm'}});
 await import(${JSON.stringify(pathToFileURL(compiled).href)});
 parentPort.on('message',data=>globalThis.onmessage({data}));
 parentPort.postMessage({kind:'boot'});
@@ -354,8 +357,23 @@ export function startWorker(wrapper, { timeout = 300000 } = {}) {
   return { w, messages, next, ask };
 }
 
-const FRAME = { kind: 'equirect', lon: -73.985, lat: 40.758 }, R = 6371008.8, RAD = Math.PI / 180;
-const xyOf = ([lon, lat]) => [R * (lon - FRAME.lon) * RAD * Math.cos(FRAME.lat * RAD), R * (lat - FRAME.lat) * RAD];
+export function demandLine(lngLat) {
+  const world = makeFrame(registry().frame);
+  const pts = lngLat.map(([lon, lat]) => world.fromLonLat(lon, lat));
+  const km = lngLat.slice(1).map((p, k) => metresBetween(...lngLat[k], ...p) / 1000);
+  return { pts, km };
+}
+
+export function midtownNetwork() {
+  const origin = makeFrame({ kind: 'equirect', lon: -73.985, lat: 40.758 });
+  const { pts } = demandLine([0, 4000, 8000].map((x) => origin.toLonLat(x, 0)));
+  const { times, tph } = lineService([60, 60], [12, 12, 12]);
+  return {
+    stXY: new Float32Array(pts.flat()), complex: new Uint32Array([0, 1, 2]),
+    lineN: new Uint32Array([3]), stops: new Uint32Array([0, 1, 2]), times: new Float32Array(times),
+    tph: new Float32Array(tph), cars: new Float32Array([4]), fare: { base: 1, perKm: .1 }, hopKm: new Float32Array([4, 4, 0, 0, 4, 4]),
+  };
+}
 const LINES = {
   bos: [[-71.0552, 42.3523], [-71.0752, 42.3474], [-71.1001, 42.3480], [-71.1210, 42.3510]],
   phl: [[-75.1817, 39.9557], [-75.1636, 39.9526], [-75.1530, 39.9510], [-75.1340, 39.9690]],
@@ -369,11 +387,11 @@ export function lineService(hops, rows) {
   for (let q = 0; q < NP; q++) for (let k = 0; k < m - 1; k++) { times[q * m + k] = hops[k]; times[(NP + q) * m + k + 1] = hops[m - 2 - k]; }
   return { times, tph: PERIOD_ROW.map((r) => rows[r]) };
 }
-/** a network of Boston's and Philadelphia's test lines (`ids`, of `lines`), each 4 stations, 3 minutes a hop, `tph` trains an hour (high, medium, low), in New York's frame */
+/** a network of Boston's and Philadelphia's test lines (`ids`, of `lines`), each 4 stations, 3 minutes a hop, `tph` trains an hour (high, medium, low) */
 export function network(ids, tph = { bos: [12, 10, 6], phl: [12, 10, 6] }, lines = LINES) {
   const stXY = [], lineN = [], stops = [], times = [], tphs = [], cars = [], hopKm = [];
   for (const id of ids) {
-    const s0 = stXY.length / 2, pts = lines[id].map(xyOf), m = pts.length;
+    const s0 = stXY.length / 2, { pts, km } = demandLine(lines[id]), m = pts.length;
     for (const p of pts) stXY.push(...p);
     lineN.push(m);
     for (let k = 0; k < m; k++) stops.push(s0 + k);
@@ -381,10 +399,9 @@ export function network(ids, tph = { bos: [12, 10, 6], phl: [12, 10, 6] }, lines
     times.push(...s.times);
     tphs.push(...s.tph);
     cars.push(6);
-    const km = pts.slice(1).map((p, k) => Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]) / 1000);
     hopKm.push(...km, 0, ...km.slice().reverse(), 0);
   }
-  return { frame: FRAME, stXY: new Float32Array(stXY), complex: new Uint32Array(stXY.length / 2).map((_, i) => i), lineN: new Uint32Array(lineN), stops: new Uint32Array(stops), times: new Float32Array(times), tph: new Float32Array(tphs), cars: new Float32Array(cars), fare: { base: 2.9, perKm: 0.1 }, hopKm: new Float32Array(hopKm) };
+  return { stXY: new Float32Array(stXY), complex: new Uint32Array(stXY.length / 2).map((_, i) => i), lineN: new Uint32Array(lineN), stops: new Uint32Array(stops), times: new Float32Array(times), tph: new Float32Array(tphs), cars: new Float32Array(cars), fare: { base: 2.9, perKm: 0.1 }, hopKm: new Float32Array(hopKm) };
 }
 
 let REGISTRY = null;

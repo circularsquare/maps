@@ -1,7 +1,7 @@
 // Job preparation, split agreement, dirty/local/edit planning and work-unit booking for the demand worker (T-2374).
 
 import { IntercityApi } from "../wasm/demand/sim";
-import { setWorldFrame, type CityId } from "../game/cities";
+import type { CityId } from "../game/cities";
 import { PERIODS } from "../game/periods";
 import { EARLY_ROUND, type ClusterFacts, type DemandNetwork, type SplitPlan } from "./demandProtocol";
 import { sameView } from "./demandView";
@@ -37,7 +37,6 @@ export function setupAuxCity(id: CityId, version: number): boolean {
   const job = auxJobs.get(version);
   if (!a || !job) return false;
   const n = job.net;
-  setWorldFrame(n.frame);
   if (!boxes.has(id)) boxes.set(id, cellBox(a.cell_xy()));
   const box = boxes.get(id) ?? null;
   const c = splitClusters(n, [{ id, box }], null, job.rounds, job.whole, job.oneMarket).find((x) => x.cities.includes(id));
@@ -59,7 +58,6 @@ export async function prepareJob(rawJob: SolveJob) {
   state.planKinds = new Map((sp?.cities ?? []).map((c) => [c.id, c.kinds]));
   const n = job.net;
   remapKept(job.ids ? { lines: job.ids.lines, stations: job.ids.stations, lineN: n.lineN, stops: n.stops, tph: n.tph, times: n.times } : null);
-  setWorldFrame(n.frame);
   // (T-4220: what this job's set-up, readers and local solve take of it, `jobTools`)
   const ctx: JobCtx = { version: job.version, rounds: job.rounds, n, nodes: 2 * n.stops.length, exactMarket: job.exactMarket, setupMs: 0, periodsSolved: 0 };
   // the cities open now: a pack opened during this job waits for the next one (T-149)

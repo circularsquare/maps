@@ -5,7 +5,7 @@ import { PERIODS, TIMES_PER_STOP } from "../game/periods";
 import { perfOff } from "../perfFlags";
 import { lineFareMul, ownLineFare } from "../game/fareCurve";
 import { cityFareScales } from "../game/fareDefault";
-import { makeFrame } from "../game/frame";
+import { getWorldFrame } from "../game/cities";
 import { stationFareCity } from "../game/moneyRules";
 import { LEVEL } from "./demandClusters";
 import type { DemandNetwork } from "./demandProtocol";
@@ -90,7 +90,6 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
   }
   const nStops = lines.reduce((a, l) => a + l.stops.length, 0);
   const net: DemandNetwork = {
-    frame: svc.frame,
     stXY: new Float32Array(svc.stations.flatMap((s) => [s.x, s.y])),
     // a station without a complex number is one of its own: numbered past every complex
     complex: new Uint32Array(svc.stations.map((s, i) => s.complex ?? svc.stations.length + i)),
@@ -143,9 +142,8 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
   if (own.some((m) => m !== 1)) net.baseW = perNode(own);
   // T-6525: per-station fare multiples from each station's settled zone, so riders weigh the exact fares charged
   const fareS = new Float32Array(svc.stations.length), baseS = new Float32Array(svc.stations.length);
-  const frame = svc.stations.some((s) => s.zone === undefined) ? makeFrame(svc.frame) : null;
   svc.stations.forEach((s, i) => {
-    const z = s.zone ?? (() => { const [lng, lat] = frame!.toLonLat(s.x, s.y); return stationFareCity({ id: s.id, lng, lat }); })();
+    const z = s.zone ?? (() => { const [lng, lat] = getWorldFrame().toLonLat(s.x, s.y); return stationFareCity({ id: s.id, lng, lat }); })();
     const m = cityFareScales(z, svc.fare);
     fareS[i] = m.rate;
     baseS[i] = m.base;

@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { ARTIFACTS, bundleDemandWorker, loadApp, startWorker, network, workerPack as pack, marketPacks, marketRows } from './lib.mjs';
 
 const wrapper = await bundleDemandWorker('t4220');
+globalThis.location ??= new URL('http://localhost/');
 const { ShownStore, dayViews, dayResultOf, PERIODS, TIMES_PER_STOP } = await loadApp(`
   export { ShownStore } from '@app/src/workers/demandShown.ts';
   export { dayViews, dayResultOf } from '@app/src/workers/demandSums.ts';
@@ -73,12 +74,12 @@ function makeNet(tphByLevel, bosInfill = false) {
   const expandTph = ([hi, med, lo]) => [hi, hi, hi, med, lo];
   const tph = new Float32Array([...expandTph(tphByLevel.bos), ...expandTph(tphByLevel.phl)]);
 
-  const kmOf = (a, b) => Math.hypot(stXY[2 * b] - stXY[2 * a], stXY[2 * b + 1] - stXY[2 * a + 1]) / 1000;
-  const bosKm = bosStops.slice(1).map((s, k) => kmOf(bosStops[k], s));
-  const phlKm = phlStops.slice(1).map((s, k) => kmOf(phlStops[k], s));
+  const bosKm = Array.from(base.hopKm.slice(0, n0 - 1));
+  if (bosInfill) bosKm.splice(1, 1, bosKm[1] / 2, bosKm[1] / 2);
+  const phlKm = base.hopKm.slice(2 * n0, 2 * n0 + n1 - 1);
   const hopKm = new Float32Array([...bosKm, 0, ...bosKm.slice().reverse(), 0, ...phlKm, 0, ...phlKm.slice().reverse(), 0]);
 
-  return { frame: base.frame, stXY, complex, lineN, stops, times, tph, cars: base.cars.slice(), fare: { ...base.fare }, hopKm };
+  return { stXY, complex, lineN, stops, times, tph, cars: base.cars.slice(), fare: { ...base.fare }, hopKm };
 }
 
 function layoutOf(net, ids) {
@@ -147,7 +148,7 @@ async function solveLocalEnd(ks, version, net, ids, extra = {}) {
     const d = await k.next((m) => (m.kind === 'done' && m.version === version) || m.kind === 'failed', from[i]);
     assert.equal(d.kind, 'done', d.error);
     assert.ok(d.localHeld, `v${version} worker ${i}: expected localHeld`);
-    return k.messages.slice(from[i]).filter((m) => m.kind === 'result' && m.version === version && m.cluster?.local);
+    return k.messages.slice(from[i]).filter((m) => m.kind === 'result' && m.version === version && m.cluster?.local && m.summary[0] === ROUNDS);
   })).flat();
   assert.equal(results.length, PERIODS.length, `v${version}: expected ${PERIODS.length} local period results, got ${results.length}`);
   return { results: results.sort((a, b) => a.period - b.period) };

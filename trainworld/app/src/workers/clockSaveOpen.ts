@@ -2,8 +2,8 @@
 // import/export whole-game handlers extracted from workers/clock.worker.ts (T-5109).
 import { TrackApi } from "../wasm/track/sim";
 import { anchor, anchorGrid, makeAnchor, setAnchor, toLocal } from "../map/geo";
-import { CITIES, cityWithin, isCity, NEW_GAME_FRAME, WORLD_ID } from "../game/cities";
-import { frameKindName, frameKindNumber, makeFrame, type FrameSpec } from "../game/frame";
+import { CITIES, cityWithin, isCity, WORLD_ID } from "../game/cities";
+import { MERC_FRAME_KIND } from "../game/frame";
 import { hexOf } from "../game/palette";
 import { loanFromSave, loanToSave } from "../game/loan";
 import { shapesFrom } from "../game/lineShape";
@@ -11,7 +11,7 @@ import { SHADES } from "../game/shadeTable";
 import { shiftAt } from "../game/localTime";
 import { canvasReadsTrue } from "../map/canvasRead";
 import { saveNetKey } from "./demandCache";
-import { LEGACY_SAVE_CITY as city, cleanLineage, currentZones, decodeSave, encodeSave, savedBorders, encodeSaveParts, isThisWorld, isRetiredTrackFormat, isOldTrackModel, newGameId, SAVE_NEWER, trackFrameKind, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, listSlots, NO_CITIES, newGameName, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, type LoadConverted, cleanNewHeadways } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, cleanLineage, currentZones, decodeSave, encodeSave, savedBorders, encodeSaveParts, isThisWorld, isRetiredTrackFormat, isOldTrackModel, newGameId, SAVE_NEWER, isMercTrack, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, listSlots, NO_CITIES, newGameName, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, type LoadConverted, cleanNewHeadways } from "./saveFile";
 import type { ToClock } from "./protocol";
 import { isMemoryFailure } from "../game/loadText";
 import { intoNewSlot, newClipBox, NO_MEMORY_TO_SAVE, saves } from "./slots";
@@ -23,7 +23,7 @@ import { drawnEdge, drawnLine, game, mainState, restart } from "./clockMain";
 import { gameNow, lineDays, loadLineDays, rounded, savedLineDays, settle, todayState, unsettleAfter } from "./clockMoney";
 import { clearLedgers, ledgerDays, ledgerHours, loadLedgers, savedRegions } from "./ledgerStore";
 import { afterRebuild, isPanic, kept, loadedLineIds, MODEL_RESTORED, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
-import { copyOf, cs, dayPinned, dayShift, frameSpec, heldCharges, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
+import { copyOf, cs, dayPinned, dayShift, heldCharges, ledgerDay, lineage, mode, packLngLat, putLineage, send, setMode, setStartZone, startZone, withModded } from "./clockState";
 import { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import { runningRelease } from "../game/release";
 import { LEGACY_04_LEVEL } from "./cloud";
@@ -302,8 +302,8 @@ export async function loadGame(bytes: Uint8Array, from: "autosave" | "file" | "n
     cs.midLoad = false;
   }
 }
-function busiestAnchorCell(frame: FrameSpec, st: Float64Array): [number, number] | null {
-  const f = makeFrame(frame);
+function busiestAnchorCell(st: Float64Array): [number, number] | null {
+  const f = cs.frame;
   const counts = new Map<string, { n: number; lng: number; lat: number }>();
   let best: { n: number; lng: number; lat: number } | null = null;
   for (let k = 3; k + 1 < st.length; k += 2) {
@@ -335,8 +335,8 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   if (TrackApi.save_unread(track) > 0) throw new Error(SAVE_NEWER);
   // T-3953: a network in the model from before the track rework loads converted, so its slot is written again as TWT7
   let net = track, converted: LoadConverted = isOldTrackModel(track) && !fresh ? "model" : false;
-  if (trackFrameKind(track) !== NEW_GAME_FRAME.kind) {
-    const c = TrackApi.convert_save_frame(track, frameKindNumber(NEW_GAME_FRAME.kind));
+  if (!isMercTrack(track)) {
+    const c = TrackApi.convert_save_frame(track, MERC_FRAME_KIND);
     // an unreadable network converts to nothing: let the load below say so
     if (c.length) { net = c; converted = "frame"; }
   }
@@ -346,12 +346,11 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   cs.demandBuilt = h.demandBuilt;
   cs.demandCosts = h.demandCosts;
   if (st.length > 3) {
-    const frame: FrameSpec = { kind: frameKindName(st[0]), lon: st[1], lat: st[2] };
     // Start the first network on the busiest station cell so the first deep zoom avoids a full re-anchor.
-    const at = busiestAnchorCell(frame, st);
+    const at = busiestAnchorCell(st);
     const cur = anchor();
     if (at && (at[0] !== cur.lng || at[1] !== cur.lat)) setAnchor(makeAnchor(at[0], at[1], cur.version + 1));
-    send({ kind: "stationsAhead", frame, xy: st.slice(3), fine: cs.demandFine ?? null, built: cs.demandBuilt ?? null, home: h.home, costs: cs.demandCosts ?? null });
+    send({ kind: "stationsAhead", xy: st.slice(3), fine: cs.demandFine ?? null, built: cs.demandBuilt ?? null, home: h.home, costs: cs.demandCosts ?? null });
   }
   // T-1539: the demand result kept for this save's network can show while the network is worked out
   // (China's 17-42 s); awaited here, since the load below holds the worker
@@ -505,11 +504,11 @@ export async function whole(msg: Extract<ToClock, { kind: "import" | "export" | 
         if (msg.kind !== "import") throw err;
         // T-2820: rebuilt on the game the player had, then the reason this file did not open
         await recover(err, msg.kind, MODEL_RESTORED, true);
-        send({ kind: "loaded", from: "file", clock: gameNow(), frame: frameSpec(), error: SAVE_PANIC, why: panicWhy(err), game });
+        send({ kind: "loaded", from: "file", clock: gameNow(), error: SAVE_PANIC, why: panicWhy(err), game });
         return;
       }
       // "file": the main thread keeps the game it has
-      send({ kind: "loaded", from: "file", clock: gameNow(), frame: frameSpec(), error: (err as Error).message, game });
+      send({ kind: "loaded", from: "file", clock: gameNow(), error: (err as Error).message, game });
     }
   }
 }

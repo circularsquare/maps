@@ -9,7 +9,7 @@
 // Run from the maps root: node trainworld/checks/t149-worker-check.mjs
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { bundleDemandWorker, startWorker, workerPack as pack, marketPacks as market, marketRows, lineService } from './lib.mjs';
+import { bundleDemandWorker, startWorker, workerPack as pack, marketPacks as market, marketRows, midtownNetwork } from './lib.mjs';
 const wrapper = await bundleDemandWorker('t149');
 const start = () => startWorker(wrapper, { timeout: 120000 });
 // New York, Philadelphia and Boston stand for the registry: every zone at once is 2.3 GB of packs,
@@ -17,9 +17,7 @@ const start = () => startWorker(wrapper, { timeout: 120000 });
 const ZONES = ['nyc', 'phl', 'bos'];
 // T-776: the world market's rows, which the page sends with the first
 const ROWS = marketRows();
-// a three-station line across Midtown (world frame = the New York pack's origin, equirectangular)
-const { times, tph } = lineService([60, 60], [12, 12, 12]);
-const net = { frame: { kind: 'equirect', lon: -73.985, lat: 40.758 }, stXY: new Float32Array([0, 0, 4000, 0, 8000, 0]), lineN: new Uint32Array([3]), stops: new Uint32Array([0, 1, 2]), times: new Float32Array(times), tph: new Float32Array(tph), cars: new Float32Array([4]), fare: { base: 1, perKm: .1 }, hopKm: new Float32Array([4, 4, 0, 0, 4, 4]) };
+const net = midtownNetwork();
 const ROUNDS = 2;
 // the solve's final: cluster results (T-392) are the early figures of single clusters; the last
 // result of each period stands for it (the worker sends the final's rounds twice at present)
@@ -72,7 +70,7 @@ for (let q = 0; q < 5; q++) {
   for (const id of Object.keys(ref[q].citySummary)) if (id !== 'nyc') assert.equal(ref[q].citySummary[id][2], 0, `${id} rail in the full solve`);
 }
 // cells for a city not open: an empty answer, never a pool failure
-lazy.w.postMessage({ kind: 'cells', id: 7, city: 'bos', frame: net.frame });
+lazy.w.postMessage({ kind: 'cells', id: 7, city: 'bos' });
 const cells = await lazy.next((m) => m.kind === 'cells' && m.id === 7); assert.equal(cells.xy.length, 0);
 // Philadelphia opens after the solve: it answers nothing until a solve covers it
 let from = lazy.messages.length;

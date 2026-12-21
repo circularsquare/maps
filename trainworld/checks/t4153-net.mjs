@@ -61,7 +61,7 @@ globalThis.postMessage = (m, o) => {
 globalThis.self ??= globalThis;
 globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
 globalThis.__TW_SAVE_LEVEL__ ??= 0;
-const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { cs, syncFrame } from '@app/src/workers/clockState.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { ownPathOf, backPathOf, foldedRowWindows, ROW } from '@app/src/map/runRows.ts'; export { matchRunRows } from '@app/src/map/networkLines.ts'; export { setAnchor, makeAnchor, anchor, kAtY } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { trafficBands } from '@app/src/map/trafficBands.ts'; export { netWork, netSelfTest, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, strokeSpans, backBaseOf, tripAt } from '@app/src/map/networkEval.ts'; export { profileLine, profileRun } from '@app/src/map/profiles.ts'; export { FIXED_PITCH, bandAt as strokeBand, lineShiftPx, acrossAt, strokeRange } from '@app/src/map/bandConstants.ts'; export { F_FADED } from '@app/src/map/networkTypes.ts'; export { BAY_STRIDE } from '@app/src/map/terminalBays.ts'; export { LINE_FADED } from '@app/src/workers/railPolylines.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
+const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { isMercTrack } from '@app/src/workers/saveFile.ts'; export { MERC_FRAME_KIND } from '@app/src/game/frame.ts'; export { cs } from '@app/src/workers/clockState.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { ownPathOf, backPathOf, foldedRowWindows, ROW } from '@app/src/map/runRows.ts'; export { matchRunRows } from '@app/src/map/networkLines.ts'; export { setAnchor, makeAnchor, anchor, kAtY } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { trafficBands } from '@app/src/map/trafficBands.ts'; export { netWork, netSelfTest, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, strokeSpans, backBaseOf, tripAt } from '@app/src/map/networkEval.ts'; export { profileLine, profileRun } from '@app/src/map/profiles.ts'; export { FIXED_PITCH, bandAt as strokeBand, lineShiftPx, acrossAt, strokeRange } from '@app/src/map/bandConstants.ts'; export { F_FADED } from '@app/src/map/networkTypes.ts'; export { BAY_STRIDE } from '@app/src/map/terminalBays.ts'; export { LINE_FADED } from '@app/src/workers/railPolylines.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
 await app.initSim({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 
 const FAULTS = ['splits', 'legs', 'lined', 'facilities', 'corridors', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
@@ -70,7 +70,8 @@ const SELF = faultArg ? 'fault' : process.argv.includes('--self-test') ? 'orders
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const SEEDS = Number(args[0] ?? 2), STEPS = Number(args[1] ?? 12), SAVE = args[2] ?? 'asia';
 const raw = gunzipSync(readFileSync(SAVE === 'asia' ? ARTIFACTS + 't3600-asianita-1852.save' : SAVE.endsWith('.save') ? SAVE : REAL_SAVE));
-const saveBytes = raw.subarray(8 + raw.readUInt32LE(4));
+const track = raw.subarray(8 + raw.readUInt32LE(4));
+const saveBytes = app.isMercTrack(track) ? track : app.TrackApi.convert_save_frame(track, app.MERC_FRAME_KIND);
 const errors = [];
 console.error = (...a) => errors.push(a.join(' '));
 app.postCfg.patchMode = 'check';
@@ -94,7 +95,6 @@ function load() {
   api.set_unlimited(true);
   app.cs.api = api;
   app.cs.epoch = 8 * 3600;
-  app.syncFrame();
   app.forget(true);
   mergedNet = null;
   lastState = null;

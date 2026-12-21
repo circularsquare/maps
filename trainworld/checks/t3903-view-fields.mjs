@@ -19,9 +19,9 @@ globalThis.location ??= new URL('http://localhost/');
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 
 // each field's shape: entries per station / line / stop / route node (2 a stop), times a factor; 'view' = made for the
-// view (frame, fare), 'part' = a piece of a variable-length group, 'skip' = never sent to a solve
+// view (fare), 'part' = a piece of a variable-length group, 'skip' = never sent to a solve
 const SHAPE = {
-  frame: 'view', fare: 'view',
+  fare: 'view',
   stXY: ['station', 2], complex: ['station', 1], ups: ['station', 1], fz: ['station', 1],
   passages: 'part', apart: 'part', borders: 'skip',
   lineN: ['line', 1], tph: ['line', 3], cars: ['line', 1], ferry: ['line', 1], tram: ['line', 1], pierLines: ['line', 1], on: ['line', 2],
@@ -48,7 +48,6 @@ try {
   const zeros = (T, n) => new T(n);
   const set = (T, n, at, v = 1) => { const a = zeros(T, n); for (const i of at) a[i] = v; return a; };
   const n = {
-    frame: { lon: -73.93, lat: 40.67 },
     stXY: Float32Array.from({ length: 2 * S }, (_, i) => (i % 2 ? 0 : 3000 * (i / 2))),
     complex: Uint32Array.from({ length: S }, (_, i) => i),
     ups: set(Uint8Array, S, [2, 3]), fz: set(Uint32Array, S, [2, 3], 7),

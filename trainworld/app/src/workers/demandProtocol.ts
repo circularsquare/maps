@@ -1,6 +1,5 @@
 import type { CityId } from "../game/cities";
 import type { CorridorBook, CorridorRows } from "../game/demand";
-import type { FrameSpec } from "../game/frame";
 import type { FareArea } from "../game/fareCurve";
 import type { AttractionPoints } from "../game/attractions";
 import { PERIODS } from "../game/periods";
@@ -29,9 +28,7 @@ export const EARLY_ROUND = 2;
  * into the snapshot's station list; lines are in the snapshot's order.
  */
 export interface DemandNetwork {
-  /** the world frame of `stXY` (T-125): the loaded game's */
-  frame: FrameSpec;
-  /** x, y per station in that frame; each pack receives a copy in its own frame */
+  /** x, y per station in world metres; each pack receives a copy in its own frame */
   stXY: Float32Array;
   /** each station's complex (T-161, `DemandApi.set_complexes`): equal numbers are one complex */
   complex: Uint32Array;
@@ -113,7 +110,7 @@ export interface DemandNetwork {
   /** T-3978 (`DemandApi.set_islands`): per route node as `hopKm`, its island platform id (0 for none); absent: none */
   islands?: Uint32Array;
   /** T-1464 (`DemandApi.set_bus`): per stop (parallel to `stops`) the points of its stretch of
-   * bus route, 0 for none, and their x, y after one another in `frame`; absent with no buses */
+   * bus route, 0 for none, and their x, y after one another in world metres; absent with no buses */
   catchN?: Uint32Array;
   catchXY?: Float32Array;
   /** T-2196 (`EverydayApi.set_ferry`): 1 for each ferry line, 0 for the rest; absent with none */
@@ -384,9 +381,8 @@ export type ToDemand =
   // average day, T-464, T-262). A question that reads the periods' state may also carry `wait`
   // (T-327): if this worker has not yet reached `round` of `version`, it is answered as soon as it
   // has, just before that round's last `result`.
-  /** the city's cells and zones (static; any worker); `frame`: the world frame the answer's
-   * coordinates are wanted in (T-125) */
-  | { kind: "cells"; id: number; city: CityId; frame: FrameSpec }
+  /** the city's cells and zones (static; any worker) in world metres */
+  | { kind: "cells"; id: number; city: CityId }
   /** rail trips by subzone over this worker's periods (`DemandApi.sub_sums`) */
   | { kind: "subSums"; id: number; city: CityId; version: number; round: number }
   /** commuters a day per cell by mode from every worker's `subSums` added up (one worker) */

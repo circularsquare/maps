@@ -1,7 +1,6 @@
 // Messages from the clock worker to the main thread: state rows, money, patches, and replies (T-025).
 
 import type { BuildingInput, KeepInput, OuterGroup } from "../game/types";
-import type { FrameSpec } from "../game/frame";
 import type { LineShape } from "../game/lineShape";
 import type { Loan } from "../game/loan";
 import type { FareArea } from "../game/fareCurve";
@@ -759,7 +758,7 @@ export interface InvariantBreak {
 export type ClockDelivery = Extract<FromClock, { kind: "state" }> | (Exclude<FromClock, { kind: "state" }> & { upTo: number });
 
 export type FromClock =
-  | { kind: "ready"; initMs: number; frame: FrameSpec; drawParams?: number[] }
+  | { kind: "ready"; initMs: number; drawParams?: number[] }
   | WorkedFigures
   /** T-5477: runtime invariants broken (only sent when the page asked for them on `init`) */
   | { kind: "invariants"; breaks: InvariantBreak[] }
@@ -900,13 +899,13 @@ export type FromClock =
   | { kind: "trainsBought"; cost: number; vehicle: Vehicle }
   /** a game was loaded or started (`from`), at game time `clock`; a failed import says why in
    * `error` and changes nothing;
-   * `frame`: the game now in the worker; `converted`: its save was in an older frame and was
+   * `converted`: its save was in an older frame and was
    * converted to the world's on the way in (T-308); `game` counts the worker's loads: the stamp of the game now in
    * hand (T-715, T-3734), which "clock", "money", "saveSlots" and stop edits carry; `slot`, the
    * slot the game goes into (a file's new slot is made active only after this message, T-2552) */
   // (`reason` "rebuilt", T-2848: the same game, on a model rebuilt after a panic; `skipLegacyPrompt`: the legacy station
   // redraw is not offered, as this save was offered it already (T-5258) or is a network viewed from Community (T-5325))
-  | { kind: "loaded"; from: "autosave" | "file" | "new"; clock: number; frame: FrameSpec; error?: string; why?: string; converted?: boolean; game: number; slot?: string; reason?: "rebuilt"; skipLegacyPrompt?: true; changes?: number[] }
+  | { kind: "loaded"; from: "autosave" | "file" | "new"; clock: number; error?: string; why?: string; converted?: boolean; game: number; slot?: string; reason?: "rebuilt"; skipLegacyPrompt?: true; changes?: number[] }
   /** T-3773: the game the page started with did not open (`error` a message key or text, `why` a panic's): the worker
    * holds no slot and the page goes to the start menu. `slot`: the saved game's slot, `from` what was opened, `name` it */
   | { kind: "openFailed"; from: "slot" | "file" | "restore" | "view" | "new"; slot?: string; name: string; error: string; why?: string }
@@ -915,10 +914,10 @@ export type FromClock =
   | { kind: "openEnded" }
   /** T-1196: "leave" done (the page may reload), or why the game in hand could not be saved */
   | { kind: "left"; error?: string }
-  /** T-889: a save being loaded: its built stations' x, y in `frame`, before its network is worked out;
+  /** T-889: a save being loaded: its built stations' x, y in world metres, before its network is worked out;
    * `fine` (T-1223), `built` (T-2153): the save's `demandFine` and `demandBuilt`, null where it has none;
    * `home` (T-2395): the save's home, where the camera goes in place of the stations' fit */
-  | { kind: "stationsAhead"; frame: FrameSpec; xy: Float64Array; fine: string[] | null; built: string[][] | null; home?: string; costs?: Record<string, number[]> | null }
+  | { kind: "stationsAhead"; xy: Float64Array; fine: string[] | null; built: string[][] | null; home?: string; costs?: Record<string, number[]> | null }
   /** T-1539: the save being loaded: the key of its network's inputs (demandCache.ts `saveNetKey`); T-5453: `saved`,
    * the game just written's, sent when it changed */
   | { kind: "netAhead"; key: string; saved?: true }

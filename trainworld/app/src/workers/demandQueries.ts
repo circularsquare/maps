@@ -2,8 +2,7 @@
 // sums worker that works them out.
 
 import { ownModesFrom } from "../game/corridorFigures";
-import { activeCity, CITIES, getWorldFrame, MARKET_FRAME, worldFrameEpoch, worldToCity, worldToMarket, cityToMarket, type CityId } from "../game/cities";
-import type { FrameSpec } from "../game/frame";
+import { activeCity, CITIES, worldToCity, worldToMarket, cityToMarket, type CityId } from "../game/cities";
 import type { DemandDay } from "../game/days";
 import { shownDay } from "../game/ui";
 import { demandUpdating, demandView, type CellModes, type CellRiders, type CityCells, type ComplexTransfers, type TransferPair, type Flows, type IntercitySelection, type IntercityStation, INTERCITY_PLACES, type StationRiders, type ZoneRiders, type CorridorBook, type CorridorRows, NO_CORRIDORS, rowsNow } from "../game/demand";
@@ -80,7 +79,6 @@ function addInto(into: Float32Array | Float64Array, from: ArrayLike<number>) {
 function stillShown(other: CityId | undefined, city: CityId, version: number, day: DemandDay): boolean {
   return (other !== undefined || activeCity.peek() === city) && demandView.peek()?.version === version && shownDay.peek() === day;
 }
-const frameOf = (): FrameSpec => { const f = getWorldFrame(); return { kind: f.kind, lon: f.lon, lat: f.lat }; };
 /** T-378: the shares of the longer trips not by rail that fly and that drive on each corridor with
  * place `own`, 2 per place (`SumsCtx.modes`, game/corridorFigures.ts `ownModesFrom`); null with no
  * place, before any are known, or with no worker holding the book's market (all by car). */
@@ -108,7 +106,6 @@ function centresOfPlaces(): Float64Array {
   }
   return placeCentres;
 }
-const MARKET_SPEC: FrameSpec = { kind: MARKET_FRAME.kind, lon: MARKET_FRAME.lon, lat: MARKET_FRAME.lat };
 
 /** Workers' replies in the order of the periods they own (each worker's set is fixed), so sums and
  * fingerprints do not depend on which worker answered first. */
@@ -214,7 +211,6 @@ export class DemandQueries {
   qlog: { id: number; kind: string; sent: number; replies: { w: number; start: number; ms: number; at: number }[] }[] = [];
   focusEpoch = 0;
   focusCity = activeCity.peek();
-  private focusFrame = worldFrameEpoch.peek();
 
   constructor(private h: DemandClient) {}
 
@@ -226,11 +222,9 @@ export class DemandQueries {
    */
   syncFocus() {
     const c = activeCity.peek();
-    const frame = worldFrameEpoch.peek();
-    if (c === this.focusCity && frame === this.focusFrame) return;
-    this.focusFrame = frame;
+    if (c === this.focusCity) return;
     // T-1533: the zone now in view, if its pack waits to open in a worker, opens next there
-    if (c !== this.focusCity && ((this.h.packs.fetching.has(c) && !this.h.packs.opened.has(c)) || (this.h.packs.fetchingBare.has(c) && !this.h.packs.bareOpen.has(c)))) for (const w of this.h.workers) w.postMessage({ kind: "first", id: c } satisfies ToDemand);
+    if ((this.h.packs.fetching.has(c) && !this.h.packs.opened.has(c)) || (this.h.packs.fetchingBare.has(c) && !this.h.packs.bareOpen.has(c))) for (const w of this.h.workers) w.postMessage({ kind: "first", id: c } satisfies ToDemand);
     this.focusCity = c;
     this.focusEpoch++;
     this.h.asides.wakeFocusAsks();
@@ -475,25 +469,24 @@ export class DemandQueries {
     // and fetches the zone into aux on demand if it was not yet open there)
     const load = (id: CityId) => (viaFocus(id) ? Promise.resolve(true) : this.h.packs.whenAuxOpen(id, true)).then(async (ok): Promise<CityCells | null> => {
       if (!ok) return null;
-      const [r] = viaFocus(id) ? await this.askFocusAux((q) => ({ kind: "cells", id: q, frame: frameOf() }), other) : await this.ask((q) => ({ kind: "cells", id: q, frame: frameOf() }), [this.h.auxAt], [], other);
+      const [r] = viaFocus(id) ? await this.askFocusAux((q) => ({ kind: "cells", id: q }), other) : await this.ask((q) => ({ kind: "cells", id: q }), [this.h.auxAt], [], other);
       if (r?.kind !== "cells" || r.xy.length === 0) return null;
       return { n: r.xy.length / 2, xy: r.xy, h3: r.h3, zone: r.zone, zoneM: r.zoneXY[0], zoneXY: r.zoneXY.subarray(1) };
     });
     if (other !== undefined) {
-      // a nearby zone's (T-276): kept per zone and world frame; callers share the arrays and only read them
-      const key = `${other}:${worldFrameEpoch.peek()}`;
-      let p = this.otherCells.get(key);
+      // a nearby zone's (T-276): kept per zone; callers share the arrays and only read them
+      let p = this.otherCells.get(other);
       if (!p) {
         this.dropCells(other);
-        this.otherCells.set(key, (p = load(other)));
-        p.then((v) => { if (!v && this.otherCells.get(key) === p) this.otherCells.delete(key); });
+        this.otherCells.set(other, (p = load(other)));
+        p.then((v) => { if (!v && this.otherCells.get(other) === p) this.otherCells.delete(other); });
       }
       return p;
     }
-    // T-2756: a zone's cells from an earlier visit (they change only with its pack and the frame), so a return needs
+    // T-2756: a zone's cells from an earlier visit (they change only with its pack), so a return needs
     // no worker: after a memory restart the workers answer only once the whole game is solved again
-    const focus = activeCity.peek(), frame = worldFrameEpoch.peek(), key = `${focus}:${frame}`;
-    const kept = this.otherCells.get(key);
+    const focus = activeCity.peek();
+    const kept = this.otherCells.get(focus);
     if (kept) return kept;
     // waits for the viewed city to open (T-149: it may be loading after a pan); a failed answer is
     // not kept, so the bubbles' next ask tries again (T-1493)
@@ -501,16 +494,15 @@ export class DemandQueries {
       const p = (this.cellsP = load(focus));
       p.then((v) => {
         if (!v) { if (this.cellsP === p) this.cellsP = null; }
-        else if (this.h.packs.opened.has(focus) && worldFrameEpoch.peek() === frame) { this.dropCells(focus); this.otherCells.set(key, p); }
+        else if (this.h.packs.opened.has(focus)) { this.dropCells(focus); this.otherCells.set(focus, p); }
       });
     }
     return this.cellsP;
   }
-  /** Nearby zones' cells (T-276) and the focus's from earlier visits (T-2756), `zone:frame epoch`. */
+  /** Nearby zones' cells (T-276) and the focus's from earlier visits (T-2756). */
   private otherCells = new Map<string, Promise<CityCells | null>>();
-  /** A zone's cells in every frame, when it closes or its frame is out of date. */
   dropCells(id: string) {
-    for (const k of this.otherCells.keys()) if (k.slice(0, k.lastIndexOf(":")) === id) this.otherCells.delete(k);
+    this.otherCells.delete(id);
     this.zsq.delete(id as CityId);
   }
 
@@ -1254,7 +1246,7 @@ export class DemandQueries {
     // T-1210: added up in the sums worker, and dealt there for the display under each filter
     // (farChunks.ts) with the zone's cells, sent once
     const cc = this.cellsP ? await this.cityCells() : null;
-    const key = cc ? `${city}:${worldFrameEpoch.peek()}:${cc.xy.length}` : "";
+    const key = cc ? `${city}:${cc.xy.length}` : "";
     const sendXY = !!cc && !this.sumsCells.has(key);
     const a = await this.inSums<FlowsAnswer>({ kind: "flows", packed: p, parts: purposeParts, cells: cc ? { key, ...(sendXY ? { xy: cc.xy } : {}) } : null }, [], () => null);
     if (sendXY && a) {
@@ -1320,10 +1312,10 @@ export class DemandQueries {
     }).then((r) => r ?? (transfer.length ? null : inline()));
   }
 
-  /** The frames and tables a longer-trip answer is read with (`SumsCtx`). */
+  /** The tables a longer-trip answer is read with (`SumsCtx`). */
   private async sumsCtx(own = -1): Promise<SumsCtx> {
     const modes = await ownModes(this.modesBook, own);
-    return { market: MARKET_SPEC, world: frameOf(), places: INTERCITY_PLACES.length, own, modes, centres: centresOfPlaces() };
+    return { places: INTERCITY_PLACES.length, own, modes, centres: centresOfPlaces() };
   }
 
   /** T-2136: the table rows of the market whose book has `key` touching `place` (game/demand.ts

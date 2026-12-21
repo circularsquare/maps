@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ARTIFACTS, bundleDemandWorker, startWorker, workerPack as pack, marketPacks, marketRows, registry, loadApp } from './lib.mjs';
-import { FRAME, KINDS, TRIPS, WALK, NAMES, pairData, lineNet } from './t1177-data.mjs';
+import { KINDS, TRIPS, WALK, NAMES, pairData, lineNet } from './t1177-data.mjs';
 import { CROSS_KINDS, PURPOSE_DAYS } from '../app/src/game/purposeTable.ts';
 const wrapper = await bundleDemandWorker('t1177');
 const ids = (process.env.IDS ?? 'bos,pvd').split(',');
@@ -28,8 +28,8 @@ const [homeId, awayId] = ids;
 const ROUNDS = 2;
 // Saturday trips per weekday trip by everyday kind
 const SATURDAY = NAMES.map((k) => PURPOSE_DAYS[k].dayRate[0]);
-const { homeMarket, awayMarket, pts, withPairs } = pairData(homeId, awayId);
-const net = lineNet(pts);
+const { homeMarket, awayMarket, lngLat, withPairs } = pairData(homeId, awayId);
+const net = lineNet(lngLat);
 const worker = async (market) => {
   const k = startWorker(wrapper); await k.next((m) => m.kind === 'boot');
   k.w.postMessage({ kind: 'init', packs: [pack(homeId), pack(awayId)], intercity: market, rows: marketRows(), periods: [0, 1, 2, 3, 4] });
@@ -105,7 +105,7 @@ for (let q = 0; q < 5; q++) {
 
 // ---- a selection of every cell of each end
 const P = registry().market.places.length;
-const cells = async (id) => Uint32Array.from({ length: (await kp.ask({ kind: 'cells', city: id, frame: FRAME })).xy.length / 2 }, (_, i) => i);
+const cells = async (id) => Uint32Array.from({ length: (await kp.ask({ kind: 'cells', city: id })).xy.length / 2 }, (_, i) => i);
 const sel = async (id, end, day, version = 1) => {
   const r = await kp.ask({ kind: 'icSel', city: id, version, round: ROUNDS, end, day, cells: await cells(id) });
   assert(r.packed, `icSel ${id} end ${end}`); assert.equal(r.mask, 31);

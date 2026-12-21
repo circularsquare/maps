@@ -12,11 +12,10 @@
 import { batch, computed, effect, signal } from "@preact/signals";
 import type { MultiPolygon } from "geojson";
 import realmsJson from "./realms.json";
-import { CITIES, cityById, cityNear, cityWithin, outlinesIn, outlinesMoved, zoneBox, zonesTouching, type CityId } from "./cities";
+import { CITIES, getWorldFrame, cityById, cityNear, cityWithin, outlinesIn, outlinesMoved, zoneBox, zonesTouching, type CityId } from "./cities";
 import { busStopsById, world } from "./world";
 import { trackZones } from "./trackZones";
 import { coarseOutlinesNow, ensureRealmOutlines, inOutline, loadAllOutlines, onOutlinesUpdate, outlinesUnavailable } from "../map/coarseOutlines";
-import { makeFrame, type FrameSpec } from "./frame";
 import { countryName } from "../i18n/intl";
 
 export interface Realm { id: string; name: string; countries?: string[]; units?: Record<string, string[] | "*"> }
@@ -239,9 +238,9 @@ export const gameStartZone = (): CityId | null => startZone;
 /** T-1539: the realms of the first game's built stations as its save is read (`stationsAhead`), shown
  * until its first state, so its cached figures drawn before then show only its realms. */
 const aheadRealms = signal<ReadonlySet<string> | null>(null);
-export function realmsAhead(frame: FrameSpec, xy: Float64Array) {
+export function realmsAhead(xy: Float64Array) {
   if (gameIn.peek()) return;
-  const f = makeFrame(frame), out = new Set<string>();
+  const f = getWorldFrame(), out = new Set<string>();
   for (let k = 0; k + 1 < xy.length; k += 2) {
     const r = realmOfPlace(...f.toLonLat(xy[k], xy[k + 1]));
     if (r) out.add(r);

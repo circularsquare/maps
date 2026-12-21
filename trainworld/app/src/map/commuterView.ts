@@ -14,7 +14,7 @@ import { t } from "../i18n";
 import { tPlace } from "../i18n/places";
 import { computed, effect, signal } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
-import { activeCity, cityById, getWorldFrame, viewedZone, worldFrameEpoch, type CityId } from "../game/cities";
+import { activeCity, cityById, getWorldFrame, viewedZone, type CityId } from "../game/cities";
 import { lngLatToPack } from "../game/coords";
 import { nearbyZones } from "../game/zones";
 import { cellModes, cityCells, demandAskTurn, demandUpdating, demandView, flows, legsKey, retryStale, type CellModes, type CityCells, type DemandView, type FarEnd, type Flows, type PurposeTrips } from "../game/demand";
@@ -189,7 +189,7 @@ export const commuterStats = { nearbyMs: 0, nearbyBuilds: 0, nearbyShown: {} as 
 
 
 export function startCommuterView(map: MlMap, view: DemandOverlay) {
-  let focusSeen = activeCity.peek(), focusEpoch = 0, frameSeen = worldFrameEpoch.peek();
+  let focusSeen = activeCity.peek(), focusEpoch = 0;
   let city: Ready | null = null;
   let worker: Worker | null = null;
   let workerReady: Promise<boolean> | null = null;
@@ -238,9 +238,8 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
         }
       };
     });
-    const f = getWorldFrame();
     const a = anchor();
-    const msg: ToCommuters = { kind: "cells", xy: cells.xy.slice(), h3: cells.h3.slice(), frame: { kind: f.kind, lon: f.lon, lat: f.lat }, anchor: a };
+    const msg: ToCommuters = { kind: "cells", xy: cells.xy.slice(), h3: cells.h3.slice(), anchor: a };
     told.set(w, a.version);
     w.postMessage(msg, [msg.xy.buffer, msg.h3.buffer]);
     return { worker: w, ready };
@@ -348,12 +347,10 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
   };
 
   effect(() => {
-    const focus = activeCity.value, frameNow = worldFrameEpoch.value;
-    if (focus !== focusSeen || frameNow !== frameSeen) {
+    const focus = activeCity.value;
+    if (focus !== focusSeen) {
       // T-276: across a zone line the new focus's bubbles are usually built already as a nearby
       // zone's, and the old focus's become a nearby zone's: their workers and bubbles change hands
-      const sameFrame = frameNow === frameSeen;
-      if (!sameFrame) for (const id of [...zones.keys()]) dropZone(id);
       const adopted = zones.get(focus);
       if (adopted) {
         zones.delete(focus);
@@ -361,17 +358,17 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
       }
       const old = focusSeen, was = shown;
       // T-2756: the zone left keeps its final legs and bubbles for a return
-      if (sameFrame && was && built && built.dv === was.dv && was.dv.final) {
+      if (was && built && built.dv === was.dv && was.dv.final) {
         keptBuilt.delete(old);
         keptBuilt.set(old, { built, src: was.src });
         while (keptBuilt.size > KEPT_ZONES) keptBuilt.delete(keptBuilt.keys().next().value!);
-      } else if (!sameFrame) keptBuilt.clear();
-      if (sameFrame && worker && city && cellsWorld && !zones.has(old)) {
+      }
+      if (worker && city && cellsWorld && !zones.has(old)) {
         const keep = was ? { dv: was.dv, end: was.end, purpose: was.purpose, bubbles: was.bubbles, modes: was.modes, src: was.src } : null;
         zones.set(old, { worker, city, cellsWorld, start: Promise.resolve(true), ask: 0, shown: keep, built });
         if (keep) view.setNearbyBubbles(old, painted(keep.bubbles).levels.map((l) => l.discs), keep.bubbles.anchor);
       } else worker?.terminate();
-      focusSeen = focus; frameSeen = frameNow; focusEpoch++; wanted++;
+      focusSeen = focus; focusEpoch++; wanted++;
       worker = null; workerReady = null; city = null; cellsWorld = null;
       shown = built = null;
       focusShown.value = false;

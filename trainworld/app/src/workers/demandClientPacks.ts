@@ -1,10 +1,8 @@
 // Pack downloading, opening, closing, reach calculation and failure retry (T-2374).
 
 import { t } from "../i18n";
-import { activeCity, CITIES, cityById, viewedZone, type CityId } from "../game/cities";
-import type { FrameSpec } from "../game/frame";
+import { activeCity, CITIES, cityById, getWorldFrame, viewedZone, type CityId } from "../game/cities";
 import { invariants, invariantsOn } from "../game/invariants";
-import { makeFrame } from "../game/frame";
 import { marketOff, selection, tool } from "../game/ui";
 import { cityDemandViews, demandAskTurn, demandView, marketComing } from "../game/demand";
 import { refusedWhy } from "../game/loadText";
@@ -223,13 +221,13 @@ export class DemandClientPacks {
   }
 
   /**
-   * T-889: a save being loaded has these built stations (x, y in `frame`). Working its network out
+   * T-889: a save being loaded has these built stations (x, y in world metres). Working its network out
    * takes the clock worker several seconds on a big game (Japan's about 8), so the zones the stations
    * reach and the markets `wantsMarket` will want for them start downloading and opening now, as
    * `ensure` opens them once the network arrives. They count as prefetched, so no solve covers one
    * the network turns out not to reach; a market it does not want is closed (`settleAhead`).
    */
-  stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
+  stationsAhead(xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
     this.endKeeping();
     // T-1223: a game loading: its fine set is made afresh, from the save's list if it has one
     this.h.levels.lodReset(fine, built);
@@ -244,7 +242,7 @@ export class DemandClientPacks {
     this.h.asides.startFocus();
     const stations: Service["stations"] = [];
     for (let k = 0; k + 1 < xy.length; k += 2) stations.push({ id: "", x: xy[k], y: xy[k + 1] });
-    const svc: Service = { frame, fare: { base: 0, perKm: 0 }, stations, lines: [] };
+    const svc: Service = { fare: { base: 0, perKm: 0 }, stations, lines: [] };
     this.ahead = { svc, markets: new Set() };
     void loadFootprints(this.nearOf(svc).near).then(() => {
       const a = this.ahead;
@@ -414,10 +412,10 @@ export class DemandClientPacks {
     let o = this.nearZones.get(svc);
     if (!o) {
       const at = [...svc.stations.map((s): [number, number] => [s.x, s.y]), ...(svc.alone ?? [])];
-      const key = `${JSON.stringify(svc.frame)}|${at.join(";")}`;
+      const key = at.join(";");
       if (this.nearLast?.key === key) o = this.nearLast;
       else {
-        const f = makeFrame(svc.frame), ll = new Float64Array(2 * at.length);
+        const f = getWorldFrame(), ll = new Float64Array(2 * at.length);
         const markets = new Set<CityId>();
         at.forEach(([x, y], k) => {
           const [lon, lat] = f.toLonLat(x, y);

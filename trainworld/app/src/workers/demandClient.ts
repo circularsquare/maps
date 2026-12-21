@@ -25,8 +25,7 @@
 //   has landed, then swaps it in whole (free flow first, again after each crowding round).
 
 import { effect } from "@preact/signals";
-import { activeCity, HOME_CITY, viewedZone, worldFrameEpoch, type CityId } from "../game/cities";
-import type { FrameSpec } from "../game/frame";
+import { activeCity, HOME_CITY, viewedZone, type CityId } from "../game/cities";
 import { rushRun } from "../game/days";
 import { display, marketOff, selection, shownDay, tool } from "../game/ui";
 import {
@@ -247,7 +246,7 @@ export class DemandClient {
   capped = () => this.memCtrl.capped();
 
   constructor(_city: string) {
-    effect(() => { activeCity.value; worldFrameEpoch.value; this.queries.syncFocus(); });
+    effect(() => { activeCity.value; this.queries.syncFocus(); });
     // T-2045: a zone newly in view during a game load is solved first, in the focus pool
     effect(() => { activeCity.value; viewedZone.value; zonesLoadForView.value; this.asides.focusSoon(); });
     const n = (this.computeN = this.memCtrl.poolN = poolSize(this.memCtrl.picked));
@@ -798,8 +797,8 @@ export function startDemand(city = HOME_CITY, newGame = false) {
 }
 
 /** T-889: a loading save's built stations (clockClient's onStationsAhead). */
-export function stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
-  client?.packs.stationsAhead(frame, xy, fine, built, costs);
+export function stationsAhead(xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
+  client?.packs.stationsAhead(xy, fine, built, costs);
 }
 
 /** T-1539: a loading save's network key (clockClient's onNetAhead); T-5453: `saved`, the game just written's. */

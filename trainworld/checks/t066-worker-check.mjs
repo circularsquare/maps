@@ -2,7 +2,7 @@
 // No browser or UI state is controlled by this harness.
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
-import {bundleDemandWorker,startWorker,workerPack,marketPacks,marketRows} from './lib.mjs';
+import {bundleDemandWorker,startWorker,workerPack,marketPacks,marketRows,midtownNetwork} from './lib.mjs';
 const {w,messages,next}=startWorker(await bundleDemandWorker('t066'),{timeout:180000});
 await next(m=>m.kind==='boot');
 // New York, Philadelphia and Boston stand for the registry: every zone at once is 2.3 GB of packs,
@@ -11,8 +11,8 @@ const ZONES=['nyc','phl','bos'];
 w.postMessage({kind:'init',packs:ZONES.map(workerPack),intercity:marketPacks(ZONES),rows:marketRows(),periods:[0,1,2,3,4]});
 const ready=await next(m=>m.kind==='ready'||m.kind==='failed');assert.equal(ready.kind,'ready',ready.error);
 assert.equal(Object.keys(ready.cityInfo).length,ZONES.length);
-const times=new Float32Array(18);for(let lev=0;lev<3;lev++){times[lev*3]=60;times[lev*3+1]=60;times[(lev+3)*3+1]=60;times[(lev+3)*3+2]=60;}
-const net={frame:{kind:'equirect',lon:-73.985,lat:40.758},stXY:new Float32Array([0,0,4000,0,8000,0]),lineN:new Uint32Array([3]),stops:new Uint32Array([0,1,2]),times,tph:new Float32Array([12,12,12]),cars:new Float32Array([4]),fare:{base:1,perKm:.1},hopKm:new Float32Array([4,4,0,0,4,4])};
+w.postMessage({kind:'view',day:0,zones:ZONES});
+const net=midtownNetwork();
 w.postMessage({kind:'solve',version:1,net,rounds:1});
 await next(m=>m.kind==='done'||m.kind==='failed');
 const failure=messages.find(m=>m.kind==='failed');assert(!failure,failure?.error);
@@ -51,18 +51,17 @@ const everydayLegs={};let id=1;
 for(const city of ZONES){
   const sums=messages.find(m=>m.kind==='sums'&&m.city===city&&m.round===1);
   assert(sums.everyday?.length>0,`${city}: no everyday sums`);
-  const n=sums.everyday.length/6;
+  const n=sums.everyday.length/8;
   // New York: the three cells with the most rail legs (the line is there), whatever the pack's numbering
   const cells=city==='nyc'?Uint32Array.from([...Array(n).keys()].sort((a,b)=>sums.everyday[3*n+b]-sums.everyday[3*n+a]).slice(0,3).sort((a,b)=>a-b)):new Uint32Array([Math.floor(n*.3),Math.floor(n*.5),Math.floor(n*.5)+1,Math.floor(n*.7)]);
   w.postMessage({kind:'purposes',id,city,version:1,round:1,end:1,cells});
   const purpose=await next(m=>m.kind==='purposes'&&m.id===id);id++;
   assert.equal(purpose.mask,31);
-  // six, airports and medical visits included (a city with no airport has that purpose at zero)
   assert.deepEqual(purpose.keys,['errands','social','school','university','airport','medical','attractions'],city);
   assert.equal(purpose.work.length,30);
-  // T-285: packed, per kind 30 timing values, m, m far cells, their rail, walk and drive legs
+  // selectionMerge.ts includes no-route legs and four totals for trips inside the selection.
   const at=[];let p=0;
-  for(let kind=0;kind<purpose.keys.length;kind++){at.push(p);p+=31+4*purpose.everyday[p+30];}
+  for(let kind=0;kind<purpose.keys.length;kind++){at.push(p);p+=35+5*purpose.everyday[p+30];}
   assert.equal(p,purpose.everyday.length,`${city}: packed layout`);
   for(let mode=0;mode<3;mode++){
     let total=0,far=0;

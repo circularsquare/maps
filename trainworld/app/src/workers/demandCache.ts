@@ -117,7 +117,6 @@ function withoutEras(track: Uint8Array): Uint8Array {
 
 /** The service demand reads, as demandClient's `Service`. */
 interface Svc {
-  frame: unknown;
   fare: unknown;
   stations: { id: string; x: number; y: number; level?: number; complex?: number; upgrades?: number; fare?: number; street?: boolean; zone?: string }[];
   lines: { id: string; stops: string[]; back?: string[]; backRun?: { stops: string[] }; tph: unknown; hopS: unknown; hopKm?: unknown; fast?: boolean; ferry?: boolean; boat?: number; brt?: boolean; catches?: unknown; tram?: boolean; fareDist?: boolean; passFares?: unknown; dwellS: unknown; runsOn?: [number, number]; onS?: number; cars: number; span?: unknown; gaps?: unknown; islands?: number[] }[];
@@ -172,7 +171,7 @@ export function canonical(svc: Svc): Ids & { text: string } {
       zones = { zones: svc.stations.map((s) => s.zone ?? "") };
     }
   }
-  return { text: JSON.stringify({ frame: svc.frame, fare: svc.fare, stations, lines, ...passages, ...apart, ...borders, ...zones }), stationIds: svc.stations.map((s) => s.id), lineIds: svc.lines.map((l) => l.id) };
+  return { text: JSON.stringify({ fare: svc.fare, stations, lines, ...passages, ...apart, ...borders, ...zones }), stationIds: svc.stations.map((s) => s.id), lineIds: svc.lines.map((l) => l.id) };
 }
 
 /** The ids of each place in a network now. T-5453: `lineStops`, each line's stop count, for figures that may be of an

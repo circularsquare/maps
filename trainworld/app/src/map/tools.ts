@@ -26,7 +26,7 @@ import { effect } from "@preact/signals";
 import { type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
 import { lngLatToPack } from "../game/coords";
 import { buildMode } from "../game/buildMode";
-import { activeCity, worldFrameEpoch } from "../game/cities";
+import { activeCity } from "../game/cities";
 import { demandView } from "../game/demand";
 import { metresBetween } from "../game/frame";
 import { reachOn, reachPointer, toggleReach } from "./trackReach";
@@ -237,7 +237,7 @@ export class Tools {
     // T-2430: the trips near are asked for when the tool is picked and when the demand shown changes,
     // so the figure is in hand when the pointer gets to the track (and for trip-tool snapping)
     onLegsReady(() => { if (tool.peek() === "station") this.place(); });
-    effect(() => { demandView.value; activeCity.value; worldFrameEpoch.value; tool.value; askLegs(); });
+    effect(() => { demandView.value; activeCity.value; tool.value; askLegs(); });
     map.on("idle", () => {
       if (tool.peek() !== "station") return;
       warmStreetNames(map);
@@ -255,11 +255,6 @@ export class Tools {
     map.on("move", () => {
       if (reachOn.peek()) this.hoverInput = null;
       else cameraMoved(this);
-    });
-    // T-1778: the snap ring and ghost are in local units, stale once the draw anchor moves: taken again where the pointer rests
-    worldFrameEpoch.subscribe(() => {
-      const p = this.pointer;
-      if (p && this.followingPointer && !touchInput.peek()) this.move({ point: { x: p.px, y: p.py }, lngLat: { lng: p.lng, lat: p.lat } } as MapMouseEvent);
     });
     // T-3441: a right click on empty map is Escape (a run ends, then the tool); a right drag is the map's own
     let rightDown: { x: number; y: number } | null = null;

@@ -1,7 +1,7 @@
 // Shown-figure snapshots and side-job planning and execution for the demand worker (T-2374).
 
 import { EverydayApi, IntercityApi } from "../wasm/demand/sim";
-import { setWorldFrame, type CityId } from "../game/cities";
+import type { CityId } from "../game/cities";
 import { PERIODS } from "../game/periods";
 import type { ToDemand } from "./demandProtocol";
 import { sameView } from "./demandView";
@@ -123,7 +123,6 @@ export function planAside(msg: Extract<ToDemand, { kind: "aside" }>): { answer: 
   const opened = msg.cities.filter((id) => !was.has(id)), closed = [...was].filter((id) => !now.has(id));
   if (opened.length || closed.length) return no("zones", [opened.length ? `opened ${opened.join(",")}` : "", closed.length ? `closed ${closed.join(",")}` : ""].filter(Boolean).join("; "));
   const n = msg.net;
-  setWorldFrame(n.frame);
   const ids: NetIds = { lines: msg.ids.lines, stations: msg.ids.stations, lineN: n.lineN, stops: n.stops, tph: n.tph, times: n.times };
   const { flags } = shown, zoneOf = new Map(shown.zones.map((z) => [z.id, z]));
   const split = splitClusters(n, shown.zones.map(({ id, box }) => ({ id, box })), shown.marketZones, msg.rounds, flags.whole, flags.oneMarket);

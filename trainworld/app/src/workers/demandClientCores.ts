@@ -1,7 +1,6 @@
 // Pool sizing, Cores slider helpers, shared types, constants and service conversion (T-2374).
 
-import { CITIES, LEGACY_FRAME, type CityId } from "../game/cities";
-import { makeFrame, type FrameSpec } from "../game/frame";
+import { CITIES, getWorldFrame, type CityId } from "../game/cities";
 import { stationFareCity } from "../game/moneyRules";
 import { around, zoneUnsettled } from "../game/zonePlace";
 import { footprintOf } from "./cityReach";
@@ -186,7 +185,6 @@ export interface CoresEstimate { bytes: number; loadMs: number | null; editMs: n
 
 /** The service demand reads, with the UI's ids. */
 export interface Service {
-  frame: FrameSpec;
   fare: { base: number; perKm: number; nodes?: [number, number][]; scales?: Record<string, number>; byCity?: boolean; cityScales?: Record<string, number>; hsr?: number; ferry?: number; ferrySmall?: number; ferryLarge?: number; bus?: number; brt?: number; transfer?: number; lines?: Record<string, number>; zones?: FareArea[] };
   /** `complex`: the station's complex (T-161); absent = a complex of its own; `fare`: its fare zone's code (T-3740) */
   /** `level`: T-3888, the station's level where not at grade (0); `street`: T-4041, a tram stop on the street;
@@ -211,7 +209,7 @@ export interface Service {
 }
 
 /** A network's stations as lon, lat pairs, the zones whose boxes they come near (T-404), and the
- * zones whose market riders reach any (T-396, T-377); `key`: the frame and positions they follow from */
+ * zones whose market riders reach any (T-396, T-377); `key`: the positions they follow from */
 export interface Near { key: string; ll: Float64Array; near: CityId[]; markets: CityId[] }
 
 /** A service's key: what demand reads of it (not `alone` or `standInZone`). */
@@ -443,7 +441,7 @@ export const KEEP_SPARE = 2;
 /** T-6525: zone boundaries around `s`'s used stations that are not loaded yet. */
 export function missingStationFootprints(s: NetworkSnapshot): CityId[] {
   const used = new Set(s.lines.flatMap((l) => [...l.stops, ...(l.backStops ?? []), ...(l.backRun?.stops ?? [])].map(String)));
-  const frame = makeFrame(s.frame ?? LEGACY_FRAME);
+  const frame = getWorldFrame();
   const need = new Set<CityId>();
   for (const st of s.stations) {
     if (!used.has(String(st.id))) continue;
@@ -458,7 +456,7 @@ export function missingStationFootprints(s: NetworkSnapshot): CityId[] {
  * solved locally) */
 export function serviceFromSnapshot(s: NetworkSnapshot): Service {
   const used = new Set(s.lines.flatMap((l) => [...l.stops, ...(l.backStops ?? []), ...(l.backRun?.stops ?? [])].map(String)));
-  const frame = makeFrame(s.frame ?? LEGACY_FRAME);
+  const frame = getWorldFrame();
   const alone = s.stations.filter((st) => !used.has(String(st.id))).map((st): [number, number] => [st.x, st.y]);
   const passages = (s.passages ?? []).filter(([a, b]) => used.has(String(a)) && used.has(String(b)));
   const apart = (s.apart ?? []).filter(([a, b]) => used.has(String(a)) && used.has(String(b)));
@@ -471,7 +469,6 @@ export function serviceFromSnapshot(s: NetworkSnapshot): Service {
     return { id: String(st.id), x: st.x, y: st.y, complex: st.complex, zone, ...(st.level ? { level: st.level } : {}), ...(st.upgrades ? { upgrades: st.upgrades } : {}), ...(st.fare ? { fare: st.fare } : {}), ...(st.street ? { street: true } : {}) };
   });
   return {
-    frame: s.frame ?? LEGACY_FRAME,
     fare: s.fare ?? { base: 2, perKm: 0 }, // legacy fixed 6 perceived minutes
     stations,
     lines: s.lines.map((l) => ({ id: String(l.id), stops: l.stops.map(String), ...(l.backStops?.length === l.stops.length ? { back: l.backStops.map(String) } : {}), ...(l.backRun ? { backRun: { ...l.backRun, stops: l.backRun.stops.map(String) } } : {}), tph: l.tph, hopS: l.hopS, hopKm: l.hopKm, ...(l.fast ? { fast: true } : {}), ...(l.ferry ? { ferry: true } : {}), ...(l.boat !== undefined ? { boat: l.boat } : {}), ...(l.brt ? { brt: true } : {}), ...(l.tram ? { tram: true } : {}), ...(l.fareDist ? { fareDist: true } : {}), ...(l.passFares ? { passFares: l.passFares } : {}), dwellS: l.dwellS, ...(l.runsOn ? { runsOn: l.runsOn, onS: l.onS } : {}), cars: l.cars, ...(l.span ? { span: l.span } : {}), ...(l.gaps ? { gaps: l.gaps } : {}), ...(l.islands ? { islands: l.islands } : {}), ...(l.catches ? { catches: l.catches } : {}) })),

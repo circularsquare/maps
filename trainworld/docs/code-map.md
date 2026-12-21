@@ -282,7 +282,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 
 #### Places, zones and accounts
 
-- `coords.ts`, `frame.ts`, `frame.fixture.json`, `rings.ts`: metres/lng-lat, frames, ring tests
+- `coords.ts`, `frame.ts`, `rings.ts`: metres/lng-lat, frames, ring tests
 - `cities.ts`, `registry.json`, `market-rows.json`: city registry and market rows
 - `zones.ts`, `zoneNames.ts`, `zone-names.json`, `zone-aliases.json`, `zone-successors.json`: zone zoom, names, aliases, redirects
 - `boundaries.ts`, `openedZones.ts`, `trackZones.ts`: exact boundaries, opened and crossed zones
@@ -599,7 +599,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 - `places.py`, `place_index.py`: per-zone OSM place lists and sharded world name index
 - `attractions_json.py`, `attractions_osm.py`: world attractions JSON (Wikidata + OSM)
 - `holidays_json.py`, `china_holidays_pattern.py`, `china_holidays.json`: public holidays JSON
-- `glyphs.py`, `frame_fixture.py`, `nocar.py`: PBF glyphs, PROJ fixture, legacy no-car layer
+- `glyphs.py`, `nocar.py`: PBF glyphs, legacy no-car layer
 
 ### World plan, runner and market
 

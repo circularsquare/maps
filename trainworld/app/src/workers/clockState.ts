@@ -2,8 +2,7 @@
 
 import type { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { anchor, toLocal, WORLD_ANCHOR } from "../map/geo";
-import { CITIES, cityById, cityWithin, HOME_CITY, NEW_GAME_FRAME, setWorldFrame, zoneCountry } from "../game/cities";
-import { frameKindName, makeFrame, type Frame, type FrameSpec } from "../game/frame";
+import { CITIES, cityById, cityWithin, HOME_CITY, getWorldFrame, zoneCountry } from "../game/cities";
 import { PERIODS } from "../game/periods";
 import { LOAN_AMOUNTS, loanAllowed, loanBalance, loanProfit, newLoan, type Loan } from "../game/loan";
 import { type LineShape } from "../game/lineShape";
@@ -32,13 +31,6 @@ export const TEN = Array.from({ length: 2 * PERIODS.length }, (_, k) => k);
 
 /** Demand snapshots use the home zone regardless of the map's focus. */
 export const city = HOME_CITY;
-export function frameSpec(): FrameSpec { return { kind: cs.frame.kind, lon: cs.frame.lon, lat: cs.frame.lat }; }
-export function syncFrame() {
-  const o = cs.api!.frame_origin();
-  cs.frame = makeFrame({ kind: frameKindName(cs.api!.frame_kind()), lon: o[0], lat: o[1] });
-  // T-5494: the money rules run here measure ground distance through game/coords, which reads this thread's frame
-  setWorldFrame(frameSpec());
-}
 
 // Money and the clock (T-028). The main thread's clock is the game's; it tells this worker each
 // time it is set, paused or changes speed, and the worker settles fares and running costs one game
@@ -361,7 +353,7 @@ export const cs = {
   /** Includes changes outside edits so an older state cannot clear a later re-price or station name. */
   changes: 0,
   api: null as TrackApi | null,
-  frame: makeFrame(NEW_GAME_FRAME) as Frame,
+  frame: getWorldFrame(),
   epoch: NaN,
   /** T-3686: true during `loadGame`..`restart` so no half-loaded state or snapshot goes out */
   midLoad: false,

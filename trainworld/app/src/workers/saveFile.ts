@@ -15,6 +15,7 @@
 // Autosaves live in IndexedDB (database "anitabuilder", the track build's "anitabuilder-track" (T-4126), store "saves", one key per slot; the original game keeps key "autosave";
 // beside each slot its demand cache and backups under keys the saves list does not show).
 
+import { MERC_FRAME_KIND } from "../game/frame";
 import registry from "../game/registry.json";
 import successors from "../game/zone-successors.json";
 import { zoneName } from "../game/zoneNames";
@@ -479,15 +480,14 @@ export function currentZones(h: SaveHeader, now: (id: string) => string | null =
  * (`save::MAGIC_TWT7`). A load converts anything but the new-game frame (`convert_save_frame`) before the track model
  * reads it.
  */
-export function trackFrameKind(track: Uint8Array): "merc" | "lcc" | "equirect" {
+export function isMercTrack(track: Uint8Array): boolean {
   const m = new TextDecoder().decode(track.subarray(0, 4));
   if (m === "TWT7") {
     let i = 20;
     while (i < track.length && track[i] & 0x80) i++; // the body level, a varint
-    const k = track[i + 1];
-    return k === 2 ? "merc" : k === 1 ? "lcc" : "equirect"; // i18n-ignore: projection ids
+    return track[i + 1] === MERC_FRAME_KIND;
   }
-  return m === "TWT6" ? "merc" : m === "TWT5" ? "lcc" : "equirect";
+  return m === "TWT6";
 }
 
 /** T-3953: whether the network bytes are in the track model from before the rework (TWT4 to TWT6), which a load

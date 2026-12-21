@@ -3,7 +3,7 @@
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys, the page words them (docs/localization.md "Workers")
 import { last_panic, TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { NEW_GAME_FRAME } from "../game/cities";
-import { frameKindNumber } from "../game/frame";
+import { MERC_FRAME_KIND } from "../game/frame";
 import { timeZoneTable } from "../game/localTime";
 import { SAVE_DAMAGED, START_CASH, StorageReadError } from "./saveFile";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
@@ -15,7 +15,7 @@ import { dropFollowUp, followUp, settleOwedNow } from "./clockFollowUp";
 import { blocksIn, groundState, masksIn, openNetwork, roadFeed, streetsIn } from "./clockGround";
 import { restart } from "./clockMain";
 import { renumberLineRecords } from "./clockEdits";
-import { bindCashSync, cs, gameNow, mode, send, setMode, syncFrame } from "./clockState";
+import { bindCashSync, cs, gameNow, mode, send, setMode } from "./clockState";
 import { forgetEnds } from "./clockRunEnds";
 import type { EditOp } from "./protocol";
 import { LINE_INFO_STRIDE } from "./infoRows";
@@ -196,8 +196,7 @@ export function newModel(): TrackApi {
   roadFeed.reset();
   // T-309: each region's local time, kept across loads
   a.set_time_zones(timeZoneTable());
-  a.set_empty_frame(frameKindNumber(NEW_GAME_FRAME.kind));
-  syncFrame();
+  a.set_empty_frame(MERC_FRAME_KIND);
   a.clear_water();
   a.set_cash(START_CASH);
   return a;

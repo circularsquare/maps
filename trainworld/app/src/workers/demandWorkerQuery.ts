@@ -1,7 +1,7 @@
 // Demand view queries, selection squares and waiting-query queue for the demand worker (T-2374).
 
 import { DemandApi, EverydayApi, IntercityApi, trip_length_edges } from "../wasm/demand/sim";
-import { REGISTRY, cityToMarket, cityToWorld, setWorldFrame, worldToCity, type CityId } from "../game/cities";
+import { REGISTRY, cityToMarket, cityToWorld, worldToCity, type CityId } from "../game/cities";
 import { AIRPORT_KIND, EVERYDAY_KEYS } from "../game/purposes";
 import { PERIODS } from "../game/periods";
 import { ALL_PERIODS, isKeptSelection, MARKET_POP, MARKET_QUERIES, MARKET_TRIP_LAYOUT, TRIP_LAYOUT, type FromDemand, type QueryKind, type SelSquares } from "./demandProtocol";
@@ -224,7 +224,6 @@ export function query(msg: Query) {
     if (msg.kind === "cells") {
       // not open here (a focus change raced the client's wait): an empty answer, never a pool failure
       if (!a) return sendMessage({ kind: "cells", id: msg.id, xy: new Float32Array(0), h3: new BigUint64Array(0), zone: new Uint32Array(0), zoneXY: new Float32Array(1) });
-      setWorldFrame(msg.frame);
       const xy = a.cell_xy(), h3 = a.cell_h3(), zone = a.cell_zone(), zoneXY = a.zone_xy();
       for (let k = 0; k < xy.length; k += 2) {
         const p = cityToWorld(xy[k], xy[k + 1], msg.city); xy[k] = p.x; xy[k + 1] = p.y;

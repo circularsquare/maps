@@ -26,7 +26,7 @@ import { gameNow, moneyNow, shapeHour, todayState } from "./clockMoney";
 import { dayEntry, hourEntry, regionEntries } from "./ledgerStore";
 import { quiet } from "./clockPanic";
 import { postCfg } from "./clockPost";
-import { city, cs, frameSpec, heldCharges, lapped, ledgerDay, packLngLat, send, SNAPSHOT_DEBOUNCE_MS, syncHolidays } from "./clockState";
+import { city, cs, heldCharges, lapped, ledgerDay, packLngLat, send, SNAPSHOT_DEBOUNCE_MS, syncHolidays } from "./clockState";
 import { LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import { sameNumbers } from "../same";
 
@@ -330,7 +330,6 @@ export function bookCharge(seq: number, charge: number, trains: number) {
 const nodeComplexes = new ComplexBuilder();
 /** T-3962: `TrackApi::demand_stations`' numbers per row, and its flag for a platform touching a station building */
 const DEMAND_ROW = 7, ROW_IN_BUILDING = 1;
-export const groundK = (y: number) => (cs.frame.kind === "merc" ? mercK(y) : 1);
 export type { StationGeo };
 function stationGeo(a: TrackApi, ni: ArrayLike<number>, i: number): StationGeo {
   const line = platformLineOf(a, ni[i], ni[i + NODE_COL.x], ni[i + NODE_COL.y], ni[i + NODE_COL.platform])?.line;
@@ -462,15 +461,15 @@ export function complexInputs(a: TrackApi): ComplexInputs {
   }
   const bi = a.buildings_info();
   if (!sameNumbers(bi, bldFlat)) { bldFlat = bi; bldShapes = buildingsFrom(bi, () => ""); }
-  return { links: cxPairs, apart: apartNow(a), buildings: bldShapes, kAt: groundK, frame: cs.frame.kind };
+  return { links: cxPairs, apart: apartNow(a), buildings: bldShapes, kAt: mercK, frame: cs.frame.kind };
 }
 
 /** The complexes of `geo` (each station once) kept by `builder` from the stations that changed since its last call. */
 function complexesOf(builder: ComplexBuilder, geo: StationGeo[]): Complexes {
   const c = complexInputs(cs.api!);
-  const cx = builder.update(geo, c.links, groundK, c.frame, c.apart, c.buildings);
+  const cx = builder.update(geo, c.links, mercK, c.frame, c.apart, c.buildings);
   if (postCfg.patchMode === "check") {
-    const d = complexesDiffer(cx, geo, c.links, groundK, c.apart, c.buildings);
+    const d = complexesDiffer(cx, geo, c.links, mercK, c.apart, c.buildings);
     if (d) console.error(`T-1380 check: the complexes patched from changes differ from a whole build (${d})`);
   }
   return cx;
@@ -618,7 +617,7 @@ export function buildSnapshot(): NetworkSnapshot {
   const ids = new Set<number>();
   snapStations = { key: stationsKey(ni, ids), ids, read: stateRows.lastRead, hasZones: !!cs.fares.zones, connections: links.join(",") };
   tidyLineFares(a);
-  return { version: ++snapVersion, city, frame: frameSpec(), stations, lines, fare: demandFares(), ...(passages.length ? { passages } : {}), ...(apart.length ? { apart } : {}) };
+  return { version: ++snapVersion, city, stations, lines, fare: demandFares(), ...(passages.length ? { passages } : {}), ...(apart.length ? { apart } : {}) };
 }
 
 const CONNECTED_COMPLEX = 1 << 30;
@@ -665,7 +664,7 @@ function busStopFares(stations: NetworkSnapshot["stations"]) {
   if (!grid.size) return;
   for (const b of stations) {
     if (!b.bus) continue;
-    const r = NEIGHBOUR_FARE_M * groundK(b.y), i0 = Math.floor((b.x - r) / cell), i1 = Math.floor((b.x + r) / cell), j0 = Math.floor((b.y - r) / cell), j1 = Math.floor((b.y + r) / cell);
+    const r = NEIGHBOUR_FARE_M * mercK(b.y), i0 = Math.floor((b.x - r) / cell), i1 = Math.floor((b.x + r) / cell), j0 = Math.floor((b.y - r) / cell), j1 = Math.floor((b.y + r) / cell);
     let best = r * r, code = 0;
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       for (const s of grid.get(key(i, j)) ?? []) {

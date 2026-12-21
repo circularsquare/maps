@@ -36,10 +36,9 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
 
 ### Track model (sim/src/track)
 
-- `frame.rs` gets a third kind, `Merc`: `x = R lon`, `y = R ln tan(pi/4 + lat/2)`, scale
+- The game uses `Merc` in `frame.rs`: `x = R lon`, `y = R ln tan(pi/4 + lat/2)`, scale
   `k = cosh(y / R)`. No origin: `x` and `y` are global, stored in f64 (a 1 mm step on a 20,000 km
-  coordinate is far inside f64's precision). New games use it; `Equirect` and `Lcc` stay for old
-  saves (below).
+  coordinate is far inside f64's precision). The app converts old `Equirect` and `Lcc` saves on load (below).
 - **Ground metres along the track.** `geom::fit` and the pieces it makes stay in plane units, but
   each piece carries its ground length. A straight piece is a rhumb line, and its ground length
   has a closed form (`R` times the latitude change over the cosine of its bearing; plane length
@@ -47,9 +46,7 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   bearing), so it is exact at any length. An arc's ground length is Simpson's rule on `1/k` over
   its ends and middle; across a 10 km curve at London `k` varies by 0.1%, so that is centimetres.
   A piece maps ground offsets to the plane (`Piece::at` takes ground metres, `at_plane` plane
-  ones); in the conic and legacy frames the map is the identity and every result is bit for bit
-  what it was. Every `s`
-  outside the geometry (edge length, profiles, capacity, stops, platforms, hold points, ramps,
+  ones). Every `s` outside the geometry (edge length, profiles, capacity, stops, platforms, hold points, ramps,
   costs, water spans, the run polylines the renderer samples) is ground metres, as it is now;
   `pos_at` takes a ground `s`. So `profile.rs`, `capacity.rs`, `service.rs`, `boarding.rs` and
   `cost.rs` keep their arithmetic.
@@ -114,7 +111,7 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   since the legacy frame is 1.2% short at Philadelphia. Money already spent, fares and schedules do
   not move; quotes and run times do. Anita decided to convert on load, correcting anything that
   moves substantially where that is easy. The clock worker converts any save whose network is not
-  in the Mercator frame (`trackFrameKind` in `saveFile.ts`, TWT6 or TWT7 with frame 2; `TrackApi.convert_save_frame`) once, as it loads from the
+  in the Mercator frame (`isMercTrack` in `saveFile.ts`, TWT6 or TWT7 with frame 2; `TrackApi.convert_save_frame`) once, as it loads from the
   autosave or a slot, or imports from a file, then writes the slot again (as TWT7 since T-3953); the old bytes are
   kept under the hidden key `old-frame-<slot>`. Money, fleet, fares and the ledger are copied. No
   curve is newly refused: a set radius, which `fit_in` reads as ground metres, behaves as before.

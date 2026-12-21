@@ -22,7 +22,7 @@ const shown = view([['A', line(3, 1)], ['B', line(2, 2)], ['C', line(4, 3)]], [[
 const days = [0, 1, 2, 3].map(() => ({ view: shown, cities: new Map([['tokyo', { ...shown }], ['osaka', { ...shown }]]), intercity: null }));
 // the network now: line B deleted, station s3 deleted, line C now 5 stops (was 4), a new line D, stations renumbered
 const svc = {
-  frame: 'f', fare: {},
+  fare: {},
   stations: [{ id: 's4', x: 4, y: 0 }, { id: 's1', x: 1, y: 0 }, { id: 's2', x: 2, y: 0 }, { id: 's5', x: 5, y: 0 }],
   lines: [{ id: 'C', stops: ['s1', 's2', 's4', 's5', 's1'], tph: 1, hopS: 1, dwellS: 1, cars: 4 }, { id: 'D', stops: ['s4', 's5'], tph: 1, hopS: 1, dwellS: 1, cars: 4 }, { id: 'A', stops: ['s1', 's2', 's4'], tph: 1, hopS: 1, dwellS: 1, cars: 4 }],
 };

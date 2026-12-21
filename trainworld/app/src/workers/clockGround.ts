@@ -1,17 +1,17 @@
 // The ground the model needs, fetched on demand: water masks, terrain classes, street speeds, the world's water, road crossings, and the masks an edit or a load waits for (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
-import { NEW_GAME_FRAME, zoneBox, zonesTouching } from "../game/cities";
+import { zoneBox, zonesTouching } from "../game/cities";
 import { blockFile, indexHas, parseBlockIndex, type BlockIndex } from "../game/terrainBlocks";
-import { M_PER_DEG, makeFrame } from "../game/frame";
+import { M_PER_DEG } from "../game/frame";
 import { fetchRange, packHeader } from "./rangeFetch";
 import { groundFetch } from "./patientFetch";
-import { trackFrameKind, SAVE_DAMAGED } from "./saveFile";
+import { isMercTrack, SAVE_DAMAGED } from "./saveFile";
 import { RoadFeed } from "./roadFeed";
 import { scheduleSnapshot } from "./clockDemand";
 import { sendStateOutside, stale } from "./clockFollowUp";
 import { patchOutside } from "./clockPatch";
-import { cs, send, syncFrame } from "./clockState";
+import { cs, send } from "./clockState";
 import { EDGE_COL, EDGE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import type { WaterDepth } from "./lineProfile";
 
@@ -750,14 +750,11 @@ async function loadMasks(ids: string[]) {
  * `masksForLoaded` still catches a zone only the drawn curves reach. */
 async function masksBeforeLoad(net: Uint8Array) {
   askedAtLoad = new Set();
-  if (trackFrameKind(net) !== NEW_GAME_FRAME.kind) return;
+  if (!isMercTrack(net)) return;
   const pts = TrackApi.save_points(net), busPts = TrackApi.save_bus_points(net);
   if (!pts.length && !busPts.length) return; // undecodable: the load says so (T-4260: a save of bus lines alone has no rail points)
-  const shown = cs.frame;
-  cs.frame = makeFrame(NEW_GAME_FRAME);
   const missing = zonesOfPoints(pts).filter((id) => !masksIn.has(id));
   const streets = zonesOfPoints(busPts).filter((id) => !streetsIn.has(id));
-  cs.frame = shown;
   if (!missing.length && !streets.length) return;
   for (const id of missing) askedAtLoad.add(id);
   const speeds = ensureStreets(streets);
@@ -771,7 +768,7 @@ async function masksBeforeLoad(net: Uint8Array) {
 /** T-1447: before a clip is pasted, the masks of the zones its track meets, as any edit's (a clip in another frame is
  * refused by the paste). */
 export async function masksForClip(net: Uint8Array) {
-  if (trackFrameKind(net) !== cs.frame.kind) return;
+  if (!isMercTrack(net)) return;
   const missing = zonesOfPoints(TrackApi.save_points(net)).filter((id) => !masksIn.has(id));
   if (missing.length) await loadMasks(missing);
 }
@@ -802,7 +799,6 @@ export async function openNetwork(net: Uint8Array, level?: number) {
  * it lands, or fetched again by `retryGround`. */
 async function masksForLoaded() {
   const a = cs.api!;
-  syncFrame();
   const xy: number[] = [];
   const ni = a.nodes_info();
   for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) xy.push(ni[i + NODE_COL.x], ni[i + NODE_COL.y]);
@@ -812,7 +808,7 @@ async function masksForLoaded() {
     for (let k = 0; k + 2 < r.length; k += 3) xy.push(r[k], r[k + 1]);
   }
   // T-1577: the street speeds under the bus routes (their points are no track), in before the load unless a fetch
-  // failed or the save was in another frame; T-2499: waited for, so the load's network is the save's alone (its
+  // failed; T-2499: waited for, so the load's network is the save's alone (its
   // buses timed on them), not whichever fetch won
   const bus: number[] = [];
   for (const id of a.bus_lines()) {

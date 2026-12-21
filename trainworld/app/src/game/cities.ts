@@ -3,8 +3,7 @@
 // registry.json: adding a region is a registry entry plus its pack (pipeline/build_city.py), not
 // code in the clock worker, the demand workers, the save header or the UI.
 //
-// Every conversion goes through longitude and latitude, so a pack keeps its own local origin and
-// the world frame can be either of the two frames (game/frame.ts).
+// Every conversion goes through longitude and latitude, so a pack keeps its own local origin.
 import { signal } from "@preact/signals";
 import registryJson from "./registry.json";
 import { M_PER_DEG, makeFrame, type Frame, type FrameSpec } from "./frame";
@@ -32,7 +31,6 @@ interface Registry {
   /** T-309: the UTC offset the game clock counts world time in (game/localTime.ts) */
   clockUtcOffset: number;
   frame: FrameSpec;
-  legacyFrame: FrameSpec;
   /** `national` (T-4634): pipeline/borders.json's commute factors across national borders, by pair ("AM|AZ") and the default; `named` (T-4683): pipeline/border_pairs.json's, by pair of zone ids ("jer|ram", in order) */
   market: { frame: FrameSpec; rule: unknown; places: { name: string; regionName: string }[]; national?: { pairs: Record<string, number>; default: number; named?: Record<string, number> } };
   cities: Omit<City, "aliases">[];
@@ -44,9 +42,7 @@ export const CITIES: City[] = REGISTRY.cities.map((c) => ({ ...c, name: zoneName
 export const WORLD_ID = REGISTRY.world;
 /** Default zone before a city is selected. */
 export const HOME_CITY: CityId = CITIES[0].id;
-/** The frame of new games, and of every save made before T-125. */
 export const NEW_GAME_FRAME: FrameSpec = REGISTRY.frame;
-export const LEGACY_FRAME: FrameSpec = REGISTRY.legacyFrame;
 /** The frame the market reports positions in. */
 export const MARKET_FRAME = makeFrame({ ...REGISTRY.market.frame, kind: "equirect" });
 /** T-4634: the country pairs closed to every crossing ("AM|AZ", in order): `market.national`'s zeros, which close a
@@ -79,18 +75,7 @@ const packFrame = (id: CityId): Frame => packFrames.get(id)!;
 
 // ---------------------------------------------------------------- the frame the game is in
 
-let world: Frame = makeFrame(LEGACY_FRAME);
-/** Bumped when the frame changes, for caches kept in world metres. */
-export const worldFrameEpoch = signal(0);
-
-/** The loaded game's frame (the clock worker reports it on every load). */
-export function setWorldFrame(spec: FrameSpec) {
-  const next = makeFrame(spec);
-  if (next === world) return false;
-  world = next;
-  worldFrameEpoch.value++;
-  return true;
-}
+const world = makeFrame(NEW_GAME_FRAME);
 export const getWorldFrame = (): Frame => world;
 
 // ---------------------------------------------------------------- conversions
