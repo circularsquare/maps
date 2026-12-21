@@ -194,10 +194,12 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     if !old_links.is_empty() {
         // body level 7's links (T-4826): which side of a node each end lies on comes from the derive, which a decode
         // leaves to `TrackWorld` (only a save with such links pays for it here)
+        let unmarked = std::mem::take(&mut net.unmarked_branches);
         net.touch_all();
         let t = net.take_touch();
         net.derive(&t);
         fold_links(&mut net, &old_links);
+        net.unmarked_branches = unmarked;
         net.take_touch();
     }
     // T-6108: body levels 11-13 derived unset 3+ tracks from connections; store those ways once on load (below 11 they

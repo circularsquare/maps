@@ -320,6 +320,14 @@ fn t7112_ways_after_an_edit_match_a_reload() {
     assert_eq!(a.add_route(&ends(at_node(&a, mid), at_node(&a, n1)), &[], 1, false), 0, "{}", a.issue_text());
     // Adding a siding at `mid` turns the upper leg from a passing-loop leg into a `crossover_across` piece.
     assert_eq!(a.add_route(&ends(at_node(&a, mid), free(1800.0, -120.0)), &[], 1, false), 0, "{}", a.issue_text());
+    // Adding a branch off the middle of the east trunk also matches a fresh reload.
+    let trunk_e = crate::track::wasm::test_util::scenes::piece_near(&a, 2250.0, 0.0);
+    assert_eq!(
+        a.add_route(&ends([2.0, trunk_e as f64, 2250.0, 0.0, 0.0], free(2450.0, 120.0)), &[], 1, false),
+        0,
+        "{}",
+        a.issue_text()
+    );
     let raw = a.save();
     let mut b = api();
     assert!(b.load(&raw));

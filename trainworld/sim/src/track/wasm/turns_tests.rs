@@ -863,6 +863,9 @@ fn t7112_crossover_keeps_automatic_leg_ways() {
     assert!(!a.line_broken(l) && net.check_line(l).is_ok(), "{:?}", net.check_line(l));
     let back = net.back_path(l).unwrap();
     assert!(net.line_path(l).iter().chain(&back).any(|&p| path_edge(p) == xo), "line turns over crossover {xo}");
+    // T-7219 branch-way checks (folded into R55's existing test; R55 is at MAX_TESTS = 5).
+    t7219_branches_on_single_keep_existing_ways();
+    t7219_siding_on_merged_leg_keeps_merge_and_stem_ways();
 }
 
 #[test]
@@ -918,4 +921,183 @@ fn t7112_arrival_turn_over_a_two_way_single() {
     assert!(net.stubs_use_single(fwd.iter().copied().rev()), "stubs_use_single accepts the outbound arrival-flavour path");
     assert!(net.stubs_use_single(back.iter().copied().rev()), "stubs_use_single accepts the return path");
     assert!(net.stubs_use_single(back.iter().chain(fwd).copied().rev()), "stubs_use_single accepts the turn at W across back -> fwd");
+}
+
+fn t7219_branches_on_single_keep_existing_ways() {
+    use crate::track::wasm::stations::TEMPLATE_SINGLE;
+    use crate::track::wasm::test_util::{ends, mid_of};
+    let east_way = |a: &TrackApi, e: u32| -> u8 {
+        let net = &a.w.net;
+        let (na, nb) = (net.end_node(e, 0) as usize, net.end_node(e, 1) as usize);
+        if net.node_x[nb] > net.node_x[na] { 1 } else { 2 }
+    };
+    let on_piece = |a: &TrackApi, x: f64, y: f64| -> [f64; 5] {
+        let e = scenes::piece_near(a, x, y);
+        let n = &a.w.net;
+        let (px, py, _) = crate::track::geom::pos_at(n.edge_pieces(e), n.project(e, x, y).0);
+        [2.0, e as f64, px, py, 0.0]
+    };
+    // Both automatic one-way legs ([0, 0]) and player-set one-way legs ([2, 1]).
+    for ways in [[0, 0], [2, 1]] {
+        let (mut a, _, _) = split_singles_scene(ways);
+        let check_existing = |a: &TrackApi, skip: &[u32], label: &str| {
+            for e in singles(a) {
+                if skip.contains(&e) {
+                    continue;
+                }
+                let upper = mid_of(a, e).1 > 0.0;
+                let want = if upper { 3 - east_way(a, e) } else { east_way(a, e) };
+                assert_eq!(a.w.net.edge_way(e), want, "{label} (ways={ways:?}): leg piece {e} (upper={upper}) changed way");
+            }
+        };
+        check_existing(&a, &[], "premise");
+
+        // 1. Siding to a bare end off the lower eastbound single.
+        let p = on_piece(&a, 600.0, -12.0);
+        assert_eq!(a.add_route(&ends(p, free(900.0, -150.0)), &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let siding = scenes::piece_near(&a, 750.0, -80.0);
+        check_existing(&a, &[siding], "after siding");
+        assert_eq!(a.w.net.edge_way(siding), east_way(&a, siding), "siding takes the single's eastbound way");
+        // T-7253: a branch the player explicitly set one-way ends an automatic single run there (while player-set
+        // halves stay as set); returning the branch to automatic restores the single's automatic way.
+        assert_eq!(a.set_edge_oneway(siding, 3 - east_way(&a, siding)), 0, "{}", a.issues());
+        if ways == [0, 0] {
+            let lower_w = scenes::piece_near(&a, 400.0, -12.0);
+            let lower_e = scenes::piece_near(&a, 900.0, -12.0);
+            assert_eq!(a.w.net.edge_way(lower_w), 0, "one-way branch ends automatic run (west half two-way)");
+            assert_eq!(a.w.net.edge_way(lower_e), 0, "one-way branch ends automatic run (east half two-way)");
+            assert_eq!(a.set_edge_oneway(siding, 0), 0, "{}", a.issues());
+        }
+        check_existing(&a, &[siding], "after restoring siding to automatic (or on set legs)");
+        assert_eq!(a.delete_edge(siding), 0, "{}", a.issues());
+        check_existing(&a, &[], "after deleting siding");
+
+        // 2. Terminus branch (siding with station at its bare end) off the lower eastbound single.
+        let p = on_piece(&a, 600.0, -12.0);
+        assert_eq!(a.add_route(&ends(p, free(950.0, -180.0)), &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let term_edge = scenes::piece_near(&a, 780.0, -96.0);
+        let term_node = node_near(&a, 950.0);
+        assert_eq!(a.add_station_as(1, term_node, 950.0, -180.0, 100, "Term".into(), TEMPLATE_SINGLE, 0, 950.0, -190.0), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        check_existing(&a, &[term_edge], "after terminus branch");
+        assert_eq!(a.w.net.edge_way(term_edge), 0, "terminus branch runs two-way");
+        assert_eq!(a.delete_pick(&[term_edge], &[], &[]), 0, "{}", a.issues());
+        assert!(!a.w.net.edge_ok(term_edge), "terminus branch deleted");
+        check_existing(&a, &[], "after deleting terminus branch");
+
+        // 3. Bypass leg between two points on the lower eastbound single.
+        let p0 = on_piece(&a, 450.0, -12.0);
+        let p1 = on_piece(&a, 950.0, -12.0);
+        assert_eq!(a.add_route(&ends(p0, p1), &[700.0, -60.0, 0.0, 0.0], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let bypass = scenes::piece_near(&a, 700.0, -60.0);
+        check_existing(&a, &[bypass], "after bypass");
+        assert_eq!(a.w.net.edge_way(bypass), east_way(&a, bypass), "bypass takes the single's eastbound way");
+        assert_eq!(a.delete_edge(bypass), 0, "{}", a.issues());
+        check_existing(&a, &[], "after deleting bypass");
+    }
+
+    // Plan check fix: at a fork where one through end is set and the other automatic, the branch reads the through end
+    // on the opposite side of the node from the branch end (the stem trains run through to and from the branch).
+    let (mut a, _, _) = split_singles_scene([0, 0]);
+    let p = on_piece(&a, 600.0, -12.0);
+    assert_eq!(a.add_route(&ends(p, free(900.0, -150.0)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let siding = scenes::piece_near(&a, 750.0, -80.0);
+    let west = scenes::piece_near(&a, 400.0, -12.0);
+    let east = scenes::piece_near(&a, 900.0, -12.0);
+    // Siding leaves eastbound, so the opposite-side stem is `west`. Setting `west` to two-way (3) makes `siding`
+    // two-way even while `east` stays automatic one-way.
+    assert_eq!(a.set_edge_oneway(west, 3), 0, "{}", a.issues());
+    assert_eq!(a.edge_oneway(west), 3);
+    assert_eq!(a.edge_oneway(east), 0, "set way stops at the fork");
+    assert_eq!(a.w.net.edge_way(east), east_way(&a, east), "east stays automatic one-way");
+    assert_eq!(a.w.net.edge_way(siding), 0, "siding reads its opposite-side stem (west, set two-way)");
+    // Reversing `west` to westbound (opposite of east's automatic eastbound) flips `siding` to westbound.
+    let west_wb = 3 - east_way(&a, west);
+    assert_eq!(a.set_edge_oneway(west, west_wb), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_way(siding), 3 - east_way(&a, siding), "siding reads west's set westbound way");
+}
+
+fn t7219_siding_on_merged_leg_keeps_merge_and_stem_ways() {
+    use crate::track::wasm::stubturn_tests::all_ways;
+    use crate::track::wasm::test_util::{at_node, ends};
+    let east_way = |a: &TrackApi, e: u32| -> u8 {
+        let net = &a.w.net;
+        let (na, nb) = (net.end_node(e, 0) as usize, net.end_node(e, 1) as usize);
+        if net.node_x[nb] > net.node_x[na] { 1 } else { 2 }
+    };
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let m = node_near(&a, 400.0);
+    // Extend the eastbound (south) track as leg A + stem C straight to (1200, 0).
+    a.set_route_join(&[400.0, -2.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, m), free(1200.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let a_whole = scenes::piece_near(&a, 800.0, 0.0);
+    // Extend the westbound (north) track as leg B merging into the middle of A at (800, 0) (marking B at the merge).
+    a.set_route_join(&[400.0, 2.0, f64::NAN, f64::NAN]);
+    assert_eq!(
+        a.add_route(&ends(at_node(&a, m), [2.0, a_whole as f64, 800.0, 0.0, 0.0]), &[600.0, 40.0, 0.0, 0.0], 1, false),
+        0,
+        "{}",
+        a.issues()
+    );
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let leg_a = scenes::piece_near(&a, 600.0, 0.0);
+    let leg_b = scenes::piece_near(&a, 600.0, 40.0);
+    let stem = scenes::piece_near(&a, 1000.0, 0.0);
+    assert_eq!(a.w.net.edge_way(leg_a), east_way(&a, leg_a), "premise: leg A eastbound");
+    assert_eq!(a.w.net.edge_way(leg_b), 3 - east_way(&a, leg_b), "premise: leg B westbound");
+    assert_eq!(a.w.net.edge_way(stem), 0, "premise: merged stem two-way");
+
+    // Lay a siding off the middle of leg A: neither leg B nor the stem may change way.
+    a.set_route_join(&[]);
+    let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(leg_a), a.w.net.project(leg_a, 600.0, 0.0).0);
+    assert_eq!(a.add_route(&ends([2.0, leg_a as f64, px, py, 0.0], free(750.0, -140.0)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let a_w = scenes::piece_near(&a, 500.0, 0.0);
+    let a_e = scenes::piece_near(&a, 700.0, 0.0);
+    let siding = scenes::piece_near(&a, 680.0, -70.0);
+    assert_eq!(a.w.net.edge_way(a_w), east_way(&a, a_w), "leg A west stays eastbound");
+    assert_eq!(a.w.net.edge_way(a_e), east_way(&a, a_e), "leg A east stays eastbound");
+    assert_eq!(a.w.net.edge_way(leg_b), 3 - east_way(&a, leg_b), "leg B stays westbound");
+    assert_eq!(a.w.net.edge_way(stem), 0, "stem stays two-way");
+    assert_eq!(a.w.net.edge_way(siding), east_way(&a, siding), "siding takes leg A's eastbound way");
+
+    // Edit matches a fresh reload, and an old body-level-16 save marks the siding (not a_e) and gets the same ways.
+    let raw = a.save();
+    let mut reloaded = api();
+    assert!(reloaded.load(&raw));
+    assert_eq!(all_ways(&a), all_ways(&reloaded), "ways after siding on merged leg match reload");
+    let old = crate::track::save::encode_at_level(&a.w.net, 16);
+    let mut from_old = api();
+    assert!(from_old.load(&old));
+    assert_eq!(all_ways(&a), all_ways(&from_old), "body level 16 save of merged leg + siding gets the same ways");
+
+    assert_eq!(a.delete_edge(siding), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_way(leg_b), 3 - east_way(&a, leg_b), "leg B stays westbound after delete");
+    assert_eq!(a.w.net.edge_way(stem), 0, "stem stays two-way after delete");
+
+    // Also lay a siding off the middle of leg B (the marked leg): leg A, leg B and the stem all keep their ways.
+    let (bx, by, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(leg_b), a.w.net.project(leg_b, 600.0, 40.0).0);
+    assert_eq!(a.add_route(&ends([2.0, leg_b as f64, bx, by, 0.0], free(750.0, 180.0)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let b_w = scenes::piece_near(&a, 500.0, 20.0);
+    let b_e = scenes::piece_near(&a, 700.0, 20.0);
+    let siding_b = scenes::piece_near(&a, 680.0, 110.0);
+    assert_eq!(a.w.net.edge_way(a_w), east_way(&a, a_w), "leg A west stays eastbound with siding on leg B");
+    assert_eq!(a.w.net.edge_way(b_w), 3 - east_way(&a, b_w), "leg B west stays westbound");
+    assert_eq!(a.w.net.edge_way(b_e), 3 - east_way(&a, b_e), "leg B east stays westbound");
+    assert_eq!(a.w.net.edge_way(stem), 0, "stem stays two-way with siding on leg B");
+    assert_eq!(a.w.net.edge_way(siding_b), 3 - east_way(&a, siding_b), "siding on leg B takes leg B's westbound way");
+    let raw_b = a.save();
+    let mut reloaded_b = api();
+    assert!(reloaded_b.load(&raw_b));
+    assert_eq!(all_ways(&a), all_ways(&reloaded_b), "ways after siding on leg B match reload");
+    assert_eq!(a.delete_edge(siding_b), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_way(a_w), east_way(&a, a_w), "leg A stays eastbound after deleting leg B siding");
+    assert_eq!(a.w.net.edge_way(stem), 0, "stem stays two-way after deleting leg B siding");
 }

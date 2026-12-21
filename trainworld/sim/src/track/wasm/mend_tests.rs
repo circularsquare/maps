@@ -167,6 +167,27 @@ fn t7112_her_day56_crossover_changes_no_way() {
     let back = net.back_path(l).unwrap();
     assert!(net.line_path(l).iter().chain(&back).any(|&p| path_edge(p) == xo), "line runs over drawn crossover {xo}");
     assert_ways_by_pos(&before, &a, &[xo]);
+    // T-7219 fixture branch-and-delete check (folded into R12's existing test; R12 is at MAX_TESTS = 5).
+    t7219_her_day56_branch_and_delete_change_no_way();
+}
+
+fn t7219_her_day56_branch_and_delete_change_no_way() {
+    use crate::track::wasm::test_util::{at_node, ends, free};
+    let (before, _, _) = load_t7112_fixture("t7112-berlin-day-56.save").expect("t7112-berlin-day-56.save fixture missing");
+    let (mut a, _, _) = load_t7112_fixture("t7112-berlin-day-56.save").unwrap();
+    let (nx, ny) = (a.w.net.node_x[354], a.w.net.node_y[354]);
+    let before_edges: std::collections::HashSet<u32> =
+        (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+    a.set_route_kind(3);
+    assert_eq!(a.add_route(&ends(at_node(&a, 354), free(nx + 220.0, ny + 180.0)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let added: Vec<u32> = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && !before_edges.contains(&e))
+        .collect();
+    assert!(!added.is_empty(), "branch laid");
+    assert_ways_by_pos(&before, &a, &added);
+    assert_eq!(a.delete_pieces(&added, &[]), 0, "{}", a.issues());
+    assert_ways_by_pos(&before, &a, &[]);
 }
 
 #[test]

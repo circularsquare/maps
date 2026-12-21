@@ -181,6 +181,9 @@ impl Network {
                 self.derive_node(n);
             }
         }
+        if std::mem::take(&mut self.unmarked_branches) {
+            self.mark_old_branches();
+        }
         // T-3137: single track's ways, then the compile: the touched pieces' tracks and their nodes' moves
         let mut seeds = nodes.clone();
         seeds.extend_from_slice(&t.stations);

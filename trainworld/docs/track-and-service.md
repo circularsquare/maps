@@ -326,29 +326,27 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   b, 2 b to a, 3 both ways; saves hold it in edge flag bits 11-12, older saves read 0 = not set; never
   set on double track, a crossover, and cleared when the piece stops being
   single). Otherwise the piece takes the way of its **run** (`ways.rs` `derive_ways`, again on every
-  edit for each run it touches, and on load): the single-track pieces through nodes where only two of
-  them meet. Each run end votes: a join gives the way trains keep to on that track (the right track
-  looking out along the piece carries trains away from the node with right-hand running), a bare track
-  end says nothing, and anything else says both ways (a station at a bare end, double track or a crossover end to
-  end, a junction end with no join). A station inside the run, or at a join that counts, says nothing (T-3386), but a run
-  with a bare end and a station anywhere on it runs both ways, a terminus branch with a tail past its platform included
-  (T-3647). A game saved before 0.4 (save level 18 or lower), when any station on a run made it two-way, loads with
-  each such run that now takes a way pinned both ways (oneway 3, `Network::pin_station_runs`), so its lines run as
-  they did. The run runs one way
-  where its join votes agree (at least one) and nothing says both; otherwise both ways, so a branch to
-  a terminus runs both ways and a hand-laid flyover's legs, joined the way their trains come, each one
-  way. **Runs that meet where only single track meets** (a leg of a split pair splitting again, as a bypass
-  beside a side platform; any number of tracks) take their way together (T-3672, `run_group`, `group_ways`):
-  trains pass such a junction from the pieces on one side to those on the other, so each run's way fixes the
-  others'; the group runs one way where every end it has elsewhere is a join that counts and all of them send
-  trains that way (an end left unjoined at double track that another of its ends joins at that node says
-  nothing). Otherwise (a bare end or a station at one, an end with no join, joins that disagree, a
-  junction with nothing on one side, ways that contradict round a loop) each run takes its way by its own ends,
-  and those ending at such a junction run both ways, but for **two singles merged manually** (T-3956,
-  `merged_leg`): where two runs come into such a junction on one side and their other ends are joined at one node
-  to tracks running opposite ways (each carried on one track of a double), that junction end says nothing, so each
-  keeps its track's way and trains leave on one and come back on the other. A pre-0.4 save pins such a group whole when a station is
-  on any of it. A line of a loaded save whose path runs against a way its track now takes is moved through its
+  edit for each run it touches, and on load): the single-track pieces through 2-end nodes and past any
+  branch or single crossover (`branch_through`: at an all-single 3+-end node where every other end is a
+  stored branch mark or `crossover_across`, the two unmarked ends across from each other carry on). Each
+  run end votes: a join gives the way trains keep to on that track (the right track looking out along the
+  piece carries trains away from the node with right-hand running), a branch end votes the way of the
+  through end across from it (its set way if set, else its run's `base_way`, which ignores branch votes so
+  no cycle can form), a bare track end says nothing, and anything else says both ways (a station at a bare
+  end, double track or a crossover end to end, a junction end with no join). A station inside the run, or at
+  a join that counts, says nothing (T-3386), but a run with a bare end and a station anywhere on it runs
+  both ways, a terminus branch with a tail past its platform included (T-3647). A game saved before 0.4
+  (save level 18 or lower), when any station on a run made it two-way, loads with each such run that now
+  takes a way pinned both ways (oneway 3, `Network::pin_station_runs`), so its lines run as they did. The
+  run runs one way where its votes agree (at least one) and nothing says both; otherwise both ways, so
+  laying or deleting a siding, branch, bypass or crossover off a single changes no other track's way, a
+  bypass takes the single's way at both ends, a branch to a terminus runs both ways without flipping the
+  single it leaves, and a hand-laid flyover's legs each run one way. For **two singles merged manually**
+  (T-3956, `merged_leg`): where two runs come into an all-single 3+-end node on one side and their other
+  ends are joined at one node to tracks running opposite ways (each carried on one track of a double),
+  `branch_through` gives no through pair there and that junction end says nothing, so each keeps its
+  track's way and trains leave on one and come back on the other. A line of a loaded save whose path runs
+  against a way its track now takes is moved through its
   same stops on load (`reroute_against_ways`), as an edit changing a way moves it. The selection bar's "Run trains one way" switch (a piece clicked is the pick, T-3746) shows the way the piece runs, taken by itself included (hover "Set by the track it joins" then). Switched on it stores the way (the run's own, else 1), off it stores 3 (pinned both ways); "Use automatic way" (and Alt-click), shown whenever a way is set, stores 0 again; "Reverse direction" turns it
   round (`TrackApi::set_edge_oneway`, free, one undo step, 0 to 3; `edge_oneway` gives the set value,
   `edge_infer` the run's own way, `edge_way` and `oneway_edges` the way, `join_edges` the joins that count).

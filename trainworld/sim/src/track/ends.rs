@@ -298,10 +298,7 @@ impl Network {
             let cands: Vec<usize> = many
                 .iter()
                 .copied()
-                .filter(|&j| {
-                    let e = p.end[j] >> 1;
-                    !self.edge_recs[e as usize].is_crossover() && !self.crossover_across(e)
-                })
+                .filter(|&j| !self.edge_recs[(p.end[j] >> 1) as usize].is_crossover())
                 .collect();
             let through = match cands.as_slice() {
                 [] => continue,
@@ -325,9 +322,16 @@ impl Network {
                         .collect();
                     scored.sort_by(|a, b| a.1.total_cmp(&b.1));
                     if (scored[1].1 - scored[0].1).abs() < TIE_RAD {
-                        continue;
+                        let non_xo: Vec<usize> = scored
+                            .iter()
+                            .take_while(|&&(_, e)| (e - scored[0].1).abs() < TIE_RAD)
+                            .map(|&(j, _)| j)
+                            .filter(|&j| !self.crossover_across(p.end[j] >> 1))
+                            .collect();
+                        if non_xo.len() == 1 { non_xo[0] } else { continue }
+                    } else {
+                        scored[0].0
                     }
-                    scored[0].0
                 }
             };
             for j in many {
