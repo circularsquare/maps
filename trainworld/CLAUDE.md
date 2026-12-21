@@ -181,8 +181,8 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   |---|---|
   | UI, text, CSS | typecheck + 1 screenshot (about 5 min); no benchmarks |
   | App logic | typecheck + 1 game run showing the fix; no benchmarks |
-  | Edit speed | the above + 1 count of the work the edit does on NYC, before and after the change (T-7356; until it lands, name in the report the work that goes); no timed run |
-  | Trip figures, sim | Rust tests (the full suite, `agent_cargo.py test --full`, when the change moves routes or capacity: her 12-08); no figure diff in the tree: the orchestrator runs 1 on the real NYC save (total, lines that move most) at landing, beside it, not blocking it (her 12-07); a speedup adds the same count, no timed run |
+  | Edit speed | the above + 1 count of the edits' work, `node trainworld/checks/edit-work.mjs <tree>` (about 30 s, New York, the tree against master; build the tree's WASM first), with its verdict in the report; no timed run |
+  | Trip figures, sim | Rust tests (the full suite, `agent_cargo.py test --full`, when the change moves routes or capacity: her 12-08); no figure diff in the tree: the orchestrator runs 1 on the real NYC save (total, lines that move most) at landing, beside it, not blocking it (her 12-07); a speedup adds the same count (`edit-work.mjs`), no timed run |
   | Loading, memory | the above + 1 `perf_bench` NYC run, judged on bytes and memory, never on seconds |
 
   The benchmark runs in this table are the orchestrator's call: a worker asks for them in its report, and the orchestrator starts a Helium worker (`gemini_agent.py start --model helium`) that runs them on the tree with the core hold (her 11-28; her 12-08: never from the orchestrator's own session), not a wait for a quiet machine:

@@ -72,7 +72,6 @@ lib/reads.mjs | lib | - | - | 0 | 2026-12-21 | the harness's reads, run inside t
 lib/ready.mjs | lib | - | - | 0 | 2026-12-17 | The game loader reads TW_READY_MS at import time
 lib/tree-files.mjs | lib | - | - | 0 | 2026-12-21 | (no header comment)
 lib/wasm-count.mjs | lib | - | - | 0 |  | Rewrites a WebAssembly module in memory to count instructions executed and...
-lib/wasm-count.test.mjs | lib | - | - | 1 |  | (no header comment)
 line-limit.mjs | tool | - | - | 0 | 2026-12-19 | the 2,000-line gate
 linecounts-board.test.mjs | tool | - | - | 0 | 2026-12-07 | node --test trainworld/checks/linecounts-board.test.mjs   (T-5502: board/linecounts.js's track...
 lint.cmd | tool | - | - | 0 | 2026-11-28 | (no header comment)

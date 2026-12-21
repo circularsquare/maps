@@ -150,7 +150,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains (taking, 2026-12-21, agent t7227)
+- T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains (taking, 2026-12-21, agent t7227d)
   - Context: Landing 10c of notes/T-6565-plan.md. The crossover tool cuts built track with blueprint nodes instead of splitting it, so drawing one owes no train work. Estimate 70 minutes, builder Neon.
   - Goal: Drawing a crossover on a running line no longer redoes the trains on that line, so later edits on a busy trunk stop waiting.
   - Other: Plan: notes/T-6565-plan.md
@@ -182,7 +182,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Four landings of notes/T-7237-plan.md, in order: 2, capacity questions read only the asked lines' track; 3 (was T-7314), train times settle over the edit's lines only, Opus review; 3b (was T-7317), the same for weekends, Opus review; 4 (was T-7315), timing and gaps skip groups the edit didn't touch. Neon, 85, 80, 70 and 90 min. T-7316's review adds clamp_moves, spaced_pairs, lines_touched, trains_read and update_scoped's loop to the places that still read every line.
   - Goal: Capacity, settling and timing after an edit grow with the lines and groups it reached, weekends included
   - Other: Plan: notes/T-7237-plan.md
-- T-7316 [P2] {L:edit-speed} {goal:P1} The before reading after an edit covers changed lines only
+- T-7316 [P2] {L:edit-speed} {goal:P1} The before reading after an edit covers changed lines only (taking, 2026-12-21, agent t7316)
   - Context: Landing 1b of notes/T-7237-plan.md: the run reads old trains only for lines it changes, through the one call that keeps the old copy. Takes in T-7267 (the plan's section on it): the old rates get one owner and the line by line swap goes. Neon, about 90 min.
   - Goal: Reading the old trains grows with the lines an edit changed
   - Other: Plan: notes/T-7237-plan.md
@@ -190,10 +190,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7316 keeps the old trains by copying each per-line list of the network by name, and forgot five of them, which review caught. The compiler then refuses a build that forgets one, and ten hand-copied rules get one owner. Neon, about 75 min.
   - Goal: A new per-line list can't be left out when an edit keeps or restores the old trains
   - Other: Plan: notes/T-7343-plan.md
-- T-7356 [P2] {L:edit-speed} {goal:P1} Count an edit's work in two builds and compare (taking, 2026-12-21, agent t7356)
-  - Context: Her 12-21: time only before releases, count work for each change. checks/edit-size.mjs already counts how often each function runs for an edit, but only compares save sizes within one build. Add a run on New York at one size that takes master and a tree and lists what each edit does more or less of. Simulation first, then the worker.
-  - Goal: One command says whether a change makes an edit do more or less work, and in which function, the same on a busy machine
-  - Other: notes/edit-speed-guard-plan.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
