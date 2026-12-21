@@ -1,0 +1,178 @@
+# T-7360 plan, landing 2 of 2: split singles from 0.4 keep their direction, and their lines keep running
+
+After landing 1 (`T-7350-plan.md`). Paths are under `trainworld/sim/src/track/` unless noted. Nothing was built or run for this
+plan. I read the raw bytes of the Singapore save and the held 0.4 saves with a throwaway reader, so the shapes below are what 0.4
+wrote. What the game does with them is from the code.
+
+## Why the lines stop
+
+**L48 (day-324) is not this fault.** T-6668 removed v0.4 turning, and L48 has no room for a crossover at its end (`NoWayBack`, ends
+630 and 1171). It was accepted as stopped on 12-18 under Anita's 2% bar (`notes/T-6668.md:51`, the pin in `held-saves/reference.json`).
+It only passes a split. It leaves this task.
+
+**L87, L102, L169 (Singapore) stop because T-7286 dropped the direction of split singles.** T-7286 landed 12-21 01:05, after beta
+0.5.0.5 was published (12-20 21:42), so no player has this yet. It must be fixed before 0.5.1.
+
+1. In 0.4 a double splits into two singles, each joined to its own side of the double. With no direction set, each single took the
+   direction of the track it joined: one out, one back.
+2. These lines have stops on both singles. The saved way out passes only its own single's stops. The rest are on the other one:
+   L87 stop 11, L102 stop 11 (Pekan Kangar), L169 stops 11 to 13. All stand on singles with no direction set, whose far ends
+   carry the saved side joins.
+3. `perdir.rs#legs` lets a run skip a stop only on one-way track (`leg_stop`) or with a player's one-way mark.
+4. Since T-7286, `ways.rs#end_vote` gives an old side join `Vote::Both`, so those singles load two-way. The stops are no longer
+   skippable, `match_run` finds no match on the saved path, and `check_run` returns `StopsOffPath`, the measured issue.
+
+**What reading doesn't settle.** Eight other lines have stops off their saved path on singles with no direction set (L89, L92,
+L103, L154, L193, L194, L195, L201) and the probe did not list them as stopped. L154 and L201 have the same shape as L169. The load's line
+repair may have found them another way. So step 1 is a probe.
+
+**The pinch at a split is separate.** `pair_window` joins both singles to both tracks of the double, so `end_target` closes the double
+to one point. It happens whether directions are set or not (day-212 has 39 such splits, day-324 178, sandbox day-73 17, all
+with directions set; Singapore 31), and it stops nothing.
+
+## Step 1: a 10-minute probe, before any code
+
+Load `singapore-day-292_1.save` (level 41) in the WASM from just before T-7286 and in master's. Use a held copy if one matches
+(`artifacts/trainworld/held-saves/wasm-*`), else build commit `71bc34da9^` in the tree. For the 11 lines above print: running
+or its issue, stops per run, and the direction of the singles under the off-path stops. Then run the full `held-saves.mjs` on
+master, which T-7286 never did.
+
+| Result | Cause | Build |
+|---|---|---|
+| The three run before T-7286 and stop on master; their singles are one-way before, two-way after (expected) | Lost direction | Parts A and B |
+| The three stop in both, with their singles one-way before | Something in the line repair | Part B only. Report the first load step after which `check_line` fails; stop there |
+| The three stop in both, with their singles two-way before | The old direction rule needs more than the joins | Stop and report the votes at both ends of each single |
+| The eight others run on master with fewer stops or a different route than before T-7286 | Same cause, hidden by the repair | Parts A and B; they join the done condition |
+
+## The model
+
+**Invariant: when a 0.4 save opens, a single joined to one side of a double keeps the direction 0.4 ran it in, stored on the track, and is
+joined only to tracks it can run onto.**
+
+Stored once at load, never worked out again. Nothing simpler works: leaving the singles two-way needs a separate guess at which
+stops each run skips, and that guess is the direction.
+
+### Part A: store the direction
+
+- Only for saves at `LEGACY_04_LEVEL` (41) or lower, in `world/load.rs#reload_with`, **right after the first `derive`**, before
+  `migrate_runs`, `merge_old_stations` and `lay_old_loops`. At that point the side-join list still matches the piece ids.
+- `ways.rs#end_vote`: while that step runs, an `Auto` end with a saved side join votes with the way of the double's track on that
+  side, as `join_away` did before T-7286 (`git show 71bc34da9^:trainworld/sim/src/track/ways.rs`). The existing solver then gives each
+  run its 0.4 direction.
+- Every single with no direction set (`oneway_of == 0`) whose worked-out direction is one-way gets it stored on its record. Then
+  derive again. A run that comes out two-way stays automatic, so nothing is narrowed on a guess.
+- A direction the player set is never touched.
+
+### Part B: join each single to its own track
+
+- In `world/load.rs#store_missing_ends`, before the ends are eased: at a node with exactly one double on one side and two singles on the
+  other, where both singles are one-way and **each can run onto exactly one track of the double, and not the same one**, store the
+  end ids and those two pairs.
+- It reads directions, not the side-join list, so a list gone stale through a merge or a cut can't matter.
+- The pairs left out are ones no train could use. So no route can change through the joins; only the drawing does: the double
+  stays at its spacing and each single eases onto its own track.
+- **A lone single meeting a double is never locked.** The double's other track would have no way on, and a two-way line would lose
+  a direction. The two-singles test covers this.
+
+### What T-7286 tells us
+
+Its first try paired side-joined singles one to one and got 13 held-save failures. Each cause is avoided here:
+
+| There | Here |
+|---|---|
+| Singles 0.4 ran both ways were cut to one track (New York L0, lost rail) | Two-way results are left alone; both New York day-1 saves are above level 41 |
+| Ends became `Join::Link`, which moved day-212's line repair | Ends stay `Auto`; only ids and pairs are stored |
+| Helsinki's end loop (node 315) kept another return | Helsinki saves are above level 41, so A doesn't run. B does reach it: watch L10 in day-5 and day-77 |
+
+If Helsinki L10 changes, limit B to level 41 and lower as well and say so. Don't pin it.
+
+### The stale side-join list
+
+`old_side_joins` is keyed by piece and end. `merge_old_stations` and `Op::Split` move a piece's far end to another id and never update
+it, so it can name the wrong end by the time `settle_old_joins` reads it. Neither part here depends on it after the first
+derive. Its last reader, the `carries_on` lock in `pair_window`, stays as it is: São Paulo, boblovespi and day-212 need it.
+For saves at 41 and lower the probe also counts entries whose end no longer lies at its node when `drop_cross_pairs` runs.
+If that count isn't zero, report it as a follow-up with the lines it touches.
+
+## Rules and goals
+
+- Track rules: 0 rows added, 0 removed. Serves R9, R13, R68.
+- Goals: none less true. Conversion only; no level change; saves above 41 load as now except the split drawing below level 73.
+- Her 12-19 answer that automatic direction may change on load ("ok fine lets let it change", T-7128) was not about lines
+  stopping. Storing 0.4's direction keeps her other half: a direction the player set never changes by itself.
+
+## Readers, from a search
+
+| Thing | Owner | Readers |
+|---|---|---|
+| `old_side_joins` | `net.rs:1483` | written `save/decode.rs:298, 499, 558`; read `net/conns.rs:352`; cleared `wasm/saves.rs:345`, `wasm/copy.rs:183`; tests `wasm/conns_tests.rs:735, 785` |
+| `end_vote` | `ways.rs` | the run solver in `ways.rs` only |
+| `pair_window` | `net/conns.rs:310` | `net/conns.rs` `beside_through`, `off_track`, `off_track_in`, `store_joins` (two places) |
+| `store_missing_ends` | `world/load.rs:278` | `world/load.rs:224` |
+| `leg_stop` | `perdir.rs:187` | `perdir.rs` `legs`, `can_one_stop`, `end_once` |
+
+Pasting a blueprint clip from a 0.4 save (`wasm/copy.rs`) doesn't pass through `reload_with`, so its split singles stay two-way as now.
+
+## Deletes
+
+- Nothing old is replaced: T-7286 deleted the live Left/Right model and it stays deleted. The side vote runs only inside Part A's
+  step and is off everywhere else.
+- `pair_window`'s side lock goes when saves below level 94 stop needing it. Not in this landing.
+
+## What the player will see
+
+Opening a 0.4 save where a double splits into two singles: each single runs one way, as in 0.4, with its arrows showing it, and
+lines with stops on both singles keep running. The double keeps its spacing up to the split and each single leaves from its own
+track, where today both tracks close to one point. The direction then counts as set, so later edits don't change it; the player can
+switch a single to two-way in the track picture.
+
+Lines that found another route through two-way singles go back to their 0.4 route.
+
+Not asked for: none. Saves already converted by 0.5 stay as they are, as in landing 1. Betas up to 0.5.0.5 kept 0.4's direction
+as a worked-out one, so on master those singles load two-way too: the probe loads one such save (0.4 bytes saved again by
+the older WASM) and reports whether its lines stop. If they do, that is a third landing; **don't publish 0.5.1 without that answer**.
+
+## Edit time and derived state
+
+- Edit time: none, load only. One pass over singles and one over nodes, once per load.
+- Derived state: none added. Direction and pairs are stored on the track and node, where the game already keeps them.
+
+## Production files
+
+- `trainworld/sim/src/track/world/load.rs#reload_with#store_missing_ends`
+- `trainworld/sim/src/track/ways.rs#end_vote` (and the storing step)
+- `trainworld/sim/src/track/net/conns.rs` (one new function for Part B)
+- `trainworld/sim/src/track/wasm/conns_tests.rs#*` (new tests only)
+- `trainworld/sim/src/track/wasm/mend_tests.rs#t7350b_singapore_split_lines_run`
+- `trainworld/docs/track-and-service.md` ("Single track meeting double track")
+- One changelog item, area track, fix: "0.4 saves: single tracks off a double keep their direction"
+
+## Tests
+
+- **Singapore** (ignored, real save): L87, L102 and L169 run with every saved stop; the eight others run with the stops they had
+  before T-7286. At `n8468` the double is 4 m wide at the node and each single meets its own track.
+- **Synthetic, loaded at level 41**: double, two side-joined singles with no direction and a station on each, double. Both come out
+  one-way and opposite, the line runs and serves each station once. The same with directions set: only the drawing changes.
+- **Lone single** on a double, side-joined: both moves kept, the line runs both ways.
+- `t7286_*`, `t7253_*` and `t7112_*` pass unedited.
+
+## Done command
+
+    venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full
+    venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t7350b_singapore_split_lines_run -- --ignored --nocapture
+    venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm
+    node trainworld/checks/held-saves.mjs --landing --new trainworld/app/src/wasm/track
+    node trainworld/checks/held-saves.mjs --new trainworld/app/src/wasm/track
+    node trainworld/checks/gates.mjs --change fix
+
+- Compare with master's full run from step 1. A route that moves back to the pinned reference is a fix. Any other change master
+  doesn't have: stop and report, don't pin.
+- The orchestrator adds the Singapore save to the held saves and to `held-saves.mjs` `LANDING`. It was in neither, which is why T-7286
+  passed.
+
+## Estimate and builder
+
+Probe 10-15 minutes, then 80-100. Gemini Neon for the build. If the probe gives the second or third row, hand the cause to Opus before
+building Part A.
+
+VERDICT: simplest, if the probe gives the first row. If it gives another, Part B alone is the simpler landing.

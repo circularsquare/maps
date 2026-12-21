@@ -114,10 +114,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5873 [P3] {L:edit-speed} Edit bench's ghost trail reads the drawn ghost
   - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
   - Goal: The ghost-lag figure matches what the player sees on screen
-- T-6558 [P2] {L:edit-speed} {goal:P1} A guard that counts one edit's work at three save sizes (taking, 2026-12-21, agent t6558c)
-  - Context: The simulation half landed 12-21: node trainworld/checks/edit-size.mjs, run by hand when planning a release, against checks/reach-known.json (26,172 pairs, worst first). Left: the same list for the clock worker's side (landing 3c, was T-7240). Neon, about 55 min.
-  - Goal: One command counts the same edit's work at three save sizes (counts, not seconds: her 12-21) and lists what still grows with the save, in the sim and the worker, worst first
-  - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Plan: notes/edit-speed-guard-plan.md
 - T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live
   - Context: NYC undo built after-run against live 0.4.7.4, then the worker legs the split names (buffers, queued, state; notes/T-6804-split.md)
   - Goal: Undo on NYC built within 20% of live 0.4.7.4
@@ -194,7 +190,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7316 keeps the old trains by copying each per-line list of the network by name, and forgot five of them, which review caught. The compiler then refuses a build that forgets one, and ten hand-copied rules get one owner. Neon, about 75 min.
   - Goal: A new per-line list can't be left out when an edit keeps or restores the old trains
   - Other: Plan: notes/T-7343-plan.md
-- T-7356 [P2] {L:edit-speed} {after:T-6558} {goal:P1} Count an edit's work in two builds and compare
+- T-7356 [P2] {L:edit-speed} {goal:P1} Count an edit's work in two builds and compare
   - Context: Her 12-21: time only before releases, count work for each change. checks/edit-size.mjs already counts how often each function runs for an edit, but only compares save sizes within one build. Add a run on New York at one size that takes master and a tree and lists what each edit does more or less of. Simulation first, then the worker.
   - Goal: One command says whether a change makes an edit do more or less work, and in which function, the same on a busy machine
   - Other: notes/edit-speed-guard-plan.md
@@ -664,7 +660,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7344 [P2] {L:track-rework} The station panel shows the price beside Construct
   - Context: Constructing one station from its panel shows no price before the click, which can also build and charge a crossover a running line needs there. Her yes, 12-21: "price beside construct: sure" (a-2026-12-21-17). Price from the Build tab's quote, for that station alone. Astra, about 45 min; needs a short plan.
   - Goal: Before clicking Construct in the station panel, a player sees what the click will charge, any crossover included
-- T-7345 [P2] {L:track-rework} Add a track leaves crossovers alone
+- T-7345 [P2] {L:track-rework} Add a track leaves crossovers alone (taking, 2026-12-21, agent t7345)
   - Context: Picking a crossover on its own and clicking + widens it like track, and charges for it. The second click can break a planned line. Found 12-21 by the standing check t3166, fault read in the code by Neon. Also bring that check's outdated counts up to date. Neon, about 50 min; needs a short plan.
   - Goal: Adding tracks to a stretch with a crossover never widens or charges for the crossover, and the line on it keeps its status
   - Other: notes/T-7345.md
@@ -681,6 +677,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7334's report: two places work out whether a route relies on unbuilt track, and in the planned view they disagree. cycle.rs paths_past counts a pair of track pieces the search took as ordinary track, so a detour offer or reroute can accept a slower route. Likely one owner: the search's own answer, stored. About 45 min.
   - Goal: Planned lines take the quickest route their track allows
   - Other: trainworld/notes/T-7334.md
+- T-7360 [P1] {L:track-rework} 0.4 lines keep running where single tracks join a double
+  - Context: Second half of T-7350. On master (T-7286, landed 12-21, not in a release) split single tracks from 0.4 saves load as two-way, so lines L87, L102 and L169 of the Singapore save probably stop: read from the code, not yet run. First a 15 minute probe, then the fix it points to. Neon, about 100 min.
+  - Goal: A 0.4 save's lines run after converting, wherever single and double track meet
+  - Other: Plan: notes/T-7360-plan.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
