@@ -692,7 +692,7 @@ impl TrackApi {
         }
     }
 
-    fn run_move_nodes(&mut self, nodes: &[u32], op: Op) -> u32 {
+    pub(super) fn run_move_nodes(&mut self, nodes: &[u32], op: Op) -> u32 {
         if !self.turnbacks_enabled() {
             return self.run(op);
         }

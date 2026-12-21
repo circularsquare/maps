@@ -253,7 +253,7 @@ pub fn platform_line(net: &Network, n: u32) -> Vec<P> {
         let half = plat / 2.0;
         let walk = if half > mid.min(len - mid) {
             let keys = net.anchor_keys(n, piece);
-            net.platform_walk_from(piece, mid, &keys, half).map(|sides| (keys[0], sides))
+            net.platform_walk_from(piece, mid, &keys, half, net.over_crossovers(n)).map(|sides| (keys[0], sides))
         } else {
             None
         };

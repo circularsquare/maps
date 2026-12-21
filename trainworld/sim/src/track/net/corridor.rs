@@ -14,7 +14,7 @@ pub(super) const LANE_GAP_M: f64 = 8.0 + LANE_SLACK_M;
 /// What a track walks through at a node, each tier holding the one before it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Through {
-    /// Inline nodes only: the gap rule, `corridor_span`, `corridor_run`.
+    /// Inline nodes only: the gap rule, `corridor_span_skip`, `corridor_run`.
     Plain,
     /// Any node where this track has a single mutual partner (`track_on`), with no turnout or crossover on it.
     OneToOne,
@@ -68,6 +68,39 @@ impl Network {
         let loose = |p: u32, w: usize, s: usize| self.edge_recs[p as usize].recs()[s].join[w] == Join::Loose;
         let pairs = (0..self.edge_recs[e as usize].n() as usize).all(|s| self.joint_slot(e, end, o, which, s).is_some_and(|t| !loose(e, end, s) && !loose(o, which, t)));
         (self.edge_ok(o) && pairs).then_some((o, which))
+    }
+
+    /// Like `inline_other`, ignoring crossover singles in `gone` at the joint.
+    fn inline_other_skip(&self, e: u32, end: usize, gone: &[u32]) -> Option<(u32, usize)> {
+        if gone.is_empty() || !self.edge_ok(e) {
+            return self.inline_other(e, end);
+        }
+        let node = self.end_node(e, end as u32);
+        if !self.node_ok(node) || !self.ports_at(node).ends().iter().any(|&c| gone.contains(&(c >> 1))) {
+            return self.inline_other(e, end);
+        }
+        if self.platform_len(node) > 0 {
+            return None;
+        }
+        let mut other = None;
+        let mut count = 0usize;
+        for &c in self.ports_at(node).ends() {
+            let p = c >> 1;
+            if gone.contains(&p) {
+                continue;
+            }
+            count += 1;
+            if p != e {
+                other = Some((p, (c & 1) as usize));
+            }
+        }
+        let (o, which) = other.filter(|_| count == 2)?;
+        let n = self.edge_recs[e as usize].n() as usize;
+        if !self.edge_ok(o) || self.edge_recs[o as usize].n() as usize != n {
+            return None;
+        }
+        let pairs = (0..n).all(|s| self.track_on_skip(e, end, s, gone).is_some_and(|(pe, pw, _)| pe == o && pw == which));
+        pairs.then_some((o, which))
     }
 
     /// T-5418: where track `slot` of piece `e` (its end `end`) carries on, walking what `through` allows: the piece,
@@ -219,12 +252,12 @@ impl Network {
     /// The pieces past end `end` of `e` through inline nodes (`inline_other`) for `need` m or until `keep` refuses a step
     /// (from piece, its end, onto piece, its end): each with the end it is entered at and whether it runs against `e`;
     /// and whether they reach `need`.
-    fn walk_inline(&self, e: u32, end: usize, need: f64, keep: impl Fn(u32, usize, u32, usize) -> bool) -> (Vec<(u32, usize, bool)>, bool) {
+    fn walk_inline(&self, e: u32, end: usize, need: f64, gone: &[u32], keep: impl Fn(u32, usize, u32, usize) -> bool) -> (Vec<(u32, usize, bool)>, bool) {
         let (mut out, mut seen) = (vec![], vec![e]);
         let (mut p, mut pend, mut rev, mut left) = (e, end, false, need);
         // (within 1 µm of a piece's end is at it)
         while left > 1e-6 {
-            let Some((o, which)) = self.inline_other(p, pend).filter(|&(o, w)| !seen.contains(&o) && keep(p, pend, o, w)) else { return (out, false) };
+            let Some((o, which)) = self.inline_other_skip(p, pend, gone).filter(|&(o, w)| !seen.contains(&o) && keep(p, pend, o, w)) else { return (out, false) };
             // (two pieces meeting at the same end face each other)
             rev ^= which == pend;
             seen.push(o);
@@ -235,15 +268,15 @@ impl Network {
         (out, true)
     }
 
-    /// T-5418: the windows covering chainage `s - half` to `s + half` of `e` across inline nodes, in order along `e`,
-    /// and whether they cover all of it (they stop where the corridor ends sooner).
-    pub fn corridor_span(&self, e: u32, s: f64, half: f64) -> (Vec<Win>, bool) {
+    /// T-5418: the windows covering chainage `s - half` to `s + half` of `e` across inline nodes (and any crossover
+    /// singles in `gone`), in order along `e`, and whether they cover all of it (they stop where the corridor ends sooner).
+    pub(super) fn corridor_span_skip(&self, e: u32, s: f64, half: f64, gone: &[u32]) -> (Vec<Win>, bool) {
         let len = self.edge_len[e as usize];
         let mut wins = vec![Win { piece: e, from: (s - half).max(0.0), to: (s + half).min(len), rev: false }];
         let mut whole = true;
         for end in [0, 1] {
             let need = if end == 0 { half - s } else { s + half - len };
-            let (steps, all) = self.walk_inline(e, end, need, |_, _, _, _| true);
+            let (steps, all) = self.walk_inline(e, end, need, gone, |_, _, _, _| true);
             whole &= all;
             let mut left = need;
             let side = steps.into_iter().map(|(o, which, rev)| {
@@ -266,13 +299,13 @@ impl Network {
 
     /// Pieces along `l`'s track covering `[lo, hi]` relative to `l.chain` in the group's frame:
     /// `(piece, key, rev_vs_l_piece, l_chain_in_piece)`.
-    pub(super) fn lane_corridor(&self, l: &super::spread::Lane, lo: f64, hi: f64) -> Vec<(u32, u8, bool, f64)> {
+    pub(super) fn lane_corridor(&self, l: &super::spread::Lane, lo: f64, hi: f64, gone: &[u32]) -> Vec<(u32, u8, bool, f64)> {
         let (l_lo, l_hi) = if l.turned { (l.chain - hi, l.chain - lo) } else { (l.chain + lo, l.chain + hi) };
-        self.track_corridor(l.piece, l.slot, l.chain, l_lo, l_hi).0
+        self.track_corridor(l.piece, l.slot, l.chain, l_lo, l_hi, gone).0
     }
 
-    pub(super) fn track_span(&self, piece: u32, slot: usize, s: f64, half: f64) -> (Vec<(Win, u8)>, bool) {
-        let (corridor, whole) = self.track_corridor(piece, slot, s, s - half, s + half);
+    pub(super) fn track_span(&self, piece: u32, slot: usize, s: f64, half: f64, gone: &[u32]) -> (Vec<(Win, u8)>, bool) {
+        let (corridor, whole) = self.track_corridor(piece, slot, s, s - half, s + half, gone);
         let wins = corridor.into_iter().map(|(piece, key, rev, mid)| {
             let from = (mid - half).max(0.0);
             let to = (mid + half).min(self.edge_len[piece as usize]);
@@ -281,7 +314,7 @@ impl Network {
         (wins, whole)
     }
 
-    fn track_corridor(&self, piece: u32, slot: usize, chain: f64, lo: f64, hi: f64) -> (Vec<(u32, u8, bool, f64)>, bool) {
+    fn track_corridor(&self, piece: u32, slot: usize, chain: f64, lo: f64, hi: f64, gone: &[u32]) -> (Vec<(u32, u8, bool, f64)>, bool) {
         let mut out = vec![(piece, self.edge_recs[piece as usize].recs()[slot].key, false, chain)];
         let mut whole = true;
         for end in [0usize, 1] {
@@ -289,7 +322,7 @@ impl Network {
             let mut dist = if end == 0 { chain } else { self.edge_len[piece as usize] - chain };
             let (mut p, mut pend, mut slot, mut rev) = (piece, end, slot, false);
             while left > 1e-6 {
-                let Some((o, which, nslot)) = self.track_on(p, pend, slot).filter(|&(o, _, _)| !out.iter().any(|x| x.0 == o)) else {
+                let Some((o, which, nslot)) = self.track_on_skip(p, pend, slot, gone).filter(|&(o, _, _)| !out.iter().any(|x| x.0 == o)) else {
                     whole = false;
                     break;
                 };
@@ -328,7 +361,7 @@ impl Network {
         let len = self.edge_len[e as usize];
         let (mut total, mut start, mut ends) = (len, 0.0, [(e, 0), (e, 1)]);
         for end in [0, 1] {
-            let (steps, _) = self.walk_inline(e, end, f64::INFINITY, same_off);
+            let (steps, _) = self.walk_inline(e, end, f64::INFINITY, &[], same_off);
             let more: f64 = steps.iter().map(|&(o, ..)| self.edge_len[o as usize]).sum();
             total += more;
             if end == 0 {

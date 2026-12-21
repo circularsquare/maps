@@ -95,7 +95,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   stops 3 m short.
   A platform ending less than 4 m short of a loose end keeps that gap when resized (E31).
   With automatic crossovers on, lengthening removes every crossover in the way, including
-  ones the player drew and Terminal scissors (E32). Each affected line can reuse a reachable
+  ones the player drew and Terminal scissors (E32). For a blueprint station inside a piece,
+  built crossovers stay in place until Construct, which removes them and lays their
+  replacements; blueprint crossovers still move at the click. Each affected line can reuse a reachable
   crossover or get a new one beyond the platform, shortened if needed. Replacing a built
   crossover costs full price. Unused crossovers come out without a refund.
   A running line left with nowhere to turn back is broken (R33).

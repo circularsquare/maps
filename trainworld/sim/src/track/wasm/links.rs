@@ -188,14 +188,22 @@ impl TrackApi {
 
     fn construct_run_ops(&mut self, ops: Vec<Op>) -> u32 {
         match self.construct_batch(ops) {
-            Ok(op) => self.commit(op, EditMode::charged()),
+            Ok((op, laid, moved)) => {
+                let r = self.commit(op, EditMode::charged_with(moved.value));
+                if r == 0 {
+                    self.placed_turnbacks.extend(laid.placed);
+                } else {
+                    self.release(&laid.nodes, &laid.edges);
+                }
+                r
+            }
             Err(i) => self.refuse(i),
         }
     }
 
     /// The one edit Construct makes of `ops`, or the issue refusing it. T-5441: the blueprint quote trials this same
     /// edit, so it prices every op Construct adds here.
-    pub(super) fn construct_batch(&mut self, mut ops: Vec<Op>) -> Result<Op, Issue> {
+    pub(super) fn construct_batch(&mut self, mut ops: Vec<Op>) -> Result<(Op, super::crossovers::Laid, super::crossovers::MovedCrossovers), Issue> {
         if ops.is_empty() {
             return Err(Issue::NothingToConstruct);
         }
@@ -204,12 +212,15 @@ impl TrackApi {
         // outer platforms when a through line passes them (respecting T-4772 platform picks and leaving Add-a-track
         // stations without through lines untouched)
         let mut pass_st: Vec<u32> = vec![];
+        let mut clear_st: Vec<u32> = vec![];
         for o in &ops {
-            if let Op::Edge { id, .. } = *o {
-                if net.edge_recs[id as usize].any_planned() {
-                    pass_st.extend(net.platforms_on(id, 0.0).into_iter().map(|p| p.node).filter(|&n| net.station_passing_state(n) == 1));
-                    pass_st.extend([net.edge_a[id as usize], net.edge_b[id as usize]].into_iter().filter(|&n| net.is_station(n) && net.station_passing_state(n) == 1));
+            match o {
+                Op::Edge { id, .. } if net.edge_recs[*id as usize].any_planned() => {
+                    pass_st.extend(net.platforms_on(*id, 0.0).into_iter().map(|p| p.node).filter(|&n| net.station_passing_state(n) == 1));
+                    pass_st.extend([net.edge_a[*id as usize], net.edge_b[*id as usize]].into_iter().filter(|&n| net.is_station(n) && net.station_passing_state(n) == 1));
                 }
+                Op::Station { node, data: Some(d) } if d.built && !net.station_built(*node) => clear_st.push(*node),
+                _ => {}
             }
         }
         pass_st.sort_unstable();
@@ -217,7 +228,47 @@ impl TrackApi {
         if !pass_st.is_empty() {
             ops.push(Op::Outer { stations: pass_st, through: true });
         }
-        Ok(Op::Batch(ops))
+        clear_st.retain(|&n| !self.w.net.crossovers_in_way(n).is_empty());
+        if clear_st.is_empty() {
+            return Ok((Op::Batch(ops), Default::default(), Default::default()));
+        }
+        let users = std::cell::OnceCell::new();
+        users.get_or_init(|| self.crossover_users());
+        let pre_built = self.w.net.edge_built.clone();
+        let mut laid = super::crossovers::Laid::default();
+        let inv = match self.w.sketch(Op::Batch(ops.clone()), false) {
+            Ok(inv) => inv,
+            Err(v) => return Err(v.into_iter().next().unwrap_or(Issue::NothingToConstruct)),
+        };
+        laid.sketched.push(inv);
+        let b0 = self.w.net.total_and_built_cost().1;
+        let mut lines = std::collections::BTreeMap::new();
+        let mut moved = super::crossovers::MovedCrossovers::default();
+        let mut station_dropped: Vec<(u32, f64)> = vec![];
+        for n in clear_st {
+            let platform = self.w.net.platform_len(n);
+            let m = self.clear_crossovers(n, platform, &users, &mut laid, &mut lines, &|_, xo| {
+                pre_built.get(xo as usize).copied().unwrap_or(false)
+            });
+            if m.value > 0.0 {
+                station_dropped.push((n, m.value));
+            }
+            moved.extend(m);
+        }
+        if !lines.is_empty() {
+            self.relay_broken(lines, &mut laid);
+        }
+        if moved.value > 0.0 {
+            let rep_total = (self.w.net.total_and_built_cost().1 - b0 + moved.value).max(0.0);
+            if rep_total > 1e-9 {
+                for (n, dropped) in station_dropped {
+                    moved.by_station.push((n, rep_total * (dropped / moved.value)));
+                }
+            }
+        }
+        self.unsketch_laid(&mut laid);
+        ops.extend(std::mem::take(&mut laid.ops));
+        Ok((Op::Batch(ops), laid, moved))
     }
 
     /// What a line still needs constructed costs, US$M.

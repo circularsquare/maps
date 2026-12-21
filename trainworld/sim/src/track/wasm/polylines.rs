@@ -194,7 +194,7 @@ pub(super) fn end_walk(net: &Network, entry: PathEntry, window: (f64, f64), stop
         let s0 = if peer_w == 0 { 0.0 } else { net.edge_len[peer_e as usize] };
         (peer_e, s0, peer_key, if peer_w == 0 { 1usize } else { 0usize }, false)
     };
-    let Some(sides) = net.platform_walk_from(start_e, start_s, &[start_key], half) else { return (vec![], vec![]) };
+    let Some(sides) = net.platform_walk_from(start_e, start_s, &[start_key], half, net.over_crossovers(stop)) else { return (vec![], vec![]) };
     let mut segs: Vec<(u32, u8, f64, f64, u32)> = vec![];
     let slen = net.edge_len[start_e as usize];
     let (end_a, end_b) = window;
@@ -1311,7 +1311,7 @@ fn hop_endpoints(end: u32, a: f64, b: f64, outward: bool) -> (f64, f64) {
 /// (`Network::platform_walk_from`), stitched across every joint the walk continues over and cut to `[s - half, s + half]`
 /// (extending straight from the track end where the walk stops short). Ordered from `-half` (toward `piece`'s a end) to
 /// `+half` (toward b). Packed as `[rows, rows x PLAT_STRIDE, points]`, each row `[key, off_at_s, first_pt, pt_count]`.
-pub(super) fn platform_way_in(net: &Network, piece: u32, s: f64, platform: u16, keys: &[u8]) -> Vec<f64> {
+pub(super) fn platform_way_in(net: &Network, piece: u32, s: f64, platform: u16, keys: &[u8], over: bool) -> Vec<f64> {
     if !net.edge_ok(piece) || platform == 0 {
         return vec![];
     }
@@ -1326,7 +1326,7 @@ pub(super) fn platform_way_in(net: &Network, piece: u32, s: f64, platform: u16, 
     let len = net.edge_len[piece as usize];
     let s = s.clamp(0.0, len);
     let half = platform as f64 / 2.0;
-    let Some(sides) = net.platform_walk_from(piece, s, &keys, half) else { return vec![] };
+    let Some(sides) = net.platform_walk_from(piece, s, &keys, half, over) else { return vec![] };
     let rail_of = |e: u32, key: u8| -> Option<Rail<'_>> {
         let t = net.piece_tracks(e).into_iter().find(|&t| net.track(t).key == key)?;
         Some(net.track_rail(t))
@@ -1406,7 +1406,7 @@ pub(super) fn platform_way_in(net: &Network, piece: u32, s: f64, platform: u16, 
 /// First and last `(x, y)` of each track's platform from `platform_way_in`: `(key, (ax, ay), (bx, by))`, ordered
 /// from `-half` (toward `piece`'s a end) to `+half` (toward b).
 pub(super) fn platform_ends_in(net: &Network, piece: u32, s: f64, platform: u16, keys: &[u8]) -> Vec<(u8, (f64, f64), (f64, f64))> {
-    let buf = platform_way_in(net, piece, s, platform, keys);
+    let buf = platform_way_in(net, piece, s, platform, keys, false);
     if buf.is_empty() {
         return vec![];
     }
@@ -1478,14 +1478,14 @@ impl TrackApi {
     /// (`Network::platform_walk_from`), stitched across joints and cut to the platform: `[rows, rows x PLAT_STRIDE,
     /// points]`, each row `[key, off_at_s, first_pt, pt_count]`, each point `[x, y, height]` m from `-half` to `+half`.
     pub fn platform_way(&self, piece: u32, s: f64, platform: u16, keys: &[u8]) -> Vec<f64> {
-        platform_way_in(&self.w.net, piece, s, platform, keys)
+        platform_way_in(&self.w.net, piece, s, platform, keys, false)
     }
     /// T-5770: `platform_way` for an existing anchor station `node`; empty for non-anchors.
     pub fn station_platform_way(&self, node: u32) -> Vec<f64> {
         let net = &self.w.net;
         let Some((e, mid)) = net.anchor_of(node) else { return vec![] };
         let keys = net.anchor_keys(node, e);
-        platform_way_in(net, e, mid, net.platform_len(node), &keys)
+        platform_way_in(net, e, mid, net.platform_len(node), &keys, net.over_crossovers(node))
     }
     /// T-5770: `platform_way` of the last `preview_station_pick` / `preview_station` call; empty for non-edge previews.
     pub fn preview_platform_way(&self) -> Vec<f64> {

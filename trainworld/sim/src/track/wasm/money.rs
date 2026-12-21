@@ -534,9 +534,25 @@ impl TrackApi {
         (t - b).max(0.0)
     }
 
-    /// T-2269: the blueprint priced piece by piece (`Network::blueprint_piece_costs`).
-    pub fn blueprint_piece_costs(&self) -> Vec<f64> {
-        self.w.net.blueprint_piece_costs()
+    /// T-2269: the blueprint priced piece by piece (`Network::blueprint_piece_costs`), adding each switched-on
+    /// station's crossover replacement price from `construct_batch`'s single sketch so per-part rows match the total.
+    pub fn blueprint_piece_costs(&mut self) -> Vec<f64> {
+        let mut out = self.w.net.blueprint_piece_costs();
+        let needs_clear = out.chunks_exact(5).any(|r| {
+            r[0] == 1.0 && r[4] > 0.5 && !self.w.net.crossovers_in_way(r[1] as u32).is_empty()
+        });
+        if needs_clear {
+            let ops = self.construct_all_ops();
+            if let Ok((_, laid, moved)) = self.construct_batch(ops) {
+                self.release(&laid.nodes, &laid.edges);
+                for (n, rep) in moved.by_station {
+                    if let Some(row) = out.chunks_exact_mut(5).find(|r| r[0] == 1.0 && r[1] as u32 == n) {
+                        row[3] += rep;
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// Cost rows for Construct all, including new cars after using the spare fleet.
@@ -585,21 +601,30 @@ impl TrackApi {
     pub(super) fn construct_cost(&mut self, edges: &[u32], stations: &[u32], buses: &[u32]) -> f64 {
         self.pay_owed();
         let ops = self.construct_ops(edges, stations, buses);
-        self.construct_batch(ops).map_or(0.0, |op| self.batch_cost(op))
+        self.construct_quote(ops, None).map_or(0.0, |(r, buy)| r.charge + fleet_price(buy))
     }
 
     // Construction can change both the train caps and the fleet needed on lines already running.
     fn construct_quote(&mut self, ops: Vec<Op>, bill: Option<&mut ConstructionBill>) -> Option<(EditResult, [u32; FLEETS])> {
-        let op = self.construct_batch(ops).ok()?;
-        self.batch_quote(op, bill)
+        let (op, laid, moved) = self.construct_batch(ops).ok()?;
+        let out = self.batch_quote(op, &moved, bill);
+        self.release(&laid.nodes, &laid.edges);
+        out
     }
 
     pub(super) fn batch_cost(&mut self, op: Op) -> f64 {
-        self.batch_quote(op, None).map_or(0.0, |(r, buy)| r.charge + fleet_price(buy))
+        self.batch_quote(op, &super::crossovers::MovedCrossovers::default(), None).map_or(0.0, |(r, buy)| r.charge + fleet_price(buy))
     }
 
-    fn batch_quote(&mut self, op: Op, bill: Option<&mut ConstructionBill>) -> Option<(EditResult, [u32; FLEETS])> {
-        let (r, need) = self.w.trial_with_bill(op, cars_needed, bill).ok()?;
+    fn batch_quote(&mut self, op: Op, moved: &super::crossovers::MovedCrossovers, mut bill: Option<&mut ConstructionBill>) -> Option<(EditResult, [u32; FLEETS])> {
+        if let Some(b) = bill.as_deref_mut() {
+            b.set_moved(&moved.edges, &moved.junctions);
+        }
+        let (mut r, need) = self.w.trial_with_bill(op, cars_needed, bill).ok()?;
+        if moved.value > 0.0 {
+            r.charge = r.replacement_charge(moved.value);
+            r.rise += moved.value;
+        }
         Some((r, fleet_shortfall(need, self.fleet)))
     }
 }

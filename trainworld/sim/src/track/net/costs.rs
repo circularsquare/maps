@@ -20,6 +20,8 @@ pub(crate) struct ConstructionBill {
     edges: Vec<f64>,
     stations: Vec<Option<(f64, bool)>>,
     replaced: Vec<u32>,
+    moved_edges: Vec<u32>,
+    moved_junctions: Vec<u32>,
     ferries: Vec<u32>,
     moves: usize,
 }
@@ -27,6 +29,11 @@ pub(crate) struct ConstructionBill {
 impl ConstructionBill {
     pub(crate) fn new(moves: usize, ferries: Vec<u32>) -> Self {
         Self { moves, ferries, ..Self::default() }
+    }
+
+    pub(crate) fn set_moved(&mut self, edges: &[u32], junctions: &[u32]) {
+        self.moved_edges.extend_from_slice(edges);
+        self.moved_junctions.extend_from_slice(junctions);
     }
 
     pub(crate) fn tally(&mut self, net: &Network, after: bool) -> (f64, f64) {
@@ -40,8 +47,12 @@ impl ConstructionBill {
         }
         let sign = if after { 1.0 } else { -1.0 };
         let rows = &mut self.rows;
-        net.tally(|item| match item {
-            Built::Edge(i, price) if !after => self.edges[i] = price,
+        let res = net.tally(|item| match item {
+            Built::Edge(i, price) if !after => {
+                if !self.moved_edges.contains(&(i as u32)) {
+                    self.edges[i] = price;
+                }
+            }
             Built::Edge(i, price) => {
                 let old = self.edges.get(i).copied().unwrap_or_default();
                 if price != old {
@@ -61,14 +72,26 @@ impl ConstructionBill {
                     rows.station(net, n, price, upgrades, true);
                 }
             }
-            Built::Junction(n, price) => rows.junction(net, n, price, sign),
+            Built::Junction(n, price) => {
+                if after || !self.moved_junctions.contains(&(n as u32)) {
+                    rows.junction(net, n, price, sign);
+                }
+            }
             Built::Crossing(level, wet, price) => rows.add(4, level, 0, wet, 0, sign, sign * price),
             Built::Passage(price) => rows.plain(9, sign, sign * price),
             Built::Buses(routes, lanes) => {
                 rows.plain(10, sign * routes * 1000.0 / BUS_ROUTE_COST_PER_KM, sign * routes);
                 rows.plain(16, sign * lanes * 1000.0 / BRT_COST_PER_KM, sign * lanes);
             }
-        })
+        });
+        if after {
+            for (i, &old) in self.edges.iter().enumerate() {
+                if old != 0.0 && (!net.edge_alive[i] || !net.edge_built[i]) {
+                    self.replaced.push(i as u32);
+                }
+            }
+        }
+        res
     }
 
     pub(crate) fn move_charge(&mut self, mp_add: f64) {
@@ -443,16 +466,18 @@ impl Network {
         (t, b)
     }
 
-    pub(crate) fn crossover_built_value(&self, xo: u32) -> f64 {
+    pub(crate) fn crossover_built_parts(&self, xo: u32) -> (f64, Vec<u32>) {
         let i = xo as usize;
         let mut value = self.built_edge_cost(xo);
+        let mut lost = vec![];
         for n in [self.edge_a[i], self.edge_b[i]] {
             // A shared junction loses its built value only with the last crossover that needs it.
             if self.priced_ends(n, |e| e != i && self.edge_built[e]) < 3 {
                 value += self.node_cost_parts(n as usize).1[2];
+                lost.push(n);
             }
         }
-        value
+        (value, lost)
     }
 
     /// T-4299: node `n`'s parts of `total_and_built_cost`: its station, its upgrades and its junction, to the total and to

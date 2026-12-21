@@ -579,7 +579,7 @@ impl TrackApi {
                         offs.len() as f64,
                     ]);
                     out.extend(offs);
-                    let way = super::polylines::platform_way_in(net, piece, mid, net.platform_len(m), &net.anchor_keys(m, piece));
+                    let way = super::polylines::platform_way_in(net, piece, mid, net.platform_len(m), &net.anchor_keys(m, piece), net.over_crossovers(m));
                     out.push(way.len() as f64);
                     out.extend(way);
                 }

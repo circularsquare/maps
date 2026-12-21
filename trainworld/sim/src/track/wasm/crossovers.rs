@@ -15,6 +15,23 @@ pub(super) use manual_crossover::{ChainSeg, ManualCrossoverReq, XoEnd};
 pub(super) use turns::CycleInput;
 pub(super) use turns::{propose_cands, CycleSeed, Laid, LayErr, MidRun};
 
+#[derive(Default)]
+pub(super) struct MovedCrossovers {
+    pub(super) value: f64,
+    pub(super) edges: Vec<u32>,
+    pub(super) junctions: Vec<u32>,
+    pub(super) by_station: Vec<(u32, f64)>,
+}
+
+impl MovedCrossovers {
+    pub(super) fn extend(&mut self, other: Self) {
+        self.value += other.value;
+        self.edges.extend(other.edges);
+        self.junctions.extend(other.junctions);
+        self.by_station.extend(other.by_station);
+    }
+}
+
 #[path = "detour.rs"]
 mod detour;
 #[path = "manual_crossover.rs"]
@@ -987,7 +1004,7 @@ impl TrackApi {
                         break;
                     }
                     record_piece(&mut walk, cur_e, cur_slot, cur_flip, cur_old_way, &cur_ways);
-                    if !net.platforms_on(cur_e, 0.0).is_empty() {
+                    if !net.platforms_on_strict(cur_e, 0.0).is_empty() {
                         reached_end = true;
                         break;
                     }

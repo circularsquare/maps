@@ -1594,11 +1594,11 @@ impl Network {
     /// T-5169: whether track `slot` of piece `e` (its end `end`, 0 a, 1 b) connects to any track across the node there
     /// (`connector`). False at a dead end, a loose end, or a track with no saved partner across a converted node.
     pub fn has_track_partner(&self, e: u32, end: usize, slot: usize) -> bool {
-        self.with_track_links(e, end, slot, false, |ends, mine, linked| (0..ends.len()).any(|y| linked(mine, y)))
+        self.with_track_links(e, end, slot, SkipXo::None, |ends, mine, linked| (0..ends.len()).any(|y| linked(mine, y)))
     }
 
     fn with_track_links<T: Default>(
-        &self, e: u32, end: usize, slot: usize, skip_xo: bool,
+        &self, e: u32, end: usize, slot: usize, skip_xo: SkipXo<'_>,
         read: impl FnOnce(&[NodeEnd], usize, &dyn Fn(usize, usize) -> bool) -> T,
     ) -> T {
         if !self.edge_ok(e) || slot >= self.edge_recs[e as usize].recs().len() {
@@ -1616,7 +1616,7 @@ impl Network {
         let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
         let connect = self.connector(n, &p, &at, true);
         read(&ends, mine, &|a, b| {
-            !(skip_xo && ends[b].edge != e && self.is_crossover_single(ends[b].edge)) && connect(a, b)
+            !(ends[b].edge != e && skip_xo.skips(self, ends[b].edge)) && connect(a, b)
         })
     }
 
@@ -1624,12 +1624,12 @@ impl Network {
         if !self.edge_ok(e) || self.platform_len(self.end_node(e, end as u32)) > 0 {
             return vec![];
         }
-        self.with_track_links(e, end, slot, true, |ends, mine, linked| {
+        self.with_track_links(e, end, slot, SkipXo::All, |ends, mine, linked| {
             ends.iter().enumerate().filter(|(y, _)| linked(mine, *y)).map(|(_, x)| (x.edge, x.w, x.slot)).collect()
         })
     }
 
-    fn track_partner_inner(&self, e: u32, end: usize, slot: usize, skip_xo: bool) -> Option<(u32, usize, usize)> {
+    fn track_partner_inner(&self, e: u32, end: usize, slot: usize, skip_xo: SkipXo<'_>) -> Option<(u32, usize, usize)> {
         self.with_track_links(e, end, slot, skip_xo, |ends, mine, linked| {
             let mut partners = (0..ends.len()).filter(|&y| linked(mine, y));
             let other = partners.next()?;
@@ -1649,13 +1649,28 @@ impl Network {
     /// mutual partner on the opposite side, read from the node's saved track-to-track connections (or `Auto`'s rule where
     /// an end has no id). Does not stop at a station at the node (`track_on` does).
     pub fn track_partner(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
-        self.track_partner_inner(e, end, slot, false)
+        self.track_partner_inner(e, end, slot, SkipXo::None)
     }
 
     /// Like `track_partner`, ignoring crossover singles (`is_crossover_single`) at the node, so a turnback walk
     /// starting at a station node uses the same pairing as `track_on_past_crossover`.
     pub(in crate::track) fn track_partner_past_crossover(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
-        self.track_partner_inner(e, end, slot, true)
+        self.track_partner_inner(e, end, slot, SkipXo::All)
+    }
+
+    /// Like `track_on`, ignoring only the crossover singles in `gone`.
+    pub(super) fn track_on_skip(&self, e: u32, end: usize, slot: usize, gone: &[u32]) -> Option<(u32, usize, usize)> {
+        if gone.is_empty() {
+            return self.track_on(e, end, slot);
+        }
+        if !self.edge_ok(e) {
+            return None;
+        }
+        let n = self.end_node(e, end as u32);
+        if !self.node_ok(n) || self.platform_len(n) > 0 {
+            return None;
+        }
+        self.track_partner_inner(e, end, slot, SkipXo::Only(gone))
     }
 
     /// T-6080 / T-6188 (R68): the one partner across `(e, end, slot)` that a newly laid stroke `run` carries a way from,
@@ -1743,7 +1758,7 @@ impl Network {
         if !self.node_ok(n) || self.platform_len(n) > 0 {
             return None;
         }
-        self.track_partner_inner(e, end, slot, false)
+        self.track_partner_inner(e, end, slot, SkipXo::None)
     }
 
     /// T-5169: `track_on` ignoring crossover singles (`is_crossover_single`) at the node, so crossover placement and
@@ -1756,7 +1771,7 @@ impl Network {
         if !self.node_ok(n) || self.platform_len(n) > 0 {
             return None;
         }
-        self.track_partner_inner(e, end, slot, true)
+        self.track_partner_inner(e, end, slot, SkipXo::All)
     }
 
     /// A track ending beside a continuing track doesn't split the bundle.
@@ -1764,6 +1779,23 @@ impl Network {
         let mut pieces = (0..self.edge_recs[e as usize].recs().len())
             .filter_map(|slot| self.track_on_past_crossover(e, end, slot).map(|t| t.0));
         pieces.next().is_some_and(|first| pieces.any(|p| p != first))
+    }
+}
+
+#[derive(Clone, Copy)]
+enum SkipXo<'a> {
+    None,
+    All,
+    Only(&'a [u32]),
+}
+
+impl SkipXo<'_> {
+    fn skips(self, net: &Network, e: u32) -> bool {
+        match self {
+            SkipXo::None => false,
+            SkipXo::All => net.is_crossover_single(e),
+            SkipXo::Only(list) => list.contains(&e),
+        }
     }
 }
 

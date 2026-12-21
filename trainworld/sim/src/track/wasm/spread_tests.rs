@@ -177,7 +177,7 @@ fn t6566_unbuilt_leader_cannot_discount_a_built_partner() {
     drag(&mut a, built, false);
     assert_eq!(a.w.net.held_members(built, None).0, [held, built]);
     assert!(a.w.net.station_planned(built) && a.w.net.fully_held(held));
-    let op = a.construct_batch(a.construct_ops(&[], &[built], &[])).unwrap();
+    let (op, _, _) = a.construct_batch(a.construct_ops(&[], &[built], &[])).unwrap();
     let trial = a.w.trial(op).unwrap();
     assert!(trial.built_after < trial.built_before);
     assert!(trial.rise.abs() < 1e-6, "shrink credited {}", trial.rise);

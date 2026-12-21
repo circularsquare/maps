@@ -47,8 +47,10 @@ impl Network {
             let (nodes, plats) = self.station_plats(sn, false);
             let (nodes, plats, cluster) = self.expand_cluster(&nodes, plats, false, None);
             for m in &cluster { stations.remove(m); }
+            let gone = self.gone_crossovers(&nodes);
+            let scope = SpreadScope { allowed: None, gone: &gone };
             let mut groups = vec![];
-            self.for_each_group(&plats, None, Some(added), |e, mid, mut ls| {
+            self.for_each_group(&plats, scope, Some(added), |e, mid, mut ls| {
                 if self.beside_delta(sn, &mut ls, added) {
                     for (piece, key, d) in ls.shifted_tracks() {
                         for &m in &cluster {
@@ -76,13 +78,15 @@ impl Network {
     /// long enough for the span), chained outward according to `lane_gap_max`.
     /// T-3976: and the offsets of the nearest such track past that run on the left and on the right, where there is one.
     pub fn lanes_around(&self, e: u32, s: f64, span: f64) -> (Vec<Lane>, [Option<f64>; 2]) {
-        self.lanes_around_in(e, s, span, None, false, None)
+        let (lanes, outside, _) = self.lanes_around_in(e, s, span, SpreadScope::default(), false, None);
+        (lanes, outside)
     }
 
-    /// T-5170: `lanes_around`, optionally restricted to pieces in `allowed` (so S-only refreshes and stored-subset
+    /// T-5170: `lanes_around`, optionally restricted to pieces in `scope.allowed` (so S-only refreshes and stored-subset
     /// pricing never pull in parallel track drawn since the spread was stored). When `keep_own`, a gap between two
     /// tracks of `e` itself never ends the group (a first-row add or middle-track delete leaves a wide gap inside `e`).
-    pub(super) fn lanes_around_in(&self, e: u32, s: f64, span: f64, allowed: Option<&Covered>, keep_own: bool, partial: Option<&[(u32, u8)]>) -> (Vec<Lane>, [Option<f64>; 2]) {
+    /// Also returns any extra crossover ids from blueprint stations on neighbouring pieces that made those pieces whole.
+    pub(super) fn lanes_around_in(&self, e: u32, s: f64, span: f64, scope: SpreadScope<'_>, keep_own: bool, partial: Option<&[(u32, u8)]>) -> (Vec<Lane>, [Option<f64>; 2], Vec<u32>) {
         let len = self.edge_len[e as usize];
         let s = s.clamp(0.0, len);
         let (x, y, th) = geom::pos_at(self.edge_pieces(e), s);
@@ -98,10 +102,11 @@ impl Network {
         let reach = LANE_REACH_M * k;
         // T-5418: split track is the same track, so spans and the parallel test run on across inline nodes; `e`'s own
         // corridor is `e`, and of a piece beside split near the click only the half nearest it counts
-        let span_e = self.corridor_span(e, s, half + reach).0;
+        let span_e = self.corridor_span_skip(e, s, half + reach, scope.gone).0;
         let mut spans: Vec<(u32, Vec<u32>)> = vec![(e, span_e.iter().map(|w| w.piece).collect())];
-        if !self.edge_busway(e) && (!keep_own || self.corridor_span(e, s, half).1) {
-            let span_plat = partial.map(|_| self.corridor_span(e, s, half).0);
+        let mut extra_gone: Vec<u32> = vec![];
+        if !self.edge_busway(e) && (!keep_own || self.corridor_span_skip(e, s, half, scope.gone).1) {
+            let span_plat = partial.map(|_| self.corridor_span_skip(e, s, half, scope.gone).0);
             let box_r = if partial.is_some() { reach + half * k } else { reach };
             let b = [x - box_r, y - box_r, x + box_r, y + box_r];
             let near = self.grid.in_box(b).unwrap_or_else(|| (0..self.edge_count() as u32).collect());
@@ -123,7 +128,7 @@ impl Network {
                 acc
             };
             for f in near {
-                if spans[0].1.contains(&f) || !self.edge_ok(f) || allowed.is_some_and(|a| !a.has_piece(f)) || self.edge_busway(f) {
+                if spans[0].1.contains(&f) || !self.edge_ok(f) || scope.allowed.is_some_and(|a| !a.has_piece(f)) || self.edge_busway(f) {
                     continue;
                 }
                 let is_partial = partial.is_some_and(|a| a.iter().any(|&(p, _)| p == f));
@@ -131,7 +136,51 @@ impl Network {
                 if !is_partial && dist > reach {
                     continue;
                 }
-                let (span_f, whole) = self.corridor_span(f, sf, half);
+                let (mut span_f, mut whole) = self.corridor_span_skip(f, sf, half, scope.gone);
+                if !whole && !is_partial {
+                    let mut try_gone = scope.gone.to_vec();
+                    let add_from = |piece: u32, try_gone: &mut Vec<u32>| -> bool {
+                        let mut hit = false;
+                        for po in self.platforms_on(piece, 1.0) {
+                            for xo in self.crossovers_in_way(po.node) {
+                                if !try_gone.contains(&xo) {
+                                    try_gone.push(xo);
+                                    hit = true;
+                                }
+                            }
+                        }
+                        hit
+                    };
+                    let mut added = add_from(f, &mut try_gone);
+                    loop {
+                        for (w, outer_end) in [
+                            (&span_f[0], if span_f[0].rev { 1 } else { 0 }),
+                            (span_f.last().unwrap(), if span_f.last().unwrap().rev { 0 } else { 1 }),
+                        ] {
+                            let at_end = if outer_end == 0 { w.from <= 1e-6 } else { w.to + 1e-6 >= self.edge_len[w.piece as usize] };
+                            if !at_end { continue; }
+                            let node = if outer_end == 0 { self.edge_a[w.piece as usize] } else { self.edge_b[w.piece as usize] };
+                            for &c in self.node_ports[node as usize].ends() {
+                                if let Some(hr) = self.crossover(c >> 1) {
+                                    for h in hr.chain {
+                                        added |= add_from(h.piece, &mut try_gone);
+                                    }
+                                }
+                            }
+                        }
+                        if !added { break; }
+                        (span_f, whole) = self.corridor_span_skip(f, sf, half, &try_gone);
+                        if whole {
+                            for xo in try_gone {
+                                if !scope.gone.contains(&xo) && !extra_gone.contains(&xo) {
+                                    extra_gone.push(xo);
+                                }
+                            }
+                            break;
+                        }
+                        added = false;
+                    }
+                }
                 let nearer = |g: u32| g != f && (self.project(g, x, y).1, g) < (dist, f);
                 if (!whole && !is_partial) || span_f.iter().any(|w| nearer(w.piece)) {
                     continue;
@@ -201,28 +250,30 @@ impl Network {
                 _ => run.push(l),
             }
         }
-        (run, out)
+        (run, out, extra_gone)
     }
 
     /// Each lane around `(e, mid)` over `plen`, its corridor pieces, outside neighbours, faces (in `e`'s frame),
     /// shift (ground m, left of `e`), `k` at `(e, mid)`, and the union `[rel_lo, rel_hi]` span across its corridor
     /// platforms. None when no lane has a platform face.
-    pub(super) fn lane_shifts(&self, e: u32, mid: f64, plen: f64, plats: &[SpreadPlatform], allowed: Option<&Covered>, partial: Option<&[(u32, u8)]>) -> Option<LaneShifts> {
+    pub(super) fn lane_shifts(&self, e: u32, mid: f64, plen: f64, plats: &[SpreadPlatform], scope: SpreadScope<'_>, partial: Option<&[(u32, u8)]>) -> Option<LaneShifts> {
         let (s, _) = self.cover_sample(e, mid, plen / 2.0);
-        let (lanes, outside) = self.lanes_around_in(e, s, plen, allowed, true, partial);
+        let (lanes, outside, extra_gone) = self.lanes_around_in(e, s, plen, scope, true, partial);
+        let mut gone = scope.gone.to_vec();
+        gone.extend(extra_gone);
         let k = self.k_at(geom::pos_at(self.edge_pieces(e), s).1);
         let span = [-plen / 2.0, plen / 2.0];
-        let corrs = self.lane_corridors(&lanes, plats, span);
+        let corrs = self.lane_corridors(&lanes, plats, span, &gone);
         let (faces, mut rel) = Self::lane_faces(&lanes, &corrs, plats);
         if !rel[0].is_finite() {
             rel = span;
         }
         let gaps = self.narrowest_gaps(&lanes, &corrs, rel, k);
         let shift = Self::solve_shifts(&lanes, &faces, &gaps, k, None)?;
-        Some(LaneShifts { lanes, corrs, outside, faces, gaps, shift, k, rel })
+        Some(LaneShifts { lanes, corrs, outside, faces, gaps, shift, k, rel, gone })
     }
 
-    fn lane_corridors(&self, lanes: &[Lane], plats: &[SpreadPlatform], [mut slo, mut shi]: [f64; 2]) -> Vec<Vec<(u32, u8, bool, f64)>> {
+    fn lane_corridors(&self, lanes: &[Lane], plats: &[SpreadPlatform], [mut slo, mut shi]: [f64; 2], gone: &[u32]) -> Vec<Vec<(u32, u8, bool, f64)>> {
         for l in lanes {
             for &(pp, pk, pm, ph, _) in plats {
                 if pp == l.piece && pk == l.key {
@@ -232,7 +283,7 @@ impl Network {
                 }
             }
         }
-        lanes.iter().map(|l| self.lane_corridor(l, slo, shi)).collect()
+        lanes.iter().map(|l| self.lane_corridor(l, slo, shi, gone)).collect()
     }
 
     fn lane_faces(lanes: &[Lane], corrs: &[Vec<(u32, u8, bool, f64)>], plats: &[SpreadPlatform]) -> (Vec<Option<u8>>, [f64; 2]) {
@@ -281,7 +332,7 @@ impl Network {
 
     // A rail starting partway along a strip is too short for lanes_around_in to move.
     // It still has to clear the strip, even when none of the other rails moved.
-    pub(super) fn strips_clear<'a, I: Iterator<Item = &'a Push>>(&self, plats: &[SpreadPlatform], pushes: &'a [Push], others: impl Fn(u32) -> I, allowed: Option<&Covered>) -> bool {
+    pub(super) fn strips_clear<'a, I: Iterator<Item = &'a Push>>(&self, plats: &[SpreadPlatform], pushes: &'a [Push], others: impl Fn(u32) -> I, scope: SpreadScope<'_>) -> bool {
         let need = PLATFORM_STRIP_M;
         let offset = |e: u32, key, s, shifts: &[&Push]| {
             self.track_laid_at(e, key, s) + shifts.iter().filter(|p| p.key == key)
@@ -293,7 +344,7 @@ impl Network {
             // The anchor spans all its cover tuples, including those with off-piece midpoints.
             if face == 0 || !(0.0..=self.edge_len[home as usize]).contains(&mid) { continue; }
             let Some(slot) = self.edge_recs[home as usize].slot_of(key) else { continue };
-            for (w, key) in self.track_span(home, slot as usize, mid, half).0 {
+            for (w, key) in self.track_span(home, slot as usize, mid, half, scope.gone).0 {
                 let e = w.piece;
                 let face = if w.rev { swap_face(face.into()) } else { face.into() };
                 let own = shifts(e);
@@ -308,7 +359,7 @@ impl Network {
                     let other = shifts(f);
                     let width = reach(f, &other);
                     if f != e && self.project(f, x, y).1 > pad_for(width) { continue; }
-                    let restricted = allowed.is_some_and(|a| !a.has_piece(f)) && !pushes.iter().any(|p| p.piece == f);
+                    let restricted = scope.allowed.is_some_and(|a| !a.has_piece(f)) && !pushes.iter().any(|p| p.piece == f);
                     for i in 0..=steps {
                         let s = (w.from + i as f64 * CLEAR_STEP_M).min(w.to);
                         let base = offset(e, key, s, &own);
@@ -391,9 +442,11 @@ impl Network {
             return 0.0;
         }
         let (nodes, plats) = self.station_plats(m, planned);
-        let (_, plats, _) = self.expand_cluster(&nodes, plats, planned, None);
+        let (all_nodes, plats, _) = self.expand_cluster(&nodes, plats, planned, None);
+        let gone = self.gone_crossovers(&all_nodes);
+        let scope = SpreadScope { allowed: None, gone: &gone };
         let mut found = 0.0;
-        let _ = self.for_each_group(&plats, None, None, |_, _, mut ls| -> Result<(), ()> {
+        let _ = self.for_each_group(&plats, scope, None, |_, _, mut ls| -> Result<(), ()> {
             if let Some(i) = ls.lanes.iter().position(|l| l.piece == piece && l.key == key) {
                 // A full walk here could ask the same question back across the seam.
                 if self.spreads_known {
@@ -442,7 +495,7 @@ impl Network {
         }
         let (old, target) = if added.is_none() {
             // The old faces can all be across a joint from the current anchor.
-            let corrs = self.lane_corridors(&ls.lanes, &before.plats, ls.rel);
+            let corrs = self.lane_corridors(&ls.lanes, &before.plats, ls.rel, &ls.gone);
             let (faces, rel) = Self::lane_faces(&ls.lanes, &corrs, &before.plats);
             let gaps = self.narrowest_gaps(&ls.lanes, &corrs, rel, ls.k);
             let mid = Self::faced_middle(&ls.lanes, &faces);
