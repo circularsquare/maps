@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6953 [P2] {L:edit-speed} {goal:P1} Guard only the trips near the view (2026-12-21): closed without code: Its whole plan is on master (guard 1.55 to 1.11 ms a frame on the Asia save). The 0.56 ms left is about 3% of a frame, and the 12-21 pan recording shows it in no long frame, so a player wouldn't see it (notes/T-6953-check2.md).
 - T-7384 [P3] {L:checks} The local steps check runs again (2026-12-21): demand-local-steps.mjs passes again: it bundles the app code, since Node can't follow imports without an ending. Its made up line also got the fields its stops need. Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7365 [P2] {L:checks} One command reviews a finished tree and lands it (2026-12-21): close_check.py T-x --review saves one diff, runs the two Helium reads and the main review, and resumes the worker with the findings or with the finish steps. A sim worker's full test suite waits for that review. claude_audit.py --tree is gone. Landing stays agent-tree.mjs finish. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7383 [P3] {L:checks} The picking check runs again (2026-12-21): picking-stacking.mjs passes again; only its fixture was out of date. Close check (Astra): done. (on the worker's report; tree unchanged).

@@ -22,5 +22,29 @@
     "since": "2026-12-21",
     "by": "orch11",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-31",
+    "title": "Show + on a box that also catches a station?",
+    "text": "The + (add a track beside) is being fixed so it shows when you box select double track with a crossover in it (T-7354). A box that also catches a station will still show no +, which is how the + for longer picks was built in T-7157. Turnback crossovers sit right beside stations, so many boxes around a crossover will catch one. Should the + show there too, and add the track past the station without changing the station? I'd say yes, as its own task. Separately: a double click on track stops at a crossover today. Should it carry on past it and select the whole stretch? I'd say yes.",
+    "since": "2026-12-21",
+    "by": "orch12",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-32",
+    "title": "Builders' questions: leave out the model that answers, and add one rule?",
+    "text": "You said yes to another model answering builders' routine questions, and wondered why they need asking at all. The plan (T-7367) reads all 60 recent questions: three fixes prevent 20 of them. Stricter plan checks, a safe way for a builder to delete a file it added itself, and one clearer rule. A second model would have to read the other 40, and could answer only about 5 to 7 of them from the plan, so I'd leave it out and count again after 60 more questions. OK? The rule needs your OK too. It goes into the notes for agents under 'A failing test'. Old wording: nothing on this. New wording: 'A try or run limit, in the budget, a plan or a note, doesn't count a run that stopped on your own typo, setup or scratch probe: fix it and run it once more. A check that fails the same way on master isn't yours: say so in the report and go on.'",
+    "since": "2026-12-21",
+    "by": "orch12",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-33",
+    "title": "A line you're still making: keep it on built track beside quicker planned track?",
+    "text": "T-7352 will stop edits from moving a running line onto track you have only planned, as long as a built way serves its stops. One side effect: a new line starts running as soon as its first two stops are on built track. As you click more stops, it would stay on built track even when you've drawn quicker planned track beside it, until you construct that track or put a waypoint on it. Is that right for a line you're still making? I'd say yes. The other way, following the planned track until you leave Edit stops, is about 20 minutes more work.",
+    "since": "2026-12-21",
+    "by": "orch12",
+    "role": "main"
   }
 ]
