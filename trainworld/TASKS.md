@@ -86,8 +86,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-6260 [P2] {L:loading} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2 (taking, 2026-12-21, agent t6260bench)
-  - Context: Measured 12-14: splitting markets across workers costs nothing; late November's master (about 70 s) is the fair base. Bench 12-16 (notes/T-6269-bench-resaved-2026-12-16.md, 2 runs): master takes 122.6 s on the re-saved NYC save against 79.2 s on the 0.4 save, same rail trips, more CPU, 72.7 vs 52.0 MB down. Players have re-saved saves: find that gap first.
+- T-6260 [P2] {L:loading} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2
+  - Context: Starting trips as soon as the track shows was built, measured and not landed 12-21: lines came 4-6 s later on two New York saves and trips no sooner over both (notes/T-6260.md). T-7252, T-7265 and T-7305 already cut the load. Next: the paired session of master against v0.4.7.4 says how far off it is.
   - Goal: NYC's load calculates trips within 20% of late November's 70 s
 - T-6596 [P2] {L:loading} {goal:P2} Tokyo loads and edits within 20% of v0.4.7
   - Context: Landed 12-21: the first map reads each line's drawing once (0.47 s sooner on New York, 0.28 s on Tokyo, in the worker). Left: the first map of later loads against v0.4.7 on Tokyo and New York, and station removal on all three saves, measured in one paired session of both builds (steps: notes/T-6596-plan.md).
@@ -188,9 +188,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7236 [P2] {L:edit-speed} {after:a-2026-12-20-23} {goal:P1} Construct and New line show up at the click
   - Context: Landing 12b of notes/T-6567-plan.md: Construct and New line take the answered path, one pricing helper shared with the whole path; trains bought after the answer. Neon, about 90 min.
   - Goal: Construct and New line show up at the click on big saves
-- T-7237 [P2] {L:edit-speed} {goal:P1} Train work after an edit reads only reached lines (taking, 2026-12-21, agent t7237)
-  - Context: Landing 12c of notes/T-6567-plan.md: first of its six landings, notes/T-7237-plan.md. The rest of the work that still reads every line is T-7316 and T-7313 to T-7315.
-  - Goal: An edit that reaches no line places and times no trains, and a line's service has one way to be written
 - T-7244 [P3] {L:edit-speed} {after:T-7229} Passing loops and planned track wait for Construct
   - Context: Her 12-20 yes to a-2026-12-20-13 ('if it simplifies / makes things more consistent'): a passing loop or planned track added on part of a running stretch stops cutting the built piece and reworking trains until Construct, the way T-6565's chain does for blueprint crossovers and merges. Needs a plan after T-7229.
   - Goal: Adding a passing loop or planned track on running track leaves trains alone until Construct
@@ -205,7 +202,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Four landings of notes/T-7237-plan.md, in order: 2, capacity questions read only the asked lines' track; 3 (was T-7314), train times settle over the edit's lines only, Opus review; 3b (was T-7317), the same for weekends, Opus review; 4 (was T-7315), timing and gaps skip groups the edit didn't touch. Neon, 85, 80, 70 and 90 min.
   - Goal: Capacity, settling and timing after an edit grow with the lines and groups it reached, weekends included
   - Other: Plan: notes/T-7237-plan.md
-- T-7316 [P2] {L:edit-speed} {after:T-7237} {goal:P1} The before reading after an edit covers changed lines only
+- T-7316 [P2] {L:edit-speed} {goal:P1} The before reading after an edit covers changed lines only (taking, 2026-12-21, agent t7316)
   - Context: Landing 1b of notes/T-7237-plan.md: the run reads old trains only for lines it changes, through the one call that keeps the old copy. Takes in T-7267 (the plan's section on it): the old rates get one owner and the line by line swap goes. Neon, about 90 min.
   - Goal: Reading the old trains grows with the lines an edit changed
   - Other: Plan: notes/T-7237-plan.md
@@ -442,6 +439,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-7299 [P3] {L:other-modes} Every fleet is one list in saves and recovery
   - Context: Split from notes/T-4485-plan.md (its second landing): WASM fleets()/set_fleets() replace the 8 per-fleet setters; a FLEET_FIELDS header table with fleetMonorail; crash recovery, load, new game, withAutoFast and debugCash use the list. Also fixes newGame zeroing only 5 of 8 fleets (read, not run). About 50-60 min, Neon.
   - Goal: No fleet can be left out of a save, recovery, load or a new game, so owned monorail trains survive a reload (from T-4485); a new empty game has no spare buses or boats
+- T-7341 [P3] {L:other-modes} The app's track kinds come from the simulation
+  - Context: First landing of notes/T-4486-plan.md, before monorail's tools: the app treats any kind it doesn't know as tram in about 15 places, so its table is written from the simulation's by a Rust test, with one stored track type and snapping by which kinds join. Neon, about 85 min.
+  - Goal: A new track kind can't be priced or drawn as another one; train or tram track drawn over a busway passes across instead of being refused
+  - Other: notes/T-4486-plan.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -882,6 +883,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7325 [P3] {L:checks} Repair standing check smoke.mjs
   - Context: smoke.mjs failed on 722e972e04a802eb3ca748af3b4682e48fe7f8f2, last passed never. Log artifacts/trainworld/standing/2026-12-21T02-48-39-557Z/smoke.mjs.retry.log cores: 3 (4,5,15, mask 0x8030), from the ledger, demandWorkers 2 FAIL smoke check ran readdir is not defined SMOKE FAILED: 5 of 20 checks, 708 s
   - Goal: Each listed check passes on master or is deleted if nothing needs it.
+- T-7340 [P3] {L:checks} The load check says what its page errors are
+  - Context: Every load check since 12-19 counts 1-2 page errors on New York and Tokyo and prints only the number. Print each error's text once, find what they are, and say whether a player meets them. Helium, about 20 min.
+  - Goal: A page error in the load check can be read in its output, and today's one or two are explained or fixed
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
