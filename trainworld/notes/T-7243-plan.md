@@ -1,5 +1,7 @@
 # T-7243 plan: the game's own train shifts stop at midnight too
 
+**Call made mid-build, 12-21 00:54 (orchestrator, to t7243):** On the Early case of the_games_shifts_stop_at_midnight: the plan's expected +150 s for b was worked out by hand and is wrong, since b has only +90 s of later room at stop 4 (your range shows hi 90, Leaves). The plan's own rule covers it: the gap shift takes the nearest clear place inside the day, else moves the other line's train. So you may change that one expected result: b stays at 0:00:20, a is the one that moves, and state a's exact new departure after checking by hand that it is a's nearest clear place inside its own day. Keep the day invariant and the 90 s gap asserts as they are, for both cases. If a's move isn't its nearest clear place, or crosses midnight, that is a real fault: stop and report it. Write the change in your notes.
+
 From master's code on 2026-12-21; nothing was run. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`.
 What she said yes to (a-2026-12-20-5 item 3: "yes i think? since this causes bugs"). No goal is made less true. Track rules: 0 rows added, 0 removed.
 
