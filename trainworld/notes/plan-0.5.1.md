@@ -19,12 +19,16 @@ Her calls 12-21: the new line drawing goes in; not tomorrow but in a few days, s
 | Lines set by train count overtake in both directions | T-7192 | done, waits to land with a figure check |
 | Copy line and Construct wait only at the click | T-7238 | done; after T-7286, then its edit bench |
 | Complexes follow platforms as drawn | T-7290 | done, waits to land |
+| Converting a 0.4 save never loses the original | T-7333 | planned, being checked; must be in 0.5.1, lands before T-7332. Only players of 0.5.1 can meet it |
+| Clicking a save always opens it or says why | T-7332 | planned, after T-7333; every 0.4 player meets this path at the merge |
 | Old models deleted | T-7286 to T-7288, T-7294, T-7219 | done, wait to land |
 | Monorail groundwork, not visible to players | T-4483 to T-4485, T-7299 | done, wait to land |
 
 **Beta exit conditions** (docs/orchestrator/track.md): real world networks run every line (T-6330, met 12-14); track tools work by tap (met 12-12);
 no line newly not running on the held community saves (check on the final build); first map, loads and edits within 20% of 0.4.7 on the three test saves
 (T-6260, T-6596: not met when last measured, re-measure with both builds side by side; T-7306).
+
+Edit speed on 12-21 (T-7330, closed): the drawing preview is as fast as 0.5.0.5. The first click of a quick run of stations read 53-68 ms in both builds and 177 once on master (35-51 on 12-17 to 12-19): in the release comparison, run New York's `edit_bench` for both builds in turns and read that row. The build measured, da5ec32b1, is older than T-7288 and T-7238.
 
 Before publishing: `docs/orchestrator/publish.md` "Release prep". The server deploy (T-7293, T-7296) waits on her word. While we wait: read each new beta complaint daily.
 After it: the blueprint speed chain (T-7227, T-7231, T-7237).

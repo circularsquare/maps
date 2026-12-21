@@ -106,7 +106,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {after:T-7080} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
-- T-7265 [P2] {L:loading} {goal:P2} On Auto the first load solves zones on one worker
+- T-7265 [P2] {L:loading} {goal:P2} On Auto the first load solves zones on one worker (taking, 2026-12-21, agent t7265bench)
   - Context: Lead from d7252 (notes/T-7252.md), not measured: on Auto, the first load never copies a zone (capped units count as unsized), so the biggest zone, New York's, is solved by one worker on the setting she plays. The bench always passes 3 demand workers, so it can't see this. Measure on Auto first.
   - Goal: On Auto, the first load shares the biggest zone across workers when that is faster
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
@@ -235,10 +235,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Lengthening a blueprint station over a built crossover moves the crossover and charges for it at the click, and a running line breaks if no new one fits. Placing one already changes nothing until Construct (R33). notes/T-7319-check.md shows how: keep the crossover and move it when the station is constructed. Neon, 50-80 min.
   - Goal: Lengthening a blueprint station changes no running line and costs nothing until Construct
   - Other: notes/T-7319-design.md, notes/T-7319-check.md
-- T-7330 [P1] {L:edit-speed} {goal:P1} The drawing preview answers slower than on 12-17 (taking, 2026-12-21, agent t7330bench)
-  - Context: Edit bench, New York save, dev builds: the track preview answers in 28 ms (7 on 12-17), the first click of a quick run of stations in 411 ms (67), both on master before T-7238. The held cores were 69% busy, 58% then, so load is not ruled out. Time production builds side by side first: 0.5.0.5 and master.
-  - Goal: Preview and first click are as fast as on 12-17, or the slower reading is shown to be load
-  - Other: runs 302504d0@20261221065907-23740 and fd01caec@20261217083121-37288 in notes/edit-ledger.jsonl
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -454,11 +450,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail. Stages C1 to C8 are in notes/T-4334.md section 4.
   - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km
   - Other: notes/T-4334.md
-- T-4484 [P3] {L:other-modes} Monorail at crossings and ramps
-  - Context: Stage M2 of T-4335: monorail crosses other track flat like any track (her 12-20 call), or ramps over it with the ramp switch on, never under. Three facts become track-kind values: trams and busways give way at flat crossings and monorail doesn't, monorail ramps aim for 135 m, and street lead-ins are for trams and busways only.
-  - Goal: Rust tests for each rule.
-  - Other: notes/T-4334.md
-- T-4485 [P3] {L:other-modes} {after:T-4484} Monorail cars, fleet and lines
+- T-4485 [P3] {L:other-modes} Monorail cars, fleet and lines
   - Context: Stage M3 of T-4335: monorail cars as a fleet of their own at US$3M, quote rows, monorail lines. The clock worker's crash recovery gets every fleet as one list, so no new fleet can be left out there.
   - Goal: Rust tests; a save keeps the monorail fleet.
   - Other: notes/T-4334.md
@@ -644,6 +636,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7130 [P3] {L:releases} The live page check reads the entry script
   - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
   - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
+- T-7332 [P1] {L:releases} {after:T-7333} Clicking a save always opens it or says why
+  - Context: One beta player: clicking a save does nothing. That case can't be told from the report. In the code, when browser storage is full or refuses, copying a 0.4 save or fetching an account save fails with no message, and after one hang every later click is ignored. 0.5.1 sends every 0.4 player down this path. Findings: artifacts/trainworld/review/reports-1221-saves.md.
+  - Goal: A click on any save opens it, or says on that save what went wrong and what to do
+  - Other: Player reports group g134
+- T-7333 [P1] {L:releases} Converting a 0.4 save never loses the original (taking, 2026-12-21, agent t7333)
+  - Context: Found while planning T-7332: with browser storage full, a failed copy of the original is ignored and the converted save is written over it. Write both in one step, or neither. Lands before T-7332 and before 0.5.1, when every 0.4 player converts.
+  - Goal: After a conversion with storage full, the 0.4 save is still there and opens as before
+  - Other: Plan: notes/T-7333-plan.md
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
@@ -654,9 +654,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
   - Other: notes/refusals-2026-12-14.md
-- T-7287 [P2] {L:track-simplify} Delete unpinned node-station paths from before T-3961
-  - Context: Old node stations had no pinned position; anchor stations replaced them (T-3953, T-3961). Old saves mostly convert on load (merge_old_stations rolls back if a line breaks). About 100 lines remain in passing.rs, net/stations.rs and movePlan.ts.
-  - Goal: The unpinned node-station paths are deleted and old saves convert on load into anchor stations, including those that roll back today.
+- T-7287 [P2] {L:track-simplify} Old saves' last node stations become part of the track
+  - Context: Old saves still hold stations at track ends and junctions as nodes pinned to a piece of track (822 of 1,756 on the real New York save), and saves at levels 48-80 never merge theirs. Merging the last ones moves platforms up to half a length, against goal Track 1: ask her first.
+  - Goal: Every station on track is stored one way, the station junction and family code is deleted, and no platform moves without her yes.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
@@ -730,7 +730,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7319 [P1] {L:track-rework} {after:a-2026-12-20-54} A blueprint station never stops a running line (taking, 2026-12-21, agent t7319diag)
+- T-7319 [P1] {L:track-rework} {after:a-2026-12-20-54} A blueprint station never stops a running line (taking, 2026-12-21, agent t7319c)
   - Context: Landing 11b0 of notes/T-7231-plan.md: placing a blueprint station inside a running line's turnback stretch breaks that line at the click, before Construct (in the code since 12-18, not tried in the beta). Running lines keep their route until Construct. Changes rule R33, asked in a-2026-12-20-54. Neon, about 90 min.
   - Goal: Placing a blueprint station changes no running line before Construct
   - Other: Plan: notes/T-7231-plan.md
@@ -794,7 +794,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7294 [P3] {L:cleanup} Track networks start in Mercator
   - Context: Landing L2 of notes/T-7289-plan.md: new and loaded networks are always Mercator; set_empty_frame and the Equirect branches go. Calls (orch 14, 12-20, reversible): realsave.rs builds real starts in Mercator (held-saves pins redone with the reason); bench.rs moves too, its perf figures start a new baseline. Neon, about 60-90 min. A test whose value moves beyond float noise is reported.
   - Goal: No live track network is ever in an old frame, and about 100 lines of frame code are gone
-- T-7310 [P3] {L:cleanup} Station complexes are worked out in one place
+- T-7310 [P3] {L:cleanup} Station complexes are worked out in one place (taking, 2026-12-21, agent t7310)
   - Context: Item 3 of the 12-20 deletions survey: the app works out station complexes in TypeScript beside the same rule in the simulation, kept matching by hand. Have the simulation hand over its answer and delete the copy, about 800 lines. Needs a plan: edits away from stations must stay as fast.
   - Goal: The app reads complexes from the simulation and its own copy is deleted
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
@@ -919,7 +919,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7325 [P3] {L:checks} Repair standing check smoke.mjs
   - Context: smoke.mjs failed on 722e972e04a802eb3ca748af3b4682e48fe7f8f2, last passed never. Log artifacts/trainworld/standing/2026-12-21T02-48-39-557Z/smoke.mjs.retry.log cores: 3 (4,5,15, mask 0x8030), from the ledger, demandWorkers 2 FAIL smoke check ran readdir is not defined SMOKE FAILED: 5 of 20 checks, 708 s
   - Goal: Each listed check passes on master or is deleted if nothing needs it.
-- T-7328 [P3] {L:checks} A rebase settles files master already deleted
+- T-7328 [P3] {L:checks} A rebase settles files master already deleted (taking, 2026-12-21, agent t7328)
   - Context: A worker can't delete files, so a rebase that stops on a file master deleted and the tree only touched waits for the orchestrator (net/copy.rs, t756-reach.mjs, three benches, all on 12-21). agent-tree.mjs continue should offer to take master's deletion and print what the tree's change to it was.
   - Goal: A worker settles a deleted-on-master conflict itself, and the dropped change is printed so nothing is lost unseen
 
@@ -1006,7 +1006,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: You said it was "definitely noticeable". Russia is built (T-2295) on tier 0's job proxy (30% GHSL non-residential volume, 50% OSM job places, 20% people). Moscow is not among T-2297's 61 census rows, so it needs a rebuild of its own.
   - Goal: Moscow's jobs bunched in the centre and business districts as Mosstat's okrug figures are, by a proxy change for big cities.
   - Other: notes/someday.md
-- T-926 [P3] {L:world-rebuild} Drop the unread nocar layer (taking, 2026-12-21, agent t926)
+- T-926 [P3] {L:world-rebuild} Drop the unread nocar layer
   - Context: Anita 12-21: 'yeah i think we can delete this'. Nothing reads the layer; it goes from the code now. 2,611 packs still hold it: each drops it the next time it is rewritten (merge_cells.write_pack), not in one pass, which would make players download those cities again to save tens of KB each.
   - Goal: No pipeline code or credit is left for the no-car layer, and any pack written from now on is without it
   - Other: notes/someday.md; also T-1114's pipeline G (closed); notes/T-3459.md

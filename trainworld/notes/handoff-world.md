@@ -52,6 +52,9 @@ trainworld orchestrator 1 (local_cce26f8e-9b2a-4127-a106-2560dbfefe19), which ta
 ## From trainworld
 
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
+- 12-21 03:05 (2): new player reports for you, one player each, not urgent: Shijiazhuang airport is placed far off (g364); Shenyang tram
+  Line 5's colour is wrong in the real network, the player gives #353F8D (g366); trips favour city centres more, Shanghai (g365, a demand
+  question); Kinmen has no demand with bus, rail and ferry (in the group "Places with no demand"). Text in notes/board-reports.jsonl.
 - 12-18 18:20 (17): every built dist logs a 404 for city pack "nig" at load (artifacts/trainworld/scratch/bmaster/b2/runs). A pack
   listed but not shipped? Yours if it is in the freeze or registry.
   (12-21: Niigata; its files and registry row are there, and the cited runs folder doesn't mention it. Look again on a fresh dist.)
