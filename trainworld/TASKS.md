@@ -870,9 +870,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tool is in: simulation trees named in one finish call are stacked, tested once and landed in one step, and a failing tree is set aside by name. Left is the trial, 12-21 to 12-24: count full Rust runs per landed simulation change with artifacts/trainworld/scratch/t7324/count.py, then keep it or take it out.
   - Goal: Under 0.6 full Rust runs per landed simulation change over three days, or the group code is taken out
   - Other: Plan: notes/T-7324-plan.md
-- T-7325 [P3] {L:checks} Repair standing check smoke.mjs
-  - Context: smoke.mjs failed on 722e972e04a802eb3ca748af3b4682e48fe7f8f2, last passed never. Log artifacts/trainworld/standing/2026-12-21T02-48-39-557Z/smoke.mjs.retry.log cores: 3 (4,5,15, mask 0x8030), from the ledger, demandWorkers 2 FAIL smoke check ran readdir is not defined SMOKE FAILED: 5 of 20 checks, 708 s
-  - Goal: Each listed check passes on master or is deleted if nothing needs it.
+- T-7325 [P2] {L:checks} The smoke check passes on master
+  - Context: One of 14 fails: its "dead space" in Kansas is inside two city packs now, so the line gets 0.0001 riders. Move the point to land no pack reaches (find one from the registry's boxes) and keep the exact 0. Also a run without a url stops at 'readdir is not defined' (missing import). notes/tokyo-riders-2026-12-21.md. Helium, about 25 min.
+  - Goal: smoke.mjs passes on master with and without a url
 - T-7346 [P3] {L:checks} Repair or delete outdated game checks
   - Context: Run on master 12-21, t3137-single-join, t3162, t2232, t3007 and t2233 all fail: they read fields the game no longer has, or stop before their point. t3137-way-switch needs a look too. t3166 is in T-7345. Logs: artifacts/trainworld/scratch/orchestrator/*-on-master.log. Astra, about 60 min.
   - Goal: Each of the six passes on master, or is deleted because a Rust test or nothing needs it, so a failing check means a fault again
