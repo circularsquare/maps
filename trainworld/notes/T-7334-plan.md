@@ -1,5 +1,7 @@
 # T-7334 plan: Construct never sends a running line onto unbuilt track
 
+**Call made mid-build, 12-21 09:16 (orchestrator, to t7334):** You are past three scene fixes and four of six new tests pass, so this is setup, not the change. After the run you are on: any new test whose scene still can't be built comes out, with one line in your notes on what it was to show and which code covers it. Then stop at Code written as the brief says; the review reads the rest. Don't spend more runs on scenes.
+
 **Calls from the second plan check (12-21, orchestrator 3), both in L1:**
 - `Pass::search`'s two candidate steps (`cands`, `into_cands`, net/cycle.rs) pass `false` as the step's `past`: they ask `waits_on` for the track they land on, like every other step.
 - The three tests for `view == View::AsBuilt` in net/xo_room.rs (two) and shunt.rs (one) ask the fact they mean (is unbuilt track free to use) once `View` holds two facts, so `Quickest` can't read as `Planned`.
