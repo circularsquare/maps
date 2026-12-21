@@ -757,7 +757,7 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
 
     let need = a.line_turns(l).into_iter().find(|n| n.station == es).expect("TurnNeed at E");
     let line = Some(a.stored_paths(l));
-    let found = [a.w.net.throat_crossover(&need, Some(false), line), a.w.net.throat_crossover(&need, Some(true), line)];
+    let found = [a.w.net.throat_crossover(&need, Some(false), line, crate::track::net::View::Planned), a.w.net.throat_crossover(&need, Some(true), line, crate::track::net::View::Planned)];
     assert!(found.contains(&Some(xo1)) && found.contains(&Some(xo2)), "throat_crossover must find both legs ({xo1}, {xo2}): {found:?}");
     assert_eq!(picture_line_platforms(&a, es, l), 2);
 
@@ -941,7 +941,7 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
 
         let need = a.line_turns(l).into_iter().find(|n| n.station == es).expect("TurnNeed at E");
         let line = Some(a.stored_paths(l));
-        let found = [a.w.net.throat_crossover(&need, Some(false), line), a.w.net.throat_crossover(&need, Some(true), line)];
+        let found = [a.w.net.throat_crossover(&need, Some(false), line, crate::track::net::View::Planned), a.w.net.throat_crossover(&need, Some(true), line, crate::track::net::View::Planned)];
         assert!(found.contains(&Some(legs[0])) && found.contains(&Some(legs[1])), "throat_crossover with line must find both legs {legs:?}: {found:?}");
         assert_eq!(picture_line_platforms(a, es, l), 2);
         unused_leg
@@ -988,10 +988,10 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
     assert_eq!(leg_slots(&a, inner_xo), [1, 2], "inner single must join trunk slots 1 and 2");
 
     let need = a.line_turns(l).into_iter().find(|n| n.station == es).expect("TurnNeed at E");
-    let any_found = a.w.net.throat_crossover(&need, None, None);
+    let any_found = a.w.net.throat_crossover(&need, None, None, crate::track::net::View::Planned);
     assert_eq!(any_found, Some(inner_xo), "throat_crossover with no line must find nearer inner single {inner_xo}, got {any_found:?}");
     let line = Some(a.stored_paths(l));
-    let line_found = [a.w.net.throat_crossover(&need, Some(false), line), a.w.net.throat_crossover(&need, Some(true), line)];
+    let line_found = [a.w.net.throat_crossover(&need, Some(false), line, crate::track::net::View::Planned), a.w.net.throat_crossover(&need, Some(true), line, crate::track::net::View::Planned)];
     assert!(!line_found.contains(&Some(inner_xo)), "throat_crossover with line must ignore inner single {inner_xo}: {line_found:?}");
     a.w.settle_owed();
     let _ = check_outer(&a, l, [kept_leg, mate_leg]);

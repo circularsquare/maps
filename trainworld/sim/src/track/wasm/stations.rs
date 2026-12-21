@@ -859,31 +859,16 @@ impl TrackApi {
                 } else {
                     ops
                 };
-                let laid = if !dry && self.turnbacks_enabled() {
-                    let mut touched: Vec<u32> = planned.iter().map(|&(e, _, _)| e).collect();
-                    touched.sort_unstable();
-                    touched.dedup();
-                    self.relay_station_ops(&ops, &touched)
-                } else {
-                    Laid::default()
-                };
                 let mut want = drawn_want.to_vec();
                 if !want.is_empty() {
                     want.extend_from_slice(&edges);
                 }
-                // R36 / Track 9: if the commit check refuses a re-laid crossover, fall back to the station alone.
-                if !laid.ops.is_empty() {
-                    let mut all = ops.clone();
-                    all.extend(laid.ops);
-                    if self.attempt_with(Op::Batch(all), dry, fast_check, &want) == 0 {
-                        self.placed_turnbacks.extend(laid.placed);
-                        0
-                    } else {
-                        self.release(&laid.nodes, &laid.edges);
-                        self.attempt_with(Op::Batch(ops), dry, fast_check, &want)
-                    }
+                if !dry && self.turnbacks_enabled() {
+                    let mut touched: Vec<u32> = planned.iter().map(|&(e, _, _)| e).collect();
+                    touched.sort_unstable();
+                    touched.dedup();
+                    self.commit_station_relay(ops, &touched, &[], |a, op| a.attempt_with(op, dry, fast_check, &want))
                 } else {
-                    self.release(&laid.nodes, &laid.edges);
                     self.attempt_with(Op::Batch(ops), dry, fast_check, &want)
                 }
             }
@@ -1472,6 +1457,28 @@ impl TrackApi {
             }
         }
         found
+    }
+
+    /// Commit station edit `ops` together with any crossovers `relay_station_ops` lays or drops;
+    /// if the commit check refuses the combined batch, release the laid ids and fall back to `ops` alone.
+    pub(super) fn commit_station_relay(
+        &mut self,
+        ops: Vec<Op>,
+        touched: &[u32],
+        old_xos: &[u32],
+        mut commit: impl FnMut(&mut Self, Op) -> u32,
+    ) -> u32 {
+        let laid = self.relay_station_ops(&ops, touched, old_xos);
+        if !laid.ops.is_empty() {
+            let mut all = ops.clone();
+            all.extend(laid.ops);
+            if commit(self, Op::Batch(all)) == 0 {
+                self.placed_turnbacks.extend(laid.placed);
+                return 0;
+            }
+        }
+        self.release(&laid.nodes, &laid.edges);
+        commit(self, Op::Batch(ops))
     }
 
     fn lengthen_op(&mut self, node: u32, mut d: StationData, users: &OnceCell<HashMap<u32, Vec<u32>>>) -> Result<(Op, Laid, f64), Issue> {

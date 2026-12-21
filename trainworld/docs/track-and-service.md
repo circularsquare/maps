@@ -1896,8 +1896,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Reversing partway** (T-797, notes/T-797.md; T-5543; T-5348): a line's path may turn back at a stop, at a
   track end (a node with one edge end, such as a headshunt; or one with one constructed edge end and
   only blueprint beyond, so blueprint drawn on from an end never moves a running line's turn there,
-  T-3541), by a stub move (at a stop or track end), at a lent turn point, or in a shunt right past a
-  non-station switch (`shunt.rs`). A shunt can follow built two-way track across several single-track pieces.
+  T-3541), by a stub move (at a stop or track end; walking past unbuilt stations and unbuilt crossovers on
+  built track with those moves marked in `StubTurns::past`, free under `View::AsBuilt` and last choice under
+  `View::Planned` so running lines keep their turn until Construct, T-7319), at a lent turn point (built
+  stations or unbuilt stations on unbuilt track, not unbuilt stations on built track), or in a shunt right
+  past a non-station switch (`shunt.rs`, also walking past unbuilt stations' cuts on built track under
+  `View::AsBuilt`, marked `past` under `View::Planned`). A shunt can follow built two-way track across several single-track pieces.
   A proposed turnback past a platform and a shunt against a track's way both require at least two tracks
   on each piece. One-way entries and exits use `StubTurns::shunt_in` and `shunt_out`.
   The train takes the first usable continuation at each joint or switch, avoiding busways and staying

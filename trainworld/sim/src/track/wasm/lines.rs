@@ -39,11 +39,11 @@ pub(super) fn close_way(net: &Network, id: u32, d: &mut LineData) {
     if d.one_way || d.bus.is_some() || d.ferry.is_some() || !crate::track::runs::exact_closed(&d.runs[0]) {
         return;
     }
-    if crate::track::net::CycleInput::route(net, id, d).is_some() {
+    if crate::track::net::CycleInput::route(net, id, d, crate::track::net::View::Planned).is_some() {
         return;
     }
     let mut one = d.clone();
-    if single_lap(net, &mut one) && crate::track::net::CycleInput::route(net, id, &one).is_some() {
+    if single_lap(net, &mut one) && crate::track::net::CycleInput::route(net, id, &one, crate::track::net::View::Planned).is_some() {
         *d = one;
     }
 }
@@ -1157,7 +1157,7 @@ impl TrackApi {
                 let one_win = super::platforms::choose_runs_cost(net, id, &d, &one_cands, auto_xo);
                 let end_win = super::platforms::choose_runs_cost(net, id, &d, &end_cands, auto_xo);
                 let chosen = match (one_win, end_win) {
-                    (Some((_, oc, _)), Some((j, ec, _))) if ec < oc - 0.001 => Some(end_cands.swap_remove(j)),
+                    (Some((_, oc, _)), Some((j, ec, _))) if ec.better_than(oc, 0.001) => Some(end_cands.swap_remove(j)),
                     (Some((i, _, _)), _) => Some(one_cands.swap_remove(i)),
                     (None, Some((j, _, _))) => Some(end_cands.swap_remove(j)),
                     (None, None) => None,
@@ -1230,8 +1230,8 @@ impl TrackApi {
             if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
                 let fresh = price();
                 assert_eq!(
-                    pick.as_ref().map(|p| (&p.runs, p.price.to_bits())),
-                    fresh.as_ref().map(|p| (&p.runs, p.price.to_bits())),
+                    pick.as_ref().map(|p| (&p.runs, p.price.key())),
+                    fresh.as_ref().map(|p| (&p.runs, p.price.key())),
                     "stale stop pick {key:?}"
                 );
             }
@@ -1556,7 +1556,7 @@ fn edited_stops_in(net: &Network, stops: &[u32], line: Option<u32>, settled: Opt
     } else {
         &[]
     };
-    let [lap, _] = net.plain_cycle([&stops, &[]], line, vias)?.runs;
+    let [lap, _] = net.plain_cycle([&stops, &[]], line, vias, crate::track::net::View::Planned)?.runs;
     let n = lap.len();
     let exact = line.is_some_and(|l| net.line_ok(l) && net.line_exact[l as usize]);
     if n == 0 || (0..n).any(|i| app_entry(lap[i]) != app_entry(lap[n - 1 - i]) ^ 1) {

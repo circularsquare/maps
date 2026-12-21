@@ -14,7 +14,7 @@ fn t6348_unpinned_one_way_waits_for_the_return_side() {
     assert_ne!(net.arrive_side(*first), Some(side));
     let mut line = net.line_data(l).unwrap();
     line.runs[1].insert(1, RunStop { one: true, side, ..RunStop::auto(d) });
-    let input = CycleInput::of(net, l, &line, true).unwrap();
+    let input = CycleInput::of(net, l, &line, crate::track::net::View::Planned).unwrap();
     let c = input.runs();
     let visits = serve_walk(net, &run_stands(&c, 1), c.vias[1], &path);
     assert!(visits.served[1]);
@@ -39,7 +39,7 @@ fn t6348_router_price_is_the_stored_price() {
         assert_eq!(with_bound(mode, || t.platform_stop(id, d, side.into(), place.into())), 0, "{}", t.issues());
         let net = &t.w.net;
         let ld = net.line_data(id).unwrap();
-        let inp = CycleInput::of(net, id, &ld, true).unwrap();
+        let inp = CycleInput::of(net, id, &ld, crate::track::net::View::Planned).unwrap();
         assert_eq!(inp.runs, [vec![a, c, d], vec![d, c, a]], "slot 0");
         let cy = net.route_cycle(&inp.runs()).unwrap();
         let stored = route_search::line_cycle_cost(net, id, &ld).unwrap();
@@ -61,6 +61,7 @@ fn t6348_reversal_at_own_stop_out_of_order() {
         runs: [&[p, n, q, s], &[s, p]], exact: [&[], &[]], vias: [&[], &[]],
         line: Some(0), one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+        view: crate::track::net::View::Planned,
     };
     // P-S-Q-N-P-S-Q-S reverses at Q, P and Q. Only the second Q replaces a dwell.
     let running: f64 = paths.iter().flatten().map(|&e| net.entry_time(e)).sum();
@@ -94,6 +95,7 @@ fn t7161_router_prices_a_blueprint_end_start_once() {
         runs: [&[b, c], &[c, b]], exact: [&[], &[]], vias: [&[], &[]],
         line: None, one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+        view: crate::track::net::View::Planned,
     };
     assert!(api.w.net.turn_end(b) && api.w.net.port_count(b) == 2 && api.w.net.built_ports(b) == 1);
     let blueprint_cy = api.w.net.route_cycle(&cr).expect("cycle closes on existing track");
@@ -141,6 +143,7 @@ fn t7161_one_port_end_with_turnless_far_stop() {
         runs: [&[a, b], &[b, a]], exact: [&[], &[]], vias: [&[], &[]],
         line: None, one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+        view: crate::track::net::View::Planned,
     };
     let cy = net.route_cycle(&cr).expect("cycle reverses at tail before B");
     assert!(!net.path_reversals(&cy.runs[0]).is_empty(), "run 0 reverses before B");
@@ -171,6 +174,7 @@ fn t7161_anchor_stop0_turning_behind_prices_once() {
         runs: [&[b, c], &[c, b]], exact: [&[], &[]], vias: [&[], &[]],
         line: None, one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
         turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+        view: crate::track::net::View::Planned,
     };
     let cy = net.route_cycle(&cr).expect("cycle turns behind anchor B");
     assert!(!net.path_reversals(&cy.runs[0]).is_empty(), "run 0 reverses behind B before C");

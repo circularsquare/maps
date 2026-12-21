@@ -111,7 +111,7 @@ fn t7180_asymmetric_return_only_stop_obeys_edge() {
     let mut d = a.w.net.line_data(line).unwrap();
     d.runs[0] = [west, east].into_iter().map(RunStop::auto).collect();
     d.runs[1] = [east, mid, west].into_iter().map(RunStop::auto).collect();
-    assert!(CycleInput::on_track(&a.w.net, line, &mut d), "asymmetric cycle routes");
+    assert!(CycleInput::on_track(&a.w.net, line, &mut d, crate::track::net::View::Planned), "asymmetric cycle routes");
     for run in &mut d.runs {
         for rs in run {
             rs.pin = Pin::Pinned;

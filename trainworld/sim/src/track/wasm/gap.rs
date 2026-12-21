@@ -922,7 +922,7 @@ impl TrackApi {
             if !found && station == u32::MAX {
                 if let Some((stop, pt)) = self.turn_place(line, &runs) {
                     push(line, REASON_NO_TURN, stop, stop, 0.0, pt, pt);
-                } else if let Some(Reach::Fails { run, stop, next, turn }) = CycleInput::reach(net, line) {
+                } else if let Some(Reach::Fails { run, stop, next, turn }) = CycleInput::reach(net, line, crate::track::net::View::of_built(net.line_constructed(line))) {
                     let a = runs[run][stop];
                     let b = runs[run][next];
                     if net.node_ok(a.node) && net.node_ok(b.node) {

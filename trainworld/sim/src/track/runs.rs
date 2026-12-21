@@ -673,7 +673,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                 };
                 let route_keep = |k: &[Vec<bool>; 2]| {
                     let (r0, r1) = (list(&k[0], false), if new_closed { vec![] } else { list(&k[1], true) });
-                    net.plain_cycle([&r0, &r1], None, &[])
+                    net.plain_cycle([&r0, &r1], None, &[], crate::track::net::View::Planned)
                 };
                 let mut cy = route_keep(&keep);
                 if let Some(ref mut cur) = cy {
@@ -686,7 +686,7 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
                             let mut trial = keep.clone();
                             trial[r][j] = true;
                             let Some(c) = route_keep(&trial) else { continue };
-                            if best.as_ref().is_none_or(|b| c.cost_s < b.1.cost_s - 0.001) {
+                            if best.as_ref().is_none_or(|b| c.rank().better_than(b.1.rank(), 0.001)) {
                                 best = Some((r, c));
                             }
                         }
@@ -1088,14 +1088,18 @@ pub(crate) fn resplit_routed<T>(
             && net.path_runs(base[0])
             && (d.runs[1].is_empty() || (!base[1].is_empty() && net.path_runs(base[1])));
         if base_runs {
-            if let Some(base_cost) = CycleInput::of(net, l, d, true)
-                .and_then(|inp| net.cycle_cost(&inp.runs(), &[base[0].to_vec(), base[1].to_vec()]))
+            let view = crate::track::net::View::of_built(net.line_constructed(l));
+            if let Some(base_rank) = CycleInput::of(net, l, d, view)
+                .and_then(|inp| net.cycle_rank(&inp.runs(), &[base[0].to_vec(), base[1].to_vec()]))
             {
                 trial.runs = settled.clone();
-                let cand_cost = CycleInput::of(net, l, &trial, true)
-                    .and_then(|inp| net.cycle_cost(&inp.runs(), &cy_runs));
+                let cand_rank = CycleInput::of(net, l, &trial, view)
+                    .and_then(|inp| net.cycle_rank(&inp.runs(), &cy_runs));
                 let laps = |r: [&[PathEntry]; 2]| if r[1].is_empty() { 1.0 } else { 2.0 };
-                if cand_cost.is_none_or(|c| c / laps([&cy_runs[0], &cy_runs[1]]) > base_cost / laps(base)) {
+                let per_lap = |rc: crate::track::net::RouteCost, r: [&[PathEntry]; 2]| {
+                    crate::track::net::RouteCost::new(rc.past, rc.secs / laps(r))
+                };
+                if cand_rank.is_none_or(|c| per_lap(base_rank, base).lt(per_lap(c, [&cy_runs[0], &cy_runs[1]]))) {
                     return None;
                 }
             }

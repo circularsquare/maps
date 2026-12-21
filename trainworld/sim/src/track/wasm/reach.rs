@@ -37,6 +37,7 @@ impl Network {
                     shunt: Some(ShuntRule { slot: 0, shunt_m, stops: &[] }),
                     from_shunt,
                     far,
+                    view: crate::track::net::View::AsBuilt,
                 };
                 self.train_steps(cache.entry(p).or_default(), p, rules, |step| {
                     if let StepKind::Shunt { metres: extra, .. } = step.kind {

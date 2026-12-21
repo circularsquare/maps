@@ -81,7 +81,7 @@ impl TrackApi {
                 return false;
             }
             for k in (1..path.len()).filter(|&k| !net.steps_on_at(path, k)) {
-                let turn = net.cycle_lenient && net.turn_point(path[k - 1]) && net.partner_entry(path[k - 1]) == Some(path[k]);
+                let turn = net.cycle_lenient && net.platform_turn(path[k - 1]) && net.partner_entry(path[k - 1]) == Some(path[k]);
                 if !turn && !(net.conns_old && super::saves::has_auto_off_track_step(net, &path[k - 1..=k])) {
                     return false;
                 }
@@ -186,7 +186,7 @@ impl TrackApi {
     pub(super) fn far_end_lines(&self) -> Vec<u32> {
         let net = &self.w.net;
         self.rail_lines().filter(|&l| {
-            !net.line_broken[l as usize] && crate::track::net::CycleInput::line(net, l)
+            !net.line_broken[l as usize] && crate::track::net::CycleInput::line(net, l, crate::track::net::View::of_built(net.line_constructed(l)))
                 .is_some_and(|inp| !net.far_end_turns(&inp.runs(), self.stored_paths(l)).is_empty())
         }).collect()
     }
@@ -304,7 +304,7 @@ pub fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
         d.back = None;
     }
     if !d.one_way && d.back.is_none() {
-        let _ = crate::track::net::CycleInput::on_track(&w.net, id, &mut d);
+        let _ = crate::track::net::CycleInput::on_track(&w.net, id, &mut d, crate::track::net::View::Planned);
     }
     let mut api = TrackApi::of_world(std::mem::replace(w, TrackWorld::new(Network::new(0.0, 0.0, true))));
     let line = Op::Line { id, data: Some(d) };

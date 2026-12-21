@@ -102,7 +102,7 @@ fn set_exact_back_stops(t: &mut TrackApi, id: u32, back_stops: &[u32]) -> u32 {
         return 1;
     }
     d.runs[1] = back_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect();
-    if !crate::track::net::CycleInput::on_track(net, id, &mut d) { return 1; }
+    if !crate::track::net::CycleInput::on_track(net, id, &mut d, crate::track::net::View::Planned) { return 1; }
     for rs in &mut d.runs[1] {
         rs.pin = crate::track::runs::Pin::Pinned;
     }
@@ -118,7 +118,7 @@ pub(in crate::track::wasm) fn set_exact_runs(t: &mut TrackApi, id: u32, fwd_stop
     }
     d.runs[0] = fwd_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect();
     d.runs[1] = back_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect();
-    if !crate::track::net::CycleInput::on_track(net, id, &mut d) { return 1; }
+    if !crate::track::net::CycleInput::on_track(net, id, &mut d, crate::track::net::View::Planned) { return 1; }
     for run in &mut d.runs {
         for rs in run {
             rs.pin = crate::track::runs::Pin::Pinned;

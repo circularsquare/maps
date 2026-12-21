@@ -79,10 +79,10 @@ fn t3662_one_kerbside_piece_switched() {
             let net = &a.w.net;
             assert!(!net.line_broken[l as usize], "{what}: line {l} broken, check_line: {:?}, runs: {:?}", net.check_line(l), net.line_runs(l));
             assert!(net.check_line(l).is_ok(), "{what}: line {l} check_line: {:?}", net.check_line(l));
-            let was = CycleInput::of(net, l, old_d, true)
+            let was = CycleInput::of(net, l, old_d, crate::track::net::View::Planned)
                 .and_then(|inp| net.cycle_cost(&inp.runs(), &[old_d.path.clone(), old_back.clone()]))
                 .expect("kept runs price on post-switch net");
-            let now = CycleInput::line(net, l)
+            let now = CycleInput::line(net, l, crate::track::net::View::Planned)
                 .and_then(|inp| net.cycle_cost(&inp.runs(), &[net.line_path(l).to_vec(), net.back_path(l).unwrap_or_default()]))
                 .expect("post-switch line prices");
             assert!(now <= was + 1e-6, "{what}: line {l} cycle_cost went from {was} to {now}, runs: {:?}", a.w.net.line_runs(l));

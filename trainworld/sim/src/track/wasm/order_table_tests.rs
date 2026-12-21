@@ -57,9 +57,9 @@ fn round_trip(table: &mut HopTable, net: &Network, a: u32, b: u32) -> f64 {
         for j in 0..2 {
             for k in 0..2 {
                 for l in 0..2 {
-                    let out = table.hop(net, (a, i), (b, j), i == l, f64::INFINITY);
-                    let back = table.hop(net, (b, k), (a, l), k == j, f64::INFINITY);
-                    best = best.min(out + back + table.turn((b, j), k, true, false) + table.turn((a, l), i, true, false));
+                    let out = table.hop(net, (a, i), (b, j), i == l, f64::INFINITY).secs;
+                    let back = table.hop(net, (b, k), (a, l), k == j, f64::INFINITY).secs;
+                    best = best.min(out + back + table.turn((b, j), k, true, false).secs + table.turn((a, l), i, true, false).secs);
                 }
             }
         }
@@ -78,7 +78,7 @@ fn check_pairs(mut a: TrackApi, id: u32, stops: &[u32]) -> usize {
             let runs = CycleRuns {
                 runs: [&[x, y], &[y, x]], line: Some(id), tram: net.stops_tram(&[x, y]),
                 one_way: false, turn_s: TurnCosts::line(net, id), exact: [&[], &[]],
-                vias: [&[], &[]], lap: LapMode::Either, no_partway: false,
+                vias: [&[], &[]], lap: LapMode::Either, no_partway: false, view: crate::track::net::View::Planned,
             };
             let cycle = net.route_cycle(&runs);
             if let Some(c) = &cycle {
@@ -139,7 +139,7 @@ fn t7101_far_hop_searches_its_heading_once() {
                     if y == x { continue; }
                     for to_side in 0..2 {
                         for fresh in [false, true] {
-                            let t = table.hop(net, (x, side), (y, to_side), fresh, f64::INFINITY);
+                            let t = table.hop(net, (x, side), (y, to_side), fresh, f64::INFINITY).secs;
                             row.push(((x, side), (y, to_side), fresh, t));
                         }
                     }
@@ -149,7 +149,7 @@ fn t7101_far_hop_searches_its_heading_once() {
                 max_added = max_added.max(added);
                 let after = table.searches;
                 for &(from, to, fresh, t) in &row {
-                    assert_eq!(table.hop(net, from, to, fresh, f64::INFINITY), t);
+                    assert_eq!(table.hop(net, from, to, fresh, f64::INFINITY).secs, t);
                 }
                 assert_eq!(table.searches, after, "repeat queries for ({x}, {side}) searched again");
                 results.extend(row);
@@ -166,7 +166,7 @@ fn t7101_far_hop_searches_its_heading_once() {
         HopTable::prepare(&mut fresh_a.w, fresh_id, &fresh_stops, f64::INFINITY);
         let net = &fresh_a.w.net;
         let table = fresh_a.w.order_table.as_deref_mut().unwrap();
-        let actual = table.hop(net, from, to, fresh, f64::INFINITY);
+        let actual = table.hop(net, from, to, fresh, f64::INFINITY).secs;
         assert_eq!(actual, expected, "hop {from:?} -> {to:?} fresh={fresh}");
     }
 
@@ -186,7 +186,7 @@ fn t7101_far_hop_searches_its_heading_once() {
                 if y == x { continue; }
                 for to_side in 0..2 {
                     for fresh in [false, true] {
-                        let got = table.hop(net, (x, side), (y, to_side), fresh, tight);
+                        let got = table.hop(net, (x, side), (y, to_side), fresh, tight).secs;
                         if !got.is_finite() { saw_miss = true; }
                     }
                 }

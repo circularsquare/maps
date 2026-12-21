@@ -12,7 +12,7 @@
 
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
-use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, Proposal, TurnNeed};
+use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, Proposal, TurnNeed, View};
 
 /// Whether path piece `e` counts as a crossover for a line's cleanup (R1).
 fn path_crossover(net: &Network, e: u32) -> bool {
@@ -256,7 +256,10 @@ impl TrackApi {
             let stops = net.line_stops(l);
             let ends = [stops.first(), stops.last(), back.and_then(|b| b.stops.last())];
             if ends.into_iter().flatten().any(|&n| net.station_upgrades(n) & crate::track::upgrades::TERMINAL != 0) {
-                self.line_scissors(l, record);
+                self.line_scissors(l, &mut record);
+            }
+            for xo in self.waits_for(l) {
+                record(xo);
             }
         }
         users
@@ -273,27 +276,14 @@ impl TrackApi {
             && if self.w.owed_line(l) { !net.line_path(l).is_empty() } else { self.w.svc.lines[l as usize].ok }
     }
 
-    /// T-5834: proposed blueprint auto crossovers of rail line `line` that no other rail line uses.
+    /// T-5834: proposed blueprint auto crossovers of rail line `line` that no other rail line uses or is waiting for.
     pub(super) fn droppable(&self, line: u32) -> Vec<u32> {
         let net = &self.w.net;
         if !net.line_ok(line) || net.is_bus(line) || net.is_ferry(line) {
             return vec![];
         }
-        let mut mine: Vec<u32> = self.line_crossovers(line).into_iter().filter(|&xo| self.is_blueprint_turnback(xo)).collect();
-        if mine.is_empty() {
-            return mine;
-        }
-        for other in 0..net.line_count() as u32 {
-            if other == line || !net.line_ok(other) || net.is_bus(other) || net.is_ferry(other) {
-                continue;
-            }
-            let ox = self.line_crossovers(other);
-            mine.retain(|xo| !ox.contains(xo));
-            if mine.is_empty() {
-                break;
-            }
-        }
-        mine
+        let mine = self.line_crossovers(line);
+        self.turnbacks_unwanted(&mine, Some(line))
     }
 
     /// Unsketch and release everything `laid` gained since `mark`.
@@ -459,7 +449,7 @@ impl TrackApi {
                 let mark = out.mark();
                 if !self.lay_on_part(p, q, [a as usize, b as usize], shunt, built, out) { continue; }
                 if !self.on_dropped(inp.line_id(), &out.singles[mark[5]..]) {
-                    if let Some(after) = self.w.net.route_cycle(&runs).filter(|c| c.cost_s < cycle.cost_s - XO_TIE_S) {
+                    if let Some(after) = self.w.net.route_cycle(&runs).filter(|c| c.rank().better_than(cycle.rank(), XO_TIE_S)) {
                         return Some(after);
                     }
                 }
@@ -486,7 +476,7 @@ impl TrackApi {
     ) -> bool {
         let Some((e, s, fwd, slots)) = start else { return false };
         let net = &self.w.net;
-        let mate = net.crossover_on_side_info(need.station, e, s, fwd, slots, Some(!facing), line);
+        let mate = net.crossover_on_side_info(need.station, e, s, fwd, slots, Some(!facing), line, View::Planned);
         let x_host = mate.filter(|&(x, mid_e, w, pair)| {
             net.crossover(x).and_then(|r| r.only_host()) == Some(mid_e) && net.host_room(mid_e, w, pair, turn)
         });
@@ -551,7 +541,7 @@ impl TrackApi {
     pub(super) fn lay_input(&mut self, inp: &CycleInput, built: bool, mid: MidRun, refuse: bool, out: &mut Laid, known: &mut Known) -> Result<(), LayErr> {
         let mut cands = propose_cands(mid, false);
         let mut refused = None;
-        let mut best_closed = f64::INFINITY;
+        let mut best_closed: Option<crate::track::net::RouteCost> = None;
         let mut mark_closed = out.mark();
         // (each candidate laid, with the index in `out.singles` and the id of the first single laid for it)
         let mut laid_for: Vec<(Candidate, usize, u32)> = vec![];
@@ -559,30 +549,35 @@ impl TrackApi {
             let runs = inp.runs();
             let mut existing = self.existing_cycle(inp, out, known);
             if let Some(ex) = &existing {
-                if ex.cost_s < best_closed - 1e-3 {
-                    best_closed = ex.cost_s;
+                if best_closed.is_none_or(|b| ex.rank().better_than(b, 1e-3)) {
+                    best_closed = Some(ex.rank());
                     mark_closed = out.mark();
                 }
-                cands.mid = propose_cands(mid, true).mid;
+                if !ex.past {
+                    cands.mid = propose_cands(mid, true).mid;
+                }
             }
             // Each sketch can split a piece and rewrite the saved entries on both runs.
             cands.mid.refresh(|| self.stored_paths(inp.line_id()).into_iter().flatten().copied().map(path_edge).collect());
             let Some(p) = self.w.net.propose_cycle(&runs, &mut cands) else {
-                if best_closed.is_finite() && out.singles.len() > mark_closed[5] {
+                if best_closed.is_some() && out.singles.len() > mark_closed[5] {
                     self.unlay_to(out, mark_closed);
                 }
-                if refused.is_none() && !best_closed.is_finite() && refuse {
+                if refused.is_none() && best_closed.is_none() && refuse {
                     return self.name_short(&runs, &cands).map_or(Ok(()), |(a, b)| Err(LayErr::Short(a, b)));
+                }
+                if best_closed.is_some() {
+                    return Ok(());
                 }
                 return refused.map_or(Ok(()), |(a, b)| Err(LayErr::Refused(a, b)));
             };
             let Some(&c) = p.laid.first() else {
-                if best_closed.is_finite() && out.singles.len() > mark_closed[5] {
+                if best_closed.is_some() && out.singles.len() > mark_closed[5] {
                     self.unlay_to(out, mark_closed);
                     existing = self.existing_cycle(inp, out, known);
                 }
                 if let Some(after) = existing.and_then(|ex| self.lay_far_end(inp, &ex, built, out)) {
-                    best_closed = after.cost_s;
+                    best_closed = Some(after.rank());
                     mark_closed = out.mark();
                     *known = Some((mark_closed, inp.clone(), Some(after)));
                     continue;
@@ -621,8 +616,11 @@ impl TrackApi {
                 }
             }
         }
-        if best_closed.is_finite() && out.singles.len() > mark_closed[5] {
+        if best_closed.is_some() && out.singles.len() > mark_closed[5] {
             self.unlay_to(out, mark_closed);
+        }
+        if best_closed.is_some() {
+            return Ok(());
         }
         refused.map_or(Ok(()), |(a, b)| Err(LayErr::Refused(a, b)))
     }
@@ -636,9 +634,9 @@ impl TrackApi {
             return false;
         }
         let first = out.as_mut().and_then(|(laid, known)| {
-            CycleInput::of(&self.w.net, l, &d, true).map(|inp| self.existing_cycle(&inp, laid, known))
+            CycleInput::of(&self.w.net, l, &d, View::Planned).map(|inp| self.existing_cycle(&inp, laid, known))
         });
-        if !CycleInput::on_track_with(&self.w.net, l, &mut d, first) {
+        if !CycleInput::on_track_with(&self.w.net, l, &mut d, View::Planned, first) {
             return false;
         }
         let op = Op::Line { id: l, data: Some(d) };
@@ -662,12 +660,12 @@ impl TrackApi {
                 return true;
             }
             let Some(need) = net.turn_need(a) else { return true };
-            [false, true].into_iter().all(|f| net.throat_crossover(&need, Some(f), line).is_some())
+            [false, true].into_iter().all(|f| net.throat_crossover(&need, Some(f), line, View::Planned).is_some())
         })
     }
 
     fn terminal_scissors(&mut self, l: u32, built: bool, out: &mut Laid, known: &mut Known) {
-        let existing = CycleInput::line(&self.w.net, l).and_then(|inp| self.existing_cycle(&inp, out, known));
+        let existing = CycleInput::line(&self.w.net, l, View::Planned).and_then(|inp| self.existing_cycle(&inp, out, known));
         if !existing.as_ref().is_some_and(|cy| self.cycle_has_terminal_scissors(cy)) {
             self.ensure_terminal_scissors(l, built, out);
         }
@@ -700,7 +698,7 @@ impl TrackApi {
         if had_path {
             self.terminal_scissors(l, built, out, &mut known);
         }
-        let Some(inp) = CycleInput::line(&self.w.net, l) else { return Ok(()) };
+        let Some(inp) = CycleInput::line(&self.w.net, l, View::Planned) else { return Ok(()) };
         let before = out.singles.len();
         let res = self.lay_input(&inp, built, mid, refuse, out, &mut known);
         self.write_cycle_runs(l, force || !had_path || out.singles.len() > before, Some((out, &mut known)));
@@ -719,41 +717,67 @@ impl TrackApi {
         let old_xos: Vec<_> = lines.iter().flat_map(|&(l, _)| self.line_crossovers(l)).collect();
         for (line, built) in lines {
             let mark = laid.mark();
-            let _ = self.lay_line(line, built, MidRun::UntilClosed, false, false, laid, None);
-            // A broken line must not leave a partial set of crossovers behind.
-            if !self.runs_join(line) {
-                self.unlay_to(laid, mark);
+            if self.w.net.line_constructed(line) && self.runs_join(line) {
+                let mut known = seed_known(laid, None);
+                if !self.w.net.line_path(line).is_empty() {
+                    self.terminal_scissors(line, built, laid, &mut known);
+                }
+                if let Some(inp) = CycleInput::line(&self.w.net, line, View::Planned) {
+                    let _ = self.lay_input(&inp, built, MidRun::UntilClosed, false, laid, &mut known);
+                }
+                if !self.planned_cycle_ok(line) {
+                    self.unlay_to(laid, mark);
+                }
+            } else {
+                let force = self.rests_on_unbuilt(line);
+                let _ = self.lay_line(line, built, MidRun::UntilClosed, false, force, laid, None);
+                // A broken line must not leave a partial set of crossovers behind.
+                if !self.runs_join(line) {
+                    self.unlay_to(laid, mark);
+                }
             }
         }
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
     }
 
     /// Sketch station edit `ops` and re-lay blueprint crossovers for any joining rail/tram line over `touched` pieces
-    /// that stops joining and has no cycle left. Unsketches before returning so the caller can commit or fall back.
-    pub(in crate::track::wasm) fn relay_station_ops(&mut self, ops: &[Op], touched: &[u32]) -> Laid {
+    /// that stops joining or rests on an unbuilt station with no Planned round trip better than last choice, also
+    /// dropping any `old_xos` made pointless by the edit.
+    /// Planned lines move onto the new crossover; constructed lines keep their current route until Construct.
+    /// Unsketches before returning so the caller can commit or fall back.
+    pub(in crate::track::wasm) fn relay_station_ops(&mut self, ops: &[Op], touched: &[u32], old_xos: &[u32]) -> Laid {
         let mut laid = Laid::default();
         let mut cands = self.w.net.lines_over(touched);
         cands.sort_unstable();
         cands.dedup();
-        cands.retain(|&l| {
-            self.w.net.line_ok(l)
-                && !self.w.net.is_bus(l)
-                && !self.w.net.is_ferry(l)
-                && !self.w.net.line_broken[l as usize]
-                && self.runs_join(l)
-        });
-        if cands.is_empty() {
+        let cands: Vec<u32> = cands
+            .into_iter()
+            .filter(|&l| {
+                self.w.net.line_ok(l)
+                    && !self.w.net.is_bus(l)
+                    && !self.w.net.is_ferry(l)
+                    && !self.w.net.line_broken[l as usize]
+                    && self.runs_join(l)
+            })
+            .collect();
+        if cands.is_empty() && old_xos.is_empty() {
             return laid;
         }
         if let Ok(inv) = self.w.sketch(Op::Batch(ops.to_vec()), false) {
             laid.sketched.push(inv);
-            let broken: Vec<_> = cands
+            let broken: Vec<(u32, bool)> = cands
                 .into_iter()
-                .filter(|&l| !self.runs_join(l) && !self.line_cycle_closes(l))
+                .filter(|&l| {
+                    !self.runs_join(l)
+                        || (self.rests_on_unbuilt(l) && (!self.w.net.line_constructed(l) || !self.planned_cycle_ok(l)))
+                })
                 .map(|l| (l, false))
                 .collect();
             if !broken.is_empty() {
                 self.relay_broken(broken, &mut laid);
+            }
+            if !old_xos.is_empty() {
+                self.sketch_cleanup_turnbacks(old_xos, &mut laid.sketched, &mut laid.ops);
             }
             self.unsketch_laid(&mut laid);
         }
@@ -779,7 +803,154 @@ impl TrackApi {
 
     /// Whether live line `l` closes a cycle on existing track now.
     pub(in crate::track::wasm) fn line_cycle_closes(&self, l: u32) -> bool {
-        CycleInput::line(&self.w.net, l).is_some_and(|inp| self.w.net.route_cycle(&inp.runs()).is_some())
+        CycleInput::line(&self.w.net, l, View::Planned).is_some_and(|inp| self.w.net.route_cycle(&inp.runs()).is_some())
+    }
+
+    /// Whether live line `l` closes a non-last-choice Planned cycle on existing track now.
+    fn planned_cycle_ok(&self, l: u32) -> bool {
+        CycleInput::line(&self.w.net, l, View::Planned)
+            .and_then(|inp| self.w.net.route_cycle(&inp.runs()))
+            .is_some_and(|cy| !cy.past)
+    }
+
+    /// Whether live line `l`'s stored path takes a `past` stub move past an unbuilt station or shunts across one's cut.
+    fn rests_on_unbuilt(&self, l: u32) -> bool {
+        let net = &self.w.net;
+        net.line_ok(l)
+            && !net.is_bus(l)
+            && !net.is_ferry(l)
+            && !net.line_broken[l as usize]
+            && net.paths_past(net.line_stops(l), self.stored_paths(l), true)
+    }
+
+    /// Turning stop of `stops` reached from `path[idx]` by following `stub_from` steps forward (arriving at a stop)
+    /// or backward (leaving a stop), or directly adjacent to a crossover entry.
+    fn stub_stop(net: &Network, stops: &[u32], path: &[PathEntry], idx: usize) -> Option<u32> {
+        let mut k = idx;
+        loop {
+            let n = net.path_nodes(path[k]).1;
+            if stops.contains(&n) {
+                return Some(n);
+            }
+            if k + 1 < path.len() && net.stub_from(path[k]).any(|x| x == path[k + 1]) {
+                k += 1;
+            } else {
+                break;
+            }
+        }
+        let mut k = idx;
+        loop {
+            let n = net.path_nodes(path[k]).0;
+            if stops.contains(&n) {
+                return Some(n);
+            }
+            if k > 0 && net.stub_from(path[k - 1]).any(|x| x == path[k]) {
+                k -= 1;
+            } else {
+                break;
+            }
+        }
+        path.get(idx + 1).map(|&q| net.path_nodes(q).1).filter(|n| stops.contains(n))
+            .or_else(|| idx.checked_sub(1).map(|i| net.path_nodes(path[i]).0).filter(|n| stops.contains(n)))
+    }
+
+    /// Turning station nodes of live line `l` where `l`'s stored turn passes an unbuilt station (filtered to
+    /// `only_stations` when `Some`).
+    fn waited_ends(&self, l: u32, only_stations: Option<&[u32]>) -> Vec<u32> {
+        let net = &self.w.net;
+        if !net.line_ok(l) || net.is_bus(l) || net.is_ferry(l) || net.line_broken[l as usize] {
+            return vec![];
+        }
+        let stops = net.line_stops(l);
+        let e = net.shunt_m(stops);
+        let unbuilt_match = |u: u32| {
+            net.station(u).is_some_and(|s| !s.built) && only_stations.is_none_or(|st| st.contains(&u))
+        };
+        let mut ends = vec![];
+        let mut push = |r: u32| {
+            if !ends.contains(&r) {
+                ends.push(r);
+            }
+        };
+        for path in self.stored_paths(l) {
+            for i in 0..path.len().saturating_sub(1) {
+                let (p, q) = (path[i], path[i + 1]);
+                if net.stub_move_past(p, q) && unbuilt_match(net.path_nodes(p).1) {
+                    if let Some(r) = Self::stub_stop(net, stops, path, i + 1)
+                        .or_else(|| Self::stub_stop(net, stops, path, i))
+                    {
+                        push(r);
+                    }
+                }
+            }
+            if path.iter().any(|&p| net.at_cut(p) && unbuilt_match(net.path_nodes(p).1))
+                && path.windows(2).any(|w| net.turns_back(w[0], w[1]))
+            {
+                for (k, m) in net.shunt_spans(e, stops, path) {
+                    if path[k - m..k - 1].iter().any(|&h| net.at_cut(h) && unbuilt_match(net.path_nodes(h).1)) {
+                        if let Some(r) = (0..=k - m).rev().find_map(|j| {
+                            let n = net.path_nodes(path[j]).0;
+                            stops.contains(&n).then_some(n)
+                        }) {
+                            push(r);
+                        }
+                    }
+                }
+            }
+        }
+        ends
+    }
+
+    /// Crossovers constructed line `l` is waiting for once an unbuilt station it rests on is constructed:
+    /// those on its Planned round trip (when better than last choice) at ends where `l`'s own turn passes an
+    /// unbuilt station, plus its Terminal scissors in Planned view at those same ends.
+    pub(in crate::track::wasm) fn waits_for(&self, l: u32) -> Vec<u32> {
+        self.waits_for_stations(l, None)
+    }
+
+    /// `waits_for`, restricted to ends whose turn passes an unbuilt station in `only_stations` (when `Some`).
+    pub(in crate::track::wasm) fn waits_for_stations(&self, l: u32, only_stations: Option<&[u32]>) -> Vec<u32> {
+        let net = &self.w.net;
+        if !net.line_constructed(l) {
+            return vec![];
+        }
+        let ends = self.waited_ends(l, only_stations);
+        if ends.is_empty() {
+            return vec![];
+        }
+        let Some(cy) = CycleInput::line(net, l, View::Planned)
+            .and_then(|inp| net.route_cycle(&inp.runs()))
+            .filter(|cy| !cy.past)
+        else {
+            return vec![];
+        };
+        let stops = net.line_stops(l);
+        let mut out = vec![];
+        let mut push = |xo: u32| {
+            if !out.contains(&xo) {
+                out.push(xo);
+            }
+        };
+        for run in &cy.runs {
+            for (j, &p) in run.iter().enumerate() {
+                let xo = path_edge(p);
+                if !path_crossover(net, xo) {
+                    continue;
+                }
+                if Self::stub_stop(net, stops, run, j).is_some_and(|r| ends.contains(&r)) {
+                    push(xo);
+                }
+            }
+        }
+        let line = Some(self.stored_paths(l));
+        for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal && ends.contains(&n.station)) {
+            for facing in [false, true] {
+                if let Some(x) = net.throat_crossover(&need, Some(facing), line, View::Planned) {
+                    push(x);
+                }
+            }
+        }
+        out
     }
 
     /// The turns at each run end of rail line `l` on a piece of 2+ tracks: the track it arrives on and the arrival
@@ -814,7 +985,7 @@ impl TrackApi {
         for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal) {
             for facing in [false, true] {
                 let need = self.line_turns(l).into_iter().find(|n| n.station == need.station).unwrap_or(need);
-                if self.w.net.throat_crossover(&need, Some(facing), Some(self.stored_paths(l))).is_none() {
+                if self.w.net.throat_crossover(&need, Some(facing), Some(self.stored_paths(l)), View::Planned).is_none() {
                     let [p0, p1] = self.stored_paths(l);
                     let (p0, p1) = (p0.to_vec(), p1.to_vec());
                     let mark = out.mark();
@@ -849,10 +1020,27 @@ impl TrackApi {
     }
 
     pub(in crate::track::wasm) fn line_scissors(&self, l: u32, mut scissors: impl FnMut(u32)) {
+        if !self.w.net.line_constructed(l) {
+            self.line_scissors_in(l, View::Planned, scissors);
+            return;
+        }
         let line = Some(self.stored_paths(l));
         for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal) {
             for facing in [false, true] {
-                if let Some(x) = self.w.net.throat_crossover(&need, Some(facing), line) {
+                let x = self.w.net.throat_crossover(&need, Some(facing), line, View::AsBuilt)
+                    .or_else(|| self.w.net.throat_crossover(&need, Some(facing), line, View::Planned));
+                if let Some(x) = x {
+                    scissors(x);
+                }
+            }
+        }
+    }
+
+    fn line_scissors_in(&self, l: u32, view: View, mut scissors: impl FnMut(u32)) {
+        let line = Some(self.stored_paths(l));
+        for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal) {
+            for facing in [false, true] {
+                if let Some(x) = self.w.net.throat_crossover(&need, Some(facing), line, view) {
                     scissors(x);
                 }
             }
@@ -993,12 +1181,28 @@ impl TrackApi {
         }
     }
 
+    /// Single owner of which blueprint auto crossovers in `xos` no rail line (other than `except`) runs over or is
+    /// waiting for: shared by `droppable`, `unneeded_turnbacks`, `remove_line`, `apply_removal`, and `finalize`.
+    pub(in crate::track::wasm) fn turnbacks_unwanted(&self, xos: &[u32], except: Option<u32>) -> Vec<u32> {
+        let mut free: Vec<u32> = xos.iter().copied().filter(|&xo| self.is_blueprint_turnback(xo)).collect();
+        free.sort_unstable();
+        free.dedup();
+        if free.is_empty() {
+            return free;
+        }
+        let users = self.crossover_users();
+        free.retain(|xo| !users.get(xo).is_some_and(|ls| ls.iter().any(|&l| Some(l) != except)));
+        free
+    }
+
+    /// Blueprint auto crossovers among `xos` that no line runs over and no running line is waiting for.
+    pub(in crate::track::wasm) fn unneeded_turnbacks(&self, xos: &[u32]) -> Vec<u32> {
+        self.turnbacks_unwanted(xos, None)
+    }
+
     /// Sketch removal of any unused blueprint crossovers in `old_xos`, appending ops and inverses.
     pub(in crate::track::wasm) fn sketch_cleanup_turnbacks(&mut self, old_xos: &[u32], sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
-        for &xo in old_xos {
-            if !self.is_blueprint_turnback(xo) || self.is_crossover_used(xo) {
-                continue;
-            }
+        for xo in self.unneeded_turnbacks(old_xos) {
             self.drop_turnback_ops(xo, sketched, ops_out);
         }
     }

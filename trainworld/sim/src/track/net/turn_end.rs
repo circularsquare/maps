@@ -5,7 +5,7 @@
 //! (`Network::throat_walk`).
 
 use super::xo_room::ThroatStep;
-use super::{entry_field, entry_part, part_field, path_dir, path_edge, path_key, with_key, Network, PathEntry};
+use super::{entry_field, entry_part, part_field, path_dir, path_edge, path_key, with_key, Network, PathEntry, View};
 use crate::track::compile::TrackId;
 use crate::track::pair_walk::placement::pair_on;
 use crate::track::shunt::WALK_LEGS;
@@ -171,9 +171,10 @@ impl Network {
         need: &TurnNeed,
         facing: Option<bool>,
         line: Option<[&[PathEntry]; 2]>,
+        view: View,
     ) -> Option<u32> {
         let (e, s, fwd, slots) = self.arrival_start(need)?;
-        self.crossover_on_side_info(need.station, e, s, fwd, slots, facing, line).map(|x| x.0)
+        self.crossover_on_side_info(need.station, e, s, fwd, slots, facing, line, view).map(|x| x.0)
     }
 
     /// Nearest arrival-side branch of `need` holding both a trailing and a facing crossover leg on `line`'s tracks
@@ -183,19 +184,20 @@ impl Network {
         &self,
         need: &TurnNeed,
         line: Option<[&[PathEntry]; 2]>,
+        view: View,
     ) -> Option<((u32, u32), (u32, u32), [AltStep; WALK_LEGS], u8)> {
         let (e, s, fwd, slots) = self.arrival_start(need)?;
-        let (xo_trail, xo_face, steps, len) = self.throat_walk(need.station, e, s, fwd, slots, line, |branch| {
+        let (xo_trail, xo_face, steps, len) = self.throat_walk(need.station, e, s, fwd, slots, line, view, |branch| {
             let last = branch.last()?;
-            let last_t = self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, Some(false));
-            let last_f = self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, Some(true));
+            let last_t = self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, Some(false), view);
+            let last_f = self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, Some(true), view);
             if last_t.is_none() && last_f.is_none() {
                 return None;
             }
             let find = |facing: bool, at_last: Option<(u32, u32, u32, [usize; 2], bool)>| {
                 branch[..branch.len() - 1]
                     .iter()
-                    .find_map(|st| self.crossover_at_node_info(st.edge, st.fwd as u32, st.slots, Some(facing)))
+                    .find_map(|st| self.crossover_at_node_info(st.edge, st.fwd as u32, st.slots, Some(facing), view))
                     .or(at_last)
                     .map(|(xo, mid_e, _, _, _)| (xo, mid_e))
             };
@@ -243,9 +245,10 @@ impl Network {
         &self,
         need: &TurnNeed,
         line: Option<[&[PathEntry]; 2]>,
+        view: View,
     ) -> Option<([AltStep; WALK_LEGS], u8)> {
         let (e, s, fwd, slots) = self.arrival_start(need)?;
-        let (out, len) = self.throat_walk(need.station, e, s, fwd, slots, line, |branch| {
+        let (out, len) = self.throat_walk(need.station, e, s, fwd, slots, line, view, |branch| {
             let last = branch.last()?;
             let c = last.edge << 1 | last.fwd as u32;
             let l0 = self.linked_ends(c, last.slots[0]);
@@ -409,11 +412,14 @@ impl Network {
             let key_alt = recs.recs()[slot_alt].key;
             let alt_track = self.piece_tracks(e_stub).find(|&t| self.track(t).key == key_alt)?;
             let need = TurnNeed::at(self, station, e_stub, path_dir(arrive), slot_used, slot_alt);
-            let (legs, branch, branch_len) = if let Some((xo_trail, xo_face, branch, branch_len)) = self.throat_scissors(&need, Some(line)) {
+            let view = View::of_built(built_only);
+            let (legs, branch, branch_len) = if let Some((xo_trail, xo_face, branch, branch_len)) = self.throat_scissors(&need, Some(line), view) {
                 (Some([xo_trail, xo_face]), branch, branch_len)
             } else {
-                let Some((branch, branch_len)) = self.throat_branch(&need, Some(line)) else {
-                    missing_crossover = true;
+                let Some((branch, branch_len)) = self.throat_branch(&need, Some(line), view) else {
+                    missing_crossover = !built_only
+                        || (self.throat_scissors(&need, Some(line), View::Planned).is_none()
+                            && self.throat_branch(&need, Some(line), View::Planned).is_none());
                     return None;
                 };
                 (None, branch, branch_len)

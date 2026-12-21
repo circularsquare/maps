@@ -20,14 +20,14 @@ pub(super) fn line_back(net: &Network, d: &LineData) -> Vec<PathEntry> {
 
 /// Effective-seconds cost of `d` under the one cycle coster (R21).
 pub(super) fn line_cycle_cost(net: &Network, id: u32, d: &LineData) -> Option<f64> {
-    let inp = crate::track::net::CycleInput::filled(net, id, d)?;
+    let inp = crate::track::net::CycleInput::filled(net, id, d, crate::track::net::View::AsBuilt)?;
     let back = line_back(net, d);
     net.cycle_cost(&inp.runs(), &[d.path.clone(), back])
 }
 
 /// Real round-trip seconds of `d` (cycle cost plus non-end stop dwells), for comparing open lines and loops.
 fn line_real_cycle_cost(net: &Network, id: u32, d: &LineData) -> Option<f64> {
-    let inp = crate::track::net::CycleInput::filled(net, id, d)?;
+    let inp = crate::track::net::CycleInput::filled(net, id, d, crate::track::net::View::AsBuilt)?;
     let cr = inp.runs();
     let back = line_back(net, d);
     let cost = net.cycle_cost(&cr, &[d.path.clone(), back])?;
@@ -65,7 +65,7 @@ pub(super) fn close_offer(net: &Network, line: u32) -> bool {
     let mut s = stops.to_vec();
     s.push(stops[0]);
     let Some(d) = super::lines::set_stops_data(net, line, &s) else { return false };
-    let Some(ld) = super::platforms::route_existing(net, line, &d, false) else { return false };
+    let Some(ld) = super::platforms::route_existing(net, line, &d, false, crate::track::net::View::Planned) else { return false };
     if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() {
         return false;
     }
@@ -123,6 +123,9 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
     if !net.line_ok(line) || cur.bus.is_some() || cur.ferry.is_some() || cur.stops.len() < 2 || cur.path.is_empty() {
         return vec![];
     }
+    let view = crate::track::net::View::of_built(net.line_constructed(line));
+    let old_past = view == crate::track::net::View::Planned
+        && net.paths_past(&cur.stops, [&cur.path, &line_back(net, &cur)], false);
     let Some(old_cost) = line_real_cycle_cost(net, line, &cur) else { return vec![] };
     let old_rev = line_partway_reversals(net, &cur);
     let tram = net.line_tram(line);
@@ -133,9 +136,14 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
         }
         let t = Turn { stops: every_pass(net, &stops, &lap), lap, branch };
         let d = turn_data(net, line, &t)?;
-        let ld = super::platforms::route_existing(net, line, &d, false)?;
+        let ld = super::platforms::route_existing(net, line, &d, false, view)?;
         if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() {
             return None;
+        }
+        let new_past = view == crate::track::net::View::Planned
+            && net.paths_past(&ld.stops, [&ld.path, &line_back(net, &ld)], false);
+        if new_past != old_past {
+            return (!new_past).then_some(t);
         }
         let rev = line_partway_reversals(net, &ld);
         line_real_cycle_cost(net, line, &ld)

@@ -387,6 +387,7 @@ fn stub_turned_fixture(kind: u8, long: f64, first_x: f64, platform: u16) -> (Tra
 fn t7002_stop_between_stub_turned_stops_keeps_the_line() {
     use crate::track::wasm::test_util::scenes;
     // Tram (her exact 1043 + 77 + 183 m shape) and regular track (short enough for D1 to keep the stub turn): same rule.
+    // R33 (T-7319): the running line keeps its route until Construct; the blueprint crossover is laid ahead of time.
     for (kind, long, platform, mid_x) in [(3u8, 1043.0, 40u16, 558.0), (0, 560.0, 80, 380.0)] {
         let (mut a, l, st0, mid_xo) = stub_turned_fixture(kind, long, 143.0, platform);
         let cash = a.cash();
@@ -395,17 +396,15 @@ fn t7002_stop_between_stub_turned_stops_keeps_the_line() {
         assert!((a.cash() - cash).abs() < 1e-9, "kind={kind}: station click should charge nothing");
         assert!(!a.w.net.line_broken[l as usize], "kind={kind}: line must not break");
         assert!(a.runs_join(l), "kind={kind}: runs must join");
-        let new_xos: Vec<u32> = a.line_crossovers(l).into_iter().filter(|&xo| xo != mid_xo && a.is_blueprint_turnback(xo)).collect();
+        assert!(a.w.svc.lines[l as usize].running, "kind={kind}: line keeps running before Construct");
+        let new_xos: Vec<u32> = live(&a).into_iter().filter(|&xo| xo != mid_xo && a.is_blueprint_turnback(xo)).collect();
         assert!(!new_xos.is_empty(), "kind={kind}: expected a new blueprint turnback");
         let st0_x = a.w.net.node_x[st0 as usize];
         let half = platform as f64 * 0.5;
         assert!(new_xos.iter().any(|&xo| (a.crossover_spot(xo)[0] - st0_x).abs() - half <= 450.0), "kind={kind}: turnback not within 450 m of first stop");
-        let quote = a.line_costs(l)[0];
-        assert!(quote > 0.0, "kind={kind}: blueprint crossover must have a positive Construct quote");
-        let before_construct = a.cash();
-        assert_eq!(a.construct_line(l), 0, "kind={kind}: {}", a.issues());
-        assert!((before_construct - a.cash() - quote).abs() < 1e-6, "kind={kind}: charged {} quoted {quote}", before_construct - a.cash());
+        assert_eq!(a.construct_all(), 0, "kind={kind}: {}", a.issues());
         assert!(a.w.svc.lines[l as usize].running, "kind={kind}: line should run after Construct");
+        assert!(new_xos.iter().any(|xo| a.line_crossovers(l).contains(xo)), "kind={kind}: line should use the new crossover after Construct");
     }
 }
 
@@ -421,9 +420,11 @@ fn t7002_no_room_leaves_the_line_broken() {
     let mid_x = first_x + platform as f64 + least * 0.5;
     let e = edge_at(&a, mid_x, 0.0);
     assert_eq!(a.add_station_as(3, e, mid_x, 0.0, platform, "Tight".into(), scenes::TEMPLATE_ISLAND, 2, mid_x, 0.0), 0, "{}", a.issues());
-    assert!(a.w.net.line_broken[l as usize], "line should be broken when no crossover fits");
-    assert!(matches!(a.w.net.check_line(l), Err(Issue::LinePath { line }) if line == l), "{:?}", a.w.net.check_line(l));
+    assert!(!a.w.net.line_broken[l as usize] && a.w.svc.lines[l as usize].running, "line keeps running before Construct");
     assert!(live(&a).into_iter().all(|e| !a.is_blueprint_turnback(e)), "no blueprint turnback should be left from the edit");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.net.line_broken[l as usize], "line should be broken once the station is constructed");
+    assert!(matches!(a.w.net.check_line(l), Err(Issue::LinePath { line }) if line == l), "{:?}", a.w.net.check_line(l));
 }
 
 #[test]
@@ -439,7 +440,921 @@ fn t7002_refused_relay_falls_back_to_station_alone() {
     let preview = a.preview_station_pick(e, mid_x, 0.0, 40, scenes::TEMPLATE_ISLAND, 2, mid_x, 0.0);
     assert_eq!(preview[0], 1.0, "hover must allow the stop: {}", a.issue_kinds());
     assert_eq!(a.add_station_as(3, e, mid_x, 0.0, 40, "Mid".into(), scenes::TEMPLATE_ISLAND, 2, mid_x, 0.0), 0, "{}", a.issues());
-    assert!(a.w.net.line_broken[l as usize], "line stays broken when re-laid crossover is refused");
-    assert!(matches!(a.w.net.check_line(l), Err(Issue::LinePath { line }) if line == l), "{:?}", a.w.net.check_line(l));
+    assert!(!a.w.net.line_broken[l as usize] && a.w.svc.lines[l as usize].running, "line keeps running before Construct");
     assert!(live(&a).into_iter().all(|e| !a.is_blueprint_turnback(e)), "no blueprint turnback should be left from the fallback");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.net.line_broken[l as usize], "line breaks once the station is constructed");
+    assert!(matches!(a.w.net.check_line(l), Err(Issue::LinePath { line }) if line == l), "{:?}", a.w.net.check_line(l));
+}
+
+fn her_r3_running_branch() -> (TrackApi, u32, u32) {
+    use crate::track::params::PLATFORM_MIN;
+    use crate::track::wasm::test_util::{ends, scenes};
+    let s = scenes::single_loop();
+    let mut a = s.a;
+    let e = scenes::piece_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends([2.0, e as f64, 2000.0, 0.0, 0.0], free(2800.0, 600.0)), &[], 1, false), 0, "branch: {}", a.issues());
+    let branch = scenes::piece_near(&a, 2800.0, 600.0);
+    let (s_end, _) = a.w.net.project(branch, 2800.0, 600.0);
+    let (bx, by, _) = geom::pos_at(a.w.net.edge_pieces(branch), if s_end > 1.0 { s_end - 150.0 } else { 150.0 });
+    assert_eq!(a.add_station_as(3, branch, bx, by, PLATFORM_MIN, "Spur".into(), stations::TEMPLATE_SINGLE, 0, bx, by - 10.0), 0, "Spur: {}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let spur = scenes::station_named(&a, "Spur");
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[spur, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "Spur - East".into()), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running, "Spur - East should run");
+    assert!(!a.w.svc.lines[l as usize].runs[0].shunts.is_empty(), "Spur - East should reverse in a shunt");
+    (a, l, spur)
+}
+
+#[test]
+fn t7231_a_blueprint_station_leaves_running_lines_alone() {
+    use crate::track::params::{PLATFORM_MIN, S_LEAST_V, TRACK_PITCH_M};
+    use crate::track::wasm::test_util::scenes;
+    // 1. Inside a stub turn (both where a new crossover fits and where none fits).
+    let least = geom::s_len(TRACK_PITCH_M, S_LEAST_V);
+    for (kind, long, first_x, platform, mid_x, tag) in [
+        (3u8, 1043.0, 143.0, 40u16, 558.0, "tram-room"),
+        (0, 560.0, 143.0, 80, 380.0, "rail-room"),
+        (3, 940.0, 40.0, 40, 40.0 + 40.0 + least * 0.5, "tram-tight"),
+    ] {
+        let (mut a, l, _, _) = stub_turned_fixture(kind, long, first_x, platform);
+        let len0 = a.line_plan_info(l)[0];
+        let rt0 = a.w.svc.lines[l as usize].round_trip[0];
+        let e = edge_at(&a, mid_x, 0.0);
+        assert_eq!(a.add_station_as(3, e, mid_x, 0.0, platform, "Mid".into(), scenes::TEMPLATE_ISLAND, 2, mid_x, 0.0), 0, "{tag}: {}", a.issues());
+        assert!(!a.w.net.line_broken[l as usize], "{tag}: running line broke");
+        assert!(a.w.svc.lines[l as usize].running, "{tag}: running line stopped");
+        assert!((a.line_plan_info(l)[0] - len0).abs() < 1e-6, "{tag}: len {} != {len0}", a.line_plan_info(l)[0]);
+        assert!((a.w.svc.lines[l as usize].round_trip[0] - rt0).abs() < 1e-6, "{tag}: rt {} != {rt0}", a.w.svc.lines[l as usize].round_trip[0]);
+        // A planned line ending at the unbuilt station still turns there.
+        let mid = station_at(&a, mid_x, 0.0);
+        let st1 = a.w.net.line_stops(l)[1];
+        let plan = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(plan, &[mid, st1], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 2, 0x00ff00, "Plan".into()), 0, "{tag}: {}", a.issues());
+        assert!(!a.w.net.line_broken[plan as usize], "{tag}: planned line ending at unbuilt stop broke");
+    }
+    // 2. Inside a shunt and 3. past a shunt on the her_r3 branch scene.
+    for (tag, inside) in [("inside-shunt", true), ("past-shunt", false)] {
+        let (mut a, l, spur) = her_r3_running_branch();
+        let len0 = a.line_plan_info(l)[0];
+        let rt0 = a.w.svc.lines[l as usize].round_trip[0];
+        let shunt_m = a.w.net.shunt_m(a.w.net.line_stops(l));
+        let x = if inside { 2000.0 - shunt_m * 0.5 } else { 2000.0 - shunt_m - 120.0 };
+        let e = scenes::piece_near(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, PLATFORM_MIN, "Bp".into(), stations::TEMPLATE_SINGLE, 0, x, -10.0), 0, "{tag}: {}", a.issues());
+        assert!(!a.w.net.line_broken[l as usize], "{tag}: running line broke");
+        assert!(a.w.svc.lines[l as usize].running, "{tag}: running line stopped");
+        assert!((a.line_plan_info(l)[0] - len0).abs() < 1e-6, "{tag}: len {} != {len0}", a.line_plan_info(l)[0]);
+        assert!((a.w.svc.lines[l as usize].round_trip[0] - rt0).abs() < 1e-6, "{tag}: rt {} != {rt0}", a.w.svc.lines[l as usize].round_trip[0]);
+        let bp = scenes::station_named(&a, "Bp");
+        let plan = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(plan, &[spur, bp], 4, 2, 1, 30.0, 180.0, 0, 0, "Plan".into()), 0, "{tag}: {}", a.issues());
+        assert!(!a.w.net.line_broken[plan as usize], "{tag}: planned line ending at unbuilt stop broke");
+    }
+    t7319_unbuilt_station_turnless_and_load_reroute();
+    t7319_new_and_edited_lines_lay_crossover_with_blueprint_station();
+    t7319_no_room_past_blueprint_station();
+    t7319_drawn_crossover_moves_planned_line_off_past_turn();
+    t7319_planned_line_moves_onto_crossover_when_mid_placed();
+    t7319_two_planned_lines_both_move_onto_crossover_when_mid_placed();
+}
+
+#[test]
+fn t7319_blueprint_station_waited_crossover_lifecycle() {
+    use crate::track::wasm::test_util::{api_rich, scenes};
+    let bp_xos = |a: &TrackApi, mid_xo: u32| -> Vec<u32> {
+        live(a).into_iter().filter(|&xo| xo != mid_xo && a.is_blueprint_turnback(xo)).collect()
+    };
+    // (a) Click keeps the line's route & running state, lays one blueprint crossover, station unbuilt, cash unchanged.
+    let (mut a, l, _, mid_xo) = stub_turned_fixture(3, 1043.0, 143.0, 40);
+    let len0 = a.line_plan_info(l)[0];
+    let rt0 = a.w.svc.lines[l as usize].round_trip[0];
+    let cash0 = a.cash();
+    let e = edge_at(&a, 558.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 558.0, 0.0, 40, "Mid".into(), scenes::TEMPLATE_ISLAND, 2, 558.0, 0.0), 0, "{}", a.issues());
+    let mid = station_at(&a, 558.0, 0.0);
+    assert!(!a.w.net.station_built(mid), "station stays unbuilt");
+    assert!((a.cash() - cash0).abs() < 1e-9, "cash unchanged");
+    assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize]);
+    assert_eq!(a.line_crossovers(l), vec![mid_xo], "running line still uses only mid_xo before Construct");
+    assert!((a.line_plan_info(l)[0] - len0).abs() < 1e-6 && (a.w.svc.lines[l as usize].round_trip[0] - rt0).abs() < 1e-6);
+    let xos = bp_xos(&a, mid_xo);
+    assert_eq!(xos.len(), 1, "one new blueprint crossover: {xos:?}");
+    let waited_xo = xos[0];
+    // (b) finalize_line_crossovers twice, then save and load: the crossover is still there, unbuilt.
+    assert_eq!(a.finalize_line_crossovers(l)[5], 0.0, "first finalize must keep waited crossover");
+    assert_eq!(a.finalize_line_crossovers(l)[5], 0.0, "second finalize must keep waited crossover");
+    assert_eq!(bp_xos(&a, mid_xo), vec![waited_xo]);
+    let bytes = a.save();
+    let mut loaded = api_rich();
+    assert!(loaded.load(&bytes), "save must load");
+    assert_eq!(bp_xos(&loaded, mid_xo).len(), 1, "waited crossover survives save/load unbuilt");
+    // (c) Deleting the station removes the waited crossover; one undo brings both back; undoing the placing removes both.
+    assert_eq!(a.remove_station(mid), 0, "{}", a.issues());
+    assert!(bp_xos(&a, mid_xo).is_empty(), "deleting station removes waited crossover");
+    assert_eq!(a.undo(), 0, "undo station delete");
+    assert!(a.w.net.station(mid).is_some() && !a.w.net.station_built(mid));
+    assert_eq!(bp_xos(&a, mid_xo).len(), 1, "one undo brings back both station and crossover");
+    assert_eq!(a.undo(), 0, "undo station placement");
+    assert!(a.w.net.station(mid).is_none(), "station undone");
+    assert!(bp_xos(&a, mid_xo).is_empty(), "undoing placement removes crossover too");
+    // (d) Deleting the line removes the waited crossover.
+    let e = edge_at(&a, 558.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 558.0, 0.0, 40, "Mid".into(), scenes::TEMPLATE_ISLAND, 2, 558.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(bp_xos(&a, mid_xo).len(), 1);
+    assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+    assert!(bp_xos(&a, mid_xo).is_empty(), "deleting line removes waited crossover");
+    // (e) Construct all: the line runs over the new crossover.
+    let (mut a, l, _, mid_xo) = stub_turned_fixture(3, 1043.0, 143.0, 40);
+    let e = edge_at(&a, 558.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 558.0, 0.0, 40, "Mid".into(), scenes::TEMPLATE_ISLAND, 2, 558.0, 0.0), 0, "{}", a.issues());
+    let xo = bp_xos(&a, mid_xo)[0];
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running && a.line_crossovers(l).contains(&xo), "line runs over crossover after Construct all");
+    // (f) An unused blueprint auto crossover nobody waits for is still cleaned up by finalize_line_crossovers.
+    let (mut a, l, st0, mid_xo) = stub_turned_fixture(3, 1043.0, 143.0, 40);
+    let e = edge_at(&a, 558.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 558.0, 0.0, 40, "Mid".into(), scenes::TEMPLATE_ISLAND, 2, 558.0, 0.0), 0, "{}", a.issues());
+    let mid = station_at(&a, 558.0, 0.0);
+    let waited = bp_xos(&a, mid_xo)[0];
+    let plan = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(plan, &[st0, mid], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 2, 0x00ff00, "Plan".into()), 0, "{}", a.issues());
+    assert!(a.line_crossovers(plan).contains(&waited), "planned line shares the waited crossover");
+    assert!(!a.droppable_crossovers(plan).chunks_exact(3).any(|c| c[0] as u32 == waited), "waited crossover must not be droppable by a planned line");
+    let spot = a.crossover_spot(waited);
+    assert_ne!(a.drop_auto_crossover(plan, spot[0], spot[1]), 0, "dropping a waited crossover must be refused");
+    assert!(live(&a).contains(&waited), "waited crossover stays alive");
+    // A second planned line ending at a new station lays its own blueprint crossover distinct from `waited`;
+    // removing that line with the raw op skips cleanup so its crossover is genuinely unwanted.
+    let e_far = edge_at(&a, 850.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_far, 850.0, 0.0, 40, "Far".into(), scenes::TEMPLATE_ISLAND, 2, 850.0, 0.0), 0, "{}", a.issues());
+    let far = station_at(&a, 850.0, 0.0);
+    let plan2 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(plan2, &[mid, far], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 2, 0x0000ff, "Plan2".into()), 0, "{}", a.issues());
+    let extra: Vec<u32> = bp_xos(&a, mid_xo).into_iter().filter(|&xo| xo != waited && a.line_crossovers(plan2).contains(&xo)).collect();
+    assert!(!extra.is_empty(), "plan2 lays its own blueprint crossover distinct from waited");
+    a.w.apply(Op::Line { id: plan2, data: None }).unwrap();
+    assert!(extra.iter().any(|xo| live(&a).contains(xo)), "raw delete leaves plan2's crossover unwanted");
+    let fin = a.finalize_line_crossovers(l);
+    assert!(fin[5] >= 1.0, "finalize_line_crossovers must clean up unwanted crossover (cleaned={})", fin[5]);
+    assert_eq!(bp_xos(&a, mid_xo), vec![waited], "only the waited crossover remains");
+    assert!(a.unneeded_turnbacks(&bp_xos(&a, mid_xo)).is_empty());
+    t7319_lengthen_over_waited_crossover();
+    t7319_ordinary_delete_skips_route_search_with_waited_crossover();
+    t7319_moving_blueprint_station_lays_and_undoes_crossover();
+    t7319_construct_station_alone_builds_waited_crossover();
+    t7319_both_ends_waited_crossovers_independent();
+    t7319_construct_all_builds_waited_crossover_even_when_switched_off();
+}
+
+fn t7319_unbuilt_station_turnless_and_load_reroute() {
+    use crate::track::net::{entry, with_part, CycleRuns, LapMode, TurnCosts};
+    use crate::track::tests::{edge, node, single, station, world};
+    use crate::track::wasm::test_util::{api_rich, scenes};
+    // Point 2: a planned line ending at an unbuilt station on built double track: turnless is false before & after Construct.
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+    let e0 = edge_at(&a, 300.0, 0.0);
+    assert_eq!(a.add_station_as(3, e0, 300.0, 0.0, 80, "A".into(), scenes::TEMPLATE_ISLAND, 2, 300.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let st_a = station_at(&a, 300.0, 0.0);
+    let e1 = edge_at(&a, 1700.0, 0.0);
+    assert_eq!(a.add_station_as(3, e1, 1700.0, 0.0, 80, "B".into(), scenes::TEMPLATE_SIDE, 2, 1700.0, 0.0), 0, "{}", a.issues());
+    let st_b = station_at(&a, 1700.0, 0.0);
+    assert!(!a.w.net.station_built(st_b), "B is unbuilt on built double track");
+    assert!(!a.w.net.turnless(st_b), "turnless must be false for unbuilt station on built double track");
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[st_a, st_b], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "AB".into()), 0, "{}", a.issues());
+    assert!(!a.w.net.line_broken[l as usize], "planned line ending at B must not break");
+    let rt_before = a.w.svc.lines[l as usize].round_trip[0];
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(!a.w.net.turnless(st_b), "turnless still false after Construct");
+    assert!(!a.w.net.line_broken[l as usize] && a.w.svc.lines[l as usize].running);
+    assert!((a.w.svc.lines[l as usize].round_trip[0] - rt_before).abs() < 1e-6, "round trip unchanged after Construct: {} != {rt_before}", a.w.svc.lines[l as usize].round_trip[0]);
+    // Point 3: saved running line reversing at an unbuilt non-stop station reroutes on load.
+    let mut w = world();
+    let na = node(&mut w, 0.0, 0.0, 0);
+    let j0 = node(&mut w, 1000.0, 0.0, 0);
+    let j1 = node(&mut w, 2000.0, 0.0, 0);
+    let j2 = node(&mut w, 3500.0, 0.0, 0);
+    let j3 = node(&mut w, 4500.0, 0.0, 0);
+    let tail = node(&mut w, 5500.0, 0.0, 0);
+    let nb = node(&mut w, 2750.0, 400.0, 0);
+    single(&mut w, na, j0, &[], 0).unwrap();
+    for (u, v) in [(j0, j1), (j1, j2), (j2, j3)] {
+        edge(&mut w, u, v, &[], 0).unwrap();
+    }
+    let tail_e = single(&mut w, j3, tail, &[], 0).unwrap();
+    let lp0 = single(&mut w, j2, nb, &[(3400.0, 0.0), (3000.0, 400.0)], 0).unwrap();
+    let lp1 = single(&mut w, nb, j1, &[(2500.0, 400.0), (2100.0, 0.0)], 0).unwrap();
+    for s in [na, nb] {
+        station(&mut w, s, 200);
+    }
+    let mut a = api_rich();
+    a.w = w;
+    for e in [lp0, lp1] {
+        assert_eq!(a.set_edge_oneway(e, 1), 0, "{}", a.issues());
+    }
+    assert!(a.w.net.turnless(nb));
+    // Place a built station at 4800 (breaks any shunt from j3) and an unbuilt station Bp at 5150 past it.
+    assert_eq!(a.add_station_as(3, tail_e, 4800.0, 0.0, 80, "Mid".into(), stations::TEMPLATE_SINGLE, 0, 4800.0, -10.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, tail_e, 5150.0, 0.0, 80, "Bp".into(), stations::TEMPLATE_SINGLE, 0, 5150.0, -10.0), 0, "{}", a.issues());
+    let bp = station_at(&a, 5150.0, 0.0);
+    assert!(!a.w.net.station_built(bp));
+    let key = a.w.net.edge_recs[tail_e as usize].recs()[0].key;
+    let into_bp = with_part(entry(tail_e, key, 0), 1);
+    assert!(a.w.net.platform_turn(into_bp) && !a.w.net.turn_point(into_bp), "unbuilt station on built track: platform_turn=true, turn_point=false");
+    // Build the valid cycle (which reverses at `Mid` or shunts past `j3`), then write a path reversing at `bp` and save/load.
+    let cr = CycleRuns {
+        runs: [&[na, nb], &[nb, na]], exact: [&[], &[]], vias: [&[], &[]],
+        line: None, one_way: false, tram: false, no_partway: false, lap: LapMode::Either,
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+        view: crate::track::net::View::AsBuilt,
+    };
+    let cy = a.w.net.route_cycle(&cr).expect("valid cycle");
+    // Construct a path that runs past `Mid` into `tail_e` part 1 (`Mid -> bp`), reverses at `bp`, and returns along `bp -> Mid`.
+    let rev = a.w.net.path_reversals(&cy.runs[0])[0];
+    let mut bad_out = cy.runs[0][..rev].to_vec();
+    let leave_bp = with_part(entry(tail_e, key, 1), 1);
+    bad_out.extend([into_bp, leave_bp]);
+    bad_out.extend_from_slice(&cy.runs[0][rev..]);
+    let bp_rev = a.w.net.stop_reversals(&[na, nb], &bad_out);
+    assert!(bp_rev.iter().any(|&k| a.w.net.path_nodes(bad_out[k - 1]).1 == bp), "bad_out must have a stop_reversal at bp");
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[na, nb], 4, 2, 1, 30.0, 180.0, 0, 0, "Loop".into()), 0, "{}", a.issues());
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.path = bad_out;
+    if let Some(back) = d.back.as_mut() {
+        back.path = cy.runs[1].clone();
+    }
+    a.w.net.set_line(l, Some(d)).unwrap();
+    let bytes = a.save();
+    let mut loaded = api_rich();
+    assert!(loaded.load(&bytes), "save loads");
+    assert!(!loaded.w.net.line_broken[l as usize] && loaded.w.svc.lines[l as usize].running, "rerouted line runs after load");
+    let revs = loaded.w.net.path_reversals(loaded.w.net.line_path(l));
+    assert!(revs.iter().all(|&k| loaded.w.net.path_nodes(loaded.w.net.line_path(l)[k - 1]).1 != bp), "no longer reverses at unbuilt station bp");
+}
+
+#[test]
+fn t7319_oneway_double_shunt_and_far_turn_run() {
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    // One-way double track shunts (facing & trailing), unbuilt station inside the shunt.
+    for (tag, facing) in [("one-way facing", true), ("one-way trailing", false)] {
+        let mut a = api_rich();
+        assert_eq!(route(&mut a, (0.0, 0.0), (6000.0, 0.0), 2), 0, "{tag}: {}", a.issues());
+        for (x, name) in [(400.0, "PW"), (2100.0, "W"), (3900.0, "E"), (5600.0, "PE")] {
+            let e = edge_at(&a, x, 0.0);
+            assert_eq!(a.add_station(3, e, x, 0.0, 120, name.into()), 0, "{tag} {name}: {}", a.issues());
+        }
+        if facing {
+            draw_xo(&mut a, 1940.0, 2.0, 1830.0, -2.0);
+            draw_xo(&mut a, 4060.0, -2.0, 4170.0, 2.0);
+        } else {
+            draw_xo(&mut a, 1830.0, 2.0, 1940.0, -2.0);
+            draw_xo(&mut a, 4170.0, -2.0, 4060.0, 2.0);
+        }
+        assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+        let w = station_at(&a, 2100.0, 0.0);
+        let es = station_at(&a, 3900.0, 0.0);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{tag}: {}", a.issues());
+        assert!(a.w.svc.lines[l as usize].running, "{tag}: line running");
+        assert!(!a.w.svc.lines[l as usize].runs[0].shunts.is_empty(), "{tag}: line uses shunt");
+        let len0 = a.line_plan_info(l)[0];
+        let rt0 = a.w.svc.lines[l as usize].round_trip[0];
+        // Place blueprint stations 80 m past each crossover, strictly inside shunt_m = 160 m.
+        for (bp_x, name) in [(1750.0, "BpW"), (4250.0, "BpE")] {
+            let e = edge_at(&a, bp_x, 0.0);
+            assert_eq!(a.add_station_as(3, e, bp_x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, bp_x, 0.0), 0, "{tag} {name}: {}", a.issues());
+        }
+        assert!(!a.w.net.line_broken[l as usize] && a.w.svc.lines[l as usize].running, "{tag}: keeps running");
+        assert!((a.line_plan_info(l)[0] - len0).abs() < 1e-6, "{tag}: len {} != {len0}", a.line_plan_info(l)[0]);
+        assert!((a.w.svc.lines[l as usize].round_trip[0] - rt0).abs() < 1e-6, "{tag}: rt {} != {rt0}", a.w.svc.lines[l as usize].round_trip[0]);
+    }
+    t7319_terminal_keeps_second_platform_with_blueprint_station();
+    t7319_terminal_blueprint_second_scissors_leg_kept_and_finalized();
+    t7319_terminal_mid_placed_and_deleted_drops_waited_legs();
+}
+
+/// Finding 1: lengthening First or Mid over a waited blueprint crossover re-lays it clear of the longer platform,
+/// keeping the running line's route and round trip unchanged before Construct and running after Construct all.
+fn t7319_lengthen_over_waited_crossover() {
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    let bp_xos = |a: &TrackApi| -> Vec<u32> {
+        live(a).into_iter().filter(|&xo| a.is_blueprint_turnback(xo)).collect()
+    };
+    for lengthen_mid in [false, true] {
+        let tag = if lengthen_mid { "lengthen Mid" } else { "lengthen First" };
+        let mut a = api_rich();
+        assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{tag}: {}", a.issues());
+        for (x, name) in [(200.0, "First"), (1600.0, "Second")] {
+            let e = edge_at(&a, x, 0.0);
+            assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{tag}: {}", a.issues());
+        }
+        draw_xo(&mut a, 620.0, -2.0, 700.0, 2.0);
+        draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+        assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+        let first = station_at(&a, 200.0, 0.0);
+        let second = station_at(&a, 1600.0, 0.0);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "L".into()), 0, "{tag}: {}", a.issues());
+        assert!(a.w.svc.lines[l as usize].running);
+        let len0 = a.line_plan_info(l)[0];
+        let rt0 = a.w.svc.lines[l as usize].round_trip[0];
+        let e = edge_at(&a, 420.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 420.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 420.0, 0.0), 0, "{tag}: {}", a.issues());
+        let mid = station_at(&a, 420.0, 0.0);
+        let waited0 = bp_xos(&a);
+        assert_eq!(waited0.len(), 1, "{tag}: one waited crossover before lengthen");
+        let xo0 = waited0[0];
+        let sx = a.crossover_spot(xo0)[0];
+        if lengthen_mid {
+            let need_len = ((((420.0 - sx).abs() + 20.0) * 2.0 / 20.0).ceil() as u16 * 20).clamp(100, 340);
+            assert_eq!(a.set_station_props(mid, need_len, "Mid".into()), 0, "{tag} len={need_len}: {}", a.issues());
+        } else {
+            let need_len = ((((sx - 200.0).abs() + 20.0) * 2.0 / 20.0).ceil() as u16 * 20).clamp(100, 300);
+            assert_eq!(a.set_station_props(first, need_len, "First".into()), 0, "{tag} len={need_len}: {}", a.issues());
+        }
+        let after = bp_xos(&a);
+        assert_eq!(after.len(), 1, "{tag}: one replacement blueprint crossover: {after:?}");
+        let sx_after = a.crossover_spot(after[0])[0];
+        assert!((sx_after - sx).abs() > 1.0, "{tag}: waited crossover should move clear of lengthened platform ({sx} -> {sx_after})");
+        assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize], "{tag}: keeps running");
+        assert!((a.line_plan_info(l)[0] - len0).abs() < 1e-6 && (a.w.svc.lines[l as usize].round_trip[0] - rt0).abs() < 1e-6);
+        assert_eq!(a.construct_all(), 0, "{tag} construct: {}", a.issues());
+        assert!(a.w.svc.lines[l as usize].running && a.line_crossovers(l).contains(&after[0]), "{tag}: runs on replacement after Construct");
+    }
+}
+
+/// Finding 2: built double track with one crossover ~420 m from First and unbuilt Mid between them.
+/// Four lines: First->Second passing Mid; First->Mid->Second; running line gaining Mid; planned line ending at Mid.
+/// The first three get a blueprint crossover at once; Construct line then Construct station keeps each running on it.
+fn t7319_new_and_edited_lines_lay_crossover_with_blueprint_station() {
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    let setup = || -> (TrackApi, u32, u32, u32) {
+        let mut a = api_rich();
+        assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+        for (x, name) in [(200.0, "First"), (1600.0, "Second")] {
+            let e = edge_at(&a, x, 0.0);
+            assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+        }
+        draw_xo(&mut a, 580.0, -2.0, 660.0, 2.0);
+        draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let first = station_at(&a, 200.0, 0.0);
+        let second = station_at(&a, 1600.0, 0.0);
+        let e = edge_at(&a, 480.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 480.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 480.0, 0.0), 0, "{}", a.issues());
+        let mid = station_at(&a, 480.0, 0.0);
+        (a, first, mid, second)
+    };
+    let new_bp_xos = |a: &TrackApi| -> Vec<u32> {
+        live(a).into_iter().filter(|&xo| a.is_blueprint_turnback(xo)).collect()
+    };
+
+    // 1. New line [First, Second] passing Mid.
+    let (mut a, first, _mid, second) = setup();
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Pass".into()), 0, "{}", a.issues());
+    let xos = new_bp_xos(&a);
+    assert_eq!(xos.len(), 1, "passing line lays blueprint crossover at once: {xos:?}");
+    let xo = xos[0];
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running && a.line_crossovers(l).contains(&xo));
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running && a.line_crossovers(l).contains(&xo));
+
+    // 2. New line [First, Mid, Second] stopping at Mid and going on.
+    let (mut a, first, mid, second) = setup();
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, mid, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0x00ff00, "Stop".into()), 0, "{}", a.issues());
+    let xos = new_bp_xos(&a);
+    assert_eq!(xos.len(), 1, "line stopping at Mid lays blueprint crossover at once: {xos:?}");
+    let xo = xos[0];
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    assert!(a.w.net.station_built(mid) && a.w.svc.lines[l as usize].running && a.line_crossovers(l).contains(&xo));
+
+    // 3. Running line [First, Second] gains Mid as a stop.
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+    for (x, name) in [(200.0, "First"), (1600.0, "Second")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    }
+    draw_xo(&mut a, 580.0, -2.0, 660.0, 2.0);
+    draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let first = station_at(&a, 200.0, 0.0);
+    let second = station_at(&a, 1600.0, 0.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0x0000ff, "Run".into()), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running);
+    let e = edge_at(&a, 480.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 480.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 480.0, 0.0), 0, "{}", a.issues());
+    let mid = station_at(&a, 480.0, 0.0);
+    assert_eq!(a.set_line_with_trains(l, &[first, mid, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0x0000ff, "Run".into()), 0, "{}", a.issues());
+    let xos = new_bp_xos(&a);
+    assert_eq!(xos.len(), 1, "running line gaining Mid has blueprint crossover at once: {xos:?}");
+    let xo = xos[0];
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    assert!(a.w.net.station_built(mid) && a.w.svc.lines[l as usize].running && a.line_crossovers(l).contains(&xo));
+
+    // 4. Planned line [First, Mid] ending at Mid.
+    let (mut a, first, mid, _) = setup();
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, mid], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff00ff, "End".into()), 0, "{}", a.issues());
+    assert!(!a.w.net.line_broken[l as usize]);
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    assert!(a.w.net.station_built(mid) && a.w.svc.lines[l as usize].running);
+}
+
+/// No room between First and unbuilt Mid:
+/// - running line passing Mid takes a stop edit elsewhere and keeps its turn;
+/// - new line passing Mid goes through and stops at Construct if still no turn;
+/// - new line stopping at Mid and going on is saved but does not run, as on master (T-7198).
+fn t7319_no_room_past_blueprint_station() {
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    let setup = || -> (TrackApi, u32, u32, u32, u32) {
+        let mut a = api_rich();
+        assert_eq!(route(&mut a, (0.0, 0.0), (2400.0, 0.0), 2), 0, "{}", a.issues());
+        // First at 60 m (platform 20..100 m): no room behind First, and Mid at 155 m (115..195 m) leaves only 15 m ahead.
+        for (x, name) in [(60.0, "First"), (1500.0, "Second"), (2100.0, "Third")] {
+            let e = edge_at(&a, x, 0.0);
+            assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+        }
+        draw_xo(&mut a, 380.0, -2.0, 460.0, 2.0);
+        draw_xo(&mut a, 1340.0, 2.0, 1420.0, -2.0);
+        draw_xo(&mut a, 1940.0, 2.0, 2020.0, -2.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let first = station_at(&a, 60.0, 0.0);
+        let second = station_at(&a, 1500.0, 0.0);
+        let third = station_at(&a, 2100.0, 0.0);
+        let e = edge_at(&a, 155.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 155.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 155.0, 0.0), 0, "{}", a.issues());
+        let mid = station_at(&a, 155.0, 0.0);
+        (a, first, mid, second, third)
+    };
+
+    // 1. Running line past Mid with no room takes a stop edit elsewhere and keeps its turn.
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (2400.0, 0.0), 2), 0, "{}", a.issues());
+    for (x, name) in [(60.0, "First"), (1500.0, "Second"), (2100.0, "Third")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    }
+    draw_xo(&mut a, 380.0, -2.0, 460.0, 2.0);
+    draw_xo(&mut a, 1340.0, 2.0, 1420.0, -2.0);
+    draw_xo(&mut a, 1940.0, 2.0, 2020.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let first = station_at(&a, 60.0, 0.0);
+    let second = station_at(&a, 1500.0, 0.0);
+    let third = station_at(&a, 2100.0, 0.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running);
+    let e = edge_at(&a, 155.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 155.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 155.0, 0.0), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running, "keeps running after placing Mid");
+    assert_eq!(a.set_line_with_trains(l, &[first, second, third], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize], "running line keeps its turn on stop edit elsewhere");
+
+    // 2. New line passing Mid with no room goes through and stops at Construct.
+    let (mut a, first, _mid, second, _) = setup();
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0x00ff00, "Pass".into()), 0, "{}", a.issues());
+    assert!(!a.w.net.line_broken[l as usize], "passing line goes through before Construct");
+    let xos_before = a.line_crossovers(l);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(
+        a.w.net.line_broken[l as usize],
+        "passing line stops at Construct when still no turn (xos_before={xos_before:?}, spots={:?}, xos_after={:?})",
+        xos_before.iter().map(|&x| (x, a.crossover_spot(x))).collect::<Vec<_>>(),
+        a.line_crossovers(l),
+    );
+
+    // 3. New line stopping at Mid and going on with no room is saved but does not run, as on master (T-7198).
+    let (mut a, first, mid, second, _) = setup();
+    let xos_before = live(&a);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, mid, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0x0000ff, "Stop".into()), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_stops(l), &[first, mid, second], "the three stops are kept");
+    assert!(a.w.net.line_broken[l as usize], "line is broken with no room for a crossover");
+    assert!(a.w.net.line_path(l).is_empty(), "broken line has an empty path");
+    assert_eq!(live(&a), xos_before, "no new crossover laid");
+}
+
+/// Finding 3: a running Terminal line with built scissors some way out keeps end_places == 2,
+/// missing_crossover == false, and unchanged runs when an unbuilt station is placed between them
+/// (both with room for a laid-ahead crossover and without).
+fn t7319_terminal_keeps_second_platform_with_blueprint_station() {
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    for (tag, mid_x) in [("with room", 400.0), ("without room", 200.0)] {
+        let mut a = api_rich();
+        assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{tag}: {}", a.issues());
+        for (x, name) in [(80.0, "Term"), (1600.0, "Far")] {
+            let e = edge_at(&a, x, 0.0);
+            assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{tag}: {}", a.issues());
+        }
+        draw_xo(&mut a, 460.0, -2.0, 520.0, 2.0);
+        draw_xo(&mut a, 530.0, 2.0, 590.0, -2.0);
+        draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+        assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+        let term = station_at(&a, 80.0, 0.0);
+        let far = station_at(&a, 1600.0, 0.0);
+        let mut sd = a.w.net.station_data(term).unwrap();
+        sd.upgrades |= crate::track::upgrades::TERMINAL;
+        assert_eq!(a.run(Op::Station { node: term, data: Some(sd) }), 0, "{tag}: {}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[far, term], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "T".into()), 0, "{tag}: {}", a.issues());
+        let ep0 = a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize);
+        assert_eq!(ep0[0], 2, "{tag}: baseline Terminal end_places == 2");
+        assert!(!a.w.svc.lines[l as usize].ends[0].missing_crossover, "{tag}: baseline missing_crossover false");
+        let rt0 = a.w.svc.lines[l as usize].round_trip[0];
+        let e = edge_at(&a, mid_x, 0.0);
+        assert_eq!(a.add_station_as(3, e, mid_x, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, mid_x, 0.0), 0, "{tag}: {}", a.issues());
+        assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize), ep0, "{tag}: end_places stays 2");
+        assert!(!a.w.svc.lines[l as usize].ends[0].missing_crossover, "{tag}: missing_crossover stays false");
+        assert!((a.w.svc.lines[l as usize].round_trip[0] - rt0).abs() < 1e-6, "{tag}: round trip unchanged");
+    }
+}
+
+/// Finding 4: with a waited crossover in the save, deleting unrelated track and its preview do no route search.
+fn t7319_ordinary_delete_skips_route_search_with_waited_crossover() {
+    use crate::track::scans::{take, Scan};
+    use crate::track::wasm::test_util::scenes;
+    let (mut a, _, _, mid_xo) = stub_turned_fixture(3, 1043.0, 143.0, 40);
+    let e = edge_at(&a, 558.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 558.0, 0.0, 40, "Mid".into(), scenes::TEMPLATE_ISLAND, 2, 558.0, 0.0), 0, "{}", a.issues());
+    assert!(live(&a).iter().any(|&xo| xo != mid_xo && a.is_blueprint_turnback(xo)), "waited crossover present");
+    assert_eq!(route(&mut a, (0.0, 500.0), (500.0, 500.0), 2), 0, "{}", a.issues());
+    let unrelated = edge_at(&a, 250.0, 500.0);
+    let _ = take();
+    let _ = a.removal_report(&[unrelated], &[0], &[], &[], 0);
+    assert_eq!(take()[Scan::RouteCycle as usize], 0, "delete preview of unrelated track must do no route search");
+    assert_eq!(a.delete_parts(&[unrelated], &[], &[]), 0, "{}", a.issues());
+    assert_eq!(take()[Scan::RouteCycle as usize], 0, "deleting unrelated track must do no route search");
+}
+
+/// Finding 5: Mid placed where nothing fits, moved to where a crossover fits:
+/// one blueprint crossover is laid, one undo takes back both, and the line runs after Construct all.
+fn t7319_moving_blueprint_station_lays_and_undoes_crossover() {
+    use crate::track::params::{S_LEAST_V, TRACK_PITCH_M};
+    use crate::track::wasm::test_util::scenes;
+    let bp_xos = |a: &TrackApi, mid_xo: u32| -> Vec<u32> {
+        live(a).into_iter().filter(|&xo| xo != mid_xo && a.is_blueprint_turnback(xo)).collect()
+    };
+    let least = geom::s_len(TRACK_PITCH_M, S_LEAST_V);
+    let (mut a, l, _, mid_xo) = stub_turned_fixture(3, 940.0, 40.0, 40);
+    // Place Mid too close to First (at 40 m with no room behind it) so no crossover fits.
+    let tight_x = 40.0 + 40.0 + least * 0.5;
+    let e = edge_at(&a, tight_x, 0.0);
+    assert_eq!(a.add_station_as(3, e, tight_x, 0.0, 40, "Mid".into(), scenes::TEMPLATE_ISLAND, 2, tight_x, 0.0), 0, "{}", a.issues());
+    let mid = station_at(&a, tight_x, 0.0);
+    assert!(bp_xos(&a, mid_xo).is_empty(), "no crossover fits at {tight_x} m");
+    assert!(a.w.svc.lines[l as usize].running);
+    // Slide Mid to 500 m where a crossover fits.
+    assert_eq!(a.move_node(mid, 500.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(bp_xos(&a, mid_xo).len(), 1, "moving Mid lays one blueprint crossover");
+    assert!(a.w.svc.lines[l as usize].running);
+    // One undo takes back both the move and the crossover.
+    assert_eq!(a.undo(), 0, "undo move");
+    assert!(bp_xos(&a, mid_xo).is_empty(), "one undo removes the crossover too");
+    assert!((a.w.net.node_x[mid as usize] - tight_x).abs() < 1.0, "Mid back at {tight_x} m");
+    // Redo brings both back, and Construct all keeps the line running on the crossover.
+    assert_eq!(a.redo(), 0, "redo move");
+    let xo = bp_xos(&a, mid_xo)[0];
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running && a.line_crossovers(l).contains(&xo), "line runs on crossover after Construct all");
+}
+
+/// A planned line on a `past` stub turn past a blueprint station moves onto a player-drawn crossover as soon as one
+/// exists, and keeps running on it after Construct.
+fn t7319_drawn_crossover_moves_planned_line_off_past_turn() {
+    use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+    let e_first = edge_at(&a, 200.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_first, 200.0, 0.0, 80, "First".into(), scenes::TEMPLATE_SIDE, 2, 200.0, 0.0), 0, "{}", a.issues());
+    // Built crossover past Mid (640..720), and built crossover near Second.
+    draw_xo(&mut a, 640.0, -2.0, 720.0, 2.0);
+    draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let first = station_at(&a, 200.0, 0.0);
+    // Unbuilt Mid between First and the built crossover at 640..720, and unbuilt Second so line `l` is planned.
+    for (x, name) in [(500.0, "Mid"), (1600.0, "Second")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    }
+    let second = station_at(&a, 1600.0, 0.0);
+    // With auto-crossovers off, a new planned line First->Second uses the `past` turn past Mid.
+    auto_off(&mut a);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0x0088ff, "Plan".into()), 0, "{}", a.issues());
+    assert!(!a.w.net.line_constructed(l), "line must be planned before Construct");
+    assert!(!a.w.net.line_broken[l as usize], "planned line routes via past turn");
+    // Player draws a manual crossover between First and Mid.
+    let drawn = draw_xo(&mut a, 320.0, -2.0, 400.0, 2.0);
+    assert!(
+        a.line_crossovers(l).contains(&drawn),
+        "planned line must move off past turn onto drawn crossover {drawn}, got {:?}",
+        a.line_crossovers(l),
+    );
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize], "line runs on drawn crossover after Construct");
+    assert!(a.line_crossovers(l).contains(&drawn));
+}
+
+/// Review 2 item 1: a planned line already passing the spot where Mid is placed moves onto the crossover laid for it
+/// at once, so leaving Edit stops keeps it and Construct all keeps the line running on it.
+fn t7319_planned_line_moves_onto_crossover_when_mid_placed() {
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+    let e_first = edge_at(&a, 200.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_first, 200.0, 0.0, 80, "First".into(), scenes::TEMPLATE_SIDE, 2, 200.0, 0.0), 0, "{}", a.issues());
+    draw_xo(&mut a, 640.0, -2.0, 720.0, 2.0);
+    draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let first = station_at(&a, 200.0, 0.0);
+    // Second is still blueprint so line `l` is planned.
+    let e_second = edge_at(&a, 1600.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_second, 1600.0, 0.0, 80, "Second".into(), scenes::TEMPLATE_SIDE, 2, 1600.0, 0.0), 0, "{}", a.issues());
+    let second = station_at(&a, 1600.0, 0.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0x0088ff, "Plan".into()), 0, "{}", a.issues());
+    assert!(!a.w.net.line_constructed(l), "line must be planned");
+    let before = live(&a);
+    // Place Mid between First and the built crossover at 640..720.
+    let e_mid = edge_at(&a, 460.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_mid, 460.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 460.0, 0.0), 0, "{}", a.issues());
+    let laid: Vec<u32> = live(&a).into_iter().filter(|&xo| !before.contains(&xo) && a.is_blueprint_turnback(xo)).collect();
+    assert_eq!(laid.len(), 1, "one blueprint crossover laid for planned line");
+    let xo = laid[0];
+    assert!(a.line_crossovers(l).contains(&xo), "planned line must move onto laid crossover {xo} at once, got {:?}", a.line_crossovers(l));
+    let fin = a.finalize_line_crossovers(l);
+    assert_eq!(fin[5], 0.0, "leaving Edit stops must not delete the crossover (fin={fin:?})");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize], "line runs after Construct all");
+    assert!(a.line_crossovers(l).contains(&xo));
+}
+
+/// Review 2 item 2: a running Terminal line with one built crossover gets a blueprint second scissors leg on a stop
+/// edit; crossover_users, droppable, line_parts, and finalize_line_crossovers all count it as used and build it.
+fn t7319_terminal_blueprint_second_scissors_leg_kept_and_finalized() {
+    use crate::track::upgrades::TERMINAL;
+    use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+    for (x, name) in [(200.0, "Term"), (1000.0, "Mid2"), (1600.0, "Far")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    }
+    draw_xo(&mut a, 280.0, -2.0, 360.0, 2.0);
+    draw_xo(&mut a, 820.0, 2.0, 900.0, -2.0);
+    draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let term = station_at(&a, 200.0, 0.0);
+    let mid2 = station_at(&a, 1000.0, 0.0);
+    let far = station_at(&a, 1600.0, 0.0);
+    let mut td = a.w.net.station_data(term).unwrap();
+    td.upgrades |= TERMINAL;
+    assert_eq!(a.commit(Op::Station { node: term, data: Some(td) }, EditMode::free(false)), 0, "{}", a.issues());
+    // Create running line with auto crossovers off so only the one built leg at Term exists.
+    auto_off(&mut a);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[term, mid2], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff4400, "T".into()), 0, "{}", a.issues());
+    assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running);
+    // Turn auto crossovers on and edit stops: lays the second scissors leg at Term as a blueprint crossover.
+    a.set_auto_crossovers(true);
+    a.auto_turnbacks = true;
+    let before = live(&a);
+    assert_eq!(a.set_line_with_trains(l, &[term, mid2, far], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff4400, "T".into()), 0, "{}", a.issues());
+    let bp_legs: Vec<u32> = live(&a).into_iter().filter(|&xo| !before.contains(&xo) && a.is_blueprint_turnback(xo)).collect();
+    assert_eq!(bp_legs.len(), 1, "one blueprint second scissors leg laid");
+    let leg2 = bp_legs[0];
+    assert!(a.w.net.line_constructed(l), "running line stays constructed while second leg is blueprint");
+    assert!(a.line_crossovers(l).contains(&leg2), "line_crossovers must include blueprint second leg");
+    let drop_ids: Vec<u32> = a.droppable_crossovers(l).chunks_exact(3).map(|c| c[0] as u32).collect();
+    assert!(drop_ids.contains(&leg2), "droppable_crossovers must list blueprint second leg: {drop_ids:?}");
+    let fin = a.finalize_line_crossovers(l);
+    assert_eq!(fin[5], 0.0, "finalize_line_crossovers must not delete blueprint second leg (fin={fin:?})");
+    assert!(fin[0] >= 1.0 && a.w.net.edge_built[leg2 as usize], "finalize_line_crossovers must build blueprint second leg (fin={fin:?})");
+}
+
+/// Review 2 item 3: constructing a blueprint station alone (or a line stopping at it) also constructs and quotes the
+/// blueprint crossovers that running lines over that station are waiting for, so the running line never stops.
+fn t7319_construct_station_alone_builds_waited_crossover() {
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    let setup = || -> (TrackApi, u32, u32, u32, u32) {
+        let mut a = api_rich();
+        assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+        for (x, name) in [(200.0, "First"), (1600.0, "Second")] {
+            let e = edge_at(&a, x, 0.0);
+            assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+        }
+        draw_xo(&mut a, 640.0, -2.0, 720.0, 2.0);
+        draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let first = station_at(&a, 200.0, 0.0);
+        let second = station_at(&a, 1600.0, 0.0);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+        assert!(a.w.svc.lines[l as usize].running);
+        let before = live(&a);
+        let e_mid = edge_at(&a, 460.0, 0.0);
+        assert_eq!(a.add_station_as(3, e_mid, 460.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 460.0, 0.0), 0, "{}", a.issues());
+        let mid = station_at(&a, 460.0, 0.0);
+        let waited: Vec<u32> = live(&a).into_iter().filter(|&xo| !before.contains(&xo) && a.is_blueprint_turnback(xo)).collect();
+        assert_eq!(waited.len(), 1, "one waited crossover");
+        (a, l, mid, second, waited[0])
+    };
+
+    // Case A: construct Mid alone — quote includes waited crossover, act builds both, running line keeps running.
+    let (mut a, l, mid, _second, xo) = setup();
+    let xo_cost = a.w.net.edge_cost[xo as usize];
+    assert!(xo_cost > 0.0);
+    let quote = a.construct_cost(&[], &[mid], &[]);
+    let cash0 = a.cash();
+    assert_eq!(a.construct(&[], &[mid]), 0, "{}", a.issues());
+    let spent = cash0 - a.cash();
+    assert!((quote - spent).abs() < 1e-4, "quote ({quote}) must match actual Construct spend ({spent})");
+    assert!(quote > xo_cost, "quote ({quote}) must include waited crossover cost ({xo_cost})");
+    assert!(a.w.net.station_built(mid) && a.w.net.edge_built[xo as usize], "station and waited crossover both built");
+    assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize], "running line never stops");
+    assert!(a.line_crossovers(l).contains(&xo));
+
+    // Case B: construct another line stopping at Mid — also builds the waited crossover so `l` stays running.
+    let (mut a, l, mid, second, xo) = setup();
+    let other = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(other, &[mid, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0x00aa00, "Other".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_line(other), 0, "{}", a.issues());
+    assert!(a.w.net.station_built(mid) && a.w.net.edge_built[xo as usize], "construct_line builds Mid and waited crossover");
+    assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize], "running line never stops");
+    assert!(a.line_crossovers(l).contains(&xo));
+}
+
+/// Review 3 item 1: with two planned lines passing Mid, both move onto the crossover laid when Mid is placed;
+/// deleting the first keeps the crossover for the second, and Construct all keeps the second running.
+fn t7319_two_planned_lines_both_move_onto_crossover_when_mid_placed() {
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+    let e_first = edge_at(&a, 200.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_first, 200.0, 0.0, 80, "First".into(), scenes::TEMPLATE_SIDE, 2, 200.0, 0.0), 0, "{}", a.issues());
+    draw_xo(&mut a, 640.0, -2.0, 720.0, 2.0);
+    draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let first = station_at(&a, 200.0, 0.0);
+    let e_second = edge_at(&a, 1600.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_second, 1600.0, 0.0, 80, "Second".into(), scenes::TEMPLATE_SIDE, 2, 1600.0, 0.0), 0, "{}", a.issues());
+    let second = station_at(&a, 1600.0, 0.0);
+    let l1 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l1, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0x0088ff, "P1".into()), 0, "{}", a.issues());
+    let l2 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l2, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0x00cc44, "P2".into()), 0, "{}", a.issues());
+    assert!(!a.w.net.line_constructed(l1) && !a.w.net.line_constructed(l2));
+    let before = live(&a);
+    let e_mid = edge_at(&a, 460.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_mid, 460.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 460.0, 0.0), 0, "{}", a.issues());
+    let laid: Vec<u32> = live(&a).into_iter().filter(|&xo| !before.contains(&xo) && a.is_blueprint_turnback(xo)).collect();
+    assert_eq!(laid.len(), 1, "one blueprint crossover laid");
+    let xo = laid[0];
+    assert!(a.line_crossovers(l1).contains(&xo), "first planned line uses {xo}");
+    assert!(a.line_crossovers(l2).contains(&xo), "second planned line must also move onto {xo}: {:?}", a.line_crossovers(l2));
+    assert_eq!(a.remove_line(l1), 0, "{}", a.issues());
+    assert!(a.w.net.edge_ok(xo), "deleting first line must keep crossover {xo} for second line");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l2 as usize].running && !a.w.net.line_broken[l2 as usize], "second line runs after Construct all");
+    assert!(a.line_crossovers(l2).contains(&xo));
+}
+
+/// Review 3 item 2: a running Terminal line with both scissors legs built further out; placing Mid lays nearer
+/// blueprint legs, finalize_line_crossovers does not build/charge them while Mid is blueprint, and deleting Mid
+/// removes them.
+fn t7319_terminal_mid_placed_and_deleted_drops_waited_legs() {
+    use crate::track::upgrades::TERMINAL;
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+    for (x, name) in [(80.0, "Term"), (1600.0, "Far")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    }
+    // Both scissors legs built within Term's throat at 460..520 and 530..590, plus Far's crossover.
+    draw_xo(&mut a, 460.0, -2.0, 520.0, 2.0);
+    draw_xo(&mut a, 530.0, 2.0, 590.0, -2.0);
+    draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let term = station_at(&a, 80.0, 0.0);
+    let far = station_at(&a, 1600.0, 0.0);
+    let mut td = a.w.net.station_data(term).unwrap();
+    td.upgrades |= TERMINAL;
+    assert_eq!(a.commit(Op::Station { node: term, data: Some(td) }, EditMode::free(false)), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[far, term], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "T".into()), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running);
+    let before = live(&a);
+    let e_mid = edge_at(&a, 400.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_mid, 400.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 400.0, 0.0), 0, "{}", a.issues());
+    let mid = station_at(&a, 400.0, 0.0);
+    let waited: Vec<u32> = live(&a).into_iter().filter(|&xo| !before.contains(&xo) && a.is_blueprint_turnback(xo)).collect();
+    assert!(!waited.is_empty(), "waited blueprint scissors legs laid between Term and Mid");
+    // Leaving Edit stops on the running line must neither build nor delete the waited legs while Mid is blueprint.
+    let fin = a.finalize_line_crossovers(l);
+    assert_eq!(fin[0], 0.0, "must not build waited legs while Mid is blueprint (fin={fin:?})");
+    assert_eq!(fin[5], 0.0, "must not delete waited legs while Mid is blueprint (fin={fin:?})");
+    assert!(waited.iter().all(|&xo| a.w.net.edge_ok(xo) && !a.w.net.edge_built[xo as usize]));
+    // Deleting Mid removes all waited legs.
+    assert_eq!(a.remove_station(mid), 0, "{}", a.issues());
+    let still: Vec<u32> = waited.into_iter().filter(|&xo| a.w.net.edge_ok(xo)).collect();
+    assert!(still.is_empty(), "deleting Mid must drop waited Terminal legs, remaining: {still:?}");
+    assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize]);
+}
+
+/// Review 4 item 1: with blueprint stations near both ends of a running line, deleting one drops only its crossover
+/// and keeps the other; constructing the first alone builds only its own crossover.
+fn t7319_both_ends_waited_crossovers_independent() {
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    let setup = || -> (TrackApi, u32, u32, u32, u32, u32) {
+        let mut a = api_rich();
+        assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+        for (x, name) in [(200.0, "First"), (1600.0, "Second")] {
+            let e = edge_at(&a, x, 0.0);
+            assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+        }
+        draw_xo(&mut a, 640.0, -2.0, 720.0, 2.0);
+        draw_xo(&mut a, 1100.0, 2.0, 1180.0, -2.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let first = station_at(&a, 200.0, 0.0);
+        let second = station_at(&a, 1600.0, 0.0);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+        assert!(a.w.svc.lines[l as usize].running);
+        let before1 = live(&a);
+        let e1 = edge_at(&a, 460.0, 0.0);
+        assert_eq!(a.add_station_as(3, e1, 460.0, 0.0, 80, "Mid1".into(), scenes::TEMPLATE_SIDE, 2, 460.0, 0.0), 0, "{}", a.issues());
+        let mid1 = station_at(&a, 460.0, 0.0);
+        let xo_a: Vec<u32> = live(&a).into_iter().filter(|&xo| !before1.contains(&xo) && a.is_blueprint_turnback(xo)).collect();
+        assert_eq!(xo_a.len(), 1, "one waited crossover near First");
+        let before2 = live(&a);
+        let e2 = edge_at(&a, 1340.0, 0.0);
+        assert_eq!(a.add_station_as(3, e2, 1340.0, 0.0, 80, "Mid2".into(), scenes::TEMPLATE_SIDE, 2, 1340.0, 0.0), 0, "{}", a.issues());
+        let mid2 = station_at(&a, 1340.0, 0.0);
+        let xo_b: Vec<u32> = live(&a).into_iter().filter(|&xo| !before2.contains(&xo) && a.is_blueprint_turnback(xo)).collect();
+        assert_eq!(xo_b.len(), 1, "one waited crossover near Second");
+        (a, l, mid1, mid2, xo_a[0], xo_b[0])
+    };
+
+    // Deleting Mid2 drops xo_b and keeps xo_a.
+    let (mut a, l, _mid1, mid2, xo_a, xo_b) = setup();
+    assert_eq!(a.remove_station(mid2), 0, "{}", a.issues());
+    assert!(!a.w.net.edge_ok(xo_b), "deleting Mid2 must remove xo_b ({xo_b})");
+    assert!(a.w.net.edge_ok(xo_a) && !a.w.net.edge_built[xo_a as usize], "xo_a must stay waiting for Mid1");
+    assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize]);
+
+    // Constructing Mid1 alone builds Mid1 and xo_a only, leaving Mid2 and xo_b in blueprint.
+    let (mut a, l, mid1, mid2, xo_a, xo_b) = setup();
+    assert_eq!(a.construct(&[], &[mid1]), 0, "{}", a.issues());
+    assert!(a.w.net.station_built(mid1) && a.w.net.edge_built[xo_a as usize], "Mid1 and xo_a built");
+    assert!(!a.w.net.station_built(mid2) && !a.w.net.edge_built[xo_b as usize], "Mid2 and xo_b stay blueprint");
+    assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize]);
+}
+
+/// Review 4 item 2: Construct all brings the waiting crossover along even when its blueprint row is switched off,
+/// in both quote and act, so the running line never stops.
+fn t7319_construct_all_builds_waited_crossover_even_when_switched_off() {
+    use crate::track::wasm::test_util::{api_rich, draw_xo, scenes};
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0, "{}", a.issues());
+    for (x, name) in [(200.0, "First"), (1600.0, "Second")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    }
+    draw_xo(&mut a, 640.0, -2.0, 720.0, 2.0);
+    draw_xo(&mut a, 1420.0, 2.0, 1500.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let first = station_at(&a, 200.0, 0.0);
+    let second = station_at(&a, 1600.0, 0.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Run".into()), 0, "{}", a.issues());
+    let before = live(&a);
+    let e_mid = edge_at(&a, 460.0, 0.0);
+    assert_eq!(a.add_station_as(3, e_mid, 460.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 460.0, 0.0), 0, "{}", a.issues());
+    let mid = station_at(&a, 460.0, 0.0);
+    let waited: Vec<u32> = live(&a).into_iter().filter(|&xo| !before.contains(&xo) && a.is_blueprint_turnback(xo)).collect();
+    assert_eq!(waited.len(), 1);
+    let xo = waited[0];
+    assert_eq!(a.set_blueprint_off(&[xo], &[], true), 0, "{}", a.issues());
+    assert!(a.w.net.edge_off[xo as usize], "crossover row switched off");
+    let quote: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+    let cash0 = a.cash();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let spent = cash0 - a.cash();
+    assert!((quote - spent).abs() < 1e-4, "Construct all quote ({quote}) must match actual spend ({spent})");
+    assert!(a.w.net.station_built(mid) && a.w.net.edge_built[xo as usize], "Construct all builds Mid and waited crossover even when switched off");
+    assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize], "running line never stops");
+    assert!(a.line_crossovers(l).contains(&xo));
 }

@@ -4,7 +4,7 @@
 //! their whole part: the router, the line check, timing, capacity and every reader of a run's windows take it from here.
 
 use super::geom;
-use super::net::{entry, part_field, path_dir, path_edge, path_key, path_part, with_field, with_part, Network, PathEntry};
+use super::net::{entry, part_field, path_dir, path_edge, path_key, path_part, with_field, with_part, Network, PathEntry, View};
 use super::pair_walk::placement::{pair_on, Walk};
 use super::params::{BARE_END_CLEAR_M, CAR_LEN, S_LEAST_V};
 use super::throat::{min_radius_s_len, THROAT_MAX_M};
@@ -235,7 +235,7 @@ impl Network {
             };
             let (away, facing, reversible) = match prev {
                 None => check(first)?,
-                Some(p) => self.shunt_next(p).filter(|&q| self.edge_tracks[path_edge(q) as usize] >= 2).find_map(check)?,
+                Some(p) => self.shunt_next(p, View::Planned).filter(|&q| self.edge_tracks[path_edge(q) as usize] >= 2).find_map(check)?,
             };
             seen.push(path_edge(away));
             facing_stub = facing;
@@ -291,10 +291,16 @@ impl Network {
         })
     }
 
-    pub(super) fn shunt_next(&self, h: PathEntry) -> impl Iterator<Item = PathEntry> + '_ {
+    pub(super) fn shunt_next(&self, h: PathEntry, view: View) -> impl Iterator<Item = PathEntry> + '_ {
         let e = path_edge(h);
-        let slot = self.edge_recs[e as usize].slot_of(path_key(h)).filter(|_| !self.at_cut(h));
-        slot.into_iter().flat_map(move |s| self.shunt_onward(e, 1 - path_dir(h) as usize, s as usize))
+        let at_cut = self.at_cut(h);
+        let past_cut = (view == View::AsBuilt && at_cut && !self.station_built(self.path_nodes(h).1) && self.entry_built(h)).then(|| {
+            let dir = path_dir(h);
+            let next_part = if dir == 0 { path_part(h) + 1 } else { path_part(h) - 1 };
+            with_part(entry(e, path_key(h), dir), next_part)
+        });
+        let slot = (!at_cut).then(|| self.edge_recs[e as usize].slot_of(path_key(h))).flatten();
+        past_cut.into_iter().chain(slot.into_iter().flat_map(move |s| self.shunt_onward(e, 1 - path_dir(h) as usize, s as usize)))
     }
 
     pub fn shunt_walk(&self, h0: PathEntry, e: f64, stop_nodes: &[u32], barred: impl Fn(PathEntry) -> bool) -> Option<(Vec<PathEntry>, f64)> {
@@ -310,8 +316,10 @@ impl Network {
                 return Some((legs, rem));
             }
             rem -= len;
-            h = self.shunt_next(h).find(|&p| {
-                self.shunt_track(path_edge(h), path_edge(p)) && !legs.iter().any(|&q| path_edge(q) == path_edge(p)) && usable(p)
+            h = self.shunt_next(h, View::AsBuilt).find(|&p| {
+                self.shunt_track(path_edge(h), path_edge(p))
+                    && !legs.iter().any(|&q| path_edge(q) == path_edge(p) && part_field(q) == part_field(p))
+                    && usable(p)
             })?;
         }
         None
@@ -340,7 +348,7 @@ impl Network {
             let retraced = k >= d + 3 && k + d + 1 < path.len()
                 && self.shunt_back(prev) == Some(path[k + d + 1])
                 && self.shunt_track(path_edge(prev), path_edge(next))
-                && self.shunt_next(prev).any(|p| p == next);
+                && self.shunt_next(prev, View::AsBuilt).any(|p| p == next);
             let start = || self.shunts_from(prev).any(|p| p == next).then_some(d + 1);
             if !retraced {
                 return start().or(nearest);

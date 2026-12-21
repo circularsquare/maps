@@ -217,7 +217,7 @@ fn fingerprint(a: &mut TrackApi) -> (String, Vec<(String, f64)>) {
     for &l in &rail {
         let routed = net
             .line_data(l)
-            .and_then(|d| trainworld_sim::track::net::CycleInput::route(net, l, &d))
+            .and_then(|d| trainworld_sim::track::net::CycleInput::route(net, l, &d, trainworld_sim::track::net::View::Planned))
             .map(|[p, _]| app_path(&p));
         writeln!(s, "{l} {routed:?}").unwrap();
     }
@@ -231,7 +231,7 @@ fn fingerprint(a: &mut TrackApi) -> (String, Vec<(String, f64)>) {
         if p == q {
             continue;
         }
-        let path = net.plain_cycle([&[p, q], &[q, p]], None, &[]).map(|cy| app_path(&cy.runs[0]));
+        let path = net.plain_cycle([&[p, q], &[q, p]], None, &[], trainworld_sim::track::net::View::Planned).map(|cy| app_path(&cy.runs[0]));
         writeln!(s, "{p} {q} {path:?}").unwrap();
     }
     times.push((format!("plain_cycle for {pairs} station pairs"), ms(t)));

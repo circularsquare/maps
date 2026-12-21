@@ -63,12 +63,25 @@ fn stop_every_pass(net: &mut Network, changed: &mut Vec<u32>) {
 /// with no such way is left as it was, broken. Adds the lines changed to `changed`.
 fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
     for l in 0..net.line_count() as u32 {
-        let back_ok = net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.path.iter().all(|&p| net.dir_ok(p)));
-        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || (net.line_path(l).iter().all(|&p| net.dir_ok(p)) && back_ok) {
+        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {
+            continue;
+        }
+        let unbuilt_turn = |run_stops: &[u32], path: &[crate::track::net::PathEntry]| {
+            net.stop_reversals(run_stops, path).into_iter().any(|k| {
+                let p = path[k - 1];
+                !run_stops.contains(&net.path_nodes(p).1) && net.platform_turn(p) && !net.turn_point(p)
+            })
+        };
+        let fwd_stops = crate::track::runs::run_nodes(net.line_runs(l), net.line_stops(l), 0);
+        let path_ok = net.line_path(l).iter().all(|&p| net.dir_ok(p)) && !unbuilt_turn(&fwd_stops, net.line_path(l));
+        let back_ok = net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_none_or(|b| {
+            b.path.iter().all(|&p| net.dir_ok(p)) && !unbuilt_turn(&b.stops, &b.path)
+        });
+        if path_ok && back_ok {
             continue;
         }
         let mut d = net.line_data(l).unwrap();
-        if crate::track::net::CycleInput::on_track(net, l, &mut d) {
+        if crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_built(net.line_constructed(l))) {
             if net.set_line(l, Some(d)).is_ok() {
                 changed.push(l);
             }
@@ -127,7 +140,7 @@ fn reroute_off_passing_sides(net: &mut Network, changed: &mut Vec<u32>) {
         }
         let old = net.line_data(l).unwrap();
         let mut d = old.clone();
-        if !crate::track::net::CycleInput::on_track(net, l, &mut d) {
+        if !crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_built(net.line_constructed(l))) {
             continue;
         }
         let old_back = old.back.as_ref().map_or(&[][..], |b| b.path.as_slice());

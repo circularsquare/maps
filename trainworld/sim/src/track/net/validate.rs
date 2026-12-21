@@ -102,7 +102,7 @@ impl TurnState {
     pub(super) fn reverse(self, net: &Network, p: PathEntry, own: bool, shunt: bool, ends: u8, first: bool) -> (Turn, Self) {
         let mut bits = self.0 & !FRESH;
         if !own {
-            if self.0 & FRESH != 0 && (shunt || net.turn_end(net.path_nodes(p).1) || net.platform_len(net.path_nodes(p).1) > 0) {
+            if self.0 & FRESH != 0 && (shunt || net.turn_end(net.path_nodes(p).1) || (net.platform_len(net.path_nodes(p).1) > 0 && !net.unbuilt_ahead(p))) {
                 bits |= ends & START;
                 if first { bits |= FRESH_USED0; }
                 return (Turn::RunEnd, Self(bits));
@@ -765,11 +765,23 @@ impl Network {
         ports == 1 || (ports > 1 && self.built_ports(n) == 1)
     }
 
-    /// T-5426: entry `p` arrives where a train may turn back: a track end (`turn_end`), or a station whose platform
-    /// serves the track it arrives on from that side.
-    pub fn turn_point(&self, p: PathEntry) -> bool {
+    /// Entry `p` arrives at an unbuilt station on built track: no platform is built there yet for running trains.
+    fn unbuilt_ahead(&self, p: PathEntry) -> bool {
+        let n = self.path_nodes(p).1;
+        self.platform_len(n) > 0 && !self.station_built(n) && self.entry_built(p)
+    }
+
+    /// Entry `p` arrives at a track end (`turn_end`) or a station whose platform serves the track it arrives on
+    /// from that side, regardless of whether the station is built.
+    pub fn platform_turn(&self, p: PathEntry) -> bool {
         let n = self.path_nodes(p).1;
         self.turn_end(n) || self.arrive_side(p).zip(self.entry_track(p)).is_some_and(|(side, t)| self.stop_point(n, side, t).is_some())
+    }
+
+    /// T-5426: entry `p` arrives where a train may turn back: a track end (`turn_end`), or a station whose platform
+    /// serves the track it arrives on from that side (except an unbuilt station on built track).
+    pub fn turn_point(&self, p: PathEntry) -> bool {
+        self.turn_end(self.path_nodes(p).1) || (!self.unbuilt_ahead(p) && self.platform_turn(p))
     }
 
     /// T-5426 (notes/T-5424-T-5426.md section 3.3): station `n` cannot turn a train: no train arriving at one of its
@@ -785,7 +797,7 @@ impl Network {
         };
         let mut arrive = ends.into_iter().flat_map(|(e, k)| self.piece_tracks(e).flat_map(move |t| (0..2).map(move |dir| with_part(self.track_entry(t, dir), k)))).flat_map(|p| self.windows_into(p));
         arrive.all(|p| {
-            let on = self.path_nodes(p).1 == n && self.entry_d(p).is_some() && self.turn_point(p);
+            let on = self.path_nodes(p).1 == n && self.entry_d(p).is_some() && self.platform_turn(p);
             !on || (self.edge_tracks[path_edge(p) as usize] < 2 && self.turns_from(p).next().is_none() && !self.stub_from(p).any(|q| self.turns_back(p, q)))
         })
     }

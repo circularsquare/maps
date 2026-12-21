@@ -80,6 +80,7 @@ pub struct CycleInput {
     tram: bool,
     line: u32,
     turn_s: TurnCosts,
+    view: View,
 }
 
 impl CycleInput {
@@ -89,7 +90,7 @@ impl CycleInput {
     }
 
     /// Line `id` running `d`: each run's stops as its runs name them. Bus and ferry lines have no cycle.
-    pub fn of(net: &Network, id: u32, d: &LineData, _routed: bool) -> Option<CycleInput> {
+    pub fn of(net: &Network, id: u32, d: &LineData, view: View) -> Option<CycleInput> {
         if d.bus.is_some() || d.ferry.is_some() || d.runs[0].len() < 2 {
             return None;
         }
@@ -138,27 +139,28 @@ impl CycleInput {
             line: id,
             turn_s: TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 },
             runs,
+            view,
         })
     }
 
     /// `of`, with runs filled from `d.stops` where `d` names none yet (an edit sent as stops alone).
-    pub fn filled(net: &Network, id: u32, d: &LineData) -> Option<CycleInput> {
+    pub fn filled(net: &Network, id: u32, d: &LineData, view: View) -> Option<CycleInput> {
         if !d.runs[0].is_empty() || d.stops.len() < 2 {
-            return Self::of(net, id, d, true);
+            return Self::of(net, id, d, view);
         }
         let mut d = d.clone();
         d.runs = crate::track::runs::autofill(net, &d.runs, &d.stops, d.one_way, None);
-        Self::of(net, id, &d, true)
+        Self::of(net, id, &d, view)
     }
 
     /// Live line `l` as it stands.
-    pub fn line(net: &Network, l: u32) -> Option<CycleInput> {
-        Self::of(net, l, &net.line_data(l)?, true)
+    pub fn line(net: &Network, l: u32, view: View) -> Option<CycleInput> {
+        Self::of(net, l, &net.line_data(l)?, view)
     }
 
     /// Where live line `l`'s cycle search reaches on existing track.
-    pub fn reach(net: &Network, l: u32) -> Option<Reach> {
-        let inp = Self::line(net, l)?;
+    pub fn reach(net: &Network, l: u32, view: View) -> Option<Reach> {
+        let inp = Self::line(net, l, view)?;
         net.route_reach(&inp.runs())
     }
 
@@ -173,6 +175,7 @@ impl CycleInput {
             exact: [&self.exact[0], &self.exact[1]],
             lap: self.lap,
             no_partway: self.no_partway,
+            view: self.view,
         }
     }
 
@@ -223,13 +226,13 @@ impl CycleInput {
 
     /// Line `l`'s runs as `d` names them, routed as its cheapest cycle on existing track (`route_cycle`); writes nothing.
     /// For an exact loop with a no-partway handed lap (E10), searches bounded first and falls back to the kind alone.
-    pub fn route(net: &Network, l: u32, d: &LineData) -> Option<[Vec<PathEntry>; 2]> {
-        Self::route_under(net, l, d, f64::INFINITY).0.map(|cy| cy.runs)
+    pub fn route(net: &Network, l: u32, d: &LineData, view: View) -> Option<[Vec<PathEntry>; 2]> {
+        Self::route_under(net, l, d, view, f64::INFINITY).0.map(|cy| cy.runs)
     }
 
-    pub(crate) fn route_under(net: &Network, l: u32, d: &LineData, limit: f64) -> (Option<Cycle>, bool, Option<(CycleInput, Option<Cycle>)>) {
+    pub(crate) fn route_under(net: &Network, l: u32, d: &LineData, view: View, limit: f64) -> (Option<Cycle>, bool, Option<(CycleInput, Option<Cycle>)>) {
         let mut cut = false;
-        let (cycle, searched) = Self::route_with(net, l, d, None, limit, &mut cut);
+        let (cycle, searched) = Self::route_with(net, l, d, view, None, limit, &mut cut);
         (cycle, cut, searched)
     }
 
@@ -238,11 +241,12 @@ impl CycleInput {
         net: &Network,
         l: u32,
         d: &LineData,
+        view: View,
         first: Option<Option<Cycle>>,
         limit: f64,
         cut: &mut bool,
     ) -> (Option<Cycle>, Option<(CycleInput, Option<Cycle>)>) {
-        let Some(mut inp) = Self::of(net, l, d, true) else {
+        let Some(mut inp) = Self::of(net, l, d, view) else {
             return (None, None);
         };
         // Only a proven failure permits relaxing the handed lap.
@@ -280,13 +284,13 @@ impl CycleInput {
 
     /// Line `l` running `d` as its cheapest cycle on existing track: `d` written by `apply_runs` (with `d.back` set;
     /// empty lap 1 is stored as None for a loop, L7). Returns false (leaving `d` as it was) where no such cycle closes.
-    pub fn on_track(net: &Network, l: u32, d: &mut LineData) -> bool {
-        Self::on_track_with(net, l, d, None)
+    pub fn on_track(net: &Network, l: u32, d: &mut LineData, view: View) -> bool {
+        Self::on_track_with(net, l, d, view, None)
     }
 
-    pub(crate) fn on_track_with(net: &Network, l: u32, d: &mut LineData, first: Option<Option<Cycle>>) -> bool {
+    pub(crate) fn on_track_with(net: &Network, l: u32, d: &mut LineData, view: View, first: Option<Option<Cycle>>) -> bool {
         let is_loop = exact_closed(&d.runs[0]);
-        let Some(runs) = Self::route_with(net, l, d, first, f64::INFINITY, &mut false).0.map(|cy| cy.runs).filter(|rs| !rs[0].is_empty() && (is_loop || !rs[1].is_empty())) else {
+        let Some(runs) = Self::route_with(net, l, d, view, first, f64::INFINITY, &mut false).0.map(|cy| cy.runs).filter(|rs| !rs[0].is_empty() && (is_loop || !rs[1].is_empty())) else {
             return false;
         };
         if !is_loop && net.runs_gap(false, [&runs[0], &runs[1]]).is_some() {
@@ -356,6 +360,7 @@ pub struct CycleRuns<'a> {
     pub lap: LapMode,
     /// Exact loop line (E10): keep no partway reversals when its handed lap had none.
     pub no_partway: bool,
+    pub view: View,
 }
 
 fn append_layers(net: &Network, c: &CycleRuns, r: usize, prefs: bool, layers: &mut Vec<Layer>) {
@@ -403,14 +408,71 @@ pub enum Reach {
     },
 }
 
+/// Route ranking key: a route without a `past` step (through an unbuilt station/crossover) always beats one with one;
+/// ties break by cost in seconds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RouteCost {
+    pub past: bool,
+    pub secs: f64,
+}
+
+impl RouteCost {
+    pub const INF: Self = Self { past: true, secs: f64::INFINITY };
+
+    pub const fn new(past: bool, secs: f64) -> Self {
+        Self { past, secs }
+    }
+
+    /// Whether `self` beats `other` (non-past always beats past; same `past` compares seconds with margin `eps`).
+    pub fn better_than(self, other: Self, eps: f64) -> bool {
+        (!self.past && other.past) || (self.past == other.past && self.secs < other.secs - eps)
+    }
+
+    /// Strict `(past, secs)` order.
+    pub fn lt(self, other: Self) -> bool {
+        (self.past, self.secs) < (other.past, other.secs)
+    }
+
+    pub fn min(self, other: Self) -> Self {
+        if other.lt(self) { other } else { self }
+    }
+
+    /// Upper bound in seconds for a search: a `past` bound cannot prune a search because any non-past route beats it.
+    pub fn search_limit(self) -> f64 {
+        if self.past { f64::INFINITY } else { self.secs }
+    }
+
+    pub fn is_finite(self) -> bool {
+        self.secs.is_finite()
+    }
+
+    pub fn key(self) -> (bool, u64) {
+        (self.past, self.secs.to_bits())
+    }
+}
+
+impl std::ops::Add for RouteCost {
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self {
+        Self { past: self.past || rhs.past, secs: self.secs + rhs.secs }
+    }
+}
+
 /// The cheapest cycle on existing track: each run's path, its true cost, and whether the settle cap cut the search short.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cycle {
     pub runs: [Vec<PathEntry>; 2],
     pub cost_s: f64,
+    pub past: bool,
     pub capped: bool,
     #[cfg(test)]
     pub(crate) entries: [Vec<u32>; 2],
+}
+
+impl Cycle {
+    pub const fn rank(&self) -> RouteCost {
+        RouteCost::new(self.past, self.cost_s)
+    }
 }
 
 /// Tie window (s) when comparing two round-trip costs in `quicker`.
@@ -489,6 +551,7 @@ struct State {
 /// step reversed in a shunt (`shunt.rs`), its entry the way back out of it.
 struct Label {
     cost: f64,
+    past: bool,
     st: State,
     prev: Option<usize>,
     cand: Option<Candidate>,
@@ -500,12 +563,13 @@ struct Label {
 /// its way back), and the candidates it lays.
 struct Found {
     cost: f64,
+    past: bool,
     path: Vec<State>,
     laid: Vec<Candidate>,
 }
 
-/// A queued label: its cost plus the lower bound for the rest of the cycle, tie-breaks, and its index.
-struct Heap(f64, u64, u16, usize);
+/// A queued label: whether it took a `past` step, its cost plus the lower bound for the rest of the cycle, tie-breaks, and its index.
+struct Heap(bool, f64, u64, u16, usize);
 impl PartialEq for Heap {
     fn eq(&self, o: &Self) -> bool {
         self.cmp(o) == Ordering::Equal
@@ -519,7 +583,7 @@ impl PartialOrd for Heap {
 }
 impl Ord for Heap {
     fn cmp(&self, o: &Self) -> Ordering {
-        o.0.total_cmp(&self.0).then(o.1.cmp(&self.1)).then(o.2.cmp(&self.2)).then(o.3.cmp(&self.3))
+        o.0.cmp(&self.0).then_with(|| o.1.total_cmp(&self.1)).then(o.2.cmp(&self.2)).then(o.3.cmp(&self.3)).then(o.4.cmp(&self.4))
     }
 }
 
@@ -807,23 +871,31 @@ impl<'a> Pass<'a> {
     /// field) so the path puts its in leg back. On the way back, wrong-way exits and the host track's
     /// through move at a planned junction (`shunt_out`) cost 0 extra.
     #[allow(clippy::type_complexity)]
-    fn next(&self, parts: &mut Successors, st: PathEntry, turn_s: Option<f64>, with: Option<(bool, &Candidates)>, shunt: Option<(usize, f64)>, from_shunt: bool) -> Vec<(Exit, f64, Option<Candidate>, bool, bool)> {
+    fn next(&self, parts: &mut Successors, st: PathEntry, turn_s: Option<f64>, with: Option<(bool, &Candidates)>, shunt: Option<(usize, f64)>, from_shunt: bool) -> Vec<(Exit, f64, Option<Candidate>, bool, bool, bool)> {
         let rules = StepRules {
             may_turn: turn_s.is_some(),
             shunt: shunt.map(|(slot, _)| ShuntRule { slot, shunt_m: self.shunt_m, stops: self.c.runs[slot] }),
             from_shunt,
             far: self.far_turn(),
+            view: self.c.view,
         };
         let mut out = Vec::new();
         let mut shunts = Vec::new();
+        let stop_node = self.net.path_nodes(st).1;
+        let at_own_stop = self.c.runs[0].contains(&stop_node) || self.c.runs[1].contains(&stop_node);
         self.net.train_steps(&mut parts.steps, st, rules, |s| {
             let q = (s.q, s.time_s);
             match s.kind {
-                StepKind::Move { bent } => out.push((q, if bent { BEND_TIE_S } else { 0.0 }, None, false, false)),
-                StepKind::Turn => out.push((q, turn_s.unwrap(), None, true, false)),
-                StepKind::ShuntOut => out.push((q, 0.0, None, false, false)),
-                StepKind::Stub { rev, slow_s } => out.push((q, if rev { turn_s.unwrap() } else { slow_s }, None, rev, false)),
-                StepKind::Shunt { secs, .. } => shunts.push((q, shunt.unwrap().1 + secs - s.time_s, None, true, true)),
+                StepKind::Move { bent } => out.push((q, if bent { BEND_TIE_S } else { 0.0 }, None, false, false, s.past)),
+                StepKind::Turn => out.push((q, turn_s.unwrap(), None, true, false, s.past)),
+                StepKind::ShuntOut => out.push((q, 0.0, None, false, false, s.past)),
+                StepKind::Stub { rev, slow_s } => {
+                    if !rev && at_own_stop && self.net.stub_move_past(st, s.q) {
+                        return;
+                    }
+                    out.push((q, if rev { turn_s.unwrap() } else { slow_s }, None, rev, false, s.past));
+                }
+                StepKind::Shunt { secs, .. } => shunts.push((q, shunt.unwrap().1 + secs - s.time_s, None, true, true, s.past)),
             }
         });
         if let (Some((free, off)), Some(tc)) = (with, turn_s) {
@@ -837,7 +909,7 @@ impl<'a> Pass<'a> {
                     cand.short = true;
                 }
                 let rev_s = if cand.far.is_some() { self.c.turn_s.of(if free { Turn::RunEnd } else { Turn::Bare }) } else { tc };
-                Some(((q, time), rev_s + s, Some(cand), true, false))
+                Some(((q, time), rev_s + s, Some(cand), true, false, false))
             }));
         }
         out.extend(shunts);
@@ -905,26 +977,26 @@ impl<'a> Pass<'a> {
                 cut.set(true);
                 return;
             }
-            if best_at.get(&l.st).is_some_and(|&i| (labels[i].cost, labels[i].lays) <= (l.cost, l.lays)) {
+            if best_at.get(&l.st).is_some_and(|&i| (labels[i].past, labels[i].cost, labels[i].lays) <= (l.past, l.cost, l.lays)) {
                 return;
             }
             best_at.insert(l.st, labels.len());
-            heap.push(Heap(f, l.st.p.app_order(), l.st.k, labels.len()));
+            heap.push(Heap(l.past, f, l.st.p.app_order(), l.st.k, labels.len()));
             labels.push(l);
         };
         for (start, &p) in starts.iter().enumerate().filter(|(_, p)| !self.barred(**p)) {
             let lend = TurnState::open(net, self.c.runs[0][0], !self.circle && net.track_of(p).is_some());
             let st = State { start, p, k: past_vias(net, &self.layers, p, 0) as u16, lend };
             let cost = net.entry_time(p);
-            push(&mut labels, &mut heap, &mut best_at, Label { cost, st, prev: None, cand: None, lays: false, shunt: false }, cost + self.rest(&st));
+            push(&mut labels, &mut heap, &mut best_at, Label { cost, past: false, st, prev: None, cand: None, lays: false, shunt: false }, cost + self.rest(&st));
         }
-        let mut best: Option<((f64, bool, usize), usize, Option<Candidate>)> = None;
-        while let Some(Heap(f, _, _, i)) = heap.pop() {
+        let mut best: Option<((bool, f64, bool, usize), usize, Option<Candidate>)> = None;
+        while let Some(Heap(hpast, f, _, _, i)) = heap.pop() {
             let (cost, st, from_shunt) = (labels[i].cost, labels[i].st, labels[i].shunt);
             if best_at[&st] != i {
                 continue;
             }
-            if best.as_ref().is_some_and(|&((price, ..), ..)| f > price) {
+            if best.as_ref().is_some_and(|&((bpast, price, ..), ..)| (hpast, f) > (bpast, price)) {
                 break;
             }
             if self.settled == self.cap {
@@ -967,25 +1039,25 @@ impl<'a> Pass<'a> {
             let mut successors = self.successors.borrow_mut();
             let parts = successors.entry(st.p).or_default();
             #[allow(clippy::type_complexity)]
-            let mut steps: Vec<(PathEntry, f64, Option<Candidate>, usize, bool, bool)> = self
+            let mut steps: Vec<(PathEntry, f64, Option<Candidate>, usize, bool, bool, bool)> = self
                 .next(parts, st.p, turn_s, with_turn.map(|o| (free, o)), shunt, from_shunt)
                 .into_iter()
-                .map(|((q, time), x, c, rev, sh)| (q, stand + x + time, c, if at_stop { ku + 1 } else { ku }, rev, sh))
+                .map(|((q, time), x, c, rev, sh, p)| (q, stand + x + time, c, if at_stop { ku + 1 } else { ku }, rev, sh, p))
                 .collect();
             // (a candidate crossover on `st`'s piece, crossed before it arrives: still in its layer, its entry run already)
             if let Some(off) = with {
                 // (not off a stub turn's wrong-way leg: a crossover there is a turnback laid away from any stop)
                 if off.mid.allows(path_edge(st.p)) && net.track_of(st.p).is_some() {
-                    steps.extend(self.cands(parts, st.p, false, off).map(|(q, s, c, _)| (q, s, Some(c), ku, false, false)));
+                    steps.extend(self.cands(parts, st.p, false, off).map(|(q, s, c, _)| (q, s, Some(c), ku, false, false, false)));
                 }
                 // (an entry crossing behind a stop's platform to turn into it reverses there)
                 if !at_stop && !self.circle && may_turn {
-                    steps.extend(self.into_cands(parts, st.p, ku, off).into_iter().map(|(q, s, c)| (q, s + net.entry_time(q), Some(c), ku + 1, true, false)));
+                    steps.extend(self.into_cands(parts, st.p, ku, off).into_iter().map(|(q, s, c)| (q, s + net.entry_time(q), Some(c), ku + 1, true, false, false)));
                 }
             }
             drop(successors);
             let hop0 = self.hop_start[ku];
-            for (q, run_s, cand, k2, rev, shunt) in steps {
+            for (q, run_s, cand, k2, rev, shunt, step_past) in steps {
                 // Within a hop that has passed a waypoint, never repeat a directed `(piece, part, dir)` segment
                 // (so a wrong-way one-way waypoint cannot be reached by a giant loop).
                 if k2 == ku && hop0 < ku {
@@ -1012,6 +1084,7 @@ impl<'a> Pass<'a> {
                 }
                 let cand = cand.filter(|c| !self.fixed.contains(c));
                 let lays = labels[i].lays || cand.is_some();
+                let past = labels[i].past || step_past;
                 let c2 = cost + run_s + cand.filter(|c| !prepaid.contains(c)).map_or(0.0, |_| XO_TIE_S);
                 if close && k2 > ku {
                     // (closing onto the entry it left on, already run; a circle carries straight on)
@@ -1019,7 +1092,7 @@ impl<'a> Pass<'a> {
                     if q != starts[st.start] || (self.circle && !net.moves_from(st.p).any(|(m, _)| m == q)) {
                         continue;
                     }
-                    let rank = (c2, lays, st.start);
+                    let rank = (past, c2, lays, st.start);
                     if c2 >= ub {
                         cut.set(true);
                     } else if best.as_ref().is_none_or(|b| rank < b.0) {
@@ -1040,7 +1113,7 @@ impl<'a> Pass<'a> {
                     passed
                 };
                 let st2 = State { start: st.start, p: q, k: past_vias(net, &self.layers, q, k2) as u16, lend };
-                push(&mut labels, &mut heap, &mut best_at, Label { cost: c2, st: st2, prev: Some(i), cand, lays, shunt }, c2 + self.rest(&st2));
+                push(&mut labels, &mut heap, &mut best_at, Label { cost: c2, past, st: st2, prev: Some(i), cand, lays, shunt }, c2 + self.rest(&st2));
             }
         }
         self.cut |= cut.get();
@@ -1049,7 +1122,7 @@ impl<'a> Pass<'a> {
             let (settled, capped, proposals) = counts.get();
             counts.set((settled + self.settled, capped + usize::from(self.settled == self.cap), proposals));
         });
-        let ((cost, ..), i, last) = best?;
+        let ((past, cost, ..), i, last) = best?;
         let (mut path, mut uses): (Vec<State>, Vec<Candidate>) = (vec![], last.into_iter().collect());
         let mut at = Some(i);
         while let Some(j) = at {
@@ -1073,7 +1146,7 @@ impl<'a> Pass<'a> {
         path.reverse();
         uses.reverse();
         let (laid, more) = propose::recount(&uses, prepaid);
-        Some(Found { cost: cost + more, path, laid })
+        Some(Found { cost: cost + more, past, path, laid })
     }
 }
 
@@ -1204,7 +1277,7 @@ impl Network {
     /// over bare stop lists `runs` (no platform preferences; passes `vias`, already settled for `runs`): open orders
     /// pass `[r0, r1]`, closed orders pass `[stops, &[]]` (`LapMode::Circle` first when closing/keeping a circle, else
     /// `Either`).
-    pub fn plain_cycle(&self, runs: [&[u32]; 2], line: Option<u32>, vias: &[crate::track::vias::Via]) -> Option<Cycle> {
+    pub fn plain_cycle(&self, runs: [&[u32]; 2], line: Option<u32>, vias: &[crate::track::vias::Via], view: View) -> Option<Cycle> {
         if runs[0].len() < 2 { return None; }
         let closed = stops_closed(runs[0]);
         let one_way = closed && runs[1].is_empty();
@@ -1220,7 +1293,7 @@ impl Network {
         let try_lap = |lap: LapMode| {
             let cr = CycleRuns {
                 runs, vias: [&v0, &v1], one_way, tram, line, turn_s,
-                exact: [&[], &[]], lap, no_partway: false,
+                exact: [&[], &[]], lap, no_partway: false, view,
             };
             self.route_cycle(&cr).or_else(|| self.propose_cycle(&cr, &mut Candidates::default()).map(|p| p.cycle)).filter(|cy| !cy.runs[0].is_empty())
         };
@@ -1244,7 +1317,7 @@ impl Network {
         };
         let cr = CycleRuns {
             runs, vias: [&[], &[]], one_way, tram, line: None, turn_s,
-            exact: [&[], &[]], lap: LapMode::Either, no_partway: false,
+            exact: [&[], &[]], lap: LapMode::Either, no_partway: false, view: View::Planned,
         };
         self.route_cycle(&cr).map(|cy| { let [p, _] = cy.runs; p }).filter(|p| !p.is_empty())
     }
@@ -1297,7 +1370,7 @@ impl Network {
                         cycle: Cycle { runs: [r0, r1],
                             #[cfg(test)]
                             entries: [l0.cycle.entries[0].clone(), l1.cycle.entries[0].clone()],
-                            cost_s: l0.cycle.cost_s + l1.cycle.cost_s, capped: l0.cycle.capped || l1.cycle.capped },
+                            cost_s: l0.cycle.cost_s + l1.cycle.cost_s, past: l0.cycle.past || l1.cycle.past, capped: l0.cycle.capped || l1.cycle.capped },
                         laid: l0.laid.into_iter().chain(l1.laid).collect(),
                     };
                     Some((p, d0.into_iter().chain(d1).collect()))
@@ -1364,7 +1437,10 @@ impl Network {
             .filter(|(p, _)| self.lap_kind(c.runs[0], &p.cycle.runs[0]) == LoopKind::Balloon);
         match (circle, balloon) {
             (Some(o), Some(b)) => {
-                let (ko, kb) = (c.real_cost_s(o.0.cycle.cost_s, LoopKind::Circle), c.real_cost_s(b.0.cycle.cost_s, LoopKind::Balloon));
+                let (ko, kb) = (
+                    (o.0.cycle.past, c.real_cost_s(o.0.cycle.cost_s, LoopKind::Circle)),
+                    (b.0.cycle.past, c.real_cost_s(b.0.cycle.cost_s, LoopKind::Balloon)),
+                );
                 Some(if kb < ko { (b.0, b.1, true) } else { (o.0, o.1, false) })
             }
             (Some(o), None) => Some((o.0, o.1, false)),
@@ -1403,7 +1479,37 @@ impl Network {
                 }
             }
         }
-        Some((Proposal { shunt_m: e, cycle: Cycle { runs, #[cfg(test)] entries, cost_s: f.cost, capped: pass.capped }, laid: f.laid }, cands.map(|o| o.disabled).unwrap_or_default()))
+        Some((Proposal { shunt_m: e, cycle: Cycle { runs, #[cfg(test)] entries, cost_s: f.cost, past: f.past, capped: pass.capped }, laid: f.laid }, cands.map(|o| o.disabled).unwrap_or_default()))
+    }
+
+    /// Whether stored paths `[run0, run1]` for `stops` take any `past` step (stub move past an unbuilt
+    /// station/crossover, or shunt across an unbuilt station's cut). When `stations_only` is true, only stub moves
+    /// past an unbuilt station count (not ones past an unbuilt crossover alone).
+    pub fn paths_past(&self, stops: &[u32], paths: [&[PathEntry]; 2], stations_only: bool) -> bool {
+        let e = self.shunt_m(stops);
+        paths.iter().any(|&path| {
+            if path.windows(2).any(|w| {
+                self.stub_move_past(w[0], w[1])
+                    && (!stations_only || self.station(self.path_nodes(w[0]).1).is_some_and(|s| !s.built))
+            }) {
+                return true;
+            }
+            path.iter().any(|&p| self.at_cut(p) && !self.station_built(self.path_nodes(p).1))
+                && path.windows(2).any(|w| self.turns_back(w[0], w[1]))
+                && self.shunt_spans(e, stops, path).into_iter().any(|(k, m)| {
+                    path[k - m..k - 1].iter().any(|&h| self.at_cut(h))
+                })
+        })
+    }
+
+    /// Whether stored cycle `runs` takes any `past` step in `c.view`.
+    pub fn cycle_past(&self, c: &CycleRuns, runs: &[Vec<PathEntry>; 2]) -> bool {
+        c.view == View::Planned && self.paths_past(c.runs[0], [&runs[0], &runs[1]], false)
+    }
+
+    /// `cycle_cost` paired with `cycle_past` as a `RouteCost`.
+    pub fn cycle_rank(&self, c: &CycleRuns, runs: &[Vec<PathEntry>; 2]) -> Option<RouteCost> {
+        Some(RouteCost::new(self.cycle_past(c, runs), self.cycle_cost(c, runs)?))
     }
 
     /// T-5417: effective-seconds cost of a stored cycle `[run0, run1]` under the same cost function as `route_cycle`

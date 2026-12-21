@@ -2,7 +2,7 @@
 //! Unrelated valid lines stay frozen; only edited, broken/mended, or bridged (a drawn crossover, track laid again under them) lines are re-derived.
 
 use super::*;
-use crate::track::net::{path_key, with_part, CycleInput};
+use crate::track::net::{path_key, with_part, CycleInput, RouteCost, View};
 use crate::track::complexes::ComplexesOnce;
 use crate::track::runs::{autofill_in, resplit, resplit_routed, seed_empty_lap1, settle_auto, stops_moved, PathHint, Runs};
 
@@ -23,34 +23,41 @@ pub(super) enum Why { Edited, Broken, Bridged, Kept, Settle }
 pub(super) struct Frozen {
     pub(super) live: Vec<bool>,
     pub(super) broken: Vec<bool>,
+    pub(super) built: Vec<bool>,
     pub(super) stops: Vec<Vec<u32>>,
     runs: Vec<Option<Runs>>,
     pub(super) vias: Vec<usize>,
     /// The return each valid line ran before the edit (`back_path` is worked out live, so after it it is the new one).
     pub(super) backs: Vec<Option<Vec<PathEntry>>>,
+    /// Whether a planned line's pre-edit stored path took a `past` step (may become unmarked once a new crossover is drawn).
+    pub(super) past: Vec<bool>,
     /// What a line returning on the partner track ran before a crossover the player draws on its piece: its stored runs
-    /// swap tracks at a terminus where no train can, so they price no turn (`f64::INFINITY`: no cycle closed).
-    pub(super) cycle_s: Vec<(u32, f64)>,
+    /// swap tracks at a terminus where no train can, so they price no turn (`RouteCost::INF`: no cycle closed).
+    pub(super) cycle_s: Vec<(u32, RouteCost)>,
 }
 
 impl Frozen {
     pub(super) fn capture(net: &Network, info: &OpInfo, manual_xo: bool) -> Self {
         let n = net.line_count();
-        let (mut live, mut broken, mut stops, mut runs, mut vias, mut backs) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
+        let (mut live, mut broken, mut built, mut stops, mut runs, mut vias, mut backs, mut past) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
         for l in 0..n as u32 {
             let (ok, brk) = (is_rail_parent(net, l), net.line_broken.get(l as usize).copied().unwrap_or(false));
+            let is_built = ok && net.line_constructed(l);
             live.push(ok);
             broken.push(brk);
+            built.push(is_built);
             stops.push(if ok { net.line_stops(l).to_vec() } else { vec![] });
             runs.push(None);
             vias.push(if ok { net.line_vias(l).len() } else { 0 });
-            backs.push((ok && !brk).then(|| net.back_path(l).unwrap_or_default()));
+            let back = (ok && !brk).then(|| net.back_path(l).unwrap_or_default());
+            past.push(ok && !brk && !is_built && back.as_deref().is_some_and(|bp| net.paths_past(net.line_stops(l), [net.line_path(l), bp], false)));
+            backs.push(back);
         }
         let cycle_s = (0..n as u32)
             .filter(|&l| manual_xo && live[l as usize] && !broken[l as usize] && net.line_back[l as usize].is_none() && net.line_path(l).iter().any(|&p| info.hosts.contains(&path_edge(p))))
-            .map(|l| (l, net.line_data(l).and_then(|d| CycleInput::filled(net, l, &d)).and_then(|oc| net.route_cycle(&oc.runs())).map_or(f64::INFINITY, |cy| cy.cost_s)))
+            .map(|l| (l, net.line_data(l).and_then(|d| CycleInput::filled(net, l, &d, View::of_built(built[l as usize]))).and_then(|oc| net.route_cycle(&oc.runs())).map_or(RouteCost::INF, |cy| cy.rank())))
             .collect();
-        let mut frozen = Self { live, broken, stops, runs, vias, backs, cycle_s };
+        let mut frozen = Self { live, broken, built, stops, runs, vias, backs, past, cycle_s };
         frozen.hold(net, &info.lines);
         frozen.hold(net, &info.station_lines);
         frozen
@@ -226,7 +233,8 @@ impl TrackWorld {
                 for (i, &broken) in was.broken.iter().enumerate() {
                     let l = i as u32;
                     if broken && is_rail_parent(net, l) && pool.binary_search(&l).is_err() {
-                        let route = net.line_data(l).and_then(|d| CycleInput::filled(net, l, &d)).and_then(|input| net.route_cycle(&input.runs()));
+                        let view = View::of_built(was.built.get(l as usize).copied().unwrap_or(false));
+                        let route = net.line_data(l).and_then(|d| CycleInput::filled(net, l, &d, view)).and_then(|input| net.route_cycle(&input.runs()));
                         assert!(route.is_none(), "skipped a repairable line {l}");
                     }
                 }
@@ -308,12 +316,19 @@ impl TrackWorld {
             let Some(mut d) = net.line_data(l) else { continue };
             // (the return it ran: kept, else its partner run back)
             let old_back = was.backs.get(l as usize).cloned().flatten().unwrap_or_else(|| net.back_path(l).unwrap_or_default());
+            let view = View::of_built(was.built.get(l as usize).copied().unwrap_or(false));
             let route_once = |ld: &LineData| {
-                CycleInput::filled(net, l, ld).and_then(|oc| {
+                CycleInput::filled(net, l, ld, view).and_then(|oc| {
                     let cr = oc.runs();
                     let cy = net.route_cycle(&cr)?;
-                    let old_s = || was.cycle_s.iter().find(|x| x.0 == l).map(|x| x.1).or_else(|| net.cycle_cost(&cr, &[ld.path.clone(), old_back.clone()]));
-                    if why == Why::Bridged && !old_s().is_some_and(|old_s| cy.cost_s + 1.0 <= old_s) { return None; }
+                    let was_past = was.past.get(l as usize).copied().unwrap_or(false);
+                    let old_s = || {
+                        was.cycle_s.iter().find(|x| x.0 == l).map(|x| x.1).or_else(|| {
+                            let paths = [ld.path.clone(), old_back.clone()];
+                            net.cycle_rank(&cr, &paths).map(|c| RouteCost::new(c.past || was_past, c.secs))
+                        })
+                    };
+                    if why == Why::Bridged && !old_s().is_some_and(|old_s| cy.rank().better_than(old_s, 1.0)) { return None; }
                     Some((cy.runs, ()))
                 })
             };

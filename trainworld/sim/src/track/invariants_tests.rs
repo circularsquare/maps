@@ -537,7 +537,7 @@ fn t5540_run1_only_piece_edit_rebuilds_line() {
     // Run 1 pinned back via S; with its kept return dropped below, `back_run` routes it by those stops
     let mut d = t.w.net.line_data(l).unwrap();
     d.runs[1] = [sb, ss, sa].into_iter().map(super::runs::RunStop::auto).collect();
-    assert!(super::net::CycleInput::on_track(&t.w.net, l, &mut d), "precondition: asymmetric cycle routes");
+    assert!(super::net::CycleInput::on_track(&t.w.net, l, &mut d, super::net::View::Planned), "precondition: asymmetric cycle routes");
     for rs in &mut d.runs[1] {
         rs.pin = super::runs::Pin::Pinned;
     }

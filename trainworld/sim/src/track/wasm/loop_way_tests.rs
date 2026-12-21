@@ -72,7 +72,7 @@ fn t6122_both_ways_ring_on_one_way_track_is_broken() {
     assert!(!a.w.net.line_one_way[l as usize], "setting stays Both ways");
     assert_eq!(a.w.net.line_back[l as usize], back_before, "stored lap 1 kept");
     let ld = a.w.net.line_data(l).unwrap();
-    assert!(crate::track::net::CycleInput::route(&a.w.net, l, &ld).is_none(), "no two-lap cycle exists");
+    assert!(crate::track::net::CycleInput::route(&a.w.net, l, &ld, crate::track::net::View::Planned).is_none(), "no two-lap cycle exists");
     // set One way by the player: runs one lap, no termini, counts kept
     assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
     assert_eq!(a.w.svc.lines[l as usize].kind, LoopKind::Circle);

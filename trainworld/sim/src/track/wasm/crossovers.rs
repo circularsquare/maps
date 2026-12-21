@@ -305,7 +305,7 @@ fn single_chain(net: &Network, start_e: u32, start_w: u32, max_dist: f64, statio
         let fwd = cur_w == 0;
         out.push(SingleSeg { edge: cur_e, fwd, dist0: dist, len });
         let start_s = if fwd { 0.0 } else { len };
-        if net.anchor_obstacle(cur_e, start_s, fwd, station, Some([0, 0]), aggressive).is_some() {
+        if net.anchor_obstacle(cur_e, start_s, fwd, station, Some([0, 0]), aggressive, crate::track::net::View::Planned).is_some() {
             break;
         }
         dist += len;
@@ -751,7 +751,7 @@ impl TrackApi {
         let net = &self.w.net;
         let mut last: Option<WalkStep> = None;
         net.walk_turnback_side::<()>(edge, start_s, fwd, slots, Walk::Throat, |st| {
-            let obs = net.anchor_obstacle(st.edge, st.start_s, st.fwd, station, Some(st.slots), aggressive);
+            let obs = net.anchor_obstacle(st.edge, st.start_s, st.fwd, station, Some(st.slots), aggressive, crate::track::net::View::Planned);
             if obs.is_some() {
                 last = None;
                 WalkAction::Stop
@@ -918,11 +918,6 @@ impl TrackApi {
     pub(super) fn rail_lines(&self) -> impl Iterator<Item = u32> + '_ {
         let net = &self.w.net;
         (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l))
-    }
-
-    /// Whether any live rail or tram line uses crossover `xo` (`line_crossovers`).
-    fn is_crossover_used(&self, xo: u32) -> bool {
-        self.rail_lines().any(|l| self.line_crossovers(l).contains(&xo))
     }
 
     /// Reconstruct `TurnbackRecord` for an auto-placed crossover reloaded from a save so cleanup can restore
@@ -1135,7 +1130,7 @@ impl TrackApi {
         if d.runs[0].is_empty() {
             d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &d.stops, d.one_way, None);
         }
-        if CycleInput::on_track(&self.w.net, id, &mut d) {
+        if CycleInput::on_track(&self.w.net, id, &mut d, crate::track::net::View::Planned) {
             Op::Line { id, data: Some(d) }
         } else {
             base_op
@@ -1189,7 +1184,7 @@ impl TrackApi {
             let base_op = if is_rail && !enabled { self.cycle_on_track(id, base_op) } else { base_op };
             return self.commit_turnback_op(id, base_op, kind);
         };
-        let sent_unrouted = self.w.net.line_path(id).is_empty() && CycleInput::line(&self.w.net, id).is_some();
+        let sent_unrouted = self.w.net.line_path(id).is_empty() && CycleInput::line(&self.w.net, id, crate::track::net::View::Planned).is_some();
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
         let no_room = self.lay_line(id, false, MidRun::UntilClosed, refuse_room, false, &mut laid, seed).err();
         let still_empty = self.w.net.line_path(id).is_empty();
@@ -1235,16 +1230,10 @@ impl TrackApi {
         }
     }
 
-    /// T-4798: run `remove_line` for a rail/tram line, removing any blueprint turnback crossovers left unused by it.
-    pub(super) fn run_remove_line_turnbacks(&mut self, id: u32, base_op: Op) -> u32 {
-        let enabled = self.turnbacks_enabled();
-        let old_xos = if enabled && self.w.net.line_ok(id) {
-            self.line_crossovers(id)
-        } else {
-            vec![]
-        };
-        let needs_clean = old_xos.iter().any(|&xo| self.is_blueprint_turnback(xo));
-        if !needs_clean {
+    /// Sketch `base_op`, clean up any blueprint auto crossovers in `old_xos` left unneeded, and commit both as one
+    /// batch (falling back to `base_op` alone if the combined batch fails).
+    pub(super) fn run_and_clean(&mut self, base_op: Op, old_xos: &[u32]) -> u32 {
+        if !old_xos.iter().any(|&xo| self.is_blueprint_turnback(xo)) {
             return self.run_answered(base_op);
         }
         let Ok(base_inv) = self.w.sketch(base_op.clone(), false) else {
@@ -1252,7 +1241,7 @@ impl TrackApi {
         };
         let mut sketched = vec![base_inv];
         let mut extra_ops: Vec<Op> = vec![];
-        self.sketch_cleanup_turnbacks(&old_xos, &mut sketched, &mut extra_ops);
+        self.sketch_cleanup_turnbacks(old_xos, &mut sketched, &mut extra_ops);
         for inv in sketched.into_iter().rev() {
             self.w.unsketch(inv);
         }
@@ -1266,6 +1255,18 @@ impl TrackApi {
             return self.run_answered(base_op);
         }
         r
+    }
+
+    /// T-4798: run `remove_line` for a rail/tram line, removing any blueprint turnback crossovers left unused by it.
+    pub(super) fn run_remove_line_turnbacks(&mut self, id: u32, base_op: Op) -> u32 {
+        let old_xos = if self.turnbacks_enabled() && self.w.net.line_ok(id) {
+            let mut xos = self.line_crossovers(id);
+            xos.extend(self.waits_for(id));
+            xos
+        } else {
+            vec![]
+        };
+        self.run_and_clean(base_op, &old_xos)
     }
 }
 
@@ -1372,7 +1373,13 @@ impl TrackApi {
         if !self.turnbacks_enabled() || base_ops.is_empty() || lines.is_empty() {
             return (vec![], vec![], vec![], vec![]);
         }
-        let old_xos: Vec<u32> = lines.iter().flat_map(|&l| self.line_crossovers(l)).filter(|&x| self.is_blueprint_turnback(x)).collect();
+        let mut old_xos: Vec<u32> = lines
+            .iter()
+            .flat_map(|&l| self.line_crossovers(l).into_iter().chain(self.waits_for(l)))
+            .filter(|&x| self.is_blueprint_turnback(x))
+            .collect();
+        old_xos.sort_unstable();
+        old_xos.dedup();
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.to_vec()) };
         let Ok(base_inv) = self.w.sketch(base_op, false) else { return (vec![], vec![], vec![], vec![]) };
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
@@ -1546,7 +1553,7 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                     d = ld;
                 }
             }
-            let runs = CycleInput::route(net, *id, &d)?;
+            let runs = CycleInput::route(net, *id, &d, crate::track::net::View::Planned)?;
             d.back = CycleInput::apply_runs(net, *id, &mut d, runs);
             if !super::platforms::on_track_ok(net, *id, &d, *allow_dup) {
                 return None;
@@ -1612,7 +1619,7 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                     v.s = s;
                 }
             }
-            let runs = CycleInput::route(net, *id, &d)?;
+            let runs = CycleInput::route(net, *id, &d, crate::track::net::View::Planned)?;
             d.back = CycleInput::apply_runs(net, *id, &mut d, runs);
             Some((*id, d))
         }
@@ -1644,7 +1651,7 @@ impl TrackApi {
             PendingLineEdit::Line { id, data, .. } | PendingLineEdit::Detour { id, data, .. } => (*id, data, false),
             PendingLineEdit::Via { id, data, .. } => (*id, data, true),
         };
-        let Some(inp) = CycleInput::of(&self.w.net, id, d, false) else { return (PlacerOutcome::Unreachable, None) };
+        let Some(inp) = CycleInput::of(&self.w.net, id, d, crate::track::net::View::Planned) else { return (PlacerOutcome::Unreachable, None) };
         let inp = if via { inp.without_plats() } else { inp };
         let mut laid = Laid::default();
         let mut known = turns::seed_known(&laid, seed);
@@ -1798,11 +1805,14 @@ impl TrackApi {
         }
         // 1. Clean up any stale unused temporary auto-blueprints across the network.
         let mut cleaned = 0usize;
-        let stale: Vec<u32> = self.placed_turnbacks.keys().map(|&(xo, _)| xo).filter(|&xo| self.is_blueprint_turnback(xo) && !self.is_crossover_used(xo)).collect();
+        let candidates: Vec<u32> = self.placed_turnbacks.keys().map(|&(xo, _)| xo).collect();
+        let stale = self.unneeded_turnbacks(&candidates);
         if !stale.is_empty() {
             let mut sketched = vec![];
             let mut clean_ops = vec![];
-            self.sketch_cleanup_turnbacks(&stale, &mut sketched, &mut clean_ops);
+            for &xo in &stale {
+                self.drop_turnback_ops(xo, &mut sketched, &mut clean_ops);
+            }
             for inv in sketched.into_iter().rev() {
                 self.w.unsketch(inv);
             }

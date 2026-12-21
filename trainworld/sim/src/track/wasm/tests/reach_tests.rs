@@ -246,6 +246,7 @@ fn t7198_short_room_lengthens_and_breaks_the_line() {
     let x = 343.0 + 2.0 * draw::PLAT_TURNOUT_CLEAR + room + 50.0;
     let e = edge_under(&a, x, 0.0);
     assert_eq!(a.add_station_as(3, e, x, 0.0, 100, "Near".into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(a.set_station_props(n, 340, "End".into()), 0, "{}", a.issues());
     let before = a.line_crossovers(l);
     let xo = *before.iter().min_by(|&&p, &&q| a.crossover_spot(p)[0].total_cmp(&a.crossover_spot(q)[0])).unwrap();
@@ -459,7 +460,7 @@ fn t6932_short_crossover_room_refusal_names_stations() {
     let mut ld = a.w.net.line_data(l).unwrap();
     ld.runs = crate::track::runs::autofill(&a.w.net, &ld.runs, &[st_a, st_b, st_c], false, None);
     assert!(crate::track::wasm::platforms::settle_edit(&a.w.net, l, &mut ld, false));
-    let inp = CycleInput::of(&a.w.net, l, &ld, false).expect("cycle input");
+    let inp = CycleInput::of(&a.w.net, l, &ld, crate::track::net::View::Planned).expect("cycle input");
     assert!(a.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()).is_none(), "room gate drops short crossover");
     let relaxed = a.w.net.propose_cycle(&inp.runs(), &mut Candidates { any_room: true, ..Candidates::default() }).expect("any_room closes");
     assert!(relaxed.laid.iter().any(|c| c.short), "relaxed cycle lays a short candidate");
@@ -542,7 +543,7 @@ fn t6934_platform_filled_part_offers_no_through_crossover() {
     let mut ld = a.w.net.line_data(l).unwrap();
     ld.runs = crate::track::runs::autofill(&a.w.net, &ld.runs, &[st_a, st_b, st_c], false, None);
     assert!(crate::track::wasm::platforms::settle_edit(&a.w.net, l, &mut ld, false));
-    let inp = CycleInput::of(&a.w.net, l, &ld, false).expect("cycle input");
+    let inp = CycleInput::of(&a.w.net, l, &ld, crate::track::net::View::Planned).expect("cycle input");
     assert!(
         a.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()).is_none(),
         "strict propose_cycle must return no proposal on platform-filled piece {e_mid}"

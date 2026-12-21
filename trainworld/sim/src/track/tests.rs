@@ -1196,7 +1196,7 @@ pub(super) fn line_data(w: &TrackWorld, stops: &[u32], id: u32, trains: Option<[
         let runs = super::runs::autofill(&w.net, &[vec![], vec![]], stops, false, None);
         let r0: Vec<u32> = runs[0].iter().map(|s| s.node).collect();
         let r1: Vec<u32> = if super::net::stops_closed(stops) { vec![] } else { runs[1].iter().map(|s| s.node).collect() };
-        let [p, _] = w.net.plain_cycle([&r0, &r1], None, &[]).expect("no route").runs;
+        let [p, _] = w.net.plain_cycle([&r0, &r1], None, &[], crate::track::net::View::Planned).expect("no route").runs;
         p
     };
     let loop_kind = w.net.lap_kind(stops, &path);
@@ -1515,9 +1515,9 @@ fn a_route_without_a_reversal_wins_when_similar() {
         station(&mut w, n, 200);
     }
     let len = |w: &TrackWorld, path: &[PathEntry]| path.iter().map(|&x| w.net.edge_len[crate::track::net::path_edge(x) as usize]).sum::<f64>();
-    let [path, _] = w.net.plain_cycle([&[p, s, q], &[q, s, p]], None, &[]).unwrap().runs;
+    let [path, _] = w.net.plain_cycle([&[p, s, q], &[q, s, p]], None, &[], crate::track::net::View::Planned).unwrap().runs;
     assert!(w.net.path_reversals(&path).is_empty());
-    let [pq, _] = w.net.plain_cycle([&[p, q], &[q, p]], None, &[]).unwrap().runs;
+    let [pq, _] = w.net.plain_cycle([&[p, q], &[q, p]], None, &[], crate::track::net::View::Planned).unwrap().runs;
     let back = 6000.0 + len(&w, &pq);
     let fwd = len(&w, &path);
     assert!(fwd > back && fwd < back + 3000.0, "{fwd} vs {back}");
@@ -2275,7 +2275,7 @@ fn loops_save_round_trip_and_open_again() {
     let mut d = w.net.line_data(c).unwrap();
     d.stops.pop();
     let rev: Vec<u32> = d.stops.iter().rev().copied().collect();
-    let [path, _] = w.net.plain_cycle([&d.stops, &rev], None, &[]).unwrap().runs;
+    let [path, _] = w.net.plain_cycle([&d.stops, &rev], None, &[], crate::track::net::View::Planned).unwrap().runs;
     d.path = path;
     edit_line(&mut w, c, d).unwrap();
     let ls = &w.svc.lines[c as usize];

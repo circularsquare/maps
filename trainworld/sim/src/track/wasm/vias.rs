@@ -205,7 +205,7 @@ fn run_hop_cands(
 /// platform picks, matching the crossover planner's Via input). When `no_partway` is set, its first try stays
 /// unbounded so a cut by `ub` never triggers the fallback retry without `no_partway`.
 pub(super) fn route_via_cand(net: &Network, id: u32, d: &LineData, free_plats: bool, ub: f64) -> Option<(CycleInput, Cycle)> {
-    let inp = CycleInput::filled(net, id, d)?;
+    let inp = CycleInput::filled(net, id, d, crate::track::net::View::Planned)?;
     let inp = if free_plats { inp.without_plats() } else { inp };
     let mut cr = inp.runs();
     let cy = if cr.no_partway {
@@ -248,7 +248,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
     let mut ret_cands: Option<Vec<(u8, u32, (u32, u32))>> = None;
     let build_ret = || run_hop_cands(1, &back_stops, &back_stops, after, prefer);
 
-    type OnTrackBest = (bool, f64, Vec<Via>, [Vec<PathEntry>; 2], Via);
+    type OnTrackBest = (bool, crate::track::net::RouteCost, Vec<Via>, [Vec<PathEntry>; 2], Via);
     let run_pass1 = |ret_cands: &mut Option<Vec<(u8, u32, (u32, u32))>>| -> (Option<OnTrackBest>, bool) {
         let mut best: Option<OnTrackBest> = None;
         let mut capped = false;
@@ -273,8 +273,8 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                     let placed = Via { hop, hop_idx, run, ..v };
                     let mut cand = d.clone();
                     cand.vias.insert(pos, placed);
-                    // Only bound once `best` keeps its return: a `keeps_back` candidate beats a `!keeps_back` best at any cost.
-                    let ub = best.as_ref().filter(|b| b.0).map_or(f64::INFINITY, |b| b.1 - 0.001);
+                    // Only bound once `best` keeps its return and is non-past: a `keeps_back` or non-past candidate beats it at any cost.
+                    let ub = best.as_ref().filter(|b| b.0).map_or(f64::INFINITY, |b| b.1.search_limit() - 0.001);
                     let Some((inp, cy)) = route_via_cand(net, id, &cand, false, ub) else { continue };
                     capped |= cy.capped;
                     if cy.runs[0].is_empty()
@@ -290,8 +290,8 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                         continue;
                     }
                     let keeps_back = one_way_loop || !is_loop || !cy.runs[1].is_empty();
-                    let c = cy.cost_s;
-                    if best.as_ref().map_or(true, |b| (keeps_back && !b.0) || (keeps_back == b.0 && c < b.1 - 0.001)) {
+                    let c = cy.rank();
+                    if best.as_ref().map_or(true, |b| (keeps_back && !b.0) || (keeps_back == b.0 && c.better_than(b.1, 0.001))) {
                         *best = Some((keeps_back, c, cand.vias, cy.runs, placed));
                     }
                 }
@@ -326,8 +326,8 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
         return Some(ViaSlot::OnTrack(vias, runs, placed));
     }
 
-    let mut best3: Option<(bool, f64, Vec<Via>, Via)> = None;
-    let try_propose = |cands: &[(u8, u32, (u32, u32))], best3: &mut Option<(bool, f64, Vec<Via>, Via)>| {
+    let mut best3: Option<(bool, crate::track::net::RouteCost, Vec<Via>, Via)> = None;
+    let try_propose = |cands: &[(u8, u32, (u32, u32))], best3: &mut Option<(bool, crate::track::net::RouteCost, Vec<Via>, Via)>| {
         for &(run, hop_idx, hop) in cands {
             if one_way_loop && run == 1 {
                 continue;
@@ -341,7 +341,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                 let placed = Via { hop, hop_idx, run, ..v };
                 let mut cand = d.clone();
                 cand.vias.insert(pos, placed);
-                let Some(inp) = CycleInput::of(net, id, &cand, false) else { continue };
+                let Some(inp) = CycleInput::of(net, id, &cand, crate::track::net::View::Planned) else { continue };
                 let inp = inp.without_plats();
                 let r = run as usize;
                 let cr = inp.runs();
@@ -361,8 +361,8 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                     continue;
                 }
                 let keeps_back = one_way_loop || !is_loop || !prop.cycle.runs[1].is_empty();
-                let c = prop.cycle.cost_s;
-                if best3.as_ref().map_or(true, |b| (keeps_back && !b.0) || (keeps_back == b.0 && c < b.1 - 0.001)) {
+                let c = prop.cycle.rank();
+                if best3.as_ref().map_or(true, |b| (keeps_back && !b.0) || (keeps_back == b.0 && c.better_than(b.1, 0.001))) {
                     *best3 = Some((keeps_back, c, cand.vias, placed));
                 }
             }

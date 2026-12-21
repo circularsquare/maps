@@ -1668,7 +1668,7 @@ fn set_exact_runs_for(t: &mut crate::track::wasm::TrackApi, id: u32, fwd_stops: 
     }
     d.runs[0] = fwd_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect();
     d.runs[1] = back_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect();
-    if !crate::track::net::CycleInput::on_track(net, id, &mut d) {
+    if !crate::track::net::CycleInput::on_track(net, id, &mut d, crate::track::net::View::Planned) {
         return 1;
     }
     for run in &mut d.runs {

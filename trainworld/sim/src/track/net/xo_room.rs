@@ -295,11 +295,12 @@ impl Network {
         skip: u32,
         slots: Option<[usize; 2]>,
         aggressive: bool,
+        view: View,
     ) -> Option<f64> {
         let mut best: Option<f64> = None;
         let max_margin = if aggressive { AGGRESSIVE_PLAT_CLEAR } else { PLAT_TURNOUT_CLEAR };
         for p in self.platforms_on(e, max_margin) {
-            if p.node == skip {
+            if p.node == skip || (view == View::AsBuilt && !self.station_built(p.node)) {
                 continue;
             }
             let hits = p.hits_slots(self, e, slots);
@@ -329,6 +330,7 @@ impl Network {
         w: u32,
         slots: [usize; 2],
         facing: Option<bool>,
+        view: View,
     ) -> Option<(u32, u32, u32, [usize; 2], bool)> {
         let m = self.end_node(e, w);
         if !self.node_ok(m) || self.port_count(m) < 3 {
@@ -339,6 +341,9 @@ impl Network {
         let mut facing_hit: Option<(u32, u32, u32, [usize; 2], bool)> = None;
         for &c in self.node_ports[m as usize].ends() {
             let (s, sw) = (c >> 1, c & 1);
+            if view == View::AsBuilt && !self.edge_built[s as usize] {
+                continue;
+            }
             let Some(run) = self.crossover(s) else { continue };
             let m2 = self.end_node(s, 1 - sw);
             let (mut mid_e, mut mid_w, mut mid_slots) = first;
@@ -384,11 +389,12 @@ impl Network {
         fwd: bool,
         slots: [usize; 2],
         line: Option<[&[PathEntry]; 2]>,
+        view: View,
         mut hit: impl FnMut(&[ThroatStep]) -> Option<T>,
     ) -> Option<T> {
         let mut branch = Vec::with_capacity(WALK_LEGS);
         let mut best: Option<(f64, T)> = None;
-        self.throat_walk_dfs(station, edge, start_s, fwd, slots, 0.0, line, &mut branch, &mut hit, &mut best);
+        self.throat_walk_dfs(station, edge, start_s, fwd, slots, 0.0, line, view, &mut branch, &mut hit, &mut best);
         best.map(|(_, v)| v)
     }
 
@@ -402,11 +408,12 @@ impl Network {
         slots: [usize; 2],
         dist: f64,
         line: Option<[&[PathEntry]; 2]>,
+        view: View,
         branch: &mut Vec<ThroatStep>,
         hit: &mut impl FnMut(&[ThroatStep]) -> Option<T>,
         best: &mut Option<(f64, T)>,
     ) {
-        if self.anchor_obstacle(edge, start_s, fwd, station, Some(slots), false).is_some() {
+        if self.anchor_obstacle(edge, start_s, fwd, station, Some(slots), false, view).is_some() {
             return;
         }
         let next_dist = dist + if fwd { self.edge_len[edge as usize] - start_s } else { start_s };
@@ -445,7 +452,7 @@ impl Network {
                 }
                 let nfwd = ow == 0;
                 let nstart_s = if nfwd { 0.0 } else { self.edge_len[oe as usize] };
-                self.throat_walk_dfs(station, oe, nstart_s, nfwd, nslots, next_dist, line, branch, hit, best);
+                self.throat_walk_dfs(station, oe, nstart_s, nfwd, nslots, next_dist, line, view, branch, hit, best);
             }
         }
         branch.pop();
@@ -464,11 +471,12 @@ impl Network {
         slots: [usize; 2],
         facing: Option<bool>,
         line: Option<[&[PathEntry]; 2]>,
+        view: View,
     ) -> Option<(u32, u32, u32, [usize; 2])> {
-        self.throat_walk(station, edge, start_s, fwd, slots, line, |branch| {
+        self.throat_walk(station, edge, start_s, fwd, slots, line, view, |branch| {
             let last = branch.last()?;
             let (single, mid_e, mid_other_w, mid_slots, _) =
-                self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, facing)?;
+                self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, facing, view)?;
             Some((single, mid_e, mid_other_w, mid_slots))
         })
     }
@@ -485,7 +493,7 @@ impl Network {
     /// Chainage window and nearest anchor-station obstacle on `step.edge` ahead of `step.start_s` in `step.fwd`.
     pub(in crate::track) fn turn_step_window(&self, step: &WalkStep, station: u32, aggressive: bool) -> ((f64, f64), Option<f64>) {
         let len = self.edge_len[step.edge as usize];
-        let obs = self.anchor_obstacle(step.edge, step.start_s, step.fwd, station, Some(step.slots), aggressive);
+        let obs = self.anchor_obstacle(step.edge, step.start_s, step.fwd, station, Some(step.slots), aggressive, View::Planned);
         let window = if step.fwd { (step.start_s, obs.unwrap_or(len)) } else { (obs.unwrap_or(0.0), step.start_s) };
         (window, obs)
     }
@@ -537,10 +545,10 @@ impl Network {
             return TurnRoom::default();
         };
         let mate_for = |f: bool| {
-            self.throat_walk(station, e, start_s, fwd, slots, None, |branch| {
+            self.throat_walk(station, e, start_s, fwd, slots, None, View::Planned, |branch| {
                 let last = branch.last()?;
                 let (x, mid_e, w, pair, _) =
-                    self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, Some(f))?;
+                    self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, Some(f), View::Planned)?;
                 (self.crossover(x).and_then(|r| r.only_host()) == Some(mid_e) && self.host_room(mid_e, w, pair, None))
                     .then_some(())
             })
@@ -551,7 +559,7 @@ impl Network {
         let walk = self.turn_walk_fits(station, e, start_s, fwd, slots, 0.0, 0, &mut seen);
         let mut last: Option<WalkStep> = None;
         self.walk_turnback_side::<()>(e, start_s, fwd, slots, Walk::Throat, |st| {
-            if self.anchor_obstacle(st.edge, st.start_s, st.fwd, station, Some(st.slots), true).is_some() {
+            if self.anchor_obstacle(st.edge, st.start_s, st.fwd, station, Some(st.slots), true, View::Planned).is_some() {
                 last = None;
                 WalkAction::Stop
             } else {

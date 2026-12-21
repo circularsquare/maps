@@ -433,7 +433,7 @@ fn t5674_resplit_invariant_across_leg_flips() {
                 let bp = net.back_path(l).unwrap_or_default();
                 let stale = resplit_routed(net, l, &d, Some([&d.path, &bp]), &cx, |trial| {
                     let mut t = trial.clone();
-                    crate::track::net::CycleInput::on_track(net, l, &mut t)
+                    crate::track::net::CycleInput::on_track(net, l, &mut t, crate::track::net::View::Planned)
                         .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], ()))
                 });
                 assert!(stale.is_none(), "rh={right_hand} {tag} line {l} resplit_routed not None: {:?}\nstored={:?}", stale.map(|x| x.0), net.line_runs(l));
@@ -532,8 +532,8 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         assert!(runs[1].iter().any(|rs| rs.node == w_st && rs.serves == e_st), "rh={right_hand}: run 1 lists node W, serves E: {runs:?}");
 
         let mut d = net.line_data(l).unwrap();
-        assert!(CycleInput::on_track(net, l, &mut d), "rh={right_hand}: routes on existing track");
-        let ci = CycleInput::of(net, l, &d, true).unwrap();
+        assert!(CycleInput::on_track(net, l, &mut d, crate::track::net::View::Planned), "rh={right_hand}: routes on existing track");
+        let ci = CycleInput::of(net, l, &d, crate::track::net::View::Planned).unwrap();
         let cr = ci.runs();
         let cy = net.route_cycle(&cr).expect("cycle");
         let cost = net.cycle_cost(&cr, &cy.runs).expect("cycle_cost");

@@ -286,7 +286,8 @@ impl<'a> Pass<'a> {
         let (mut prepaid, mut best): (Vec<Candidate>, Option<Found>) = (vec![], None);
         loop {
             let limit = best.as_ref().map_or(ub, |f| f.cost);
-            let found = self.search(starts, Some(off), &prepaid, limit).filter(|f| f.cost < limit);
+            let found = self.search(starts, Some(off), &prepaid, limit)
+                .filter(|f| best.as_ref().is_none_or(|b| (f.past, f.cost) < (b.past, b.cost)));
             let Some(f) = found else { return best };
             let new: Vec<Candidate> = f.laid.iter().filter(|c| !prepaid.contains(c)).copied().collect();
             best = Some(f);
@@ -321,7 +322,10 @@ impl<'a> Pass<'a> {
                 self.with_cands(starts, &o, ub)
             };
             let (fa, fb) = (without(a), without(b));
-            let (wa, wb) = (fa.as_ref().map_or(f64::INFINITY, |y| y.cost), fb.as_ref().map_or(f64::INFINITY, |y| y.cost));
+            let (wa, wb) = (
+                fa.as_ref().map_or((true, f64::INFINITY), |y| (y.past, y.cost)),
+                fb.as_ref().map_or((true, f64::INFINITY), |y| (y.past, y.cost)),
+            );
             let (loser, next) = if wa <= wb { (a, fa) } else { (b, fb) };
             off.disabled.push(loser);
             #[cfg(test)]

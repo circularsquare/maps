@@ -1,4 +1,4 @@
-use super::{Network, PathEntry};
+use super::{Network, PathEntry, View};
 use crate::track::shunt::FarTurn;
 
 type Part<T> = Option<Box<[T]>>;
@@ -9,8 +9,8 @@ pub(in crate::track) struct StepCache {
     moves: Part<(Exit, bool)>,
     turns: Part<Exit>,
     ways_out: Part<Exit>,
-    stubs: Part<(Exit, f64, bool, bool)>,
-    shunts: [Part<(Exit, f64)>; 2],
+    stubs: Part<(Exit, f64, bool, bool, bool)>,
+    shunts: [Part<(Exit, f64, bool)>; 2],
 }
 
 #[derive(Clone, Copy)]
@@ -26,6 +26,7 @@ pub(in crate::track) struct StepRules<'a> {
     pub shunt: Option<ShuntRule<'a>>,
     pub from_shunt: bool,
     pub far: FarTurn<'a>,
+    pub view: View,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -42,6 +43,7 @@ pub(in crate::track) struct Step {
     pub q: PathEntry,
     pub time_s: f64,
     pub kind: StepKind,
+    pub past: bool,
 }
 
 impl Network {
@@ -53,14 +55,14 @@ impl Network {
             self.moves_from_bent(st).filter_map(|(q, _, bent)| Some((exit(q)?, bent))).collect()
         });
         for &((q, time_s), bent) in moves.iter() {
-            emit(Step { q, time_s, kind: StepKind::Move { bent } });
+            emit(Step { q, time_s, kind: StepKind::Move { bent }, past: false });
         }
         if rules.may_turn {
             let turns = cache.turns.get_or_insert_with(|| {
                 self.turns_from(st).filter_map(|(q, _)| exit(q)).collect()
             });
             for &(q, time_s) in turns.iter() {
-                emit(Step { q, time_s, kind: StepKind::Turn });
+                emit(Step { q, time_s, kind: StepKind::Turn, past: false });
             }
         }
         if rules.from_shunt {
@@ -68,20 +70,20 @@ impl Network {
                 self.shunt_out(st).filter_map(exit).collect()
             });
             for &(q, time_s) in ways.iter() {
-                emit(Step { q, time_s, kind: StepKind::ShuntOut });
+                emit(Step { q, time_s, kind: StepKind::ShuntOut, past: false });
             }
         }
         // Include reversals even if the first state here cannot turn. Their price belongs to the state.
         let stubs = cache.stubs.get_or_insert_with(|| {
-            self.stub_steps(st, Some(0.0)).filter_map(|(q, _, slow)| {
-                Some((exit(q)?, slow, self.turns_back(st, q), self.stub_shunt_out_ok(st, q)))
+            self.stub_steps(st, Some(0.0), View::Planned).filter_map(|(q, _, slow, past)| {
+                Some((exit(q)?, slow, self.turns_back(st, q), self.stub_shunt_out_ok(st, q), past))
             }).collect()
         });
-        for &((q, time_s), slow_s, rev, shunt_out_ok) in stubs.iter() {
+        for &((q, time_s), slow_s, rev, shunt_out_ok, past) in stubs.iter() {
             if (rules.from_shunt && shunt_out_ok) || (rev && !rules.may_turn) {
                 continue;
             }
-            emit(Step { q, time_s, kind: StepKind::Stub { rev, slow_s } });
+            emit(Step { q, time_s, kind: StepKind::Stub { rev, slow_s }, past: past && rules.view == View::Planned });
         }
         if let Some(sh) = rules.shunt {
             let shunts = cache.shunts[sh.slot].get_or_insert_with(|| self.shunts_from(st).filter_map(|h0| {
@@ -93,11 +95,12 @@ impl Network {
                 for &h in &legs[..legs.len() - 1] {
                     total += self.entry_time(h) + self.entry_time(self.shunt_back(h)?);
                 }
-                Some((exit(back0)?, total))
+                let past = legs[..legs.len() - 1].iter().any(|&h| self.at_cut(h));
+                Some((exit(back0)?, total, past))
             }).collect());
             let metres = 2.0 * sh.shunt_m;
-            for &((q, time_s), secs) in shunts.iter() {
-                emit(Step { q, time_s, kind: StepKind::Shunt { secs, metres } });
+            for &((q, time_s), secs, past) in shunts.iter() {
+                emit(Step { q, time_s, kind: StepKind::Shunt { secs, metres }, past: past && rules.view == View::Planned });
             }
         }
     }

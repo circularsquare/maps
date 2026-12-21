@@ -327,7 +327,7 @@ fn load_fill(bytes: &[u8], level: u32) -> TrackWorld {
 }
 
 fn assert_no_more_turns(net: &Network, l: u32) {
-    let inp = crate::track::net::CycleInput::line(net, l).unwrap();
+    let inp = crate::track::net::CycleInput::line(net, l, crate::track::net::View::Planned).unwrap();
     let mut turns = crate::track::net::Candidates::turnbacks();
     let proposal = net.propose_cycle(&inp.runs(), &mut turns).unwrap();
     assert!(proposal.laid.is_empty(), "line {l} still wants {:?}", proposal.laid);
@@ -351,7 +351,7 @@ fn t6400_load_routed_line_gets_the_edit_crossovers() {
     assert_eq!(a.set_line_with_trains(1, &v, 4, 2, 0, 30.0, 180.0, 0, 0, "V".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let cost = |net: &Network| {
-        let inp = crate::track::net::CycleInput::line(net, 0).unwrap();
+        let inp = crate::track::net::CycleInput::line(net, 0, crate::track::net::View::Planned).unwrap();
         net.route_cycle(&inp.runs()).unwrap().cost_s
     };
     a.w.net.line_runs[0][0].last_mut().unwrap().pin = crate::track::runs::Pin::Pinned;

@@ -689,9 +689,46 @@ impl TrackApi {
         }
         match self.moved(node, x, y) {
             Ok((Op::Batch(v), _)) if v.is_empty() => self.noop(),
-            Ok((op, _)) => self.run(op),
+            Ok((op, _)) => self.run_move_nodes(&[node], op),
             Err(i) => self.refuse(i),
         }
+    }
+
+    fn run_move_nodes(&mut self, nodes: &[u32], op: Op) -> u32 {
+        if !self.turnbacks_enabled() {
+            return self.run(op);
+        }
+        let mut touched = vec![];
+        for &n in nodes {
+            if self.w.net.station(n).is_some_and(|s| !s.built) {
+                if let Some((e, _)) = self.w.net.anchor_of(n) {
+                    if self.w.net.edge_built[e as usize] {
+                        touched.push(e);
+                    }
+                }
+                for &c in self.w.net.ports_at(n).ends() {
+                    let e = c >> 1;
+                    if self.w.net.edge_built[e as usize] {
+                        touched.push(e);
+                    }
+                }
+            }
+        }
+        if touched.is_empty() {
+            return self.run(op);
+        }
+        touched.sort_unstable();
+        touched.dedup();
+        let mut lines = self.w.net.lines_over(&touched);
+        lines.sort_unstable();
+        lines.dedup();
+        let mut waited = vec![];
+        for l in lines {
+            waited.extend(self.waits_for(l));
+        }
+        waited.sort_unstable();
+        waited.dedup();
+        self.commit_station_relay(vec![op], &touched, &waited, |a, o| a.run(o))
     }
 
     /// What `move_node` would do, without doing it: `[ok (1/0), cost change US$M, edges, then
@@ -787,7 +824,7 @@ impl TrackApi {
         }
         match self.moved_by(nodes, dx, dy) {
             Ok((Op::Batch(v), _)) if v.is_empty() => self.noop(),
-            Ok((op, _)) => self.run(op),
+            Ok((op, _)) => self.run_move_nodes(nodes, op),
             Err(i) => self.refuse(i),
         }
     }

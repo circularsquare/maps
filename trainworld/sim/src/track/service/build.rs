@@ -504,7 +504,7 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
     ls.stops = net.line_stops(l).to_vec();
     if ls.stops.len() < 2 { return ls; }
     let stops = ls.stops.as_slice();
-    let Some(input) = CycleInput::of(net, l, &d, true) else { return ls };
+    let Some(input) = CycleInput::of(net, l, &d, crate::track::net::View::of_built(running)) else { return ls };
     let cycle = input.runs();
     let back_rows = d.back.as_ref().map(|_| d.return_rows(net).1).unwrap_or_default();
     let back = d.back.filter(|_| !cycle.one_way).map(|b| (b.stops, b.path));

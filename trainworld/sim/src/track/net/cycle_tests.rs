@@ -144,7 +144,7 @@ fn t5415_circles_carry_on() {
     let net = &w.net;
     let (cw, ccw) = ([a, b, c, a], [a, c, b, a]);
     for one_way in [true, false] {
-        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false };
+        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::default(), no_partway: false, view: View::Planned };
         let cy = net.route_cycle(&runs).unwrap_or_else(|| panic!("one_way {one_way}: a cycle"));
         assert_eq!(cy.runs[1].is_empty(), one_way, "{cy:?}");
         for r in cy.runs.iter().filter(|r| !r.is_empty()) {
@@ -176,6 +176,7 @@ fn t6021_exact_loops_keep_no_partway() {
             exact: [&[], &[]],
             lap: LapMode::Balloon,
             no_partway: true,
+            view: View::Planned,
         })
         .expect("around-the-loop balloon lap");
     let around_lap = &around.runs[0];
@@ -193,7 +194,7 @@ fn t6021_exact_loops_keep_no_partway() {
         outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
         only: vec![], fare_dist: false, exact: true, runs: runs_data, vias: vec![], xo_drops: vec![], back: None,
     };
-    let exact_routed = CycleInput::route(net, id, &d_exact).expect("exact balloon routes");
+    let exact_routed = CycleInput::route(net, id, &d_exact, View::Planned).expect("exact balloon routes");
     assert_eq!(
         net.partway(&[&exact_routed[0]], 1),
         0,
@@ -229,6 +230,7 @@ fn t6021_exact_loops_keep_no_partway() {
             exact: [&[], &[]],
             lap: LapMode::Circle,
             no_partway: true,
+            view: View::Planned,
         })
         .expect("full circle lap around triangle");
     let ring_lap = &ring.runs[0];
@@ -246,7 +248,7 @@ fn t6021_exact_loops_keep_no_partway() {
         outer: vec![], day: 0, one_way: true, loop_kind: LoopKind::Circle, limit: 0, weekend: Default::default(),
         only: vec![], fare_dist: false, exact: true, runs: cruns, vias: vec![], xo_drops: vec![], back: None,
     };
-    let exact_circle = CycleInput::route(net, cid, &dc).expect("exact circle routes");
+    let exact_circle = CycleInput::route(net, cid, &dc, View::Planned).expect("exact circle routes");
     assert_eq!(
         net.partway(&[&exact_circle[0]], 0),
         0,
@@ -258,7 +260,7 @@ fn t6021_exact_loops_keep_no_partway() {
         rs.place = None;
         rs.side = crate::track::runs::EXACT_ONLY;
     }
-    let normal_circle = CycleInput::route(net, cid, &dc).expect("normal circle routes");
+    let normal_circle = CycleInput::route(net, cid, &dc, View::Planned).expect("normal circle routes");
     assert!(
         net.partway(&[&normal_circle[0]], 0) > 0,
         "normal circle reverses partway to skip the 20 km arc"
@@ -282,6 +284,7 @@ fn t7199_last_stop_stays_in_bounds_on_loops_and_open_lines() {
         exact: [&[], &[]],
         lap: LapMode::Circle,
         no_partway: false,
+        view: View::Planned,
     };
     HopBounds::with(net, |bounds| {
         let pass = Pass::new(net, &loop_cr, CYCLE_SETTLE_MAX, 0.0, true, false, true, &[], &[], bounds)
@@ -307,6 +310,7 @@ fn t7199_last_stop_stays_in_bounds_on_loops_and_open_lines() {
         exact: [&[], &[]],
         lap: LapMode::Either,
         no_partway: false,
+        view: View::Planned,
     };
     HopBounds::with(net, |bounds| {
         let pass = Pass::new(net, &open_cr, CYCLE_SETTLE_MAX, 0.0, true, false, false, &[], &[], bounds)

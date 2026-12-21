@@ -194,6 +194,7 @@ fn t5695_run_end_turnaround_counted_once() {
         exact: [&[], &[]],
         lap: LapMode::Balloon,
         no_partway: false,
+        view: crate::track::net::View::Planned,
     };
     let cy = a.w.net.route_cycle(&cr).expect("tail-turning balloon lap");
     let lap = cy.runs[0].clone();
@@ -212,7 +213,7 @@ fn t5695_run_end_turnaround_counted_once() {
     assert_eq!(terms, vec![s.first], "one terminus at First, none at tail_end");
     assert!(a.turn_limits().is_empty(), "tail turn is not a partway turn limit");
     let rt_180 = a.w.svc.lines[id as usize].round_trip[0];
-    let inp = CycleInput::line(&a.w.net, id).expect("cycle input");
+    let inp = CycleInput::line(&a.w.net, id, crate::track::net::View::Planned).expect("cycle input");
     assert!((a.w.net.cycle_cost(&inp.runs(), &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6);
     // Raising turnaround_s by 120 s lengthens the round trip by 120 s (1x, not 2x).
     d.turnaround_s = 300.0;
@@ -237,7 +238,7 @@ fn t5695_run_end_turnaround_counted_once() {
         .map(|r| a.w.svc.cap.res[r].node)
         .collect();
     assert!(!terms.contains(&sp), "no terminus at lent turn Suur-Paala: {terms:?}");
-    let inp = CycleInput::line(&a.w.net, l).expect("cycle input");
+    let inp = CycleInput::line(&a.w.net, l, crate::track::net::View::Planned).expect("cycle input");
     assert!((a.w.net.cycle_cost(&inp.runs(), &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "open cycle_cost matches router");
     let rt_180 = a.w.svc.lines[l as usize].round_trip[0];
     d.turnaround_s = 300.0;
@@ -260,6 +261,7 @@ fn t5695_run_end_turnaround_counted_once() {
         exact: [&[], &[]],
         lap: LapMode::default(),
         no_partway: false,
+        view: crate::track::net::View::Planned,
     };
     let cy = a.w.net.route_cycle(&cr_open).expect("open cycle turning on tail behind First");
     assert!((a.w.net.cycle_cost(&cr_open, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "tail-turn open cycle_cost matches router");
@@ -308,6 +310,7 @@ fn t5695_run_end_turnaround_counted_once() {
         exact: [&[], &[]],
         lap: LapMode::default(),
         no_partway: false,
+        view: crate::track::net::View::Planned,
     };
     let cy = a.w.net.route_cycle(&cr_neg).expect("cycle reversing at tail_end after First");
     assert!(cy.runs[0].iter().any(|&p| a.w.net.path_nodes(p).1 == s.tail_end), "run 0 reverses at tail_end after First");
@@ -337,6 +340,7 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
             exact: [&[], &[]],
             lap: LapMode::Balloon,
             no_partway: false,
+            view: crate::track::net::View::Planned,
         };
         let cy = a.w.net.route_cycle(&cr).expect("balloon lap");
         let lap = cy.runs[0].clone();

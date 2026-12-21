@@ -24,6 +24,20 @@ use std::f64::consts::PI;
 /// or PI a hair from a node is made.
 pub const SPLIT_ROOM: f64 = 5.0;
 
+/// Which track state a route search or throat walk sees: built only (running lines, reach, detours),
+/// or planned (lines being made or edited, placers).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum View {
+    AsBuilt,
+    Planned,
+}
+
+impl View {
+    pub fn of_built(built: bool) -> Self {
+        if built { Self::AsBuilt } else { Self::Planned }
+    }
+}
+
 /// What a newly installed file changes in the edges it reaches (`Network::rework_ground`).
 #[derive(Clone, Copy)]
 enum Ground {
@@ -1711,7 +1725,7 @@ pub(crate) use xo_room::free_between;
 mod steps;
 pub(in crate::track) use steps::{ShuntRule, StepCache, StepKind, StepRules};
 mod cycle;
-pub use cycle::{line_runs_once, made, quicker, run_stop_nodes, Candidate, Candidates, Cycle, CycleInput, CycleRuns, HopBounds, LapMode, Proposal, Reach, TurnCosts};
+pub use cycle::{line_runs_once, made, quicker, run_stop_nodes, Candidate, Candidates, Cycle, CycleInput, CycleRuns, HopBounds, LapMode, Proposal, Reach, RouteCost, TurnCosts};
 #[cfg(test)]
 pub use cycle::{bound_mode, with_bound, Bound};
 mod spread;

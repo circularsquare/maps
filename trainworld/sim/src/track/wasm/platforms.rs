@@ -645,6 +645,7 @@ pub(super) fn simple_split(net: &Network, id: u32, d: &LineData) -> Option<LineD
 
 #[derive(Clone)]
 struct SlotPrice {
+    past: bool,
     #[cfg(test)]
     seconds: f64,
     #[cfg(test)]
@@ -662,7 +663,7 @@ pub(in crate::track) struct RouteMemo {
 #[derive(Clone)]
 pub(in crate::track) struct StopPick {
     pub(super) runs: Runs,
-    pub(super) price: f64,
+    pub(super) price: crate::track::net::RouteCost,
     pub(super) route: Option<RouteMemo>,
 }
 
@@ -700,7 +701,7 @@ fn route_on_track(
             if !check {
                 return (hit.result.clone(), false, hit.seed.clone());
             }
-            let fresh = route_on_track_fresh(net, id, d, limit);
+            let fresh = route_on_track_fresh(net, id, d, crate::track::net::View::Planned, limit);
             #[cfg(test)]
             {
                 fn line_of(r: &Result<(LineData, SlotPrice), LineData>) -> Result<&LineData, &LineData> {
@@ -714,7 +715,7 @@ fn route_on_track(
             return fresh;
         }
     }
-    route_on_track_fresh(net, id, d, limit)
+    route_on_track_fresh(net, id, d, crate::track::net::View::Planned, limit)
 }
 
 fn routing_base<'a>(net: &Network, id: u32, d: &'a LineData) -> std::borrow::Cow<'a, LineData> {
@@ -737,14 +738,15 @@ fn routing_base<'a>(net: &Network, id: u32, d: &'a LineData) -> std::borrow::Cow
     std::borrow::Cow::Borrowed(d)
 }
 
-fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
+fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, view: crate::track::net::View, limit: f64) -> (Result<(LineData, SlotPrice), LineData>, bool, Option<super::crossovers::CycleSeed>) {
     let base = routing_base(net, id, d);
-    let (cycle, cut, searched) = CycleInput::route_under(net, id, &base, limit);
+    let (cycle, cut, searched) = CycleInput::route_under(net, id, &base, view, limit);
     let result = match cycle {
         Some(cy) => {
             let mut ld = base.into_owned();
             ld.back = CycleInput::apply_runs(net, id, &mut ld, cy.runs);
             Ok((ld, SlotPrice {
+                past: cy.past,
                 #[cfg(test)]
                 seconds: cy.cost_s,
                 #[cfg(test)]
@@ -757,8 +759,8 @@ fn route_on_track_fresh(net: &Network, id: u32, d: &LineData, limit: f64) -> (Re
 }
 
 /// Loop offers must pass the same checks as a stop click (R36).
-pub(super) fn route_existing(net: &Network, id: u32, d: &LineData, allow_dup: bool) -> Option<LineData> {
-    route_on_track(net, id, d, f64::INFINITY, None).0.ok().map(|(ld, _)| ld).filter(|ld| on_track_ok(net, id, ld, allow_dup))
+pub(super) fn route_existing(net: &Network, id: u32, d: &LineData, allow_dup: bool, view: crate::track::net::View) -> Option<LineData> {
+    route_on_track_fresh(net, id, d, view, f64::INFINITY).0.ok().map(|(ld, _)| ld).filter(|ld| on_track_ok(net, id, ld, allow_dup))
 }
 
 /// T-5729 / T-5667 / T-6026: moving a balloon's first stop (its turning end) unsets its loop kind (`apply_runs`
@@ -790,16 +792,16 @@ pub(super) fn beats_choice(
     net: &Network,
     id: u32,
     d0: &LineData,
-    old: (usize, f64, &Runs, Option<&LineData>),
+    old: (usize, crate::track::net::RouteCost, &Runs, Option<&LineData>),
     old_spread: &mut Option<f64>,
-    new: (usize, f64, &Runs, Option<&LineData>),
+    new: (usize, crate::track::net::RouteCost, &Runs, Option<&LineData>),
 ) -> bool {
     let (i_old, c_old, r_old, ld_old) = old;
     let (i_new, c_new, r_new, ld_new) = new;
-    if c_new < c_old - 0.001 {
+    if c_new.better_than(c_old, 0.001) {
         return true;
     }
-    if c_new > c_old + 0.001 {
+    if c_old.better_than(c_new, 0.001) {
         return false;
     }
     let appended = |r: &Runs| {
@@ -840,8 +842,8 @@ pub(super) fn choose_runs_in(
     d0: &LineData,
     cands: &[Runs],
     auto_xo: bool,
-    initial: Option<f64>,
-) -> Option<(usize, f64, Option<LineData>, f64, Option<RouteMemo>)> {
+    initial: Option<crate::track::net::RouteCost>,
+) -> Option<(usize, crate::track::net::RouteCost, Option<LineData>, crate::track::net::RouteCost, Option<RouteMemo>)> {
     if cands.is_empty() {
         return None;
     }
@@ -853,7 +855,7 @@ pub(super) fn choose_runs_in(
             let mut cuts = vec![];
             let on = with_bound(Bound::On, || price_slots(net, id, d0, cands, auto_xo, initial, true, |i| cuts.push(i)));
             let off = with_bound(Bound::Off, || price_slots(net, id, d0, cands, auto_xo, initial, true, |_| {}));
-            let pick = |x: &Option<(usize, f64, Option<LineData>, f64, Option<RouteMemo>)>| x.as_ref().map(|p| p.0);
+            let pick = |x: &Option<(usize, crate::track::net::RouteCost, Option<LineData>, crate::track::net::RouteCost, Option<RouteMemo>)>| x.as_ref().map(|p| p.0);
             if pick(&on) != pick(&off) && matches!(&off, Some((i, _, None, _, _)) if cuts.contains(i)) {
                 thread_local! { static EXCEPTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
                 EXCEPTIONS.with(|n| {
@@ -892,10 +894,11 @@ fn price_slots(
     d0: &LineData,
     cands: &[Runs],
     auto_xo: bool,
-    initial: Option<f64>,
+    initial: Option<crate::track::net::RouteCost>,
     #[cfg(test)] check_price: bool,
     mut skipped: impl FnMut(usize),
-) -> Option<(usize, f64, Option<LineData>, f64, Option<RouteMemo>)> {
+) -> Option<(usize, crate::track::net::RouteCost, Option<LineData>, crate::track::net::RouteCost, Option<RouteMemo>)> {
+    use crate::track::net::RouteCost;
     #[cfg(test)]
     let bounded = crate::track::net::bound_mode() != crate::track::net::Bound::Off;
     #[cfg(not(test))]
@@ -908,7 +911,7 @@ fn price_slots(
         order.sort_by(|&a, &b| lengths[a].total_cmp(&lengths[b]));
     }
     let d0_ends = run_ends(&d0.runs);
-    let mut best: Option<(usize, f64, f64, Option<f64>, Option<LineData>, Option<RouteMemo>)> = None;
+    let mut best: Option<(usize, RouteCost, RouteCost, Option<f64>, Option<LineData>, Option<RouteMemo>)> = None;
     crate::track::net::HopBounds::scoped(net, || {
         for i in order {
             let cand = &cands[i];
@@ -918,10 +921,14 @@ fn price_slots(
                 continue;
             }
             let end_move = auto_xo && run_ends(cand) != d0_ends;
-            let bound = best.as_ref().map_or(f64::INFINITY, |b| b.1).min(initial.unwrap_or(f64::INFINITY));
+            let bound = match (best.as_ref().map(|b| b.1), initial) {
+                (Some(a), Some(b)) => a.min(b),
+                (Some(a), None) | (None, Some(a)) => a,
+                (None, None) => RouteCost::INF,
+            }.search_limit();
             if bounded && end_move && bound.is_finite() {
                 let floor_of = |line: &LineData| {
-                    CycleInput::of(net, id, line, false).and_then(|inp| net.cycle_floor(&inp.runs()))
+                    CycleInput::of(net, id, line, crate::track::net::View::Planned).and_then(|inp| net.cycle_floor(&inp.runs()))
                 };
                 let base = routing_base(net, id, &ld);
                 let skip = floor_of(&base).is_some_and(|f| f > bound + 0.001)
@@ -937,23 +944,24 @@ fn price_slots(
             let limit = if !bounded || end_move { f64::INFINITY } else { bound };
             let (result, cut, seed) = route_on_track(net, id, &ld, limit, None);
             let (cost, routed) = match &result {
-                Ok((routed, _router)) if on_track_ok(net, id, routed, false) => {
-                    let Some(cost) = super::route_search::line_cycle_cost(net, id, routed) else { continue };
+                Ok((routed, router)) if on_track_ok(net, id, routed, false) => {
+                    let Some(cost_s) = super::route_search::line_cycle_cost(net, id, routed) else { continue };
+                    let cost = RouteCost::new(router.past, cost_s);
                     #[cfg(test)]
                     if check_price {
-                        let input = CycleInput::filled(net, id, routed).unwrap();
+                        let input = CycleInput::filled(net, id, routed, crate::track::net::View::Planned).unwrap();
                         let back = super::route_search::line_back(net, routed);
-                        input.runs().assert_visits(net, [&routed.path, &back], &_router.entries, Some(i));
-                        input.runs().assert_price(_router.seconds, cost, Some(i));
+                        input.runs().assert_visits(net, [&routed.path, &back], &router.entries, Some(i));
+                        input.runs().assert_price(router.seconds, cost_s, Some(i));
                     }
                     if auto_xo && run_ends(&routed.runs) != d0_ends {
                         let post = unrouted(net, routed);
                         let mut filter = super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, true);
-                        if let Some(p) = CycleInput::of(net, id, &post, false)
+                        if let Some(p) = CycleInput::of(net, id, &post, crate::track::net::View::Planned)
                             .and_then(|inp| net.propose_cycle(&inp.runs(), &mut filter))
-                            .filter(|p| !p.laid.is_empty() && p.cycle.cost_s < cost)
+                            .filter(|p| !p.laid.is_empty() && p.cycle.rank().lt(cost))
                         {
-                            (p.cycle.cost_s, None)
+                            (p.cycle.rank(), None)
                         } else {
                             (cost, Some(routed.clone()))
                         }
@@ -975,16 +983,16 @@ fn price_slots(
                     if net.new_dup_refused(id, target, false) {
                         continue;
                     }
-                    let Some(inp) = CycleInput::of(net, id, target, false) else { continue };
+                    let Some(inp) = CycleInput::of(net, id, target, crate::track::net::View::Planned) else { continue };
                     let mut filter = super::crossovers::propose_cands(super::crossovers::MidRun::UntilClosed, false);
                     let Some(p) = net.propose_cycle(&inp.runs(), &mut filter) else { continue };
                     if p.laid.is_empty() {
                         continue;
                     }
-                    (p.cycle.cost_s, None)
+                    (p.cycle.rank(), None)
                 }
             };
-            if initial.is_some_and(|limit| cost > limit + 0.001) {
+            if initial.is_some_and(|limit| limit.better_than(cost, 0.001)) {
                 continue;
             }
             let wins = match &mut best {
@@ -1015,14 +1023,14 @@ pub(super) fn choose_runs(
     choose_runs_in(net, id, d0, cands, auto_xo, None).map(|(i, _, ld, _, _)| (i, ld))
 }
 
-/// `choose_runs` also returning the winning cycle's cost in seconds, priced as the cycle its commit builds.
+/// `choose_runs` also returning the winning cycle's rank (`RouteCost`), priced as the cycle its commit builds.
 pub(super) fn choose_runs_cost(
     net: &Network,
     id: u32,
     d0: &LineData,
     cands: &[Runs],
     auto_xo: bool,
-) -> Option<(usize, f64, Option<LineData>)> {
+) -> Option<(usize, crate::track::net::RouteCost, Option<LineData>)> {
     choose_runs_in(net, id, d0, cands, auto_xo, None).map(|(i, cost, ld, _, _)| (i, cost, ld))
 }
 

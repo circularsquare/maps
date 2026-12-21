@@ -224,7 +224,7 @@ fn her_t5348_turn_past_crossover() {
             let (w0, w1, _) = run.window(net, at);
             assert!((w1 - w0 - e).abs() < 1e-6, "{label} run {r}: way back drawn over E={e}: {w0}..{w1}");
         }
-        let ci = CycleInput::line(net, l).expect("CycleInput");
+        let ci = CycleInput::line(net, l, super::net::View::Planned).expect("CycleInput");
         let cr = ci.runs();
         let priced = net.cycle_cost(&cr, &paths).expect("cycle_cost");
         let cy = net.route_cycle(&cr).expect("route_cycle");
@@ -396,7 +396,7 @@ fn her_t5348_shunt_through_plain_joint() {
             let (w0, w1, _) = run.window(net, at);
             assert!((w1 - w0 - rem).abs() < 1e-6, "{label} run {r}: reversal leg drawn over rem={rem}: {w0}..{w1}");
         }
-        let ci = CycleInput::line(net, l).expect("CycleInput");
+        let ci = CycleInput::line(net, l, super::net::View::Planned).expect("CycleInput");
         let cr = ci.runs();
         let priced = net.cycle_cost(&cr, &paths).expect("cycle_cost");
         let cy = net.route_cycle(&cr).expect("route_cycle");

@@ -158,8 +158,9 @@ fn t6342_bounded_pick_matches() {
         let mut far = near.runs.clone();
         far[0].swap(1, 3);
         // Equal proposal prices have no routed spread. The farther, earlier slot was tried last.
-        assert!(beats_choice(net, id, &before, (3, 100.0, &near.runs, None), &mut None, (1, 100.0, &far, None)));
-        assert!(beats_choice(net, id, &before, (3, 100.0, &near.runs, Some(&near)), &mut None, (1, 100.0, &near.runs, Some(&near))));
+        let c = crate::track::net::RouteCost::new(false, 100.0);
+        assert!(beats_choice(net, id, &before, (3, c, &near.runs, None), &mut None, (1, c, &far, None)));
+        assert!(beats_choice(net, id, &before, (3, c, &near.runs, Some(&near)), &mut None, (1, c, &near.runs, Some(&near))));
         near.runs
     });
     assert_eq!(click(Bound::On), click(Bound::Off));
@@ -548,7 +549,7 @@ fn t5916_one_way_double_line() -> (crate::track::wasm::test_util::scenes::Straig
     let mut cand = s.a.w.net.line_data(l).unwrap();
     cand.runs = super::lines::removal_runs(&s.a.w.net, l, &cand, |rs| rs.node != d && rs.serves != d);
     assert!(
-        crate::track::net::CycleInput::route(&s.a.w.net, l, &cand).is_none(),
+        crate::track::net::CycleInput::route(&s.a.w.net, l, &cand, crate::track::net::View::Planned).is_none(),
         "premise: A-B-C must close no cycle on existing track"
     );
     (s, l, [a, b, c, d])

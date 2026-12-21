@@ -283,7 +283,34 @@ impl TrackApi {
         let net = &self.w.net;
         let mut ops = vec![];
         let stops = self.stop_nodes(stations);
-        let edges: HashSet<u32> = edges.iter().copied().collect();
+        let mut edges: HashSet<u32> = edges.iter().copied().collect();
+        // Constructing an unbuilt station (whether alone, via a line, or in Construct all with a crossover row
+        // switched off) brings along the blueprint crossovers that running lines wait for at that station's end.
+        let unbuilt: Vec<u32> = stops.iter().copied().filter(|&n| net.node_ok(n) && !net.station_built(n)).collect();
+        if !unbuilt.is_empty() {
+            let mut touched: Vec<u32> = vec![];
+            for &n in &unbuilt {
+                if let Some((e, _)) = net.anchor_of(n) {
+                    touched.push(e);
+                } else {
+                    touched.extend(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1));
+                }
+            }
+            if !touched.is_empty() {
+                touched.sort_unstable();
+                touched.dedup();
+                let mut waiting = net.lines_over(&touched);
+                waiting.sort_unstable();
+                waiting.dedup();
+                for l in waiting {
+                    for xo in self.waits_for_stations(l, Some(&unbuilt)) {
+                        if net.edge_ok(xo) && !net.edge_built[xo as usize] {
+                            edges.insert(xo);
+                        }
+                    }
+                }
+            }
+        }
         // T-4864: include active (non-`off`) connected `MovePlan` groups atomically: all active
         // groups for Construct all, or active groups touched by `edges`/`stations` otherwise.
         let (applying, remaining) = if net.move_plan.is_empty() {
@@ -832,8 +859,16 @@ impl TrackApi {
                 Err(i) => return self.refuse(i),
             };
             let st = plan.stations;
+            let mut waited = vec![];
+            if self.turnbacks_enabled() && st.iter().any(|&s| self.w.net.node_ok(s) && !self.w.net.station_built(s)) {
+                for l in self.rail_lines() {
+                    waited.extend(self.waits_for(l));
+                }
+                waited.sort_unstable();
+                waited.dedup();
+            }
             let ops = if pre.is_empty() { plan.ops } else { [pre.clone(), plan.ops].concat() };
-            let r = self.run_answered(Op::Batch(ops));
+            let r = self.run_and_clean(Op::Batch(ops), &waited);
             if r == 0 {
                 self.removal_done = plan.took;
                 return 0;

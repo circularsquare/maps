@@ -199,7 +199,7 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
         let express = k >= ends.len();
         k += 1;
         let (a, b) = ends[c];
-        let Some(cy) = w.net.plain_cycle([&[a, b], &[b, a]], None, &[]) else { continue };
+        let Some(cy) = w.net.plain_cycle([&[a, b], &[b, a]], None, &[], crate::track::net::View::Planned) else { continue };
         let [path, _] = cy.runs;
         let mut stops = station_nodes(&w.net, &path);
         if express {

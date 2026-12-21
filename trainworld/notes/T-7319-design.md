@@ -7,7 +7,7 @@ Paths are under `trainworld/sim/src/track/`. Where this differs from landing 11b
 - **No last-choice price.** Routes are ordered by (past, cost): `Cycle` carries `past: bool` and `Pass::search` takes every route without a past step before any with one. `cost_s` stays real seconds, `LAST_CHOICE_S` is not added, and `cycle_cost` and `lap_price` stay as they are. This closes the two whole-save searches the price would have caused (wasm/order_table.rs `prepare_with`, wasm/route_search.rs `turn_offers`).
 - **`HopTable` (wasm/order_table.rs) runs its own search** outside `train_steps`: `stub_steps` takes `View`, so it can't be forgotten there either. Check the other direct readers too: validate.rs `turnless`, stations.rs `first_stop_point_as`, platgoal.rs `stub_arrivals`, and `Pass::run`'s `shunt_walk`.
 - **`apply_removal` asks who waits** when `plan.stations` holds an unbuilt station, so a deleted piece of track that carries one counts.
-- **A new line that only passes the blueprint station, with no room for a crossover, goes through**, as a running line there does, and stops at Construct if there is still no turn. One that stops at the station is refused with "No room for crossovers", as on master. Test both.
+- **A new line that only passes the blueprint station, with no room for a crossover, goes through**, as a running line there does, and stops at Construct if there is still no turn. One that stops at the station is saved but does not run, as on master. Test both.
 - **Plan change 6 (lengthening) needs no refusal and no new wording of E32:** the built crossover stays until Construct, which then moves it and prices it, as the check shows. That is R33 read plainly. Its own task, not this landing.
 
 ## 1. The findings, checked in the code
@@ -63,7 +63,7 @@ Paths are under `trainworld/sim/src/track/`. Where this differs from landing 11b
 ## 6. Tests (each must fail on the tree as it is, except where noted)
 - **Finding 1:** place Mid, lengthen First over the waited crossover, and in a second case Mid. One blueprint crossover stands clear of the longer platform, the line's route and round trip are unchanged, and it runs after Construct all.
 - **Finding 2:** built double track, one crossover about 420 m from First, Mid placed, then four lines: First to Second passing Mid; First, Mid, Second (the line that stops at Mid and goes on); a running line that gains Mid as a stop; a planned line ending at Mid. The first three get a blueprint crossover at once. Construct the line, then the station: each still runs, on the same crossover.
-- **No room:** a running line past Mid with no room for a crossover takes a stop edit elsewhere and keeps its turn. A new line stopping at Mid and going on is refused with "No room for crossovers", as on master.
+- **No room:** a running line past Mid with no room for a crossover takes a stop edit elsewhere and keeps its turn. A new line stopping at Mid and going on is saved but does not run, as on master.
 - **Finding 3:** a running Terminal line with built scissors some way out, Mid between, once with room for a laid-ahead crossover and once without: `end_places` stays 2, `missing_crossover` stays false, runs equal.
 - **Finding 4:** with a waited crossover in the save, deleting unrelated track and its preview do no route search (`scans`).
 - **Finding 5:** Mid placed where nothing fits, moved to where one does: one blueprint crossover, one undo takes back both, and the line runs after Construct all.

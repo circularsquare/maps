@@ -225,7 +225,7 @@ fn an_edit_works_out_only_the_components_it_touches() {
     let shorter = {
         let mut d = w.net.line_data(b2).unwrap();
         let rev: Vec<u32> = nb[..4].iter().rev().copied().collect();
-        let [path, _] = w.net.plain_cycle([&nb[..4], &rev], None, &[]).unwrap().runs;
+        let [path, _] = w.net.plain_cycle([&nb[..4], &rev], None, &[], crate::track::net::View::Planned).unwrap().runs;
         (d.stops, d.path) = (nb[..4].to_vec(), path);
         super::wasm::mend::cycle_line(&mut w, b2, d)
     };
