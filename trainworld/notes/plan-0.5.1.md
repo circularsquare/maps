@@ -1,0 +1,30 @@
+# The next update: 0.5.1, the beta merged into the main game
+
+Her calls 12-21: the new line drawing goes in; not tomorrow but in a few days, so more complaints and data come in from the beta first, "since the merge is such a risky thing to do, with respect to annoying players."
+
+| What | Task | Where |
+|---|---|---|
+| Lines stay on their track, one centre line per bundle | T-7302 | round G of the pictures; she judges, then build plan, build, her playtest. The longest piece |
+| Stop list edits keep the line broken instead of refusing | T-7198 | on master |
+| No rider pays more than the fare limit | T-6532 | on master |
+| Automatic crossovers keep clear of blueprint nodes | T-7226 | on master |
+| Reach tool follows trains, turning back included | T-7255 | on master |
+| Community saves show their game version | T-7250 | on master; the server half waits for a deploy |
+| Saves made mid-calculation load at full speed | T-7252 | on master |
+| Lines keep their width at swaps; no gap on Warsaw Line 1 | T-7254, T-7295 | on master |
+| Across edits leave no parted rails | T-7292 | on master |
+| Opening a save solves its city once | T-7305 | done; Tokyo and Belgrade comparison, then land |
+| A blueprint station never stops a running line | T-7319 | building |
+| Automatic train shifts stop at midnight | T-7243 | building |
+| Lines set by train count overtake in both directions | T-7192 | done, waits to land with a figure check |
+| Copy line and Construct wait only at the click | T-7238 | done; after T-7286, then its edit bench |
+| Complexes follow platforms as drawn | T-7290 | done, waits to land |
+| Old models deleted | T-7286 to T-7288, T-7294, T-7219 | done, wait to land |
+| Monorail groundwork, not visible to players | T-4483 to T-4485, T-7299 | done, wait to land |
+
+**Beta exit conditions** (docs/orchestrator/track.md): real world networks run every line (T-6330, met 12-14); track tools work by tap (met 12-12);
+no line newly not running on the held community saves (check on the final build); first map, loads and edits within 20% of 0.4.7 on the three test saves
+(T-6260, T-6596: not met when last measured, re-measure with both builds side by side; T-7306).
+
+Before publishing: `docs/orchestrator/publish.md` "Release prep". The server deploy (T-7293, T-7296) waits on her word. While we wait: read each new beta complaint daily.
+After it: the blueprint speed chain (T-7227, T-7231, T-7237).
