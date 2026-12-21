@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-21 13:52 (orchestrator, to t7360):** From T-7381 planning, measured on the Singapore save, for findings 1 and 2: a run with an old side join at one of its own ends must mean a run as the game cuts them today, which carries on past marked branches. With 0.4 shorter runs only 7 of the 11 lines come back: L193 stays stopped, and L89, L194 and L195 lose stops. Your tests for the spur, the bare siding and the bypass still decide which of those runs stay automatic. Details: trainworld/notes/T-7381-plan.md in the main tree.
 
+**Call made mid-build, 12-21 13:55 (orchestrator, to t7360):** T-7358 is landing now and also changes load in sim/src/track/wasm/saves.rs (it keeps old manual bus stops, save level 109). It lands first. Keep your change there small, and rebase at the end: node trainworld/checks/agent-tree.mjs rebase t7360, then continue t7360 after settling any conflict. T-7360 only acts on levels 19 to 41, so the two do not meet.
+
 **From the check (12-21, T-7360-check.md, passed with these fixes; they win over the steps below):** Part A also makes `ways.rs#end_joined_away` read `old_side_joins`. Part A acts only at levels 19 to 41 (`OLD_STATION_WAYS` < level <= `LEGACY_04_LEVEL`) and takes its flag once, so the second `reload_with` can't run it again. The flag "written by a 0.4 build" is one bool on `Network` set in `save/decode.rs` (net.rs and net/store.rs too); T-7350 reuses it. Part B needs a node with no stored pairs or end ids and neither single `Loose` or `Link`. If the probe gives row 3, stop and report before Part B.
 
 After landing 1 (`T-7350-plan.md`). Paths are under `trainworld/sim/src/track/` unless noted. Nothing was built or run for this
