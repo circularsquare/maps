@@ -1,17 +1,17 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 4c7d0b7f-b84c-4731-8f41-a333d3d2b2cf, name world data orch 8, account 1, since 2026-12-20 08:55
-Updated: 2026-12-20 19:45
+Updated: 2026-12-20 23:50
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
-**Hold (12-20 21:10):** trainworld orch 20 (local_ee9c8c64) runs a release benchmark for 0.5.0.5: start
-nothing over 2 cores until 22:00 or its go (over at 22:00).
+**Hold (12-20 23:45):** the machine is full (test builds and a landing queued). Start no core work, Canada's job
+included, until trainworld orch 23 (local_790394d3-4aa4-45e2-9e7b-1dbdc02c64b4) says it is clear (asked 23:45).
 
-**Now (12-20 21:15):** orch 8 holds world data since 08:55. The Windows watchdog task is off (her 12-20, handover.md
-"Watchdog"). Main orchestrator is trainworld orch 20 (local_ee9c8c64). Nothing queued or running in the world queue
+**Now (12-20 23:50):** orch 8 holds world data since 08:55. The Windows watchdog task is off (her 12-20, handover.md
+"Watchdog"). Main orchestrator is trainworld orch 23 (local_790394d3). Nothing queued or running in the world queue
 (runner ended 19:12, "nothing left to start"). Her 12-20 rule: main landings wait on world data at most ~30 min; on
-"pause for T-x" from orch 18, follow docs/orchestrator-world.md "Pausing for a landing".
+"pause for T-x" from the main orchestrator, follow docs/orchestrator-world.md "Pausing for a landing".
 
 1. **Shipped 12-20:** Brazil (T-6996, T-3747; freeze 20261220-171308: between 2.56 -> 1.20) and Indonesia (T-7235;
    freeze 20261220-190851: trips 2.69 -> 2.50, far 0.142 -> 0.137, between 3.24 -> 2.29, under Sakernas 2.7), both
@@ -21,13 +21,17 @@ nothing over 2 cores until 22:00 or its go (over at 22:00).
 2. **Canada (T-6995)**: both blockers landed: T-7281 (replan crash, d3a769578) and T-7282 (d1b5cefd1: `world_plan.py
    refill` + the state's GB_CACHE stamp; the Cardston strip and whole lakes in one unit came from the 12-08 gap fill in
    state.pkl). Live refill DONE 21:06 (8,874 units; backup data/work/pre-refill/state.None.pkl, 920 MB: delete once
-   Canada's kit works on the new state). T-7282 archived. **Opus helper w6995prep2 RUNNING since ~21:12** (brief
-   scratch/t6995prep/brief2.md, at most 2 cores until 22:00): redoes Canada's job on the refilled state (36 planned
-   rows; new zones Windsor, Saint John, Victoria etc.; Ottawa, Cape Breton, Cranbrook stay shipped; comparison in
-   scratch/t7282/cmp.txt, list-ca.txt; judged better), its retire spec, rows, waves and job file: DONE 21:55 (job file t6995-ca-job.json, 37 rows in 2 waves, est 485 min), but my call: gti ran 400 km round Montreal and kte took in St. Catharines and Guelph, so the helper now tries keeping the shipped gat, sre, sth, gup rows (T-4686 keep) and redoes the job. Reach sweep starts 22:00 in the background (scratch/t6995prep/sweep-run.log, results sweep.json, claims itself).
-   Then the reach sweep (`venv\Scripts\python.exe -I
-   artifacts\trainworld\scratch\t6995prep\sweep.py --cores 3 --check`, ~60 min) sets commute_reach_km CA, then queue
-   t6995-ca (tell orch 18 first: ~8 h) and drop the four held Canadian jobs. CA stays off vulnerable_at_home (her
+   Canada's kit works on the new state). T-7282 archived. **Job ready, one check left**
+   (helper w6995prep2 done 23:50, zones reviewed and accepted 12-20): scratch/t6995prep/t6995-ca-job.json, 36 rows in
+   2 waves, 37 ids retire, est 480 min, need_gb 10. gat sre sth gup ota keep their shipped zones (the kit marks them
+   before the replan), Manitoulin Island goes to ssm. **Before queueing** run `powershell -NoProfile -ExecutionPolicy
+   Bypass -File artifacts\trainworld\scratch\t6995prep\kit\canada.ps1 -Dry -NoSolveDry` (under 15 min, claim 2
+   cores; its keep, Manitoulin and CA 10 steps have not been dry-run in the kit).
+   **Reach settled: commute_reach_km CA 10** (set in borders.json): all 52 packs at 10 km
+   give 2.14 between per 100, census 2016 1.93-2.20 (sweep_all.log). One reach does not fit both ends: Quebec set 3.72
+   (census 2.25-2.61), Golden Horseshoe 1.64 (2.32-2.47). The 15 km run was stopped as not needed. Next, when
+   orch 23 says clear: the dry run, drop t1375-ca-replan, t5059-ca-plan, t5059-ca-edm and t4876-tor-ca, add t6995-ca,
+   start the runner (~8 h). CA stays off vulnerable_at_home (her
    12-20, 7% rule). The 3 untracked notes/T-2106/plan_edit_IDN_*.waves.json are stale; auto mode refused deleting them.
 3. **Queue leftovers**: t4722-spikes and t4722-outlines name closed T-4722: decide whether the 115 spiky outlines
    still need recutting (fold into each country's no-cut rebuild, or drop).
