@@ -1,5 +1,12 @@
 # T-7366 plan: a landing starts over only for something its checks read, and holds nobody's commits
 
+**Calls after Neon's check, 12-21 (orchestrator); they win over the tables below:**
+- `tools/agent_cargo.py`, `tools/twpaths.py`, `tools/progress.py` and `tools/win_pin.py` always restart the checks: every sim/ landing runs them.
+- `restarts` also takes whether the landing has `--deletes`. With it, every code file under trainworld/ outside notes/ counts.
+- `docs/track-rules.md` counts when the landing touches `sim/src/` or `app/src/`: its gate reads it. Other docs don't.
+- `pipeline/borders.json` stays out for sim/ landings, for the stamp's reason given below. It counts for a landing that changes app/ code importing it or pipeline/, since those checks have no stamp. Check the same for the other files in `run_commit.OUTPUTS`.
+- This is landing A, for T-7366. Landing B is T-7377.
+
 No track rules (0 rows added, 0 removed), no player-visible change, no goal touched. Paths are under `trainworld/`. Two landings: A is this task, B a new one.
 
 **Differs from what was asked:** no hold on commits is built. With part 1 in, a hold would save about a minute per landing, so there is nothing to set, release or remember.
