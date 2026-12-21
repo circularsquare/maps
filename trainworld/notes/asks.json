@@ -24,14 +24,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-21-9",
-    "title": "First time Traffic is opened: a short wait?",
-    "text": "With the new line drawing, may the map stay in Line view the first time you open Traffic on a big save, until Traffic is ready? A guess: 3-5 seconds on New York, under half a second on most saves. The other way is preparing it after every load, which costs everyone that time and about 12 MB. I'd take the short wait.",
-    "since": "2026-12-21",
-    "by": "orch1",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-21-10",
     "title": "Ferry port joining two stations: one name?",
     "text": "Where a ferry port joins two stations that are too far apart to join by themselves, the map treats all three as one station complex, but the two stations keep separate names. Should they share one name, like any other complex? I'd say yes. It would be a small change after T-7310, and nothing waits on it.",
@@ -40,41 +32,9 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-21-11",
-    "title": "Plan check: check every 'as on master' claim?",
-    "text": "Should the check every plan gets before it is built have one more line: 'Every claim that something works as on master is checked against the code'? T-7319's design said the game refuses a line with no room to turn back, 'as on master'. Nobody had checked, and the game saves that line as broken instead, which cost a failed run and a diagnosis. I'd add it.",
-    "since": "2026-12-21",
-    "by": "orch2",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-21-12",
-    "title": "Show players their kept 0.4 save?",
-    "text": "When 0.5.1 converts a 0.4 save, the game keeps the original but doesn't show it anywhere. Should it appear under the game's other versions, so a player can download it? I'd say yes: it lets someone who dislikes the conversion get their old save back. It isn't in the build, and nothing waits on it.",
-    "since": "2026-12-21",
-    "by": "orch2",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-21-15",
-    "title": "Placing a blueprint station over a built crossover",
-    "text": "Placing a new blueprint station right on top of a built crossover is refused today (on 12-12 you left that as it was, to discuss later). The next change (T-7329) makes lengthening a blueprint station over a built crossover change nothing until you press Construct, and Construct then moves the crossover out of the way and charges for it. So a player could place a short station and lengthen it over the crossover, but still couldn't place the long one directly. Should placing work the same way: allowed, with Construct moving the crossover? I'd say yes, one behaviour instead of two and one refusal fewer. The refusal stays until you answer.",
-    "since": "2026-12-21",
-    "by": "orch3",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-21-16",
     "title": "ack: headway lines store their wait at the end",
     "text": "Headway lines (set by minutes between trains) now keep the extra wait at each end that lets expresses pass, the way lines set by train count already do. It changes only when you edit the line, or a line sharing its passing stations or a merge. If an edit to another line on plain track shifts the timing so a train arrives too late for its next trip, that train leaves service there and a fresh one takes the trip; before, the line bought one more train. The line runs as often as before. Task T-7202, being built now; reversible.",
-    "since": "2026-12-21",
-    "by": "orch3",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-21-17",
-    "title": "Show the price before constructing one station",
-    "text": "When you construct a single station from its panel, the panel shows no price before you click. With the blueprint station fix (T-7319), that click can also build a crossover that a running line needs there, so it can cost more than the station alone. Should the station panel show the price beside Construct? I'd say yes. The fix lands either way.",
     "since": "2026-12-21",
     "by": "orch3",
     "role": "main"

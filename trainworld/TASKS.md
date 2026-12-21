@@ -126,7 +126,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
   - Goal: The ghost-lag figure matches what the player sees on screen
 - T-6558 [P2] {L:edit-speed} {goal:P1} A guard that times one edit at three save sizes
-  - Context: Landing 3b of notes/edit-speed-guard-plan.md: a 15 min check that coverage counters can be read, then agent_cargo.py save-size counts the sim at three sizes and writes checks/reach-known.json, worst first. Neon, about 85 min. Then its landing 3c (was T-7240): the same list adds the worker side. Neon, about 55 min.
+  - Context: The simulation half landed 12-21: node trainworld/checks/edit-size.mjs, run by hand when planning a release, against checks/reach-known.json (26,172 pairs, worst first). Left: the same list for the clock worker's side (landing 3c, was T-7240). Neon, about 55 min.
   - Goal: One command times the same edit at three sizes and lists what still grows with the save, in the sim and the worker, worst first
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Plan: notes/edit-speed-guard-plan.md
 - T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live
@@ -210,9 +210,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Lengthening a blueprint station over a built crossover moves the crossover and charges for it at the click, and a running line breaks if no new one fits. Placing one already changes nothing until Construct (R33). notes/T-7319-check.md shows how: keep the crossover and move it when the station is constructed. Neon, 50-80 min.
   - Goal: Lengthening a blueprint station changes no running line and costs nothing until Construct
   - Other: notes/T-7319-design.md, notes/T-7319-check.md
-- T-7343 [P3] {L:edit-speed} {after:T-7316} {goal:P1} Each line's figures live in one table
-  - Context: T-7316 keeps the old trains by copying each per-line list of the network by name, and forgot five of them, which review caught. One struct for those lists makes copying them one act that can't miss any. About 1,000 places read them, mostly mechanical. Neon, about 90 min, needs a short plan.
+- T-7343 [P3] {L:edit-speed} {after:T-7316} {goal:P1} A forgotten per-line list stops the build
+  - Context: T-7316 keeps the old trains by copying each per-line list of the network by name, and forgot five of them, which review caught. The compiler then refuses a build that forgets one, and ten hand-copied rules get one owner. Neon, about 75 min.
   - Goal: A new per-line list can't be left out when an edit keeps or restores the old trains
+  - Other: Plan: notes/T-7343-plan.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -708,6 +709,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7342 [P3] {L:track-rework} {after:T-7329} The switched-off price counts replacement crossovers
   - Context: After T-7329: with part of a blueprint switched off, and a switched-on blueprint station covering a built crossover, the Build tab's price of what is off is too low by the crossover laid again (about US$20M each), or missing. The Construct price and the charge are right. Neon, about 35 min.
   - Goal: The Build tab's switched-off price is right when Construct has to lay a crossover again
+- T-7344 [P2] {L:track-rework} {after:T-7329} The station panel shows the price beside Construct
+  - Context: Constructing one station from its panel shows no price before the click, which can also build and charge a crossover a running line needs there. Her yes, 12-21: "price beside construct: sure" (a-2026-12-21-17). Price from the Build tab's quote, for that station alone. Astra, about 45 min; needs a short plan.
+  - Goal: Before clicking Construct in the station panel, a player sees what the click will charge, any crossover included
+- T-7345 [P2] {L:track-rework} {after:T-7341} Add a track leaves crossovers alone
+  - Context: Selecting track that includes a crossover and clicking Add a track widens the crossover too, and charges for it. The second click can break a planned line. Found 12-21 by the standing check t3166, fault read in the code by Neon. Also bring that check's outdated counts up to date. Neon, about 50 min; needs a short plan.
+  - Goal: Adding tracks to a stretch with a crossover never widens or charges for the crossover, and the line on it keeps its status
+  - Other: notes/T-7345.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
