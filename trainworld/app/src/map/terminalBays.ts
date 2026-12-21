@@ -8,7 +8,7 @@
 // holds one whose place is still taken.
 import type { ClockEdge, ClockLine, ClockNode } from "../workers/protocol";
 import { WAY_HDR, wayAt, wayHeader, waysGlsl } from "./lineTails";
-import { META_PER_LINE, PROFILES_PER_LINE, profileLine, profileRun } from "./profiles";
+import { META_PER_LINE, PROFILES_PER_LINE, phaseArriveS, profileLine, profileRun } from "./profiles";
 import { ROW, type RunRows } from "./runRows";
 
 /** T-3202, T-3212: a station on single track is drawn as two tracks along its platform, parting
@@ -206,6 +206,13 @@ export const bayP = (v: number) => (v < 0 ? -v - 1 : v);
 /** The nearest a train's middle may be to a run's end (T-3053): half its length, less the half
  * platform of a through end it may overhang. */
 export const endClear = (v: number, trainM: number) => (v < 0 ? Math.max(0, trainM / 2 + v + 1) : trainM / 2);
+/** Nearest a train's middle may come to either end of its row (T-3053). */
+export const trainBounds = (rowLen: number, gr: number, pa: number, pb: number, trainM: number): [number, number] => [
+  endClear(gr === 0 ? pa : pb, trainM),
+  rowLen - endClear(gr === 0 ? pb : pa, trainM),
+];
+/** Train centre along its row, clamped inside `[lo, hi]` (`trainBounds`). */
+export const trainCentre = (d: number, lo: number, hi: number) => Math.max(lo, Math.min(Math.max(lo, hi), d));
 /** Floats per trip in `assignBays`'s result: where it starts (code + 4 x (group + 1), -1 for no
  * place), the metres from its first stop to the platform end, where it ends (the same), and
  * the metres from its last stop to the platform end (each of the two distances `bayThru` at a through end). */
@@ -322,8 +329,7 @@ export function profileTimes(meta: Float32Array, lines: Iterable<number>, phases
     const base = meta[l * META_PER_LINE];
     const first = meta[p * 4] - base, count = meta[p * 4 + 1];
     if (!count || (first + count) * 4 > ph.length) return null;
-    const k = (first + count - 1) * 4, a = ph[k + 3];
-    const arrive = a < 0 ? ph[k] + ph[k + 2] / -a : ph[k];
+    const arrive = phaseArriveS(ph, first, count);
     const at = (m: number) => {
       // the phase (t, s, v, a) in which it passes m
       for (let j = first; j < first + count; j++) {
@@ -453,6 +459,26 @@ export interface TrainRowPoint {
   way: boolean;
 }
 
+/** Runs-on continuation row for a trip on `geo`, or -1 when neither end runs on or the other row has < 2 samples.
+ * TS twin of `TRAIN_ROW_GLSL`'s `otherRow`. */
+export function otherRow(
+  lineTable: ArrayLike<number>,
+  backBase: number,
+  line: number,
+  geo: number,
+  gr: number,
+  bay: ArrayLike<number> | undefined,
+  bayAt: number,
+): number {
+  if (!bay || gr !== 0) return -1;
+  const cs = bay[bayAt] < BAY_RUNS_ON + 0.5;
+  const ce = bay[bayAt + 2] < BAY_RUNS_ON + 0.5;
+  if (!cs && !ce) return -1;
+  const own = geo !== line;
+  const rowO = own ? line : backBase > 0 && line < backBase ? backBase + line : -1;
+  return rowO >= 0 && lineTable[rowO * 4 + 1] > 1.5 ? rowO : -1;
+}
+
 /** Where a point `d` m along a trip's row `rowL` sits: on `other`'s row past a runs-on end, on a partner way slot
  * inside its window when the trip's place at that end is `BAY_OTHER` (side 0, lane/level read from `rowL` at `d`),
  * else on `rowL`. TS twin of `TRAIN_ROW_GLSL`'s `trainRowAt`. */
@@ -526,10 +552,26 @@ export function trainRowAt(
   return { pos: evalRow(rowL, d), row: rowL, d, way: false };
 }
 
-/** GLSL twin of `bayP`, `endClear` and `trainRowAt` (`TRAIN_VS` and `PROBE_VS`). */
-export const TRAIN_ROW_GLSL = (texW: number) => `
+/** GLSL twin of `bayP`, `endClear`, `trainCentre`, `otherRow` and `trainRowAt` (`TRAIN_VS` and `PROBE_VS`). */
+export const TRAIN_ROW_GLSL = (texW: number, linesW: number) => `
 float bayP(float v) { return v < 0.0 ? -v - 1.0 : v; }
 float endClear(float v, float trainM) { return v < 0.0 ? max(0.0, trainM * 0.5 + v + 1.0) : trainM * 0.5; }
+float trainCentre(float d, float rowLen, int gr, vec4 bay, float trainM) {
+  float cLo = endClear(gr == 0 ? bay.y : bay.w, trainM);
+  return clamp(d, cLo, max(cLo, rowLen - endClear(gr == 0 ? bay.w : bay.y, trainM)));
+}
+void otherRow(int line, int gr, vec4 bay, out vec4 O, out int rowL, out int rowO, out bool cs, out bool ce) {
+  cs = gr == 0 && bay.x < ${(BAY_RUNS_ON + 0.5).toFixed(1)};
+  ce = gr == 0 && bay.z < ${(BAY_RUNS_ON + 0.5).toFixed(1)};
+  O = vec4(0.0);
+  rowL = g_own ? u_back_base + line : line;
+  rowO = g_own ? line : u_back_base + line;
+  if (cs || ce) {
+    if (g_own) O = texelFetch(u_lines, tc(line, ${linesW}), 0);
+    else if (u_back_base > 0 && line < u_back_base) O = texelFetch(u_lines, tc(u_back_base + line, ${linesW}), 0);
+    if (O.y <= 1.5) { cs = false; ce = false; }
+  }
+}
 ${waysGlsl(texW)}
 vec3 trainRowAt(vec4 L, int rowL, vec4 O, int rowO, bool cs, bool ce, int line, int run, int gr, float runLen, vec4 bay, float d, out vec4 R, out int rr, out float rd) {
   if (d > L.z && ce) { R = O; rr = rowO; rd = d - L.z; return lineAt(R, rd); }

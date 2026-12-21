@@ -5,13 +5,14 @@
 import { FIXED_PITCH, bandAt as strokeBand, lineShiftPx, sameBands } from "./bandConstants";
 import { anchor, kAtY } from "./geo";
 import { carsOf, vehicleLengthM, DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type Strokes } from "./networkTypes";
-import { META_PER_LINE, PHASE_EPS_S, profileLine, profileRun, tripDrawn } from "./profiles";
+import { phaseArriveS, profileLine, profileRun, tripDrawn } from "./profiles";
 import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";
 import { planStrokes } from "./strokePost";
-import { BAY_RUNS_ON, endClear, trainRowAt } from "./terminalBays";
+import { otherRow, trainBounds, trainCentre, trainRowAt } from "./terminalBays";
 import { putShownNet } from "./trackStrokes";
+import { backBaseOf, backSlotOf, bendAt, lineAt, phaseAt, profileS, sampleSegment, TRAIN_EVAL_GLSL, trainFrame, trainFrameInto } from "./trainEval";
 
-export { SPEED_LEVEL };
+export { SPEED_LEVEL, backBaseOf, backSlotOf, bendAt, lineAt, phaseAt, profileS, TRAIN_EVAL_GLSL, trainFrame, trainFrameInto };
 
 /** A run profile's speed at `x` m along its path, km/h: the moving phase holding `x` (phases are
  * t, s, v, a, notes/T-040.md "Keyframes"; a stop's standing phase spans no distance). */
@@ -164,28 +165,6 @@ export function strokeRuns<P extends object>(parts: P[], count: (p: P) => number
 
 // ---------------------------------------------------------------- trains on the CPU
 
-/** The phase of a profile's `count` phases from `first` that trip time `tau` is in: the last one starting by then, else the first. */
-export function phaseAt(n: NetworkBuffers, first: number, count: number, tau: number): number {
-  let lo = first, hi = first + count - 1;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (n.phases[mid * 4] <= tau + PHASE_EPS_S) lo = mid;
-    else hi = mid - 1;
-  }
-  return lo;
-}
-
-/** Offset along a profile's run at trip time `tau`: the shader's arithmetic in float64. */
-export function profileS(n: NetworkBuffers, profile: number, tau: number): number {
-  const first = n.meta[profile * 4], count = n.meta[profile * 4 + 1];
-  if (!count) return 0;
-  const lo = phaseAt(n, first, count, tau);
-  const t = n.phases[lo * 4], s = n.phases[lo * 4 + 1], v = n.phases[lo * 4 + 2], a = n.phases[lo * 4 + 3];
-  let tt = Math.max(0, tau - t);
-  if (a < 0) tt = Math.min(tt, v / -a);
-  return Math.max(0, Math.min(n.meta[profile * 4 + 3], s + v * tt + 0.5 * a * tt * tt));
-}
-
 /** T-4243: a profile's speed at trip time `tau`, m/s, as `profileS` moves it: none before it leaves or once at its last stop. */
 export function profileV(n: NetworkBuffers, profile: number, tau: number): number {
   const first = n.meta[profile * 4], count = n.meta[profile * 4 + 1];
@@ -210,9 +189,7 @@ export function profileTop(n: NetworkBuffers, profile: number): number {
  * it, inside the trip's seconds): its last phase's stop, as the train shader's `arriveAt`. */
 export function arriveS(n: NetworkBuffers, profile: number): number {
   const first = n.meta[profile * 4], count = n.meta[profile * 4 + 1];
-  if (!count) return n.meta[profile * 4 + 2];
-  const k = (first + count - 1) * 4, t = n.phases[k], v = n.phases[k + 2], a = n.phases[k + 3];
-  return a < 0 ? t + v / -a : t;
+  return count ? phaseArriveS(n.phases, first, count) : n.meta[profile * 4 + 2];
 }
 
 const stationIndexes = new WeakMap<NetworkBuffers, Map<string, number>>();
@@ -228,43 +205,6 @@ export function stationIndexOf(n: NetworkBuffers, id: string): number {
 export function platformShapeAt(n: Pick<NetworkBuffers, "stationShape" | "stationAxis" | "stationLine">, i: number, line = true): PlatformShape {
   const s = n.stationShape, P2 = 2 * PLATFORM_POINTS, L = n.stationLine;
   return { mx: s?.[i * 4] ?? 0, my: s?.[i * 4 + 1] ?? 0, ax: n.stationAxis?.[i * 2] ?? 0, ay: n.stationAxis?.[i * 2 + 1] ?? 0, phi: s?.[i * 4 + 2] ?? 0, pts: line && L && L.length >= (i + 1) * P2 ? L.subarray(i * P2, (i + 1) * P2) : undefined };
-}
-
-/** The sample segment of a line (two or more samples) that offset `d` along run 0 is on: its first
- * sample's index, and how far along the segment `d` is, 0-1. */
-function sampleSegment(n: NetworkBuffers, line: number, d: number): [number, number] {
-  const first = n.lineTable[line * 4], count = n.lineTable[line * 4 + 1], len = n.lineTable[line * 4 + 2], step = n.lineTable[line * 4 + 3];
-  const dd = Math.max(0, Math.min(len, d));
-  const i0 = Math.min(Math.floor(dd / step), count - 2);
-  const segLen = Math.max(1e-3, Math.min(step, len - i0 * step));
-  return [first + i0, Math.max(0, Math.min(1, (dd - i0 * step) / segLen))];
-}
-
-/** Row point in local units and metres left to its own rail. */
-export function lineAt(n: NetworkBuffers, line: number, d: number): [number, number, number] {
-  const first = n.lineTable[line * 4], side = n.sampleSide;
-  if (n.lineTable[line * 4 + 1] < 2) return [n.samples[first * 2], n.samples[first * 2 + 1], side?.[first] ?? 0];
-  const [si, f] = sampleSegment(n, line, d);
-  const [bx, by, bs] = bendAt(n, si, f);
-  return [
-    n.samples[si * 2] + (n.samples[si * 2 + 2] - n.samples[si * 2]) * f + bx,
-    n.samples[si * 2 + 1] + (n.samples[si * 2 + 3] - n.samples[si * 2 + 1]) * f + by,
-    (side ? side[si] + (side[si + 1] - side[si]) * f : 0) + bs,
-  ];
-}
-
-/** T-4075: how far the track at `f` (0-1) between sample `si` and the next lies off the straight between them, local
- * units: between its bend points, the interval cut in equal parts (the train shader's `bendAt`). */
-export function bendAt(n: Pick<NetworkBuffers, "sampleBend" | "bends">, si: number, f: number): [number, number, number] {
-  const code = n.sampleBend?.[si] ?? 0, b = n.bends;
-  if (!code || !b) return [0, 0, 0];
-  const m = code % 32, start = (code - m) / 32;
-  const u = f * (m + 1), j = Math.min(Math.floor(u), m), g = u - j;
-  const offset = (i: number) => {
-    const a = j > 0 ? b[(start + j - 1) * 3 + i] : 0, c = j < m ? b[(start + j) * 3 + i] : 0;
-    return a + (c - a) * g;
-  };
-  return [offset(0), offset(1), offset(2)];
 }
 
 /** T-4153: the line table's slots that have samples, in the order of their first sample: (first, count, base) triples, `base`
@@ -302,39 +242,10 @@ export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: numbe
   const trainM = Math.min(vehicleLengthM(raw), rowLen);
   const [pa, pb] = bay ? [bay[bayAt + 1], bay[bayAt + 3]] : [-1, -1];
   // the nearest its middle may come to either end of run 0 (T-3053), as the train shader clamps it
-  const lo = endClear(gr === 0 ? pa : pb, trainM), hi = rowLen - endClear(gr === 0 ? pb : pa, trainM);
-  const other = bay && !gr && (bay[bayAt] === BAY_RUNS_ON || bay[bayAt + 2] === BAY_RUNS_ON)
-    ? (geo === line ? backSlotOf(n.lineTable, n.meta, line) : line) : -1;
+  const [lo, hi] = trainBounds(rowLen, gr, pa, pb, trainM);
+  const other = otherRow(n.lineTable, backBaseOf(n.lineTable, n.meta), line, geo, gr, bay, bayAt);
   const point = (x: number) => pointAt(n, line, run, geo, gr, len, other, bay, bayAt, x, bandM, band, bandOn, pitch);
   return { ...point(d), s, run, line, geo, gr, bandM, band, bandOn, pitch, ex: 0, lo, hi, point, trainM, count };
-}
-
-/** T-3250: the line table's slot of a line's return run where it takes its own way back (the clock
- * worker's second half of the table, after the `meta` lines), else -1. */
-export function backSlotOf(table: ArrayLike<number>, meta: ArrayLike<number>, line: number): number {
-  const lines = backBaseOf(table, meta);
-  if (!lines || line >= lines) return -1;
-  return table[(lines + line) * 4 + 1] >= 2 ? lines + line : -1;
-}
-
-/** T-3250: the lines in the line table when it has a second half of return runs' own slots, else 0
- * (the train shader's `u_back_base`). */
-export function backBaseOf(table: ArrayLike<number>, meta: ArrayLike<number>): number {
-  const lines = meta.length / META_PER_LINE;
-  return lines > 0 && table.length >= lines * 8 ? lines : 0;
-}
-
-/** Where profile `p`'s train `s` m along its run is drawn: the line table's row (`geo`, its line or
- * its return run's own slot), the run it is drawn as (`gr`) and the offset along that row. */
-export function trainFrame(n: Pick<NetworkBuffers, "lineTable" | "meta">, p: number, s: number): { geo: number; gr: number; d: number } {
-  return trainFrameInto(n, p, s, { geo: 0, gr: 0, d: 0 });
-}
-/** `trainFrame` written into `out` (T-4370: the train guard asks it of every train in view each frame) */
-export function trainFrameInto<T extends { geo: number; gr: number; d: number }>(n: Pick<NetworkBuffers, "lineTable" | "meta">, p: number, s: number, out: T): T {
-  const line = profileLine(p), run = profileRun(p);
-  const slot = run === 1 ? backSlotOf(n.lineTable, n.meta, line) : -1;
-  if (slot >= 0) { out.geo = slot; out.gr = 0; out.d = s; } else { out.geo = line; out.gr = run; out.d = run === 0 ? s : n.meta[p * 4 + 3] - s; }
-  return out;
 }
 
 function pointAt(n: NetworkBuffers, line: number, run: number, rowL: number, gr: number, runLen: number, other: number, bay: ArrayLike<number> | undefined, bayAt: number, d: number, bandM: number, band: Float32Array | undefined, bandOn: number, pitch: number) {
@@ -394,7 +305,7 @@ function bandAt(n: NetworkBuffers, b: Float32Array, line: number, d: number, pit
 export function trainCarAt(n: NetworkBuffers, at: NonNullable<ReturnType<typeof tripAt>>, car: number) {
   const { trainM: total, count: cars } = at, len = n.lineTable[at.geo * 4 + 2];
   const d = at.gr === 0 ? at.s : len - at.s;
-  const centre = Math.max(at.lo, Math.min(Math.max(at.lo, at.hi), d)) + at.ex;
+  const centre = trainCentre(d, at.lo, at.hi) + at.ex;
   const carD = centre + (car + 0.5) * total / cars - total / 2;
   const half = Math.max(total / cars / 2, 1);
   const p = at.point(carD), b = at.point(carD - half), f = at.point(carD + half);

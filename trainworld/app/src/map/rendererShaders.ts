@@ -13,9 +13,10 @@ import { F_HOLE } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
-import { BAY_RUNS_ON, TRAIN_ROW_GLSL } from "./terminalBays";
+import { TRAIN_EVAL_GLSL } from "./trainEval";
+import { TRAIN_ROW_GLSL } from "./terminalBays";
 import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, DOT_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
-import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, TRAIN_TIME_EPS_S } from "./profiles";
+import { PROFILES_PER_RUN } from "./profiles";
 import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
 
@@ -1474,81 +1475,8 @@ ivec2 tc(int i, int w) { return ivec2(i % w, i / w); }
 float g_stand = -1.0;
 // set by trainDist: a return run drawn along its own way back (T-3250), as a run 0 of its own row
 bool g_own = false;
-
-/** The point at distance d (m) along run 0 of a line (L from the line table). */
-vec3 sampleAt(int i) {
-  ivec2 uv = tc(i, ${TEX_W});
-  return vec3(texelFetch(u_samples, uv, 0).xy, texelFetch(u_lane_tex, uv, 0).w);
-}
-vec3 lineAt(vec4 L, float d) {
-  float first = L.x, count = L.y, len = L.z, step = L.w;
-  float dd = clamp(d, 0.0, len);
-  float i0 = clamp(floor(dd / step), 0.0, max(count - 2.0, 0.0));
-  float seg = max(min(step, len - i0 * step), 1e-3);
-  float f = clamp((dd - i0 * step) / seg, 0.0, 1.0);
-  int si = int(first + i0);
-  vec3 p = mix(sampleAt(si), sampleAt(si + 1), f);
-  // T-4075: where the track bends between the two, through its bend points
-  int code = int(texelFetch(u_bend_at, tc(si, ${TEX_W}), 0).x + 0.5);
-  if (code > 0) {
-    int m = code & 31, start = code >> 5;
-    float u = f * float(m + 1);
-    int j = min(int(floor(u)), m);
-    vec3 a = j > 0 ? texelFetch(u_bends, tc(start + j - 1, ${TEX_W}), 0).xyz : vec3(0.0);
-    vec3 b = j < m ? texelFetch(u_bends, tc(start + j, ${TEX_W}), 0).xyz : vec3(0.0);
-    p += mix(a, b, u - float(j));
-  }
-  return p;
-}
-
-/** The train's distance along run 0 of its line now; false if it is not on the track. */
-bool trainDist(out vec4 L, out float d, out int line, out float runLen) {
-  int prof = int(a_trip.x + 0.5);
-  vec4 M = texelFetch(u_meta, tc(prof, ${TEX_W}), 0);
-  runLen = M.w;
-  float tau = u_time - a_trip.y - a_lag;
-  const float eps = float(${TRAIN_TIME_EPS_S});
-  if (M.y < 0.5 || tau < -eps || (tau > M.z + eps && u_time > a_end + eps)) return false;
-  int lo = int(M.x), hi = int(M.x + M.y) - 1;
-  for (int k = 0; k < 18; k++) {
-    if (lo >= hi) break;
-    int mid = (lo + hi + 1) / 2;
-    if (texelFetch(u_phases, tc(mid, ${TEX_W}), 0).x <= tau + ${PHASE_EPS_S}) lo = mid; else hi = mid - 1;
-  }
-  vec4 p = texelFetch(u_phases, tc(lo, ${TEX_W}), 0);
-  float tt = max(tau - p.x, 0.0);
-  if (p.w < 0.0) tt = min(tt, p.z / -p.w);
-  float s = clamp(p.y + p.z * tt + 0.5 * p.w * tt * tt, 0.0, M.w);
-  if (lo > int(M.x) && lo < int(M.x + M.y) - 1) {
-    vec4 p1 = texelFetch(u_phases, tc(lo + 1, ${TEX_W}), 0);
-    if (p.z == 0.0 && p.w == 0.0) g_stand = clamp((tau - p.x) / max(p1.x - p.x, 1e-3), 0.0, 1.0);
-    // braking into a stand: not there yet, though the stretch ahead may already be the next one
-    else if (p.w < 0.0 && p1.z == 0.0 && p1.w == 0.0) g_stand = 0.0;
-  }
-  line = prof / ${PROFILES_PER_LINE};
-  int run = (prof / ${PROFILES_PER_RUN}) % 2;
-  d = run == 0 ? s : M.w - s;
-  L = texelFetch(u_lines, tc(line, ${LINES_W}), 0);
-  if (run == 1 && u_back_base > 0 && line < u_back_base) {
-    vec4 B = texelFetch(u_lines, tc(u_back_base + line, ${LINES_W}), 0);
-    if (B.y > 1.5) { L = B; d = s; g_own = true; }
-  }
-  if (L.y < 1.5) return false;
-  return true;
-}
-void otherRow(int line, int gr, vec4 bay, out vec4 O, out int rowL, out int rowO, out bool cs, out bool ce) {
-  cs = gr == 0 && bay.x < ${(BAY_RUNS_ON + 0.5).toFixed(1)};
-  ce = gr == 0 && bay.z < ${(BAY_RUNS_ON + 0.5).toFixed(1)};
-  O = vec4(0.0);
-  rowL = g_own ? u_back_base + line : line;
-  rowO = g_own ? line : u_back_base + line;
-  if (cs || ce) {
-    if (g_own) O = texelFetch(u_lines, tc(line, ${LINES_W}), 0);
-    else if (u_back_base > 0 && line < u_back_base) O = texelFetch(u_lines, tc(u_back_base + line, ${LINES_W}), 0);
-    if (O.y <= 1.5) { cs = false; ce = false; }
-  }
-}
-${TRAIN_ROW_GLSL(TEX_W)}`;
+${TRAIN_EVAL_GLSL(TEX_W, LINES_W)}
+${TRAIN_ROW_GLSL(TEX_W, LINES_W)}`;
 
 export const TRAIN_VS = `#version 300 es
 precision highp float;
@@ -1649,8 +1577,7 @@ void main() {
   int run = (prof / ${PROFILES_PER_RUN}) % 2;
   g_run = g_own ? 0 : run;
   // T-3053: at a through end it stands with its middle at the stop, so up to half its length past the line's end
-  float cLo = endClear(g_run == 0 ? a_bay.y : a_bay.w, totalM);
-  float centre = clamp(d, cLo, max(cLo, L.z - endClear(g_run == 0 ? a_bay.w : a_bay.y, totalM)));
+  float centre = trainCentre(d, L.z, g_run, a_bay, totalM);
   d = centre;
   float offsetM = u_detail ? (float(car) + 0.5) * pitchM - totalM * 0.5 : 0.0;
   float carD = u_detail ? centre + offsetM : d;
