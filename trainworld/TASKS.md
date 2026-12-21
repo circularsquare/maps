@@ -278,7 +278,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
 - T-7355 [P2] {L:solve-speed} Measure what a few bus lines add to calculating time
-  - Context: Her 12-21: people complain that calculating time goes up a lot after adding a few bus lines. Only bus-heavy saves were ever profiled. Time New York with 0, 3 and 10 bus lines, split into searches, mode choice and crowding rounds, and check the note's four ideas against the code.
+  - Context: Her 12-21: people complain that calculating time goes up a lot after adding a few bus lines. Only bus-heavy saves were ever profiled. Time the old Belgrade save, converted, and New York, each with few and many bus lines, split into searches, mode choice and crowding rounds, and check the note's four ideas against the code.
   - Goal: Know which part grows and which fix is worth building, T-3993 included
   - Other: notes/T-7355.md
 
@@ -529,6 +529,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
+- T-7357 [P2] {L:buses} Bus stop snapping reaches 40% less far
+  - Context: Her 12-21: 'lower the bus stop snap radius by like 40% its quite aggressive currently'. Manual stop editing snaps within 200 m of a station and 100 m of another line's stop (busStopPick.ts): make them 120 and 60. A click outside that stays put, as a Ctrl click does today. Auto stops and riders' changes stay. Astra, 30 min.
+  - Goal: A manual bus stop goes where the player clicks unless it is close to a station or stop
+- T-7358 [P2] {L:buses} {after:T-7357} Plain buses stop at BRT stations
+  - Context: Her 12-21, option B: plain buses really stop at built BRT stations and riders treat it as a station for them too (longer walks, nicer waiting, quick changes). Stopping time and the number who can wait stay a plain bus's. She knows automatic lines in old saves within 200 m gain the stop. Study: artifacts/trainworld/review/plain-bus-at-brt-station.md. About 60 min.
+  - Goal: Any bus line can stop at a BRT station it passes
+  - Other: Plan: notes/T-7358-plan.md
 - T-3377 [P3] {L:open-source} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
