@@ -363,7 +363,7 @@ class WorldPlanAtomic(unittest.TestCase):
             cache.write_bytes(old_bytes)
 
             fake_state = {"version": "new", "packs": {}, "sources": {}, "pop": object()}
-            with mock.patch.object(WP, "WORK", work), \
+            with mock.patch.object(WP.plan_sources, "STATE", cache), \
                     mock.patch.object(WP, "build", return_value=fake_state), \
                     mock.patch.object(WP, "unresolved", return_value={}), \
                     mock.patch.object(builtins, "open", _crash_on_part_write("state.pkl.", "state killed")):
@@ -373,7 +373,7 @@ class WorldPlanAtomic(unittest.TestCase):
             self.assertEqual(list(work.glob("*.part*")), [])
 
             # Normal write replaces state.pkl atomically without "pop".
-            with mock.patch.object(WP, "WORK", work), \
+            with mock.patch.object(WP.plan_sources, "STATE", cache), \
                     mock.patch.object(WP, "build", return_value=fake_state), \
                     mock.patch.object(WP, "unresolved", return_value={}), \
                     mock.patch.object(WP, "plan", side_effect=RuntimeError("stop after state")):

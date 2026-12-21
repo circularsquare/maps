@@ -678,7 +678,9 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
     geoBoundaries at all: the territory whole (Hong Kong, Macau). Zones take units on the de facto lines: a unit
     held by another side goes to it (`DE_FACTO_TAKE`, Crimea to Russia: the plan state keeps such units as drawn,
     under the file's country) or is left out (`LEFT_OUT`, occupied Ukraine; docs/zones.md 2). `world_plan.py
-    --fresh` refuses to write a state that lacks a unit a `plan_units` country's rows hold (T-5776). A line drawn from a file (`LINES`: Israel and Palestine on COD-AB's Green Line) bounds
+    --fresh` refuses to write a state that lacks a unit a `plan_units` country's rows hold (T-5776). The plan state's
+    units are filled by the same rule and stamped with the `GB_CACHE` they were filled under; its readers refuse a
+    state with another stamp, and `world_plan.py refill` fills it again after a bump (T-7282). A line drawn from a file (`LINES`: Israel and Palestine on COD-AB's Green Line) bounds
     the built outlines themselves (`osm_units.line_cut`), since a build's outline is OSM's relations, not the extent.
   - **Extent.** A unit is in when half its people live in the metro's area, the larger share
     winning. A unit with half its people in an existing pack is taken, and an extent is cut along
