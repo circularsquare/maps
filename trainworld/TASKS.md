@@ -149,7 +149,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains (taking, 2026-12-21, agent t7227d)
   - Context: Landing 10c of notes/T-6565-plan.md. The crossover tool cuts built track with blueprint nodes instead of splitting it, so drawing one owes no train work. Estimate 70 minutes, builder Neon.
   - Goal: Drawing a crossover on a running line no longer redoes the trains on that line, so later edits on a busy trunk stop waiting.
-  - Other: Plan: notes/T-6565-plan.md
+  - Other: Plan: notes/T-7227-design-split-ids.md (what is left; the rest, landing 10c, is built in tree t7227)
 - T-7228 [P2] {L:edit-speed} {after:T-7227} {goal:P1} Tail merges on running track stop reworking trains
   - Context: Landing 10d of notes/T-6565-plan.md. A single merging onto a running line's built tail makes a blueprint node instead of a split. A flyover off a running double is shown to owe nothing. Estimate 50 minutes, builder Neon.
   - Goal: Drawing a merge onto a running line no longer redoes that line's trains, so edits on a busy line stay quick.
