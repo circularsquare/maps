@@ -1,5 +1,7 @@
 # T-7385 plan: `demand_mem --save` packs bus lines via `TrackApi`
 
+**Call made mid-build, 12-21 16:59 (orchestrator, to t7385):** Review findings in C:\Users\anita\projects\maps\artifacts\trainworld\review\t7385-T-7385-code-written-20261221165549378291-opus.md. Check each against the code, fix the real ones and name the others.
+
 Written against current master. Single landing, one worker run (~40–50 min). No goal in `trainworld/GOALS.md` is touched or made less true (`goals: none further away`). No track rules in `docs/track-rules.md` are added or removed (0 added, 0 removed). Matches Anita's ask.
 
 ## Simplest model and invariant
