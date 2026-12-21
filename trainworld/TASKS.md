@@ -550,6 +550,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
   - Other: Plan: notes/T-7376-plan.md. Whole design: notes/T-7302-build-plan.md.
+- T-7378 [P1] {L:track-drawing} A crowded spot never stops a game opening
+  - Context: Her 12-21: a New York sandbox with the real network 'could not be opened' on 8800. One spot needs 138 zoom steps and the drawing allows 127, so it gives up on the whole game. Players aren't affected. Allow 180 and join the two closest past that; smoke starts New York's real network. Diagnosis: notes/real-network-start-2026-12-21.md. Helium, about 35 min.
+  - Goal: The New York sandbox opens on 8800, and no network is too crowded to open
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
