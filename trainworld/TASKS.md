@@ -102,6 +102,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {after:T-7080} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
+- T-7336 [P2] {L:loading} Opening a save never calculates trips for the previous game (taking, 2026-12-21, agent t7336)
+  - Context: Found through T-7306: while a save loads, its packs can open before its network arrives, and the previous game's network is then solved over them. One line in demandClientSolve.ts flush: ask packs.netOnItsWay() instead of gameLoadArmed(). The 50 s it cost on beta 0.5.0.5 is already gone (T-7252). Helium, about 20 min.
+  - Goal: Loading a save calculates trips once, never for the game before it
+  - Other: artifacts/trainworld/review/nyc-solves-2-or-3.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -199,7 +203,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7236 [P2] {L:edit-speed} {after:a-2026-12-20-23} {goal:P1} Construct and New line show up at the click
   - Context: Landing 12b of notes/T-6567-plan.md: Construct and New line take the answered path, one pricing helper shared with the whole path; trains bought after the answer. Neon, about 90 min.
   - Goal: Construct and New line show up at the click on big saves
-- T-7237 [P2] {L:edit-speed} {after:T-4485} {goal:P1} Train work after an edit reads only reached lines
+- T-7237 [P2] {L:edit-speed} {goal:P1} Train work after an edit reads only reached lines
   - Context: Landing 12c of notes/T-6567-plan.md: the owed follow-up still reads every line (before_edit, note_changes, line_rates_all, ahead, demand_view, capacity walks, cars_needed). A 60 min read-only Opus plan first, then about two Neon landings.
   - Goal: Train work after an edit grows with the lines it reached, not the save
 - T-7244 [P3] {L:edit-speed} {after:T-7229} Passing loops and planned track wait for Construct
@@ -435,17 +439,13 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your note 2026-11-03: "we could do maglev lol. can make it super expensive". A third track kind at 500 km/h, to compete with planes.
   - Goal: A very dear track kind for 500 km/h trains, so trips of 400-1,000 km can beat the plane; a design to you first.
   - Other: research/late-game-spending.md C.
-- T-4335 [P3] {L:other-modes} {after:T-4485} Monorail as a mode
+- T-4335 [P3] {L:other-modes} Monorail as a mode
   - Context: Left: stages M4 to M8 of notes/T-4334.md section 4: track and station tools (M4), mode lists, name, icon and color shown to you (M5), map drawing and snapping to real monorails (M6), docs, wiki, changelog and one game run (M7), real-network starts on monorail track (M8). M1 to M3 are T-4483 to T-4485. It crosses other track flat (your 12-20).
   - Goal: Players can build monorail: its own track from ground to +3, 80 km/h, curves down to 30 m, its own cars and stations
   - Other: notes/T-4334.md
 - T-4336 [P3] {L:other-modes} {after:T-4335} Cable cars
   - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail. Stages C1 to C8 are in notes/T-4334.md section 4.
   - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km
-  - Other: notes/T-4334.md
-- T-4485 [P3] {L:other-modes} Monorail cars, fleet and lines (taking, 2026-12-21, agent t4485)
-  - Context: Stage M3 of T-4335: monorail cars as a fleet of their own at US$3M, quote rows, monorail lines. The clock worker's crash recovery gets every fleet as one list, so no new fleet can be left out there.
-  - Goal: Rust tests; a save keeps the monorail lines and the trains they need (owned trains: T-7299)
   - Other: notes/T-4334.md
 - T-6490 [P3] {L:other-modes} {goal:T6} A bus stop stays at the station clicked
   - Context: Survey 12-14 (row 5). A street stop joining a station built near it later is wanted (her 12-14: 'the existing stop can just use the brt station'), and stays. Left: a stop clicked onto one station moves to another built closer, and a click within 50 m of another stop does nothing without saying why.
@@ -454,7 +454,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-6597 [P3] {L:other-modes} Bring back the Choose modes gear
   - Context: Her 12-02: 'Hide Choose modes for v0.5 ... polish post-0.5'. 0.5 is out as a beta and the gear is still hidden (SHOW_MODES_GEAR is false). Only a Left line in notes/T-5257.md names it.
   - Goal: Choose modes is shown again and polished, as she asked for after 0.5
-- T-7299 [P3] {L:other-modes} {after:T-4485} Every fleet is one list in saves and recovery
+- T-7299 [P3] {L:other-modes} Every fleet is one list in saves and recovery
   - Context: Split from notes/T-4485-plan.md (its second landing): WASM fleets()/set_fleets() replace the 8 per-fleet setters; a FLEET_FIELDS header table with fleetMonorail; crash recovery, load, new game, withAutoFast and debugCash use the list. Also fixes newGame zeroing only 5 of 8 fleets (read, not run). About 50-60 min, Neon.
   - Goal: No fleet can be left out of a save, recovery, load or a new game, so owned monorail trains survive a reload (from T-4485); a new empty game has no spare buses or boats
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
@@ -625,10 +625,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7130 [P3] {L:releases} The live page check reads the entry script
   - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
   - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
-- T-7332 [P1] {L:releases} Clicking a save always opens it or says why (taking, 2026-12-21, agent t7332)
-  - Context: One beta player: clicking a save does nothing. That case can't be told from the report. In the code, when browser storage is full or refuses, copying a 0.4 save or fetching an account save fails with no message, and after one hang every later click is ignored. 0.5.1 sends every 0.4 player down this path. Findings: artifacts/trainworld/review/reports-1221-saves.md.
-  - Goal: A click on any save opens it, or says on that save what went wrong and what to do
-  - Other: Player reports group g134
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
@@ -881,7 +877,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 2 of notes/T-7149-plan.md: the clock worker's drawn sweep as one function shared by workers and a Node runner, run hidden after each 8800 build on held saves and her saves; new places go to the inbox. 0 s at landing (the gate form costs 15-40% of an app landing). About 45-60 min, Astra.
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
 - T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range
-  - Context: Measured 12-21, 0.5.0.5 against itself on a busy night (notes/T-7306.md): one pair differs up to 62% (track), 44% (first map), 29% (trips), but only 10% (CPU), 5% (peak memory), 2% (settled memory). New York's trips swing because the same build solves twice or three times. Left: the tool prints the verdict from this range; publish skill step 10. Her 12-20: rarely run, and no more panic and reconfirmation.
+  - Context: Measured 12-21, 0.5.0.5 against itself on a busy night (notes/T-7306.md): one pair differs up to 62% (track), 44% (first map), 29% (trips), but only 10% (CPU), 5% (peak memory), 2% (settled memory). New York's trips swing because the same build solves twice or three times. Left: the tool prints the verdict from this range; publish skill step 10.
   - Goal: A release's speed verdict comes from both builds run in turns, and says slower only outside a range measured on one build against itself
 - T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
   - Context: Her yes 12-20. Three quick reads per simulation plan (undo, old saves, other readers): artifacts/trainworld/gemini/helium-read-*.md, tally in notes/T-7323.md. Keep them only if first reviews with a plan change fall from 30% to under 20%; else delete the step.

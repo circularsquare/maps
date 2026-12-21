@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c943",
+      "text": "clicking a save shows that it is loading, and says why if it can't open",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7332",
+      "by": "agent",
+      "at": "2026-12-21T10:57:25Z",
+      "rev": 1,
+      "area": "bug",
+      "fix": true
+    },
+    {
       "id": "c942",
       "text": "Placing a blueprint station no longer stops trains that turn back past it.",
       "edited": null,
