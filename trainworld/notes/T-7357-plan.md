@@ -1,5 +1,7 @@
 # T-7357 plan
 
+**Call made mid-build, 12-21 11:25 (orchestrator, to t7357):** The first build failed its review (artifacts/trainworld/review/t7357-neon-review.md); findings 1-3 are real. The plan is rewritten and checked: read trainworld/notes/T-7357-plan.md on master (C:/Users/anita/projects/maps/trainworld/notes/T-7357-plan.md), and build that. In short: hand_stops gets its own 120 m reach in the sim, the app reads that number, ordinary clicks never send exact, and there is no save conversion. First rebase: node trainworld/checks/agent-tree.mjs rebase t7357. The rebase commits your first build, so take the pinning out of it. Do not skip the held-save count in the plan; stop and ask if a line with boarding marks changes its stops.
+
 Her words, 12-21: "lower the bus stop snap radius by like 40% its quite aggressive currently".
 
 **Call, 12-21 (orchestrator, after the failed review, Neon's diagnosis and Opus's check):** ordinary clicks are no longer pinned (that part of the 10:52 mid-build call is withdrawn), and there is no save conversion. The other part stands: 60 m from the click to where the stop lands, another line's stop still within 100 m of the route.
