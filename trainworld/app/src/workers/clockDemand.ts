@@ -344,18 +344,23 @@ export function shownBuildings(a: TrackApi) {
     return { ...b, name: name.split("/")[0].trim() };
   });
 }
-/** T-3759: rename a station as its panel does: an unbound one takes the name alone (and, alone in its
- * complex, as its part in the complex's name too, so a complex it forms later is called what the player
- * saw); a bound one renames its complex. */
-export function renameStation(a: TrackApi, node: number, name: string): number {
-  if (a.station_own(node)) return a.set_station_own(node, name, stateRows.complexSize(node) <= 1);
-  return renameComplex(a, node, name);
+// A port always takes its own edit. A lone unbound station also updates the stored
+// name a future complex will inherit. Kinds match TrackApi.rename_stations.
+function stationTarget(a: TrackApi, node: number) {
+  if (a.is_port(node)) return { node, kind: 2 };
+  if (a.station_own(node)) return { node, kind: stateRows.complexSize(node) <= 1 ? 1 : 0 };
+  return { node: stateRows.headOf(node) ?? node, kind: 2 };
 }
-/** T-3759: rename the complex station `node` is in: its name source (`nameSource`, the worker's last rows)
- * takes the name as the player's, so every bound station shows it; unbound ones keep their own. */
+
+export function renameStation(a: TrackApi, node: number, name: string): number {
+  const target = stationTarget(a, node);
+  return target.kind === 2 ? a.type_station_name(target.node, name) : a.set_station_own(target.node, name, target.kind === 1);
+}
+
 export function renameComplex(a: TrackApi, node: number, name: string): number {
-  if (stateRows.complexSize(node) <= 1 && a.station_own(node)) return a.set_station_own(node, name, true);
-  return a.type_station_name(stateRows.headOf(node) ?? node, name);
+  const source = stateRows.headOf(node) ?? node;
+  if (stateRows.complexSize(source) <= 1 && a.station_own(source)) return a.set_station_own(source, name, true);
+  return a.type_station_name(source, name);
 }
 /** T-4259 (omi-key's PR 35): the line panel's Rename stations: each station renamed as `renameStation` does (an
  * unbound one alone, a bound one's complex through its head), all as one undo (`TrackApi.rename_stations`). */
@@ -364,8 +369,9 @@ export function renameStations(a: TrackApi, nodes: number[], names: string[]): n
   nodes.forEach((node, i) => {
     const name = names[i]?.trim();
     if (!name) return;
-    if (a.station_own(node)) to.push(node), kinds.push(stateRows.complexSize(node) <= 1 ? 1 : 0);
-    else to.push(stateRows.headOf(node) ?? node), kinds.push(2);
+    const target = stationTarget(a, node);
+    to.push(target.node);
+    kinds.push(target.kind);
     as.push(name);
   });
   return to.length ? a.rename_stations(new Uint32Array(to), as, new Uint8Array(kinds)) : 0;

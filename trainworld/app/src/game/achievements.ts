@@ -5,6 +5,7 @@
 // second it landed. Never taken back. A sandbox earns none. An older save works its out quietly
 // once its first final result is in: everything met then is recorded and nothing is toasted.
 
+import { complexTitle } from "./complexLead";
 import { run0Stop, runsOf, stretchIndex } from "./lineRuns";
 import { computed, effect, signal } from "@preact/signals";
 import { CITIES, cityById, type CityId } from "./cities";
@@ -470,7 +471,7 @@ function stationRowsOf(w: AchWorld, v: DemandView, cx: Complexes): StationRows {
       const i = rows.at.get(id);
       if (i === undefined) continue;
       rows.on[i] = s ? 1 : 0;
-      rows.name[i] = s?.name ?? "";
+      rows.name[i] = s ? complexTitle(s) : "";
       rows.group[i] = groupOf(rows, id);
     }
     rows.w = w.w;
@@ -486,7 +487,7 @@ function stationRowsOf(w: AchWorld, v: DemandView, cx: Complexes): StationRows {
     out.boards[i] = sd.boardings;
     out.changes[i] = sd.transfers ?? 0;
     out.on[i] = s ? 1 : 0;
-    out.name[i] = s?.name ?? "";
+    out.name[i] = s ? complexTitle(s) : "";
     out.group[i] = groupOf(out, id);
     i++;
   }

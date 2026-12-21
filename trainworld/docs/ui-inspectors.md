@@ -1067,7 +1067,7 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   station joining takes the complex's name at once. Renaming a bound station (its panel, the cycle
   button, a Stations tab row with "Show stations separately") renames the complex; renaming an unbound
   one names it alone (alone in its complex, its stored name too, so a complex it forms later is called
-  that). The complex view's title, and a Stations tab row of a complex, show and rename the complex's
+  that). Renaming a port names the port alone [T-7353]. The complex view's title, and a Stations tab row of a complex, show and rename the complex's
   name, which unbound stations keep out of (the worker resolves every rename: `renameStation`,
   `renameComplex` in `workers/clockDemand.ts`). A station opened on its own from its complex's list,
   in a complex of several, has a toggle beside its name (link icon, hover "Use the complex's name",

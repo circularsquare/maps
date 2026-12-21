@@ -720,16 +720,16 @@ number) and shows n as its symbol.
 the node at a dead end (`workers/platformLines.ts`). Stations whose
 centres are within 100 m (demand's merge distance) are linked too, whatever their levels; a complex is everything linked
 directly or through others, plus the player's links [T-197] and every station touching one station
-building [T-2217]. Each station row carries its complex and distance group. A port keeps its own name and is left out when stations pick their shared complex name (T-7353 covers complex titles that still read the port).
+building [T-2217]. Each station row carries its complex and distance group. A port keeps its own name and can name a complex only when every member is a port [T-7353].
 Riders change between any two stations of a complex on foot [T-161, [demand-kernel.md](demand-kernel.md) 4.4].
 A complex has one name [T-3288, T-3750]: its oldest typed name, else its oldest station's, bound stations or not
-(`game/complexLead.ts` `nameSource`, applied in `workers/stateRows.ts` `foldComplex`; the model keeps each station's
+(`workers/stateRowsParts.ts` `complexSource`, applied in `workers/stateRows.ts` `foldComplex`; the model keeps each station's
 stored name). Every station bound to it shows it, so the map labels it once, and so does a station building nobody
 named; an unbound station shows its own name [T-3759, ui-inspectors.md "Renaming"], beside its building's name too.
 Far out (below zoom 13, where buildings' names start) a complex has one label, its complex's name, at its name with
 the most lines (`stationLabels.complexWide`); close in each station shows its own. Every label, panel and list
-takes a station's name from the one row `foldNames` makes. Where one name stands for the complex (Stations tab row,
-complex view title, diagram label) it is the complex's name (`complexTitle`); a complex of one station goes by what
+takes a station's name from the one row `foldComplex` makes. Where one name stands for the complex (Stations tab row,
+complex view title, diagram label) it is the complex's name (`complexTitle` from any member); a complex of one station goes by what
 that station shows. A splitting or merging complex changes no typed name; bound stations show the name of their new
 complex, or their own stored one if they are alone.
 

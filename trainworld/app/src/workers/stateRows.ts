@@ -26,12 +26,12 @@ import type { TrackApi } from "../wasm/track/sim";
 import { backPathOf } from "../map/runRows";
 import { EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from "./infoRows";
 import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
-import { nameSource } from "../game/complexLead";
 import { Regions, type Focus, type Taken } from "./regions";
 import { RowLog } from "./rowLog";
 import { linesById } from "./railPolylines";
 import {
   ALL,
+  complexSource,
   edgeOwn,
   edgeRow,
   edgeSame,
@@ -657,11 +657,8 @@ export class StateRows {
     return out;
   }
 
-  /** T-3288, T-3750, T-3759: the name each station shows (`ClockNode.name`): an unbound one its own,
-   * a bound one its complex's (`nameSource`: the oldest typed name, else the oldest station's, over
-   * every member, bound or not). The model keeps every station's stored name, its part in the complex's;
-   * a split complex gives each part's stations theirs back. The replaced rows are kept, so an unchanged
-   * one is the same object as before. Every station's, from the complexes of every station row. */
+  /** The model keeps each stored name so a split gives each part its names back.
+   * Reuse unchanged rows so posting the state can compare them by identity. */
   private foldAll(out: ClockNode[], a: TrackApi, shown: Set<number>) {
     const stations = out.filter(isStation);
     this.complexNames.clear();
@@ -695,30 +692,18 @@ export class StateRows {
     const g: ClockNode[] = [];
     for (const m of ids) { const r = this.nodeRows.get(m); if (isStation(r)) g.push(r); }
     if (!g.length) return;
-    // a station alone is its own complex: the complex is called what the station shows
-    if (g.length === 1) {
-      const s = g[0];
-      this.complexNames.set(s.id, s.own || s.name);
-      this.heads.set(s.id, s.id);
-      this.sizes.set(s.id, 1);
-      this.apart.delete(s.id);
-      this.show(s, undefined, shown);
-      return;
-    }
-    const s = nameSource(g, (r) => r.id, (r) => !!r.named)!;
+    const { source, size, name } = complexSource(g);
     for (const r of g) {
-      this.complexNames.set(r.id, s.name);
-      this.heads.set(r.id, s.id);
-      this.sizes.set(r.id, g.length);
-      if (r.named && !r.own && r !== s && r.name !== s.name) this.apart.add(r.id);
+      this.complexNames.set(r.id, name);
+      this.heads.set(r.id, source.id);
+      this.sizes.set(r.id, size);
+      if (!r.port && r.named && !r.own && r !== source && r.name !== name) this.apart.add(r.id);
       else this.apart.delete(r.id);
-      this.show(r, s.name, shown);
+      this.show(r, name, shown);
     }
   }
 
-  /** station row `r` as shown with its complex's name `complex` (when it has other stations); `shown` is told when its
-   * row in the list is another object */
-  private show(r: ClockNode, complex: string | undefined, shown: Set<number>) {
+  private show(r: ClockNode, complex: string, shown: Set<number>) {
     const { name, hub } = shows(r, complex);
     const f = this.folded.get(r.id);
     if (name === r.name && hub === undefined) {
@@ -801,11 +786,12 @@ export class StateRows {
     const names = new Map<number, string>();
     for (const group of this.nameGroups(a, now.keys())) {
       const rows = group.map(id => now.get(id) ?? this.nodeRows.get(id)!).filter(isStation);
-      if (rows.length > 1) {
-        const name = nameSource(rows, r => r.id, r => !!r.named)!.name;
-        for (const r of rows) names.set(r.id, name);
+      if (!rows.length) continue;
+      const { name } = complexSource(rows);
+      for (const r of rows) {
+        names.set(r.id, name);
+        if (!ids.has(r.id)) others.add(r.id);
       }
-      for (const r of rows) if (!ids.has(r.id)) others.add(r.id);
     }
     const fold = (r: ClockNode): ClockNode => {
       if (!isStation(r)) return r;

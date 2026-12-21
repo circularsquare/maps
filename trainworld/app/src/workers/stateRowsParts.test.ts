@@ -4,6 +4,8 @@
 // Run with: npx vite-node src/workers/stateRowsParts.test.ts
 import type { TrackApi } from "../wasm/track/sim";
 import {
+  complexSource,
+  shows,
   edgeSets,
   edgeSetsOf,
   nodeSets,
@@ -266,5 +268,22 @@ pieces.delete(1);
 patchTracks(1, false);
 pieces.set(1, { slot: 0, tracks: 1 });
 patchTracks(1, false);
+
+{
+  const port = { id: 1, name: "Pier", port: [1, 2] as [number, number], named: true as const };
+  const station = { id: 2, name: "Central" };
+  const other = { id: 3, name: "Market" };
+  const mixed = complexSource([other, port, station]);
+  assert(mixed.source === station && mixed.size === 2 && mixed.name === "Central", "older typed port cannot name stations");
+  const shown = shows(port, mixed.name);
+  assert(shown.name === "Pier" && shown.hub === "Central", "port keeps its own name alongside the complex name");
+  const own = { ...station, own: "Park" };
+  const lone = complexSource([port, own]);
+  assert(lone.size === 1 && lone.name === "Park" && shows(own, lone.name).hub === undefined, "one unbound station names the complex");
+  const dock = { ...port, id: 0, name: "Dock", named: undefined };
+  const ports = complexSource([dock, port]);
+  assert(ports.size === 0 && ports.source === port && shows(dock, ports.name).hub === "Pier", "ports alone share the typed name");
+  assert(complexSource([{ ...port, named: undefined }, dock]).source === dock, "oldest unnamed port wins");
+}
 
 console.log("stateRowsParts.test: ok");

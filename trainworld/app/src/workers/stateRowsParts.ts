@@ -5,6 +5,7 @@ import type { TrackApi } from "../wasm/track/sim";
 import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
 import type { OuterGroup } from "../game/types";
 import { hexOf } from "../game/palette";
+import { nameSource } from "../game/complexLead";
 import { runRowsOf, type RunRows } from "../map/runRows";
 import type { Taken } from "./regions";
 import { sameNumbers } from "../same";
@@ -340,13 +341,20 @@ export function weekendOf(w: ArrayLike<number>): number[] {
   return w.length === 8 && (w[0] !== 100 || w[1] !== 0) ? Array.from(w) : [];
 }
 
-/** a station row, whose name folds with its complex's (`foldNames`; a port's never does) */
-export const isStation = (r: ClockNode | undefined): r is ClockNode => !!r && r.platform > 0 && !r.port;
+export const isStation = (r: ClockNode | undefined): r is ClockNode => !!r && r.platform > 0;
 
-/** T-3288, T-3759: the name station row `r` shows, and its complex's beside it where that is another (`hub`); `complex`: the
- * name of its complex when that has more than one station (its name source's stored name) */
-export function shows(r: ClockNode, complex: string | undefined): { name: string; hub: string | undefined } {
-  const name = r.own || complex || r.name;
+type NameRow = Pick<ClockNode, "id" | "name" | "named" | "own" | "port">;
+
+/** Ports keep their own names. They can name a complex only when it has no stations. */
+export function complexSource(rows: readonly NameRow[]) {
+  const stations = rows.filter(r => !r.port);
+  const source = nameSource(stations.length ? stations : rows, r => r.id, r => !!r.named)!;
+  const size = stations.length;
+  return { source, size, name: (size === 1 && source.own) || source.name };
+}
+
+export function shows(r: NameRow, complex: string | undefined): { name: string; hub: string | undefined } {
+  const name = r.port ? r.name : r.own || complex || r.name;
   return { name, hub: complex !== undefined && complex !== name ? complex : undefined };
 }
 

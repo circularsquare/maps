@@ -1,10 +1,5 @@
-// The station a complex goes by (T-2683): where one name stands for a whole complex (a Stations tab
-// row, a search hit, the diagram's label), it is the member whose name the player typed; with several
-// of those, or none, the member with the most lines, then a constructed one, then the first in save
-// order. Nothing else picks the name, so adding a station or a line never changes a typed name.
-// T-3288, T-3750, T-3759: the bound members all show one name already, the complex's (`nameSource`,
-// applied where the worker reads its rows); `complexTitle` gives it for any member, bound or not.
-
+// The lead determines which member opens on a click. The worker chooses the
+// complex name independently so a change in line counts cannot rename it.
 import type { StationInput } from "./types";
 
 /** The lead of `members` (not empty), `lines` the number of lines stopping at a member. */
@@ -18,10 +13,7 @@ export function leadOf<S extends { id: string; built?: boolean; named?: true }>(
   return lead;
 }
 
-/** The member whose stored name is the complex's (T-3288, T-3750): the oldest (lowest `key`) member whose
- * name the player typed, else the oldest member, bound or not. Every bound member shows it, and so does a
- * station building nobody named; an unbound member shows its own (T-3759). The one rule for the
- * complex's name: the worker's rows (`StateRows.foldNames`) and the renames go through it. */
+/** Among eligible members the oldest typed name wins, then the oldest member. */
 export function nameSource<S>(members: readonly S[], key: (s: S) => number, typed: (s: S) => boolean): S | undefined {
   let best: S | undefined;
   for (const m of members) {
@@ -32,9 +24,7 @@ export function nameSource<S>(members: readonly S[], key: (s: S) => number, type
   return best;
 }
 
-/** T-3759: the name of the complex station `s` is in, as the worker's rows give it: its own `name`
- * unless it is unbound with another (`hub`). Where one name stands for the complex: a Stations tab row,
- * the complex view's title. */
+/** Ports and unbound stations can show a different name from their complex. */
 export const complexTitle = (s: Pick<StationInput, "name" | "hub">): string => s.hub ?? s.name;
 
 /** The lead of the complex holding `id`, for the checks and anything holding the lists: `members`
