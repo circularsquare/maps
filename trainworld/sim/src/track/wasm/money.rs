@@ -423,9 +423,11 @@ fn upkeep_shares_of(world: &TrackWorld, w: Vec<f64>) -> Vec<f64> {
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// One piece can put a line into service or lower the price of an existing station.
-    pub fn piece_construct_cost(&mut self, edge: u32) -> f64 {
-        self.construct_cost(&[edge], &[], &[])
+    /// Even one piece or station can put a line into service. A refused edit has no price.
+    pub fn construct_cost(&mut self, edges: &[u32], stations: &[u32]) -> Option<f64> {
+        self.pay_owed();
+        let ops = self.construct_ops(edges, stations, &[]);
+        self.construct_quote(ops, None).map(|(r, buy)| r.charge + fleet_price(buy))
     }
     /// Fleet cost of constructing the line, including changes on shared track, US$M.
     pub fn line_train_cost(&mut self, line: u32) -> f64 {
@@ -598,12 +600,6 @@ impl TrackApi {
 }
 
 impl TrackApi {
-    pub(super) fn construct_cost(&mut self, edges: &[u32], stations: &[u32], buses: &[u32]) -> f64 {
-        self.pay_owed();
-        let ops = self.construct_ops(edges, stations, buses);
-        self.construct_quote(ops, None).map_or(0.0, |(r, buy)| r.charge + fleet_price(buy))
-    }
-
     // Construction can change both the train caps and the fleet needed on lines already running.
     fn construct_quote(&mut self, ops: Vec<Op>, bill: Option<&mut ConstructionBill>) -> Option<(EditResult, [u32; FLEETS])> {
         let (op, laid, moved) = self.construct_batch(ops).ok()?;

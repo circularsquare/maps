@@ -1207,13 +1207,14 @@ fn t7319_construct_station_alone_builds_waited_crossover() {
     let (mut a, l, mid, _second, xo) = setup();
     let xo_cost = a.w.net.edge_cost[xo as usize];
     assert!(xo_cost > 0.0);
-    let quote = a.construct_cost(&[], &[mid], &[]);
+    let quote = a.construct_cost(&[], &[mid]).unwrap();
     let cash0 = a.cash();
     assert_eq!(a.construct(&[], &[mid]), 0, "{}", a.issues());
     let spent = cash0 - a.cash();
     assert!((quote - spent).abs() < 1e-4, "quote ({quote}) must match actual Construct spend ({spent})");
     assert!(quote > xo_cost, "quote ({quote}) must include waited crossover cost ({xo_cost})");
     assert!(a.w.net.station_built(mid) && a.w.net.edge_built[xo as usize], "station and waited crossover both built");
+    assert_eq!(a.construct_cost(&[], &[mid]), None);
     assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize], "running line never stops");
     assert!(a.line_crossovers(l).contains(&xo));
 

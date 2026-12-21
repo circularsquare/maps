@@ -143,11 +143,16 @@ function rowTip(r: BlueprintItem) {
   return lines.join("\n");
 }
 
+export function ConstructTotal({ total, estimate, pending }: { total: number; estimate: boolean; pending?: boolean }) {
+  const tip = t("blueprint.totalTip") + (estimate ? "\n" + t("quote.estimateTip") : "");
+  const short = moneyState.value?.mode !== "sandbox" && total > liveMoney.value.cash * 1e6;
+  return <b class={"num construct-total" + (short ? " bad" : "")} data-tip={tip}>{!pending && quoteMoney(total, estimate)}</b>;
+}
+
 /** Build's quote and undo controls. Every item is priced by the clock worker's track model. */
 export function BlueprintControls() {
   const w = world.value;
   const { items, estimate, pending } = useBlueprintQuote();
-  const totalTip = t("blueprint.totalTip") + (estimate ? "\n" + t("quote.estimateTip") : "");
   const total = items.reduce((sum, r) => sum + r.cost, 0);
   const m = moneyState.value;
   // T-867: what the blueprint will cost a day once constructed, the pieces switched off left out
@@ -168,7 +173,7 @@ export function BlueprintControls() {
       <div class="blueprint-head">
         <span class="b">{t("blueprint.title")}</span>
         <span class="bp-total">
-          <b class={"num" + (m?.mode !== "sandbox" && total > liveMoney.value.cash * 1e6 ? " bad" : "")} data-tip={totalTip}>{!pending && quoteMoney(total, estimate)}</b>
+          <ConstructTotal total={total} estimate={estimate} pending={pending} />
           <OffCost items={items} />
         </span>
         <div class="group">

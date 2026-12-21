@@ -808,7 +808,7 @@ fn t7329_blueprint_lengthen_leaves_built_crossover_until_construct() {
     let twin_total = twin_cash0 - twin.cash();
 
     assert_eq!(a.set_station_props(mid, 340, "Mid".into()), 0, "{}", a.issues());
-    let quote = a.construct_cost(&[], &[mid], &[]);
+    let quote = a.construct_cost(&[], &[mid]).unwrap();
     let cash0 = a.cash();
     assert_eq!(a.construct(&[], &[mid]), 0, "{}", a.issues());
     let charged = cash0 - a.cash();
@@ -857,7 +857,7 @@ fn t7329_island_blueprint_lengthen_over_built_crossover() {
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.w.net.platform_len(mid), 80);
     assert_eq!(a.set_station_props(mid, 340, "Mid".into()), 0, "{}", a.issues());
-    let quote = a.construct_cost(&[], &[mid], &[]);
+    let quote = a.construct_cost(&[], &[mid]).unwrap();
     let cash_c = a.cash();
     assert_eq!(a.construct(&[], &[mid]), 0, "{}", a.issues());
     let charged = cash_c - a.cash();
@@ -972,7 +972,7 @@ fn t7329_island_facing_partner_and_curve() {
     let cmid = c.last_stations()[0];
     assert_eq!(c.set_station_props(cmid, 340, "CurveIsl".into()), 0, "curve island lengthen: {}", c.issues());
     assert_eq!(c.rail_polylines(), c_rails0, "curve built tracks stay put at click");
-    let c_quote = c.construct_cost(&[], &[cmid], &[]);
+    let c_quote = c.construct_cost(&[], &[cmid]).unwrap();
     let c_cash0 = c.cash();
     assert_eq!(c.construct_all(), 0, "curve island construct: {}", c.issues());
     let c_charged = c_cash0 - c.cash();

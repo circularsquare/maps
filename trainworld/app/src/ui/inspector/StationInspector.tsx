@@ -26,7 +26,8 @@ import { edit, linesAt, linesAtMap, say, stationNames, stationsById, stopLabel, 
 import { platformRefusal } from "../../game/issues";
 import { live } from "../../map/live";
 import { removeThing } from "../../game/remove";
-import { heldPlatformVersion, refreshBlueprintQuote } from "../../game/quotes";
+import { heldPlatformVersion, refreshBlueprintQuote, useConstructQuote } from "../../game/quotes";
+import { ConstructTotal } from "../Blueprint";
 import { heldStationBox, shownStation } from "../../map/stationAhead";
 import { CAR_M, nextLeavingAt, platformsAt, stepPlatform } from "../../game/boarding";
 import { carsText } from "./schedule";
@@ -209,6 +210,16 @@ export function BoardingsToday({ lines, stations }: { lines: LineInput[]; statio
   );
 }
 
+function StationConstruct({ s, construct }: { s: StationInput; construct: () => void }) {
+  const q = useConstructQuote("station", s.num);
+  return (
+    <Actions>
+      <button class="btn text" onClick={construct}>{tr(s.port ? "stationInspector.constructPort" : "stationInspector.constructStation")}</button>
+      {q && <ConstructTotal total={q.total} estimate={q.estimate} />}
+    </Actions>
+  );
+}
+
 export function StationInspector({ id }: { id: string }) {
   const w = world.value;
   const [cycling, setCycling] = useState(false);
@@ -351,10 +362,8 @@ export function StationInspector({ id }: { id: string }) {
       )}
       {asComplex && <div class="sub muted">{tr("stationInspector.complexOfN", { count: members.length })}</div>}
       {linking.value === id && <p class="muted">{tr(mobileDevice() ? "stationInspector.linkingTouch" : "stationInspector.linking", { distance: roughDistance(LINK_MAX_M) })}</p>}
-      {/* T-4829, T-4864: blueprint station, held platform edges, or pending geometry move */}
-      {!asComplex && !s.built && <Actions><button class="btn text" onClick={construct}>{tr(s.port ? "stationInspector.constructPort" : "stationInspector.constructStation")}</button></Actions>}
-      {!asComplex && s.built && movePlan && <MovePlanActions root={movePlan.root} />}
-      {!asComplex && s.built && !movePlan && hasFacePlan && <Actions><button class="btn text" onClick={construct}>{tr(s.port ? "stationInspector.constructPort" : "stationInspector.constructStation")}</button></Actions>}
+      {movePlan ? <MovePlanActions root={movePlan.root} />
+        : !asComplex && (!s.built || hasFacePlan) && <StationConstruct s={s} construct={construct} />}
       {legacyTargets.length > 0 && <Actions><button class="btn text" onClick={() => void upgradeLegacy()}>{tr("stationInspector.updateLegacy")}</button></Actions>}
       <div class="h">{tr("stationUpgrades.group")}</div>
       <StationUpgrades s={s} members={asComplex ? members : undefined} />

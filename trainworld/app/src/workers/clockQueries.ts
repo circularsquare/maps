@@ -107,7 +107,14 @@ const QUERY_HANDLERS: QueryHandlers = {
   constructCost: (a, { target, id }) => {
     switch (target) {
       case "line": return Float64Array.of(+quoteGroundIn(a.line_ground(id)), ...a.line_costs(id), ...a.line_plan_info(id));
-      case "piece": return Float64Array.of(+quoteGroundIn(a.selection_ground(Uint32Array.of(id), new Uint32Array())), a.piece_construct_cost(id));
+      case "piece":
+      case "station": {
+        const edges = target === "piece" ? Uint32Array.of(id) : new Uint32Array();
+        const stations = target === "station" ? Uint32Array.of(id) : new Uint32Array();
+        const ready = quoteGroundIn(a.selection_ground(edges, stations));
+        const cost = a.construct_cost(edges, stations);
+        return cost === undefined ? new Float64Array() : Float64Array.of(+ready, cost);
+      }
       case "move": return Float64Array.of(+quoteGroundIn(a.move_group_ground(id)), a.move_plan_group_cost(id));
     }
   },

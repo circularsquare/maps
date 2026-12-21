@@ -189,7 +189,7 @@ fn t6792_last_single_reprices_the_built_stations_and_starts_the_line() {
     assert_eq!(a.construct(&others, &stops), 0, "{}", a.issues());
     let id = line(&mut a, &stops);
     let costs = a.line_costs(id);
-    let piece = a.piece_construct_cost(single);
+    let piece = a.construct_cost(&[single], &[]).unwrap();
     let cash = a.cash();
     assert_eq!(a.construct_line(id), 0, "{}", a.issues());
     let paid = cash - a.cash();

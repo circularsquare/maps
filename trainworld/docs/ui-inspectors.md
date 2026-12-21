@@ -798,7 +798,7 @@ profit, average load (against 320 a boat at the rated load, so up to 150% at cru
 and Riders left at platform (a port keeps a waiting crowd, T-2919); then the round trip block. A boat's panel is a train's,
 named "boat", its On board against two cars (88 seats, 320 at the rated load, 480 at crush), "Typical
 boat this hour" (a bus's "Typical bus this hour"). A port's panel is a station's: "Port" under its
-name, no platform length, upkeep of US$10k a game day, Construct port and Remove port. The upgrade row
+name, no platform length, upkeep of US$10k a game day, Construct port with its price and Remove port. The upgrade row
 offers Waiting room (waits for a boat count 0.8, as at a station) and Passage. Opening a complex from
 a port shows the same upgrade row as opening it from a train station. The Money tab shows boats owned,
 needed and spare once there are any (T-3892: a set of rows per boat size,
@@ -1009,7 +1009,7 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   one, then the nearer one to trade with. The gaps it may go to light while dragging (a drop elsewhere says "A platform can
   only move to a highlighted gap."), and two edges facing each other across a gap are drawn as one island block. On a constructed station such a change waits for Construct (track-and-service.md "Held until Construct"): the edges it adds
   or takes away are drawn in the blueprint's blue (a block, or a dashed box's outline), hover's last line "Changes when
-  constructed", and **Construct station** shows under the name until it is built. A joined station shows one group per stop
+  constructed", and **Construct station** and its price show under the name until it is built. A joined station shows one group per stop
   node, each with an icon button beside its upper platform at the right (adding no extra row, T-5272), hover tag "Make a separate station"; `+` Add a track buttons show only at the outermost top and bottom of the picture (at most 2, none between groups), adding a track only along the platform box (4 m past each platform end, loose ends; Shift-click runs it to the next junctions, T-7175). **Copy layout** beside it (hover "Set the station tool to this station's platforms and length", T-3982; train stations and tram stops): the Station tool is picked with the station's kind, length, template and track count, as `station_layout` reads them (Single for one platform, Outer for two outer-facing platforms with bare tracks between them and their track span, Island where the leftmost platform has its edge toward the tracks beside it, else Side platforms; the count is the tracks with a platform), so the next station placed is laid like it, in this game or another (the bar's settings are the browser's). **Join to station** under the picture: the next station
   clicked takes this one's station and name (tool notes "Joining {station} to a station"; upgrades are unioned across
   both stations, charging the diff when both are built or adding it to the blueprint; refusals "Stations join
@@ -1023,8 +1023,10 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   station alone.
 - **Buttons come first** [T-1134, Anita: never put stuff at the bottom after an arbitrarily long
   list]: every inspector's buttons sit in one row (`Actions` in `ui/widgets.tsx`) right under its
-  header, above all rows and lists. A station has, in station view, Construct station (a blueprint
-  only) in a row (what placing a passage asks, when picking, is under it), then the **upgrade row** under a "Station upgrades" heading
+  header, above all rows and lists. In station view, **Construct station** appears for a blueprint
+  or held platform changes outside a move. Its price includes any crossover and cars needed to
+  construct this station alone. It appears to the right when available, in red if unaffordable.
+  Passage prompts go below this row, then the **upgrade row** under a "Station upgrades" heading
   [T-1281, T-1415, `ui/inspector/StationUpgrades.tsx`]:
   icons for the terminal (two sidings), parking lot (P), waiting room (a bench under a roof),
   passing tracks (a through track with a track bowing out each side; hover "Allow faster trains to

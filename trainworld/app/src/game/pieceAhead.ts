@@ -88,8 +88,10 @@ export function pieceGuess(op: EditOp): Show | null {
   const byId = () => new Map(w.edges.map((e) => [e.id, e]));
   switch (op.op) {
     case "construct": {
-      const piece = op.edges.length === 1 && !op.stations.length && !op.buses?.length;
-      return constructShow(w, op.edges, op.stations, piece ? constructTotalNow("piece", op.edges[0], w.version) : undefined);
+      const { edges, stations, buses } = op;
+      const single = edges.length + stations.length === 1 && !buses?.length;
+      const quote = single ? constructTotalNow(edges.length ? "piece" : "station", edges[0] ?? stations[0], w.version) : undefined;
+      return constructShow(w, edges, stations, quote);
     }
     case "constructAll": return constructShow(w, null, null, blueprintTotalNow(w.version));
     case "constructLine": {

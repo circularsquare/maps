@@ -70,7 +70,7 @@ fn t6362_station_over_built_and_planned_track() {
     let (av, home, past) = (stops[1], edge_at(&a, 2000.0), edge_at(&a, 2050.0));
     let station = a.selection_ground(&[], &[av]);
     assert_eq!(station, [0.0, 1.0, a.w.net.node_x[av as usize], a.w.net.node_y[av as usize]], "the station alone needs only its water mask");
-    let past_quote = a.construct_cost(&[past], &[], &[]);
+    let past_quote = a.construct_cost(&[past], &[]).unwrap();
     assert_eq!(a.construct(&[past], &[]), 0, "{}", a.issues());
     assert!(a.w.net.edge_built[past as usize]);
     assert!(!a.w.net.edge_built[home as usize] && !a.w.net.station_built(av));
