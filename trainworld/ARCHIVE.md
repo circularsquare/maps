@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7365 [P2] {L:checks} One command reviews a finished tree and lands it (2026-12-21): close_check.py T-x --review saves one diff, runs the two Helium reads and the main review, and resumes the worker with the findings or with the finish steps. A sim worker's full test suite waits for that review. claude_audit.py --tree is gone. Landing stays agent-tree.mjs finish. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7383 [P3] {L:checks} The picking check runs again (2026-12-21): picking-stacking.mjs passes again; only its fixture was out of date. Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7382 [P1] {L:track-drawing} Track draws in browsers with the smallest graphics limit (2026-12-21): The line shader no longer reads the pixel's own depth, which nothing used and which cost a ninth vector where only 8 are sure to work. shader-varyings.mjs passes for all 26 shaders. Found by that check; not seen in such a browser. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7358 [P2] {L:buses} Plain buses stop at BRT stations (2026-12-21): Whether a bus stops at a BRT station depends only on the station being built; BRT still decides how long a stop takes and how many can wait. Old saves keep their manually placed stops (save level 109). Close check (Neon): done. (on the worker's report; tree unchanged).

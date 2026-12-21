@@ -557,7 +557,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
-- T-7361 [P2] {L:buses} BRT stations are called bus stations
+- T-7361 [P2] {L:buses} BRT stations are called bus stations (taking, 2026-12-21, agent t7361)
   - Context: Her 12-21: 'we should just call them bus stations rather than brt stations'. Every text a player reads: the Station tool, panels, refusals, cost rows, wiki and unpublished changelog items, and the translations. BRT stays for lanes and lines. Old changelog entries stay as published. Astra for the English, Neon for the translations, about 45 min.
   - Goal: The game says bus station everywhere
 - T-3377 [P3] {L:open-source} Mod support beyond forks
@@ -574,7 +574,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-7353 [P3] {L:schematic-layout} A station complex never takes its port's name
+- T-7353 [P3] {L:schematic-layout} A station complex never takes its port's name (taking, 2026-12-21, agent t7353)
   - Context: A complex opened from its ferry port shows the port's name instead of the complex's one name. A port can also name the complex in the Stations tab, the far-out map label and the diagram (artifacts/trainworld/review/t7348-opus-review.md, finding 1). Follows her 12-21 "do whatevers consistent". Astra, about 30 min.
   - Goal: A station complex shows the same name everywhere, whichever part it is opened from
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
@@ -867,9 +867,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7346 [P3] {L:checks} Repair or delete outdated game checks
   - Context: Run on master 12-21, t3137-single-join, t3162, t2232, t3007 and t2233 all fail: they read fields the game no longer has, or stop before their point. t3137-way-switch needs a look too. t3166 is in T-7345. Logs: artifacts/trainworld/scratch/orchestrator/*-on-master.log. Astra, about 60 min.
   - Goal: Each of the six passes on master, or is deleted because a Rust test or nothing needs it, so a failing check means a fault again
-- T-7365 [P2] {L:checks} One command reviews a finished tree and lands it (taking, 2026-12-21, agent t7365)
-  - Context: Same words of hers as T-7364. A Code written report takes 3-5 steps by hand: save the diff, pick and start the right model's review, mark the report read, then send the fixes or the closing steps, and later run finish. One command does them, printing only findings on a fail. Astra, about 75 min.
-  - Goal: Taking a tree from its report to landed is one command per stage, each answering in a few lines
 - T-7377 [P2] {L:checks} Paused world runs start again when the landing ends
   - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
   - Goal: Nobody has to remember to restart a world run after a landing

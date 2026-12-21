@@ -2,8 +2,8 @@
 name: orchestrate-trainworld
 description: >-
   Run as the Gemini orchestrator for Anita's trainworld project in Antigravity:
-  manages the board, spawns Gemini dev workers via gemini_agent.py, runs Claude
-  adversarial reviews via claude_audit.py, lands verified worktrees, and keeps
+  manages the board, spawns Gemini dev workers via gemini_agent.py, runs code
+  reviews via close_check.py, lands verified worktrees, and keeps
   handoff.md current. Activate ONLY when Anita explicitly asks you to take over
   or run as the trainworld orchestrator.
 ---
@@ -23,17 +23,17 @@ This skill covers **only what differs** when running the orchestrator in Antigra
 ## 1. Workers & Reviews (Swapped Roles)
 - **Dev workers:** Spawn Gemini workers via `trainworld/tools/gemini_agent.py run` as Antigravity background tasks (`WaitMsBeforeAsync: 500`, `NotificationTimeoutSeconds: 5400`, `BypassSandbox: true`) — do **not** use `start` from Antigravity (`run_command`'s Windows Job Object forbids breakaway and kills detached children when `start` exits!):
   ```powershell
-  venv\Scripts\python.exe trainworld/tools/brief.py <task-id> --kind <row> --model gemini-4-neon-medium --tree <name> --port <6100-6199> --ids <ids> --out trainworld/notes/brief-<name>.md
-  venv\Scripts\python.exe trainworld/tools/tasks.py launch <name> --task <task-id> --tree <name> --model gemini-4-neon-medium
-  venv\Scripts\python.exe trainworld/tools/gemini_agent.py run <name> --brief trainworld/notes/brief-<name>.md --task <task-id> --new-tree --model gemini-4-neon-medium [--game <city|save>]
+  venv\Scripts\python.exe trainworld/tools/brief.py <task-id> --kind <row> --model neon --tree <name> --no-start
+  venv\Scripts\python.exe trainworld/tools/tasks.py launch <name> --task <task-id> --tree <name> --model gemini-4-neon-medium --files <printed-files>
+  venv\Scripts\python.exe trainworld/tools/gemini_agent.py run <name> --brief <printed-brief-path> --task <task-id> --tree <name> --new-tree --model neon
   ```
+  Omit `--files` when the list is empty and `--new-tree` for an existing tree. Add `--game <city|save>` for browser checks.
   Pass `--game <city|T-007-real-nyc.save>` when the task needs browser checks (`agy` kills child processes when a tool call ends, so the runner hosts Vite + `play.mjs` outside it). Use Carbon only for gnarly architecture or deep sim debugging. For read-only exploration before briefing, you may use Antigravity's native `research` subagent.
-- **Adversarial review:** Run Claude read-only via `trainworld/tools/claude_audit.py` (instead of `gemini_audit.py`; requires `BypassSandbox: true` for network):
+- **Code reviews** follow `trainworld/docs/orchestrator/landing.md`. Have an authorized orchestrator run the background command below. Antigravity's unsandboxed allowlist does not include it. For a standalone Claude read of an already saved patch use `claude_audit.py --diff <patch> --brief <brief> --out <answer>`.
   ```powershell
-  venv\Scripts\python.exe trainworld/tools/claude_audit.py --tree <name> --model opus --out artifacts/trainworld/claude-reviews/<name>.md
-  venv\Scripts\python.exe trainworld/tools/verdict.py artifacts/trainworld/claude-reviews/<name>.md
+  venv\Scripts\python.exe trainworld/tools/close_check.py <task-id> --review --tree <name>
   ```
-  Use `--account 2` if account 1 hits limits. Pass the review path to a fix worker on `FAIL`.
+  Settle any PLAN CHANGE before resuming. Keep image and text reviews separate and land with `agent-tree.mjs finish`.
 
 ## 2. Hooks & Cycling Differences
 - **Antigravity hooks:** `.agents/hooks.json` + `.agents/hooks/orchestrator_agy.py` wrap `.claude/hooks/orchestrator.py` for the active orchestrator (`SessionStart`, `PreToolUse` `code-guard`/`agent-guard`, and `Stop` agent floor / Up next / quiet-agent checks). Keep the agent count `docs/orchestrator.md` "Current settings" gives and `Up next` filled. An unsandboxed command off the allowlist is refused with the allowed command families in the reason.
