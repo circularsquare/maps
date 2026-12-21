@@ -1,5 +1,7 @@
 # T-7368 and T-7379 plan: redraw 1a, neighbours and bundles in Rust
 
+**Call made mid-build, 12-21 12:31 (orchestrator, to t7368):** Opus review of your diff: artifacts/trainworld/review/t7368-opus-review.md. Check each finding against the code, fix the real ones (1 to 9) and name in your report any you do not fix and why. Finding 1 is a plan change and it is accepted: the forecast is tracks, strands and grid building as measured, plus the question count (350,000 New York, 370,000 Asia) at the price of the questions alone, so return grid_ms on its own. The stop rule stays: if that sum is over half of what the line drawing takes today on either save, write it in notes/T-7368.md and report before anything else. For finding 2 extend the reversed rows test to a curve and compare hits and strands, not only chains. Then do the steps you listed as remaining.
+
 Planned 12-21 against master b7ad42684, rewritten the same day after Neon's check (notes/T-7368-check.md); from reading only, nothing here was run. Design: notes/T-7302-build-plan.md ("Speed", "The model", landing 1a). Anita 12-21: "we should just start on the rust rebuilt for line drawing, and taht whole chain. lets try it."
 Rust paths are under `trainworld/sim/src/track/`. The mock-up to port is `artifacts/trainworld/scratch/t7302-landing0/` (called L0 below): `fast/f.mjs`, `fast/rule.mjs`, `rust/near.rs`.
 
