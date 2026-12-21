@@ -4,11 +4,10 @@ Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch
 Updated: 2026-12-21 09:32
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
-trainworld orchestrator 8 (local_5de4780d-9a97-43c8-8c8d-c20bdae7aa6e, since 08:40), which takes priority on cores. Orchestrator 3 set world to one
-4-core job (queue at `cores 4`) and no side trials until told; ask 8 whether that still holds before the next one. Sonnet work goes to Helium now (docs/orchestrator.md "Current settings").
-T-6694 landed 12-21 (68916bf60), solves may start; the queue's pause flag is still set and `rebuildq.py run` clears it. joint_gravity
-no longer takes `--no-seamless`: old scratch sweeps (t6293, t6814b) pass it, so copy t5548-ve-reach/ve_reach.py for the next reach trial.
-No figure should move from it; if the first solve after it shows one, tell the main orchestrator.
+trainworld orchestrator 8 (local_5de4780d-9a97-43c8-8c8d-c20bdae7aa6e, since 08:40). Its track landings come first: it writes
+"pause for T-x", then "landed". World data takes 4 cores while Anita is up, 6 when she's in bed or 5+ stay free.
+T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t5548-ve-reach/ve_reach.py for the next reach trial
+(t6293 and t6814b's sweeps pass it). No figure should move from it; if one does, tell the main orchestrator.
 
 ## Next
 
@@ -21,7 +20,8 @@ No figure should move from it; if the first solve after it shows one, tell the m
 2. **Canada (T-6995): the full redraw** (her 12-21: "this full redraw looks pretty good lets do it"), 10 km. Helper canada-prep (Agent tool, started
    09:30) finishes the kit: Thunder Bay edit in, retire spec and waves redone, backup steps reviewed, dry run. On its report: end it on the board
    (`helpers.py end canada-prep`), `rebuildq.py add` scratch/t6995prep/t6995-ca-job.json (the four older Canadian jobs are dropped), start after Venezuela.
-   Cores: 4 unless orchestrator 8 says 6 (asked 09:30). Details: notes/T-6995.md. Delete data/work/pre-refill (920 MB) once Canada has built.
+   Queue it at `cores` 4 (orchestrator 8, 12-21: 4 while Anita is up, 6 once she is in bed or when 5+ cores stay free for 15 minutes; a pause and
+   `-From` is how to change it mid-run). Details: notes/T-6995.md. Delete data/work/pre-refill (920 MB) once Canada has built.
 3. **Queue leftovers** t4722-spikes and t4722-outlines name closed T-4722: decide whether the 115 spiky outlines still need
    recutting (ride along with each country's next rebuild, or drop).
 4. **Open world tasks**, 50 after the 12-21 sweep. Ready: T-7178 (no-cut docs), T-3838 (Reggio's landmass, small), T-6814 (US code
