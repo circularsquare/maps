@@ -773,15 +773,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health, track area: the remaining findings in notes/code-health-2026-12-13-track.md after findings 1, 2 and 3; two behaviour questions to file on their own: following skips lead_in's shared-terminal throat check, and the no_purchase fleet restore on Off.
   - Goal: The track findings worth doing are fixed, one landing each, or filed with why not
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
-  - Context: Code health, drawing area: findings 5, 6 and 9 in notes/code-health-2026-12-13-drawing.md are left, each filed under its own id when picked up. Done: 3, 4, 7 and 10. 1, 2 and 8 wait for the schematic freeze.
+  - Context: Code health, drawing area: finding 9 in notes/code-health-2026-12-13-drawing.md is left, filed under its own id when picked up; Done: 3, 4, 6 (T-7309), 7 and 10; 5 isn't worth it (T-7394). 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
-- T-7394 [P3] {L:code-health} Trains held at crossings and single track use one rule
-  - Context: Code health finding 5 (drawing, 12-13): the two holds that stop trains overlapping on the map each keep their own copy of who waits for whom, about 90 lines twice, and a third place applies the wait. A fix to one hold has to be made in each. Neon, about 70 min.
-  - Goal: A new or changed wait between trains on the map is written once
-  - Other: notes/code-health-2026-12-13-drawing.md finding 5
+- T-7396 [P3] {L:code-health} {after:T-7227} Tight and normal crossover fits share one function each
+  - Context: Code health finding 6 (track, 12-13): a yes/no flag for the tight fit runs through nine crossover functions, with the clearances set in two near copies. One named choice replaces it, about 50 lines fewer. Neon, about 40 min.
+  - Goal: A crossover clearance is changed in one place
+  - Other: notes/code-health-2026-12-13-track.md finding 6
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
