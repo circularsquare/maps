@@ -664,7 +664,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Picking a crossover on its own and clicking + widens it like track, and charges for it. The second click can break a planned line. Found 12-21 by the standing check t3166, fault read in the code by Neon. Also bring that check's outdated counts up to date. Neon, about 50 min; needs a short plan.
   - Goal: Adding tracks to a stretch with a crossover never widens or charges for the crossover, and the line on it keeps its status
   - Other: notes/T-7345.md
-- T-7350 [P1] {L:track-rework} 0.4 saves where single track splits into double convert whole
+- T-7350 [P1] {L:track-rework} {after:T-7360} 0.4 saves where single track splits into double convert whole
   - Context: Her 12-21: "people say that when they have this it breaks on conversion". Every 0.4 player meets this at the merge. Neon is finding the cause and the reports first.
   - Goal: A 0.4 save with single track splitting into double opens with its lines still running
 - T-7352 [P2] {L:track-rework} {after:T-7334} Stop edits keep a running line on built track
