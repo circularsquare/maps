@@ -708,6 +708,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7380 [P3] {L:track-rework} {after:T-7360} Switching the driving side keeps running lines on built track
   - Context: From T-7352's plan, by reading. Switching the driving side routes every line again over any track, so a running line beside a quicker blueprint bypass can come back on it and stop, and the switch can't be undone. Neon, about 35 min. How: section 10 of notes/T-7352-plan.md.
   - Goal: Switching the driving side never moves a running line onto track that isn't built while a built way exists
+- T-7381 [P1] {L:track-rework} {after:T-7360} 0.4 saves saved again in the beta keep running
+  - Context: From T-7360's report. Beta 0.5.0.5 dropped the directions of single tracks that split off a double, so a 0.4 save saved again there stops lines on master: 7 in the Singapore save, and 4 more skip stops. Players may have such saves, so it is needed before 0.5.1. Plan being written.
+  - Goal: A 0.4 save that was saved in the beta opens in 0.5.1 with every line that ran in the beta still running
+  - Other: notes/T-7360-plan.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
