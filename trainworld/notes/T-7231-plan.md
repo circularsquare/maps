@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-20 23:55 (orchestrator, to t7319):** Heads-up, nothing to do: t7227 also changes stub_for_walk and the use lines in stubturn.rs. You land first and it rebases onto you, so carry on as planned and leave stub_for_walk to it unless your plan needs it; if it does, say so in your report.
 
+**Call made mid-build, 12-21 01:19 (orchestrator, to t7319):** Two code reads of your diff finished: artifacts/trainworld/review/t7319-helium-readers.md (two findings) and t7319-helium-leftovers.md (none). They are leads, not confirmed. (1) droppable in wasm/turns.rs ignores the waiting crossovers, so a planned line running over a running line's laid-ahead crossover may offer it for removal and drop it. (2) reroute_against_ways in wasm/saves.rs checks unbuilt_turn against net.line_stops(l), where check_route_with uses each run's own stops. Follow each in the code from the player's click. Fix the real ones at the shared rule: one answer to 'who still wants this crossover' that droppable, unneeded_turnbacks, remove_line and apply_removal all read, and one source for a run's stops. For one that isn't real, say in one line what in the code prevents it. No rule or refusal changes. Report which were real, what you changed, and the tests run. The main review comes after your report.
+
 Written 12-20 against master 394f88bcd by p7231 (Opus, read-only). Nothing built, run or measured. Design: notes/edit-independent-of-save-size-2026-12-14.md section 2.
 Paths are under `trainworld/sim/src/track/` unless they say otherwise.
 
