@@ -9,15 +9,16 @@ trainworld orchestrator 1 (local_cce26f8e-9b2a-4127-a106-2560dbfefe19), which ta
 
 ## Next
 
-1. **Overnight queue, T-5548 (no cut, solve-only on today's zones)**: Venezuela solved 01:54, FIT HELD, not accepted. t5548-eg runs
-   from 01:55, then t5548-vn (4 cores each, about an hour; previews showed one unit each, own country only). With cut, before
+1. **Overnight queue, T-5548 (no cut, solve-only on today's zones)**: Venezuela solved 01:54, FIT HELD, not accepted. Egypt done 02:51, accepted
+   (now 2.36, 0.142, 3.14). t5548-vn waits for 3 free cores (about an hour). With cut, before
    (trips a person, share over 10 km, commuters to another zone per 100): VE 2.41, 0.112, 2.07; EG 2.42, 0.168, 5.01; VN 2.78, 0.194, 7.47.
    - **Venezuela**: now 2.30, 0.087, 1.22. The player's Valles del Tuy complaint (T-3706, closed as fixed by this) gets worse: commuters
      leaving Ocumare del Tuy's zone 17,057 to 12,030, Charallave's 14,959 to 12,757. Ocumare to Caracas is now 2,184, Charallave to
      Caracas 5,680. Paused trial at 10 and 7.5 km (setup checked, no solve done): once the main orchestrator
      frees cores, run `ve_reach.py --cores 2 10 7.5` detached in artifacts/trainworld/scratch/t5548-ve-reach/, then all three go to her. No published
      commuter count exists; the Caracas-Cua railway's 100,000-140,000 rides a day (undated) suggest the real flow is several times ours. Don't run
-     `fit_board.py yes VE` before her answer. While it is held, no freeze passes, so Egypt's and Vietnam's json don't sync either.
+     `fit_board.py yes VE` before her answer. While it is held, freezes are not publishable (json still syncs to master);
+     the newest publishable one is 20261220-192931.
      Old packs kept: artifacts/trainworld/scratch/t5548-ve-before/.
    - After each: fit result, backup deleted, changelog, notes/no-cut-plan.md. Then reaches and fit measures for Bangladesh (farming
      44%), Iran (13.6%), Russia (5.1%, off the farm share) and that file's "Where the cut is left" (94 countries).
