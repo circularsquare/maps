@@ -1,5 +1,9 @@
 # T-7334 plan: Construct never sends a running line onto unbuilt track
 
+**Calls from the second plan check (12-21, orchestrator 3), both in L1:**
+- `Pass::search`'s two candidate steps (`cands`, `into_cands`, net/cycle.rs) pass `false` as the step's `past`: they ask `waits_on` for the track they land on, like every other step.
+- The three tests for `view == View::AsBuilt` in net/xo_room.rs (two) and shunt.rs (one) ask the fact they mean (is unbuilt track free to use) once `View` holds two facts, so `Quickest` can't read as `Planned`.
+
 Written 12-21 by a read-only planner against master; revised the same day after the plan check and three reads (notes/T-7334-check.md, -read-undo.md, -read-saves.md, -read-readers.md; what held is in section 9).
 Nothing was built, run or measured; minutes are estimates. Paths are under `trainworld/sim/src/track/`. Line numbers are master 82275fb48.
 
