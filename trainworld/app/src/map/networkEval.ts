@@ -111,9 +111,9 @@ function checkMergedStrokes(n: NetworkBuffers, modes: string) {
   for (const kind of ["track", "lines"] as const) {
     const a = n[kind], b = n.checkStrokes![kind];
     for (const f of Object.keys(b) as (keyof Strokes)[]) {
-      if (f === "bends") continue;
+      if (f === "bends" || f === "places") continue;
       if (f === "band" && kind === "lines") {
-        if (!a.band || !b.band || a.band.length !== b.band.length || !sameBands(a.band, 0, b.band, 0, b.count, a.bends, b.bends)) bad.push("lines.band");
+        if (!a.band || !b.band || a.band.length !== b.band.length || !sameBands(a.band, 0, b.band, 0, b.count, a.places ?? a.bends, b.places ?? b.bends)) bad.push("lines.band");
         continue;
       }
       const x = a[f], y = b[f];

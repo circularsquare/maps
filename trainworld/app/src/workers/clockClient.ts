@@ -1,3 +1,4 @@
+import { placesOn } from "../map/linePlace";
 // Main-thread side of the clock worker (T-025). Never waits on it: requests go out, answers
 // arrive as messages. Each "state" becomes the `world` snapshot (game/world.ts) and the
 // renderer's buffers; "trips" go to the renderer; network snapshots go to whoever registered
@@ -478,7 +479,7 @@ export class ClockClient {
     const files = new MessageChannel();
     serveDataFiles(files.port1);
     // (first, before any message posted ahead of the start)
-    this.waiting.unshift([{ kind: "init", pack: dataUrl(this.cityId), terrain: TERRAIN_BASE, data: DATA_BASE, files: files.port2, fresh, testPage: this.testPage, slot, newSlot: choice.newSlot, backupMs, game: choice.game, pending: choice.pending, patch: this.patchMode, guide: !guideFinished.peek(), readFails, maskWaitMs, loadPanic, saveRoom, heapStep: heapStep(), published, ...(BETA_BUILD ? { beta: true } : {}), ...(INVARIANTS_ON ? { invariants: true } : {}) } satisfies ToClock, [files.port2, ...(choice.game?.real ? [choice.game.real] : [])]]);
+    this.waiting.unshift([{ kind: "init", pack: dataUrl(this.cityId), terrain: TERRAIN_BASE, data: DATA_BASE, files: files.port2, fresh, testPage: this.testPage, slot, newSlot: choice.newSlot, backupMs, game: choice.game, pending: choice.pending, patch: this.patchMode, guide: !guideFinished.peek(), readFails, maskWaitMs, loadPanic, saveRoom, heapStep: heapStep(), published, places: placesOn, ...(BETA_BUILD ? { beta: true } : {}), ...(INVARIANTS_ON ? { invariants: true } : {}) } satisfies ToClock, [files.port2, ...(choice.game?.real ? [choice.game.real] : [])]]);
     // T-2802, T-984: send loaded realm outlines to the clock worker as they arrive (and null if unavailable)
     let sentOutlines: PackedOutlines | null | undefined;
     const sendOutlines = () => {

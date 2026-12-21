@@ -1,3 +1,4 @@
+import { PLACE_TEXTURE_WIDTH } from "./linePlace";
 // The renderer's stroke buffers and their level of detail, moved out of renderer.ts (T-2374).
 
 import { type Project } from "./stationGeometry";
@@ -11,15 +12,17 @@ import { shownSpeed, StrokeVao, plainWmul, fullAttr, STROKE_ATTRIBS, LOD_TOP_ZOO
 import type { NetworkRenderer } from "./renderer";
 import { sameBytes } from "../same";
 
-export type TexKind = "r32f" | "rg32f" | "rgba32f" | "rgba8";
-const compsOf = (kind: TexKind) => (kind === "r32f" ? 1 : kind === "rg32f" ? 2 : 4);
+type TextureFormat = keyof typeof GL_FORMAT;
+export type TexKind = Exclude<TextureFormat, "rgba16i">;
+const compsOf = (kind: TextureFormat) => (kind === "r32f" ? 1 : kind === "rg32f" ? 2 : 4);
 
 export function texture(rnd: NetworkRenderer, data: ArrayBufferView, kind: TexKind, width: number, list = rnd.res): WebGLTexture {
   const gl = rnd.gl;
-  const comps = kind === "r32f" ? 1 : kind === "rg32f" ? 2 : 4;
+  const comps = compsOf(kind);
   const texels = Math.max(1, Math.ceil((data as Float32Array).length / comps));
   const height = Math.max(1, Math.ceil(texels / width));
-  const padded = kind === "rgba8" ? new Uint8Array(width * height * 4) : new Float32Array(width * height * comps);
+  const [ifmt, fmt, type, Ctor] = GL_FORMAT[kind];
+  const padded = new Ctor(width * height * comps);
   padded.set(data as any);
   const tex = gl.createTexture()!;
   gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -28,19 +31,22 @@ export function texture(rnd: NetworkRenderer, data: ArrayBufferView, kind: TexKi
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-  if (kind === "r32f") gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, width, height, 0, gl.RED, gl.FLOAT, padded);
-  else if (kind === "rg32f") gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, width, height, 0, gl.RG, gl.FLOAT, padded);
-  else if (kind === "rgba32f") gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, padded);
-  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, padded);
+  gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, width, height, 0, fmt, type, padded);
   list.push({ del: () => gl.deleteTexture(tex) });
   return tex;
 }
 
 /** T-4262: a network texture kept from one network to the next, with room for more rows than it holds, and the
  * array last put in it (never written after: a later put compares against it). Texels past that array are 0. */
-export interface KeptTex { tex: WebGLTexture; kind: TexKind; width: number; rows: number; data: ArrayBufferView }
+export interface KeptTex { tex: WebGLTexture; kind: TextureFormat; width: number; rows: number; data: ArrayBufferView }
 
-const GL_FORMAT = { r32f: [0x822e, 0x1903, 0x1406], rg32f: [0x8230, 0x8227, 0x1406], rgba32f: [0x8814, 0x1908, 0x1406], rgba8: [0x8058, 0x1908, 0x1401] } as const;
+const GL_FORMAT = {
+  r32f: [0x822e, 0x1903, 0x1406, Float32Array],
+  rg32f: [0x8230, 0x8227, 0x1406, Float32Array],
+  rgba32f: [0x8814, 0x1908, 0x1406, Float32Array],
+  rgba8: [0x8058, 0x1908, 0x1401, Uint8Array],
+  rgba16i: [0x8d88, 0x8d99, 0x1402, Int16Array],
+} as const;
 
 /** a view's 32-bit words, or null where its bytes do not line up with them */
 const wordsOf = (v: ArrayBufferView) => (v.byteOffset % 4 === 0 && v.byteLength % 4 === 0 ? new Uint32Array(v.buffer, v.byteOffset, v.byteLength / 4) : null);
@@ -73,17 +79,17 @@ export function changedRows(a: ArrayBufferView, b: ArrayBufferView, rowWords: nu
  * and layout fit, with only the rows that differ from what it held written (`rows`, start and count pairs, when
  * the caller knows them; `data` the same array as last time: nothing changed), else a new one with room to grow.
  */
-export function keepTexture(rnd: NetworkRenderer, k: KeptTex | null, data: ArrayBufferView, kind: TexKind, width: number, rows?: readonly number[]): KeptTex {
+export function keepTexture(rnd: NetworkRenderer, k: KeptTex | null, data: ArrayBufferView, kind: TextureFormat, width: number, rows?: readonly number[]): KeptTex {
   const gl = rnd.gl, comps = compsOf(kind), len = (data as Float32Array).length;
   const need = Math.max(1, Math.ceil(Math.max(1, Math.ceil(len / comps)) / width));
-  const [ifmt, fmt, type] = GL_FORMAT[kind];
+  const [ifmt, fmt, type, Ctor] = GL_FORMAT[kind];
+  const rowBytes = width * comps * Ctor.BYTES_PER_ELEMENT;
   let spans: readonly number[];
   if (k && k.kind === kind && k.width === width && need <= k.rows) {
     if (data === k.data && !rows) return k;
-    // (a row of an rgba8 texture is `width` words, of a float one `width * comps`)
-    spans = rows ?? changedRows(k.data, data, kind === "rgba8" ? width : width * comps);
+    spans = rows ?? changedRows(k.data, data, rowBytes / 4);
   } else {
-    const room = need + Math.max(4, need >> 3);
+    const room = data === emptyPlace ? 1 : need + Math.max(4, need >> 3);
     const tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -91,14 +97,13 @@ export function keepTexture(rnd: NetworkRenderer, k: KeptTex | null, data: Array
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, width, room, 0, fmt, type, null);
-    rnd.gpuBytes.alloc += width * room * comps * (kind === "rgba8" ? 1 : 4);
+    rnd.gpuBytes.alloc += room * rowBytes;
     k = { tex, kind, width, rows: room, data };
     spans = [0, need];
   }
   const rowLen = width * comps;
   gl.bindTexture(gl.TEXTURE_2D, k.tex);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-  const Ctor = (kind === "rgba8" ? Uint8Array : Float32Array) as unknown as new (n: number) => Float32Array;
   for (let s = 0; s + 1 < spans.length; s += 2) {
     const r0 = spans[s], r1 = Math.min(k.rows, spans[s] + spans[s + 1]);
     // whole rows of `data`, then its last row and any rows past it padded with 0
@@ -115,7 +120,16 @@ export function keepTexture(rnd: NetworkRenderer, k: KeptTex | null, data: Array
 }
 
 /** Only the source VAO owns the texture. Simplified and gathered draws use that same table. */
-export function strokeBends(rnd: NetworkRenderer, v: StrokeVao, bends?: Float32Array) {
+const emptyPlace = new Int16Array(4);
+export function strokeBends(rnd: NetworkRenderer, v: StrokeVao, bends?: Float32Array, places?: Int16Array) {
+  if (v === rnd.lines) {
+    // WebGL validates the integer sampler even when the shader skips the read.
+    const prev = v.placeTex;
+    const data = places?.length ? places : emptyPlace;
+    v.placeTex = keepTexture(rnd, prev ?? null, data, "rgba16i", data === emptyPlace ? 1 : PLACE_TEXTURE_WIDTH);
+    if (!prev) v.res!.push({ del: () => rnd.gl.deleteTexture(v.placeTex!.tex) });
+    else if (prev !== v.placeTex) rnd.gl.deleteTexture(prev.tex);
+  }
   if (!bends?.length) return;
   const old = v.bendTex;
   const before = old?.data.byteLength ?? 0;

@@ -1,3 +1,4 @@
+import { placesOn } from "./linePlace";
 // The renderer's per-frame draw, one function a pass, moved out of renderer.ts (T-2374).
 
 import { rgbf } from "../game/palette";
@@ -196,6 +197,12 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.bandPitch = setup.pitch;
   gl.uniform1f(u.u_band_pitch, rnd.bandPitch);
   gl.uniform1i(u.u_stroke_bends, units.bends);
+  // The train pass reuses this unit for float data. Pick highlights can draw before any ordinary stroke.
+  gl.activeTexture(gl.TEXTURE0 + units.places);
+  gl.bindTexture(gl.TEXTURE_2D, rnd.lines!.placeTex!.tex);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(u.u_line_places, units.places);
+  gl.uniform1f(u.u_place_zoom, zoom);
   gl.uniform1f(u.u_band_m, pxPerUnitAt(zoom) * kAtY(0) * dpr);
   gl.uniform1i(u.u_band_traffic, setup.trafficUniform); // view: ridersWidth
   gl.uniform1f(u.u_band_gap, bandGapPx(BAND_SHARE * wLine / dpr) * dpr);
@@ -255,6 +262,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
   // `cap` > 0: the track drawn through station boxes (T-236), no wider than that and no casing
   const stroke = (s0: StrokeVao | null, kind: number, width: number, sel: boolean, cap = 0, phase: "all" | "under" | "over" = "all", blueprint = false) => {
     if (!s0 || !s0.count) return;
+    gl.uniform1i(u.u_places, placesOn && s0 === rnd.lines && c.bandOn > 0 ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0 + units.bends);
     gl.bindTexture(gl.TEXTURE_2D, s0.bendTex?.tex ?? null);
     gl.activeTexture(gl.TEXTURE0);

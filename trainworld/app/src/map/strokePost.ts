@@ -1,3 +1,4 @@
+import { PLACE_STRIDE, placesOn } from "./linePlace";
 // The track and line strokes as the clock worker posts them (T-1381). Each edit used to lay both
 // stroke sets end to end into new arrays (about 70 MB on Japan) to transfer them whole. Now a set
 // is posted as one of three:
@@ -81,15 +82,22 @@ const bendCount = (pieces: readonly StrokePiece[]) => pieces.reduce((n, p) => n 
 function lay(kind: StrokeKind, pieces: readonly StrokePiece[], n: number, cap: number, start = 0, room = bendCount(pieces)) {
   const { s, whole } = allocate(kind, n, cap);
   const bends = kind === "lines" ? new Float32Array(room * BEND_FLOATS) : undefined;
-  let at = 0, end = 0;
+  const places = kind === "lines" && placesOn
+    ? new Int16Array(pieces.reduce((n, p) => n + (p.strokes.places?.length ?? 0), 0)) : undefined;
+  let at = 0, end = 0, placeEnd = 0;
   for (const p of pieces) if (p.strokes.count) {
-    put(kind, whole, p, at, start + end / BEND_FLOATS);
+    put(kind, whole, p, at, places ? placeEnd / PLACE_STRIDE : start + end / BEND_FLOATS);
+    if (places && p.strokes.places) {
+      places.set(p.strokes.places, placeEnd);
+      placeEnd += p.strokes.places.length;
+    }
     at += p.strokes.count;
     if (bends && p.strokes.bends) {
       bends.set(p.strokes.bends, end);
       end += p.strokes.bends.length;
     }
   }
+  if (places) s.places = places;
   if (bends) s.bends = bends.subarray(0, end);
   return s;
 }
@@ -139,7 +147,7 @@ export class StrokeSender {
    */
   post(kind: StrokeKind, pieces: readonly StrokePiece[], count: number, runs: Int32Array | null, oldCount: number): StrokePost {
     const none = new Int32Array(0);
-    if (runs && this.room[kind] > 0) {
+    if (runs && this.room[kind] > 0 && !(kind === "lines" && placesOn)) {
       if (count === oldCount && (count === 0 || (runs.length === 3 && runs[0] === 0 && runs[1] === count && runs[2] === 0)))
         return { mode: "same", strokes: bare(kind, count), buffers: [], ranges: none, moves: none };
       // a segment kept is where it was or moved as a run; the rest is new

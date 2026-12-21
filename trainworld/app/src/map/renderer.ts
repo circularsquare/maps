@@ -420,7 +420,7 @@ export class NetworkRenderer {
     this.hasStencil = (gl.getParameter(gl.STENCIL_BITS) ?? 0) > 0;
     // (Firefox with fingerprinting resistance says 2048 for both, under many a window's canvas)
     this.cacheMax = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) ?? 0, gl.getParameter(gl.MAX_TEXTURE_SIZE) ?? 0);
-    this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, ...TRACK_PAINT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edges", "u_sel_edge_n", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_off", "u_lane_mode", "u_dim", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_pitch", "u_stroke_bends", "u_band_gap", "u_band_m", "u_mute", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
+    this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, ...TRACK_PAINT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edges", "u_sel_edge_n", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_off", "u_lane_mode", "u_dim", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_pitch", "u_stroke_bends", "u_line_places", "u_place_zoom", "u_places", "u_band_gap", "u_band_m", "u_mute", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
     this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_bp_mid", "u_bp_rail", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_no_bp", "u_fade"]);
     this.bridgeProg = compile(gl, BRIDGE_VS, STATION_FS);
     this.bridgeU = uniforms(gl, this.bridgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_bridge", "u_pass", "u_layer", "u_ink", "u_bad", "u_crowd_rgb", "u_bp_mid", "u_bp_rail", "u_mask", "u_hot_st", "u_hot_n", "u_no_bp", "u_fade"]);
@@ -741,7 +741,7 @@ export class NetworkRenderer {
     this.track = strokes(this, n.track, [], patch && oldTrack ? { old: oldTrack, runs: patch.track } : null, { room: true });
     const lineRuns = patch && was?.lines.bendGeneration === n.lines.bendGeneration ? patch.lines : undefined;
     this.lines = strokes(this, n.lines, [], lineRuns && oldLines ? { old: oldLines, runs: lineRuns } : null, { full: full.out, fullKept: full.kept, room: true });
-    strokeBends(this, this.lines, n.lines.bends);
+    strokeBends(this, this.lines, n.lines.bends, n.lines.places);
     // a set keeps its simplified copies and culling boxes while none of its segments changed, and the culling boxes
     // of the chunks before its first change
     const linesSame = this.lines === oldLines && !!lineRuns && unchangedRuns(lineRuns, this.lines.count, patch!.oldLines);
@@ -795,7 +795,7 @@ export class NetworkRenderer {
     for (let i = 0; i < n.stationCount; i++) this.annexes |= n.stations[i * 3 + 2] & ST_ROOM;
     this.lineWidths = null;
     const same = new Set(patch?.same ?? []);
-    const put = (name: keyof typeof this.tex, field: string | string[] | null, make: () => [ArrayBufferView, "r32f" | "rg32f" | "rgba32f" | "rgba8", number]) => {
+    const put = (name: keyof typeof this.tex, field: string | string[] | null, make: () => [ArrayBufferView, TexKind, number]) => {
       if (field && [field].flat().every((f) => same.has(f)) && this.tex[name]) return;
       this.putTexture(name, ...make());
     };

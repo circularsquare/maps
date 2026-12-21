@@ -1,3 +1,5 @@
+import { writePlace } from "./bandConstants";
+import { PLACE_STRIDE } from "./linePlace";
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
 import { bandGapPx, BAND_SHARE, bandWidth, copyBands, lineShiftPx, ribbonMember, newBand, readRailOff, sampleOnStroke, slotShift, strokeRange, strokeWalk, writeBandEnd, writeRailOff } from "./bandConstants";
 import { BAND_END, COUNT_RANGE, acrossAt, bandDiffers, curveRefs, joinBand, writeAcross, BAND_STRIDE, BEND_FLOATS, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
@@ -14,6 +16,17 @@ function assert(cond: unknown, msg: string): asserts cond {
 (globalThis as Record<string, unknown>).location ??= { search: "" };
 const { HSR_WIDTH } = await import("./rendererParts");
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+
+{
+  const b = newBand(2), places = new Int16Array(2 * PLACE_STRIDE);
+  for (const side of [0, 1]) for (const i of [0, 1]) writePlace(b, i, side, i);
+  assert(sameBands(b, 0, b, 1, 1, places, places) && !bandDiffers(b, 0, 1, places), "identical rows at different indices");
+  places[PLACE_STRIDE + 1]++;
+  assert(!sameBands(b, 0, b, 1, 1, places, places) && bandDiffers(b, 0, 1, places), "different place rows must stay apart");
+  const refs = new Float32Array(8);
+  curveRefs(refs, 0, b, 1, 0.5, 1);
+  assert(refs[0] === 0 && refs[1] === 0 && refs[4] === 0 && refs[5] === 0, "places have no bends");
+}
 
 {
   const b = newBand(2), merged = newBand(1), seg = Float32Array.of(0, 0, 1, 1);

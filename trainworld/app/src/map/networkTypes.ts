@@ -114,6 +114,7 @@ export interface Strokes<P extends Pts = Float32Array> {
   /** Contact pitch and slope change per bend, indexed by line ends. */
   bends?: Float32Array;
   bendGeneration?: number;
+  places?: Int16Array;
   /** line strokes, per segment, at its start and end (T-6077): its place among the knots of its line's Traffic section
    * (bandConstants.ts `SlotTable`), counted within its line: 3.25 a quarter of the way from knot 3 to knot 4, as the Line
    * view's band is there; -1 alone */

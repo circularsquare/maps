@@ -1,3 +1,4 @@
+import { setPlaces } from "./linePlace";
 // T-6066, T-6112 (docs/track-rules.md R38): a stroke's width is decided by its kind (bare track or line, its look, the
 // view) and the zoom, never by how many tracks its piece has: each track of a single, double, bundle, crossover or
 // station split is drawn one width in every lane mode the renderer draws, built, blueprint or the ghost, a line one
@@ -10,7 +11,7 @@ import "./testLocation";
 import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, smoothstep, viewStrokeSetup } from "./rendererParts";
 import { STROKE_FS, STROKE_VS } from "./rendererShaders";
 import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, lineGrowth, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
-import { kAtY } from "./geo";
+import { kAtLat, kAtY } from "./geo";
 import { linePoints } from "./networkLines";
 import { HALF_GAP_M, StrokeBuilder } from "./trackStrokes";
 import { BAND_SHARE, COUNT_RANGE, LINE_VIEW_WIDTH, acrossAt, bandAt, bandGapPx, bandPitch, bandWidth, lineShiftPx, ribbonMember, pairExtra, readRailOff, widthRamp } from "./bandConstants";
@@ -101,6 +102,8 @@ const quiet = {
   LINE_GAP: 128, MIDDLE: 256, STRIPE_ONLY: 32, ROAD: 64,
   vec4: (_colour: number, offset: number) => offset,
   sel: false, u_sel_edge_n: 0, u_mute: { x: 0, y: 0 }, u_only_sel: 0, u_full_pass: 0, u_full_px: 0, u_full_out: 0, u_full_dash: 0,
+  u_places: false, u_place_zoom: 0, vec3: () => ({ x: 0, y: 0, z: 0 }),
+  placeAt: () => ({ z: 0 }), placeBand: (p: { z: number }) => ({ x: 0, y: 0, z: p.z * (1 - BAND_SHARE), w: 0 }),
   u_band: 0, u_band_pitch: 0, a_across: { x: 0, y: 0, z: 0, w: 0 }, a_rail_off: { x: 0, y: 0 }, a_start: 0, a_start_ref: { w: 0 }, a_end: 0, a_end_ref: { w: 0 }, bandEnd: () => ({ x: 0, w: 0, z: 0 }),
   a_full: { x: 0, y: 0 }, u_cap: 0, u_band_gap: 0,
   u_paint: 0, u_hsr: { x: 1, y: 0, z: 0 }, u_lane_off: 0, u_band_m: 0,
@@ -124,6 +127,29 @@ const env = (o: { kind: number; traffic: number; z: number; flags: number; lane:
   hsr: o.hsr !== undefined, striped: o.hsr !== undefined, u_hsr: { x: o.hsr ?? 1, y: HSR_STRIPE_PX[0], z: HSR_STRIPE_PX[1] },
   ghost: !!o.ghost, placement: !!o.ghost, u_ghost_layer: o.ghost ? 1 : -1, u_ghost_min: ghostMin,
 });
+
+for (const lat of [0, 41, 60]) for (let i = 0; i <= 220; i++) {
+  const zoom = i / 10, lanes = laneState(zoom, kAtLat(lat));
+  const setup = viewStrokeSetup("line", zoom, lanes, 1, { lineBands: true, paint: false, hasTrafficBands: false });
+  assert(!lanes.t || setup.bandOn === 0, "band share must vanish before lane easing");
+}
+setPlaces(true);
+for (const zoom of [9, 15, 18.5, 20]) {
+  const setup = (lineBands: boolean, paint: boolean, view: "line" | "traffic" = "line") =>
+    viewStrokeSetup(view, zoom, laneState(zoom), 1, { lineBands, paint, hasTrafficBands: true }).bandOn;
+  assert(setup(true, false) === 1, "stored places hold at every zoom");
+  assert(setup(false, false) === 0 && setup(true, true) === 0 && setup(true, false, "traffic") === 0, "only enabled Line view uses stored places");
+}
+for (const zoom of [15, 17.2, 18.5, 20]) for (const lane of [0, 1]) {
+  const lanes = laneState(zoom), width = lineRampPx(zoom, 1, 1);
+  const setup = viewStrokeSetup("line", zoom, lanes, 1, { lineBands: true, paint: false, hasTrafficBands: false });
+  const base = env({ kind: 1, traffic: 0, z: lanes.grow, flags: 0, lane, width, G: lanes.gap, t: lanes.t, lt: lanes.share * lanes.gap });
+  const gap = bandGapPx(width * BAND_SHARE);
+  const placed = (z: number) => drawnOf({ ...base, u_places: true, u_band: setup.bandOn, u_band_gap: gap, placeAt: () => ({ z }) })!.w;
+  assert(placed(0) === drawnOf(base)!.w, "unbundled place keeps the lone width");
+  assert(Math.abs(placed(1) - (width * BAND_SHARE - gap)) < 1e-6, "bundled width survives lane easing");
+}
+setPlaces(false);
 
 // The double's extra width must fade with the band too, including before the pools touch.
 const rampBody = /float widthRamp\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];

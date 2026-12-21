@@ -1,3 +1,4 @@
+import { placesOn } from "./linePlace";
 // Constants, option types and helpers of the network renderer (renderer.ts), moved out of it (T-2374).
 
 import type { SlotLayout } from "./strokeSlots";
@@ -131,8 +132,8 @@ export function viewStrokeSetup(
 ): ViewStrokeSetup {
   const traffic = view === "traffic";
   const wLineCss = lineRampPx(zoom, 1, k);
-  const bandOn = !flags.lineBands || flags.paint || (traffic && !flags.hasTrafficBands) // view: ridersRibbon
-    ? 0 : bandStrength(wLineCss, lanes.gap);
+  const bandOn = !flags.lineBands || flags.paint || (traffic && (placesOn || !flags.hasTrafficBands)) // view: ridersRibbon
+    ? 0 : placesOn ? 1 : bandStrength(wLineCss, lanes.gap);
   const pitch = traffic ? FIXED_PITCH : pitchAt(zoom, flags.lineScale); // view: ribbonFittedOnce
   const trafficUniform: 0 | 1 = traffic ? 1 : 0; // view: ridersWidth
   const oneWayChevrons = !flags.paint && !traffic; // view: oneWayChevrons
@@ -212,6 +213,7 @@ export interface DrawOptions {
 }
 
 export interface StrokeVao {
+  placeTex?: import("./rendererStrokes").KeptTex;
   bendTex?: import("./rendererStrokes").KeptTex;
   vao: WebGLVertexArrayObject;
   count: number;

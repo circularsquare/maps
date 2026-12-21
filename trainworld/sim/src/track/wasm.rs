@@ -588,6 +588,7 @@ pub(super) mod platforms;
 mod vias;
 mod reach;
 #[cfg(test)] mod reach_tests;
+mod places;
 mod polylines;
 mod bundles;
 #[cfg(test)] mod places_tests;

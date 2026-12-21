@@ -1,3 +1,4 @@
+import { PLACE_STRIDE } from "./linePlace";
 // Stroke builder, track/preview stroke emitters, and track offset/spread/slot geometry shared
 // between the main thread (tools, previews, ghosts) and the clock worker (`networkEdges.ts`,
 // `networkLines.ts`). Kept free of worker-only imports (`lineBands`, `corridors`, `terminalBays`,
@@ -7,7 +8,7 @@ import { trackLook } from "../game/trackKinds";
 import { LANE_ONE } from "./networkTypes";
 import type { PreviewAnswer } from "../workers/clockClient";
 import type { ClockEdge } from "../workers/protocol";
-import { acrossDirection, axisAngle, writeAcross, writeRailOff, BAND_STRIDE, bendWriter, type BandKnots, newBand, writeBandEnd, writeTrackTangent } from "./bandConstants";
+import { writePlace, acrossDirection, axisAngle, writeAcross, writeRailOff, BAND_STRIDE, bendWriter, type BandKnots, newBand, writeBandEnd, writeTrackTangent } from "./bandConstants";
 import { kAtY, WORLD_ANCHOR, type Pts } from "./geo";
 import { levelCode } from "./levelCode";
 import { M_CROSSING, M_JUNCTION, rampMarks } from "./markData";
@@ -49,6 +50,7 @@ export class StrokeBuilder {
   band = new Int16Array(0);
   knot = new Float32Array(0);
   private bends: number[] = [];
+  private places?: number[];
   private banded: boolean;
   /** `minSeg`: points closer than this (plane m) to the last one kept are dropped (`MIN_SEG_M`). T-4187: `track`, a kept
    * piece of track, whose colour, edge and flags are one value each, and `oneColour`, a kept line's piece, whose colour is:
@@ -88,7 +90,7 @@ export class StrokeBuilder {
    * shift (line widths), `1 - width share` and metres (`Strokes.band`); `from`, if given, gets each
    * added segment's first segment of `pts` (a to b order), which differ once `minSeg` drops points; `knot`: per point of
    * `pts`, its local knot position before adding the Traffic section's base */
-  add(pts: ArrayLike<number>, colour: number, edge: number, flags: number, reverse = false, dist0 = 0, stretch?: number, lane: number | ArrayLike<number> = LANE_ONE, band?: ArrayLike<number>, ease?: Uint8Array, from?: number[], knot?: ArrayLike<number>, knots?: BandKnots, across?: Float32Array, mid?: Float32Array): number {
+  add(pts: ArrayLike<number>, colour: number, edge: number, flags: number, reverse = false, dist0 = 0, stretch?: number, lane: number | ArrayLike<number> = LANE_ONE, band?: ArrayLike<number>, ease?: Uint8Array, from?: number[], knot?: ArrayLike<number>, knots?: BandKnots, across?: Float32Array, mid?: Float32Array, places?: Int16Array): number {
     const n = pts.length / 3;
     let d = dist0;
     this.grow(this.count + Math.max(0, n - 1));
@@ -105,7 +107,8 @@ export class StrokeBuilder {
       const near = ms > 0 && Math.hypot(pts[j * 3] - pts[i * 3], pts[j * 3 + 1] - pts[i * 3 + 1]) < ms;
       if (near && k < n - 1) continue;
       // the last point near the one kept before it: the segment before ends on it instead
-      if (near && this.count > first) {
+      const replaced = near && this.count > first;
+      if (replaced) {
         this.count--;
         from?.pop();
         d = this.dist[this.count];
@@ -138,6 +141,18 @@ export class StrokeBuilder {
         const sgn = reverse ? -1 : 1;
         writeRailOff(this.band, c, 0, sgn * mid[i]);
         writeRailOff(this.band, c, 1, sgn * mid[j]);
+      }
+      if (places) {
+        const table = this.places ??= [];
+        // Defer the last point until a short final segment can no longer replace it.
+        if (!replaced) table.push(...places.subarray(i * PLACE_STRIDE, (i + 1) * PLACE_STRIDE));
+        const row = table.length / PLACE_STRIDE - 1;
+        writePlace(this.band, c, 0, row);
+        if (c > first) writePlace(this.band, c - 1, 1, row);
+        if (k === n - 1) {
+          table.push(...places.subarray(j * PLACE_STRIDE, (j + 1) * PLACE_STRIDE));
+          writePlace(this.band, c, 1, row + 1);
+        }
       }
       if (band) {
         writeBandEnd(this.band, c, 0, band[i * 3], band[i * 3 + 1], band[i * 3 + 2], write, knot?.[i]);
@@ -192,6 +207,7 @@ export class StrokeBuilder {
       dist: this.dist.slice(0, n),
       lane: this.lane.slice(0, n * 2),
       ...(this.withStretch ? { bends: Float32Array.from(this.bends), stretch: this.stretch.slice(0, n), knot: this.knot.slice(0, n * 2) } : {}),
+      ...(this.places ? { places: Int16Array.from(this.places) } : {}),
       ...(this.banded ? { band: this.band.slice(0, n * BAND_STRIDE) } : {}),
       count: n,
     };
@@ -210,7 +226,7 @@ export class StrokeBuilder {
   private pack(): TrackStrokes | LineStrokes {
     const n = this.count, line = this.withStretch, track = this.track, colours = !this.oneColour, banded = this.banded;
     // (8-byte numbers first, then 4-byte, then the bands' 2-byte, then the lanes' bytes, each view on its own size's boundary)
-    const buf = new ArrayBuffer(4 * this.bends.length + 4 * n * (track ? 11 : (line ? 15 : 8) + (colours ? 1 : 0)) + (banded ? 2 * BAND_STRIDE * n : 0) + 2 * n);
+    const buf = new ArrayBuffer(2 * (this.places?.length ?? 0) + 4 * this.bends.length + 4 * n * (track ? 11 : (line ? 15 : 8) + (colours ? 1 : 0)) + (banded ? 2 * BAND_STRIDE * n : 0) + 2 * n);
     let at = 0;
     const take = <T extends Pts | Uint32Array | Int16Array | Uint8Array>(src: T, len: number): T => {
       const v = new (src.constructor as new (b: ArrayBuffer, o: number, l: number) => T)(buf, at, len);
@@ -232,8 +248,13 @@ export class StrokeBuilder {
     const bends = line ? new Float32Array(buf, at, this.bends.length) : undefined;
     bends?.set(this.bends);
     at += this.bends.length * 4;
+    const places = this.places && new Int16Array(buf, at, this.places.length);
+    if (places) {
+      places.set(this.places!);
+      at += places.byteLength;
+    }
     const band = line ? take(this.band, n * BAND_STRIDE) : undefined;
-    return { seg, ...colour, edge, level, flags, dist, lane: take(this.lane, n * 2), ...(line ? { stretch, band, bends, knot } : {}), count: n };
+    return { seg, ...colour, edge, level, flags, dist, lane: take(this.lane, n * 2), ...(line ? { stretch, band, bends, knot, places } : {}), count: n };
   }
 }
 

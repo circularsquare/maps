@@ -1,3 +1,5 @@
+import { placeRow, writePlace } from "./bandConstants";
+import { setPlaces, PLACE_STRIDE } from "./linePlace";
 import { bandAt, BEND_FLOATS, bendWriter, KNOT, newBand, profileWithBends, sameBands, writeBandEnd } from "./bandConstants";
 import { joinStrokes } from "./lineAhead";
 import type { Strokes } from "./networkTypes";
@@ -21,6 +23,30 @@ function line(delta: number, count = 1, perKnot = 1): Strokes {
     colour: new Uint32Array(count), edge: new Uint32Array(count), level: new Float32Array(count),
     flags: new Float32Array(count), dist: new Float32Array(count),
   };
+}
+
+{
+  setPlaces(true);
+  const pieces = [1, 2].map(id => {
+    const strokes = line(0);
+    strokes.band = newBand(1);
+    strokes.bends = new Float32Array();
+    strokes.places = new Int16Array(2 * PLACE_STRIDE);
+    for (const side of [0, 1]) {
+      writePlace(strokes.band, 0, side, side);
+      strokes.places[side * PLACE_STRIDE] = 10 * id + side;
+    }
+    return { strokes };
+  });
+  const sender = new StrokeSender();
+  sender.post("lines", pieces, 2, null, 0);
+  const { mode, strokes } = sender.post("lines", pieces, 2, Int32Array.of(0, 2, 0), 2);
+  assert(mode === "whole", "places always travel with their strokes");
+  for (const i of [0, 1]) for (const side of [0, 1]) {
+    const row = placeRow(strokes.band!, i, side);
+    assert(strokes.places![row * PLACE_STRIDE] === 10 * (i + 1) + side, "posted place row");
+  }
+  setPlaces(false);
 }
 
 // At the reference pitch all these lines coincide. Crossing their contact exposes stale starts.

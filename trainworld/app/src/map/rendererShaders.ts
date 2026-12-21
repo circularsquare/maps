@@ -1,3 +1,4 @@
+import { PLACE_GLSL } from "./linePlace";
 // The network renderer's shaders (map/renderer.ts): the strokes, stations and bridges, the selection's
 // outline, trains and the position probe, with the constants they and the renderer share.
 
@@ -100,6 +101,7 @@ export const TRACK_PAINT_GLSL = `${LEVEL_RGB_GLSL}\n${SPEED_RGB_GLSL}\n${DIRECTI
 export const STROKE_STATION_UNITS = {
   colours: 2,
   bends: 3,
+  places: 4,
   platformOffsets: 9,
   stationLine: 11,
   profit: 12,
@@ -242,6 +244,10 @@ in vec2 a_full;             // T-819, T-1160: in the traffic view, the line segm
 ${BAND_GLSL}
 ${TRACK_TANGENT_GLSL}
 ${ACROSS_GLSL}
+${PLACE_GLSL}
+vec4 placeBand(vec3 p) {
+  return vec4(0.0, 0.0, p.z * ${(1 - BAND_SHARE).toFixed(4)}, 0.0);
+}
 out vec3 v_color;
 out vec3 v_color_l;         // with SPLIT, the colour of the stroke's left half (across > 0), v_color its right's
 flat out int v_stroke_flags; // T-6829: share one component to fit Firefox's eight varying vectors
@@ -303,7 +309,7 @@ StrokeEnd strokeEnd(StrokeCtx c, float lineK, float lv, vec4 band, float count, 
   float slot = band.x;
   float loneSpread = lineSpreadPx(lv * c.G, c.growth, c.loneW, 0.0);
   float pairW = c.bpLine ? lv * c.G * (1.0 - bandShare) : loneSpread * (1.0 - bandShare);
-  float lineWidth = lineWidthEased(u_width.x * c.wmul * bandWidth(lineK, bandOut), c.lt, c.muteW, c.extra, c.builtLine ? c.t : 0.0, u_cap);
+  float lineWidth = lineWidthEased(u_width.x * c.wmul * bandWidth(lineK, bandOut), c.lt, c.muteW, c.extra, c.builtLine ? c.t * (1.0 - bandShare) : 0.0, u_cap);
   float n = count * ${COUNT_RANGE} + band.w;
   float w, pairEdge = 0.0, bareSpacing = 0.0;
   if (c.lm == 0) {
@@ -464,8 +470,11 @@ void main() {
   float bandOn = u_kind == 1 ? u_band : 0.0;
   bool tBand = u_band_traffic == 1 && u_cap <= 0.0; // view: ridersRibbon
   float pitch = tBand ? ${FIXED_PITCH}.0 : u_band_pitch; // view: ribbonFittedOnce
-  vec4 band0 = bandEnd(a_start, a_start_ref, pitch);
-  vec4 band1 = bandEnd(a_end, a_end_ref, pitch);
+  bool placed = u_places && u_kind == 1;
+  vec3 p0 = placed ? placeAt(a_start, a_start_ref, u_place_zoom) : vec3(0.0);
+  vec3 p1 = placed ? placeAt(a_end, a_end_ref, u_place_zoom) : vec3(0.0);
+  vec4 band0 = placed ? placeBand(p0) : bandEnd(a_start, a_start_ref, pitch);
+  vec4 band1 = placed ? placeBand(p1) : bandEnd(a_end, a_end_ref, pitch);
   bool shared = bandOn > 0.0 && max(band0.z, band1.z) > 0.0;
   float wmul = shared && u_cap > 0.0 ? 1.0 : a_wmul.x;
   // (T-5735: with a track selected the other track fades too, which is all the Level/Speed/Profit views draw)
@@ -534,6 +543,10 @@ void main() {
   vec2 nrm = vec2(-dir.y, dir.x);
   vec2 axis0 = acrossAt(a_across.x, dir, nrm), axis1 = acrossAt(a_across.y, dir, nrm);
   vec2 offset0 = axis0 * e0.shift, offset1 = axis1 * e1.shift;
+  if (placed) {
+    offset0 += placeOffset(p0.xy, dir, nrm);
+    offset1 += placeOffset(p1.xy, dir, nrm);
+  }
   float u, fraction;
   vec2 corner = strokeCorner(track + (offset1 - offset0), along, side, q0, q1, u, fraction);
   vec4 c = along < 0.5 ? c0 : c1;

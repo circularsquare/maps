@@ -1,3 +1,4 @@
+import { setPlaces, checkPlaceLayout } from "../map/linePlace";
 // The clock worker (SPEC 6.5, 7; T-025): owns the network (the track model's `TrackApi`, T-040),
 // applies edits, runs profiles and the capacity pass, and sends the main thread what it draws:
 // track polylines, keyframes (shared phase tables) and each game hour's trips (the hourly
@@ -255,6 +256,7 @@ async function dispatch(msg: ToClock) {
   msgBegan = wallNow();
   if (msg.kind === "init") {
     setPublished(!!msg.published);
+    setPlaces(!!msg.places);
     if (msg.beta !== undefined) setBetaChannel(msg.beta);
     initSlotChannel();
     if (msg.patch) postCfg.patchMode = msg.patch;
@@ -288,6 +290,7 @@ async function dispatch(msg: ToClock) {
       const drawParams = Array.from(TrackApi.draw_params());
       setDrawParams(drawParams);
       checkStrides(TrackApi.polyline_strides());
+      checkPlaceLayout(TrackApi.line_place_layout());
       void viewMasks(); // the view sent before the track model was up
       void worldWaterIntoModel();
       void terrainIndexIntoModel();

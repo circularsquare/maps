@@ -1,3 +1,4 @@
+import { PLACE_STRIDE } from "./linePlace";
 // Band layout constants, profile readers and the train samples' stroke reader shared between the clock worker
 // (`lineBands.ts`, `networkLines.ts`) and the main thread (`trafficBands.ts`, renderer, picking). Kept free of
 // worker-only imports so main-thread modules never pull `lineBands.ts` / `corridors.ts` into the UI bundle.
@@ -161,6 +162,18 @@ function setStart(b: Int16Array, o: number, start: number) {
   b[o + 5] = start >>> 16;
 }
 
+// Negative bend count reserves the same reference words for a place row.
+export function writePlace(b: Int16Array, segment: number, side: number, row: number) {
+  const o = segment * BAND_STRIDE + side * END;
+  b[o + 3] = -1;
+  setStart(b, o, row);
+}
+
+export function placeRow(b: Int16Array, segment: number, side: number) {
+  const o = segment * BAND_STRIDE + side * END;
+  return b[o + 3] < 0 ? startOf(b, o) : -1;
+}
+
 export function copyBands(out: Int16Array, at: number, src: Int16Array, first: number, count: number, offset = 0) {
   out.set(src.subarray(first * BAND_STRIDE, (first + count) * BAND_STRIDE), at * BAND_STRIDE);
   if (offset) for (let i = at; i < at + count; i++) for (let o = i * BAND_STRIDE; o < i * BAND_STRIDE + AXES; o += END)
@@ -168,7 +181,7 @@ export function copyBands(out: Int16Array, at: number, src: Int16Array, first: n
 }
 
 function visitBends(b: Int16Array, o: number, bends: Float32Array, visit: (at: number, delta: number, count: number) => void) {
-  const counts = b[o + 3], a = Math.floor(counts / RADIX), n = a + counts % RADIX;
+  const counts = Math.max(0, b[o + 3]), a = Math.floor(counts / RADIX), n = a + counts % RADIX;
   const start = startOf(b, o), t = b[o + 2] / SCALE;
   for (let k = 0; k < n; k++) {
     const i = (start + k) * BEND_FLOATS, w = k < a ? 1 - t : t;
@@ -317,8 +330,8 @@ export function curveRefs(out: Float32Array, at: number, b: Int16Array, segment:
       out[ramp++] = b[o + 6];
       out[ramp++] = b[o + 7];
     }
-    out[at++] = startOf(b, o);
-    out[at++] = b[o + 3];
+    out[at++] = b[o + 3] < 0 ? 0 : startOf(b, o);
+    out[at++] = Math.max(0, b[o + 3]);
     out[at++] = b[o + 2];
     out[at++] = sign * (side ? t : 1 - t);
   }
@@ -379,7 +392,7 @@ export function joinBand(out: Int16Array, segment: number, b: Int16Array, first:
   copyAcross(out, segment, b, first, last);
 }
 
-function sameEnd(a: Int16Array, i: number, b: Int16Array, j: number, x?: Float32Array, y?: Float32Array, lod = false) {
+function sameEnd(a: Int16Array, i: number, b: Int16Array, j: number, x?: Float32Array | Int16Array, y?: Float32Array | Int16Array, lod = false) {
   for (let k = 0; k < END; k++) if (k !== 2 && k !== 4 && k !== 5 && a[i + k] !== b[j + k]) return false;
   // Only simplification can drop an intermediate weight along the same linear knot pair.
   if (a[i + 2] !== b[j + 2] && !(lod && startOf(a, i) === startOf(b, j))) return false;
@@ -388,12 +401,13 @@ function sameEnd(a: Int16Array, i: number, b: Int16Array, j: number, x?: Float32
   const p = startOf(a, i), q = startOf(b, j);
   if (x === y && p === q) return true;
   if (!x || !y) return false;
-  const n = Math.floor(counts / RADIX) + counts % RADIX;
-  for (let k = 0; k < n * BEND_FLOATS; k++) if (x[p * BEND_FLOATS + k] !== y[q * BEND_FLOATS + k]) return false;
+  const stride = counts < 0 ? PLACE_STRIDE : BEND_FLOATS;
+  const n = counts < 0 ? 1 : Math.floor(counts / RADIX) + counts % RADIX;
+  for (let k = 0; k < n * stride; k++) if (x[p * stride + k] !== y[q * stride + k]) return false;
   return true;
 }
 
-export function sameBands(a: Int16Array, first: number, b: Int16Array, other: number, count: number, x?: Float32Array, y?: Float32Array) {
+export function sameBands(a: Int16Array, first: number, b: Int16Array, other: number, count: number, x?: Float32Array | Int16Array, y?: Float32Array | Int16Array) {
   for (let k = 0; k < count; k++) {
     const i = (first + k) * BAND_STRIDE, j = (other + k) * BAND_STRIDE;
     for (let h = AXES; h < BAND_STRIDE; h++) if (a[i + h] !== b[j + h]) return false;
@@ -402,7 +416,7 @@ export function sameBands(a: Int16Array, first: number, b: Int16Array, other: nu
   return true;
 }
 
-export function bandDiffers(b: Int16Array, a: number, next: number, bends?: Float32Array) {
+export function bandDiffers(b: Int16Array, a: number, next: number, bends?: Float32Array | Int16Array) {
   const o = a * BAND_STRIDE, p = next * BAND_STRIDE;
   const n = b[o + COUNTS], r = b[o + RAIL_OFF];
   return n !== b[o + COUNTS + 1] || n !== b[p + COUNTS] || n !== b[p + COUNTS + 1]

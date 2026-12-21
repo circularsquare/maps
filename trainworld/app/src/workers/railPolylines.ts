@@ -1,3 +1,4 @@
+import { PLACE_STRIDE } from "../map/linePlace";
 // T-5473: the sim's drawn geometry (`TrackApi.rail_polylines`, `line_polylines`, `stop_stand_points`; the layouts in
 // notes/T-5473-s5a.md) read for the clock worker: every rail, a line's entries over single-lead crossovers, and the
 // rows the I5 invariant checks.
@@ -200,14 +201,20 @@ export function linesDiffer(kept: ReadonlyMap<number, LineRails>, fresh: Readonl
 
 /** T-5854: one line's packed rows (`linesById`) as the map draws them, each row's points in world units and laid a
  * to b (the sim sends them in travel order); T-6004: its routed rows and its stroke rows apart. */
-export function lineRailsOf(buf: Float64Array, world: (p: Float64Array) => Float64Array): LineRails {
+export function lineRailsOf(buf: Float64Array, world: (p: Float64Array) => Float64Array, table?: Int16Array): LineRails {
+  let next = 0;
   const rows: DrawnLineRow[] = [], strokes: DrawnLineRow[] = [];
   for (const { pts, run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy } of lineEntryRows(buf)) {
     const n = pts.length / LINE_PT_STRIDE, ab = new Float64Array(n * PT_STRIDE);
     const across = new Float32Array(n);
+    const places = table && new Int16Array(n * PLACE_STRIDE);
     let lane: number | Uint8Array = 0, mid: Float32Array | undefined;
     for (let i = 0; i < n; i++) {
       const j = (dir === 1 ? n - 1 - i : i) * LINE_PT_STRIDE;
+      if (places && table) {
+        const at = next + j / LINE_PT_STRIDE * PLACE_STRIDE;
+        places.set(table.subarray(at, at + PLACE_STRIDE), i * PLACE_STRIDE);
+      }
       ab[i * PT_STRIDE] = pts[j];
       ab[i * PT_STRIDE + 1] = pts[j + 1];
       ab[i * PT_STRIDE + 2] = pts[j + 2];
@@ -220,8 +227,10 @@ export function lineRailsOf(buf: Float64Array, world: (p: Float64Array) => Float
       else if (typeof lane === "number" && lane !== v) lane = new Uint8Array(n).fill(lane, 0, i);
       if (typeof lane !== "number") lane[i] = v;
     }
-    (flags & LINE_STROKE ? strokes : rows).push({ run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, lane, across, mid, pts: world(ab) });
+    if (places) next += places.length;
+    (flags & LINE_STROKE ? strokes : rows).push({ places, run, entry, piece, key, dir, from, to, flags, appEntry, stretch, branch, drawnBy, lane, across, mid, pts: world(ab) });
   }
+  if (table && next !== table.length) throw new Error("line place count differs from points");
   return { key: buf, rows, strokes };
 }
 

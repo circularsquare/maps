@@ -1,3 +1,4 @@
+import { placesOn } from "../map/linePlace";
 // The state built for the main thread, and sending it (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
@@ -473,7 +474,7 @@ function lineLists(a: TrackApi, lines: readonly ClockLine[]): ReadonlyMap<number
   if (!since) for (const id of lineRails.keys()) if (!ids.has(id)) lineRails.delete(id);
   const put = (id: number, buf: Float64Array | undefined) => {
     if (!buf) lineRails.delete(id);
-    else if (!sameBytes(lineRails.get(id)?.key, buf)) lineRails.set(id, lineRailsOf(buf, worldOf));
+    else if (!sameBytes(lineRails.get(id)?.key, buf)) lineRails.set(id, lineRailsOf(buf, worldOf, placesOn ? a.line_places_of(Uint32Array.of(id)) : undefined));
   };
   const missing: number[] = [];
   for (const id of ids) {
