@@ -154,7 +154,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains
+- T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains (taking, 2026-12-21, agent t7227)
   - Context: Landing 10c of notes/T-6565-plan.md. The crossover tool cuts built track with blueprint nodes instead of splitting it, so drawing one owes no train work. Estimate 70 minutes, builder Neon.
   - Goal: Drawing a crossover on a running line no longer redoes the trains on that line, so later edits on a busy trunk stop waiting.
   - Other: Plan: notes/T-6565-plan.md
@@ -190,10 +190,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1b of notes/T-7237-plan.md: the run reads old trains only for lines it changes, through the one call that keeps the old copy. Takes in T-7267 (the plan's section on it): the old rates get one owner and the line by line swap goes. Neon, about 90 min.
   - Goal: Reading the old trains grows with the lines an edit changed
   - Other: Plan: notes/T-7237-plan.md
-- T-7329 [P2] {L:edit-speed} Lengthening a blueprint station leaves built crossovers until Construct (taking, 2026-12-21, agent t7329)
-  - Context: Lengthening a blueprint station over a built crossover moves the crossover and charges for it at the click, and a running line breaks if no new one fits. Placing one already changes nothing until Construct (R33). notes/T-7319-check.md shows how: keep the crossover and move it when the station is constructed. Neon, 50-80 min.
-  - Goal: Lengthening a blueprint station changes no running line and costs nothing until Construct
-  - Other: notes/T-7319-design.md, notes/T-7319-check.md
 - T-7343 [P3] {L:edit-speed} {after:T-7316} {goal:P1} A forgotten per-line list stops the build
   - Context: T-7316 keeps the old trains by copying each per-line list of the network by name, and forgot five of them, which review caught. The compiler then refuses a build that forgets one, and ten hand-copied rules get one owner. Neon, about 75 min.
   - Goal: A new per-line list can't be left out when an edit keeps or restores the old trains
@@ -650,15 +646,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7319's fourth review: with blueprint stations near both ends of a running line and no room for a crossover at one end, the one laid for the other end isn't kept, so constructing the station there stops the line. Rare. About 75 min.
   - Goal: Constructing a station keeps a running line running wherever the crossover at that end fits
   - Other: notes/T-7334-plan.md section 10
-- T-7339 [P2] {L:track-rework} {after:T-7329 and T-7334} Construct brings only the crossovers a line needs
+- T-7339 [P2] {L:track-rework} {after:T-7334} Construct brings only the crossovers a line needs
   - Context: Second landing of T-7334's plan. With a blueprint bypass drawn, the crossover a running line needs isn't built at Construct, so the line stops; and a crossover it doesn't need can be built and charged. By reading only. About 75 min, Neon.
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
   - Plan: notes/T-7334-plan.md
   - Other: section 5 of the plan. Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
-- T-7342 [P3] {L:track-rework} {after:T-7329} The switched-off price counts replacement crossovers
+- T-7342 [P3] {L:track-rework} The switched-off price counts replacement crossovers
   - Context: After T-7329: with part of a blueprint switched off, and a switched-on blueprint station covering a built crossover, the Build tab's price of what is off is too low by the crossover laid again (about US$20M each), or missing. The Construct price and the charge are right. Neon, about 35 min.
   - Goal: The Build tab's switched-off price is right when Construct has to lay a crossover again
-- T-7344 [P2] {L:track-rework} {after:T-7329} The station panel shows the price beside Construct
+- T-7344 [P2] {L:track-rework} The station panel shows the price beside Construct
   - Context: Constructing one station from its panel shows no price before the click, which can also build and charge a crossover a running line needs there. Her yes, 12-21: "price beside construct: sure" (a-2026-12-21-17). Price from the Build tab's quote, for that station alone. Astra, about 45 min; needs a short plan.
   - Goal: Before clicking Construct in the station panel, a player sees what the click will charge, any crossover included
 - T-7345 [P2] {L:track-rework} Add a track leaves crossovers alone

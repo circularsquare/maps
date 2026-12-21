@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c945",
+      "text": "Lengthening a blueprint station over a built crossover leaves the crossover in place and charges nothing until Construct",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7329",
+      "by": "t7329",
+      "at": "2026-12-21T15:13:42Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c944",
       "text": "drawing track over a busway no longer tries to join it",
       "edited": null,
