@@ -282,8 +282,9 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   ramp (1.6 x the distance to the edge, minus 0.5 px) so the gap keeps its width at every angle and
   a gap falling between two pixel columns still leaves them 70% casing, and the caps no fatter than
   the sides, so curves made of short segments do not pinch it (T-2183, T-2223, `v_aa`); one casing
-  around them all (every casing is drawn before any colour). A band is shifted along its own
-  segment's normal, so line and track strokes keep no segment under 8 plane m (`MIN_SEG_M` in
+  around them all (every casing is drawn before any colour). Each band is drawn square to the path
+  between its shifted ends, so it keeps its width as it crosses the bundle. Line and track
+  strokes keep no segment under 8 plane m (`MIN_SEG_M` in
   network.ts, T-2258) unless it is all of its edge: a point closer than that to the last one kept
   is dropped, the edge's last point moving the segment before it.
   Order on each edge, left to right: of two lines on different tracks of a piece of three or more, the one on the

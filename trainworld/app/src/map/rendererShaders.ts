@@ -355,6 +355,21 @@ StrokeEnd strokeEnd(StrokeCtx c, float lineK, float lv, vec4 band, float count, 
   shift += lineShiftPx(c.bandOn, u_width.x * (c.tBand ? tShift : slot), band.y * u_band_m, u_width.x, c.tBand ? 0.0 : pairEdge, c.tBand ? 1.0 : c.bandCap, railOff * ${RAIL_OFF_RANGE_M}.0 * u_band_m, shiftGrowth, c.loneW, n); // view: ridersRibbon
   return StrokeEnd(w, cw, lineWidth, pairW, pairEdge, innerGap, midCw, faint, shift);
 }
+// The cap and width must turn with the shifted segment or a steep swap pinches the stroke.
+vec2 strokeCorner(vec2 delta, float along, float side, float q0, float q1, out float u, out float fraction) {
+  float len = length(delta);
+  vec2 dir = len > 1e-6 ? normalize(delta) : vec2(1.0, 0.0);
+  // Extrapolate over the round caps so tapered strokes meet at their joint widths.
+  float ext = (along * 2.0 - 1.0) * 0.5 * (along < 0.5 ? q0 : q1);
+  float ua = along * len + ext;
+  float denom = max(len, max(1.0, abs(q1 - q0)));
+  u = along + ext / denom;
+  float we = mix(q0, q1, u);
+  fraction = len > 1e-6 ? ua / len : 0.0;
+  float across = side * we * 0.5;
+  v_cap = vec4(ua, len - ua, across, we * 0.5);
+  return vec2(dir.x * ext - dir.y * across, dir.y * ext + dir.x * across);
+}
 void main() {
   v_inner = vec4(0.0);
   v_aa = 0.0;
@@ -514,36 +529,32 @@ void main() {
   vec2 half_vp = u_viewport * 0.5;
   vec2 s0 = c0.xy / c0.w * half_vp;
   vec2 s1 = c1.xy / c1.w * half_vp;
-  vec2 dir = s1 - s0;
-  float len = length(dir);
-  dir = len > 1e-6 ? dir / len : vec2(1.0, 0.0);
+  vec2 track = s1 - s0;
+  float trackLen = length(track);
+  vec2 dir = trackLen > 1e-6 ? track / trackLen : vec2(1.0, 0.0);
   vec2 nrm = vec2(-dir.y, dir.x);
+  vec2 axis0 = acrossAt(a_across.x, dir, nrm), axis1 = acrossAt(a_across.y, dir, nrm);
+  vec2 offset0 = axis0 * e0.shift, offset1 = axis1 * e1.shift;
+  float u, fraction;
+  vec2 corner = strokeCorner(track + (offset1 - offset0), along, side, q0, q1, u, fraction);
   vec4 c = along < 0.5 ? c0 : c1;
-  // round caps (T-673): extrapolate per-end values over the overhang so every segment is exact at its own ends (T-7027)
-  float ext = (along * 2.0 - 1.0) * 0.5 * (along < 0.5 ? q0 : q1);
-  float ua = along * len + ext;
-  float denom = max(len, max(1.0, abs(q1 - q0)));
-  float u = along + ext / denom;
-  float we = mix(q0, q1, u);
+  c.xy += (mix(offset0, offset1, along) + corner) / half_vp * c.w;
+  gl_Position = c;
   float cwe = mix(e0.cw, e1.cw, u);
   if (late) v_inner = vec4(0.5 * cwe, 0.5 * (u_full_px + ${FULL_WIDTH_SHARE} * cwe), 0.5 * u_full_out, fs);
   else if (shared && !casing && !full && lm == 0) v_aa = 0.5 * cwe;
-  vec2 axis0 = acrossAt(a_across.x, dir, nrm), axis1 = acrossAt(a_across.y, dir, nrm);
-  vec2 off = nrm * side * we * 0.5 + dir * ext + mix(axis0 * e0.shift, axis1 * e1.shift, u);
-  c.xy += off / half_vp * c.w;
-  gl_Position = c;
-  v_cap = vec4(ua, len - ua, side * we * 0.5, we * 0.5);
+  float localLen = length(a_seg.zw - a_seg.xy);
   // T-5748: measured at both ends of the segment as drawn (a parted track's shift taken back from px to local units, whose
   // y runs south) and carried along it, so the pick ends exactly where it does along the segment
   v_unpicked = -1.0;
   if (partSel) {
-    float toLocal = len > 1e-6 ? length(a_seg.zw - a_seg.xy) / len : 0.0;
+    float toLocal = trackLen > 1e-6 ? localLen / trackLen : 0.0;
     float shift = lm > 1 ? -(lm == 2 ? 1.0 : -1.0) * lane_off * toLocal : 0.0;
     vec2 shift0 = axis0 * vec2(shift, -shift), shift1 = axis1 * vec2(shift, -shift);
     float u0 = unpickedAt(int(selE) - 2, a_seg.xy + shift0 * lane0), u1 = unpickedAt(int(selE) - 2, a_seg.zw + shift1 * lane1);
-    v_unpicked = mix(u0, u1, len > 1e-6 ? ua / len : 0.0);
+    v_unpicked = mix(u0, u1, fraction);
   }
-  v_along =a_full.y * len / max(length(a_seg.zw - a_seg.xy), 1e-9) + ua;
+  v_along = a_full.y * trackLen / max(localLen, 1e-9) + v_cap.x;
   // Blueprint is solid but lighter (T-311): the colour mixed towards white, opaque, because
   // segments overlap at every joint and see-through blueprint would show a bead there. Lines
   // that do not run (faded) stay see-through.
@@ -589,7 +600,7 @@ void main() {
         v_stroke_flags |= rail << 10;
       }
       v_profit = ei;
-      v_profit_at = a_full.x + (len > 1e-6 ? ua / len : 0.0) * length(a_seg.zw - a_seg.xy);
+      v_profit_at = a_full.x + fraction * localLen;
       v_color = u_track;
     } else {
       float pv = profitAt(ei, 0.0);

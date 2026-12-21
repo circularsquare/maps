@@ -968,12 +968,27 @@ console.log(`strokeWidth: source tag check ok (${usedKeys.size}/${validKeys.size
 // T-7027 invariant: tapered segments extrapolate per-end values over their round-cap overhangs so every segment
 // hits its own exact width, gap, wire offset, wire half-width and shift at ua = 0 and ua = len, neighbours agree
 // at every shared joint with zero step, and tiny/steep segments never produce negative quad width.
-const extrapFrom = STROKE_VS.indexOf("  float ext ="), extrapTo = STROKE_VS.indexOf("\n", STROKE_VS.indexOf("  float we ="));
-assert(extrapFrom > 0 && extrapTo > extrapFrom, "STROKE_VS missing round-cap extrapolation block");
-const extrapBody = STROKE_VS.slice(extrapFrom, extrapTo).replace(/^\s*float\s+/gm, "let ");
-const extrapFn = new Function("along", "len", "q0", "q1", "abs", "max", "mix", `${extrapBody}\nreturn { ext, ua, u, we };`) as (
-  along: number, len: number, q0: number, q1: number, abs: typeof Math.abs, max: typeof Math.max, mx: typeof mix,
-) => { ext: number; ua: number; u: number; we: number };
+const cornerBody = /vec2 strokeCorner\([^{]+\{([\s\S]*?)\n\}/.exec(STROKE_VS)?.[1];
+assert(cornerBody, "STROKE_VS missing strokeCorner");
+const vec2 = (x: number, y: number) => ({ x, y });
+type Vec = ReturnType<typeof vec2>;
+const lengthOf = (v: Vec) => Math.hypot(v.x, v.y);
+const corner = new Function("env", "delta", "along", "side", "q0", "q1", `with (env) {
+  let u, fraction, v_cap;
+  const point = (() => { ${cornerBody.replace(/^\s*(float|vec2)\s+/gm, "let ")} })();
+  return { ...point, u, ua: v_cap[0], we: 2 * v_cap[3] };
+}`).bind(null, {
+  ...glsl, vec2, vec4: Array.of, length: lengthOf,
+  normalize: (v: Vec) => vec2(v.x / lengthOf(v), v.y / lengthOf(v)),
+}) as (delta: Vec, along: number, side: number, q0: number, q1: number) => Vec & { u: number; ua: number; we: number };
+for (const slope of [0, 0.5, 2, 5]) for (const along of [0, 1]) for (const side of [-1, 1]) {
+  const delta = vec2(10, 10 * slope);
+  const { x, y } = corner(delta, along, side, 6, 6);
+  const across = (delta.x * y - delta.y * x) / lengthOf(delta);
+  const overhang = (delta.x * x + delta.y * y) / lengthOf(delta);
+  assert(near(across, side * 3) && near(overhang, along ? 3 : -3),
+    `stroke corner at slope ${slope}, end ${along}, side ${side}: across ${across}, overhang ${overhang}`);
+}
 let taperCases = 0;
 for (const kind of kinds) for (const zoom of [14, 15, 16, 17, 18]) {
   const lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes, ramp = lineRampPx(zoom, 1, 1);
@@ -998,8 +1013,8 @@ for (const kind of kinds) for (const zoom of [14, 15, 16, 17, 18]) {
     const s1 = seg(lA, lB, bA, bB), s2 = seg(lB, lC, bB, bC);
     const len = 2 * G; // 8 m segment at this zoom
     const evalAt = (s: ReturnType<typeof seg>, targetUa: number) => {
-      const v0 = extrapFn(0, len, s.d0.w, s.d1.w, Math.abs, Math.max, mix);
-      const v1 = extrapFn(1, len, s.d0.w, s.d1.w, Math.abs, Math.max, mix);
+      const v0 = corner(vec2(len, 0), 0, 1, s.d0.w, s.d1.w);
+      const v1 = corner(vec2(len, 0), 1, 1, s.d0.w, s.d1.w);
       assert(v0.we > 0 && v1.we > 0, `negative quad width at z=${zoom}`);
       const lam = (targetUa - v0.ua) / (v1.ua - v0.ua);
       const uAt = mix(v0.u, v1.u, lam);
@@ -1029,8 +1044,8 @@ assert(taperCases > 0 && STROKE_VS.includes("\nout float v_aa;") && STROKE_VS.in
   "T-7027 taperCases must run and v_aa/v_inner must be interpolated");
 // Tiny and steep segments never go negative (no bowtie).
 for (const len of [0, 0.01, 0.5, 2, 10]) for (const [q0, q1] of [[1, 20], [20, 1], [5, 15], [12, 12]]) {
-  const v0 = extrapFn(0, len, q0, q1, Math.abs, Math.max, mix);
-  const v1 = extrapFn(1, len, q0, q1, Math.abs, Math.max, mix);
+  const v0 = corner(vec2(len, 0), 0, 1, q0, q1);
+  const v1 = corner(vec2(len, 0), 1, 1, q0, q1);
   assert(v0.we > 0 && v1.we > 0, `T-7027 bowtie on len=${len} q=${q0}->${q1}: we=${v0.we}, ${v1.we}`);
 }
 console.log(`strokeWidth: ${taperCases} T-7027 tapered-segment exactness & joint-continuity cases; ok`);
