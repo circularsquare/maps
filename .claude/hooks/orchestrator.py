@@ -429,6 +429,8 @@ def post(data):
 
 PROTECTED = re.compile(r"/(?:trainworld|isochrone)/(?:app|sim|pipeline|checks)/", re.I)
 OPEN_SUFFIXES = (".md", ".txt")          # a check index or a README is bookkeeping, not code
+# The world data orchestrator keeps borders.json and the like by hand (docs/orchestrator-world.md).
+PIPELINE_SETTINGS = re.compile(r"/(?:trainworld|isochrone)/pipeline/.*\.json$", re.I)
 ALLOW_MINUTES = 30
 SUBAGENT_OPEN = re.compile(r"^/(?:artifacts/|[^/]+/(?:notes|docs)/)", re.I)
 SHELL_WRITES = re.compile(r"\bsed\s+(?:-[a-z]*i|--in-place)|\bperl\s+-[a-z]*i|\btee\b|\bSet-Content\b|\bAdd-Content\b"
@@ -439,7 +441,7 @@ PROTECTED_TOKEN = re.compile(r"(?:trainworld|isochrone)[/\\](?:app|sim|pipeline|
 
 def _is_protected(path):
     p = "/" + str(path).replace("\\", "/").lstrip("/")
-    return bool(PROTECTED.search(p)) and not p.lower().endswith(OPEN_SUFFIXES)
+    return bool(PROTECTED.search(p)) and not p.lower().endswith(OPEN_SUFFIXES) and not PIPELINE_SETTINGS.search(p)
 
 
 LANDING = re.compile(r"^\s*(?:\S*(?:node|python(?:\.exe)?)(?:\s+-\S+)*\s+)?(?:\S*[/\\])?(?:agent-tree\.mjs|snap8800\.py)\b|^\s*git\b", re.I)
@@ -554,7 +556,7 @@ def code_guard(data):
         return
     if not hit:
         return
-    if not any(sid in orch for _, _, orch, _, _ in handoffs()):
+    if not _orchestrator_session(sid):
         return
     try:
         if time.time() - (STATE_DIR / f"{sid}.allow-code").stat().st_mtime < ALLOW_MINUTES * 60:
