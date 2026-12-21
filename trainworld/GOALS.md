@@ -10,6 +10,7 @@
    - it runs directly over an identical track
    - it intersects with a platform
    - it would put more than 16 tracks side by side
+   - it would branch off a ramp
    - curve too tight, slope too steep, ground track over water, not enough money
    - a viaduct or cut and cover over more than 30 km of open water
 5. Drawing or extending track starts and ends on the track you actually clicked.

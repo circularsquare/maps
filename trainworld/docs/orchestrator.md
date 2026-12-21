@@ -271,8 +271,8 @@ The world-data orchestrator skips this section.
 One session keeps going through its compactions (the app has done them anywhere from 205k to 370k tokens) instead of handing over (a trial from 12-21 on this
 orchestrator only, her "ok lets do that"; world data keeps its own rule until the trial is judged):
 
-- **Before a compaction**, which can come at any time: bring notes/handoff.md up to date and commit it after each round of landings and
-  starts, and at the hook's note (her yes to its exact change is asked for in the settings changer's tab, 12-21). Her words go in `scratch/orchestrator/her-words-<orchestrator>-<date>.md`
+- **Before a compaction**, which can come at any time: update notes/handoff.md now and then and commit it. Don't check your own context size
+  (her 12-21: "i dont want u going crazy checking urself ... just update handoff periodically"). A hook's note waits for her yes in the settings changer's tab. Her words go in `scratch/orchestrator/her-words-<orchestrator>-<date>.md`
   as they come, verbatim.
 - **After one**: read notes/handoff.md, this doc, today's her-words file and `handoff.py status` before acting. Where the handoff and the summary
   disagree, check the logs. Note in `notes/handoff-log.md` anything that got lost or was done twice: that is what the trial is judged on.

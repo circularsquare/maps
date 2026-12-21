@@ -234,6 +234,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7247 [P3] {L:small-fixes} Ghost from a station's loose end starts there at once
   - Context: Her 12-20 answer to idea 3 of a-2026-12-20-9: 'yeah this is slightly annoying. if easy lets fix it'. Drawing from a station's loose end, the track ghost starts from the station's centre for a moment before the first answer comes back. From the T-6479 plan. If it isn't easy, say so and stop.
   - Goal: The ghost starts from the loose end from the first frame
+- T-7402 [P2] {L:small-fixes} Rename stations button shows while editing stops
+  - Context: Her 12-21 yes: 'yea rename stations can show while editing stops as u said' (natteru thought it was gone). LineInspector.tsx hides it while editingStops; pressing it there ends stop editing and opens renaming. An effect there closes renaming whenever editing starts or ends, so it would close it at once. Helium, about 30 min.
+  - Goal: Pressing the rename button while editing stops ends the editing and opens the station names to edit
+  - Other: notes/discord-2026-12-21.md A.4
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
@@ -642,7 +646,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Report 1797591059-b06e3a0e (12-18, Chinese, picture): the platform is double and the main line single; after the main line is doubled, a bottleneck is left where they meet. Reach: few. Picture not looked at yet.
   - Goal: Doubling a main line beside a double platform joins both tracks through, with no single gap.
 - T-7222 [P2] {L:track-rework} {goal:T4} Draw refusals that goal T4 doesn't list
-  - Context: T-6492's close check (12-20): drawing track can still be refused in cases goal T4 doesn't list: no room for a branch (BranchNoRoom), a split on a ramp (SplitRamp), a stroke too short (StrokeTooShort), water too long (WaterTooLong). Her 12-20 answers (a-2026-12-20-20, -21): the 30 km water limit stays and joins T4's list; a branch beside a platform and a branch clicked on a ramp keep their refusals. Plan first; keeping one needs her yes.
+  - Context: T-6492's close check (12-20): drawing track can still be refused where goal T4 doesn't list it: no room for a branch (BranchNoRoom), a stroke too short (StrokeTooShort). Her 12-20 answers (a-2026-12-20-20, -21): the 30 km water limit and a branch beside a platform stay. Branching off a ramp joined T4's list 12-21. Plan checked.
   - Goal: A track you draw is refused only in the cases goal T4 lists
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
