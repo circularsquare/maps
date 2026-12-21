@@ -14645,8 +14645,7 @@
     "gate_sha": {
      "json_sha256": "12e0eddb43165b872a757ae262456a97e8271d686ec0a3d3b6b65a58c4e0a6e5",
      "bin_sha256": "9066690f84f2c82858e6ebbffdfc4dbf92aabc2d723c523c7f8131efb8f3aeba"
-    },
-    "claim": "20261220-181903"
+    }
    },
    "solve_region": "java"
   },
@@ -17899,8 +17898,7 @@
     "gate_sha": {
      "json_sha256": "8c9cdc0bac5775c068ef09c3ae8ba70d231ebd83c0fd1a8a93f8e4fdb8197944",
      "bin_sha256": "cf05dc8de47f3b4a92ae5907318f03a274e162680b1f9be30f768692593a6994"
-    },
-    "claim": "20261220-181903"
+    }
    },
    "solve_region": "java"
   },
@@ -136571,8 +136569,7 @@
     "gate_sha": {
      "json_sha256": "caba6b9806cfacc3ce9df56267767ff597537d8dc9db9638a6ec3d476e88708d",
      "bin_sha256": "e0098f6d43bb475bbeec38aabd2bfa1da63a987be7e67977e6a62e9251b9cee0"
-    },
-    "claim": "20261220-181903"
+    }
    },
    "solve_region": "java"
   },
@@ -139524,8 +139521,7 @@
     "gate_sha": {
      "json_sha256": "d9215a3c7af6c46094c4bbbdab1982b334a26f88691746e76b2b88fca980355c",
      "bin_sha256": "9fe3b3d3d10ce091ce8bb25183e7e0c921da9d1b209948f51ea94d1373d62dd1"
-    },
-    "claim": "20261220-181903"
+    }
    },
    "solve_region": "borneo"
   },
@@ -144542,8 +144538,7 @@
     "gate_sha": {
      "json_sha256": "2b862a3b0644cac21cb06c35ce4b3923dd6332d98e698025d20a394ccd64dea1",
      "bin_sha256": "9f58b8d91d150ef2284e6686f5de59b409c682093fc538af3e24d0d64a43501e"
-    },
-    "claim": "20261220-181903"
+    }
    },
    "solve_region": "borneo"
   },
