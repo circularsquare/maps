@@ -393,7 +393,9 @@ impl Network {
         true
     }
 
-    /// At a 3-end node with exactly one `crossover_across` single and the other two ends on opposite sides, those two ends.
+    /// At a 3-end node with exactly one `crossover_across` single and the other two ends on opposite sides, those two
+    /// ends. Between single-track ends, a crossover or branch set one way (`oneway_of` 1 or 2) is a junction: the run
+    /// ends there.
     fn crossover_through(&self, n: u32) -> Option<(u32, u32)> {
         if !self.node_ok(n) || self.port_count(n) != 3 {
             return None;
@@ -414,6 +416,10 @@ impl Network {
             1 => (0, 2),
             _ => (0, 1),
         };
+        let single_host = self.edge_tracks[(p.end[a] >> 1) as usize] == 1 && self.edge_tracks[(p.end[b] >> 1) as usize] == 1;
+        if single_host && !matches!(self.oneway_of(p.end[xo] >> 1), 0 | 3) {
+            return None;
+        }
         (p.side[a] != p.side[b]).then_some((p.end[a], p.end[b]))
     }
 

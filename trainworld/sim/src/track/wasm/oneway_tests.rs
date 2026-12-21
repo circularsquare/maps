@@ -331,6 +331,7 @@ fn t7112_ways_after_an_edit_match_a_reload() {
     t7128_branch_marks_round_trip_save_and_load();
     t7128_old_save_marks_branch_and_crossover_not_main();
     t7128_old_fixture_loads_with_branch_marks();
+    t7253_sao_paulo_line2_reaches_its_middle_stop();
 }
 
 #[test]
@@ -781,4 +782,74 @@ fn t7128_old_fixture_loads_with_branch_marks() {
         }
     }
     assert!(marked_junctions > 0, "fixture has single-track junctions marked on load");
+}
+
+fn t7253_sao_paulo_line2_reaches_its_middle_stop() {
+    use crate::track::net::{path_dir, path_edge};
+    use crate::track::wasm::stubturn_tests::all_ways;
+    let Some((level, raw)) = crate::track::wasm::mend::mend_tests::load_fixture_save("t7253-sao-paulo-day-925.save") else {
+        return;
+    };
+    let mut a = TrackApi::new(-46.63, -23.55, true);
+    a.set_load_level(level);
+    assert!(a.load(&raw), "failed to load t7253-sao-paulo-day-925.save");
+
+    // 1. Premise: E1745 (N1743-N1748) and E1743 (N1743-N1747) are stored one way (2 and 1).
+    let net = &a.w.net;
+    assert_eq!((net.end_node(1745, 0), net.end_node(1745, 1)), (1743, 1748), "premise: E1745 ends");
+    assert_eq!((net.end_node(1743, 0), net.end_node(1743, 1)), (1743, 1747), "premise: E1743 ends");
+    assert_eq!(net.oneway_of(1745), 2, "premise: E1745 stored way 2");
+    assert_eq!(net.oneway_of(1743), 1, "premise: E1743 stored way 1");
+    let (praca_xv, gentileza, teleferico) = (1756, 1769, 1764);
+    assert_eq!(net.station_name(praca_xv), "Praça XV", "premise: Praça XV node");
+    assert_eq!(net.station_name(gentileza), "Terminal Gentileza", "premise: Terminal Gentileza node");
+    assert_eq!(net.station_name(teleferico), "Teleférico da Providência", "premise: Teleférico da Providência node");
+    let stops = net.line_stops(17);
+    assert_eq!((stops.first().copied(), stops.last().copied()), (Some(praca_xv), Some(gentileza)), "premise: Line 17 ends");
+
+    // 2. One-way branch chords end the automatic runs, leaving E1744 and E1741 two-way.
+    assert_eq!(net.edge_way(1744), 0, "E1744 derives two-way");
+    assert_eq!(net.edge_way(1741), 0, "E1741 derives two-way");
+
+    // 3. Line 17 reaches Teleferico da Providencia via E1745/E1743 -> E1720 and never reverses mid-run.
+    let back = net.back_path(17).expect("Line 17 return path");
+    assert!(
+        back.windows(2).any(|w| {
+            (path_edge(w[0]) == 1745 || path_edge(w[0]) == 1743)
+                && path_edge(w[1]) == 1720
+                && net.end_node(1720, 1 - path_dir(w[1])) == teleferico
+        }),
+        "Line 17 back_path passes E1745 or E1743, then E1720, into N1764"
+    );
+    for (i, w) in back.windows(2).enumerate() {
+        if path_edge(w[0]) == path_edge(w[1]) && path_dir(w[0]) != path_dir(w[1]) {
+            let rev_node = net.end_node(path_edge(w[0]), 1 - path_dir(w[0]));
+            assert!(
+                rev_node == praca_xv || rev_node == gentileza,
+                "Line 17 reverses mid-run at back[{i}..{}] on piece {} at node {rev_node}",
+                i + 1,
+                path_edge(w[0])
+            );
+        }
+    }
+
+    // 4. Working out the ways again on a save and reload changes nothing.
+    let saved = a.save();
+    let mut b = TrackApi::new(-46.63, -23.55, true);
+    assert!(b.load(&saved));
+    assert_eq!(all_ways(&a), all_ways(&b), "re-saving and reloading keeps identical ways");
+
+    // 5. Toggling E1745 to automatic and back to 2 re-derives E1744 both ways and matches a reload at each step.
+    assert_eq!(a.set_edge_oneway(1745, 0), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_way(1744), 1, "E1744 derives one-way when E1745 is automatic");
+    let auto_saved = a.save();
+    let mut mid = TrackApi::new(-46.63, -23.55, true);
+    assert!(mid.load(&auto_saved));
+    assert_eq!(all_ways(&a), all_ways(&mid), "ways after setting E1745 automatic match reload");
+    assert_eq!(a.set_edge_oneway(1745, 2), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_way(1744), 0, "E1744 is two-way again after toggling E1745");
+    let edited = a.save();
+    let mut c = TrackApi::new(-46.63, -23.55, true);
+    assert!(c.load(&edited));
+    assert_eq!(all_ways(&a), all_ways(&c), "ways after edit match reload");
 }
