@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-21 08:59
+Updated: 2026-12-21 09:32
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 8 (local_5de4780d-9a97-43c8-8c8d-c20bdae7aa6e, since 08:40), which takes priority on cores. Orchestrator 3 set world to one
@@ -12,23 +12,16 @@ No figure should move from it; if the first solve after it shows one, tell the m
 
 ## Next
 
-1. **T-5548 (no cut, solve-only on today's zones)**: Egypt and Vietnam solved and accepted 12-21, Venezuela solved but FIT HELD.
-   Figures, and the 91 countries left: notes/no-cut-plan.md "Where the cut is left". Changelog c940. The queue has nothing to start.
-   - **Venezuela waits on her reach pick** (ask "Venezuela's commute reach: 10 km?"; 5, 7.5 and 10 km side by side in notes/no-cut-plan.md; my
-     pick 10). On her pick: VE's reach in borders.json, then one solve like t5548-ve (about an hour; the farm share
-     is already in the packs and a second pass does nothing), then `fit_board.py yes VE` (expect it held again: share over 10 km 0.106 is under the range).
-     At 5 km: `fit_board.py yes VE` alone. Until then freezes are not publishable (json still syncs to master); the newest
-     publishable one is 20261220-192931. Old packs kept: artifacts/trainworld/scratch/t5548-ve-before/.
-   - Then reaches and fit measures for Bangladesh (farming 44%), Iran (13.6%) and Russia (5.1%, off the farm share), after her
-     Venezuela pick; if it is 10 km, look again at the 5 km Egypt and Vietnam took (both inside the range). data/work/pre-T5548 (6.8 GB) goes once Venezuela is settled.
-2. **Canada (T-6995) HELD until she has looked at the map**, http://localhost:8800/zonediff/#ca1221 (full redraw against
-   today). Asked 12-21: the small version (today's zones, no cut, only Abbotsford + Chilliwack, Whistler to Vancouver, Okotoks
-   to Lethbridge, Parkland County to Edmonton, Marathon to Thunder Bay; my pick, about 3 h) or the full redraw (5-8 h). Reach 10 km
-   is in borders.json. Small: needs its own plan edit and kit. Full: add kit/CAN-thunderbay.json to canada.ps1's $EditSrc, redo the
-   retire spec and waves on it, run `canada.ps1 -Dry -NoSolveDry`, drop t1375-ca-replan, t5059-ca-plan, t5059-ca-edm and
-   t4876-tor-ca, add scratch/t6995prep/t6995-ca-job.json. Either is a worker's job, and that worker also reviews the kit's backup
-   steps, which orch 8 changed by hand. Details: notes/T-6995.md. Delete data/work/pre-refill (920 MB) once Canada has
-   built on the refilled plan state.
+1. **T-5548 (no cut, solve-only on today's zones)**: Egypt and Vietnam accepted 12-21. **Venezuela runs again at 7 km** (her 12-21: "lets do 7";
+   queue job t5548-ve7 since 09:29, 4 cores, about an hour, runner live). When it ends "fit held" with figures near the 7.5 km trial's
+   (trips 2.30, share over 10 km 0.098, 1.71 between per 100): `fit_board.py yes VE`; until then the newest publishable freeze is 20261220-192931.
+   Then widen changelog c940 to Venezuela, update notes/no-cut-plan.md "Where the cut is left", delete data/work/pre-T5548 (6.8 GB) and
+   artifacts/trainworld/scratch/t5548-ve-before/.
+   - Next: reaches and fit measures for Bangladesh (farming 44%), Iran (13.6%) and Russia (5.1%, off the farm share); 91 countries left.
+2. **Canada (T-6995): the full redraw** (her 12-21: "this full redraw looks pretty good lets do it"), 10 km. Helper canada-prep (Agent tool, started
+   09:30) finishes the kit: Thunder Bay edit in, retire spec and waves redone, backup steps reviewed, dry run. On its report: end it on the board
+   (`helpers.py end canada-prep`), `rebuildq.py add` scratch/t6995prep/t6995-ca-job.json (the four older Canadian jobs are dropped), start after Venezuela.
+   Cores: 4 unless orchestrator 8 says 6 (asked 09:30). Details: notes/T-6995.md. Delete data/work/pre-refill (920 MB) once Canada has built.
 3. **T-7327** (no-code guard covers this role): with "settings changer" (local_d759d2b7-072a-409d-a8c1-4f4b897130a9), which
    is asking her; scope agreed (guard only, pipeline .json open, scratch scripts left out). It messages this file's
    orchestrator. On her yes, add to docs/orchestrator-world.md that rebuild scripts and kits are a worker's job; close the task.
