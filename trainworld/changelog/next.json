@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c951",
+      "text": "The station panel shows the price beside Construct station",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7344",
+      "by": "t7344",
+      "at": "2026-12-21T18:45:34Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c950",
       "text": "Add a track also works when the selection has a crossover in it",
       "edited": null,

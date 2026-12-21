@@ -688,9 +688,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7342 [P3] {L:track-rework} The switched-off price counts replacement crossovers
   - Context: After T-7329: with part of a blueprint switched off, and a switched-on blueprint station covering a built crossover, the Build tab's price of what is off is too low by the crossover laid again (about US$20M each), or missing. The Construct price and the charge are right. Neon, about 35 min.
   - Goal: The Build tab's switched-off price is right when Construct has to lay a crossover again
-- T-7344 [P2] {L:track-rework} The station panel shows the price beside Construct (taking, 2026-12-21, agent t7344)
-  - Context: Constructing one station from its panel shows no price before the click, which can also build and charge a crossover a running line needs there. Her yes, 12-21: "price beside construct: sure" (a-2026-12-21-17). Price from the Build tab's quote, for that station alone. Astra, about 45 min; needs a short plan.
-  - Goal: Before clicking Construct in the station panel, a player sees what the click will charge, any crossover included
 - T-7350 [P1] {L:track-rework} {after:T-7360} 0.4 saves where single track splits into double convert whole
   - Context: Her 12-21: "people say that when they have this it breaks on conversion". Every 0.4 player meets this at the merge. Neon is finding the cause and the reports first.
   - Goal: A 0.4 save with single track splitting into double opens with its lines still running
