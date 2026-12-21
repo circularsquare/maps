@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7355 [P2] {L:solve-speed} Measure what a few bus lines add to calculating time (2026-12-21): On quiet rail, 10 buses switch on crowding rounds for the whole network: 62% of the added time. On crowded rail they add searches. First fix: skip searches to single-line stops (T-7391), then warm-start crowding after edits (T-7392) Close check (Neon): done.
 - T-7360 [P1] {L:track-rework} 0.4 lines keep running where single tracks join a double (2026-12-21): 0.4's rule for groups of single track, copied from v0.4.7.4 and run only while a 0.4 save loads; split singles keep their pairing and spacing; all 11 Singapore lines run, 40 held saves with 0 lines lost. Close check (Astra): done.
 - T-7386 [P3] {L:checks} Review findings always reach the worker (2026-12-21): verdict() skips 'not a plan change:' as it skips 'no plan change:'; one test with the line that tripped it; reviewed by the orchestrator (Opus) Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7368 [P1] {L:track-drawing} {goal:L3} Redraw 1a first half, neighbours in Rust (2026-12-21): Tracks, neighbour search and strands in Rust, the same whatever order the rows come in; forecast 27% of today's time on New York and 39% on Asia. Close check (Astra): done. goal L3 still untrue: players still see the old drawing; held by T-7302.

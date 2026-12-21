@@ -440,7 +440,7 @@ def diagnosis_start(a, tree, run_dir):
     if not build or not build.get("model"):
         raise RuntimeError(f"No build model found for tree {a.tree}")
     builder = build["model"]
-    expected = worker_models.checker(builder)
+    expected = worker_models.worker_model(worker_models.checker(builder))
     if worker_models.worker_model(a.model) != expected:
         raise RuntimeError(f"A diagnosis of {builder} in {a.tree} requires --model {expected}")
     start = run_history.tree_snapshot(tree)

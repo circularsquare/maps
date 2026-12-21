@@ -223,7 +223,8 @@ its slot: stop that one, and it goes back to Up next.
     no fault was in how the runs went.
   - An approach that failed review, or a worker's stop on a settled part of the plan, becomes a design round (`--design`), never
     another code run or an unchecked fix in a resume note. A design or review agent is not messaged into building: the build is its
-    own launch.
+    own launch. A review finding marked PATCH goes to the worker as a design question: fix the cause it names, or say why the patch
+    is the cause. A second PATCH finding with the same cause makes the next step a short design round (her 12-21).
   - A repeat failure (same cause or failing step) gets a task for the general fix beside the local one, naming earlier cases.
 - **A routine step is refused or fails** (a review, plan check, launch or landing the docs or handoff tell you to run): your form
   differs from theirs. Before telling her, put your exact command beside the one they give and recent runs in

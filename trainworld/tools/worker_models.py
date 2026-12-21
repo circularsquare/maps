@@ -8,7 +8,7 @@ MODELS = {
         "hydrogen": "gemini-4-hydrogen-medium",
         "helium": "gemini-helium-xhigh",
     },
-    "claude": {"opus": "opus", "sonnet": "sonnet", "fable": "claude-fable-5-2"},
+    "claude": {"opus": "claude-opus-5-6", "sonnet": "sonnet", "fable": "claude-fable-5-2"},
 }
 
 # The Agent tool takes short names even where the Claude CLI needs a full id.
