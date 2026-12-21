@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-21 09:16 (orchestrator, to t7334):** You are past three scene fixes and four of six new tests pass, so this is setup, not the change. After the run you are on: any new test whose scene still can't be built comes out, with one line in your notes on what it was to show and which code covers it. Then stop at Code written as the brief says; the review reads the rest. Don't spend more runs on scenes.
 
+**Call made mid-build, 12-21 09:33 (orchestrator, to t7334):** Opus review: artifacts/trainworld/review/t7334-opus-review.md (it also judged the two Helium reads). Fix 1, 2, 3 and 5. Finding 4, a plan change, is accepted as written: when the built-first search hits its limit with nothing found, search once more as Quickest, and only then, so a line whose only way left is blueprint waits as it does today; one comment on why. Finding 6 is a task of its own (T-7352), leave it. For finding 1 the test must show the task's goal: a running line beside a quicker blueprint bypass keeps its built route through Construct of something else; use the scene of your test 1, which works. If a scene needs more than 2 tries, ask with question.py. Then the closing steps.
+
 **Calls from the second plan check (12-21, orchestrator 3), both in L1:**
 - `Pass::search`'s two candidate steps (`cands`, `into_cands`, net/cycle.rs) pass `false` as the step's `past`: they ask `waits_on` for the track they land on, like every other step.
 - The three tests for `view == View::AsBuilt` in net/xo_room.rs (two) and shunt.rs (one) ask the fact they mean (is unbuilt track free to use) once `View` holds two facts, so `Quickest` can't read as `Planned`.
