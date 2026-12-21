@@ -512,7 +512,10 @@ def review(r, tid, tree, *, ask=None, hold=False, reviewer=None, notes=None):
             "Judge the code and any tests in the change. Full test runs, notes, changelog items and DECISIONS "
             "entries come later; their absence is not a finding. If a finding's fix would change a rule, formula "
             "or refusal the plan specifies, or add a fallback, start that finding with PLAN CHANGE: and repeat "
-            "it on the VERDICT line."]
+            "it on the VERDICT line.",
+            "For each fix in the change, ask whether it treats the place a fault showed (one more case, guard, "
+            "flag or branch) instead of its cause; if so, start that finding with PATCH:, name the cause, and "
+            "the one rule or stored fact that would remove it."]
     messages = []
     with progress.Progress(f"{tid} review") as status:
         if cw and sim:

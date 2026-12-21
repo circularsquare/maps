@@ -528,6 +528,21 @@ class CloseCheck(unittest.TestCase):
         self.assertEqual(self.log[-1][0], "codex_agent.py")
         self.assertFalse(reports.Box(str(self.tw)).unread())
 
+    def test_review_brief_asks_about_hasty_patches(self):
+        (self.tree / "trainworld/app/new.ts").write_text("export {}")
+        self.report(kind="codex")
+        code, msg = self.review("1. PATCH: added a guard; cause is stale flag; store it once.\nVERDICT: FIX 1")
+        self.assertEqual(code, 0)
+        brief = self.log[0][1][self.log[0][1].index("--brief") + 1].read_text(encoding="utf-8")
+        self.assertIn(
+            "For each fix in the change, ask whether it treats the place a fault showed "
+            "(one more case, guard, flag or branch) instead of its cause; if so, start that "
+            "finding with PATCH:, name the cause, and the one rule or stored fact that would remove it.",
+            brief,
+        )
+        self.assertIn("1. PATCH: added a guard", msg)
+        self.assertEqual(self.log[-1][0], "codex_agent.py")
+
     def test_final_fix_and_manual_builder(self):
         self.report("Fate: done", kind="claude")
         self.review("1. fix\n2. check\nVERDICT: FIX 1, 2", ask="Check")
