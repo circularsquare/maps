@@ -88,7 +88,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
   - Other: Rides with the world rebuild. General tourist spots stay out for now. notes/T-3247.md
-- T-3215 [P3] {L:jobs-places} {after:T-6995} Canada's planned rows take census jobs
+- T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
   - Other: UBC goes from 6,360 to about 12,500 jobs, SFU from 3,400 to about 10,000. Needs the Canada rebuild. notes/T-3213.md
@@ -923,11 +923,8 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: US solved with no cut at 25 km on 12-19 (freeze 20261219-110022): between 4.21 to 3.64, far 0.234 to 0.219, trips flat; headers, airports, water and NYC riders checked, hospital pool rerun. Left: the plan's deletes (old US curve and TIGER water code), docs, notes.
   - Goal: No US-only commute curve or TIGER water code is left, and the docs and data register say the US runs with no cut at 25 km.
   - Other: notes/T-6293-us.md; template notes/T-6793-plan.md
-- T-6995 [P2] {L:borders} Canada redrawn and solved with no commuter cut
-  - Context: Her 12-21: 'this full redraw looks pretty good lets do it'. The full redraw (T-1375's) at a 10 km reach (2.14 commuters between zones per 100, census 1.93-2.20), with Okotoks, Parkland County, Marathon and Vancouver's and Halifax's airport staff riding along. Kit being finished, runs after Venezuela. notes/T-6995.md
-  - Goal: Canada solves with no cut at its fitted reach, with its held fixes in the same queue job.
-- T-7178 [P3] {L:borders} No-cut docs for the ten countries solved in December
-  - Context: Country docs and data register rows still say the old reach. At 5 km: Ukraine, Turkey, Thailand, Myanmar, Cambodia, India, Pakistan, Haiti, Brazil, Indonesia; Saudi Arabia at 10 km. The farm and family share at a half: Turkey, Myanmar, India, Pakistan, Haiti, Brazil, Indonesia. Figures: DECISIONS.md and the archive lines of T-6988 to T-6997 and T-7235.
+- T-7178 [P3] {L:borders} No-cut docs for the countries solved since December
+  - Context: Country docs and data register rows still say the old reach. Solved so far: Ukraine, Turkey, Thailand, Myanmar, Cambodia, India, Pakistan, Haiti, Brazil, Indonesia, Egypt, Vietnam, Venezuela, Saudi Arabia, Canada (zones redrawn too); 18 more run from 12-21. Reaches and farm shares: notes/no-cut-plan.md, pipeline/borders.json. New sources: artifacts/trainworld/scratch/reach-next/findings.md.
   - Goal: Each country's doc and register row say its reach, the share where used, and the source.
 Also T-1344's Paris and London items if those metros are rebuilt.
 

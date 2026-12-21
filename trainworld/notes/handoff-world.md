@@ -1,29 +1,27 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-21 17:10
+Updated: 2026-12-21 18:50
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
-trainworld orchestrator 12 (session 3de22df1; id in `list_sessions`). Its track landings come first: it writes
+trainworld orchestrator 16 (local_424258cd-8cd4-4c84-ba53-8d3f926e8066). Its track landings come first: it writes
 "pause for T-x", then "landed". World data takes 4 cores while Anita is up, 6 when she's in bed or 5+ stay free.
 T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t5548-ve-reach/ve_reach.py for the next reach trial
 (t6293 and t6814b's sweeps pass it). No figure should move from it; if one does, tell the main orchestrator.
 
 ## Next
 
-**Anita is away about 24 h from 11:30 on 12-21** (her: "is there stuff we can work on in that time?"). World data may take 6 cores then. Order: 1, 2, then the rest of 1.
-1. **T-5548 (no cut, solve-only on today's zones)**: Egypt, Vietnam (5 km) and Venezuela (7 km, her pick) accepted; newest publishable freeze
-   20261221-103004. Next 18 countries are queued
-   behind Canada (12 solve jobs, Taiwan + North Korea first, about 19 h in all; reaches in notes/no-cut-plan.md, set in borders.json; t5548-fit-before2 measures
-   them with the cut first). Accepting without her: docs/orchestrator-world.md "Before a region's run". data-register.md needs their sources
-   (scratch/reach-next/findings.md): add to T-7178.
-2. **Canada (T-6995): the full redraw is running** (job t6995-ca, her "lets do it"), 10 km. The replan, edits and retire are done; the builds (33 rows,
-   then lth, mef, rdd) run since 13:54 on 6 cores with `-From build`, then the solve. The queue is at `cores 6` while she is away: back to 4 when she returns.
-   Moose Jaw (msj) parked on school_rate 0.0502 and has a `gate_relax`: village school trips under 500 m are left out since T-5980 (real; the other 32 gated;
-   working in scratch/msj-school). The gate's 0.06 floor predates that rule: a second such zone means the check should count pupils, not trips (goes to her).
-   State: scratch/t6995prep/kit/canada.state, log artifacts/trainworld/t6995-run.log. Restart steps: notes/T-6995.md. To requeue it, `rebuildq.py pause` first
-   (else Taiwan's solve starts in the gap), and start the runner only through start_hidden.ps1 (a shell's `run` dies with the session).
-   After: look at the fit (far about 0.20 expected), docs task, changelog item, delete data/work/pre-refill (920 MB).
+**Anita is away about 24 h from 11:30 on 12-21** (her: "is there stuff we can work on in that time?").
+1. **T-5548 (no cut, solve-only on today's zones)**: Egypt, Vietnam (5 km), Venezuela (7 km, her pick) and Canada accepted; newest publishable freeze
+   20261221-183425. The next 18 countries (12 solve jobs, Taiwan + North Korea first, about 19 h) start on their own when cores are free; reaches in
+   notes/no-cut-plan.md, set in borders.json; before figures on the fit board. The queue is at `cores 4` since 18:40, as the main orchestrator's builds
+   were waiting; `rebuildq.py cores 6` when 5+ stay free. Accepting without her: docs/orchestrator-world.md "Before a region's run".
+   Zone fixes listed for Iran, Malaysia, South Africa and Uzbekistan need zones redrawn, so they wait for a redraw. Requeue a stopped job only after
+   `rebuildq.py pause` (else the next one starts in the gap), and start the runner only through start_hidden.ps1 once the old one has ended.
+2. **Canada (T-6995) is done**, 12-21 18:43: trips 2.70, far 0.172 (0.178), between 1.82 (1.74); changelog c959; docs in T-7178; T-3215 is unblocked.
+   Moose Jaw (msj) has a `gate_relax` on school_rate (0.0502: village school trips under 500 m are left out since T-5980, scratch/msj-school). The 0.06
+   floor predates that rule: a second such zone means the check should count pupils, not trips (goes to her).
+   Its new start-difficulty.json reaches master with the next freeze's sync. Undo copies: T6995 pre (2.1 GB), deleted after the next publish.
    Seen on the way: indonesia.ps1 and brazil.ps1 end a failed build with exit 4, which the queue reads as "stopped", and backup.py leaves out .places.json.
 3. **Queue leftovers** t4722-spikes and t4722-outlines name closed T-4722: decide whether the 115 spiky outlines still need
    recutting (ride along with each country's next rebuild, or drop).

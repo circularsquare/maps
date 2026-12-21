@@ -3,6 +3,31 @@
   "line": "",
   "items": [
     {
+      "id": "c959",
+      "text": "redrew regions in Canada, so the Fraser Valley is one zone and Marathon is with Thunder Bay",
+      "edited": null,
+      "hidden": false,
+      "task": "T-6995",
+      "by": "world data orch 0",
+      "at": "2026-12-21T23:40:37Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": false,
+      "note": "freeze 20261221-183425: 37 ids retired, 36 new; solved with no commuter cut at 10 km (trips 2.70 -> 2.70, over 10 km 17.8% -> 17.2%, to other zones 1.74 -> 1.82 per 100)"
+    },
+    {
+      "id": "c958",
+      "text": "Drawing a blueprint crossover on a running line no longer redoes the trains on that line",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7227",
+      "by": "t7227",
+      "at": "2026-12-21T23:01:42Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c957",
       "text": "when zoomed in, you can click anywhere across a track to branch from it or extend it at the end",
       "edited": null,

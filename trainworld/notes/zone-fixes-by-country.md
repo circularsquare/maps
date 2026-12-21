@@ -11,6 +11,10 @@ and T-5059 (land in the wrong zone). The entries are the task texts as they stoo
   - Goal: Carora's 0.20M people in the game inside a neighbour's zone.
   - Other: notes/T-3671.md
 
+### Canada
+- Small pieces of land apart from their zone after the 12-21 redraw (T-6995; artifacts/trainworld/t6995-split-zones.json): Saskatoon 134 km2 at
+  (-107.79, 54.33), Prince George 84 km2, Winnipeg 37 and 17 km2, Kenora 31 km2, all remote; Sudbury 31 km2 at (-80.30, 45.53), which touches Barrie's zone.
+
 ### Guatemala (Solola) and Canada (Madeleine)
 - T-1376 [P3] {L:region-redraws} Madeleine Islands zone fails the park check
   - Context: The park check now fails a build only when 2.0 or more of the park draw is off the cells (T-1738), so retry lel and scd. Solola (scd, 0.56M, 6 of 31 parks off every cell) is dark beside Chimaltenango, with Lago de Atitlan's unit (31,196, T-3660). Les Iles-de-la-Madeleine has 12,000 people.
