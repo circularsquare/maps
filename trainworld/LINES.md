@@ -19,7 +19,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - buses | Buses, BRT and ferries | Bus balance against trams and a possible BRT upgrade, long distance buses, and small bus and ferry fixes.
 - track-speed | Track speed, slopes and maglev | Ideas that change how fast trains go on track: slopes slowing trains, a speed cap in mountains, maglev.
 - other-modes | Monorail, cable cars and more modes | New niche modes (monorail, cable cars, later maybe planes) and a setting to hide the modes a player doesn't use.
-- terrain | Terrain | The terrain under track prices: worldwide blocks, hexagon cells, water depth.
+- terrain | Terrain | The terrain under track prices: worldwide blocks, hexagon cells, water depth. | done:2026-12-21
 - real-networks | Real networks | The real city networks a game can start with: missing lines, slow loads, and modes built on them. Fixes and additions to these starting networks are P4, Japan's P3, until players ask; the reference map (real world rail and stations drawn under the player's network) is a bit higher, and one-city changes stay low (Anita, 2026-11-19).
 
 ## Scheduling and fares {area:schedule}
@@ -44,7 +44,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - world-rebuild | Next world rebuild | Fixes that wait for the next rebuild of every pack, gathered so they all ride along.
 - islands | Islands and ferries in trips | Trips between islands and across water: who drives, who flies, which ferries carry cars.
 - car-free | Car-free homes | How many homes have no car, by country and region. | done:2026-11-16
-- route-choice | Walking and route choice | How riders pick between walking, changing lines and the train, including reports of odd walks.
+- route-choice | Walking and route choice | How riders pick between walking, changing lines and the train, including reports of odd walks. | done:2026-12-21
 - ridership-checks | Checks against real ridership | Comparing the game's riders with real counts in Japan, New York and elsewhere.
 - demand-ideas | Demand model ideas | Bigger changes to how trips are made, most parked or waiting for her call.
 - demand-simplification | Demand simplification | One copy of each step after trips are made: purposes, mode choice, tallies, shared draws.

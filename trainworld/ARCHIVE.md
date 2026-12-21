@@ -1,6 +1,49 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7318 [P1] {L:edit-speed} A second click may lose a line's new train count (2026-12-21): A restarted run puts back what its own edits set, apart from the undo baseline; nothing in the live beta showed it. Close check (Claude Opus): done. (on the worker's report; tree unchanged).
+- T-7132 [P3] {L:track-rework} An unbuilt crossover gives a running terminal two-platform turning (2026-12-21): closed without code: Done by T-7082's first landing: a running line turns over the second platform only when both ways run on built track (turn_end.rs).
+- T-5651 [P3] {L:schematic-layout} Export the metro map as an image (2026-12-21): closed without code: Already there: the schematic's bar has a save picture button (saveDiagramPicture, T-2163).
+- T-6310 [P1] {L:releases} The beta shows its changelog on the landing page (2026-12-21): closed without code: Done: the 0.5 changelog is on the beta's landing page, with 0.5.0.1 to 0.5.0.5 above it.
+- T-6258 [P3] {L:releases} The loading card drops its v0.5 beta label (2026-12-21): closed without code: Done: the beta version label is only on the start menu now.
+- T-203 [P3] {L:jobs-places} Hospitals mapped as multipolygons get medical trips (2026-12-21): closed without code: Done: the nine US metros were rebuilt 12-17 with the relation fix and the hospital pool was rerun with T-6814.
+- T-6296 [P3] {L:fares} A bus line's fare multiplier works like a train line's (2026-12-21): closed without code: Already so: one function (lineFareMul) applies a line's own multiplier the same way to buses and trains, and both the fares and the demand side use it.
+- T-6704 [P3] {L:edit-speed} Deleting a station sends broken lines' paths with removed pieces (2026-12-21): closed without code: Done by T-7190: an edit now clears the stored path of any line it breaks (gone_ops in reroute.rs), so no removed piece is sent. Read in the code, not rerun on NYC.
+- T-3738 [P2] {L:community} Deploy the share link path (2026-12-21): closed without code: Done: the game shipped with /s/ links since, and a live one still answers with its title and picture (checked 12-21).
+- T-6232 [P3] {L:checks} Trial Astra beside Opus and Neon, then ask her (2026-12-21): closed without code: Done: the trial ran, and Astra was placed in the model split on her word 12-12 and 12-13 (docs/orchestrator.md).
+- T-5053 [P3] {L:census-totals} Turkey planned on census totals again (2026-12-21): closed without code: Done: census_isos counts the turkey module (T-5058), and she chose no Turkey replan (T-2296, a-17); Ankara took in Sincan with T-4562.
+- T-6272 [P2] {L:board} Astra workers run the Korea load test themselves (2026-12-21): closed without code: Done: the save and time flags are in agent_cargo.py, and an Astra worker ran the load test itself on 12-16 (r-c03adaa1).
+- T-4498 [P3] {L:other-modes} Cable car docs, wiki and changelog (2026-12-21): closed without code: Folded into T-4336 as stage C8 of notes/T-4334.md section 4.
+- T-4497 [P3] {L:other-modes} Cable car demand check (2026-12-21): closed without code: Folded into T-4336 as stage C7 of notes/T-4334.md section 4.
+- T-4496 [P3] {L:other-modes} Cable cars in the mode lists and strings (2026-12-21): closed without code: Folded into T-4336 as stage C6 of notes/T-4334.md section 4.
+- T-4495 [P3] {L:other-modes} Cable cars on the map (2026-12-21): closed without code: Folded into T-4336 as stage C5 of notes/T-4334.md section 4.
+- T-4494 [P3] {L:other-modes} Cable car line panel and headways (2026-12-21): closed without code: Folded into T-4336 as stage C4 of notes/T-4334.md section 4.
+- T-4493 [P3] {L:other-modes} The cable car tool (2026-12-21): closed without code: Folded into T-4336 as stage C3 of notes/T-4334.md section 4.
+- T-4492 [P3] {L:other-modes} Cable car prices, cabins and saves (2026-12-21): closed without code: Folded into T-4336 as stage C2 of notes/T-4334.md section 4.
+- T-2754 [P3] {L:terrain} Water depth for the cross section (2026-12-21): closed without code: Anita 12-21: 'ok yeah we can drop water depth i guess'. The app still draws a pack's water_depth if one had it; most harbours and rivers keep the flat 4 m. notes/T-2754.md.
+- T-4491 [P3] {L:other-modes} Cable car routes in the sim (2026-12-21): closed without code: Folded into T-4336 as stage C1 of notes/T-4334.md section 4.
+- T-4490 [P3] {L:other-modes} Real-network starts on monorail track (2026-12-21): closed without code: Folded into T-4335 as stage M8 of notes/T-4334.md section 4.
+- T-4489 [P3] {L:other-modes} Monorail docs, wiki and changelog (2026-12-21): closed without code: Folded into T-4335 as stage M7 of notes/T-4334.md section 4.
+- T-4488 [P3] {L:other-modes} Monorail on the map and real network (2026-12-21): closed without code: Folded into T-4335 as stage M6 of notes/T-4334.md section 4.
+- T-4487 [P3] {L:other-modes} Monorail in the mode lists and tabs (2026-12-21): closed without code: Folded into T-4335 as stage M5 of notes/T-4334.md section 4.
+- T-4486 [P3] {L:other-modes} Monorail in the track and station tools (2026-12-21): closed without code: Folded into T-4335 as stage M4 of notes/T-4334.md section 4.
+- T-3983 [P4] {L:real-networks} Track and platform extract from OSM (2026-12-21): closed without code: Folded into T-3985 as stage 12a, written there in full.
+- T-3984 [P4] {L:real-networks} Real platform shapes and track order (2026-12-21): closed without code: Folded into T-3985 as stage 12b, written there in full.
+- T-6725 [P3] {L:track-drawing} Lines on blueprint track widen like built ones (2026-12-21): closed without code: Folded into T-7302, which rewrites line widths; the blueprint width is written there as something the build covers.
+- T-6495 [P2] {L:track-drawing} {goal:L3} Lines are pushed apart on the map, never pulled together (2026-12-21): closed without code: Landing 1 is on master; the rest (Onsu's nested pairs at medium zoom) is written in T-7302, whose redesign replaces this drawing.
+- T-6568 [P3] {L:map-look} Lines on separate tracks don't narrow each other (2026-12-21): closed without code: Folded into T-7302, which decides when lines get thinner; its Berlin case is written there.
+- T-5954 [P2] {L:buses} Bus figure shift on NYC and Belgrade after this round (2026-12-21): closed without code: Folded into T-5899, whose decision needs this measurement first.
+- T-7240 [P2] {L:edit-speed} {goal:P1} The save-size guard counts the worker too (2026-12-21): closed without code: Folded into T-6558 as landing 3c of notes/edit-speed-guard-plan.md.
+- T-7009 [P2] {L:edit-speed} Figures landing unpack one kind of day at a time (2026-12-21): closed without code: The change is on master; showing the frame gone moved into T-6946's bench, as the task asked.
+- T-6963 [P2] {L:edit-speed} {goal:P1} Far panning hitches in demandQueries (2026-12-21): closed without code: Both landings are on master; its timing on Asia, St Petersburg and Leeds moved into T-6946's bench.
+- T-6891 [P2] {L:edit-speed} Frame rate drops once the map draws everything (2026-12-21): closed without code: The change is on master; its before and after panning run moved into T-6946's bench.
+- T-6837 [P1] {L:edit-speed} Speed tables remade after dropping an end stop (2026-12-21): closed without code: The fix is on master with T-7198 and a test holds it; the count on real NYC that is left moved into T-6807.
+- T-7314 [P2] {L:edit-speed} {goal:P1} Settling after an edit covers only the lines it reached (2026-12-21): closed without code: Folded into T-7313 as landing 3 of notes/T-7237-plan.md.
+- T-7317 [P2] {L:edit-speed} {goal:P1} Weekend settling covers only the lines an edit reached (2026-12-21): closed without code: Folded into T-7313 as landing 3b of notes/T-7237-plan.md.
+- T-7315 [P2] {L:edit-speed} {goal:P1} Train timing after an edit skips groups it didn't reach (2026-12-21): closed without code: Folded into T-7313 as landing 4 of notes/T-7237-plan.md.
+- T-7312 [P2] {L:edit-speed} {goal:P1} Only built stations cut track into trains' parts (2026-12-21): closed without code: Folded into T-7231 as landing 11b2a of notes/T-7231-plan.md.
+- T-7320 [P2] {L:edit-speed} {goal:P1} Trains' routes are joined across unbuilt stations (2026-12-21): closed without code: Folded into T-7231 as landing 11b2b of notes/T-7231-plan.md.
+- T-7267 [P3] {L:code-health} Old line rates reach before_edit as an argument (2026-12-21): closed without code: Folded into T-7316, whose landing does it: the T-7267 section of notes/T-7237-plan.md.
 - T-6741 [P2] {L:world-rebuild} Demand explorer's live dials (2026-12-21): closed without code: Anita 12-21: 'can drop'. Stage 1, the explorer, stays; the live dials (stage 3) are not built.
 - T-3519 [P3] {L:world-rebuild} Rural 4 km zones for the packs still without them (2026-12-21): closed without code: Anita 12-21: 'yes thats not alot, can drop' (1-2 MB a worker in the thinnest zones).
 - T-7322 [P2] {L:checks} A landing is tested whole before master moves (2026-12-21): Each landing builds its finished commit, runs the full checks on exactly that, then moves master there in one step; a refused rebase stops the landing instead of undoing others' work. Close check (Neon): done.
