@@ -512,7 +512,7 @@ impl TrackApi {
         self.kept_now();
         self.kept.costs(&self.w).to_vec()
     }
-    /// Unbuilt value including switched-off pieces. Construct's quote is in `blueprint_cost_items`.
+    /// Unbuilt value including switched-off pieces. Construct's quote is in `blueprint_quote`.
     pub fn blueprint_cost(&self) -> f64 {
         let (t, b) = self.w.net.total_and_built_cost();
         (t - b).max(0.0)
@@ -539,13 +539,12 @@ impl TrackApi {
         out
     }
 
-    /// Cost rows for Construct all, including new cars after using the spare fleet.
-    /// Infrastructure rows come from the same pricing intervals as track_cost.
-    pub fn blueprint_cost_items(&mut self) -> Vec<f64> {
+    /// US$M left unbuilt, then Construct all's seven-number rows including new cars.
+    pub fn blueprint_quote(&mut self) -> Vec<f64> {
         // (T-4272: the trains owed services need are bought first, as on the whole path, so the quote prices only its own)
         self.pay_owed();
         let ops = self.construct_all_ops();
-        if ops.is_empty() { return vec![]; }
+        if ops.is_empty() { return vec![self.kept_unbuilt()]; }
         let net = &self.w.net;
         let moves = if net.move_plan.is_empty() { 0 } else { net.move_plan.groups(net).iter().filter(|g| !g.off).count() };
         let ferries = ops.iter().filter_map(|op| match op {
@@ -557,6 +556,9 @@ impl TrackApi {
             // (Construct all is refused then, charging nothing: the blueprint's own prices and the moves' own are all there is
             // to show, and a row keeps Construct pressable so the refusal reaches the player)
             let mut rows = self.w.net.blueprint_cost_items();
+            // Move charges aren't part of the standing network's value.
+            let off = self.kept_unbuilt() - rows.chunks_exact(7).map(|r| r[6]).sum::<f64>();
+            rows.insert(0, off);
             if moves > 0 {
                 let cost = self.move_plan_cost().max(0.0);
                 rows.extend([18.0, 0.0, 0.0, 0.0, 0.0, moves as f64, cost]);
@@ -564,6 +566,8 @@ impl TrackApi {
             return rows;
         };
         let mut rows = bill.finish(&self.w.net, &r);
+        // A crossover laid again costs money without reducing the unbuilt value.
+        rows.insert(0, (r.cost_after - r.built_after).max(0.0));
         for (row_kind, vehicle) in [(5.0, 1), (11.0, 3), (15.0, 2), (13.0, 4)] {
             let mut qty = 0u32;
             let mut cost = 0.0;
@@ -582,6 +586,17 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    fn kept_unbuilt(&mut self) -> f64 {
+        self.kept_now();
+        let [total, built] = self.kept.costs(&self.w);
+        (total - built).max(0.0)
+    }
+
+    #[cfg(test)]
+    pub(super) fn blueprint_cost_items(&mut self) -> Vec<f64> {
+        self.blueprint_quote()[1..].to_vec()
+    }
+
     // Construction can change both the train caps and the fleet needed on lines already running.
     fn construct_quote(&mut self, ops: Vec<Op>, bill: Option<&mut ConstructionBill>) -> Option<(EditResult, [u32; FLEETS])> {
         let (op, laid, moved) = self.construct_batch(ops).ok()?;

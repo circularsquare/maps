@@ -364,9 +364,12 @@ fn blueprint_switched_off_is_skipped_saved_and_undone() {
     assert_eq!(a.undo(), 0);
     assert!(a.off_stations().is_empty());
     // Construct builds only what is on, and clears nothing else
-    let quote2: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+    let quoted = a.blueprint_quote();
+    let quote2: f64 = quoted[1..].chunks_exact(7).map(|r| r[6]).sum();
     assert!((quote2 - quote).abs() < 1e-8, "the first switch-off left the station on");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let left = a.blueprint_cost();
+    assert!((quoted[0] - left).abs() < 1e-8, "off={} left={left}", quoted[0]);
     assert!((a.last_charge() - quote2).abs() < 1e-6, "charge {} quote {}", a.last_charge(), quote2);
     assert!(a.blueprint_cost_items().is_empty());
     assert!(a.built_cost() > 0.0 && a.blueprint_cost() > 0.0, "the switched off track is still blueprint");

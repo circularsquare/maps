@@ -751,10 +751,13 @@ fn assert_no_xo_in(a: &TrackApi, lo: f64, hi: f64) {
 }
 
 fn assert_prices_agree(a: &mut TrackApi, tag: &str) -> f64 {
-    let rows_sum: f64 = a.blueprint_cost_items().chunks(7).map(|r| r[6]).sum();
+    let quote = a.blueprint_quote();
+    let rows_sum: f64 = quote[1..].chunks(7).map(|r| r[6]).sum();
     let pieces_sum: f64 = a.blueprint_piece_costs().chunks(5).filter(|r| r[4] > 0.5).map(|r| r[3]).sum();
     let cash0 = a.cash();
     assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+    let left = a.blueprint_cost();
+    assert!((quote[0] - left).abs() < 1e-6, "{tag}: off={} left={left}", quote[0]);
     let charged = cash0 - a.cash();
     let infra = charged - a.last_trains;
     assert!((rows_sum - charged).abs() < 1e-6, "{tag}: rows_sum={rows_sum} charged={charged}");
@@ -762,10 +765,38 @@ fn assert_prices_agree(a: &mut TrackApi, tag: &str) -> f64 {
     charged
 }
 
+fn assert_disabled_price(xo_a: f64, xo_b: f64, waited: bool) {
+    let (mut a, mid, _, _) = t7329_scene_at(xo_a, xo_b, 520.0);
+    assert_eq!(a.set_station_props(mid, 340, "Mid".into()), 0, "{}", a.issues());
+    let before = a.blueprint_cost();
+    assert_eq!(a.add_route(&[free(0.0, 5000.0), free(2000.0, 5000.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let route = a.blueprint_cost() - before;
+    let mut off = a.route_pieces.clone();
+    if waited {
+        off.push(live_edges(&a).into_iter().find(|&e| a.is_blueprint_turnback(e)).expect("waiting crossover"));
+    }
+    assert_eq!(a.set_blueprint_off(&off, &[], true), 0, "{}", a.issues());
+    let quote = a.blueprint_quote();
+    if !waited {
+        let station = |rows: Vec<f64>| rows.chunks_exact(5).find(|r| r[0] == 1.0 && r[1] == mid as f64).unwrap()[3];
+        let replacement = station(a.blueprint_piece_costs()) - station(a.w.net.blueprint_piece_costs());
+        let old = a.blueprint_cost() - quote[1..].chunks_exact(7).map(|r| r[6]).sum::<f64>();
+        assert!(replacement > 0.0 && (route - old - replacement).abs() < 1e-6, "route={route} old={old} replacement={replacement}");
+        assert!((quote[0] - route).abs() < 1e-6, "off={} route={route}", quote[0]);
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let left = a.blueprint_cost();
+    assert!((quote[0] - left).abs() < 1e-6, "waited={waited} off={} left={left}", quote[0]);
+    let all_off = a.blueprint_quote();
+    assert_eq!(all_off.len(), 1);
+    assert!((all_off[0] - left).abs() < 1e-6, "waited={waited} all_off={all_off:?} left={left}");
+}
+
 #[test]
 fn t7329_blueprint_lengthen_leaves_built_crossover_until_construct() {
     // Both setups: (1) xo between A and Mid (no waited bp xo), (2) xo beyond Mid (with waited bp xo).
     for (xo_a, xo_b, tag) in [(360.0, 440.0, "no_waited"), (620.0, 700.0, "with_waited")] {
+        assert_disabled_price(xo_a, xo_b, tag == "with_waited");
         let (mut a, mid, xo, l) = t7329_scene_at(xo_a, xo_b, 520.0);
         if tag == "with_waited" {
             assert!(live_edges(&a).into_iter().any(|e| a.is_blueprint_turnback(e)), "with_waited must have a waited blueprint crossover");

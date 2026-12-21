@@ -57,7 +57,7 @@ try {
       window.tw.client.query({ what: 'blueprintQuote' }),
       new Promise((resolve) => setTimeout(() => resolve(null), 2000)),
     ]);
-    return q && q.length > 1 && q[0] === 0;
+    return q && q.length > 2 && q[0] === 0;
   });
   check(estimate, 'blueprint quote returned estimated rows within 2 s with road tiles held');
   await page.click('[data-guide-tab="build"]');
@@ -99,7 +99,7 @@ try {
     const l = await wait(c.edit({ op: 'addLine', stops: [], name: 'After', colour: '#336699' }));
     return { quote: q ? q.length : null, line: l ? l.ok : null };
   });
-  check(after.quote > 1, 'the blueprint quote answered after it');
+  check(after.quote > 2, 'the blueprint quote answered after it');
   check(after.line === true, 'a new line added after it');
 
   // T-7122 slow-tile case: clear the held-tile blueprint, then draw a ground-level blueprint spanning >= 18

@@ -69,7 +69,7 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   only while the breakdown is open. By kind shows track
   by priced level, single, double or high-speed, land or water and ramps (charged at the dearer end), stations,
   junction switches, flyovers and flat crossings, with lengths, counts and prices from the track
-  model. Each row reads one line, "3.7 km viaduct (+2)" and its price, and its hover is the price worked out, one item a line: "Base cost $90M per km", then "Length × 3.7 km", "Viaduct × 1.3", "Over water × 2", "Hills × 1.25", "Single track × 0.6" or "High-speed track × 1.5" for each factor that is not 1, and "= $430M" [T-1839]. Track rows are split by level, track type, water and terrain class (the sixth quote field, `blueprint_cost_items`; ramps are not told apart, being charged at the dearer end; there is no separate terrain row); stations, junctions, flyovers, crossings, cars, buses, passages and upgrades keep their own rows with the same kind of hover, and the roads crossed at ground level are one "Road crossings" row, "12 road crossings" (hover "Base cost $10M per road crossing", "Road crossings × 12", "= $72M") [T-1929, T-2017]. The fleet quote previews the constructed service, so lines started together include their
+  model. Each row reads one line, "3.7 km viaduct (+2)" and its price, and its hover is the price worked out, one item a line: "Base cost $90M per km", then "Length × 3.7 km", "Viaduct × 1.3", "Over water × 2", "Hills × 1.25", "Single track × 0.6" or "High-speed track × 1.5" for each factor that is not 1, and "= $430M" [T-1839]. Track rows are split by level, track type, water and terrain class (the ground field of each `blueprint_quote` row; ramps are not told apart, being charged at the dearer end; there is no separate terrain row); stations, junctions, flyovers, crossings, cars, buses, passages and upgrades keep their own rows with the same kind of hover, and the roads crossed at ground level are one "Road crossings" row, "12 road crossings" (hover "Base cost $10M per road crossing", "Road crossings × 12", "= $72M") [T-1929, T-2017]. The fleet quote previews the constructed service, so lines started together include their
   resulting delays, without changing the game. Panels ask the clock worker for the total or the
   Construct price of a line, station, port, piece or move only while showing it, 250 ms after the last
   edit (`game/quotes.ts`, T-1171). The worker quotes using the ground already loaded. While roads,
@@ -1059,9 +1059,9 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   while plain selecting Disable's and Enable's hovers name no key [T-2397]; Delete and Esc act in both [T-3746]. The Build tab shows only "N disabled" while any blueprint is disabled, whatever the tool,
   and beside the blueprint total, in small muted type, what the disabled pieces would cost ("$1.54B
   disabled"; hover: the pieces and the exact sum, left out of the total, then "Double click to enable
-  them all", which switches every disabled piece on in one undoable edit) [T-1296, T-1420]: the clock's
-  `blueprintCost` (everything unbuilt, disabled pieces, their junctions and crossings in it) less the
-  quote's rows other than new cars.
+  them all", which switches every disabled piece on in one undoable edit) [T-1296, T-1420].
+  The Construct all quote gives the value left unbuilt after trial construction, so laying a
+  crossover again doesn't reduce the disabled price [T-7342].
   Disabling and enabling are one undoable edit each (Ctrl+Z). Esc clears the pick, then leaves the
   tool; leaving keeps it for plain selecting, and picking the tool keeps plain selecting's [T-3746]. Every tool bar and the selection bar are capped at 640 px wide (keeping
   260 px clear each side of the map, wrapping onto more rows where the map is narrower [T-841, T-7067]). On

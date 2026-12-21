@@ -359,7 +359,7 @@ for (let seed = Number(process.env.FROM ?? 1); seed <= SEEDS; seed++) {
     const near = (x, y) => Math.abs(x - y) <= 1e-9 * Math.max(Math.abs(x), Math.abs(y), 1e-6);
     // (model A keeps the water under its nodes, B asks the mask every time; total_cost and built_cost
     // ask every time as well, in two passes; the quote is read from both, in step, after the rows)
-    const qA = A.api.blueprint_cost_items(), qB = B.api.blueprint_cost_items();
+    const qA = A.api.blueprint_quote(), qB = B.api.blueprint_quote();
     const kept = A.api.kept_check(env.periodHours);
     const dc = kept ? `T-4299: the kept money differs: ${kept}` : !near(cA[0], A.api.total_cost()) || !near(cA[1], A.api.built_cost()) ? `costs() ${cA} against total_cost ${A.api.total_cost()} and built_cost ${A.api.built_cost()}` : !Object.is(cA[0], cB[0]) || !Object.is(cA[1], cB[1]) ? `the models' costs differ: ${cA} against ${cB}` : qA.length !== qB.length || qA.some((v, i) => !Object.is(v, qB[i])) ? `the models' construct-all quotes differ: ${Array.from(qA).slice(0, 14)} against ${Array.from(qB).slice(0, 14)}` : null;
     if (dc) { failures++; console.log(`FAIL  seed ${seed} step ${step} ${kind}: ${dc}`); break; }

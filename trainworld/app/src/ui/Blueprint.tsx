@@ -37,7 +37,7 @@ function quoteSpec(row: number) {
   if (!spec) throw new Error(`Unknown track quote row ${row}`);
   return spec;
 }
-/** the quote row of tram cars (sim `blueprint_cost_items`; 14 is a ferry route) */
+/** the quote row of tram cars (sim `blueprint_quote`; 14 is a ferry route) */
 const TRAM_CARS = 15;
 /** T-3907: and of bus routes' BRT, road metres; T-3378: and of BRT stations, a count; T-4864: pending built moves */
 const BRT = 16, BRT_STATIONS = 17, TRACK_MOVES = 18;
@@ -152,7 +152,7 @@ export function ConstructTotal({ total, estimate, pending }: { total: number; es
 /** Build's quote and undo controls. Every item is priced by the clock worker's track model. */
 export function BlueprintControls() {
   const w = world.value;
-  const { items, estimate, pending } = useBlueprintQuote();
+  const { items, estimate, pending, offCost } = useBlueprintQuote();
   const total = items.reduce((sum, r) => sum + r.cost, 0);
   const m = moneyState.value;
   // T-867: what the blueprint will cost a day once constructed, the pieces switched off left out
@@ -174,7 +174,7 @@ export function BlueprintControls() {
         <span class="b">{t("blueprint.title")}</span>
         <span class="bp-total">
           <ConstructTotal total={total} estimate={estimate} pending={pending} />
-          <OffCost items={items} />
+          <OffCost cost={offCost} />
         </span>
         <div class="group">
           <button class="btn icon" data-tip={tipKeys(t("blueprint.undoTip"))} aria-label={t("blueprint.undo")} disabled={!w?.canUndo} onClick={() => void undo()}><Icon.undo /></button>
@@ -194,14 +194,9 @@ export function BlueprintControls() {
 
 const pieces = (e: number, st: number) => tSeries([e ? t("blueprint.trackPieces", { count: e }) : "", st ? counted("station", st) : ""].filter(Boolean));
 
-/** T-1296: what the disabled blueprint would cost, beside the total: everything unbuilt
- * (`blueprintCost`, disabled pieces in it) less the quote's rows other than new cars. */
-function OffCost({ items }: { items: BlueprintItem[] }) {
-  const w = world.value, off = offTotals.value;
-  if (!w || !(off.edges + off.stations)) return null;
-  const on = items.reduce((sum, r) => sum + (r.kind === 5 || r.kind === 11 || r.kind === 13 || r.kind === TRAM_CARS || r.kind === TRACK_MOVES ? 0 : r.cost), 0);
-  const cost = w.money.blueprintCost - on;
-  if (!(cost >= 0.5e6)) return null;
+function OffCost({ cost }: { cost: number }) {
+  const off = offTotals.value;
+  if (!(off.edges + off.stations) || !(cost >= 0.5e6)) return null;
   return <span class="small muted num off-cost" onDblClick={() => void enableAll()} data-tip={t("blueprint.offTip", { pieces: pieces(off.edges, off.stations), cost: moneyCash(cost) })}>{t("blueprint.offCost", { money: money(cost) })}</span>;
 }
 
