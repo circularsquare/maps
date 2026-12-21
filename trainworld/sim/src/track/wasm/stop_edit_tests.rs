@@ -3,6 +3,44 @@ use crate::track::tests::{edge, node, single, station, world};
 use crate::track::wasm::test_util::api_bare as api;
 
 #[test]
+fn t7198_list_edits_keep_the_line_broken() {
+    use crate::track::wasm::test_util::{ends, free, scenes};
+
+    let mut s = scenes::double_line();
+    assert_eq!(s.a.add_route(&ends(free(0.0, 1000.0), free(1500.0, 1000.0)), &[], 2, false), 0);
+    for (x, name) in [(300.0, "IsoA"), (1200.0, "IsoB")] {
+        let e = scenes::piece_near(&s.a, x, 1000.0);
+        assert_eq!(s.a.add_station_as(3, e, x, 1000.0, 120, name.into(), scenes::TEMPLATE_SIDE, 2, x, 1000.0), 0);
+    }
+    s.a.construct_all();
+    let check_phases = |a: &mut TrackApi| {
+        let count: usize = a.profile_meta().chunks_exact(4).map(|row| row[1] as usize).sum();
+        assert_eq!(count * 4, a.phases().len());
+    };
+    s.a.set_answer_first(true);
+    check_phases(&mut s.a);
+    let order = [s.west, s.mid, s.east, scenes::station_named(&s.a, "IsoA")];
+    assert_eq!(s.a.set_stops(s.line, &order), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.line_stops(s.line), &order);
+    assert!(s.a.line_broken(s.line) && s.a.w.net.line_path(s.line).is_empty());
+    assert!(s.a.owes());
+    check_phases(&mut s.a);
+    assert!(s.a.settle_owed());
+    check_phases(&mut s.a);
+    assert_eq!(s.a.undo(), 0);
+    check_phases(&mut s.a);
+    assert_eq!(s.a.w.net.line_stops(s.line), &order[..3]);
+    assert!(!s.a.line_broken(s.line) && !s.a.w.net.line_path(s.line).is_empty());
+
+    let mut s = scenes::single_loop();
+    let e = scenes::piece_near(&s.a, 1000.0, 0.0);
+    assert_eq!(s.a.set_edges_oneway(&[e], &[1]), 0, "{}", s.a.issues());
+    assert_ne!(s.a.set_stops(s.line, &[s.west, s.east]), 0);
+    assert_eq!(s.a.issue_kinds(), "OneWayReach");
+    assert_eq!(s.a.w.net.line_stops(s.line), &[s.west, s.loop_station, s.east]);
+}
+
+#[test]
 fn t7165_removal_keeps_two_platforms_of_one_station() {
     use crate::track::runs::{drop_station, reclose_exact_loop, Pin, RunStop};
     let a = RunStop::pinned(1, 0, Some(0));
@@ -190,10 +228,8 @@ fn t6972_refused_click_after_hover_reuses_its_answer() {
         assert_eq!(a.issue_kinds(), "OneWayReach");
         assert!(Network::take_search_counts().0 > 0, "toggle_stop after an edit must search again");
 
-        // 2. Dry run directly through `commit_order` (`can_platform_stop` moving B onto the other eastbound track
-        // on the 2-track one-way spur: `wrong_way` passes, `move_target` branch (a) hits with 0 search states,
-        // `commit_order` caches the refusal, `one_way_blocked` refuses OneWayReach) then `platform_stop` hits
-        // `stop_memo.outcome`.
+        // Moving B to another eastbound platform adds no hop. The old return is blocked,
+        // so the click can reuse the failed route search and keep the line broken.
         assert_eq!(a.set_tracks_way(&[spur_b], &[0], &[3]), 0, "{}", a.issues());
         let l_spur = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l_spur, &[st_c, st_b], 4, 2, 1, 30.0, 180.0, 0, 0, "Spur".into()), 0, "{}", a.issues());
@@ -202,20 +238,21 @@ fn t6972_refused_click_after_hover_reuses_its_answer() {
         let cur_place = a.w.net.line_runs(l_spur)[0].last().unwrap().place;
         let other_place = a.w.net.side_places(st_b, b_side).into_iter().find(|&p| Some(p) != cur_place).expect("B has second eastbound platform") as u32;
         let reach = a.can_platform_stop(l_spur, st_b, b_side, other_place);
-        assert_eq!(reach, super::platforms::PlatReach::OneWay, "expected OneWay, got {reach:?}");
+        assert_eq!(reach, super::platforms::PlatReach::Ok);
         assert!(matches!(a.w.stop_memo.outcome, Some((_, super::platforms::CommitOutcome::Refused { .. }))), "dry commit_order refusal must populate stop_memo.outcome");
 
         Network::take_search_counts();
-        assert_ne!(a.platform_stop(l_spur, st_b, b_side as u32, other_place), 0);
-        assert_eq!(a.issue_kinds(), "OneWayReach");
-        assert_eq!(Network::take_search_counts().0, 0, "refused platform_stop after dry run must settle no search states");
+        assert_eq!(a.platform_stop(l_spur, st_b, b_side as u32, other_place), 0);
+        assert!(a.line_broken(l_spur));
+        assert_eq!(Network::take_search_counts().0, 0, "platform_stop after dry run must settle no search states");
+        assert_eq!(a.undo(), 0);
 
         // An edit between them clears `stop_memo.outcome` so `platform_stop` searches again.
         assert_eq!(a.set_station_props(st_b, 120, "B3".into()), 0, "{}", a.issues());
         assert!(a.w.stop_memo.outcome.is_none());
         Network::take_search_counts();
-        assert_ne!(a.platform_stop(l_spur, st_b, b_side as u32, other_place), 0);
-        assert_eq!(a.issue_kinds(), "OneWayReach");
+        assert_eq!(a.platform_stop(l_spur, st_b, b_side as u32, other_place), 0);
+        assert!(a.line_broken(l_spur));
         assert!(Network::take_search_counts().0 > 0, "platform_stop after an edit must search again");
         assert!(a.w.stop_memo.outcome.is_none(), "real clicks do not populate stop_memo.outcome");
 

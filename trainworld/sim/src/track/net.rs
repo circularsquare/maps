@@ -975,6 +975,7 @@ pub enum Issue {
     NoLapBack { line: u32 },
     /// T-5193: track joins the station to the line, but one-way track direction prevents reaching it.
     OneWayReach { line: u32 },
+    PlatformTwice { line: u32 },
     /// T-3332: a line stops at a one-track station only on runs that pass it on the other track, or
     /// ends there arriving on the other track.
     OneTrackStop { line: u32, node: u32 },

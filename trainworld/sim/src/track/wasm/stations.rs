@@ -1457,15 +1457,13 @@ impl TrackApi {
                 for xo in reached {
                     let built = self.w.net.edge_built[xo as usize];
                     let value = if built { self.w.net.crossover_built_value(xo) } else { 0.0 };
-                    let affected: Vec<_> = users.get(&xo).into_iter().flatten().map(|&l| {
-                        let (prior, joined) = lines.get(&l).copied().unwrap_or_else(|| (false, self.runs_join(l)));
-                        (l, (prior || built, joined))
-                    }).collect();
                     let mark = laid.ops.len();
                     self.drop_turnback_ops(xo, &mut laid.sketched, &mut laid.ops);
                     if laid.ops.len() > mark {
                         moved += value;
-                        lines.extend(affected);
+                        for &line in users.get(&xo).into_iter().flatten() {
+                            *lines.entry(line).or_insert(false) |= built;
+                        }
                     }
                 }
                 if laid.ops.len() == before {
@@ -1487,7 +1485,7 @@ impl TrackApi {
             let inv = self.w.sketch(op.clone(), false).map_err(|v| v.into_iter().next().unwrap_or(Issue::NoSuchNode { node }))?;
             laid.sketched.push(inv);
             laid.ops.push(op);
-            self.relay_broken(lines.into_iter().map(|(l, (built, joined))| (l, built, joined)), Some(node), &mut laid)?;
+            self.relay_broken(lines, &mut laid);
             Ok(Op::Batch(std::mem::take(&mut laid.ops)))
         })();
         self.unsketch_laid(&mut laid);

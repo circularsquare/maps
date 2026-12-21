@@ -265,7 +265,7 @@ export type EditOp =
   | { op: "lineVia"; insert?: number; line: number; edge: number; slot: number; at: number; run?: number; after?: number; from?: number; to?: number }
   | { op: "dropVia"; line: number; index: number }
   | { op: "moveVia"; line: number; index: number; edge: number; slot: number; at: number }
-  /** T-3021: the line's end turned round the loop past `station`, the stop before the branch, run one way (`TrackApi::turn_end`); `openLoop` makes a loop line open again: a circle less its closing stop, a turned line less its way back (`open_loop`). Refused with "LinePath" */
+  /** T-3021: the line's end turned round the loop past `station`, the stop before the branch, run one way (`TrackApi::turn_end`); `openLoop` makes a loop line open again: a circle less its closing stop, a turned line less its way back (`open_loop`). An offered turn is refused only for one-way track the wrong way. */
   | { op: "turnEnd"; line: number; station: NodeId }
   | { op: "openLoop"; line: number }
   | { op: "setTrainCount"; line: number; trains: [number, number, number] }

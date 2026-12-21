@@ -1062,6 +1062,20 @@ fn t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way() {
     assert_eq!(s.a.issue_kinds(), "OneWayReach");
 }
 
+#[test]
+fn t7198_duplicate_platform_names_its_reason() {
+    use crate::track::runs::RunStop;
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    assert_eq!(s.a.set_line_exact(s.line, true), 0);
+    let mut d = s.a.w.net.line_data(s.line).unwrap();
+    let mid = RunStop::pinned(s.mid, 0, Some(0));
+    d.runs[0][1] = mid;
+    d.runs[1][1] = mid;
+    let failed = Err(super::platforms::PlatReach::NoRoute);
+    assert_ne!(s.a.finish_line_edit(s.line, d, false, false, super::crossovers::EditKind::Add, failed), 0);
+    assert_eq!(s.a.issue_kinds(), "PlatformTwice");
+}
+
 /// T-7210: a line broken by an answered stop click reads as not running with no service while owed,
 /// matching its settled row, while a routable answered stop click keeps running while owed.
 #[test]

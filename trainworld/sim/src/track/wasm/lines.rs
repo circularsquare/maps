@@ -233,8 +233,7 @@ impl TrackApi {
         } else {
             d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &stops, d.one_way, None);
         }
-        let res = self.commit_line(id, d.clone(), vec![], crossovers::EditKind::Add, false);
-        self.finish_stop_click(id, d, station, false, res)
+        self.commit_line_edit(id, d, crossovers::EditKind::Add, false)
     }
     /// Rename or recolour a line; its path stays.
     pub fn set_line_look(&mut self, id: u32, name: String, colour: u32) -> u32 {
@@ -779,8 +778,7 @@ impl TrackApi {
         let Some(d) = turn_offers(&self.w.net, id).into_iter().find(|t| t.branch == station).and_then(|t| turn_data(&self.w.net, id, &t)) else {
             return self.refuse(Issue::LinePath { line: id });
         };
-        self.commit_line_in(id, d, vec![], crossovers::EditKind::Add, false, true)
-            .unwrap_or_else(|why| self.refuse_reach(id, why))
+        self.commit_line_edit(id, d, crossovers::EditKind::Add, true)
     }
     /// T-3021: a loop line back to the open line it was made from: its stops up to where they start
     /// coming back (a circle's closing stop off, a turned line's way back).
@@ -1036,8 +1034,7 @@ impl TrackApi {
                 for (at, side) in visits {
                     super::platforms::move_visit(&mut next.runs, at, station, side, None, balloon);
                 }
-                let res = self.commit_line(id, next.clone(), vec![], crossovers::EditKind::Add, false);
-                return self.finish_stop_click(id, next, station, false, res);
+                return self.commit_line_edit(id, next, crossovers::EditKind::Add, false);
             }
         }
         self.add_stop_with(id, station, false, &cx)
@@ -1068,8 +1065,7 @@ impl TrackApi {
             let rs = &mut d.runs[r][i];
             rs.serves = station;
             rs.one = open_two && net.can_one_stop(station);
-            let res = self.commit_line(id, d.clone(), vec![], crossovers::EditKind::Add, false);
-            return self.finish_stop_click(id, d, station, false, res);
+            return self.commit_line_edit(id, d, crossovers::EditKind::Add, false);
         }
         match (in0, in1) {
             (Some(i0), Some(i1)) => {
@@ -1113,8 +1109,7 @@ impl TrackApi {
                 };
                 d.runs[other_r].insert(pos, added);
                 d.runs[kept_r][i].one = false;
-                let res = self.commit_line(id, d.clone(), vec![], crossovers::EditKind::Add, false);
-                self.finish_stop_click(id, d, station, false, res)
+                self.commit_line_edit(id, d, crossovers::EditKind::Add, false)
             }
             (None, None) => {
                 if net.leg_stop(station) && !net.can_one_stop(station) {
@@ -1157,8 +1152,7 @@ impl TrackApi {
                     return self.refuse_no_insert(id, &d, station, fallback);
                 };
                 d.runs = runs;
-                let res = self.commit_line(id, d.clone(), vec![], crossovers::EditKind::Add, false);
-                self.finish_stop_click(id, d, station, false, res)
+                self.commit_line_edit(id, d, crossovers::EditKind::Add, false)
             }
         }
     }
@@ -1234,7 +1228,7 @@ impl TrackApi {
     }
 
     /// Fallback when `best_runs` found no routing slot for `station`: refuse tram track, delegate `Some(runs)` to
-    /// `finish_stop_click` (refusing one-way or committing unrouted), else `no_route`.
+    /// `finish_line_edit` (refusing one-way or committing unrouted), else `no_route`.
     fn refuse_no_insert(&mut self, id: u32, d: &LineData, station: u32, fallback: Option<Runs>) -> u32 {
         if self.train_kept_off(&d.stops, station) {
             return self.refuse(Issue::TramTrack { line: id });
@@ -1242,25 +1236,33 @@ impl TrackApi {
         if let Some(runs) = fallback {
             let mut next = d.clone();
             next.runs = runs;
-            return self.finish_stop_click(id, next, station, false, Err(super::platforms::PlatReach::NoRoute));
+            return self.finish_line_edit(id, next, false, false, crossovers::EditKind::Add, Err(super::platforms::PlatReach::NoRoute));
         }
         if let Some(&anchor) = d.stops.iter().find(|&&s| self.w.net.tram_stop(s)).or_else(|| d.stops.first()) {
-            return self.no_route(id, &[anchor, station]);
+            return self.no_route(id, anchor, station);
         }
         self.refuse(Issue::LinePath { line: id })
     }
 
-    /// Whether one-way track blocks any hop touching `station` in `d.runs`.
-    pub(super) fn one_way_blocked(&self, d: &LineData, station: u32) -> bool {
+    pub(super) fn added_hop_refusal(&self, id: u32, d: &LineData) -> Option<Issue> {
         let net = &self.w.net;
-        let nodes: Vec<u32> = d.runs.iter().flatten().map(|s| s.node).collect();
-        let tram = net.stops_tram(&nodes);
-        d.runs.iter().any(|run| {
-            run.windows(2).any(|w| {
-                (w[0].node == station || w[0].serves == station || w[1].node == station || w[1].serves == station)
-                    && matches!(self.first_blocked(&[w[0].node, w[1].node], tram), Some(true))
-            })
-        })
+        let old = net.line_ok(id).then(|| net.line_runs(id));
+        let tram = d.runs.iter().flatten().any(|s| net.tram_stop(s.node));
+        let pair = |w: &[RunStop]| (w[0].node, w[1].node);
+        for (r, run) in d.runs.iter().enumerate() {
+            let mut added: std::collections::HashSet<_> = run.windows(2).map(pair).collect();
+            if let Some(old) = old {
+                for hop in old[r].windows(2) {
+                    added.remove(&pair(hop));
+                }
+            }
+            for (a, b) in run.windows(2).map(pair).filter(|p| added.remove(p)) {
+                if let Some(issue) = self.hop_refusal(id, a, b, tram) {
+                    return Some(issue);
+                }
+            }
+        }
+        None
     }
 
     /// `add_stop`: picks the winning runs via `best_runs` and commits through `commit_line`.
@@ -1275,59 +1277,39 @@ impl TrackApi {
         };
         let mut next = before;
         next.runs = runs;
-        let res = self.commit_line(id, next.clone(), vec![], crossovers::EditKind::Add, false);
-        self.finish_stop_click(id, next, station, false, res)
+        self.commit_line_edit(id, next, crossovers::EditKind::Add, false)
     }
 
     fn commit_stop_edit(&mut self, id: u32, d: LineData, stops: &[u32], kind: crossovers::EditKind) -> u32 {
         if let Some(&node) = stops.iter().find(|&&s| !self.w.net.is_station(s)) {
             return self.refuse(Issue::StopNotStation { line: id, node });
         }
-        match self.commit_line(id, d, vec![], kind, false) {
-            Ok(code) => code,
-            Err(_) => self.no_route(id, stops),
-        }
+        self.commit_line_edit(id, d, kind, false)
     }
 
-    /// The refusal for `stops` that have no route as line `id`'s: `TramTrack` when a train line is
-    /// joined only by tram track, `OneWayReach` when a track's way blocks a forward hop, `NoWayBack`
-    /// when every forward hop reaches and a track's way blocks the way back, else `LinePath`.
-    fn no_route(&mut self, id: u32, stops: &[u32]) -> u32 {
+    fn tram_only(&self, a: u32, b: u32) -> bool {
         let net = &self.w.net;
-        let tram = net.stops_tram(stops);
-        let kept_off = !tram && stops.first().is_some_and(|&a| stops[1..].iter().any(|&b| net.node_ok(a) && net.node_ok(b) && !net.joined_by(a, b, false) && net.joined(a, b)));
-        if kept_off {
-            return self.refuse(Issue::TramTrack { line: id });
-        }
-        if stops.len() >= 2 {
-            match self.first_blocked(stops, tram) {
-                Some(true) => return self.refuse(Issue::OneWayReach { line: id }),
-                Some(false) => return self.refuse(Issue::LinePath { line: id }),
-                None => {
-                    let rev: Vec<u32> = stops.iter().copied().rev().collect();
-                    if matches!(self.first_blocked(&rev, tram), Some(true)) {
-                        return self.refuse(Issue::NoWayBack { line: id });
-                    }
-                }
-            }
-        }
-        self.refuse(Issue::LinePath { line: id })
+        net.node_ok(a) && net.node_ok(b) && !net.joined_by(a, b, false) && net.joined(a, b)
     }
 
-    /// Whether ignoring track ways lets the first blocked hop through. None if every hop is reachable.
-    /// Matches `net/cycle.rs`: a bare-end turnback crossover is only laid on a fresh open run-end
-    /// departure (`k == 0`), never partway (`k > 0`) or on a closed loop.
-    fn first_blocked(&self, order: &[u32], tram: bool) -> Option<bool> {
-        let open = !closed(order);
-        for (k, w) in order.windows(2).enumerate() {
-            let end_xo = open && k == 0 && self.turnbacks_enabled();
-            match self.hop_way(w[0], w[1], tram, end_xo) {
-                HopWay::Reaches => {}
-                HopWay::Against(_) => return Some(true),
-                HopWay::None => return Some(false),
-            }
+    fn hop_refusal(&self, line: u32, a: u32, b: u32, tram: bool) -> Option<Issue> {
+        if !tram && self.tram_only(a, b) {
+            return Some(Issue::TramTrack { line });
         }
-        None
+        matches!(self.hop_way(a, b, tram, self.turnbacks_enabled()), HopWay::Against(_))
+            .then_some(Issue::OneWayReach { line })
+    }
+
+    fn no_route(&mut self, line: u32, a: u32, b: u32) -> u32 {
+        let tram = self.w.net.stops_tram(&[a, b]);
+        let issue = self.hop_refusal(line, a, b, tram).unwrap_or_else(|| {
+            if matches!(self.hop_way(b, a, tram, self.turnbacks_enabled()), HopWay::Against(_)) {
+                Issue::NoWayBack { line }
+            } else {
+                Issue::LinePath { line }
+            }
+        });
+        self.refuse(issue)
     }
 
     pub(super) fn one_way_station_tracks(&self, node: u32, tram: bool) -> Vec<crate::track::compile::TrackId> {
@@ -1515,7 +1497,7 @@ impl TrackApi {
     /// T-3889: `station` would join a train line with `stops` (neither has a tram stop) only over tram track.
     pub(super) fn train_kept_off(&self, stops: &[u32], station: u32) -> bool {
         let net = &self.w.net;
-        !net.stops_tram(stops) && !net.tram_stop(station) && stops.first().is_some_and(|&a| net.node_ok(a) && net.node_ok(station) && !net.joined_by(a, station, false) && net.joined(a, station))
+        !net.stops_tram(stops) && !net.tram_stop(station) && stops.first().is_some_and(|&a| self.tram_only(a, station))
     }
 }
 

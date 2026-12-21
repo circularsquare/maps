@@ -237,7 +237,7 @@ fn t6340_built_automatic_crossover_moves_charged_as_new() {
 }
 
 #[test]
-fn t6340_short_room_squishes_then_names_the_station() {
+fn t7198_short_room_lengthens_and_breaks_the_line() {
     let (mut a, n, _, l) = terminus_line(true);
     a.finalize_line_crossovers(l);
     let least = geom::s_len(TRACK_PITCH_M, S_LEAST_V);
@@ -253,15 +253,10 @@ fn t6340_short_room_squishes_then_names_the_station() {
     let span = (net.node_x[net.edge_a[xo as usize] as usize] - net.node_x[net.edge_b[xo as usize] as usize]).abs();
     assert!(a.is_auto_turnback(xo) && net.edge_built[xo as usize]);
     assert!((least..full).contains(&span), "{least} <= {span} < {full}");
-    let cash = a.cash();
-    let spots = crossover_spots(&a, l);
-    assert_ne!(a.set_station_props(n, 380, "End".into()), 0);
-    assert_eq!(a.issue_kinds(), format!("NoRoomForCrossovers:{l}:{n}:{n}"));
-    assert_eq!(a.cash(), cash);
-    assert_eq!(a.w.net.platform_len(n), 340);
-    assert_eq!(a.line_crossovers(l), before);
-    assert_eq!(crossover_spots(&a, l), spots);
-    assert!(a.runs_join(l));
+    assert_eq!(a.set_station_props(n, 380, "End".into()), 0, "{}", a.issues());
+    assert_eq!(a.w.net.platform_len(n), 380);
+    assert!(a.line_broken(l) && a.w.net.line_path(l).is_empty());
+    assert_eq!(a.undo(), 1, "lengthening a built station is final");
 }
 
 fn crossover_spots(a: &TrackApi, l: u32) -> Vec<[f64; 2]> {

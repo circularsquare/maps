@@ -502,12 +502,12 @@ fn units_key(w: &TrackWorld, l: usize, weight: f64, ways: &Ways) -> u64 {
 /// line `li`'s rows of `profile_meta` but their first phase: per profile (run, slot, variant) its phase count, trip
 /// seconds and path length, zeros where it has none
 fn meta_rows_of(w: &TrackWorld, li: usize) -> Vec<[f32; 3]> {
-    let l = &w.svc.lines[li];
+    let Some(l) = w.svc_geom(li as u32) else { return vec![[0.0; 3]; 2 * SLOTS * PROFILE_VARS] };
     let mut out = Vec::with_capacity(2 * SLOTS * PROFILE_VARS);
     for r in 0..2 {
         for k in 0..SLOTS {
             for v in 0..PROFILE_VARS {
-                out.push(if l.ok && w.net.slot_worked(k) && (v == 0 || v <= l.runs[r].vars[k].len()) {
+                out.push(if w.net.slot_worked(k) && (v == 0 || v <= l.runs[r].vars[k].len()) {
                     [l.prof_of(r, k, v as u8).phases.len() as f32, l.trip_len_var(&w.net, li as u32, r, k, v as u8) as f32, l.runs[r].len as f32]
                 } else {
                     [0.0; 3]

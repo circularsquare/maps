@@ -83,7 +83,7 @@ fn broken_line_adds_beside_interior_pick() {
     let d = a.w.net.line_data(l).unwrap();
     let old = d.runs[0][1];
     let to = a.w.net.side_places(t, old.side).into_iter().find(|&p| Some(p) != old.place).unwrap();
-    assert_eq!(a.commit_unrouted(l, &d, vec![]), 0);
+    assert_eq!(a.commit_unrouted(l, &d, vec![], super::crossovers::EditKind::Add), 0);
     assert!(a.line_broken(l));
     assert_eq!(a.platform_stop(l, t, old.side as u32, to as u32), 0, "{}", a.issues());
     let run = &a.w.net.line_runs(l)[0];
@@ -107,7 +107,7 @@ fn ring_compares_against_arrival() {
     d.loop_kind = crate::track::net::LoopKind::Circle;
     assert!(super::platforms::slot_fits(&d, 0, 1, &new));
     assert!(!super::platforms::slot_fits(&d, 0, 1, &old));
-    assert_eq!(a.commit_unrouted(l, &d, vec![]), 0);
+    assert_eq!(a.commit_unrouted(l, &d, vec![], super::crossovers::EditKind::Add), 0);
     assert_eq!(a.platform_stop(l, t, old.side as u32, to as u32), 0, "{}", a.issues());
     let run = &a.w.net.line_runs(l)[0];
     assert!(exact_closed(run));

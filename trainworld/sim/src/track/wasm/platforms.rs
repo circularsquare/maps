@@ -445,7 +445,7 @@ impl TrackApi {
                 let r = if kind == EditKind::Removal {
                     res.unwrap_or_else(|why| self.refuse_reach(id, why))
                 } else {
-                    self.finish_stop_click(id, d, station, false, res)
+                    self.finish_line_edit(id, d, false, false, kind, res)
                 };
                 self.record_click_tier(id, r, snap, |_, _| true);
                 r
@@ -512,7 +512,7 @@ impl TrackApi {
         }
         let allow_dup = d.exact;
         let res = self.commit_order(id, d.clone(), vec![], EditKind::Add, allow_dup, false);
-        self.finish_stop_click(id, d, station, allow_dup, res)
+        self.finish_line_edit(id, d, allow_dup, false, EditKind::Add, res)
     }
 }
 
@@ -1071,11 +1071,10 @@ impl TrackApi {
         }
     }
 
-    /// Commit `d` with no stored route so removals and unroutable stop clicks still apply and mark the line broken.
-    pub(super) fn commit_unrouted(&mut self, id: u32, d: &LineData, mut pre_ops: Vec<Op>) -> u32 {
+    pub(super) fn commit_unrouted(&mut self, id: u32, d: &LineData, mut pre_ops: Vec<Op>, kind: EditKind) -> u32 {
         pre_ops.push(Op::Line { id, data: Some(unrouted(&self.w.net, d)) });
         let op = if pre_ops.len() == 1 { pre_ops.pop().unwrap() } else { Op::Batch(pre_ops) };
-        self.run_answered(op)
+        if kind == EditKind::Priced { self.commit(op, EditMode::free(false)) } else { self.run_answered(op) }
     }
 
     /// Shortest straight-line candidate from `cands` that settles and adds no refused duplicate stop.
@@ -1098,9 +1097,13 @@ impl TrackApi {
         })
     }
 
-    /// Finish a player stop click after `commit_line` / `commit_order`: keep offers, money, tram, port or BRT, one-way and
-    /// duplicate-stop refusals; anything else with no route commits unrouted so the stop stays and the line shows broken.
-    pub(super) fn finish_stop_click(&mut self, id: u32, mut d: LineData, station: u32, allow_dup: bool, res: Result<u32, PlatReach>) -> u32 {
+    pub(super) fn commit_line_edit(&mut self, id: u32, d: LineData, kind: EditKind, keep_kind: bool) -> u32 {
+        let res = self.commit_line_in(id, d.clone(), vec![], kind, false, keep_kind);
+        self.finish_line_edit(id, d, false, keep_kind, kind, res)
+    }
+
+    /// Keep the player's order even when neither it nor the automatic order has a route.
+    pub(super) fn finish_line_edit(&mut self, id: u32, mut d: LineData, allow_dup: bool, keep_kind: bool, kind: EditKind, res: Result<u32, PlatReach>) -> u32 {
         match res {
             Ok(0) => 0,
             Ok(code) if self.crossover_offer.is_some() || self.money_short.is_some() => code,
@@ -1111,21 +1114,21 @@ impl TrackApi {
                     | Issue::NoTrackStop { .. }
                     | Issue::TramTrack { .. }
                     | Issue::StopTwice { .. }
+                    | Issue::PlatformTwice { .. }
                     | Issue::OneWayReach { .. }
             )) => code,
             Err(why @ (PlatReach::Tram | PlatReach::OneWay)) => self.refuse_reach(id, why),
             Ok(_) | Err(_) => {
-                if self.train_kept_off(self.w.net.line_stops(id), station) {
-                    return self.refuse(Issue::TramTrack { line: id });
-                }
-                if !allow_dup && self.w.net.new_dup_refused(id, &d, false) {
-                    return self.refuse(Issue::LinePath { line: id });
-                }
-                if self.one_way_blocked(&d, station) {
+                if !settle_edit(&self.w.net, id, &mut d, keep_kind) {
                     return self.refuse(Issue::OneWayReach { line: id });
                 }
-                settle_edit(&self.w.net, id, &mut d, false);
-                self.commit_unrouted(id, &d, vec![])
+                if self.w.net.new_dup_refused(id, &d, allow_dup) {
+                    return self.refuse(Issue::PlatformTwice { line: id });
+                }
+                if let Some(issue) = self.added_hop_refusal(id, &d) {
+                    return self.refuse(issue);
+                }
+                self.commit_unrouted(id, &d, vec![], kind)
             }
         }
     }
@@ -1200,7 +1203,7 @@ impl TrackApi {
                 }
             }
             // Fallback: commit not-running line so removal never refuses.
-            return Ok(self.commit_unrouted(id, &d, pre_ops));
+            return Ok(self.commit_unrouted(id, &d, pre_ops, kind));
         }
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
@@ -1213,10 +1216,7 @@ impl TrackApi {
         // to route.
         let one_station = d.runs[0].first().is_none_or(|a| d.runs[1].iter().all(|s| s.node == a.node));
         if d.runs[0].len() < 2 && d.runs[1].len() < 2 && one_station {
-            let mut all = pre_ops;
-            all.push(Op::Line { id, data: Some(unrouted(&self.w.net, &d)) });
-            let op = if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) };
-            return Ok(if kind == EditKind::Priced { self.commit(op, EditMode::free(false)) } else { self.run_answered(op) });
+            return Ok(self.commit_unrouted(id, &d, pre_ops, kind));
         }
 
         let turnbacks = self.turnbacks_enabled();

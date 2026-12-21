@@ -1174,7 +1174,7 @@ impl TrackApi {
             self.w.unsketch(inv);
         }
         if dup {
-            return Err(Issue::LinePath { line: id });
+            return Err(Issue::PlatformTwice { line: id });
         }
         let (enabled, removal) = (self.turnbacks_enabled() && is_rail, kind == EditKind::Removal);
         let mut base_ops = pre_ops;

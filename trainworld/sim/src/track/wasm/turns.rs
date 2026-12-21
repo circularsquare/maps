@@ -714,34 +714,18 @@ impl TrackApi {
         if refuse { res } else { Ok(()) }
     }
 
-    /// Re-lay crossovers for `lines` (`(line, built, refuse)`) on an edit already sketched into `laid`, cleaning up
-    /// crossovers they no longer use. With `refuse`, returns `NoRoomForCrossovers` (falling back to `fallback_node` if
-    /// `lay_line` named no stop pair); without it, unlays a line that still does not join so nothing is left half-laid.
-    pub(in crate::track::wasm) fn relay_broken(
-        &mut self,
-        lines: impl IntoIterator<Item = (u32, bool, bool)>,
-        fallback_node: Option<u32>,
-        laid: &mut Laid,
-    ) -> Result<(), Issue> {
+    pub(in crate::track::wasm) fn relay_broken(&mut self, lines: impl IntoIterator<Item = (u32, bool)>, laid: &mut Laid) {
         let lines: Vec<_> = lines.into_iter().collect();
-        let old_xos: Vec<_> = lines.iter().flat_map(|&(l, _, _)| self.line_crossovers(l)).collect();
-        for (line, built, refuse) in lines {
+        let old_xos: Vec<_> = lines.iter().flat_map(|&(l, _)| self.line_crossovers(l)).collect();
+        for (line, built) in lines {
             let mark = laid.mark();
-            let relay = self.lay_line(line, built, MidRun::UntilClosed, refuse, false, laid, None);
-            if relay.is_err() || !self.runs_join(line) {
-                if refuse {
-                    let (from, to) = relay.err().map(LayErr::stops).unwrap_or_else(|| {
-                        let node = fallback_node.unwrap_or(u32::MAX);
-                        let stops = self.w.net.line_data(line).map(|d| crate::track::net::run_stop_nodes(&d)).unwrap_or_default();
-                        (node, if ends_line([&stops[0], &stops[1]], node) { node } else { u32::MAX })
-                    });
-                    return Err(Issue::NoRoomForCrossovers { line, from, to });
-                }
+            let _ = self.lay_line(line, built, MidRun::UntilClosed, false, false, laid, None);
+            // A broken line must not leave a partial set of crossovers behind.
+            if !self.runs_join(line) {
                 self.unlay_to(laid, mark);
             }
         }
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
-        Ok(())
     }
 
     /// Sketch station edit `ops` and re-lay blueprint crossovers for any joining rail/tram line over `touched` pieces
@@ -766,10 +750,10 @@ impl TrackApi {
             let broken: Vec<_> = cands
                 .into_iter()
                 .filter(|&l| !self.runs_join(l) && !self.line_cycle_closes(l))
-                .map(|l| (l, false, false))
+                .map(|l| (l, false))
                 .collect();
             if !broken.is_empty() {
-                let _ = self.relay_broken(broken, None, &mut laid);
+                self.relay_broken(broken, &mut laid);
             }
             self.unsketch_laid(&mut laid);
         }

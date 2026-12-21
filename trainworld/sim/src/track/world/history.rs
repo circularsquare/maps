@@ -497,6 +497,7 @@ impl TrackWorld {
                 | Issue::StationGroundOverWater { node }
                 | Issue::PlatformOffTrack { node } => nodes.push(node),
                 Issue::LinePath { line }
+                | Issue::PlatformTwice { line }
                 | Issue::LineStops { line }
                 | Issue::StopNotStation { line, .. }
                 | Issue::StopTwice { line, .. }

@@ -100,9 +100,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   ones the player drew and Terminal scissors (E32). Each affected line can reuse a reachable
   crossover or get a new one beyond the platform, shortened if needed. Replacing a built
   crossover costs full price. Unused crossovers come out without a refund.
-  If a running line has nowhere left to turn back, the game refuses to lengthen the platform
-  and names the station that lacks room. If a lane change lacks room, the message names the
-  stops on either side.
+  A running line left with nowhere to turn back is broken (R33).
   A platform may not reach a
   crossing with track on the same level (a flat crossing, 6.2), within 1 m of its ends, nor lie on
   a ramp (a split on a ramp is refused as the platform's ramp).
@@ -1783,8 +1781,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   going that way (`move_target`). A platform passed that way without stopping on another pass adds a stop there.
   On an exact line another node also adds a stop (R67). The line is routed with its other picks as they
   are, and, trains keeping their track between stations, with only the new one where they leave no way to it (the
-  other stops follow where the line then stops); neither reaching it, refused (`LinePath`; T-3975's crossover offer
-  starts from this). The kept return goes, so it is routed to the pick. A line's end has buttons only on the side its
+  other stops follow where the line then stops); neither reaching it, the stop is added and the line is broken.
+  The kept return goes, so it is routed to the pick. A line's end has buttons only on the side its
   trains arrive by, as it holds one pick. A buffer-stop terminal with several platforms has them too. The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
   turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`, backed by `Network::side_places`), plus on the side the line ends by at that station any far-flavour stub-turn platform trains can turn into (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.

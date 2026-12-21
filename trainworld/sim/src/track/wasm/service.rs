@@ -957,23 +957,34 @@ impl TrackApi {
     }
 }
 
-impl TrackApi {
-    /// A broken line runs nothing; while an answered edit owes its service, the stored one is from before the break.
-    pub(super) fn svc_any(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
-        (!self.line_broken(l)).then(|| self.w.svc.lines.get(l as usize)).flatten()
+impl TrackWorld {
+    pub(super) fn line_broken(&self, id: u32) -> bool {
+        self.net.line_ok(id) && self.net.line_broken[id as usize]
     }
 
+    /// A broken line runs nothing; while an answered edit owes its service, the stored one is from before the break.
+    pub(super) fn svc_any(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
+        (!self.line_broken(l)).then(|| self.svc.lines.get(l as usize)).flatten()
+    }
+
+    /// Phase counts and phase data must describe the same service even before an answered edit settles.
+    pub(super) fn svc_geom(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
+        self.svc_any(l).filter(|s| s.ok && !(self.owes() && s.stale(&self.net)))
+    }
+}
+
+impl TrackApi {
     /// A line's service as the readers answer it: none for a line not running, nor while it is owed by an answered
     /// edit or its runs name track an answered edit took away (T-4272, T-6460) until rebuilt: no reader pairs new
     /// stops with old times or looks up a piece under a dead entry.
     pub(super) fn svc_line(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
-        self.svc_any(l).filter(|s| self.svc_live(l, s))
+        self.w.svc.lines.get(l as usize).filter(|s| self.svc_live(l, s))
     }
 
     /// While the old track segments are live, keep phases, service figures, loop direction and
     /// drawing (`line_polylines_in`, `line_run_rows`) aligned with the trains still sampled by `run_samples`.
     pub(super) fn svc_geom(&self, l: u32) -> Option<&crate::track::service::LineSvc> {
-        self.svc_any(l).filter(|s| s.ok && !(self.w.owes() && s.stale(&self.w.net)))
+        self.w.svc_geom(l)
     }
 
     /// A line's service where run `run` is drawn: a one-way line's return run is not kept up to date (T-4116: its entries

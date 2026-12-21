@@ -407,8 +407,7 @@ fn t6022_unreachable_waypoint_breaks_line() {
     assert_eq!(a.w.net.line_vias(l).len(), 1, "unreachable waypoint stays in line_vias");
     assert!(a.line_broken(l), "unreachable waypoint leaves line broken");
 
-    // A stop click on the direct way commits unrouted (T-7162) keeping the unreachable waypoint and leaving the line
-    // broken; `set_stops` (not a stop click) is still refused without dropping the waypoint.
+    // Neither kind of stop edit should discard the unreachable waypoint.
     let vias_broken = a.w.net.line_vias(l).to_vec();
     let stops_broken = a.w.net.line_stops(l).to_vec();
     assert_eq!(a.add_stop(l, mid), 0, "add_stop commits unrouted while waypoint is unreachable: {}", a.issues());
@@ -416,9 +415,12 @@ fn t6022_unreachable_waypoint_breaks_line() {
     assert_eq!(a.w.net.line_vias(l), vias_broken.as_slice(), "unrouted add_stop keeps unreachable waypoint");
     assert!(a.w.net.line_stops(l).contains(&mid));
     assert_eq!(a.undo(), 0);
-    assert_ne!(a.set_stops(l, &[stops_broken[0], mid, stops_broken[1]]), 0, "set_stops refused while waypoint is unreachable");
-    assert_eq!(a.w.net.line_vias(l), vias_broken.as_slice(), "refused stop edit keeps unreachable waypoint");
-    assert_eq!(a.w.net.line_stops(l), stops_broken.as_slice());
+    let order = [stops_broken[0], mid, stops_broken[1]];
+    assert_eq!(a.set_stops(l, &order), 0, "{}", a.issues());
+    assert!(a.line_broken(l) && a.w.net.line_path(l).is_empty());
+    assert_eq!(a.w.net.line_vias(l), vias_broken.as_slice());
+    assert_eq!(a.w.net.line_stops(l), &order);
+    assert_eq!(a.undo(), 0);
 
     // Dropping it makes the line run again, direct.
     assert_eq!(a.drop_line_via(l, 0), 0, "{}", a.issues());
