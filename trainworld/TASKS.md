@@ -514,15 +514,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7368 [P1] {L:track-drawing} {goal:L3} Redraw 1a, neighbours and bundles in Rust
-  - Context: Her 12-21: 'we should just start on the rust rebuilt for line drawing, and taht whole chain. lets try it.' Landing 1a: which lines run beside which and make one bundle, trams and planned track included. Behind a switch that is off. Has a timing stop. Neon, about 150 min.
-  - Goal: Rust finds the bundles on New York and Asia in at most half the time the drawing players have takes now
+- T-7368 [P1] {L:track-drawing} {goal:L3} Redraw 1a first half, neighbours in Rust
+  - Context: Her 12-21: 'we should just start on the rust rebuilt for line drawing, and taht whole chain. lets try it.' Landing 1a, first half: the tracks, places only where something changes, the neighbour search and a first timing stop. Behind a switch that is off. Neon, about 80 min.
+  - Goal: Rust finds which lines run beside which, inside the first timing stop
   - Other: Plan: notes/T-7368-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7369 [P1] {L:track-drawing} {goal:L3} Redraw S, one stored place reaches the drawn stroke
   - Context: Landing S of the build plan: every stroke point of New York gets one constant place from Rust, read in the shader and on the CPU by the same rule. Behind a switch that is off. Astra, about 120 min.
   - Goal: A place worked out in Rust is what the map draws, with nothing changed while the switch is off
   - Other: Plan: notes/T-7369-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7370 [P1] {L:track-drawing} {after:T-7368} {goal:L3} Redraw 1b, order, places, widths and edits in Rust
+- T-7370 [P1] {L:track-drawing} {after:T-7379} {goal:L3} Redraw 1b, order, places, widths and edits in Rust
   - Context: Landing 1b: the order in each bundle, seven places a point, widths, and making again only what an edit touches. When bundles open while zooming waits for Anita's bundling rule (notes/line-bundles-2026-12-21.md). No loose ends at Woodside. Has a timing stop. Neon, about 160 min.
   - Goal: The whole layout takes no longer than the drawing players have now, and an edit moves only the bundles it reached
   - Other: Plan: notes/T-7370-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -550,9 +550,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
   - Other: Plan: notes/T-7376-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7378 [P1] {L:track-drawing} A crowded spot never stops a game opening
+- T-7378 [P1] {L:track-drawing} A crowded spot never stops a game opening (taking, 2026-12-21, agent t7378)
   - Context: Her 12-21: a New York sandbox with the real network 'could not be opened' on 8800. One spot needs 138 zoom steps and the drawing allows 127, so it gives up on the whole game. Players aren't affected. Allow 180 and join the two closest past that; smoke starts New York's real network. Diagnosis: notes/real-network-start-2026-12-21.md. Helium, about 35 min.
   - Goal: The New York sandbox opens on 8800, and no network is too crowded to open
+- T-7379 [P1] {L:track-drawing} {after:T-7368} {goal:L3} Redraw 1a second half, bundles in Rust
+  - Context: Landing 1a, second half, in notes/T-7368-plan.md: which neighbours make one bundle, trams and planned track included, then the real timing stop. The stop may trip on New York; the plan lists three things to try first. Neon, about 90 min.
+  - Goal: Rust finds the bundles on New York and Asia in at most half the time the drawing players have takes now
+  - Other: Plan: notes/T-7368-plan.md, part B
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -600,7 +604,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7130 [P3] {L:releases} The live page check reads the entry script
   - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
   - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
-- T-7363 [P1] {L:releases} Convert every 0.4 save we hold, list what breaks (taking, 2026-12-21, agent t7363)
+- T-7363 [P1] {L:releases} Convert every 0.4 save we hold, list what breaks
   - Context: Her 12-21: 'we really wanna try converting with high success rate'. Today 40 held saves are checked, and only 10 at most landings. Gather every 0.4 save on this machine, players' reports included, plus community saves as the server's limit allows, convert each and list lines that stop, stations refused or squeezed, and track that moved. Group by cause.
   - Goal: One list of what still breaks when 0.4 saves convert, by cause and by how many saves, before 0.5.1
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
