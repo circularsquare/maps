@@ -76,10 +76,8 @@ and T-5059 (land in the wrong zone). The entries are the task texts as they stoo
 12-21 check: Norway's Rogaland has been its own zone since 11-26 (T-3942's Stavanger half is done; the islands are left).
 Isfahan's strip (51.624, 32.739) is still in neither isf nor bcs.
 
-## Zone centres far from the town the zone leads with (checks/zone_origins.py, 2026-12-21; none in China)
+## Zone centres far from the town the zone is named for (checks/zone_origins.py, 2026-12-21; none in China)
 
-Look at each at its country's next rebuild: either the centre moves to the town, or the zone takes the name of the town its centre is in.
-Bolivia sjx San José 245 km. Thailand swa Sawang Daen Din 82, caj Chana 57, knt Kantharalak 52, mew Mueang Narathiwat 34, phx Phan 32,
-phi Phimai 28, nog Nong Suea 28. Tajikistan pnk 60 (fine: named Istaravshan, T-3764). Afghanistan ghn 55, kbv 54, sjy 31. Myanmar kyn 52,
-pgx 32. Guatemala syx 52. Belize stk 50. Colombia tiq 46, seq 28. Bosnia zen 44. Azerbaijan sgv 39. Germany aui 38. Honduras mcz 37.
-Dominican Republic dja 33. Venezuela scv 31. Cambodia anv 31. Centre in no zone: sms Samsu (North Korea), bcs Barkhar (Iran, T-3843's strip).
+Of 28 over 25 km, the rest already carry the name of the town their centre is in (zone-names.json). Look at these at their
+country's next rebuild: THA phi Phimai 28 km.
+Centre in no zone: PRK sms Samsu, IRN bcs Barkhar (T-3843's strip).
