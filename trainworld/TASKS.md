@@ -876,7 +876,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7365 [P2] {L:checks} One command reviews a finished tree and lands it
   - Context: Same words of hers as T-7364. A Code written report takes 3-5 steps by hand: save the diff, pick and start the right model's review, mark the report read, then send the fixes or the closing steps, and later run finish. One command does them, printing only findings on a fail. Astra, about 75 min.
   - Goal: Taking a tree from its report to landed is one command per stage, each answering in a few lines
-- T-7367 [P2] {L:checks} Builders ask fewer questions; another model answers routine ones
+- T-7367 [P2] {L:checks} Builders ask fewer questions; another model answers routine ones (taking, 2026-12-21, agent t7367)
   - Context: Her 12-21: 'im a bit confused why these questions are necessary int he first palce'. First remove the causes the survey found: gaps the plan check can catch, approved test changes (a-2026-12-21-28), no supported way for a worker to delete a file it added. Then see whether another model answering is still worth it. Survey: notes/worker-questions-2026-12-21.md. Needs a plan.
   - Goal: Builders only stop for choices nobody has made, and routine questions don't reach the orchestrator
 - T-7377 [P2] {L:checks} Paused world runs start again when the landing ends
