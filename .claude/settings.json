@@ -257,6 +257,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "mcp__(Claude_Browser|claude-in-chrome|computer-use)__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Users/anita/projects/maps/venv/Scripts/python.exe C:/Users/anita/projects/maps/.claude/hooks/orchestrator.py code-guard",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
