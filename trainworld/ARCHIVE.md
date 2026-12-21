@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6746 [P4] {L:track-simplify} Is the end-of-load Auto-link pass still needed? (2026-12-21): The Left/Right join model, its side rules and the end-of-load pass are deleted; old codes decode as Auto, with their side kept only while loading. One held line changes route, Line 1 in the Sao Paulo day 925 save, as Anita allowed. Close check (Neon): done.
+- T-7286 [P2] {L:track-simplify} Delete the old Auto and Left/Right join model (2026-12-21): The Left/Right join model, its side rules and the end-of-load pass are deleted; old codes decode as Auto, with their side kept only while loading. One held line changes route, Line 1 in the Sao Paulo day 925 save, as Anita allowed. Close check (Claude Opus): done.
 - T-7318 [P1] {L:edit-speed} A second click may lose a line's new train count (2026-12-21): A restarted run puts back what its own edits set, apart from the undo baseline; nothing in the live beta showed it. Close check (Claude Opus): done. (on the worker's report; tree unchanged).
 - T-7132 [P3] {L:track-rework} An unbuilt crossover gives a running terminal two-platform turning (2026-12-21): closed without code: Done by T-7082's first landing: a running line turns over the second platform only when both ways run on built track (turn_end.rs).
 - T-5651 [P3] {L:schematic-layout} Export the metro map as an image (2026-12-21): closed without code: Already there: the schematic's bar has a save picture button (saveDiagramPicture, T-2163).

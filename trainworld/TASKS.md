@@ -192,7 +192,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains (taking, 2026-12-20, agent t7227)
+- T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains
   - Context: Landing 10c of notes/T-6565-plan.md. The crossover tool cuts built track with blueprint nodes instead of splitting it, so drawing one owes no train work. Estimate 70 minutes, builder Neon.
   - Goal: Drawing a crossover on a running line no longer redoes the trains on that line, so later edits on a busy trunk stop waiting.
   - Other: Plan: notes/T-6565-plan.md
@@ -213,7 +213,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7237 [P2] {L:edit-speed} {after:T-7192 and T-4485} {goal:P1} Train work after an edit reads only reached lines
   - Context: Landing 12c of notes/T-6567-plan.md: the owed follow-up still reads every line (before_edit, note_changes, line_rates_all, ahead, demand_view, capacity walks, cars_needed). A 60 min read-only Opus plan first, then about two Neon landings.
   - Goal: Train work after an edit grows with the lines it reached, not the save
-- T-7238 [P2] {L:edit-speed} {goal:P1} Copy line and Construct's ground wait at the click (taking, 2026-12-20, agent t7238)
+- T-7238 [P2] {L:edit-speed} {goal:P1} Copy line and Construct's ground wait at the click
   - Context: Landing 12d of notes/T-6567-plan.md: copy_line becomes one edit through run_answered, taking the badge and headways the worker sets after it; the worker's whole-save loops go (groundForBlueprint, tidyLineFares, copy name loop, next_line_name). Astra, about 60 min.
   - Goal: Copying a line and Construct's ground wait do not grow with the save
   - Other: Plan: notes/T-6567-plan.md
@@ -223,7 +223,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7249 [P3] {L:edit-speed} Held station changes draw their new curve over real track
   - Context: Her 12-20 yes to a-2026-12-20-14 and -15: a built station's change that waits for Construct (platform side, added platform) draws its new curve in blueprint blue, the built track still drawn as is; an unbuilt station on built track marks held platforms 'held until Construct'. Needs a plan after T-6566.
   - Goal: Every change waiting for Construct shows on the map and in the station picture
-- T-7311 [P2] {L:edit-speed} {after:T-7286} {goal:P1} Placing a station renumbers line paths in one step
+- T-7311 [P2] {L:edit-speed} {goal:P1} Placing a station renumbers line paths in one step
   - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
@@ -658,10 +658,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
   - Other: notes/refusals-2026-12-14.md
-- T-7286 [P2] {L:track-simplify} Delete the old Auto and Left/Right join model (taking, 2026-12-20, agent t7286)
-  - Context: Joins were once inferred (Auto, Join::Left, Join::Right); stored per-end ids and node_conns replaced them (T-4826, T-6551). Old saves already convert on load (settle_old_joins). About 250 lines remain in ways.rs, ends.rs, net/conns.rs and wasm/saves.rs.
-  - Goal: The old join model is deleted and old saves convert on load into stored joins.
-  - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
 - T-7287 [P2] {L:track-simplify} Delete unpinned node-station paths from before T-3961
   - Context: Old node stations had no pinned position; anchor stations replaced them (T-3953, T-3961). Old saves mostly convert on load (merge_old_stations rolls back if a line breaks). About 100 lines remain in passing.rs, net/stations.rs and movePlan.ts.
   - Goal: The unpinned node-station paths are deleted and old saves convert on load into anchor stations, including those that roll back today.
@@ -1065,9 +1061,6 @@ Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ## Someday
 Short fields; the full context is in each task's notes file.
-- T-6746 [P4] {L:track-simplify} Is the end-of-load Auto-link pass still needed?
-  - Context: Idea, someday. T-4932 added an end-of-load Auto-link pass. settle_old_joins now stores Auto joins, so the pass may do nothing. T-7286 deletes the whole old join model, this pass included.
-  - Goal: One fewer pass at load, if the pass does nothing now.
 - T-6911 [P4] {L:track-rework} A line may stay incomplete while it is being edited
   - Context: Discord (gloomilktea, Manual Path Configuration): today a line must route after every click; allow a route with gaps or no turnback while editing and check it when the player finishes. Her 12-17: 'a good idea for after 0.5. we can file it as a idea.'
   - Goal: A player can lay out a line's stops in any order and gets the route checked once they finish.

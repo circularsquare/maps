@@ -6,5 +6,29 @@
     "since": "2026-12-21",
     "by": "orch0",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-4",
+    "title": "Round G of the line pictures: good to build?",
+    "text": "Two looks with a quick swap between them. At Woodside the lines stay parallel up to zoom 16.2, then come apart onto their tracks by 16.4. C:/Users/anita/projects/maps/artifacts/trainworld/review/line-mockup-g-zoom.png shows the zoom, line-mockup-nyc-g.png New York and line-mockup-warsaw-g.png Warsaw. I'd build it with this short swap. In Traffic at zoom 14 the Midtown avenues still touch, because their lines really are that wide; I'd leave that.",
+    "since": "2026-12-21",
+    "by": "orch0",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-5",
+    "title": "is the 0.2 zoom swap at Woodside (16.2",
+    "text": "Ask Anita: is the 0.2 zoom swap at Woodside (16.2 to 16.4, rows 1 and 2 of line-mockup-g-zoom.png) short enough, or should it be a timed animation that can't stop halfway? I'd start with 0.2. (from r-a241cdd9 T-7302, report)",
+    "since": "2026-12-21",
+    "by": "T-7302 line pictures round G",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-6",
+    "title": "in Traffic at zoom 14 the Midtown avenues'",
+    "text": "Ask Anita: in Traffic at zoom 14 the Midtown avenues' strokes are wider than the space between them; keep them touching as one band, or make Traffic strokes narrower zoomed out? I'd keep them. (from r-a241cdd9 T-7302, report)",
+    "since": "2026-12-21",
+    "by": "T-7302 line pictures round G",
+    "role": "main"
   }
 ]
