@@ -18,6 +18,16 @@ import watch  # noqa: E402
 
 
 class SharedTest(unittest.TestCase):
+    def test_park_reports_removal_even_without_a_target(self):
+        with mock.patch.object(watch.subprocess, "run") as run:
+            run.return_value.stdout = "keep active: a worker runs in it\nparked 0 trees, 0.0 GB freed"
+            self.assertIsNone(watch.park_check())
+            removed = "removed t1: task closed, nothing unlanded"
+            run.return_value.stdout = removed + "\n" + run.return_value.stdout
+            message = watch.park_check()
+            self.assertIn(removed, message)
+            self.assertNotIn("active", message)
+
     def test_a_wipe_is_reported_once_with_its_size_and_on_purpose_deletes_are_not(self):
         root = testroot.make(self)
         work = root / "data" / "work"

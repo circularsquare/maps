@@ -23,7 +23,7 @@
 //   node trainworld/checks/agent-tree.mjs release   ends a merge window early
 //   node trainworld/checks/agent-tree.mjs wasm   rebuilds the main tree's WASM for master's sim/, in turn with landings' (after a failed rebuild)
 //   node trainworld/checks/agent-tree.mjs warm-seed [--force] [--bg] [--dry-run]   refreshes .tw-trees/_seed/target for master's sim/ when stale (60 GB disk guard)
-//   node trainworld/checks/agent-tree.mjs park [--dry-run]   deletes sim/target of trees with no live worker and nothing written for 6 h (the next agent_cargo.py run re-seeds)
+//   node trainworld/checks/agent-tree.mjs park [--dry-run]   without a worker, removes clean closed trees and parks sim/target after 1 h idle
 //   node trainworld/checks/agent-tree.mjs remove <name> [--force]   refuses without --force while a worker runs in the tree
 //        (or the run folders can't be read) or it has changes not on master (game json copied at new that still match the main tree's are none)
 //
@@ -58,7 +58,7 @@ import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './lan
 import { GATE_FLAGS, gateProblem } from './gates.mjs';
 import { mergeRuleRows, ruleChanges } from './track-rules.mjs';
 import { gateDeletes, landingChecks, touchesSim } from './landing-checks.mjs';
-import { parkTrees, parkVerdict, targetUse } from './park.mjs';
+import { closedTrees, parkTrees, parkVerdict, targetUse } from './park.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
 import { checkoutFiles, git, gitRaw, isLink } from './lib/tree-files.mjs';
@@ -97,7 +97,7 @@ function runToLog(cmd, args, opts) {
 }
 
 function run(cmd, args, { live, ...opts } = {}) {
-  if (!LOG) { execFileSync(cmd, args, { stdio: 'inherit', ...opts }); return ''; }
+  if (!LOG) { execFileSync(cmd, args, { stdio: 'inherit', windowsHide: true, ...opts }); return ''; }
   const r = live ? runToLog(cmd, args, opts) : spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 1 << 30, ...opts });
   if (!live) fs.appendFileSync(LOG, `$ ${cmd} ${args.join(' ')}
 ${r.stdout ?? ''}${r.stderr ?? ''}`);
@@ -111,15 +111,8 @@ const gitLoud = (cwd, ...args) => run('git', ['-C', cwd, ...args]);
 const noEditorEnv = () => ({ ...process.env, GIT_EDITOR: 'true', GIT_SEQUENCE_EDITOR: 'true' });
 const fail = (msg) => { if (LOG) throw new Error(msg); console.error(msg); process.exit(1); };
 
-// T-4121: a tree's first Rust build starts from a warm copy of an earlier tree's trainworld/sim/target (agent profile, native and
-// wasm32), so it recompiles only the sim crate, incrementally. T-4672: the copy is made by agent_cargo.py when a tree first builds
-// (a tree that never builds sim/ never pays its 2.9 GB), not here. A copy, never a link or a shared CARGO_TARGET_DIR: every tree
-// gets the same hash for the sim crate, so one shared dir takes a tree's sources as already built by another's (cargo compares
-// source mtimes with the last build; the T-4189 incident in perf_bench.mjs), and 2.6 of the 2.9 GB is the sim crate's own
-// incremental data, which sharing would not remove from any tree that edits sim/.
-// The seed is kept from removed trees that match master's sim/ (instant rename, 0 extra disk), or refreshed via
-// `agent_cargo.py warm-seed` after sim/ landings when still stale. Swaps coordinate with concurrent agent_cargo.py
-// robocopy readers via _seed/seed.lock and _seed/readers/<pid>.json.
+// agent_cargo.py copies the seed on first build. Sharing a target would let Cargo mistake another
+// tree's build for this one's (same crate hash, older source mtimes). Swaps must wait for copy readers.
 const seedRoot = path.join(trees, '_seed');
 const seedDir = path.join(seedRoot, 'target');
 const stamp = path.join(seedRoot, 'stamp');
@@ -286,8 +279,8 @@ function addWorktree(dir, ...args) {
   gitLoud(dir, 'checkout', '-q');
 }
 
-function treeOf(name) {
-  if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(name ?? '')) fail(`a name is lowercase letters, digits and dashes: "${name ?? ''}"`);
+function treeOf(name, reject = fail) {
+  if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(name ?? '')) reject(`a name is lowercase letters, digits and dashes: "${name ?? ''}"`);
   return { dir: path.join(trees, name), branch: `tw/${name}` };
 }
 
@@ -568,7 +561,7 @@ function holders(dir) {
   if (c) found.push(c);
   if (process.platform === 'win32') {
     const r = spawnSync('powershell', ['-NoProfile', '-Command',
-      'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+      'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true });
     let list = [];
     try { const j = JSON.parse(r.stdout); list = Array.isArray(j) ? j : [j]; } catch { /* no listing */ }
     if (!list.length) found.push('(could not list processes)');
@@ -613,18 +606,27 @@ export function removeRefusal(name, dir, root = maps) {
   return lost.length ? `${lost.length} changed files not on master; land them or pass --force:\n  ${lost.slice(0, 10).join('\n  ')}` : null;
 }
 
-// Removes a tree and its branch. Never kills anything; names what may hold it when git cannot remove it.
+function removeNamed(name, dry, force = false) {
+  const { dir, branch } = treeOf(name, message => { throw new Error(message); });
+  const why = force ? null : removeRefusal(name, dir);
+  if (!why && !dry) {
+    removeTree(dir, branch, { force });
+    releaseBoard(name);
+  }
+  return why;
+}
+
 function removeTree(dir, branch, { force = false } = {}) {
   const cwd = cwdInside(dir);
-  if (cwd) fail(`${dir} was not removed: ${cwd}`);
+  if (cwd) throw new Error(`${dir} was not removed: ${cwd}`);
   if (!force) {
     const busy = busyRefusal(path.basename(dir), liveTreeNames(STARTED));
-    if (busy) fail(`${dir} was not removed: ${busy}`);
+    if (busy) throw new Error(`${dir} was not removed: ${busy}`);
   }
   if (fs.existsSync(dir) && !fs.existsSync(path.join(dir, '.git'))) {
     // left by an earlier failed removal
     try { fs.rmdirSync(dir); say(`cleaned up the leftover folder ${dir}`); } catch {
-      fail(`${dir} is not a worktree and not empty (${fs.readdirSync(dir).slice(0, 5).join(', ')}); delete it by hand. Possibly held by:\n  ${holders(dir).join('\n  ')}`);
+      throw new Error(`${dir} is not a worktree and not empty (${fs.readdirSync(dir).slice(0, 5).join(', ')}); delete it by hand. Possibly held by:\n  ${holders(dir).join('\n  ')}`);
     }
     gitLoud(maps, 'worktree', 'prune');
   }
@@ -637,7 +639,7 @@ function removeTree(dir, branch, { force = false } = {}) {
       if (fs.existsSync(dir)) {
         if (fs.existsSync(path.join(dir, '.git'))) linkTree(dir);
         const h = holders(dir);
-        fail(`${dir} was not removed (${e.message.split('\n')[0]}). Possibly held by:\n  ${h.join('\n  ')}\nClose or stop them yourself, then: node trainworld/checks/agent-tree.mjs remove ${path.basename(dir)}`);
+        throw new Error(`${dir} was not removed (${e.message.split('\n')[0]}). Possibly held by:\n  ${h.join('\n  ')}\nClose or stop them yourself, then: node trainworld/checks/agent-tree.mjs remove ${path.basename(dir)}`);
       }
       gitLoud(maps, 'worktree', 'prune');
     }
@@ -1963,16 +1965,13 @@ if (cmd === 'restore') {
   const r = spawnSync(pythonExe(), [cargoPy, 'warm-seed', ...pass], { cwd: maps, stdio: 'inherit', windowsHide: true });
   process.exit(r.status ?? 1);
 } else if (cmd === 'park') {
-  parkTrees({ trees, live: liveTreeNames(), lock: liveHolder(), dry: [name, ...rest].includes('--dry-run'), fail });
+  const closed = closedTrees(path.join(maps, 'trainworld/notes/launches.jsonl'), isArchived);
+  parkTrees({ trees, live: liveTreeNames(), lock: liveHolder, dry: [name, ...rest].includes('--dry-run'), fail, closed, remove: removeNamed });
 } else if (cmd === 'remove') {
-  const { dir, branch } = treeOf(name);
-  const force = rest.includes('--force');
-  if (!force) {
-    const why = removeRefusal(name, dir);
+  try {
+    const why = removeNamed(name, false, rest.includes('--force'));
     if (why) fail(`${name} was not removed: ${why}`);
-  }
-  removeTree(dir, branch, { force });
-  releaseBoard(name);
+  } catch (e) { fail(e.message); }
   console.log(`removed ${name}`);
 } else {
   const lines = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n');

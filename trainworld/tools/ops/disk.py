@@ -3,7 +3,7 @@
     python trainworld/tools/ops/disk.py                       one line: free space and its level
     python trainworld/tools/ops/disk.py --notify              also chime and show a Windows notification if low
     python trainworld/tools/ops/disk.py --warn-gb 2000        fake thresholds, to see it fire
-    python trainworld/tools/ops/disk.py --prune --dry-run    preview daily transcript and Rust cache cleanup
+    python trainworld/tools/ops/disk.py --prune --dry-run    preview daily transcript, scratch, Rust and Git cleanup
 
 C: ran out on 2026-11-23 and builds failed. Levels: "low" under 30 GB free, "urgent" under 10 GB.
 serve.py runs board/watch.py tick every minute; it checks free space every 5 minutes and sends a [watch, automatic]
@@ -29,6 +29,7 @@ import progress  # noqa: E402
 import twpaths  # noqa: E402
 
 TRANSCRIPT_DAYS = 7
+CLAUDE_TEMP_DAYS = 2
 INC_DAYS = 3
 ROOT = Path(os.path.abspath(__file__)).parents[3]          # the maps root
 WARN_GB, URGENT_GB = 30, 10
@@ -241,7 +242,7 @@ class _Prune:
             except OSError as exc:
                 self.skip(folder, exc)
 
-    def transcripts(self, home, temp, cutoff):
+    def transcripts(self, home, temp, cutoff, scratch_cutoff):
         cli = home / ".gemini/antigravity-cli"
         sessions = defaultdict(list)
         for entry in self.children(cli / "conversations"):
@@ -256,12 +257,50 @@ class _Prune:
                     self.container(project, cutoff)
         for entry in self.children(temp / "claude"):
             if entry.name in ("s", "bash-edit-diff"):
-                self.container(entry, cutoff, keep=True)
+                self.container(entry, scratch_cutoff, keep=True)
             elif entry.name.startswith("C--"):
-                self.container(entry, cutoff)
+                self.container(entry, scratch_cutoff)
             elif (entry.match("cache-break-state-*.json") and entry.is_file()
                   or re.fullmatch(r"[a-fA-F0-9]+", entry.name) and entry.is_dir()):
-                self.group([entry], cutoff)
+                self.group([entry], scratch_cutoff)
+
+    def git(self, root):
+        repo = root / ".git"
+        if not repo.is_dir():
+            return
+        lock = root / "trainworld/data/work/landing.lock"
+
+        def git(*args, timeout=30):
+            return subprocess.run(["git", "--git-dir", str(repo), *args], cwd=root, check=True,
+                                  capture_output=True, text=True, errors="replace", timeout=timeout,
+                                  creationflags=NO_WINDOW).stdout
+
+        def loose():
+            files = [item for folder in self.children(repo / "objects") if re.fullmatch("[0-9a-f]{2}", folder.name)
+                     for item in self.children(folder) if item.is_file()]
+            return len(files), sum(item.stat().st_size for item in files)
+
+        try:
+            if lock.exists():
+                self.skip(repo, "landing.lock")
+                return
+            expiry = git("config", "--default", "2.weeks.ago", "--get", "gc.pruneExpire").strip()
+            if not expiry:
+                self.skip(repo, "empty gc.pruneExpire")
+                return
+            args = ("prune", "--expire", expiry)
+            if self.dry_run:
+                print(git(*args, "--dry-run", timeout=300), end="")
+                return
+            count, size = loose()
+            git(*args, timeout=300)
+            if not lock.exists():
+                git("gc", "--auto", "--quiet", timeout=600)
+            remaining, after = loose()
+            self.removed += max(0, count - remaining)
+            self.freed += max(0, size - after)
+        except (OSError, subprocess.SubprocessError) as exc:
+            self.skip(repo, exc)
 
     def rust(self, root, cutoff):
         trees, _, seed, _, lock, _, readers = map(Path, agent_cargo.seed_paths(root))
@@ -291,10 +330,14 @@ def prune_all(*, home=None, temp=None, maps_root=None, transcript_days=TRANSCRIP
               inc_days=INC_DAYS, dry_run=False, now=None):
     now = time.time() if now is None else now
     run = _Prune(dry_run)
-    with progress.Progress("prune", total=2) as status:
-        run.transcripts(Path(home or Path.home()), Path(temp or tempfile.gettempdir()), now - transcript_days * 86400)
+    root = Path(maps_root or twpaths.maps())
+    with progress.Progress("prune", total=3) as status:
+        run.transcripts(Path(home or Path.home()), Path(temp or tempfile.gettempdir()),
+                        now - transcript_days * 86400, now - CLAUDE_TEMP_DAYS * 86400)
         status.count = 1
-        run.rust(Path(maps_root or twpaths.maps()), now - inc_days * 86400)
+        run.rust(root, now - inc_days * 86400)
+        status.count = 2
+        run.git(root)
     return run.removed, run.freed, run.skipped
 
 

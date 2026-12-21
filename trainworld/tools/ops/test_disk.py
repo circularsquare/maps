@@ -1,8 +1,10 @@
 """Daily disk cleanup in isolated home, temp and checkout folders."""
 import io
 import os
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -33,6 +35,54 @@ class PruneTest(unittest.TestCase):
 
     def prune(self, **kwargs):
         return disk.prune_all(home=self.home, temp=self.temp, maps_root=self.maps, now=self.now, **kwargs)
+
+    def test_two_day_scratch_and_week_old_transcripts(self):
+        scratch = self.temp / "claude/bash-edit-diff"
+        projects = self.home / ".claude/projects/p"
+        recent = self.file(scratch / "recent", 1)
+        old = self.file(scratch / "old", 3)
+        kept = self.file(projects / "kept", 6)
+        gone = self.file(projects / "gone", 8)
+        self.prune()
+        self.assertTrue(recent.exists() and kept.exists())
+        self.assertFalse(old.exists() or gone.exists())
+
+    def test_git_prunes_only_expired_objects_outside_a_landing(self):
+        self.maps.mkdir()
+
+        def git(*args, data=None):
+            return subprocess.run(["git", *args], cwd=self.maps, check=True, input=data,
+                                  capture_output=True, text=True, creationflags=disk.NO_WINDOW).stdout.strip()
+
+        git("init", "-q")
+        git("config", "gc.pruneExpire", "1.day.ago")
+        objects = self.maps / ".git/objects"
+
+        def blob(data):
+            oid = git("hash-object", "-w", "--stdin", data=data)
+            return objects / oid[:2] / oid[2:]
+
+        old, fresh = blob("old"), blob("fresh")
+        size = old.stat().st_size
+        stamp = time.time() - 2 * 86400
+        os.utime(old, (stamp, stamp))
+        lock = self.file(self.maps / "trainworld/data/work/landing.lock")
+        with mock.patch.object(disk.subprocess, "run", wraps=subprocess.run) as run:
+            self.assertEqual(self.prune(), (0, 0, 1))
+            run.assert_not_called()
+            lock.unlink()
+            with redirect_stdout(io.StringIO()) as output:
+                self.prune(dry_run=True)
+            self.assertIn(old.parent.name + old.name, output.getvalue())
+            self.assertTrue(old.exists())
+            self.assertEqual(self.prune(), (1, size, 0))
+            calls = [call.args[0] for call in run.call_args_list]
+            prunes = [args[args.index("prune"):] for args in calls if "prune" in args]
+            expected = ["prune", "--expire", "1.day.ago"]
+            self.assertEqual(prunes, [expected + ["--dry-run"], expected])
+            self.assertEqual(calls[-1][-3:], ["gc", "--auto", "--quiet"])
+        self.assertFalse(old.exists())
+        self.assertTrue(fresh.exists())
 
     def test_sessions_and_dry_run(self):
         db = self.cli / "conversations"

@@ -27,9 +27,9 @@ Looks and cadences:
   and after each landing, notes/watch-shared.json; T-5728; freeze rotation skipped, T-5778);
 - idle: work to start, add or plan below tasks.TARGET_AGENTS (every 5 minutes for changed ids, repeat hourly);
 - upnext: work to add or plan below tasks.UPNEXT_MIN at any agent count (every 5 minutes for changed ids, repeat hourly);
-- park: `checks/agent-tree.mjs park` once an hour, messaging only when a tree was parked.
+- park: `checks/agent-tree.mjs park` hourly, messaging when a target was parked or a closed tree removed.
 - standing: hourly look for the nightly master checks, which send their own filing summary.
-- prune: old CLI transcripts and Rust incremental builds daily, messaging only after removals.
+- prune: old CLI transcripts, session scratch, Rust incremental builds and Git objects daily, messaging only after removals.
 """
 import argparse
 import fnmatch
@@ -361,14 +361,15 @@ def standing_check():
 
 
 def park_check():
-    """The line `agent-tree.mjs park` prints when it parked a tree (idle six hours, no live agent), else None."""
+    """Report closed trees removed and targets parked after one idle hour without a worker."""
     try:
         out = subprocess.run(["node", str(HOME / "checks" / "agent-tree.mjs"), "park"], cwd=twpaths.maps(), capture_output=True,
                              text=True, encoding="utf-8", errors="replace", timeout=900, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
     except (OSError, subprocess.SubprocessError):
         return None
-    lines = [l for l in out.splitlines() if l.startswith(("parked ", "could not park"))]
-    return os.linesep.join(lines) if any(l.startswith("parked ") and not l.startswith("parked 0 ") for l in lines) else None
+    lines = [line for line in out.splitlines() if line.startswith(("parked ", "removed ", "could not park", "could not remove"))]
+    if any(line.startswith(("parked ", "removed ")) and not line.startswith("parked 0 ") for line in lines):
+        return os.linesep.join(lines)
 
 
 SHARED_EVERY = 900
