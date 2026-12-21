@@ -152,7 +152,9 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   12-07, after Spain sat blocked two weeks: a failed run of an ask of hers reaches her); a job she asks for gets an
   `asked` field (`{"on": "YYYY-MM-DD", "words": "..."}`).
 - To her, a rebuild is named by country and city ("the Spain rebuild"), never by a job id alone (her 12-07).
-- **Before a region's run** (her 12-15, after Indonesia's solve swept in Mexico and two zones parked mid-group): (1) read
+- **Before a region's run** (her 12-15, after Indonesia's solve swept in Mexico and two zones parked mid-group): (0) read
+  notes/zone-fixes-by-country.md for the country and fold in every entry it has, or say in the job's note why one waits; strike
+  what ships. Those fixes are no longer tasks, so this is the only place they are looked at. (1) read
   each queue job again and check its age, task, kind and selected places against the plan or registry.
   (2) Preview the command with `--dry` and check that every solve unit belongs to the region.
   (3) Measure the country's fit before starting if it isn't on the

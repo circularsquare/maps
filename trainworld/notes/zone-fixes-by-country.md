@@ -38,6 +38,12 @@ and T-5059 (land in the wrong zone). The entries are the task texts as they stoo
 - T-1738 Bhamo, Myanmar's last zone (0.44M, `bmo`, parked): its busiest square sits on a GHSL pile-up of 23,697 people in one village square in
   Mansi, not on a town. Goal: built with its people spread off that square (or held). notes/T-1738.md section 16
 
+### Venezuela
+- T-3706 [P4] {L:new-countries} Venezuela's trips to Caracas look low
+  - Context: Discord bug-reports 2026-11-18 (lekker puh): Venezuela intercity travel "should be boosted", most of all the Valles del Tuy cities (Charallave, Cúa, Ocumare) to Caracas, less the Altos Mirandinos. You, 11-18: "no need to worry about the venezuela intercity demand yet, thats fine tuning we can do later".
+  - Goal: Compared with any published commute or travel figure for those pairs; a fix proposed to you if one is clearly off, else recorded as within the worldwide rule.
+  - 12-21: Venezuela still has the commuting cut; compare after its no-cut solve (T-5548).
+
 ## Land in the wrong zone (T-5059; its own list is notes/T-5059.md)
 
 ### Egypt

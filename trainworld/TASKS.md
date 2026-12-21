@@ -17,6 +17,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5712 [P2] {L:world-tooling} Keep a zone registered until its rebuild passes
   - Context: From the T-5705 Fable review: a run takes its rows out of the registry when it starts, so a failed or slow rebuild leaves the zone missing everywhere. Building under other names and swapping on a passed gate would keep the old zone live until then, and could make carrying unneeded. Weigh against T-5705 S3 before building.
   - Goal: A zone being rebuilt stays playable until its rebuild ships
+- T-5767 [P2] {L:world-tooling} World plan state build resumes per country after a crash
+  - Context: Her 12-07 19:45: restart allowing partial progress. Since T-5756 a full rerun takes about 40 min with per-country gap-fill caches. Her 12-07 23:15: leave it; start only if a state rebuild crashes or runs past about 2 h, freeze or not. Estimate 60-90 min.
+  - Goal: A rerun after a crash loads every country already finished and starts at the failed one; a test kills a build midway and resumes it.
 - T-5810 [P2] {L:world-tooling} No upper population limit for whole-unit rows
   - Context: pop_vs_fua fails a pack holding over 1.5x its 2015 urban area. Rows built from whole admin units do so by design (DECISIONS 2026-10-19), so 134 rows carry the same one-off relax; Angeles parked at 1.502 on 12-08.
   - Goal: Whole-unit rows have no upper limit on this check (the lower one stays), the 134 copied relaxes go, and no row parks on it again.
@@ -36,6 +39,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6694 [P3] {L:world-tooling} The demand solver stops reading the seamless list
   - Context: T-6656 deletes the seamless list from borders.json and its Python readers; joint_gravity.rs still has load_seamless, --no-seamless, the region_index for it, the empty header map and two tests, plus a stale seam_record comment in border_slice.rs. A missing list already reads as empty, so nothing breaks meanwhile. Plan: notes/T-6656-plan.md (its Rust part). About 20 min, sim/: the trainworld orchestrator's.
   - Goal: joint_gravity.rs has no seamless code, and no figure moves
+- T-6813 [P3] {L:world-tooling} Status warns when no world plan is ready ahead
+  - Context: Her 12-17: always have work planned ahead. Cores sat idle that day while the Philippines plan was written, and again 12-21: the queue was empty with 94 countries still on the commuting cut. handoff.py status says nothing when the queue holds no ready job and no checked country plan waits.
+  - Goal: The world orchestrator is told, without looking, when the next country has no checked plan.
+  - Other: docs/orchestrator-world.md Plan ahead
 - T-6852 [P2] {L:world-tooling} Demand rules in one doc with a rules table
   - Context: Her 12-17: demand is spread over 11 docs (about 4,450 lines) that repeat each other; she wants one doc with a rules table like docs/track-rules.md. Landing 1 is in; left, one after another: who travels and calendar, mode choice and capacity, long trips and borders (after T-6730), then counting it like track's. Plan: notes/T-6852-plan.md
   - Goal: Each demand rule lives in one place, and its size can be counted like track's.
@@ -107,7 +114,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
   - Other: Rides with the world rebuild. General tourist spots stay out for now. notes/T-3247.md
-- T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
+- T-3215 [P3] {L:jobs-places} {after:T-6995} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
   - Other: UBC goes from 6,360 to about 12,500 jobs, SFU from 3,400 to about 10,000. Needs the Canada rebuild. notes/T-3213.md
@@ -338,6 +345,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7247 [P3] {L:small-fixes} Ghost from a station's loose end starts there at once
   - Context: Her 12-20 answer to idea 3 of a-2026-12-20-9: 'yeah this is slightly annoying. if easy lets fix it'. Drawing from a station's loose end, the track ghost starts from the station's centre for a moment before the first answer comes back. From the T-6479 plan. If it isn't easy, say so and stop.
   - Goal: The ghost starts from the loose end from the first frame
+- T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
+  - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
+  - Goal: Each is near its published share, or a task says what is off.
 - T-4242 [P2] {L:timetables} Weekend riders follow weekend trains
   - Context: You, 11-25: decide once loads are faster (it makes loads 45-55% longer where weekends differ). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -1064,14 +1074,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range
   - Context: Her 12-20: 'is there a reasonable way we could get consistent estimates, or like at leats specify a reasonable range? ... uneasy at watching the cycle of panic / reocnfirmation each time.' The release bench compares one run with a record from another day: the same 0.5.0.4 build read 74% more CPU on 12-20 than on 12-19. She wants it run rarely (update deploys, or a change likely to matter) and documented: docs/orchestrator/publish.md 'The full speed test'. Left: measure the range, have the tool print the verdict, the publish skill's step 10.
   - Goal: A release's speed verdict comes from both builds run in turns, and says slower only outside a range measured on one build against itself
-- T-7322 [P2] {L:checks} A landing is tested whole before master moves (taking, 2026-12-21, agent t7322)
-  - Context: First of two landings (T-7324 is the group trial she said yes to 12-20). Each landing builds its finished commit, runs its checks on it, then moves master there in one step, so untested simulation code can't reach master and the full Rust suite no longer runs again under the lock. Astra, 50-65 min, then an Opus review.
-  - Goal: Master only ever holds simulation code that passed the full suite
-  - Other: Plan: notes/T-7322-plan.md
 - T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
   - Context: Her yes 12-20. Three quick reads per simulation plan (undo, old saves, other readers): artifacts/trainworld/gemini/helium-read-*.md, tally in notes/T-7323.md. Keep them only if first reviews with a plan change fall from 30% to under 20%; else delete the step.
   - Goal: The step is kept or deleted on its numbers after 20 plans
-- T-7324 [P2] {L:checks} {after:T-7322} Simulation changes are tested and landed in groups
+- T-7324 [P2] {L:checks} Simulation changes are tested and landed in groups
   - Context: Second landing of T-7322's plan, split 12-20: ready simulation trees are stacked, tested once and moved to master in one step; a failed run finds the bad tree. Ready trees wait up to 30 minutes for others. Her yes 12-20; three days, then judge by the plan's numbers.
   - Goal: Under 0.6 full Rust runs per landed simulation change
   - Other: Plan: notes/T-7324-plan.md
@@ -1104,6 +1110,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: UNESCO has no tertiary share for places like Prizren, so its universities stand unscaled by OSM area: Prizren (piz) has 933 students for 0.9M people.
   - Goal: Prizren's students at a national statistics figure or a neighbour's share.
   - Other: notes/someday.md
+- T-932 [P3] {L:borders} Held neighbours left off solve margins
+  - Context: Countries solved in turn leave a held neighbour off its own margins: after the GB re-solve, Ireland's bod moved 28% and mis 3% on their row sums (notes/T-928.md section 3). Each country rebuild in the queue solves with its neighbours held.
+  - Goal: Border zones keep their commuters within 5% when a neighbour is solved again.
+  - Other: notes/someday.md
 - T-5548 [P1] {L:borders} The rest of the world switched to no cut
   - Context: 49 countries have no cut. Read from the packs 12-21, 94 still have it: 1,480 zones, about 1.5 billion people, the biggest Bangladesh, Russia, Egypt, Vietnam and Iran. Each needs a solve on today's zones, no redraw. Venezuela early: players say trips to Caracas are low. Then the continuous-city list and near-line fade are deleted. List: notes/no-cut-plan.md
   - Goal: No commuter cut between any country's own zones, each country's no-cut figures looked at on the fit board before it ships
@@ -1121,7 +1131,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Goal: No US-only commute curve or TIGER water code is left, and the docs and data register say the US runs with no cut at 25 km.
   - Other: notes/T-6293-us.md; template notes/T-6793-plan.md
 - T-6995 [P2] {L:borders} Canada no-cut fit prepared, its held fixes riding along
-  - Context: Held fixes: the replan (t1375-ca-replan), Calgary's and Edmonton's plan edits (t5059-ca-*), Vancouver and Halifax airport staff (t4876-tor-ca). Reach: no source looked at yet (the census has commuting flows); not on the fit board. Status: notes/no-cut-plan.md, Countries with held fixes (her 12-18).
+  - Context: Reach 10 km (2.14 commuters between zones per 100, census 1.93-2.20). Held 12-21 until she picks from the map (/zonediff/#ca1221): the full redraw (T-1375's), or today's zones with a few changes. Either way Okotoks, Parkland County, Marathon and Vancouver's and Halifax's airport staff ride along. notes/T-6995.md, state in notes/handoff-world.md
   - Goal: Canada solves with no cut at its fitted reach, with its held fixes in the same queue job.
 - T-7178 [P3] {L:borders} No-cut docs for the ten countries solved in December
   - Context: Country docs and data register rows still say the old reach. At 5 km: Ukraine, Turkey, Thailand, Myanmar, Cambodia, India, Pakistan, Haiti, Brazil, Indonesia; Saudi Arabia at 10 km. The farm and family share at a half: Turkey, Myanmar, India, Pakistan, Haiti, Brazil, Indonesia. Figures: DECISIONS.md and the archive lines of T-6988 to T-6997 and T-7235.
@@ -1166,6 +1176,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: You said it was "definitely noticeable". Russia is built (T-2295) on tier 0's job proxy (30% GHSL non-residential volume, 50% OSM job places, 20% people). Moscow is not among T-2297's 61 census rows, so it needs a rebuild of its own.
   - Goal: Moscow's jobs bunched in the centre and business districts as Mosstat's okrug figures are, by a proxy change for big cities.
   - Other: notes/someday.md
+- T-926 [P3] {L:world-rebuild} Drop the unread nocar layer
+  - Context: Nothing reads the layer. The nocar step is gone from world_run, so plan rows lose it when rebuilt, but hand-built packs (London, Paris, Berlin, Toronto) still write it, and everyday_rates.py still imports nocar.country_of. Checked 12-21. notes/T-924.md, notes/someday.md
+  - Goal: The layer gone from packs and Credits, the nocar step gone from `world_run` and `everyday_rates`; same rebuild: the unused registry market places (2, 8, 11-13) compacted out (T-3459).
+  - Other: notes/someday.md; also T-1114's pipeline G (closed); notes/T-3459.md
 
 ### The next data batch on every pack
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
@@ -1176,7 +1190,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Goal: US long trips past 700 km split between places the way DB1B air plus NextGen's vehicle counts do: fewer coast to coast, more to Florida and the hubs.
   - Other: notes/T-5960-level-plan.md
 - T-6730 [P3] {L:world-rebuild} One long-trip factor per border, fitted to real figures
-  - Context: Plan written (notes/T-6730-plan.md); preview viewer landed (twtrips tabs Before and after, Airports, Visitors). Left: her calls on the viewer, then the build with her 12-17 answers (notes/T-6730.md).
+  - Context: Plan written (notes/T-6730-plan.md); preview viewer landed (twtrips tabs Before and after, Airports, Visitors). Left: her calls on the viewer, the visitors landing (T-6846), then the build with her 12-17 answers (notes/T-6730.md), and landing L4: airport catchments in the explorer, about 45 min, any time.
   - Goal: Trips abroad from each country near its real figure, one factor per border
 - T-6741 [P2] {L:world-rebuild} Demand explorer's live dials
   - Context: Stage 1 landed 12-17 (twdemand on 8800, tools/demandview); her fixes T-6803 landed; disagreement colours went to T-6810 in her simpler form. Left: stage 3, live dials (notes/T-6741-plan.md).
@@ -1232,6 +1246,14 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Archetype A planned cities use a shared curve.
   - Goal: Each planned city fits its own curve at build time.
   - Other: Notes: notes/someday.md
+- T-1027 [P4] {L:region-redraws} Coarse zone outlines overlap
+  - Context: Outlines overlap after simplification.
+  - Goal: Simplified outlines do not overlap.
+  - Other: notes/someday.md
+- T-462 [P4] {L:region-redraws} Japan zone tooling fixes
+  - Context: Fixes to Japan zone tooling came out of T-420.
+  - Goal: The fixes are made.
+  - Other: notes/someday.md
 - T-505 [P4] {L:jobs-places} University students by institution
   - Context: France and Germany have no students by institution.
   - Goal: Student counts per institution for both.
