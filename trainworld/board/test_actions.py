@@ -231,9 +231,9 @@ class ActionsTest(unittest.TestCase):
     def test_asks_and_tell_record_session_role(self):
         s = asks.Store(str(self.root))
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": self.W}), redirect_stdout(io.StringIO()):
-            self.assertEqual(asks.cmd_add(s, SimpleNamespace(title="Spain fit", text="ok?", by="w", new=True)), 0)
+            self.assertEqual(asks.cmd_add(s, SimpleNamespace(title="Spain fit", text="ok?", by="w", new=None)), 0)
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": ""}), redirect_stdout(io.StringIO()):
-            self.assertEqual(asks.cmd_add(s, SimpleNamespace(title="Button colour", text="blue?", by="m", new=True)), 0)
+            self.assertEqual(asks.cmd_add(s, SimpleNamespace(title="Button colour", text="blue?", by="m", new=None)), 0)
         stored_asks = s.asks()
         self.assertEqual(stored_asks[0].get("role"), "world")
         self.assertNotIn("role", stored_asks[1])

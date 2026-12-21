@@ -5,7 +5,7 @@ orchestrator is current reads it, not only the session that started the agent. R
   venv\Scripts\python.exe trainworld/tools/reports.py show <key> ... [--full] [--file-asks --by <name>]
                                                         first 30 lines, or all with --full (key: report id, T-id or agent name)
   list and show print every "Ask Anita" line of a report and of the notes/T-*.md it names as ASK ANITA (T-5502);
-  show --file-asks files the report's unfiled Ask Anita lines through asks.py (already logged or open asks are skipped)
+  show --file-asks files the report's unfiled Ask Anita lines through asks.py (already logged or open are skipped; matches are printed)
   venv\Scripts\python.exe trainworld/tools/reports.py read <key> ... | --session <id> | --tree <name>  --by <name> [--note "..."]
                                                         mark read once acted on (refuses while a report has unfiled Ask Anita lines; tasks.py done/close does it for its T-id)
   venv\Scripts\python.exe trainworld/tools/reports.py sweep [--session <id>] [--since <ISO time>]
@@ -362,8 +362,9 @@ def unfiled_refusal(root, recs):
     return "\n".join(lines)
 
 
-def file_asks(root, rec, by):
-    """Files each unfiled report-own Ask Anita line of rec through asks.py (skipping any already logged or open). -> ids added."""
+def file_asks(root, rec, by, refused=None):
+    """Files each unfiled report-own Ask Anita line of rec through asks.py (skipping any already logged or open).
+    Appends (title, body, refusal_text) to refused when provided. -> ids added."""
     own = report_asks(rec)
     if not own:
         return []
@@ -382,7 +383,9 @@ def file_asks(root, rec, by):
         title = _ask_title(body, rec)
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            if asks.cmd_add(store, argparse.Namespace(title=title, text=body, by=by, new=False), source):
+            if asks.cmd_add(store, argparse.Namespace(title=title, text=body, by=by, new=None), source):
+                if refused is not None:
+                    refused.append((title, body, buf.getvalue().strip()))
                 continue
         added.append(buf.getvalue().split(":")[0].strip())
         have.add(body)
@@ -699,8 +702,16 @@ def main():
                     if not a.by:
                         print("--file-asks needs --by <you>")
                         return 2
-                    added = file_asks(a.root, rec, a.by)
-                    print(f"    filed {', '.join(added)}" if added else "    no new asks to file (none, or already filed)")
+                    refused = []
+                    added = file_asks(a.root, rec, a.by, refused)
+                    if added:
+                        print(f"    filed {', '.join(added)}")
+                    for title, body, msg in refused:
+                        print(f"    refused ({title}): {body}")
+                        for ml in msg.splitlines():
+                            print(f"      {ml}")
+                    if not added and not refused:
+                        print("    no new asks to file (none, or already filed)")
                 body = (rec.get("text", "") or "").splitlines()
                 print("\n".join(body if a.full else body[:SHOW_LINES]))
                 if not a.full and len(body) > SHOW_LINES:

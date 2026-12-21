@@ -135,7 +135,17 @@ class AnitaAsks(unittest.TestCase):
     def test_repeat_on_arrival_counts_as_settled(self):
         box = reports.Box(str(self.root))
         box.add("first", "Ask Anita: change station colours?")
-        rec = box.add("second", "Ask Anita: keep station colours instead?")
+        first = asks.Store(str(self.root)).asks()[0]["id"]
+        rec = box.add("second", "Ask Anita: keep station colours instead?", task="T-8")
+        self.assertEqual(len(asks.Store(str(self.root)).asks()), 1)
+        code, out = self.cli("show", "T-8", "--file-asks", "--by", "orch")
+        self.assertEqual(code, 0)
+        self.assertNotIn("no new asks to file", out)
+        self.assertIn("refused (keep station colours instead?):", out)
+        self.assertIn("Asked before:", out)
+        self.assertIn(f"{first} (", out)
+        self.assertIn("change station colours?: still open", out)
+        self.assertIn(f"different question? rerun with --new {first}", out)
         self.assertEqual(len(asks.Store(str(self.root)).asks()), 1)
         self.assertEqual(self.cli("read", rec["id"], "--by", "orch")[0], 0)
 
@@ -163,15 +173,76 @@ class AnitaAsks(unittest.TestCase):
 
     def test_add_refuses_a_repeat_and_shows_her_answer(self):
         s = asks.Store(str(self.root))
-        add = lambda title, new=False: asks.cmd_add(s, SimpleNamespace(title=title, text="?", by="o", new=new))
+        add = lambda title, new=None: asks.cmd_add(s, SimpleNamespace(title=title, text="?", by="o", new=new))
         with redirect_stdout(Out()) as buf:
-            add("Retry limit for agents")
-            asks.cmd_answer(s, SimpleNamespace(id=s.logged()[-1]["id"], note="keep 3", by=""))
+            self.assertEqual(add("Retry limit for agents"), 0)
+            first = s.logged()[-1]["id"]
+            asks.cmd_answer(s, SimpleNamespace(id=first, note="keep 3", by=""))
             self.assertEqual(add("the retry-limit counter"), 1)
+            self.assertEqual(add("the retry-limit counter", new=""), 1)
+            self.assertEqual(add("the retry-limit counter", new="a-1999-01-01-1"), 1)
+            self.assertEqual(add("the retry-limit counter", new=f"{first},a-1999-01-01-1"), 1)
             self.assertEqual(add("a new tram colour"), 0)
-            self.assertEqual(add("retry-limit counter again", new=True), 0)
-        self.assertIn("Retry limit for agents: keep 3\ndifferent question? rerun with --new", buf.getvalue())
-        self.assertEqual(len(s.asks()), 2)
+            self.assertEqual(add("retry-limit counter again", new=first), 0)
+            second = s.logged()[-1]["id"]
+            self.assertEqual(add("retry-limit counter third", new=first), 1)
+            self.assertEqual(add("retry-limit counter third", new=f"{first},{second}"), 0)
+            third = s.logged()[-1]["id"]
+        out = buf.getvalue()
+        self.assertIn(f"Retry limit for agents: keep 3\ndifferent question? rerun with --new {first}", out)
+        self.assertIn(f"different question? rerun with --new {second},{first}", out)
+        code, cli_out = self._asks_cli("add", "--title", "retry-limit bare flag", "--text", "?", "--by", "o", "--new")
+        self.assertEqual(code, 1)
+        self.assertIn("Asked before:", cli_out)
+        self.assertIn(f"different question? rerun with --new {third},{second},{first}", cli_out)
+        self.assertEqual(len(s.asks()), 3)
+        code, cli_out = self._asks_cli(
+            "add", "--title", "retry-limit cli flag", "--text", "?", "--by", "o", "--new", f"{third},{second},{first}"
+        )
+        self.assertEqual(code, 0)
+        self.assertIn(": added (4 open)", cli_out)
+        self.assertNotIn("Asked before:", cli_out)
+        self.assertEqual(len(s.asks()), 4)
+
+    def test_add_shows_all_matches_and_names_newest_five(self):
+        s = asks.Store(str(self.root))
+        ids = []
+        with redirect_stdout(Out()):
+            for n in range(1, 7):
+                self.assertEqual(
+                    asks.cmd_add(s, SimpleNamespace(title=f"Unique {n}", text="T-999", by="o", new=",".join(ids[-5:]) or None)), 0
+                )
+                ids.append(s.logged()[-1]["id"])
+            asks.cmd_answer(s, SimpleNamespace(id=ids[0], note="already settled", by=""))
+        oldest, newest_five = ids[0], list(reversed(ids[1:]))
+        code, out = self._asks_cli("add", "--title", "Seventh", "--text", "T-999", "--by", "o")
+        self.assertEqual(code, 1)
+        for aid in ids:
+            self.assertIn(f"  {aid} (", out)
+        self.assertIn("Unique 1: already settled", out)
+        self.assertIn(f"different question? rerun with --new {','.join(newest_five)}", out)
+        self.assertNotIn(f"--new {','.join(newest_five)},{oldest}", out)
+        code, _ = self._asks_cli(
+            "add", "--title", "Seventh", "--text", "T-999", "--by", "o", "--new", ",".join(reversed(ids))
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(len(s.asks()), 5)
+        code, out = self._asks_cli(
+            "add", "--title", "Seventh", "--text", "T-999", "--by", "o", "--new", ",".join(newest_five)
+        )
+        self.assertEqual(code, 0)
+        self.assertIn(": added (6 open)", out)
+        self.assertNotIn("Asked before:", out)
+        self.assertEqual(len(s.asks()), 6)
+
+    def _asks_cli(self, *args):
+        buf = Out()
+        with redirect_stdout(buf), mock.patch.object(sys, "argv", ["asks.py", "--root", str(self.root), *args]):
+            try:
+                code = asks.main()
+            except SystemExit as exc:
+                code = exc.code
+        return code, buf.getvalue()
 
     def test_hook_marks_helper_read_and_keeps_builder_unread(self):
         import builder
