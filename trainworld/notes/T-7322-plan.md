@@ -1,5 +1,7 @@
 # T-7322 plan: a landing tests its finished commit before the lock
 
+**Call made mid-build, 12-21 00:22 (orchestrator, to t7322):** Opus review: C:/Users/anita/projects/maps/artifacts/trainworld/review/t7322-opus-review.md. Fix all three findings. Finding 1 matters most: a tracked file edited during the WASM wait makes git refuse the rebase, continueRebase returns as if it had worked, and the next finish can land a commit that reverts everyone else's landed work. Wait for the WASM before stage(), and make a refused rebase an error wherever continueRebase is called, --skip-checks included. Add the test it describes, and one for a rebase that stops on a real conflict. Finding 2: refresh the lock before a later simulation tree's suite. Finding 3: a WASM wait doesn't count as an attempt. Leave its leftovers (question 6) for T-7324 and say so in your notes. Then your closing steps and report.
+
 First of two landings, split 12-21. T-7324 (notes/T-7324-plan.md) adds testing several simulation trees together, and the trial. The shared reasoning is here. This one must be safe to use alone for as long as it takes.
 Read against agent-tree.mjs at 87689b37a (1,983 of 2,000 lines); nothing was run. notes/T-7322-check2.md is folded in. Paths are under `trainworld/`.
 Track rules: 0 rows added, 0 removed. Player text: none. Goals: none made less true.
