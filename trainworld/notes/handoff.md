@@ -1,6 +1,7 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 4284a811-1d6a-439b-81b5-ce6b540247bd, name trainworld orchestrator 11, account 1 (app), since 2026-12-21 11:16
+Orchestrator: session 3de22df1-9f43-4e47-9099-ecb8efa39f19, name trainworld orchestrator 12, account 1 (app), since 2026-12-21 12:23
+Previous: session 4284a811-1d6a-439b-81b5-ce6b540247bd, name trainworld orchestrator 11, handed over 2026-12-21 12:23, finishing in-flight work
 Updated: 2026-12-21 12:23
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
@@ -10,6 +11,7 @@ Updated: 2026-12-21 12:23
 **2. Landing now (orchestrator 11's): T-7345 with T-7357**, log scratch/orchestrator/land-t7345-t7357.out (a full sim suite, about 15 min). Once in: rebuild 8800 (at e3e3feedb), then smoke on master, which now opens New York's real network. All 40 held saves passed on master at 12:00.
 **3. Next free slots, in order:** `brief.py <id>` now writes the brief and starts a planned task in one command (T-7364). **T-7369** (redraw, map side, Astra; plan ready) as soon as t7368 no longer holds sim/src/track/wasm.rs; **T-7365** (one command reviews; plan ready; add to it: sim work is refused its closing suite until its 'Code written' review, since t7227's third run skipped that; then update .agents/skills/orchestrate-trainworld/SKILL.md lines 26-33); **T-7350** after T-7360 (plan ready); **T-7344** then **T-7342** (same file; launch-t7344.ps1, launch-t7342.ps1); **T-7299** (brief-t7299b.md, tree t7299b, Helium); **T-7358** once T-7357 is in, then T-7361; T-7379 after T-7368; T-7367 needs a plan (its first part, stricter plan checks, needs no ask); T-7352, T-7339, T-7359, T-7353, T-7354, T-7355 need plans or their turn. T-7377 waits for T-7324's verdict on 12-24.
 **4. Running:**
+- **Opus planners** (orchestrator 12's helpers, 12:25): T-7339 with T-7352, T-7354, T-7367; each writes notes/T-x-plan.md, then needs its Neon plan check.
 - **t7368** (redraw 1a first half, Neon, 12:02): Rust finds neighbouring lines, with a forecast for the time. The whole redraw is T-7368, 7379, 7369 to 7376, then T-7302, on her yes of 11:43. T-7370 (1b) needs her answer on the bundling rule, **a-2026-12-21-30** (notes/line-bundles-2026-12-21.md; picture review/woodside-bundle/woodside-warsaw-new-rule.png); on yes, replace Lines 3 in GOALS.md with it. T-7347 is set aside in tree t7347; T-7362 waits for the redraw. 0.5.1 does not wait for any of it.
 - **t7360** (0.4 lines that stop, Neon): was failing on its own test setup; told to copy a working one. Its report should also size a new P1 task: a 0.4 save re-saved in the beta (0.5.0.5) stops 7 lines on master (Singapore). That one is needed before 0.5.1.
 - **t7227d** (blueprint crossovers, a fresh Neon worker in tree t7227, 12:15): fixes four faults from review/t7227-opus-review.md. Needs an Opus re-review, then land; then T-7228, T-7229, T-7337.
