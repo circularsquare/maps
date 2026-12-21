@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 19:05 (orchestrator, answering t7268's question 1):** The plan's one live --only comparison is authorized: one short check, run once through standing.mjs and once directly, on your own Vite (port 5268), never 8800. Node fixtures for the rest. Dropping the obsolete settings key on the next locked recurring write is fine. Question: "The brief says no game runs but the approved plan names one live --only comparison with direct runs. Should I omit the live comparison and verify scratch state with Node-only fixtures (my pick to respect the budget), or is the live comparison authorized? notes/recurring.json is absent in this tree so I plan to drop the obsolete settings key on the next locked recurring write."
 
+**Call made mid-build, 12-20 19:12 (orchestrator, to t7268):** Skip the live comparison: the sandbox can't run it, and the first nightly pass on master measures the real thing. Run the source gates (gates.mjs --change tooling) and your unit tests, then report Fate: done if they pass.
+
 Written 12-20 against master cbfa6204b. Read-only planning: nothing here was run. Paths are under `trainworld/`.
 One landing, Astra (tooling on the checks line). Differs from her words in two small ways, both to keep the board
 readable: the first pass files one roll-up task, not one per broken check, and a check that fails once but passes on a
