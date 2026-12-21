@@ -4,8 +4,9 @@ Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch
 Updated: 2026-12-21 11:20
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
-trainworld orchestrator 8 (local_5de4780d-9a97-43c8-8c8d-c20bdae7aa6e, since 08:40). Its track landings come first: it writes
-"pause for T-x", then "landed". World data takes 4 cores while Anita is up, 6 when she's in bed or 5+ stay free.
+trainworld orchestrator 11 (local_e9d3f517-4efe-4ebe-ab9e-2c61e72ac6e8, since 11:16). Its track landings come first: it writes
+"pause for T-x", then "landed". **No commits outside notes, docs, wiki and .md until it says "landed" (T-7334 with T-7348, asked 11:22)**; before any commit in
+pipeline/, look for a landing under way, since one restarts its checks. World data takes 4 cores while Anita is up, 6 when she's in bed or 5+ stay free.
 T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t5548-ve-reach/ve_reach.py for the next reach trial
 (t6293 and t6814b's sweeps pass it). No figure should move from it; if one does, tell the main orchestrator.
 
