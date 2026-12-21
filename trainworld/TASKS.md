@@ -190,7 +190,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7316 keeps the old trains by copying each per-line list of the network by name, and forgot five of them, which review caught. The compiler then refuses a build that forgets one, and ten hand-copied rules get one owner. Neon, about 75 min.
   - Goal: A new per-line list can't be left out when an edit keeps or restores the old trains
   - Other: Plan: notes/T-7343-plan.md
-- T-7356 [P2] {L:edit-speed} {goal:P1} Count an edit's work in two builds and compare
+- T-7356 [P2] {L:edit-speed} {goal:P1} Count an edit's work in two builds and compare (taking, 2026-12-21, agent t7356)
   - Context: Her 12-21: time only before releases, count work for each change. checks/edit-size.mjs already counts how often each function runs for an edit, but only compares save sizes within one build. Add a run on New York at one size that takes master and a tree and lists what each edit does more or less of. Simulation first, then the worker.
   - Goal: One command says whether a change makes an edit do more or less work, and in which function, the same on a busy machine
   - Other: notes/edit-speed-guard-plan.md
@@ -890,12 +890,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7365 [P2] {L:checks} {after:T-7364} One command reviews a finished tree and lands it
   - Context: Same words of hers as T-7364. A Code written report takes 3-5 steps by hand: save the diff, pick and start the right model's review, mark the report read, then send the fixes or the closing steps, and later run finish. One command does them, printing only findings on a fail. Astra, about 75 min.
   - Goal: Taking a tree from its report to landed is one command per stage, each answering in a few lines
-- T-7366 [P2] {L:checks} Commits and paused runs wait for a landing by themselves
-  - Context: Her 12-21: 'depending on u to remember sending "landed" is kinda stupid. could that be automated?' T-7334's checks started over twice, for world data's borders.json and a .claude hook, and two sessions were asked by message to hold commits. Unrelated files stop counting; the rest is held and released by the landing itself, paused world runs too. Needs a plan.
-  - Goal: No landing repeats its checks for an unrelated commit, and nothing held for a landing needs a message to start again
+- T-7366 [P2] {L:checks} Unrelated commits don't make a landing start over
+  - Context: Her 12-21: 'depending on u to remember sending "landed" is kinda stupid. could that be automated?' No hold is needed: each restart cost about a minute, but used one of four attempts. One function decides which files can change a landing's result; a file it doesn't know restarts the checks. Astra, about 30 min.
+  - Goal: A landing's checks start over only for a file that could change their result, so nobody holds commits for it
+  - Other: Plan: notes/T-7366-plan.md
 - T-7367 [P2] {L:checks} Builders ask fewer questions; another model answers routine ones
   - Context: Her 12-21: 'yes routine question can have neon or astra answer... though im a bit confused why these questions are necessary int he first palce'. First remove the causes the survey finds, then question.py asks the other model with the plan. Rule changes and changed expected results still reach the orchestrator. Survey: notes/worker-questions-2026-12-21.md. Needs a plan.
   - Goal: Builders only stop for choices nobody has made, and routine questions don't reach the orchestrator
+- T-7377 [P2] {L:checks} {after:T-7366} Paused world runs start again when the landing ends
+  - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
+  - Goal: Nobody has to remember to restart a world run after a landing
+  - Other: Plan: notes/T-7366-plan.md, landing B
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
