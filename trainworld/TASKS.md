@@ -311,6 +311,18 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b2 of notes/T-7231-plan.md: a running line's run joins back the two parts beside each unbuilt station. Starts with a 10 minute probe that no running line turns at an unbuilt station, and stops if one does. Neon, about 90 min.
   - Goal: An unbuilt station changes no running line's parts
   - Other: notes/T-7231-plan.md
+- T-7313 [P2] {L:edit-speed} {after:T-7237} {goal:P1} Track capacity after an edit reads only its lines
+  - Context: Landing 2 of notes/T-7237-plan.md: capacity questions read only the asked lines' stretches of track instead of the whole save. Nothing a player sees but speed. Neon, about 75 min.
+  - Goal: Capacity work after an edit grows with the lines it reached
+  - Other: trainworld/notes/T-7237-plan.md
+- T-7314 [P2] {L:edit-speed} {after:T-7313} {goal:P1} Settling after an edit covers only the lines it reached
+  - Context: Landing 3 of notes/T-7237-plan.md: the loops that settle train times run over the edit's lines. One effect on figures: an edit no longer finishes leftover pacing on unrelated lines. Neon with an Opus review, about 90 min.
+  - Goal: Settling after an edit grows with the lines it reached
+  - Other: trainworld/notes/T-7237-plan.md
+- T-7315 [P2] {L:edit-speed} {after:T-7314 and T-7192} {goal:P1} Train timing after an edit skips groups it didn't reach
+  - Context: Landing 4 of notes/T-7237-plan.md: the timing and gap steps skip groups of lines the edit didn't touch, counting the groups a changed line used to be in. Neon, about 90 min.
+  - Goal: Timing work after an edit grows with the groups it reached
+  - Other: trainworld/notes/T-7237-plan.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
