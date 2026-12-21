@@ -690,14 +690,6 @@ impl TrackApi {
         let Some(l) = self.svc_line(line) else { return vec![] };
         (0..ROWS).map(|row| self.w.net.row_slot(line as usize, row)).flat_map(|k| [l.round_trip[k], l.trains[k] as f64, l.delay[k]]).collect()
     }
-    /// Where a line's train is at game time `t` on a trip that left at `dep`: x, y (checks). `level`
-    /// is the trip's slot (its profile index mod `SLOTS`).
-    pub fn train_at(&self, line: u32, run: usize, level: usize, dep: f64, t: f64) -> Vec<f64> {
-        let Some(l) = self.svc_line(line) else { return vec![] };
-        let (s, _) = profile::state_at(&l.runs[run].prof[level].phases, t - dep);
-        let (x, y) = self.w.svc.position(&self.w.net, line, run, s);
-        vec![x, y]
-    }
     fn stop_seconds(&self, line: usize) -> f64 {
         self.w.svc.lines[line].dwell_stops as f64 * self.w.net.line_dwell[line] as f64
     }

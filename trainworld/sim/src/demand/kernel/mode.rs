@@ -206,9 +206,7 @@ pub struct ModeOut {
     /// rail, rail's share times walking's share with no rail (`Params::car_choice`). Walking's
     /// trips are those with no rail (`Gravity::no_rail_by_zone`) less these.
     pub rail_walk: f64,
-    pub zone_pairs: u64,
     pub pairs: u64,
-    pub pruned_trips: f64,
     /// Rail trips by home (origin) subzone and by work (destination) subzone.
     pub rail_by_sub: Vec<f32>,
     pub rail_to_sub: Vec<f32>,
@@ -414,9 +412,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
         trips_access: 0.0,
         trips_total: gr.total * share,
         rail_walk: 0.0,
-        zone_pairs: 0,
         pairs: 0,
-        pruned_trips: 0.0,
         rail_by_sub: vec![0.0; sz.n],
         rail_to_sub: vec![0.0; sz.n],
         walk_lost_by_sub: vec![0.0; sz.n],
@@ -662,7 +658,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
                 }
             }
         }
-        for (ui, &u) in us.iter().enumerate() {
+        for &u in us {
             let u = u as usize;
             let (walk, ride) = (sz.walk(u), sz.ride(u));
             er.begin();
@@ -702,14 +698,10 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
                     continue;
                 }
                 if p.prune_trips > 0.0 && ou_zone * zj.dv * f < p.prune_trips {
-                    out.pruned_trips += (ou[u] * zj.dv * f) as f64;
                     continue;
                 }
                 if m == 0.0 {
                     continue;
-                }
-                if ui == 0 {
-                    out.zone_pairs += 1;
                 }
                 let tu = ou[u] * f * m;
                 all_sum += tu * zj.dv;

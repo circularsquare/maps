@@ -396,28 +396,6 @@ impl Network {
             }
         }
     }
-
-    /// The edit used for timing: move every station served only by line `l` by (dx, dy) metres.
-    /// Returns how many stations moved.
-    pub fn move_line(&mut self, l: usize, dx: f32, dy: f32) -> usize {
-        let mut nlines = vec![0u32; self.n_stations()];
-        for k in 0..self.n_lines() {
-            for &s in self.stops(k) {
-                nlines[s as usize] += 1;
-            }
-        }
-        let mut moved = 0;
-        let stops: Vec<u32> = self.stops(l).to_vec();
-        for s in stops {
-            if nlines[s as usize] == 1 {
-                self.st_x[s as usize] += dx;
-                self.st_y[s as usize] += dy;
-                moved += 1;
-            }
-        }
-        self.recompute_run_times();
-        moved
-    }
 }
 
 /// A real city's network as `pipeline/realnet.py` writes it (the file's `demand` object), in the

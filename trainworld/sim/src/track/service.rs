@@ -2,7 +2,7 @@
 //! limits and profiles per demand level; stop times, round trip, trains needed; the capacity pass;
 //! and the trips the renderer draws.
 //!
-//! Split into `service/{build,eras,lattice}.rs` (T-5111) plus `bends`, `check` and `tripkey`.
+//! Split into `service/{build,eras,lattice}.rs` (T-5111) plus `bends` and `tripkey`.
 
 use std::collections::VecDeque;
 
@@ -15,7 +15,6 @@ use super::params::*;
 use super::profile::{self, Hold, Profile};
 
 pub mod bends;
-pub mod check;
 pub mod tripkey;
 
 mod build;

@@ -22,7 +22,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 ### src/track/
 
 - `mod.rs`: track module root
-- `bench.rs`: synthetic 2,000 km network for `track_bench.rs`
+- `bench.rs`: synthetic network builder for tests (`#[cfg(test)]`)
 - `addtrack.rs` lays added tracks along a segment or station stretch and checks the inside curve radius.
 - `boarding.rs`, `boarding/day.rs`, `boarding/hour.rs`: train loads, crowds, rolling 24h and hourly cache
 - `bridge.rs`: ground segments over water -> bridges
@@ -70,12 +70,12 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `related.rs`: lines beside or crossing a line
 - `roads.rs`: road lines crossed by ground track
 - `save.rs`, `save/blocks.rs`, `save/blocks/{early,mid,late}.rs`, `save/decode.rs`, `save/encode.rs`, `save/frame.rs`: track save framing, `BLOCKS` table, per-block readers/writers, encoder, decoder, old-body reader
-- `service.rs`, `service/build.rs`, `service/lattice.rs`, `service/bends.rs`, `service/eras.rs`, `service/check.rs`, `service/tripkey.rs`: line service, runs, trips, lattice, bends, eras, checks
+- `service.rs`, `service/build.rs`, `service/lattice.rs`, `service/bends.rs`, `service/eras.rs`, `service/tripkey.rs`: line service, runs, trips, lattice, bends, eras
 - `spacing.rs`: departure phase spacing across lines
 - `span.rs`, `span/gaps.rs`: stop service span and shared-stretch real-gap waits
 - `stops.rs`: stop points from platforms and stop matching
 - `streets.rs`: car street speed and pack street grids
-- `timing.rs`, `timing/check.rs`: train-by-train local waits, express timing and check mode
+- `timing.rs`: train-by-train local waits and express timing
 - `trace.rs`: corner fitting for real-network snapping
 - `tracks.rs`: per-piece track records and joins
 - `upgrades.rs`: station upgrades and passages
@@ -146,7 +146,6 @@ Behind feature `demand` (on in the app build).
 - `mod.rs`: demand root and pipeline overview
 - `alloc.rs`: native counting allocator
 - `api.rs`: `DemandApi`, commute worker API
-- `bench.rs`: stage-by-stage kernel timing/heap
 - `busmerge.rs`: merging consecutive close bus stops
 - `cross.rs`: offline everyday outings across zone lines, border factors and commute reaches
 - `days.rs`: weekend and superholiday factors, from the purpose rows
@@ -177,13 +176,9 @@ Behind feature `demand` (on in the app build).
 
 Native tools in `data/work/target` (demand bins take `--features demand`).
 
-- `boarding_bench.rs`: times boarding steps on a save
-- `branch_bench.rs`: times draw-tool branch previews/adds
 - `calib.rs`: native weekday solve for `pipeline/calib.py`
 - `cross_everyday.rs`: offline cross-border outings
-- `demand_bench.rs`: kernel stage timings and heap
 - `demand_mem.rs`: demand worker heap breakdown
-- `edit_bench.rs`: times headway/count edits and settles
 - `edit_fuzz.rs`: random edit/undo/preview fuzzer
 - `frontier.rs`: synthetic single-line mode frontier
 - `joint_gravity.rs`: multi-pack joint gravity solver
@@ -193,7 +188,6 @@ Native tools in `data/work/target` (demand bins take `--features demand`).
 - `pack_walk.rs`: routed walk/drive pack builder
 - `realsave.rs`: real networks -> game `.save` files
 - `start_difficulty.rs`: trip density around start centres
-- `track_bench.rs`: synthetic 2,000 km edit benchmark
 - `trip_bands.rs`: one-way trips per resident by straight-line band, kind and scope (domestic, international, both); the average day by default; with `--country-parts`, elsewhere split by destination country (`IntercityApi::place_elsewhere_split`)
 - `zone_summary.rs`: pack sanity summary
 

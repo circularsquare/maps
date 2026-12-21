@@ -51,13 +51,7 @@ impl TrackApi {
         let h = if w.counts.is_some() { w.headways } else { [0; 3] };
         vec![w.share as f64, w.counts.is_some() as u8 as f64, c[0] as f64, c[1] as f64, c[2] as f64, h[0] as f64, h[1] as f64, h[2] as f64]
     }
-    /// T-3521: a line's trains an hour at level `lev` (a row: high, medium, low) on kind of day
-    /// `row` (0 weekdays, 1 weekends; `Network::line_tph_on`).
-    pub fn line_tph_on(&self, id: u32, row: u32, lev: u32) -> f32 {
-        if id as usize >= self.w.net.line_count() || lev as usize >= ROWS { return 0.0 }
-        self.w.net.line_tph_on(id as usize, (row as usize).min(DAY_ROWS - 1), self.w.net.row_slot(id as usize, lev as usize))
-    }
-    /// T-3521: a line's trains an hour on weekends, high, medium, low (`line_tph_on`). Where the line's
+    /// T-3521: a line's trains an hour on weekends, high, medium, low (`Network::line_tph_on`). Where the line's
     /// hours mix slots, each row reads its own rate across the slots it covers.
     pub fn line_tph_rest(&self, id: u32) -> Vec<f32> {
         let (net, l) = (&self.w.net, id as usize);
@@ -404,7 +398,7 @@ impl TrackApi {
         }
     }
     /// T-3542: line `id`'s trains an hour in demand period `period` (0-4) on kind of day `row` (0
-    /// weekdays, 1 weekends), its slot's (`line_tph_on`).
+    /// weekdays, 1 weekends), its slot's (`Network::line_tph_on`).
     pub fn line_tph_period_on(&self, id: u32, row: u32, period: u32) -> f32 {
         if id as usize >= self.w.net.line_count() { return 0.0 }
         self.w.net.line_tph_on(id as usize, (row as usize).min(DAY_ROWS - 1), self.w.net.period_slot()[(period as usize).min(4)])

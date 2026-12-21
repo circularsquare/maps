@@ -200,9 +200,7 @@ fn fold_prof(p: &Profile) -> u64 {
 /// of a wait summed from two at one stop).
 fn cluster_key(net: &Network, svc: &Service, c: &mut Cluster, lats: &[Option<Lattice>], moves: &[Moves]) -> Vec<u64> {
     let mut chunks: Vec<(Vec<u64>, usize)> = c.res.iter().map(|&r| (res_key(net, svc, r), r)).collect();
-    if !check::index_order() {
-        chunks.sort();
-    }
+    chunks.sort();
     c.res = chunks.iter().map(|x| x.1).collect();
     let mut key: Vec<u64> = chunks.into_iter().flat_map(|x| x.0).collect();
     key.push(u64::MAX - 1);
@@ -431,8 +429,6 @@ pub fn retime(net: &Network, svc: &mut Service) {
     }
     #[cfg(test)]
     let mut t_step = crate::track::scans::start();
-    #[cfg(not(target_arch = "wasm32"))]
-    let t0 = std::time::Instant::now();
     let n = svc.lines.len();
     let mut cl = clusters(svc);
     let lats: Vec<Option<Lattice>> = {
@@ -443,13 +439,7 @@ pub fn retime(net: &Network, svc: &mut Service) {
     let keys: Vec<Vec<u64>> = cl.iter_mut().map(|c| cluster_key(net, svc, c, &lats, &svc.moves)).collect();
     let mut redo = vec![false; n];
     let mut states: Vec<Vec<u64>> = cl.iter().map(|c| state(svc, &c.lines)).collect();
-    let mut stood: Vec<bool> = cl.iter().enumerate().map(|(i, c)| svc.timing_keys.get(&c.lines[0]).is_some_and(|(k, s)| *k == keys[i] && *s == states[i])).collect();
-    if check::full() && stood.contains(&false) {
-        stood.iter_mut().for_each(|s| *s = false);
-    }
-    if !svc.timing_keys.is_empty() {
-        check::skip_one(&mut stood);
-    }
+    let stood: Vec<bool> = cl.iter().enumerate().map(|(i, c)| svc.timing_keys.get(&c.lines[0]).is_some_and(|(k, s)| *k == keys[i] && *s == states[i])).collect();
     for (c, _) in cl.iter().zip(&stood).filter(|x| !*x.1) {
         c.lines.iter().for_each(|&l| redo[l as usize] = true);
     }
@@ -514,12 +504,6 @@ pub fn retime(net: &Network, svc: &mut Service) {
     svc.note_changed(&moved);
     #[cfg(test)]
     crate::track::scans::lap(&mut t_step, "tm.end");
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let has = |l: &u32| svc.lines[*l as usize].runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty()));
-        let mixed = stood.contains(&false) && cl.iter().zip(&stood).any(|(c, s)| *s && c.lines.iter().any(has));
-        check::after(net, svc, t0, cl.len(), stood.iter().filter(|s| !**s).count(), redone.len(), mixed);
-    }
 }
 
 /// T-3931: whether `own_ends` sizes line `l`'s round trip in slot `lev` on its trains' own waits: a
@@ -1641,8 +1625,6 @@ fn cluster_follow(items: &[(f64, f64, f64, f64, u8)]) -> (Vec<(f64, f64, f64, f6
     let out = reps.into_iter().map(|k| (k[0] as f64 * STEP_S, starts[(-k[1]) as usize], k[2] as f64 * STEP_S, k[3] as f64 * STEP_S, k[4] as u8)).collect();
     (out, which)
 }
-
-pub mod check;
 
 #[cfg(test)]
 mod tests;
