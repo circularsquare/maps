@@ -1226,10 +1226,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-7178 [P3] {L:borders} No-cut docs for Pakistan, Saudi Arabia, Haiti, Brazil, Indonesia
   - Context: Solved with no cut: Pakistan at 5 km with half its farm and family workers off the commute (between 4.20 to 2.28), Saudi Arabia at 10 km (1.41 to 1.34), Haiti at 5 km with the share (3.84 to 1.87), all 12-19; Brazil (2.56 to 1.20) and Indonesia (3.24 to 2.29) at 5 km with the share, 12-20.
   - Goal: The five countries' docs and data register rows say their reach, the farm and family share where used, and its source.
-- T-7282 [P2] {L:borders} Plan-state countries keep an old gap fill (taking, 2026-12-20, agent t7282)
-  - Context: The stored unit state of the 48 plan_units countries was gap-filled on 12-08 by the old rule (whole uncovered pieces to the longest border), so Cardston got Canada's strip along the 49th parallel and single units got Lakes Ontario, Huron, Erie, Superior, Titicaca. Fix: refill with today's nearest-unit rule; plan notes/T-7282-plan.md, about 95 min, Opus.
-  - Goal: Every plan_units country's units carry today's gap fill, and a state filled under an older rule is refused, so Canada's no-cut rebuild can run.
-  - Other: notes/T-6995.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7282 [P2] {L:borders} Plan-state countries keep an old gap fill (2026-12-20): The stored unit state was refilled on 12-20 with today's nearest-unit gap rule (8,874 units; Cardston back inside Alberta, Lake Ontario out of Prince Edward County), and a state filled under an older rule is refused; backup data/work/pre-refill.
 - T-7281 [P2] {L:world-rebuild} Canada's zone replan crashes on an empty lost-land sliver (2026-12-20): plan_zones.lost_cover counts a sliver empty after to_moll + polygonal as 0 km2 and 0 people; Canada's dry replan runs through (prc 0.02 km2, ago 0.03 km2, artifacts/trainworld/scratch/t7281/replan.log). Close check (Neon): done.
 - T-7235 [P2] {L:borders} Indonesia no-cut fit prepared, its held fixes riding along (2026-12-20): Indonesia solved with no cut at 5 km with half its farm and family workers off the commute on 12-20 (t7235-id, freeze 20261220-190851): trips 2.69 to 2.50, far 0.142 to 0.137, between 3.24 to 2.29 per 100 (Sakernas at most 2.7); fit accepted. T-5059's IDN plan edit and Papua's koy unit rode along.
 - T-3747 [P3] {L:jobs-places} Brazil rebuild for RAIS jobs (2026-12-20): The 178 Brazilian rows rebuilt on RAIS jobs inside t6996-br on 12-20 and shipped (freeze 20261220-171308); rod, soc, itb check at ratio 1.00.

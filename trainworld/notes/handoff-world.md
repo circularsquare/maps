@@ -5,8 +5,11 @@ Updated: 2026-12-20 19:45
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
-**Now (12-20 19:45):** orch 8 holds world data since 08:55. The Windows watchdog task is off (her 12-20, handover.md
-"Watchdog"). Main orchestrator is trainworld orch 18 (local_cb7aa25a). Nothing queued or running in the world queue
+**Hold (12-20 21:10):** trainworld orch 20 (local_ee9c8c64) runs a release benchmark for 0.5.0.5: start
+nothing over 2 cores until 22:00 or its go (told it the refill ended 21:06).
+
+**Now (12-20 21:15):** orch 8 holds world data since 08:55. The Windows watchdog task is off (her 12-20, handover.md
+"Watchdog"). Main orchestrator is trainworld orch 20 (local_ee9c8c64). Nothing queued or running in the world queue
 (runner ended 19:12, "nothing left to start"). Her 12-20 rule: main landings wait on world data at most ~30 min; on
 "pause for T-x" from orch 18, follow docs/orchestrator-world.md "Pausing for a landing".
 
@@ -15,18 +18,17 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
    fit-accepted, backups deleted, c853 and T-7178 name them. Korea's 24 packs patched to 0.4 everyday outings
    (T-7217; fit accepted, trips 1.86 -> 1.98), start difficulty measured again, freeze 20261220-192931 synced
    b22ada6a2. T-7217 left with only its outlier check. Pushed 19:46.
-2. **Canada (T-6995)**: job written (scratch/t6995prep/t6995-ca-job.json, notes/T-6995.md; 36 rows in 2 waves + one
-   tor-ca solve, est 480 min, need_gb 10); all four held Canadian jobs folded in (drop them when it goes in).
-   T-7281 (replan crash) LANDED d3a769578 19:35; dry replan ran through (scratch/t7281/replan.log).
-   **T-7282** (notes/T-7282-plan.md): the Cardston strip is the 12-08 gap fill stored in state.pkl for the 48
-   plan_units countries (old longest-border rule; lakes Ontario/Huron/Erie/Superior, Titicaca too); fix =
-   `world_plan.py refill` + state stamped with GB_CACHE. **Opus builder t7282 RUNNING since 19:37 (~95 min)**; it
-   refills only a scratch copy. At landing: no world run live, land, then at once the live `world_plan.py refill
-   --jobs 3` (every state reader is refused until it runs), then dry the Canada kit again (units shift along
-   lakes/borders at next build, T-6853's rule). Then the reach sweep (`venv\Scripts\python.exe -I
-   artifacts\trainworld\scratch\t6995prep\sweep.py --cores 3 --check`, ~60 min) sets commute_reach_km CA, then
-   queue t6995-ca (tell orch 18 first: ~8 h). CA stays off vulnerable_at_home (her 12-20, 7% rule).
-   The 3 untracked notes/T-2106/plan_edit_IDN_*.waves.json are stale dry outputs; auto mode refused deleting them.
+2. **Canada (T-6995)**: both blockers landed: T-7281 (replan crash, d3a769578) and T-7282 (d1b5cefd1: `world_plan.py
+   refill` + the state's GB_CACHE stamp; the Cardston strip and whole lakes in one unit came from the 12-08 gap fill in
+   state.pkl). Live refill DONE 21:06 (8,874 units; backup data/work/pre-refill/state.None.pkl, 920 MB: delete once
+   Canada's kit works on the new state). T-7282 archived. **Opus helper w6995prep2 RUNNING since ~21:12** (brief
+   scratch/t6995prep/brief2.md, at most 2 cores until 22:00): redoes Canada's job on the refilled state (36 planned
+   rows; new zones Windsor, Saint John, Victoria etc.; Ottawa, Cape Breton, Cranbrook stay shipped; comparison in
+   scratch/t7282/cmp.txt, list-ca.txt; judged better), its retire spec, rows, waves and job file.
+   Then the reach sweep (`venv\Scripts\python.exe -I
+   artifacts\trainworld\scratch\t6995prep\sweep.py --cores 3 --check`, ~60 min) sets commute_reach_km CA, then queue
+   t6995-ca (tell orch 18 first: ~8 h) and drop the four held Canadian jobs. CA stays off vulnerable_at_home (her
+   12-20, 7% rule). The 3 untracked notes/T-2106/plan_edit_IDN_*.waves.json are stale; auto mode refused deleting them.
 3. **Queue leftovers**: t4722-spikes and t4722-outlines name closed T-4722: decide whether the 115 spiky outlines
    still need recutting (fold into each country's no-cut rebuild, or drop).
 4. **Open world tasks**: T-6814 (US code clean-up), T-7111, T-7178 (no-cut docs), T-7158, T-7201 (attractions),
