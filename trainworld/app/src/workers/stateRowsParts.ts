@@ -522,26 +522,31 @@ export function trackDifference(kept: TrackSets, whole: TrackSets): string | nul
   return kept.width.wide === whole.width.wide ? null : "wide";
 }
 
+type EdgeOwn = Pick<ClockEdge, "kind" | "setWay" | "autoWay" | "crossover">;
+
 /** an edge's row from its `edges_info` numbers at `ei[i]`, the sets and its own calls (T-4214: the one place a row is made) */
-export function edgeRow(id: number, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, kind: number, setWay: 0 | 1 | 2 | 3, autoWay: 0 | 1 | 2): ClockEdge {
+export function edgeRow(id: number, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, own: EdgeOwn): ClockEdge {
+  const { kind, setWay, autoWay, crossover } = own;
   const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), ss = tk.setSlots.get(id), sp = tk.spread.get(id), pn = tk.platNext.get(id);
-  return { id, a: ei[i + EDGE_COL.a], b: ei[i + EDGE_COL.b], tracks: ei[i + EDGE_COL.tracks], built: ei[i + EDGE_COL.built] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay,
+  return { id, a: ei[i + EDGE_COL.a], b: ei[i + EDGE_COL.b], tracks: ei[i + EDGE_COL.tracks], built: ei[i + EDGE_COL.built] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay, ...(crossover ? { crossover } : {}),
     lengthM: ei[i + EDGE_COL.length], cost: ei[i + EDGE_COL.cost], vminKmh: ei[i + EDGE_COL.speed], limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
     bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}),...(ss ? { setSlots: ss } : {}), ...(pn ? { platNext: pn } : {}), levelMin: ei[i + EDGE_COL.levelMin], levelMax: ei[i + EDGE_COL.levelMax] };
 }
 
-/** an edge's own calls: its kind, and on single track its way as set and as worked out */
-export function edgeOwn(a: TrackApi, id: number, tracks: number): { kind: number; setWay: 0 | 1 | 2 | 3; autoWay: 0 | 1 | 2 } {
+/** an edge's own calls: its kind, and on single track its crossover mark and ways */
+export function edgeOwn(a: TrackApi, id: number, tracks: number): EdgeOwn {
   const k = a.edge_kind(id);
   // T-3078: 1 is high speed, which is rail
-  return { kind: k >= 2 ? k : 0, setWay: (tracks === 1 ? a.edge_oneway(id) : 0) as 0 | 1 | 2 | 3, autoWay: (tracks === 1 ? a.edge_infer(id) : 0) as 0 | 1 | 2 };
+  return { kind: k >= 2 ? k : 0, crossover: tracks === 1 && a.edge_crossover(id),
+    setWay: (tracks === 1 ? a.edge_oneway(id) : 0) as 0 | 1 | 2 | 3, autoWay: (tracks === 1 ? a.edge_infer(id) : 0) as 0 | 1 | 2 };
 }
 
 /** whether kept row `r` is what `edgeRow` would make now */
-export function edgeSame(r: ClockEdge, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, kind: number, setWay: number, autoWay: number): boolean {
+export function edgeSame(r: ClockEdge, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, own: EdgeOwn): boolean {
+  const { kind, setWay, autoWay, crossover } = own;
   const id = ei[i], bs = tk.bundles.get(id), pt = tk.planned.get(id);
   return r.a === ei[i + EDGE_COL.a] && r.b === ei[i + EDGE_COL.b] && r.tracks === ei[i + EDGE_COL.tracks] && r.built === (ei[i + EDGE_COL.built] === 1) && r.off === s.offEdges.has(id) && r.hsr === s.hsrEdges.has(id) && r.kind === kind && r.oneWay === (s.oneWays.get(id) ?? 0)
-    && r.join === (s.joins.get(id) ?? 0) && r.limit === (s.limits.get(id) ?? 0) && r.ramp === (s.ramps.get(id) ?? 0) && r.setWay === setWay && r.autoWay === autoWay
+    && r.join === (s.joins.get(id) ?? 0) && r.limit === (s.limits.get(id) ?? 0) && r.ramp === (s.ramps.get(id) ?? 0) && r.setWay === setWay && r.autoWay === autoWay && Boolean(r.crossover) === Boolean(crossover)
     && r.bundle === (bs?.[0] ?? 0) && r.slot === (bs?.[1] ?? 0) && sameNumbers(r.offsets ?? NO_OFFSETS, tk.offsets.get(id) ?? NO_OFFSETS) && sameNumbers(r.spread ?? NO_OFFSETS, tk.spread.get(id) ?? NO_OFFSETS) && sameNumbers(r.ways ?? NO_OFFSETS, tk.ways.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.planned ?? NO_OFFSETS, pt?.[0] ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, pt?.[1] ?? NO_OFFSETS)
     && sameNumbers(r.loose ?? NO_OFFSETS, tk.loose.get(id) ?? NO_OFFSETS)

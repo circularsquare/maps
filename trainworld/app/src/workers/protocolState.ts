@@ -184,6 +184,7 @@ export interface ClockEdge {
   setWay: 0 | 1 | 2 | 3;
   /** T-3137 C4: the way the edge's run takes by itself (`TrackApi::edge_infer`): 0 both, 1 a to b, 2 b to a */
   autoWay: 0 | 1 | 2;
+  crossover?: boolean;
   lengthM: number;
   /** US$M */
   cost: number;

@@ -484,11 +484,11 @@ export class StateRows {
       const id = ei[i];
       live.add(id);
       this.work.edges++;
-      const { kind, setWay, autoWay } = edgeOwn(a, id, ei[i + EDGE_COL.tracks]);
+      const own = edgeOwn(a, id, ei[i + EDGE_COL.tracks]);
       const r = kept.get(id);
-      if (r && edgeSame(r, ei, i, sets, tk, kind, setWay, autoWay)) continue;
+      if (r && edgeSame(r, ei, i, sets, tk, own)) continue;
       if (!r) order = true;
-      kept.set(id, edgeRow(id, ei, i, sets, tk, kind, setWay, autoWay));
+      kept.set(id, edgeRow(id, ei, i, sets, tk, own));
       chg.add(id);
     }
     for (const id of ids) if (!live.has(id) && kept.delete(id)) { chg.add(id); order = true; }
@@ -511,9 +511,9 @@ export class StateRows {
       // T-4113: the edge's own calls where the read takes it again, or anything bulk about it moved
       const deep = !r || sc.all || sc.edges.has(id) || (r.a !== ei[i + EDGE_COL.a] || r.b !== ei[i + EDGE_COL.b] || r.tracks !== tracks || r.built !== built || r.off !== off || r.hsr !== hsr || r.oneWay !== oneWay || r.join !== join || r.limit !== limit || r.ramp !== ramp);
       if (deep) this.work.edges++;
-      const { kind, setWay, autoWay } = !deep ? r! : edgeOwn(a, id, tracks);
-      if (!r || !edgeSame(r, ei, i, sets, tk, kind, setWay, autoWay)) {
-        r = edgeRow(id, ei, i, sets, tk, kind, setWay, autoWay);
+      const own = !deep ? r! : edgeOwn(a, id, tracks);
+      if (!r || !edgeSame(r, ei, i, sets, tk, own)) {
+        r = edgeRow(id, ei, i, sets, tk, own);
         kept.set(id, r);
       }
       seen.add(id);
@@ -760,8 +760,8 @@ export class StateRows {
       const id = ei[i];
       changed.set(id, [ei[i + EDGE_COL.a], ei[i + EDGE_COL.b]]);
       if (edges && sets && tk) {
-        const { kind, setWay, autoWay } = edgeOwn(a, id, ei[i + EDGE_COL.tracks]);
-        edges.push(edgeRow(id, ei, i, sets, tk, kind, setWay, autoWay));
+        const own = edgeOwn(a, id, ei[i + EDGE_COL.tracks]);
+        edges.push(edgeRow(id, ei, i, sets, tk, own));
       }
     }
     return changed;

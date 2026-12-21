@@ -33,6 +33,11 @@ impl TrackApi {
         if n.edge_ok(edge) { n.edge_infer[edge as usize] } else { 0 }
     }
 
+    pub fn edge_crossover(&self, edge: u32) -> bool {
+        let n = &self.w.net;
+        n.edge_ok(edge) && n.edge_recs[edge as usize].is_crossover()
+    }
+
     /// The edges that run one way (`edge_way`), as pairs: edge, way.
     pub fn oneway_edges(&self) -> Vec<u32> {
         let n = &self.w.net;

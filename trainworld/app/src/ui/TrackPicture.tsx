@@ -8,7 +8,7 @@
 
 import { useRef } from "preact/hooks";
 import { t } from "../i18n";
-import { addTrackPicked, bpPicked, canMakeAuto, directTracks, onePlace, oneWayPieces, onlyOneKind, pickedTracks, pickPlace, pickStretch, selectPicked, type DirectionTarget } from "../game/blueprintPick";
+import { addTrackPicked, bpPicked, canMakeAuto, directTracks, onePlace, oneWayPieces, onlyOneKind, pickedTracks, pickPlace, pickStretch, selectPicked, withoutCrossovers, type DirectionTarget } from "../game/blueprintPick";
 import { boundOf, isPicked, placeTracks, type Bound, type PlaceTrack } from "../game/oneTrack";
 import type { TrackEdge } from "../game/types";
 import { tool } from "../game/ui";
@@ -65,7 +65,8 @@ export function pickPictureTrack(edge: number, slot: number | null, whole?: numb
 }
 
 export function TrackPicture() {
-  const p = bpPicked.value, w = world.value;
+  const w = world.value, pick = bpPicked.value;
+  const p = w ? withoutCrossovers(w, pick) : pick;
   const one = w ? onePlace(p) : null;
   const stretch = w && one === null ? pickStretch(p) : null;
   const place = w ? pickPlace(p, one, stretch) : null;

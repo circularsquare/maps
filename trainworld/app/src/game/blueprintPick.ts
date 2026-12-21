@@ -251,7 +251,7 @@ function wayGround(p: BpPicked, edge: number) {
     for (const e of from) for (const g of [e.a, e.b]) straight = Math.min(straight, nodeDist(w, target.a, g), nodeDist(w, target.b, g));
     return m > DETOUR_FACTOR * straight + DETOUR_M;
   };
-  return { target, from, picked, adj: adjacency(usable), detour };
+  return { target, from, picked, adj: adjacency(usable.filter((e) => !e.crossover)), detour };
 }
 
 /** T-1680: the pieces on the shortest track path from the pick to `edge` (that piece included),
@@ -313,13 +313,13 @@ export async function addTrackPicked(pieces: number[], side: -1 | 1, preview: { 
   if (tool.peek() === "select") selectPicked();
 }
 
-/** T-3101: the picked single-track pieces (no crossover), the ones the track panel's one-way switch applies to. */
+/** T-3101: the picked single-track pieces for the one-way switch. */
 export function oneWayPieces(p: BpPicked): TrackEdge[] {
   const picked = new Set(p.edges);
   return (world.peek()?.edges ?? []).filter((e) => picked.has(e.id) && e.tracks === 1);
 }
 
-/** T-3525: the picked pieces a speed limit can go on (no crossover). */
+/** T-3525: the picked pieces for the speed limit control. */
 export function limitPieces(p: BpPicked): TrackEdge[] {
   const picked = new Set(p.edges);
   return (world.peek()?.edges ?? []).filter((e) => picked.has(e.id));
@@ -466,7 +466,7 @@ export const pickedState = computed(() => {
   return { edges: p.edges.length, stations: p.stations.length, off, built: !!p.built, level: level ?? null, hsr, regular, tram, places, placeM };
 });
 
-/** T-1898: track that can be high-speed or regular (`TrackApi::set_edges_kind`, and T-3059's rebuild for built track): double, no crossover.
+/** T-1898: track that can be high-speed or regular (`TrackApi::set_edges_kind`, and T-3059's rebuild for built track).
  * Tram track (`tram` in `pickedState`) can become either, and rail tram (T-3088, T-3108). */
 const canBeHsr = (e: TrackEdge) => specOf(e).family === TRACK_SPECS.regular.family;
 
@@ -687,6 +687,12 @@ effect(() => {
     if (p.tracks && tool.peek() === "select") selectPicked();
   }
 });
+/** A crossover is not a branch of the stretch. Keep a crossover-only pick for its own refusal reason. */
+export function withoutCrossovers(w: WorldView, p: BpPicked): BpPicked {
+  const edges = p.edges.filter((id) => !edgeOf(w, id)?.crossover);
+  return edges.length && edges.length !== p.edges.length ? { edges, stations: p.stations, built: p.built, tracks: p.tracks } : p;
+}
+
 /** T-3746: the one piece of track the pick is, or null; T-3950: or one place's tracks, a piece from each slot of one
  * bundle (4 tracks picked whole), its first piece then. */
 export function onePlace(p: BpPicked): number | null {

@@ -643,13 +643,16 @@ fn t7175_ramp_box_end_uses_nudged_cut() {
 fn t7345_crossovers_left_alone() {
     use crate::track::wasm::test_util::{draw_xo, scenes};
 
-    for built in [false, true] {
+    for (built, built_xo) in [(false, false), (true, true), (true, false)] {
         let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
         a.set_auto_crossovers(false);
+        if built && !built_xo {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
         draw_xo(&mut a, 1080.0, 2.0, 1200.0, -2.0);
         draw_xo(&mut a, 2800.0, 2.0, 2920.0, -2.0);
         let id = line(&mut a, &stations);
-        if built {
+        if built_xo {
             assert_eq!(a.construct_all(), 0, "{}", a.issues());
         }
         let status0 = (a.line_broken(id), a.w.svc.lines[id as usize].running);
@@ -673,6 +676,11 @@ fn t7345_crossovers_left_alone() {
 
         // Two adds with crossovers in the pick: crossovers untouched and uncharged, line status kept.
         let main_double: f64 = main.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum();
+        let check_marks = |a: &TrackApi| {
+            assert!(xos.iter().all(|&e| a.edge_crossover(e)));
+            assert!(main.iter().all(|&e| !a.edge_crossover(e)));
+        };
+        check_marks(&a);
         for want in [3u8, 4] {
             let main_cost0: f64 = main.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum();
             let bp0 = a.blueprint_cost();
@@ -683,12 +691,24 @@ fn t7345_crossovers_left_alone() {
             assert!(p[0] > 0.0, "built={built} want={want}: {p:?}");
             assert_eq!(&p[1..3], &[main.len() as f64, main.len() as f64], "built={built} want={want}: {p:?}");
             assert_eq!(a.add_track(&all, 0), 0, "built={built} want={want}: {}", a.issues());
+            check_marks(&a);
             for &e in &main {
                 assert_eq!(a.w.net.edge_tracks[e as usize], want, "built={built} edge {e}");
             }
             for (e, rec0, cost0) in &xo_before {
                 assert_eq!(&a.w.net.edge_recs[*e as usize], rec0, "built={built} want={want} xo {e} record changed");
                 assert_eq!(a.w.net.edge_cost[*e as usize], *cost0, "built={built} want={want} xo {e} cost changed");
+                let net = &a.w.net;
+                for end in [0, 1] {
+                    let node = net.end_node(*e, end);
+                    let mut added = net.node_ports[node as usize].ends().iter().copied().filter(|p| main.contains(&(p >> 1))).map(|p| {
+                        let edge = p >> 1;
+                        let slot = net.edge_recs[edge as usize].slot_of(want - 1).unwrap() as usize;
+                        (edge, (p & 1) as usize, slot)
+                    });
+                    let (edge, at, slot) = added.next().unwrap();
+                    assert_eq!(net.track_partner(edge, at, slot), Some(added.next().unwrap()), "xo {e} end {end} want={want}");
+                }
             }
             let main_rise: f64 = main.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum::<f64>() - main_cost0;
             assert!((main_rise - 0.4 * main_double).abs() < 1e-5, "built={built} want={want}: main rise {main_rise} vs 0.4 * {main_double}");

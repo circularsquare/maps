@@ -143,6 +143,7 @@ export interface TrackEdge {
   /** T-3137 C4: the stored way (`ClockEdge.setWay`) and the automatic one (`autoWay`); absent 0 */
   setWay?: 1 | 2 | 3;
   autoWay?: 1 | 2;
+  crossover?: boolean;
   lengthM: number;
   /** build cost, US$ */
   cost: number;
