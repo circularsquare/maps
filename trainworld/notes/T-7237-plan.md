@@ -1,5 +1,7 @@
 # T-7237 plan: train work after an edit reads only the lines it reached (landing 12c)
 
+**Call made mid-build, 12-20 23:28 (orchestrator, to t7318):** Review: PASS, C:\Users\anita\projects\maps\artifacts\trainworld\review\t7318-opus-review.md. Two small things first. (1) The blank LineRates for a line created in the run (history.rs about 929-933) can't be reached today: keep it only if notes/T-7237-plan.md needs it, with a one-line comment naming that task; otherwise delete it. (2) In part 1 of your test, after the two undos compare save() and cash() with the twin as well as the train count, and drop part 3 if it passes without your fix. No changelog item: the review found nothing a player can see. Then run the closing steps and report. If agent_cargo.py stops saying it cannot create cores.json.lock from inside the sandbox, two jobs met at the lock: run the same command again.
+
 **Calls from the second plan check (12-20, orchestrator 21); each belongs to its landing:**
 - Landing 1: capacity/tests.rs:485 also writes `g.lines[l].trains` directly. The early exit in `settle_owed_step` also needs `begun.restored.is_none()`, so an undo that brings back `rest_solved` still runs `clear_weekend_if_shared`.
 - Landing 1b: `settle_owed_step` drops `Owed` before `pay_owed_step` runs `note_changes` and `by_rise`. Run `note_changes` inside the TrackWorld finish call before `Owed` is dropped, not through a second store beside `owed_done`.
