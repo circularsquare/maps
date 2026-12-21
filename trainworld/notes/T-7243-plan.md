@@ -3,6 +3,8 @@
 From master's code on 2026-12-21; nothing was run. Paths are under `trainworld/sim/src/track/` unless they start with `trainworld/`.
 What she said yes to (a-2026-12-20-5 item 3: "yes i think? since this causes bugs"). No goal is made less true. Track rules: 0 rows added, 0 removed.
 
+**Added after the check (12-21), part of the plan:** `space_one` and `autospace_noop_reason` (`gap_pass/auto.rs`) widen the range by 1e-4 s, so a train a hair after midnight could still step onto the day before. Hold each candidate inside `[lo, hi]` and use the same bounds in both. Test: a departure at 0:00:14.99995 stays on its day.
+
 ## Model
 - **Invariant: no shift, the player's or the game's, is allowed past the local day of the train's pattern departure** (from
   that day's midnight up to 0.5 s before the next).
