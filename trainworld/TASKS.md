@@ -89,7 +89,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-6260 [P2] {L:loading} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2
+- T-6260 [P2] {L:loading} {after:T-7310} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2
   - Context: Measured 12-14: splitting markets across workers costs nothing; late November's master (about 70 s) is the fair base. Bench 12-16 (notes/T-6269-bench-resaved-2026-12-16.md, 2 runs): master takes 122.6 s on the re-saved NYC save against 79.2 s on the 0.4 save, same rail trips, more CPU, 72.7 vs 52.0 MB down. Players have re-saved saves: find that gap first.
   - Goal: NYC's load calculates trips within 20% of late November's 70 s
 - T-6596 [P2] {L:loading} {goal:P2} Tokyo loads and edits within 20% of v0.4.7 (taking, 2026-12-21, agent t6596)
@@ -632,14 +632,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7130 [P3] {L:releases} The live page check reads the entry script
   - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
   - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
-- T-7332 [P1] {L:releases} {after:T-7333} Clicking a save always opens it or says why
+- T-7332 [P1] {L:releases} Clicking a save always opens it or says why (taking, 2026-12-21, agent t7332)
   - Context: One beta player: clicking a save does nothing. That case can't be told from the report. In the code, when browser storage is full or refuses, copying a 0.4 save or fetching an account save fails with no message, and after one hang every later click is ignored. 0.5.1 sends every 0.4 player down this path. Findings: artifacts/trainworld/review/reports-1221-saves.md.
   - Goal: A click on any save opens it, or says on that save what went wrong and what to do
   - Other: Player reports group g134
-- T-7333 [P1] {L:releases} Converting a 0.4 save never loses the original (taking, 2026-12-21, agent t7333)
-  - Context: Found while planning T-7332: with browser storage full, a failed copy of the original is ignored and the converted save is written over it. Write both in one step, or neither. Lands before T-7332 and before 0.5.1, when every 0.4 player converts.
-  - Goal: After a conversion with storage full, the 0.4 save is still there and opens as before
-  - Other: Plan: notes/T-7333-plan.md
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line

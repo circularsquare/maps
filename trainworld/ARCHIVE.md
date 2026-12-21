@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7333 [P1] {L:releases} Converting a 0.4 save never loses the original (2026-12-21): The write that replaces a 0.4 save in its slot stores that save as the kept original in the same storage transaction, or neither is written: full storage, a second tab, an account copy and a crash can no longer lose it. No live or beta player could meet the fault. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7219 [P3] {L:track-rework} Single track ways read the stored branch marks (2026-12-21): A track's direction reads the stored branch marks, so a branch, siding or crossover off it changes no other track's way; one the player set one-way still ends an automatic stretch. The old group model is deleted. Close check (Claude Opus): done.
 - T-7192 [P2] {L:passing-tracks} Lines set by train count overtake in both directions (2026-12-21): Where the overtaking waits would make a train miss its next departure, the line stands a whole headway longer at its end. The number is found by the edit, stored in the save and never worked out again on load. Close check (Claude Opus): done.
 - T-4484 [P3] {L:other-modes} Monorail at crossings and ramps (2026-12-21): Trams and busways give way to monorail at flat crossings, monorail ramps aim for 135 m, and it never goes under. The three facts are values of each track kind; no tool offers monorail yet. Close check (Neon): done.
