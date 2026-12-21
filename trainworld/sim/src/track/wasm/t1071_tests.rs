@@ -606,7 +606,7 @@ fn load_lowers_two_lines_together_for_free_off_history() {
     for l in [id, copy] { a.w.net.line_trains[l as usize] = Some([20; 3]); }
     let bytes = a.save();
     a.set_cash(1.0);
-    a.set_fleet(0);
+    a.set_fleets(&[]);
     assert!(a.load(&bytes));
     assert!(a.take_counts_lowered());
     assert!(!a.take_counts_lowered());

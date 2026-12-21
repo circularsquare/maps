@@ -96,7 +96,17 @@ export function cleanNewHeadways(v: unknown): NewHeadways {
   return out;
 }
 
-export interface SaveHeader {
+/** Owned counts in money.rs FLEET_ROWS order. Absent fields mean zero. */
+export const FLEET_FIELDS = [
+  "fleet", "fleetFast", "fleetBus", "fleetFerry", "fleetTram", "fleetFerrySmall", "fleetFerryLarge", "fleetBusArt", "fleetMonorail",
+] as const;
+type FleetField = typeof FLEET_FIELDS[number];
+
+export function fleetFields<T>(value: T): Record<FleetField, T> {
+  return Object.fromEntries(FLEET_FIELDS.map(key => [key, value])) as Record<FleetField, T>;
+}
+
+export interface SaveHeader extends Partial<Record<FleetField, number>> {
   game: "anitabuilder";
   format: number;
   city: string;
@@ -112,21 +122,6 @@ export interface SaveHeader {
   /** T-2022: its payment a day, US$M, and the game days of payments left; absent before T-2022 */
   loanPay?: number;
   loanDays?: number;
-  /** cars owned */
-  fleet: number;
-  /** high-speed cars owned (T-817; absent in older saves) */
-  fleetFast?: number;
-  /** T-1464: buses owned; absent for none */
-  fleetBus?: number;
-  /** T-5565: Articulated buses owned (`fleetBus` is Standard's); absent for none */
-  fleetBusArt?: number;
-  /** T-2194: boats owned; absent for none */
-  fleetFerry?: number;
-  /** T-3892: Small and Large boats owned (`fleetFerry` is Medium's); absent for none */
-  fleetFerrySmall?: number;
-  fleetFerryLarge?: number;
-  /** T-2926: tram cars owned; absent for none */
-  fleetTram?: number;
   /** fare curve (game/fareCurve.ts): its first stretch as a base and rate, and its nodes (none in a save from before T-883) */
   fares: { base: number; perKm: number; nodes?: [number, number][]; scales?: Record<string, number>; byCity?: boolean; cityScales?: Record<string, number>; baseline?: string; basis?: "usd"; income?: number; hsr?: number; ferry?: number; ferrySmall?: number; ferryLarge?: number; bus?: number; brt?: number; transfer?: number; ref?: string; lines?: Record<string, number>; zones?: { id: number; name: string; prices: number[]; off?: boolean }[]; zoneNext?: number };
   /** recent days, oldest first (today last) */
@@ -366,8 +361,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 
 /** T-1826: every header field this build reads, so a field added to `SaveHeader` must be listed. */
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
-  game: true, format: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, fleet: true, fleetFast: true,
-  fleetBus: true, fleetBusArt: true, fleetFerry: true, fleetFerrySmall: true, fleetFerryLarge: true, fleetTram: true, fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, hidden: true, schematic: true, mode: true, start: true,
+  game: true, format: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, hidden: true, schematic: true, mode: true, start: true,
   dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, home: true, copy: true, lineage: true, modded: true, borders: true, legacyAsked: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */

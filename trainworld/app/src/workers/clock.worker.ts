@@ -1089,7 +1089,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   debugCash: (msg) => {
     if (!import.meta.env.DEV) return;
     cs.api!.set_cash(msg.cash);
-    if (msg.fleet) { cs.api!.set_fleet(cs.api!.cars_needed()); cs.api!.set_fleet_fast(cs.api!.cars_needed_fast()); }
+    if (msg.fleet) cs.api!.set_fleets(cs.api!.fleet_needed());
     sendMoney();
   },
   flipSide: (msg) => {

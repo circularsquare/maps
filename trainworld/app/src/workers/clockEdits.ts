@@ -103,8 +103,8 @@ function pickChanged(a: TrackApi, r: number): Applied {
  * trains those services bought. */
 function withAutoFast(a: TrackApi, line: number, edit: () => number): Applied {
   settleOwedNow();
-  const was = [a.cash(), a.fleet(), a.fleet_fast()] as const;
-  const back = () => (a.take_back(), a.set_cash(was[0]), a.set_fleet(was[1]), a.set_fleet_fast(was[2]));
+  const cash = a.cash(), fleets = a.fleets();
+  const back = () => (a.take_back(), a.set_cash(cash), a.set_fleets(fleets));
   const r = edit();
   if (r !== 0 || !a.line_path(line).length) return { r };
   const fast = hsrShare(a, line) > 0.5;

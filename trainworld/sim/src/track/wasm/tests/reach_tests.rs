@@ -186,7 +186,7 @@ fn t6340_built_automatic_crossover_moves_charged_as_new() {
         let mut b = api_rich();
         assert!(b.load(&a.save()));
         // The game restores owned cars separately from the network, from the save header.
-        b.set_fleet(a.fleet());
+        b.set_fleets(&a.fleets());
         b
     }
     let (mut twin, n, _, l) = terminus_line(true);
@@ -1076,7 +1076,7 @@ fn t7329_reload_two_way_and_twice_and_between_ends() {
     let (orig, _, _) = make_tw();
     let mut loaded = api_rich();
     assert!(loaded.load(&orig.save()));
-    loaded.set_fleet(orig.fleet());
+    loaded.set_fleets(&orig.fleets());
     let lc0 = loaded.cash();
     assert_eq!(loaded.construct_all(), 0, "{}", loaded.issues());
     let l_charge = lc0 - loaded.cash();

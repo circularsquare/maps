@@ -347,7 +347,9 @@ function owedStopScenes() {
   const api = load(), rnd = rng(209713), o = ops(api, rnd);
   const hdr = JSON.parse(raw.subarray(8, 8 + raw.readUInt32LE(4)).toString('utf8'));
   app.cs.epoch = Math.max(0, Math.floor((hdr.clock ?? 0) / 86400)) * 86400 + 8 * 3600;
-  api.set_fleet(200);
+  const fleets = api.fleets();
+  fleets[0] = 200;
+  api.set_fleets(fleets);
   state();
   const findRun0Dep = (lineId) => {
     if (!lastTrips) return NaN;

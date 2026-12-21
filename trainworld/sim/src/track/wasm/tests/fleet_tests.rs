@@ -1,6 +1,19 @@
 use super::*;
 
 #[test]
+fn t7299_owned_fleets_replace_all_counts() {
+    let mut a = api();
+    a.set_fleets(&[1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert_eq!(a.fleets(), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    a.set_fleets(&[12, 11]);
+    assert_eq!(a.fleets(), [12, 11, 0, 0, 0, 0, 0, 0, 0]);
+    a.set_fleets(&[9, 8, 7, 6, 5, 4, 3, 2, 1, 10]);
+    assert_eq!(a.fleets(), [9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    a.set_fleets(&[]);
+    assert_eq!(a.fleets(), [0; FLEETS]);
+}
+
+#[test]
 fn auto_trains_is_the_fewest_that_hold_the_headway() {
     assert_eq!(auto_trains(900.0, 300), 3);
     assert_eq!(auto_trains(901.0, 300), 3, "half a percent over is the same headway");

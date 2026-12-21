@@ -22,26 +22,23 @@ impl TrackApi {
     pub(super) fn spendable(&self) -> f64 {
         if self.unlimited { f64::INFINITY } else { self.cash }
     }
+    pub fn fleets(&self) -> Vec<u32> {
+        self.fleet.to_vec()
+    }
+    pub fn set_fleets(&mut self, counts: &[u32]) {
+        self.fleet = std::array::from_fn(|i| counts.get(i).copied().unwrap_or(0));
+    }
     /// Cars owned (T-028).
     pub fn fleet(&self) -> u32 {
         self.fleet[0]
-    }
-    pub fn set_fleet(&mut self, cars: u32) {
-        self.fleet[0] = cars;
     }
     /// High-speed cars owned (T-817).
     pub fn fleet_fast(&self) -> u32 {
         self.fleet[1]
     }
-    pub fn set_fleet_fast(&mut self, cars: u32) {
-        self.fleet[1] = cars;
-    }
     /// Buses owned (T-1464).
     pub fn fleet_bus(&self) -> u32 {
         self.fleet[2]
-    }
-    pub fn set_fleet_bus(&mut self, buses: u32) {
-        self.fleet[2] = buses;
     }
     /// Buses the running bus lines need now (T-1464).
     pub fn buses_needed(&self) -> u32 {
@@ -51,9 +48,6 @@ impl TrackApi {
     pub fn fleet_bus_art(&self) -> u32 {
         self.fleet[7]
     }
-    pub fn set_fleet_bus_art(&mut self, buses: u32) {
-        self.fleet[7] = buses;
-    }
     /// Articulated buses the running bus lines need now (T-5565).
     pub fn buses_needed_art(&self) -> u32 {
         cars_needed(&self.w)[7]
@@ -61,9 +55,6 @@ impl TrackApi {
     /// Boats owned (T-2193).
     pub fn fleet_ferry(&self) -> u32 {
         self.fleet[3]
-    }
-    pub fn set_fleet_ferry(&mut self, boats: u32) {
-        self.fleet[3] = boats;
     }
     /// Medium boats the running ferry lines need now (T-2193).
     pub fn boats_needed(&self) -> u32 {
@@ -73,15 +64,9 @@ impl TrackApi {
     pub fn fleet_ferry_small(&self) -> u32 {
         self.fleet[5]
     }
-    pub fn set_fleet_ferry_small(&mut self, boats: u32) {
-        self.fleet[5] = boats;
-    }
     /// Large boats owned (T-3892).
     pub fn fleet_ferry_large(&self) -> u32 {
         self.fleet[6]
-    }
-    pub fn set_fleet_ferry_large(&mut self, boats: u32) {
-        self.fleet[6] = boats;
     }
     /// Small and Large boats the running ferry lines need now (T-3892).
     pub fn boats_needed_small(&self) -> u32 {
@@ -112,9 +97,6 @@ impl TrackApi {
     /// Tram sections owned (T-2926).
     pub fn fleet_tram(&self) -> u32 {
         self.fleet[4]
-    }
-    pub fn set_fleet_tram(&mut self, sections: u32) {
-        self.fleet[4] = sections;
     }
     /// Tram sections the running tram lines need now.
     pub fn trams_needed(&self) -> u32 {
