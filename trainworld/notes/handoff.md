@@ -1,22 +1,22 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 0f1b9f4b-25fe-4017-82d2-e69edf0c4763, name trainworld orchestrator 16, account 1 (app), since 2026-12-21 16:48
-Updated: 2026-12-21 17:53
+Updated: 2026-12-21 18:04
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (16 while she is away, back to 14 when she returns).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.5, live 0.4.7.4; no hotfixes unless she calls one. Keep 5-7 slots full (the launch refuses an eighth), one always a simplification. Her words today: scratch/orchestrator/her-words-orch{3,8,9,11,12,14,16}-2026-12-21.md. World data (world data orch 0) has 4 cores by day, 6 at night: Canada's full redraw is running; message it "pause for T-x", then "landed".
 **0. Anita is away about 24 h from 12-21 11:41** but writes in this tab now and then (17:30-18:00). New sessions start only on a turn she began; standbys E to H are used in order. **Opus builds by default until 12-25** (docs/orchestrator.md "Current settings"); never mention Claude usage to her, she watches it herself. A track plan that adds or rewords a rule waits for her: file the ask and take the next task.
 **1. Next update: 0.5.1, the merged beta**, in a few days: notes/plan-0.5.1.md. The daily complaints scan is due 12-22 (Discord read 12-21 17:30; 15 new in-game reports fetched, not sorted). The smoke passed on master 12-21 14:45 (about 207b4bbbb) and on 8800.
-**2. 8800 is at 219187df9**, about 105 commits behind: rebuild once T-7381 is in (docs/orchestrator/publish.md first). Push once nothing is mid-landing (over 50 unpushed).
-**3. Next starts, all Opus, `brief.py <id>`:** after T-7227 lands: **T-7389** (P1, before 0.5.1), then T-7343 (simplification), T-7203, T-7339, T-7359, T-7313 (landing 2 of notes/T-7237-plan.md; give `--files` from its block), T-7228, T-7229, T-7337, T-7396; T-7352 after T-7339. After T-7381: **T-7350**, and T-7363's Helium run. After T-7379: **T-7370**. T-7389 and T-7343 share net.rs: one at a time. T-6804 and T-6807 wait for section 6; T-6948 lacks only New York timings.
+**2. 8800 is at 219187df9**, about 105 commits behind: rebuild once T-7381 is in (docs/orchestrator/publish.md first). Pushed 18:02.
+**3. Next starts, all Opus, `brief.py <id>`; board full at 7:** T-7222 (checked, PASS), T-7203, T-7396 (simplification; put both fixes of its check in `--decisions`), T-7343 (simplification): each waits for net.rs, held by t7381, t7380 and t7389. Then T-7339 (T-7352 after it), T-7313 (landing 2 of notes/T-7237-plan.md; give `--files` from its block), T-7228, T-7229, T-7337. After T-7381: **T-7350**, and T-7363's Helium run. After T-7379: **T-7370** (plan checked, PASS), then T-7398 and T-7399 (split from it 12-21, need plans). T-6804 and T-6807 wait for section 6; T-6948 lacks only New York timings.
 **4. Running:**
-- **t7227** (blueprint crossovers): review passed after one fix; `finish` running (log scratch/orchestrator/finish-t7227.log), rechecking since T-7385 changed sim/.
+- **Opus builders (Agent tool, end with this session):** **t7389** (T-7389, P1, before 0.5.1), **t7380** (T-7380), **t7359** (T-7359). Review each with Neon.
 - **t7381** (Neon): 0.4 saves saved again in the beta; Opus review passed 16:46. Held saves gave one failure, Sao Paulo day 925 L16, run 1 leaves its old way 13 m away; it is comparing. Land, rebuild 8800.
-- **t7379** (Neon, redraw 1a): 23% of today's time on New York, 33% on Asia. Fixing the Opus review's findings (review/t7379-T-7379-code-written-20261221165959689494-opus.md); told 17:33 to diagnose places_nyc_px_steps_and_single_owner before another run. The z14 mem_diff count (1,259 against 591) may not change to a bare number.
+- **t7379** (Neon, redraw 1a): resumed 18:01 with an approved plan change (review/t7379-T-7379-final-20261221175843690016-opus.md): joins located to 10 m, coarse steps between. Expected Asia about 33% of today's time; it stops if over 50%. Its z14 count may not change to a bare number.
 - **t7397** (Neon, T-7397 P1, her ask): 75-minute session on natteru's save to find the lag players get after an hour; if master is fine, the same on 0.5.0.5. Report about 20:00-21:30.
 - **t7193r** (Neon, her ask): why natteru's IC1 waits behind Line 20, stops that can't be renamed while a line is edited, HWTra's single-into-double junctions; writes notes/discord-2026-12-21.md in its tree. Then tell her and file the fixes.
-- **Opus planners:** T-7370, T-7396, T-7380 (notes/T-x-plan.md), T-7222 again with her 12-20 answers (scratch/orchestrator/T-7222-plan-v2.md). Each then gets a Neon plan check.
-- **Closed today by orchestrator 16:** T-7391, 7392, 7394, 7395. Landed: T-7393, 7390, 7385, 7371.
+- **Compaction trial** (docs/orchestrator.md "Your own cycling"): the hook and skill changes wait for Anita's yes in the settings changer's tab.
+- **Closed today by orchestrator 16:** T-7391, 7392, 7394, 7395. Landed: T-7393, 7390, 7385, 7371, 7227.
 - **T-7363:** 25 public saves converted on master 5079011e7 (scratch/t7363/community-results.json): 7 saves lose 10 lines that ran in the beta (C15 2, C13 2, C02 2, C23, C07, C06, C10), 11 gain track, **C02 loses 12.7 m, look at it first**, C08 and C01 take over 300 s in every build. A Helium run repeats it on master and adds it to review/convert-survey-2026-12-21.md. Its survey.mjs reads the WASM in tree t7363: keep the tree.
 - **Settings changer** asks her itself for one more test of the four denied tool groups and the skills.
 **5. Models:** every Claude started from the tools runs Opus 5.6; an Opus builder started with the Agent tool takes only the short name, so check which one it runs. world data orch 0 is on 5.5.
@@ -29,7 +29,7 @@ Updated: 2026-12-21 17:53
 **Paused:** T-6838, T-6275 (NYC packs).
 **Trees kept, no agent:** t7347, t7363, t6366 (hers), t5900 (the 0.4.7.4 backport, until 0.5.1), t6846 (world data's), t7336.
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Task ids:** next free after T-7397 (world data shares the range).
+**Task ids:** next free after T-7399 (world data shares the range).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
