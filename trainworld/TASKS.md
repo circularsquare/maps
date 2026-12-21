@@ -265,7 +265,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7355: an edit that changes service clears every period and runs crowding again from free flow, 2-3 rounds each. Starting from the loads before the edit could save up to 9 of 15 period rounds on Berlin and 11 of 17 on New York, on edits only, not on load. Figures may move a little; say by how much.
   - Goal: Calculating trips after an edit takes fewer crowding rounds
   - Other: notes/T-7355.md
-- T-7391 [P2] {L:solve-speed} Stops one line serves need no search of their own
+- T-7391 [P2] {L:solve-speed} Stops one line serves need no search of their own (taking, 2026-12-21, agent t7391-count)
   - Context: T-7355 measured it: a stop served by one line, with no walk to change, can be reached only along that line, so its times follow from where the line is entered. Exact, no figures move. Cuts 19-31% of searches on Berlin, New York and Belgrade with 3-10 bus lines, 14% on bus-heavy Belgrade. T-2652 already skips such stops as origins.
   - Goal: Calculating trips searches 20-30% less on a save with a few bus lines, with the same figures
   - Other: notes/T-7355.md
@@ -503,15 +503,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7369 [P1] {L:track-drawing} {goal:L3} Redraw S, one stored place reaches the drawn stroke (taking, 2026-12-21, agent t7369)
-  - Context: Landing S of the build plan: every stroke point of New York gets one constant place from Rust, read in the shader and on the CPU by the same rule. Behind a switch that is off. Astra, about 120 min.
-  - Goal: A place worked out in Rust is what the map draws, with nothing changed while the switch is off
-  - Other: Plan: notes/T-7369-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7370 [P1] {L:track-drawing} {after:T-7379} {goal:L3} Redraw 1b, order, places, widths and edits in Rust
   - Context: Landing 1b: the order in each bundle, seven places a point, widths, and making again only what an edit touches. When bundles open while zooming: her bundling rule, yes 12-21 (goal L3, notes/line-bundles-2026-12-21.md). No loose ends at Woodside. Has a timing stop. Neon, about 160 min.
   - Goal: The whole layout takes no longer than the drawing players have now, and an edit moves only the bundles it reached
   - Other: Plan: notes/T-7370-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7371 [P1] {L:track-drawing} {after:T-7369} {goal:L3} Redraw 2a, joins, zoomed-out copies and posting
+- T-7371 [P1] {L:track-drawing} {goal:L3} Redraw 2a, joins, zoomed-out copies and posting
   - Context: Landing 2a of the build plan, in the app. Astra, about 80 min.
   - Goal: Joined segments, zoomed-out lines and edits sent to the map all read the stored places
   - Other: Plan: notes/T-7371-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -696,7 +692,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7227's design, by reading, not yet run: tools that try an edit first (platform and passing tracks, rebuild, links, routes, stations) read a piece cut short at a blueprint crossover, write it back whole, and could lose the track past it. Master has it for branches. Start with one failing test. Neon. Before 0.5.1.
   - Goal: Editing a station or track beside a drawn crossover never removes or shortens other track
   - Other: notes/T-7227-design-split-ids.md section 8
-- T-7390 [P2] {L:track-rework} Clicking the drawn rail picks it at the closest zoom
+- T-7390 [P2] {L:track-rework} Clicking the drawn rail picks it at the closest zoom (taking, 2026-12-21, agent t7390)
   - Context: Found by T-7346's repaired check t3162, which fails the same way on master: at zoom 20.5 six clicks on drawn track pick free ground. Four were 28 and 72 px above and below a double's centre and expected that rail, two 5 px before a loose end expected its end. Read the pick code first. Details: notes/T-7346.md.
   - Goal: At every zoom a click anywhere on a drawn rail or end picks that rail or end
   - Other: notes/T-7346.md
@@ -782,6 +778,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
+- T-7394 [P3] {L:code-health} Trains held at crossings and single track use one rule
+  - Context: Code health finding 5 (drawing, 12-13): the two holds that stop trains overlapping on the map each keep their own copy of who waits for whom, about 90 lines twice, and a third place applies the wait. A fix to one hold has to be made in each. Neon, about 70 min.
+  - Goal: A new or changed wait between trains on the map is written once
+  - Other: notes/code-health-2026-12-13-drawing.md finding 5
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
@@ -873,9 +873,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7355's plan check: demand_mem --save, which the New York rider comparison runs on, skips every bus line, so a change that moves bus riders reads as no change. Pack bus lines as the game does: car size 7/24, street stops by their own positions, checked against the game's packing. Helium or Neon, about 45 min.
   - Goal: A change that moves bus riders shows up in the comparison run at each landing
   - Other: notes/T-7355-check.md
-- T-7393 [P2] {L:checks} Code reviews name hasty patches (taking, 2026-12-21, agent t7393)
-  - Context: Her 12-21: 'can we have the review process think about whether anything is a hasty patch in addition to whether its simplest?' T-7227 took 4 runs: three reviews each found one more place with the same cause, and the first fixes patched where it showed. close_check.py review(): one question in the brief, plus a test. Helium, 15 min.
-  - Goal: Every code review says which of the change's fixes treat a symptom instead of its cause
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
