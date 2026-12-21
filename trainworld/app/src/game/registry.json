@@ -46570,6 +46570,26 @@
       {
         "name": "Alta Floresta",
         "regionName": "Alta Floresta region"
+      },
+      {
+        "name": "Yogyakarta",
+        "regionName": "Yogyakarta region"
+      },
+      {
+        "name": "Kota Tarakan",
+        "regionName": "Kota Tarakan region"
+      },
+      {
+        "name": "Semarang",
+        "regionName": "Semarang region"
+      },
+      {
+        "name": "Grobogan",
+        "regionName": "Grobogan region"
+      },
+      {
+        "name": "Kutai Timur",
+        "regionName": "Kutai Timur region"
       }
     ],
     "rule": {
@@ -59194,7 +59214,7 @@
       "place": 4181,
       "country": "ID",
       "realm": "java",
-      "localTrips": 37405054.0
+      "localTrips": 35716078.0
     },
     {
       "id": "bad",
@@ -59219,57 +59239,7 @@
       "place": 4183,
       "country": "ID",
       "realm": "java",
-      "localTrips": 29168560.0
-    },
-    {
-      "id": "yog",
-      "name": "Yogyakarta",
-      "origin": {
-        "lon": 110.3895,
-        "lat": -7.7855
-      },
-      "center": [
-        110.3895,
-        -7.7855
-      ],
-      "zoom": 11.2,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        110.186,
-        -8.047,
-        111.213,
-        -7.121
-      ],
-      "place": 4184,
-      "country": "ID",
-      "realm": "java",
-      "localTrips": 19958569.0
-    },
-    {
-      "id": "sem",
-      "name": "Semarang",
-      "origin": {
-        "lon": 110.4085,
-        "lat": -6.9985
-      },
-      "center": [
-        110.4085,
-        -6.9985
-      ],
-      "zoom": 11.2,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        109.904,
-        -7.515,
-        110.858,
-        -6.688
-      ],
-      "place": 4185,
-      "country": "ID",
-      "realm": "java",
-      "localTrips": 13158007.0
+      "localTrips": 28462207.0
     },
     {
       "id": "cir",
@@ -59294,7 +59264,7 @@
       "place": 4187,
       "country": "ID",
       "realm": "java",
-      "localTrips": 10601742.0
+      "localTrips": 10138585.0
     },
     {
       "id": "tar",
@@ -59319,7 +59289,7 @@
       "place": 4190,
       "country": "ID",
       "realm": "java",
-      "localTrips": 7590743.0
+      "localTrips": 7105651.0
     },
     {
       "id": "jem",
@@ -59345,7 +59315,7 @@
       "place": 4192,
       "country": "ID",
       "realm": "java",
-      "localTrips": 6711128.0
+      "localTrips": 6181921.0
     },
     {
       "id": "inm",
@@ -59371,7 +59341,7 @@
       "place": 4193,
       "country": "ID",
       "realm": "java",
-      "localTrips": 4741634.0
+      "localTrips": 4411384.0
     },
     {
       "id": "ked",
@@ -59397,7 +59367,7 @@
       "place": 4194,
       "country": "ID",
       "realm": "java",
-      "localTrips": 4843451.0
+      "localTrips": 4423896.0
     },
     {
       "id": "sub",
@@ -59423,7 +59393,7 @@
       "place": 4195,
       "country": "ID",
       "realm": "java",
-      "localTrips": 4034526.0
+      "localTrips": 3642957.0
     },
     {
       "id": "lek",
@@ -59449,7 +59419,7 @@
       "place": 4196,
       "country": "ID",
       "realm": "java",
-      "localTrips": 3691397.0
+      "localTrips": 3186847.0
     },
     {
       "id": "baw",
@@ -59475,7 +59445,7 @@
       "place": 4197,
       "country": "ID",
       "realm": "java",
-      "localTrips": 4477965.0
+      "localTrips": 4003439.0
     },
     {
       "id": "pan",
@@ -59501,7 +59471,7 @@
       "place": 4199,
       "country": "ID",
       "realm": "java",
-      "localTrips": 3413991.0
+      "localTrips": 2973804.0
     },
     {
       "id": "pro",
@@ -59527,7 +59497,7 @@
       "place": 4200,
       "country": "ID",
       "realm": "java",
-      "localTrips": 3655716.0
+      "localTrips": 3261536.0
     },
     {
       "id": "mln",
@@ -59553,7 +59523,7 @@
       "place": 4201,
       "country": "ID",
       "realm": "java",
-      "localTrips": 3509248.0
+      "localTrips": 3183635.0
     },
     {
       "id": "bli",
@@ -59579,7 +59549,7 @@
       "place": 4203,
       "country": "ID",
       "realm": "java",
-      "localTrips": 3422091.0
+      "localTrips": 3074659.0
     },
     {
       "id": "jom",
@@ -59605,7 +59575,7 @@
       "place": 4204,
       "country": "ID",
       "realm": "java",
-      "localTrips": 3244526.0
+      "localTrips": 2955821.0
     },
     {
       "id": "boj",
@@ -59631,7 +59601,7 @@
       "place": 4206,
       "country": "ID",
       "realm": "java",
-      "localTrips": 2936958.0
+      "localTrips": 2564785.0
     },
     {
       "id": "kui",
@@ -59657,7 +59627,7 @@
       "place": 4209,
       "country": "ID",
       "realm": "java",
-      "localTrips": 2754966.0
+      "localTrips": 2574928.0
     },
     {
       "id": "tub",
@@ -59683,7 +59653,7 @@
       "place": 4210,
       "country": "ID",
       "realm": "java",
-      "localTrips": 2807705.0
+      "localTrips": 2473933.0
     },
     {
       "id": "ngj",
@@ -59709,7 +59679,7 @@
       "place": 4213,
       "country": "ID",
       "realm": "java",
-      "localTrips": 2613351.0
+      "localTrips": 2340847.0
     },
     {
       "id": "sue",
@@ -59735,7 +59705,7 @@
       "place": 4214,
       "country": "ID",
       "realm": "java",
-      "localTrips": 2863212.0
+      "localTrips": 2402386.0
     },
     {
       "id": "tuu",
@@ -59761,7 +59731,7 @@
       "place": 4215,
       "country": "ID",
       "realm": "java",
-      "localTrips": 2638706.0
+      "localTrips": 2429680.0
     },
     {
       "id": "smp",
@@ -59787,7 +59757,7 @@
       "place": 4218,
       "country": "ID",
       "realm": "java",
-      "localTrips": 2407985.0
+      "localTrips": 2027346.0
     },
     {
       "id": "blr",
@@ -59813,7 +59783,7 @@
       "place": 4223,
       "country": "ID",
       "realm": "java",
-      "localTrips": 2039109.0
+      "localTrips": 1759765.0
     },
     {
       "id": "pme",
@@ -59839,7 +59809,7 @@
       "place": 4224,
       "country": "ID",
       "realm": "java",
-      "localTrips": 2206716.0
+      "localTrips": 1938555.0
     },
     {
       "id": "ngw",
@@ -59865,7 +59835,7 @@
       "place": 4225,
       "country": "ID",
       "realm": "java",
-      "localTrips": 1930421.0
+      "localTrips": 1653587.0
     },
     {
       "id": "kud",
@@ -59891,7 +59861,7 @@
       "place": 4226,
       "country": "ID",
       "realm": "java",
-      "localTrips": 2044547.0
+      "localTrips": 1966345.0
     },
     {
       "id": "btn",
@@ -59917,7 +59887,7 @@
       "place": 4227,
       "country": "ID",
       "realm": "java",
-      "localTrips": 1869627.0
+      "localTrips": 1659073.0
     },
     {
       "id": "bow",
@@ -59943,7 +59913,7 @@
       "place": 4228,
       "country": "ID",
       "realm": "java",
-      "localTrips": 1929354.0
+      "localTrips": 1667003.0
     },
     {
       "id": "trl",
@@ -59969,7 +59939,7 @@
       "place": 4232,
       "country": "ID",
       "realm": "java",
-      "localTrips": 1774507.0
+      "localTrips": 1590610.0
     },
     {
       "id": "sio",
@@ -59995,7 +59965,7 @@
       "place": 4234,
       "country": "ID",
       "realm": "java",
-      "localTrips": 1724536.0
+      "localTrips": 1549579.0
     },
     {
       "id": "mta",
@@ -60021,7 +59991,7 @@
       "place": 4236,
       "country": "ID",
       "realm": "java",
-      "localTrips": 1443856.0
+      "localTrips": 1257511.0
     },
     {
       "id": "rem",
@@ -60047,7 +60017,7 @@
       "place": 4237,
       "country": "ID",
       "realm": "java",
-      "localTrips": 1480199.0
+      "localTrips": 1289193.0
     },
     {
       "id": "pac",
@@ -60073,7 +60043,7 @@
       "place": 4238,
       "country": "ID",
       "realm": "java",
-      "localTrips": 1450216.0
+      "localTrips": 1252839.0
     },
     {
       "id": "med",
@@ -60098,7 +60068,7 @@
       "place": 4240,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 13536537.0
+      "localTrips": 13251851.0
     },
     {
       "id": "pek",
@@ -60123,7 +60093,7 @@
       "place": 4243,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 2911243.0
+      "localTrips": 2873225.0
     },
     {
       "id": "lmp",
@@ -60149,7 +60119,7 @@
       "place": 4246,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 3705370.0
+      "localTrips": 3207278.0
     },
     {
       "id": "lnt",
@@ -60175,7 +60145,7 @@
       "place": 4249,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 3470938.0
+      "localTrips": 3026109.0
     },
     {
       "id": "ktb",
@@ -60201,7 +60171,7 @@
       "place": 4250,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 3587268.0
+      "localTrips": 3226808.0
     },
     {
       "id": "koj",
@@ -60227,7 +60197,7 @@
       "place": 4255,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 3183214.0
+      "localTrips": 3039849.0
     },
     {
       "id": "seg",
@@ -60253,7 +60223,7 @@
       "place": 4256,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 2967420.0
+      "localTrips": 2586257.0
     },
     {
       "id": "ogn",
@@ -60279,7 +60249,7 @@
       "place": 4258,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 2686312.0
+      "localTrips": 2229125.0
     },
     {
       "id": "lmn",
@@ -60305,7 +60275,7 @@
       "place": 4261,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 2668326.0
+      "localTrips": 2238658.0
     },
     {
       "id": "lmg",
@@ -60331,7 +60301,7 @@
       "place": 4262,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 2311137.0
+      "localTrips": 2020608.0
     },
     {
       "id": "tng",
@@ -60357,7 +60327,7 @@
       "place": 4265,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 2618830.0
+      "localTrips": 2219530.0
     },
     {
       "id": "mdn",
@@ -60383,7 +60353,7 @@
       "place": 4267,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 2290408.0
+      "localTrips": 2048812.0
     },
     {
       "id": "mre",
@@ -60409,7 +60379,7 @@
       "place": 4268,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 2295771.0
+      "localTrips": 2033092.0
     },
     {
       "id": "asx",
@@ -60435,7 +60405,7 @@
       "place": 4270,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 2301442.0
+      "localTrips": 2112753.0
     },
     {
       "id": "pew",
@@ -60461,7 +60431,7 @@
       "place": 4272,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 2002228.0
+      "localTrips": 1758358.0
     },
     {
       "id": "mrg",
@@ -60487,7 +60457,7 @@
       "place": 4273,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 1984225.0
+      "localTrips": 1737717.0
     },
     {
       "id": "sok",
@@ -60513,7 +60483,7 @@
       "place": 4274,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 1890742.0
+      "localTrips": 1548865.0
     },
     {
       "id": "bno",
@@ -60539,7 +60509,7 @@
       "place": 4276,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 1928194.0
+      "localTrips": 1630938.0
     },
     {
       "id": "msi",
@@ -60565,7 +60535,7 @@
       "place": 4277,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 1849523.0
+      "localTrips": 1550555.0
     },
     {
       "id": "psa",
@@ -60591,7 +60561,7 @@
       "place": 4279,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 1674364.0
+      "localTrips": 1400568.0
     },
     {
       "id": "lia",
@@ -60617,7 +60587,7 @@
       "place": 4287,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 1384918.0
+      "localTrips": 1186904.0
     },
     {
       "id": "paw",
@@ -60643,7 +60613,7 @@
       "place": 4290,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 1103036.0
+      "localTrips": 893680.0
     },
     {
       "id": "sme",
@@ -60669,7 +60639,7 @@
       "place": 4294,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 198893.0
+      "localTrips": 161838.0
     },
     {
       "id": "mat",
@@ -60694,7 +60664,7 @@
       "place": 4298,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 3215236.0
+      "localTrips": 3101500.0
     },
     {
       "id": "lob",
@@ -60720,7 +60690,7 @@
       "place": 4299,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 3406760.0
+      "localTrips": 3128206.0
     },
     {
       "id": "skk",
@@ -60746,7 +60716,7 @@
       "place": 4301,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 2470595.0
+      "localTrips": 2171729.0
     },
     {
       "id": "mra",
@@ -60772,7 +60742,7 @@
       "place": 4303,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 2373261.0
+      "localTrips": 1974980.0
     },
     {
       "id": "bim",
@@ -60798,7 +60768,7 @@
       "place": 4304,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 2198801.0
+      "localTrips": 1979772.0
     },
     {
       "id": "suy",
@@ -60824,7 +60794,7 @@
       "place": 4305,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 2214719.0
+      "localTrips": 1860099.0
     },
     {
       "id": "tio",
@@ -60850,7 +60820,7 @@
       "place": 4308,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 1785498.0
+      "localTrips": 1515355.0
     },
     {
       "id": "flo",
@@ -60876,7 +60846,7 @@
       "place": 4309,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 1399017.0
+      "localTrips": 1184517.0
     },
     {
       "id": "tit",
@@ -60902,7 +60872,7 @@
       "place": 4311,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 1339262.0
+      "localTrips": 1117027.0
     },
     {
       "id": "rte",
@@ -60928,7 +60898,7 @@
       "place": 4313,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 359927.0
+      "localTrips": 281409.0
     },
     {
       "id": "sbu",
@@ -60980,7 +60950,7 @@
       "place": 4316,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 3241315.0
+      "localTrips": 2844912.0
     },
     {
       "id": "box",
@@ -61006,7 +60976,7 @@
       "place": 4318,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 3072723.0
+      "localTrips": 2563461.0
     },
     {
       "id": "kod",
@@ -61032,7 +61002,7 @@
       "place": 4319,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 2794689.0
+      "localTrips": 2455959.0
     },
     {
       "id": "ktu",
@@ -61058,7 +61028,7 @@
       "place": 4320,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 2677801.0
+      "localTrips": 2345089.0
     },
     {
       "id": "pow",
@@ -61084,7 +61054,7 @@
       "place": 4322,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 2263063.0
+      "localTrips": 1974213.0
     },
     {
       "id": "pag",
@@ -61110,7 +61080,7 @@
       "place": 4323,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 2135979.0
+      "localTrips": 1793135.0
     },
     {
       "id": "mxx",
@@ -61136,7 +61106,7 @@
       "place": 4324,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 2103854.0
+      "localTrips": 1821049.0
     },
     {
       "id": "ktm",
@@ -61162,7 +61132,7 @@
       "place": 4325,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 2222617.0
+      "localTrips": 2119420.0
     },
     {
       "id": "bum",
@@ -61188,7 +61158,7 @@
       "place": 4326,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 2083921.0
+      "localTrips": 1767524.0
     },
     {
       "id": "mmu",
@@ -61214,7 +61184,7 @@
       "place": 4328,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 1616416.0
+      "localTrips": 1362065.0
     },
     {
       "id": "boa",
@@ -61240,7 +61210,7 @@
       "place": 4330,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 1411729.0
+      "localTrips": 1222871.0
     },
     {
       "id": "lur",
@@ -61266,7 +61236,7 @@
       "place": 4332,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 1505446.0
+      "localTrips": 1280284.0
     },
     {
       "id": "jen",
@@ -61292,7 +61262,7 @@
       "place": 4333,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 1476922.0
+      "localTrips": 1226735.0
     },
     {
       "id": "bni",
@@ -61318,7 +61288,7 @@
       "place": 4334,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 1237367.0
+      "localTrips": 1046776.0
     },
     {
       "id": "pso",
@@ -61344,7 +61314,7 @@
       "place": 4335,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 1190229.0
+      "localTrips": 983556.0
     },
     {
       "id": "paj",
@@ -61370,7 +61340,7 @@
       "place": 4336,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 869741.0
+      "localTrips": 745063.0
     },
     {
       "id": "hul",
@@ -61396,7 +61366,7 @@
       "place": 4342,
       "country": "ID",
       "realm": "borneo",
-      "localTrips": 3600160.0
+      "localTrips": 3078836.0
     },
     {
       "id": "ktl",
@@ -61422,7 +61392,7 @@
       "place": 4344,
       "country": "ID",
       "realm": "borneo",
-      "localTrips": 3242241.0
+      "localTrips": 2985268.0
     },
     {
       "id": "bnj",
@@ -61448,7 +61418,7 @@
       "place": 4347,
       "country": "ID",
       "realm": "borneo",
-      "localTrips": 2903756.0
+      "localTrips": 2517361.0
     },
     {
       "id": "kom",
@@ -61474,7 +61444,7 @@
       "place": 4348,
       "country": "ID",
       "realm": "borneo",
-      "localTrips": 2843409.0
+      "localTrips": 2718485.0
     },
     {
       "id": "kow",
@@ -61500,33 +61470,7 @@
       "place": 4350,
       "country": "ID",
       "realm": "borneo",
-      "localTrips": 2564836.0
-    },
-    {
-      "id": "ktt",
-      "name": "Kota Tarakan",
-      "kind": "zone",
-      "origin": {
-        "lon": 117.5934,
-        "lat": 3.2964
-      },
-      "center": [
-        117.5934,
-        3.2964
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        115.52,
-        0.966,
-        118.971,
-        4.427
-      ],
-      "place": 4351,
-      "country": "ID",
-      "realm": "borneo",
-      "localTrips": 2271267.0
+      "localTrips": 2216783.0
     },
     {
       "id": "bnx",
@@ -61552,7 +61496,7 @@
       "place": 4353,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 1977614.0
+      "localTrips": 1788807.0
     },
     {
       "id": "ktr",
@@ -61578,7 +61522,7 @@
       "place": 4356,
       "country": "ID",
       "realm": "borneo",
-      "localTrips": 1622752.0
+      "localTrips": 1368499.0
     },
     {
       "id": "koy",
@@ -61604,7 +61548,7 @@
       "place": 4362,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 1572753.0
+      "localTrips": 1424374.0
     },
     {
       "id": "kts",
@@ -61656,7 +61600,7 @@
       "place": 4372,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 1129975.0
+      "localTrips": 943535.0
     },
     {
       "id": "bbc",
@@ -61682,7 +61626,7 @@
       "place": 4375,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 423804.0
+      "localTrips": 350070.0
     },
     {
       "id": "toi",
@@ -61708,7 +61652,7 @@
       "place": 4385,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 1886064.0
+      "localTrips": 1618798.0
     },
     {
       "id": "yah",
@@ -61734,7 +61678,7 @@
       "place": 4386,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 931356.0
+      "localTrips": 743436.0
     },
     {
       "id": "bbb",
@@ -61760,7 +61704,7 @@
       "place": 4393,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 1158325.0
+      "localTrips": 1004557.0
     },
     {
       "id": "mlg",
@@ -61838,7 +61782,7 @@
       "place": 4400,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 142533.0
+      "localTrips": 114825.0
     },
     {
       "id": "mlb",
@@ -61864,7 +61808,7 @@
       "place": 4401,
       "country": "ID",
       "realm": "id-east",
-      "localTrips": 121515.0
+      "localTrips": 83096.0
     },
     {
       "id": "kti",
@@ -61890,7 +61834,7 @@
       "place": 4402,
       "country": "ID",
       "realm": "borneo",
-      "localTrips": 436618.0
+      "localTrips": 350051.0
     },
     {
       "id": "bgg",
@@ -61916,7 +61860,7 @@
       "place": 4403,
       "country": "ID",
       "realm": "sulawesi",
-      "localTrips": 346053.0
+      "localTrips": 274871.0
     },
     {
       "id": "tnj",
@@ -61942,7 +61886,7 @@
       "place": 4405,
       "country": "ID",
       "realm": "sumatra",
-      "localTrips": 1591547.0
+      "localTrips": 1339528.0
     },
     {
       "id": "pai",
@@ -61967,7 +61911,7 @@
       ],
       "place": 4550,
       "country": "ID",
-      "localTrips": 1832691.0,
+      "localTrips": 1547642.0,
       "realm": "id-east"
     },
     {
@@ -61993,7 +61937,7 @@
       ],
       "place": 4551,
       "country": "ID",
-      "localTrips": 848693.0,
+      "localTrips": 789147.0,
       "realm": "id-east"
     },
     {
@@ -62019,7 +61963,7 @@
       ],
       "place": 4552,
       "country": "ID",
-      "localTrips": 340911.0,
+      "localTrips": 305009.0,
       "realm": "id-east"
     },
     {
@@ -62201,7 +62145,7 @@
       ],
       "place": 4560,
       "country": "ID",
-      "localTrips": 757266.0,
+      "localTrips": 683581.0,
       "realm": "id-east"
     },
     {
@@ -62253,7 +62197,7 @@
       ],
       "place": 4572,
       "country": "ID",
-      "localTrips": 378340.0,
+      "localTrips": 312222.0,
       "realm": "id-east"
     },
     {
@@ -85850,7 +85794,7 @@
       ],
       "place": 5972,
       "country": "ID",
-      "localTrips": 15023864.0,
+      "localTrips": 13703499.0,
       "realm": "java"
     },
     {
@@ -85876,7 +85820,7 @@
       ],
       "place": 5973,
       "country": "ID",
-      "localTrips": 9114963.0,
+      "localTrips": 8587969.0,
       "realm": "java"
     },
     {
@@ -85902,7 +85846,7 @@
       ],
       "place": 5974,
       "country": "ID",
-      "localTrips": 7653746.0,
+      "localTrips": 7110801.0,
       "realm": "java"
     },
     {
@@ -104291,7 +104235,7 @@
       ],
       "place": 7601,
       "country": "ID",
-      "localTrips": 8398479.0,
+      "localTrips": 7979325.0,
       "realm": "sulawesi"
     },
     {
@@ -144230,7 +144174,7 @@
       ],
       "place": 10421,
       "country": "ID",
-      "localTrips": 877354.0,
+      "localTrips": 768999.0,
       "realm": "java"
     },
     {
@@ -144255,7 +144199,7 @@
       ],
       "place": 10423,
       "country": "ID",
-      "localTrips": 12724247.0,
+      "localTrips": 11760458.0,
       "realm": "java"
     },
     {
@@ -144280,7 +144224,7 @@
       ],
       "place": 10424,
       "country": "ID",
-      "localTrips": 102386004.0,
+      "localTrips": 101240282.0,
       "realm": "java"
     },
     {
@@ -144305,7 +144249,7 @@
       ],
       "place": 10425,
       "country": "ID",
-      "localTrips": 4727404.0,
+      "localTrips": 4723657.0,
       "realm": "sumatra"
     },
     {
@@ -144330,7 +144274,7 @@
       ],
       "place": 10426,
       "country": "ID",
-      "localTrips": 3593015.0,
+      "localTrips": 3515153.0,
       "realm": "sumatra"
     },
     {
@@ -144355,7 +144299,7 @@
       ],
       "place": 10427,
       "country": "ID",
-      "localTrips": 2765790.0,
+      "localTrips": 2710910.0,
       "realm": "sumatra"
     },
     {
@@ -144380,7 +144324,7 @@
       ],
       "place": 10428,
       "country": "ID",
-      "localTrips": 3191977.0,
+      "localTrips": 3204844.0,
       "realm": "sumatra"
     },
     {
@@ -144406,7 +144350,7 @@
       ],
       "place": 10429,
       "country": "ID",
-      "localTrips": 3060786.0,
+      "localTrips": 2817324.0,
       "realm": "sumatra"
     },
     {
@@ -144432,7 +144376,7 @@
       ],
       "place": 10430,
       "country": "ID",
-      "localTrips": 4549934.0,
+      "localTrips": 3943050.0,
       "realm": "sumatra"
     },
     {
@@ -144458,7 +144402,7 @@
       ],
       "place": 10431,
       "country": "ID",
-      "localTrips": 4359271.0,
+      "localTrips": 3702765.0,
       "realm": "sumatra"
     },
     {
@@ -144484,7 +144428,7 @@
       ],
       "place": 10432,
       "country": "ID",
-      "localTrips": 3659785.0,
+      "localTrips": 3104135.0,
       "realm": "sumatra"
     },
     {
@@ -144510,7 +144454,7 @@
       ],
       "place": 10433,
       "country": "ID",
-      "localTrips": 2251268.0,
+      "localTrips": 1972852.0,
       "realm": "sumatra"
     },
     {
@@ -144536,7 +144480,7 @@
       ],
       "place": 10434,
       "country": "ID",
-      "localTrips": 3286482.0,
+      "localTrips": 2877869.0,
       "realm": "sumatra"
     },
     {
@@ -144562,7 +144506,7 @@
       ],
       "place": 10435,
       "country": "ID",
-      "localTrips": 3459220.0,
+      "localTrips": 2915910.0,
       "realm": "sumatra"
     },
     {
@@ -144588,7 +144532,7 @@
       ],
       "place": 10436,
       "country": "ID",
-      "localTrips": 1973360.0,
+      "localTrips": 1657464.0,
       "realm": "sumatra"
     },
     {
@@ -144614,7 +144558,7 @@
       ],
       "place": 10437,
       "country": "ID",
-      "localTrips": 3257253.0,
+      "localTrips": 2865540.0,
       "realm": "sumatra"
     },
     {
@@ -144640,7 +144584,7 @@
       ],
       "place": 10438,
       "country": "ID",
-      "localTrips": 3009041.0,
+      "localTrips": 2599214.0,
       "realm": "sumatra"
     },
     {
@@ -144666,7 +144610,7 @@
       ],
       "place": 10439,
       "country": "ID",
-      "localTrips": 2045100.0,
+      "localTrips": 1702004.0,
       "realm": "sumatra"
     },
     {
@@ -144692,7 +144636,7 @@
       ],
       "place": 10440,
       "country": "ID",
-      "localTrips": 3095593.0,
+      "localTrips": 2608636.0,
       "realm": "sumatra"
     },
     {
@@ -144718,7 +144662,7 @@
       ],
       "place": 10441,
       "country": "ID",
-      "localTrips": 1457620.0,
+      "localTrips": 1200850.0,
       "realm": "sumatra"
     },
     {
@@ -144744,7 +144688,7 @@
       ],
       "place": 10442,
       "country": "ID",
-      "localTrips": 2322416.0,
+      "localTrips": 1903323.0,
       "realm": "sumatra"
     },
     {
@@ -144770,7 +144714,7 @@
       ],
       "place": 10443,
       "country": "ID",
-      "localTrips": 2293168.0,
+      "localTrips": 2010805.0,
       "realm": "sumatra"
     },
     {
@@ -144796,7 +144740,7 @@
       ],
       "place": 10444,
       "country": "ID",
-      "localTrips": 950938.0,
+      "localTrips": 792797.0,
       "realm": "sumatra"
     },
     {
@@ -144822,7 +144766,7 @@
       ],
       "place": 10445,
       "country": "ID",
-      "localTrips": 2521782.0,
+      "localTrips": 2159647.0,
       "realm": "sumatra"
     },
     {
@@ -144848,7 +144792,7 @@
       ],
       "place": 10446,
       "country": "ID",
-      "localTrips": 1557581.0,
+      "localTrips": 1291009.0,
       "realm": "sumatra"
     },
     {
@@ -144874,7 +144818,7 @@
       ],
       "place": 10447,
       "country": "ID",
-      "localTrips": 1920518.0,
+      "localTrips": 1725927.0,
       "realm": "sumatra"
     },
     {
@@ -144900,7 +144844,7 @@
       ],
       "place": 10448,
       "country": "ID",
-      "localTrips": 2369444.0,
+      "localTrips": 1949860.0,
       "realm": "sumatra"
     },
     {
@@ -144926,7 +144870,7 @@
       ],
       "place": 10449,
       "country": "ID",
-      "localTrips": 1789374.0,
+      "localTrips": 1467125.0,
       "realm": "sumatra"
     },
     {
@@ -144952,7 +144896,7 @@
       ],
       "place": 10450,
       "country": "ID",
-      "localTrips": 1476799.0,
+      "localTrips": 1226238.0,
       "realm": "sumatra"
     },
     {
@@ -144978,7 +144922,7 @@
       ],
       "place": 10451,
       "country": "ID",
-      "localTrips": 1420703.0,
+      "localTrips": 1124311.0,
       "realm": "sumatra"
     },
     {
@@ -145004,7 +144948,7 @@
       ],
       "place": 10452,
       "country": "ID",
-      "localTrips": 1495241.0,
+      "localTrips": 1215618.0,
       "realm": "sumatra"
     },
     {
@@ -145030,7 +144974,7 @@
       ],
       "place": 10453,
       "country": "ID",
-      "localTrips": 1102817.0,
+      "localTrips": 1012286.0,
       "realm": "sumatra"
     },
     {
@@ -145056,7 +145000,7 @@
       ],
       "place": 10454,
       "country": "ID",
-      "localTrips": 1632231.0,
+      "localTrips": 1395835.0,
       "realm": "sumatra"
     },
     {
@@ -145082,7 +145026,7 @@
       ],
       "place": 10455,
       "country": "ID",
-      "localTrips": 1188223.0,
+      "localTrips": 1047483.0,
       "realm": "sumatra"
     },
     {
@@ -145108,7 +145052,7 @@
       ],
       "place": 10456,
       "country": "ID",
-      "localTrips": 1692259.0,
+      "localTrips": 1394768.0,
       "realm": "sumatra"
     },
     {
@@ -145134,7 +145078,7 @@
       ],
       "place": 10457,
       "country": "ID",
-      "localTrips": 200816.0,
+      "localTrips": 166606.0,
       "realm": "sumatra"
     },
     {
@@ -145160,7 +145104,7 @@
       ],
       "place": 10458,
       "country": "ID",
-      "localTrips": 187606.0,
+      "localTrips": 137435.0,
       "realm": "sumatra"
     },
     {
@@ -145185,7 +145129,7 @@
       ],
       "place": 10459,
       "country": "ID",
-      "localTrips": 10479473.0,
+      "localTrips": 10031292.0,
       "realm": "java"
     },
     {
@@ -145210,7 +145154,7 @@
       ],
       "place": 10460,
       "country": "ID",
-      "localTrips": 10619272.0,
+      "localTrips": 9860618.0,
       "realm": "java"
     },
     {
@@ -145235,7 +145179,7 @@
       ],
       "place": 10461,
       "country": "ID",
-      "localTrips": 3318333.0,
+      "localTrips": 3161505.0,
       "realm": "java"
     },
     {
@@ -145261,33 +145205,7 @@
       ],
       "place": 10462,
       "country": "ID",
-      "localTrips": 5037219.0,
-      "realm": "java"
-    },
-    {
-      "id": "grg",
-      "name": "Grobogan",
-      "kind": "zone",
-      "origin": {
-        "lon": 110.9128,
-        "lat": -7.0877
-      },
-      "center": [
-        110.9128,
-        -7.0877
-      ],
-      "zoom": 10.5,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        110.523,
-        -7.363,
-        111.266,
-        -6.891
-      ],
-      "place": 10463,
-      "country": "ID",
-      "localTrips": 3638713.0,
+      "localTrips": 4681186.0,
       "realm": "java"
     },
     {
@@ -145313,7 +145231,7 @@
       ],
       "place": 10464,
       "country": "ID",
-      "localTrips": 3619141.0,
+      "localTrips": 3404770.0,
       "realm": "java"
     },
     {
@@ -145339,7 +145257,7 @@
       ],
       "place": 10465,
       "country": "ID",
-      "localTrips": 3364070.0,
+      "localTrips": 2990971.0,
       "realm": "java"
     },
     {
@@ -145365,7 +145283,7 @@
       ],
       "place": 10466,
       "country": "ID",
-      "localTrips": 3499277.0,
+      "localTrips": 3185747.0,
       "realm": "java"
     },
     {
@@ -145391,7 +145309,7 @@
       ],
       "place": 10467,
       "country": "ID",
-      "localTrips": 3745039.0,
+      "localTrips": 3388341.0,
       "realm": "java"
     },
     {
@@ -145417,7 +145335,7 @@
       ],
       "place": 10468,
       "country": "ID",
-      "localTrips": 3086544.0,
+      "localTrips": 2748217.0,
       "realm": "java"
     },
     {
@@ -145443,7 +145361,7 @@
       ],
       "place": 10469,
       "country": "ID",
-      "localTrips": 3111124.0,
+      "localTrips": 2917487.0,
       "realm": "java"
     },
     {
@@ -145469,7 +145387,7 @@
       ],
       "place": 10470,
       "country": "ID",
-      "localTrips": 2751309.0,
+      "localTrips": 2332677.0,
       "realm": "java"
     },
     {
@@ -145495,7 +145413,7 @@
       ],
       "place": 10471,
       "country": "ID",
-      "localTrips": 2638500.0,
+      "localTrips": 2242967.0,
       "realm": "java"
     },
     {
@@ -145521,7 +145439,7 @@
       ],
       "place": 10472,
       "country": "ID",
-      "localTrips": 2420405.0,
+      "localTrips": 2232286.0,
       "realm": "java"
     },
     {
@@ -145547,7 +145465,7 @@
       ],
       "place": 10473,
       "country": "ID",
-      "localTrips": 2609910.0,
+      "localTrips": 2334450.0,
       "realm": "java"
     },
     {
@@ -145573,7 +145491,7 @@
       ],
       "place": 10474,
       "country": "ID",
-      "localTrips": 2309647.0,
+      "localTrips": 2083552.0,
       "realm": "java"
     },
     {
@@ -145599,7 +145517,7 @@
       ],
       "place": 10475,
       "country": "ID",
-      "localTrips": 1951582.0,
+      "localTrips": 1663394.0,
       "realm": "java"
     },
     {
@@ -145625,7 +145543,7 @@
       ],
       "place": 10476,
       "country": "ID",
-      "localTrips": 1981280.0,
+      "localTrips": 1775842.0,
       "realm": "java"
     },
     {
@@ -145651,7 +145569,7 @@
       ],
       "place": 10477,
       "country": "ID",
-      "localTrips": 2001054.0,
+      "localTrips": 1773335.0,
       "realm": "java"
     },
     {
@@ -145677,7 +145595,7 @@
       ],
       "place": 10478,
       "country": "ID",
-      "localTrips": 1057114.0,
+      "localTrips": 918068.0,
       "realm": "java"
     },
     {
@@ -145703,7 +145621,7 @@
       ],
       "place": 10479,
       "country": "ID",
-      "localTrips": 2438700.0,
+      "localTrips": 2151375.0,
       "realm": "java"
     },
     {
@@ -145728,7 +145646,7 @@
       ],
       "place": 10480,
       "country": "ID",
-      "localTrips": 7137692.0,
+      "localTrips": 6740504.0,
       "realm": "java"
     },
     {
@@ -145754,7 +145672,7 @@
       ],
       "place": 10481,
       "country": "ID",
-      "localTrips": 3136155.0,
+      "localTrips": 2823155.0,
       "realm": "java"
     },
     {
@@ -145780,7 +145698,7 @@
       ],
       "place": 10482,
       "country": "ID",
-      "localTrips": 2683371.0,
+      "localTrips": 2381829.0,
       "realm": "id-east"
     },
     {
@@ -145806,7 +145724,7 @@
       ],
       "place": 10483,
       "country": "ID",
-      "localTrips": 2335354.0,
+      "localTrips": 2129075.0,
       "realm": "id-east"
     },
     {
@@ -145832,7 +145750,7 @@
       ],
       "place": 10484,
       "country": "ID",
-      "localTrips": 1994396.0,
+      "localTrips": 1702157.0,
       "realm": "java"
     },
     {
@@ -145858,7 +145776,7 @@
       ],
       "place": 10485,
       "country": "ID",
-      "localTrips": 1687299.0,
+      "localTrips": 1494644.0,
       "realm": "id-east"
     },
     {
@@ -145884,7 +145802,7 @@
       ],
       "place": 10486,
       "country": "ID",
-      "localTrips": 647798.0,
+      "localTrips": 547731.0,
       "realm": "id-east"
     },
     {
@@ -145909,7 +145827,7 @@
       ],
       "place": 10487,
       "country": "ID",
-      "localTrips": 2389917.0,
+      "localTrips": 2329593.0,
       "realm": "borneo"
     },
     {
@@ -145935,7 +145853,7 @@
       ],
       "place": 10488,
       "country": "ID",
-      "localTrips": 3492266.0,
+      "localTrips": 2989565.0,
       "realm": "borneo"
     },
     {
@@ -145961,7 +145879,7 @@
       ],
       "place": 10489,
       "country": "ID",
-      "localTrips": 3172743.0,
+      "localTrips": 2591935.0,
       "realm": "borneo"
     },
     {
@@ -145987,7 +145905,7 @@
       ],
       "place": 10490,
       "country": "ID",
-      "localTrips": 3520046.0,
+      "localTrips": 3224896.0,
       "realm": "borneo"
     },
     {
@@ -146013,7 +145931,7 @@
       ],
       "place": 10491,
       "country": "ID",
-      "localTrips": 3059335.0,
+      "localTrips": 2589525.0,
       "realm": "borneo"
     },
     {
@@ -146039,7 +145957,7 @@
       ],
       "place": 10492,
       "country": "ID",
-      "localTrips": 1779309.0,
+      "localTrips": 1538087.0,
       "realm": "sumatra"
     },
     {
@@ -146065,7 +145983,7 @@
       ],
       "place": 10493,
       "country": "ID",
-      "localTrips": 1719872.0,
+      "localTrips": 1444030.0,
       "realm": "borneo"
     },
     {
@@ -146091,33 +146009,7 @@
       ],
       "place": 10494,
       "country": "ID",
-      "localTrips": 1270658.0,
-      "realm": "borneo"
-    },
-    {
-      "id": "kuu",
-      "name": "Kutai Timur",
-      "kind": "zone",
-      "origin": {
-        "lon": 117.5263,
-        "lat": 0.5297
-      },
-      "center": [
-        117.5263,
-        0.5297
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        115.988,
-        -0.003,
-        119.007,
-        1.864
-      ],
-      "place": 10495,
-      "country": "ID",
-      "localTrips": 1693475.0,
+      "localTrips": 1071656.0,
       "realm": "borneo"
     },
     {
@@ -146143,7 +146035,7 @@
       ],
       "place": 10496,
       "country": "ID",
-      "localTrips": 1746181.0,
+      "localTrips": 1461857.0,
       "realm": "borneo"
     },
     {
@@ -146169,7 +146061,7 @@
       ],
       "place": 10497,
       "country": "ID",
-      "localTrips": 3612555.0,
+      "localTrips": 3082036.0,
       "realm": "sulawesi"
     },
     {
@@ -146195,7 +146087,7 @@
       ],
       "place": 10498,
       "country": "ID",
-      "localTrips": 1845357.0,
+      "localTrips": 1666859.0,
       "realm": "sulawesi"
     },
     {
@@ -146221,7 +146113,7 @@
       ],
       "place": 10499,
       "country": "ID",
-      "localTrips": 1622484.0,
+      "localTrips": 1364191.0,
       "realm": "sulawesi"
     },
     {
@@ -146247,7 +146139,7 @@
       ],
       "place": 10500,
       "country": "ID",
-      "localTrips": 2025766.0,
+      "localTrips": 1705436.0,
       "realm": "sulawesi"
     },
     {
@@ -146273,7 +146165,7 @@
       ],
       "place": 10501,
       "country": "ID",
-      "localTrips": 880139.0,
+      "localTrips": 815891.0,
       "realm": "sulawesi"
     },
     {
@@ -146325,7 +146217,7 @@
       ],
       "place": 10504,
       "country": "ID",
-      "localTrips": 265069.0,
+      "localTrips": 233155.0,
       "realm": "sulawesi"
     },
     {
@@ -146351,7 +146243,7 @@
       ],
       "place": 10505,
       "country": "ID",
-      "localTrips": 1498362.0,
+      "localTrips": 1342893.0,
       "realm": "id-east"
     },
     {
@@ -146377,7 +146269,7 @@
       ],
       "place": 10506,
       "country": "ID",
-      "localTrips": 964938.0,
+      "localTrips": 939607.0,
       "realm": "id-east"
     },
     {
@@ -146403,7 +146295,7 @@
       ],
       "place": 10507,
       "country": "ID",
-      "localTrips": 954298.0,
+      "localTrips": 813338.0,
       "realm": "id-east"
     },
     {
@@ -146429,7 +146321,7 @@
       ],
       "place": 10508,
       "country": "ID",
-      "localTrips": 328638.0,
+      "localTrips": 276694.0,
       "realm": "id-east"
     },
     {
@@ -146481,7 +146373,7 @@
       ],
       "place": 10511,
       "country": "ID",
-      "localTrips": 514477.0,
+      "localTrips": 436005.0,
       "realm": "sulawesi"
     },
     {
@@ -174546,6 +174438,134 @@
       "country": "BR",
       "localTrips": 517036.0,
       "realm": "brazil"
+    },
+    {
+      "id": "yog",
+      "name": "Yogyakarta",
+      "origin": {
+        "lon": 110.3895,
+        "lat": -7.7855
+      },
+      "center": [
+        110.3895,
+        -7.7855
+      ],
+      "zoom": 11.2,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        110.186,
+        -8.047,
+        111.213,
+        -7.121
+      ],
+      "place": 11638,
+      "country": "ID",
+      "localTrips": 18203607.0,
+      "realm": "java"
+    },
+    {
+      "id": "ktt",
+      "name": "Kota Tarakan",
+      "kind": "zone",
+      "origin": {
+        "lon": 117.5934,
+        "lat": 3.2964
+      },
+      "center": [
+        117.5934,
+        3.2964
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        115.52,
+        0.985,
+        119.003,
+        4.427
+      ],
+      "place": 11639,
+      "country": "ID",
+      "localTrips": 2080826.0,
+      "realm": "borneo"
+    },
+    {
+      "id": "sem",
+      "name": "Semarang",
+      "origin": {
+        "lon": 110.4085,
+        "lat": -6.9985
+      },
+      "center": [
+        110.4085,
+        -6.9985
+      ],
+      "zoom": 11.2,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        109.904,
+        -7.515,
+        110.858,
+        -6.688
+      ],
+      "place": 11640,
+      "country": "ID",
+      "localTrips": 13241831.0,
+      "realm": "java"
+    },
+    {
+      "id": "grg",
+      "name": "Grobogan",
+      "kind": "zone",
+      "origin": {
+        "lon": 110.9128,
+        "lat": -7.0877
+      },
+      "center": [
+        110.9128,
+        -7.0877
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        110.523,
+        -7.363,
+        111.266,
+        -6.891
+      ],
+      "place": 11641,
+      "country": "ID",
+      "localTrips": 3151819.0,
+      "realm": "java"
+    },
+    {
+      "id": "kuu",
+      "name": "Kutai Timur",
+      "kind": "zone",
+      "origin": {
+        "lon": 117.5263,
+        "lat": 0.5297
+      },
+      "center": [
+        117.5263,
+        0.5297
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        115.988,
+        -0.003,
+        119.007,
+        1.864
+      ],
+      "place": 11642,
+      "country": "ID",
+      "localTrips": 1505038.0,
+      "realm": "borneo"
     }
   ]
 }
