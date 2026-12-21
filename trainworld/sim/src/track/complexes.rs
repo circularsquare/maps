@@ -10,7 +10,7 @@ use super::net::Network;
 
 type P = [f64; 2];
 
-/// Platforms (centre lines) this close are one complex, ground m (game/complexes.ts `PLATFORM_GAP_M`).
+/// Platforms (centre lines) this close are one complex, ground m.
 pub const PLATFORM_GAP_M: f64 = 50.0;
 /// Stations whose centres are this close are one complex, ground m: the demand kernel's 100 m merge, so a complex
 /// is always whole demand stations (game/complexes.ts `DEMAND_MERGE_M`).
@@ -88,7 +88,7 @@ impl Network {
     }
 
     /// Whether two stations are one complex by distance: centres within `MERGE_M`, or drawn platforms
-    /// within `PLATFORM_GAP_M`, at the mean of their scales (game/complexes.ts `nearEnough`).
+    /// within `PLATFORM_GAP_M`, at the mean of their scales.
     pub(crate) fn near_shapes(&self, a: &Shape, b: &Shape) -> bool {
         let k = (self.k_at(a.y) + self.k_at(b.y)) / 2.0;
         let d = (a.x - b.x).hypot(a.y - b.y);

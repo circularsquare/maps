@@ -1,8 +1,6 @@
-// The simulation assigns group numbers. Removing a join still needs pair distances.
+// The simulation assigns group numbers.
 import type { StationId, StationInput } from "./types";
 
-/** Platforms (centre lines) closer than this are one complex, m. DECISIONS 2026-10-12. */
-export const PLATFORM_GAP_M = 50;
 /** Kept equal to the demand kernel's `station_merge_m`. */
 export const DEMAND_MERGE_M = 100;
 /** The player can link stations whose centres are at most this far apart, m (T-197). */
@@ -20,13 +18,6 @@ export function platformOffsets(s: Geo, k: number): ArrayLike<number> {
   if (s.line && s.line.length >= 4) return s.line;
   const h = Math.max(0, s.length) / 2 * k, dx = Math.cos(s.heading) * h, dy = Math.sin(s.heading) * h;
   return [-dx, -dy, dx, dy];
-}
-
-/** Whether two stations are linked by distance: centres within DEMAND_MERGE_M, or platforms within
- * PLATFORM_GAP_M along their drawn lines. `kk` is world units per ground metre. */
-export function nearEnough(a: { x: number; y: number }, pa: ArrayLike<number>, b: { x: number; y: number }, pb: ArrayLike<number>, kk: number): boolean {
-  return Math.hypot(a.x - b.x, a.y - b.y) <= DEMAND_MERGE_M * kk ||
-    polylineGap(a.x, a.y, pa, b.x, b.y, pb) <= PLATFORM_GAP_M * kk;
 }
 
 /** The farthest a platform's offsets reach from its node. */

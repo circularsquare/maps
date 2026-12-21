@@ -252,6 +252,7 @@ export interface KeepInput {
 export interface BuildingInput {
   id: number;
   name: string;
+  members: StationId[];
   /** corners, x, y pairs, world units, in the order drawn */
   corners: number[];
 }

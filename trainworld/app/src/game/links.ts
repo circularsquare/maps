@@ -9,9 +9,8 @@
 
 import { t } from "../i18n";
 import { signal } from "@preact/signals";
-import { BOX_TOUCH_M, LINK_MAX_M, nearEnough, pairKey, platformOffsets, polylineGap } from "./complexes";
-import { withBuildingLinks } from "./buildings";
-import { groundDist, groundScale } from "./coords";
+import { LINK_MAX_M, pairKey } from "./complexes";
+import { groundDist } from "./coords";
 import { complexOf } from "./complexView";
 import { distance, money, roughDistance } from "./format";
 import { linkFarePlan } from "./fareZonePaint";
@@ -188,53 +187,16 @@ export function unlink(a: StationId, b: StationId) {
  * stations' dashed joins, hidden ones included */
 export const drawnJoins = { list: (): readonly (readonly [StationId, StationId])[] => [] };
 
-/** T-4048: the pairs the distance rule joins between the stations on `a`'s side of the join drawn from `a` to `b`
- * and the rest of their complex. `joins`: every join the map draws in it (passages, the distance rule's
- * bridges, a BRT station's dashed joins); besides them, a passage, a station building and boxes that touch
- * (no bridge drawn) keep stations on one side. Only the pair itself where they stay joined some other way. */
-export function cutPairs(a: StationId, b: StationId, joins: readonly (readonly [StationId, StationId])[]): [StationId, StationId][] {
-  const w = world.peek();
-  if (!w) return [];
-  const members = complexOf(a);
-  if (!members.includes(b)) return [];
-  const byId = new Map(w.save.stations.map((s) => [s.id, s]));
-  const geo = members.map((id) => byId.get(id)).filter((s) => s !== undefined);
-  const at = new Map(geo.map((s, i) => [s.id, i]));
-  const up = geo.map((_, i) => i);
-  const top = (i: number): number => (up[i] === i ? i : (up[i] = top(up[i])));
-  const join = (x: StationId, y: StationId) => {
-    const i = at.get(x), j = at.get(y);
-    if (i !== undefined && j !== undefined) up[top(i)] = top(j);
-  };
-  const clicked = pairKey(a, b);
-  for (const [x, y] of joins) if (pairKey(x, y) !== clicked) join(x, y);
-  for (const [x, y] of withBuildingLinks(w.save.links, w.save.buildings, w.save.stations, groundScale)) if (pairKey(x, y) !== clicked) join(x, y);
-  const k = geo.map((s) => groundScale(s.y)), pts = geo.map((s, i) => platformOffsets(s, k[i]));
-  for (let i = 0; i < geo.length; i++)
-    for (let j = i + 1; j < geo.length; j++)
-      if (polylineGap(geo[i].x, geo[i].y, pts[i], geo[j].x, geo[j].y, pts[j]) <= BOX_TOUCH_M * (k[i] + k[j]) / 2) join(geo[i].id, geo[j].id);
-  const apart = new Set((w.save.apart ?? []).map(([x, y]) => pairKey(x, y)));
-  const near = (i: number, j: number) => !apart.has(pairKey(geo[i].id, geo[j].id)) && nearEnough(geo[i], pts[i], geo[j], pts[j], (k[i] + k[j]) / 2);
-  const ia = at.get(a)!, ib = at.get(b)!;
-  if (top(ia) === top(ib)) return near(ia, ib) ? [[a, b]] : [];
-  const out: [StationId, StationId][] = [];
-  for (let i = 0; i < geo.length; i++)
-    for (let j = i + 1; j < geo.length; j++)
-      if ((top(i) === top(ia)) !== (top(j) === top(ia)) && near(i, j)) out.push([geo[i].id, geo[j].id]);
-  return out;
-}
-
-/** T-4048: remove the join drawn between stations `a` and `b` (`cutPairs`), free and undoable: the passage between
+/** T-4048: remove the join drawn between stations `a` and `b`, free and undoable: the passage between
  * them if there is one, and the distance rule's join across it. */
 export async function removeJoin(a: StationId, b: StationId, joins = drawnJoins.list()) {
-  const st = world.peek()?.save.stations ?? [];
-  const num = new Map(st.map((s) => [s.id, s.num]));
-  const sa = st.find((s) => s.id === a), sb = st.find((s) => s.id === b);
+  const w = world.peek();
+  if (!w) return;
+  const stations = stationsById(w), sa = stations.get(a), sb = stations.get(b);
   if (!sa || !sb) return;
   const passage = shownLinks().some(([x, y]) => pairKey(x, y) === pairKey(a, b));
-  const apart = cutPairs(a, b, joins).flatMap(([x, y]) => [num.get(x)!, num.get(y)!]);
-  if (!passage && !apart.length) return;
-  const r = await edit({ op: "separate", a: sa.num, b: sb.num, apart }, false, false, "click");
+  const drawn = joins.flatMap(([x, y]) => [Number(x), Number(y)]);
+  const r = await edit({ op: "separate", a: sa.num, b: sb.num, drawn }, false, false, "click");
   if (r.ok) say(t(passage ? "links.removed" : "links.separated", { a: nameOf(sa.id), b: nameOf(sb.id) }));
 }
 

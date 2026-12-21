@@ -327,7 +327,9 @@ export function bookCharge(seq: number, charge: number, trains: number) {
 const DEMAND_ROW = 7, ROW_IN_BUILDING = 1;
 /** T-2217: the station buildings as the track model lists them; "" for a name nobody gave (T-3750) */
 function buildingsOf(a: TrackApi) {
-  return buildingsFrom(a.buildings_info(), (id) => (a.building_named(id) ? a.building_name(id) : ""));
+  const info = a.buildings_info();
+  if (!info.length) return [];
+  return buildingsFrom(info, a.building_memberships(), (id) => (a.building_named(id) ? a.building_name(id) : ""));
 }
 /** The station buildings as shown: one nobody named shows its first member's complex's name (`StateRows.complexName`;
  * T-4300: its members kept with the complexes, `building_first`, as the last rows read them), the part before any slash,

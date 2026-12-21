@@ -767,7 +767,7 @@ export function buildStationsRest(
   const { waysAt, st, stations, stationAxis, stationShape, stationLine, stIndex, stationsSeen } = sb;
 
   // T-2219: the station buildings' members as drawn (their boxes join the floor), which car parks stay out of
-  const outlines = buildingsDrawn(s.buildings, s.buildingLL, st, stations, stationLine, edgePts, false);
+  const outlines = buildingsDrawn(s.buildings, s.buildingLL, st, stIndex, stations, stationLine, edgePts, false);
   lap("rest.buildings1");
   for (let i = 0; i < st.length; i++) if (outlines.memberOf[i] >= 0) stations[i * 3 + 2] += ST_BUILDING;
   // T-1528: one waiting room and one car park per complex
@@ -779,7 +779,7 @@ export function buildStationsRest(
   const lots = placeFacilities(st, stations, stationLine, stationShape, edgePts, stationWays, s.complexOf, outlines.draw, cache.facilities, changed);
   lap("rest.facilities");
   // their insides, which leave room for the waiting rooms just placed
-  const bld = outlines.draw.length ? buildingsDrawn(s.buildings, s.buildingLL, st, stations, stationLine, edgePts, true, cache.bldBoxes, changed) : outlines;
+  const bld = outlines.draw.length ? buildingsDrawn(s.buildings, s.buildingLL, st, stIndex, stations, stationLine, edgePts, true, cache.bldBoxes, changed) : outlines;
   lap("rest.buildings2");
   // the player's links as bridges between the two platforms' nearest points (T-217)
   const stationIndex = stIndex;

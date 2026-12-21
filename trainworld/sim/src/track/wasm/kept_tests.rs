@@ -99,6 +99,7 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
     t6837_end_stop_drop_meta_matches_phases_while_owed();
     t7310_links_leave_dots_separate_and_flag_both_sides_of_a_split();
     t7310_distance_chain_and_edits();
+    t7335_cut_drawn_join();
     t7310_reshape_and_building();
     t7310_port_bridges_complex_but_not_names();
     t7310_only_nearby_pairs_tested();
@@ -386,4 +387,23 @@ fn t7310_line_turns_old_junction_platform_into_building() {
     assert_eq!(a.kept.up_of(other), upkeep / 2.0);
     assert_eq!(a.kept.up_of(j), upkeep / 2.0);
     same(&mut a, "line past junction");
+}
+
+fn t7335_cut_drawn_join() {
+    assert_eq!(crate::track::complexes::PLATFORM_GAP_M, 50.0);
+    let mut a = TrackApi::new(0.0, 0.0, true);
+    a.set_cash(1e9);
+    let [p, q, r] = [0.0, 40.0, 80.0].map(|y| {
+        let e = group_route(&mut a, y);
+        group_station(&mut a, e, 500.0, y)
+    });
+    assert_eq!(a.remove_join(p, q, &[q, p, q, r]), 0);
+    assert_eq!(a.station_apart(), vec![p, q, p, r]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.link_stations(p, r), 0);
+    assert_eq!(a.remove_join(p, q, &[p, q, q, r]), 0);
+    assert_eq!(a.station_apart(), vec![p, q], "another path remains");
+    assert_eq!(a.remove_join(p, r, &[q, r]), 0);
+    assert!(a.station_links().is_empty());
+    assert_eq!(a.station_apart(), vec![p, q, p, r]);
 }

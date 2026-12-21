@@ -644,7 +644,7 @@ function applyInner(op: EditOp): Applied {
     case "link":
       return { r: op.on ? a.link_stations(op.a, op.b) : a.unlink_stations(op.a, op.b) };
     case "separate":
-      return { r: a.separate(op.a, op.b, new Uint32Array(op.apart)) };
+      return { r: a.remove_join(op.a, op.b, new Uint32Array(op.drawn)) };
     case "joinStation":
       return { r: a.join_station(op.node, op.to) };
     case "separateStation":

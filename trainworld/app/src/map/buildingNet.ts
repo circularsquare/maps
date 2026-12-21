@@ -1,11 +1,9 @@
 // The station buildings as the network renderer draws them (T-2219), worked out in the clock worker
-// with the rest of the network (network.ts): each outline in world units, its members as drawn (the
-// stations whose drawn platform touches it, game/buildings.ts's rule over the drawn lines), and its
+// with the rest of the network (network.ts): each outline in world units, its members from the simulation, and its
 // inside (game/buildingLayout.ts: shops, the cross-hall, the free floor for the hall's crowd, the
 // room). The inside is kept per building and made again only when its outline or the platforms and
 // track in and round it change.
 
-import { BUILDING_TOUCH_M, platformTouches } from "../game/buildings";
 import { layoutBuilding, type Rect } from "../game/buildingLayout";
 import { PLATFORM_POINTS, ST_ROOM } from "./stationGeometry";
 import { roomRect } from "./facilityPlace";
@@ -144,6 +142,7 @@ export function buildingsDrawn(
   buildings: readonly BuildingInput[] | undefined,
   ll: readonly ArrayLike<number>[] | undefined,
   st: readonly { id: number; lat: number; platform: number }[],
+  stIndex: ReadonlyMap<number, number>,
   stations: Float64Array,
   stationLine: Float32Array,
   edgePts: Map<number, Float64Array>,
@@ -163,7 +162,7 @@ export function buildingsDrawn(
   const perM0 = 1 / Math.cos(((st[0]?.lat ?? 0) * Math.PI) / 180), cellOf = GRID_M * perM0;
   const stGrid = new BoxGrid(cellOf);
   let longest = 0;
-  for (let i = 0; i < st.length; i++) {
+  if (inside) for (let i = 0; i < st.length; i++) {
     longest = Math.max(longest, st[i].platform);
     stGrid.add(i, stations[i * 3], stations[i * 3 + 1], stations[i * 3], stations[i * 3 + 1]);
   }
@@ -179,20 +178,10 @@ export function buildingsDrawn(
       lat += g[2 * i + 1] / n;
     }
     const perM = 1 / Math.cos((lat * Math.PI) / 180);
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let i = 0; i < n; i++) {
-      x0 = Math.min(x0, corners[2 * i]); x1 = Math.max(x1, corners[2 * i]);
-      y0 = Math.min(y0, corners[2 * i + 1]); y1 = Math.max(y1, corners[2 * i + 1]);
-    }
-    // the platforms and track in and round it
-    const pad = 60 * perM;
-    const near: number[] = [], members: number[] = [];
-    const reach = longest * perM + pad;
-    for (const i of stGrid.near(x0 - reach, y0 - reach, x1 + reach, y1 + reach, st.length)) {
-      const x = stations[i * 3], y = stations[i * 3 + 1], r = st[i].platform * perM + pad;
-      if (x < x0 - r || x > x1 + r || y < y0 - r || y > y1 + r) continue;
-      near.push(i);
-      if (memberOf[i] < 0 && platformTouches(corners, x, y, line(i), BUILDING_TOUCH_M * perM)) {
+    const members: number[] = [];
+    for (const id of b.members) {
+      const i = stIndex.get(Number(id));
+      if (i !== undefined && memberOf[i] < 0) {
         memberOf[i] = draw.length;
         members.push(i);
       }
@@ -200,6 +189,20 @@ export function buildingsDrawn(
     if (!inside) {
       draw.push({ id: b.id, corners, members, ux: 1, uy: 0, shops: new Float64Array(0), cells: new Float64Array(0), hall: [0, 0], shortM: 0, room: 0, perM });
       return;
+    }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < n; i++) {
+      x0 = Math.min(x0, corners[2 * i]); x1 = Math.max(x1, corners[2 * i]);
+      y0 = Math.min(y0, corners[2 * i + 1]); y1 = Math.max(y1, corners[2 * i + 1]);
+    }
+    // the platforms and track in and round it
+    const pad = 60 * perM;
+    const near: number[] = [];
+    const reach = longest * perM + pad;
+    for (const i of stGrid.near(x0 - reach, y0 - reach, x1 + reach, y1 + reach, st.length)) {
+      const x = stations[i * 3], y = stations[i * 3 + 1], r = st[i].platform * perM + pad;
+      if (x < x0 - r || x > x1 + r || y < y0 - r || y > y1 + r) continue;
+      near.push(i);
     }
     const tracks: { id: number; pts: number[] }[] = [];
     // (no `...rest` here: it made a copy of every edge's box for every building, most of a build's time with hundreds
@@ -217,14 +220,14 @@ export function buildingsDrawn(
     const plats = near.map((i) => {
       const o = line(i), x = stations[i * 3], y = stations[i * 3 + 1], abs: number[] = [];
       for (let j = 0; j + 1 < o.length; j += 2) abs.push(x + o[j], y + o[j + 1]);
-      return { line: abs, member: members.includes(i) ? i : -1 };
+      return { line: abs, member: memberOf[i] === draw.length ? i : -1 };
     });
     const clear: Rect[] = near.filter((i) => Math.round(stations[i * 3 + 2]) & ST_ROOM).map((i) => roomRect(i, stations, stationLine, perM));
     const key = [b.id, Array.from(corners, (v) => v.toFixed(2)).join(","), plats.map((p) => `${p.member < 0 ? -1 : st[p.member].id}:${p.line.map((v) => v.toFixed(1)).join(",")}`).join("|"), tracks.map((t) => `${t.id}:${t.pts.length}:${t.pts[0]?.toFixed(1)},${t.pts[1]?.toFixed(1)},${t.pts.at(-2)?.toFixed(1)},${t.pts.at(-1)?.toFixed(1)}`).join("|"), clear.map((r) => `${r.x.toFixed(1)},${r.y.toFixed(1)}`).join("|")].join("/");
     seen.add(b.id);
     const old = kept.get(b.id);
     if (old && old.key === key) {
-      draw.push(reindexed(old, st));
+      draw.push(reindexed(old, st, stIndex));
       return;
     }
     const lay = layoutBuilding({ corners, perM, platforms: plats, tracks: tracks.map((t) => t.pts), clear, seed: b.id, shops: members.length > 0 });
@@ -242,17 +245,14 @@ export function buildingsDrawn(
 
 /** A kept building's draw with its station indices (members, each floor cell's nearest member) moved to where those
  * stations are in `st` now: the same object when none moved. */
-function reindexed(k: Kept, st: readonly { id: number }[]): BuildingDraw<Float64Array> {
+function reindexed(k: Kept, st: readonly { id: number }[], stIndex: ReadonlyMap<number, number>): BuildingDraw<Float64Array> {
   let moved = false;
   for (const [i, id] of k.ids) if (st[i]?.id !== id) { moved = true; break; }
   if (!moved) return k.draw;
   const now = new Map<number, number>();
   for (const [i, id] of k.ids) {
     // (the kept key holds every one of these ids, so each is in `st`)
-    let j = i;
-    while (j < st.length && st[j].id !== id) j++;
-    if (j === st.length) for (j = 0; j < st.length && st[j].id !== id; j++);
-    now.set(i, j);
+    now.set(i, stIndex.get(id)!);
   }
   const d = k.draw, cells = d.cells.slice();
   for (let c = 2; c < cells.length; c += CELL_STRIDE) cells[c] = now.get(cells[c]) ?? cells[c];

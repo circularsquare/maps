@@ -368,8 +368,8 @@ export type EditOp =
   /** link two stations into one complex, or undo a link (T-197): node ids; not undoable, a setting */
   | { op: "link"; a: NodeId; b: NodeId; on: boolean }
   /** T-4048: remove a connection, one undoable edit, free: the passage between `a` and `b` if any, and the
-   * complex distance rule kept from joining each pair of `apart` (node ids, flat) */
-  | { op: "separate"; a: NodeId; b: NodeId; apart: NodeId[] }
+   * distance pairs across the cut in the drawn joins (node ids, flat) */
+  | { op: "separate"; a: NodeId; b: NodeId; drawn: NodeId[] }
   /** T-3964: Join to station (`node`'s station takes `to`'s, `TrackApi.join_station`) and Make a separate station
    * (stop node `node` gets a station of its own); one undoable edit each, free */
   | { op: "joinStation"; node: NodeId; to: NodeId }

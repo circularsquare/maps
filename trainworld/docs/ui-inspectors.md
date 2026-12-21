@@ -1130,7 +1130,7 @@ has a small cross button (`map/joinButtons.ts`, T-4048): at the join's middle, e
 beside its middle, never over another button, a station's name or a capacity dot, and left out where
 none of those fit; hovered, it takes the delete tool's ring (2 px, the accent). A click removes the join and
 picking goes on: a passage goes (notice "Passage between A and B removed."); a join the distance rule makes
-splits the complex there, every pair the rule links across it kept apart (`cutPairs`; notice "Connection
+splits the complex there, every pair the rule links across it kept apart (`Kept::cut_pairs`; notice "Connection
 between A and B removed."); a passage between stations the rule joins does both. Remove in the list does
 just what the passage's button does. All are free and one Ctrl+Z step each; making a
 passage is not in the Ctrl+Z history (it is paid). Removing a station drops its passages and pairs. Demand counts a passage once both

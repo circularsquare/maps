@@ -1607,3 +1607,64 @@ impl Kept {
     }
 
 }
+
+#[wasm_bindgen]
+impl TrackApi {
+    /// A click cuts every distance pair across the two sides, unless another path still joins the ends.
+    pub fn remove_join(&mut self, a: u32, b: u32, drawn: &[u32]) -> u32 {
+        self.kept_now();
+        let apart = self.kept.cut_pairs(&self.w.net, a, b, drawn);
+        self.issues.clear();
+        self.separate(a, b, &apart)
+    }
+}
+
+impl Kept {
+    fn cut_pairs(&self, net: &Network, a: u32, b: u32, drawn: &[u32]) -> Vec<u32> {
+        use crate::track::{building, complexes::polyline_gap};
+
+        let Some(&[group, ..]) = self.groups.get(&a) else { return vec![] };
+        let inside = |v| self.groups.get(&v).is_some_and(|g| g[0] == group);
+        if !inside(b) { return vec![]; }
+        let clicked = |x, y| (x == a && y == b) || (x == b && y == a);
+        let mut edges = HashMap::<u32, Vec<u32>>::new();
+        let mut join = |x, y| {
+            edges.entry(x).or_default().push(y);
+            edges.entry(y).or_default().push(x);
+        };
+        let floors = self.members.iter().flat_map(|m| m.windows(2));
+        for p in drawn.chunks_exact(2).chain(self.links.iter().map(|p| p.as_slice())).chain(floors) {
+            if !clicked(p[0], p[1]) && inside(p[0]) && inside(p[1]) {
+                join(p[0], p[1]);
+            }
+        }
+        // Touching boxes have no drawn bridge. Even a separated pair can still touch.
+        let mut lines = HashMap::new();
+        let apart: BTreeSet<_> = self.apart.iter().copied().collect();
+        let mut candidates = vec![];
+        for &[x, y] in &self.near {
+            if !inside(x) || !inside(y) { continue; }
+            for v in [x, y] {
+                lines.entry(v).or_insert_with(|| building::platform_line(net, v));
+            }
+            let scale = |v: u32| net.k_at(net.node_y[v as usize]);
+            if polyline_gap(&lines[&x], &lines[&y]) <= building::TOUCH_M * (scale(x) + scale(y)) {
+                join(x, y);
+            }
+            if !apart.contains(&[x, y]) { candidates.push([x, y]); }
+        }
+        let mut side = BTreeSet::new();
+        let mut stack = vec![a];
+        while let Some(v) = stack.pop() {
+            if side.insert(v) {
+                if let Some(next) = edges.get(&v) { stack.extend(next); }
+            }
+        }
+        if side.contains(&b) {
+            return if candidates.iter().any(|&[x, y]| clicked(x, y)) { vec![a, b] } else { vec![] };
+        }
+        candidates.retain(|[x, y]| side.contains(x) != side.contains(y));
+        candidates.sort_unstable();
+        candidates.into_iter().flatten().collect()
+    }
+}

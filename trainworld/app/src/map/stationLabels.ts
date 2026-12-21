@@ -252,7 +252,7 @@ export class StationLabels {
   private take(w: WorldView, plan: ReturnType<NameIndex["plan"]>, cx: ReturnType<typeof complexes.peek>, painted: boolean) {
     const stations = w.save.stations;
     // a station building's name and outline (T-2219)
-    const bk = (w.save.buildings ?? []).map((b) => `${b.id}:${b.name}:${b.corners.join(",")}`).join("|");
+    const bk = (w.save.buildings ?? []).map((b) => `${b.id}:${b.name}:${b.corners.join(",")}:${b.members.join(",")}`).join("|");
     if (bk !== this.bldSeen && !plan) {
       this.bldSeen = bk;
       this.needsPlacement = true;

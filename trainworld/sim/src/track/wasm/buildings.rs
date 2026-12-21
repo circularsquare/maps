@@ -113,6 +113,14 @@ impl TrackApi {
         out
     }
 
+    /// Building id and station id per membership, in building then node order.
+    pub fn building_memberships(&mut self) -> Vec<u32> {
+        self.kept_now();
+        self.kept.members.iter().enumerate().flat_map(|(id, members)| {
+            members.iter().flat_map(move |&v| [id as u32, v])
+        }).collect()
+    }
+
     /// The buildings standing: per building its id, corner count `n`, then `n` x, y pairs.
     pub fn buildings_info(&self) -> Vec<f64> {
         let mut out = vec![];
@@ -256,6 +264,16 @@ mod tests {
 
     #[test]
     fn a_building_is_paid_by_its_floor_and_takes_in_every_platform_it_touches() {
+        let (mut api, stations) = net();
+        for (gap, count) in [(7.0, 2), (8.0, 2), (9.0, 1)] {
+            let outline = rect(-120.0, -25.0, 120.0, 60.0 - gap);
+            assert_eq!(api.building_quote(u32::MAX, &outline)[2], count as f64);
+            assert_eq!(api.add_building(&outline, String::new()), 0, "{}", api.issues());
+            let id = api.last_building();
+            assert_eq!(api.building_memberships(), [id, stations[0], id, stations[3]][..2 * count]);
+            assert_eq!(api.remove_building(id), 0);
+        }
+        assert_eq!(api.building_quote(u32::MAX, &rect(500.0, -50.0, 600.0, 50.0))[2], 0.0);
         let (mut a, st) = net();
         // 200 x 50 round Central: 10,000 m², US$20M; the station at y = 60 is 10 m off its edge
         let c = rect(-100.0, -25.0, 100.0, 25.0);

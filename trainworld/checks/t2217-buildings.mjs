@@ -10,8 +10,7 @@ import { gunzipSync } from 'node:zlib';
 import init, { TrackApi } from '../app/src/wasm/track/sim.js';
 import { loadApp } from './lib.mjs';
 
-const app = await loadApp(`export * from '@app/src/game/complexes.ts'; export * from '@app/src/game/buildings.ts';
-export { PlatformLines } from '@app/src/workers/platformLines.ts';`);
+const app = await loadApp(`export * from '@app/src/game/buildings.ts';`);
 await init({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 const raw = gunzipSync(readFileSync(new URL('../T-007-real-nyc.save', import.meta.url)));
 const n = raw.readUInt32LE(4);
@@ -21,18 +20,10 @@ api.set_cash(1e6);
 
 const R = 6378137;
 const kAt = api.frame_kind() === 2 ? (y) => Math.cosh(y / R) : () => 1;
-// every station's platform line as the clock worker works it out (workers/platformLines.ts)
-const lines = new app.PlatformLines();
-const ei = api.edges_info(), edges = [];
-for (let i = 0; i < ei.length; i += 10) edges.push({ id: ei[i], a: ei[i + 1], b: ei[i + 2] });
-lines.sync(edges);
-const ni = api.nodes_info(), all = [];
+const ni = api.nodes_info(), geo = [];
 for (let i = 0; i < ni.length; i += 10) {
-  if (!(ni[i + 7] > 0)) continue;
-  const line = lines.of(api, ni[i], ni[i + 1], ni[i + 2], ni[i + 7], kAt(ni[i + 2]))?.line;
-  all.push({ id: String(ni[i]), name: api.node_name(ni[i]), x: ni[i + 1], y: ni[i + 2], heading: ni[i + 9], length: ni[i + 7], built: ni[i + 8] === 1, ...(line ? { line } : {}) });
+  if (ni[i + 7] > 0 && ni[i + 8] === 1) geo.push({ id: String(ni[i]), name: api.node_name(ni[i]), x: ni[i + 1], y: ni[i + 2] });
 }
-const geo = all.filter((s) => s.built);
 const before = api.node_complexes();
 
 const pick = geo.filter((s) => /^Times Sq|Bryant P/.test(s.name));
@@ -56,10 +47,10 @@ assert.ok(Math.abs(floor - quote[0]) < 1e-6 && Math.abs(cash - api.cash() - 0.00
 const name = api.building_name(id);
 
 // the track model's members and the app's are the same stations
-const buildings = app.buildingsFrom(api.buildings_info(), (b) => api.building_name(b));
+const buildings = app.buildingsFrom(api.buildings_info(), api.building_memberships(), (b) => api.building_name(b));
 assert.equal(buildings.length, 1);
 const simMembers = [...api.building_members(id)].map(String).sort();
-const appMembers = app.buildingMembers(buildings, all, kAt)[0].slice().sort();
+const appMembers = buildings[0].members.slice().sort();
 assert.deepEqual(appMembers, simMembers, 'members');
 assert.equal(quote[2], simMembers.length);
 for (const s of pick) assert.ok(simMembers.includes(s.id), `${s.name} is in`);
