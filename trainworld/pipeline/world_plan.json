@@ -14568,7 +14568,7 @@
    "order": 145,
    "id": "yog",
    "name": "Yogyakarta",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -14621,7 +14621,7 @@
    "run": {
     "run_batch": "20261220-171556",
     "built": "2026-12-20T17:58:55",
-    "shipped": "2026-11-02T22:46:15",
+    "shipped": "2026-12-20T19:00:20",
     "steps": {
      "build": 96.8,
      "stations": 15.8,
@@ -14643,9 +14643,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "3dc1a2593d5601d7cfa4f832c9cbb94d10167a19534def6c511d45fb9e3049e1",
-     "bin_sha256": "019ab9c1244299eeb1dd4b51647713c58a784f1a2467acc27f55bcca273e8a64"
-    }
+     "json_sha256": "12e0eddb43165b872a757ae262456a97e8271d686ec0a3d3b6b65a58c4e0a6e5",
+     "bin_sha256": "9066690f84f2c82858e6ebbffdfc4dbf92aabc2d723c523c7f8131efb8f3aeba"
+    },
+    "claim": "20261220-181903"
    },
    "solve_region": "java"
   },
@@ -17825,7 +17826,7 @@
    "order": 181,
    "id": "sem",
    "name": "Semarang",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -17875,8 +17876,7 @@
    "run": {
     "run_batch": "20261220-180436",
     "built": "2026-12-20T18:14:53",
-    "shipped": "2026-11-02T22:46:15",
-    "claim": "20261220-180436",
+    "shipped": "2026-12-20T19:00:21",
     "steps": {
      "build": 40.5,
      "stations": 7.9,
@@ -17897,9 +17897,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "340e0e5242ea0040078edaea41d3705c0318daaac1d8617d078dc159f1d42140",
-     "bin_sha256": "ec4fbf65c0d5bc2cc31d4ea3634d6170425a1b939624a30e6d56326f1ea69f0b"
-    }
+     "json_sha256": "8c9cdc0bac5775c068ef09c3ae8ba70d231ebd83c0fd1a8a93f8e4fdb8197944",
+     "bin_sha256": "cf05dc8de47f3b4a92ae5907318f03a274e162680b1f9be30f768692593a6994"
+    },
+    "claim": "20261220-181903"
    },
    "solve_region": "java"
   },
@@ -136503,7 +136504,7 @@
    "id": "grg",
    "name": "Grobogan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -136544,8 +136545,7 @@
    "run": {
     "run_batch": "20261220-180436",
     "built": "2026-12-20T18:13:26",
-    "shipped": "2026-12-15T08:04:39",
-    "claim": "20261220-180436",
+    "shipped": "2026-12-20T19:00:22",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.5,
@@ -136569,9 +136569,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "5a162dffed3a858ec901a501d2d72c353f96f6b297ffd6809045157754b14e77",
-     "bin_sha256": "6d5621ef555085e3bdece20a0a5ca57af3af2012bcaf28af0a6842d6e25f9864"
-    }
+     "json_sha256": "caba6b9806cfacc3ce9df56267767ff597537d8dc9db9638a6ec3d476e88708d",
+     "bin_sha256": "e0098f6d43bb475bbeec38aabd2bfa1da63a987be7e67977e6a62e9251b9cee0"
+    },
+    "claim": "20261220-181903"
    },
    "solve_region": "java"
   },
@@ -139446,7 +139447,7 @@
    "id": "ktt",
    "name": "Kota Tarakan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -139497,7 +139498,7 @@
    "run": {
     "run_batch": "20261220-171556",
     "built": "2026-12-20T18:02:49",
-    "shipped": "2026-11-02T22:46:43",
+    "shipped": "2026-12-20T19:00:23",
     "steps": {
      "build": 189.5,
      "stations": 6.9,
@@ -139521,9 +139522,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "7dea991d802627b065b76f1151c2b56238740e0c49d29c11fc97bd3cdaaf77db",
-     "bin_sha256": "7cd161d0322ad08add58c1fcda5f3d3381f8f6c4bcf71dceaaa6cfddea8c57a2"
-    }
+     "json_sha256": "d9215a3c7af6c46094c4bbbdab1982b334a26f88691746e76b2b88fca980355c",
+     "bin_sha256": "9fe3b3d3d10ce091ce8bb25183e7e0c921da9d1b209948f51ea94d1373d62dd1"
+    },
+    "claim": "20261220-181903"
    },
    "solve_region": "borneo"
   },
@@ -144473,7 +144475,7 @@
    "id": "kuu",
    "name": "Kutai Timur",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "IDN"
@@ -144514,8 +144516,7 @@
    "run": {
     "run_batch": "20261220-180436",
     "built": "2026-12-20T18:16:04",
-    "shipped": "2026-12-15T09:31:32",
-    "claim": "20261220-180436",
+    "shipped": "2026-12-20T19:00:24",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 30.0,
@@ -144539,9 +144540,10 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "4c8a9b5b116485370f48c61fb94d6b5a9df6340a656f83b1cacaf47f0804dcbc",
-     "bin_sha256": "cae1f08c326f1f36a8017fd4038bce266c2cd129e1b05687dbb4a07769fb1a8a"
-    }
+     "json_sha256": "2b862a3b0644cac21cb06c35ce4b3923dd6332d98e698025d20a394ccd64dea1",
+     "bin_sha256": "9f58b8d91d150ef2284e6686f5de59b409c682093fc538af3e24d0d64a43501e"
+    },
+    "claim": "20261220-181903"
    },
    "solve_region": "borneo"
   },
