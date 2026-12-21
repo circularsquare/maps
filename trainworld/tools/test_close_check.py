@@ -518,6 +518,16 @@ class CloseCheck(unittest.TestCase):
         self.assertIn(msg.split("Review: ")[-1], self.log[-1][1][-1])
         self.assertFalse(reports.Box(str(self.tw)).unread())
 
+    def test_not_a_plan_change_sends_findings(self):
+        self.report()
+        code, msg = self.review(
+            "- **Not a plan change:** the 13:44 call already says a run that meets a two-way run at an "
+            "all-single junction stays automatic.\nVERDICT: FIX 1", ask="Check")
+        self.assertEqual(code, 0)
+        self.assertIn("check findings", msg)
+        self.assertEqual(self.log[-1][0], "codex_agent.py")
+        self.assertFalse(reports.Box(str(self.tw)).unread())
+
     def test_final_fix_and_manual_builder(self):
         self.report("Fate: done", kind="claude")
         self.review("1. fix\n2. check\nVERDICT: FIX 1, 2", ask="Check")

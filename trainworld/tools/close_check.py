@@ -117,7 +117,7 @@ def verdict(path):
     changes, findings = [], []
     for line in lines:
         bare = tasks.bare(line).replace("__", "")
-        if re.search(r"(?<!no )\bplan change\s*:(?!\s*none\b)", bare):
+        if re.search(r"(?<!no )(?<!not a )\bplan change\s*:(?!\s*none\b)", bare):
             changes.append(line)
         if re.match(r"\d+[.)]\s", bare):
             findings.append(line)
