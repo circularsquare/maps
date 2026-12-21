@@ -63,6 +63,23 @@ fn the_whole_run_rebuilds_as_a_viaduct_for_its_full_price() {
     let (mut a, st, line) = run();
     let edges = live(&a);
     let names: Vec<String> = st.iter().map(|&n| a.w.net.station_data(n).unwrap().name).collect();
+    let ground = a.rebuild_ground(&edges, &st, 1.0, 0, 0);
+    let blocks = a.terrain_blocks_under();
+    assert!(!blocks.is_empty());
+    assert_eq!(ground[0], blocks.len() as f64);
+    assert_eq!(&ground[1..=blocks.len()], blocks.iter().copied().map(f64::from).collect::<Vec<_>>());
+    let water = blocks.len() + 1;
+    let mut at = water + 1 + 2 * ground[water] as usize;
+    for &e in &edges {
+        let line = a.edge_render(e);
+        assert_eq!(ground[at] as usize, line.len() / 3);
+        at += 1;
+        for p in line.chunks_exact(3) {
+            assert_eq!(&ground[at..at + 2], &p[..2]);
+            at += 2;
+        }
+    }
+    assert_eq!(at, ground.len());
     let q = a.rebuild_quote(&edges, &st, 1.0, 0, 0);
     assert!(q[0] > 0.0 && q[1] as usize == edges.len() && q[2] == 2.0 && q[3] == 0.0, "{q:?} {}", a.issues());
     assert_eq!(q.len(), 5 + edges.len(), "the changed edges follow the (no) refused ones");

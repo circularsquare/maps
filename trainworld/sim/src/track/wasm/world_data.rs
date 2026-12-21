@@ -190,12 +190,38 @@ impl TrackApi {
         self.w.net.terrain.take_wanted()
     }
 
-    /// The blocks with a file under the live edges, only the blueprint's with `blueprint` (T-2901: what
-    /// Construct must have).
-    pub fn terrain_blocks_under(&self, blueprint: bool) -> Vec<i32> {
-        self.w.net.terrain_blocks_under(blueprint)
+    pub fn ground_edges(&self) -> Vec<u32> {
+        self.w.net.blueprint_edges()
     }
 
+    pub fn terrain_blocks_under(&self) -> Vec<i32> {
+        self.w.net.terrain_blocks_under()
+    }
+
+    pub fn blueprint_ground(&mut self) -> Vec<f64> {
+        // Bus route records need no track ground.
+        self.build_ground(self.construct_blueprint_ops(&[]), vec![], vec![])
+    }
+
+    pub fn selection_ground(&mut self, edges: &[u32], stations: &[u32]) -> Vec<f64> {
+        self.build_ground(self.construct_ops(edges, stations, &[]), vec![], vec![])
+    }
+
+    pub fn line_ground(&mut self, line: u32) -> Vec<f64> {
+        self.build_ground(self.construct_line_ops(line).unwrap_or_default(), vec![], vec![])
+    }
+
+    pub fn move_group_ground(&mut self, root: u32) -> Vec<f64> {
+        self.build_ground(self.move_group_ops(root).0, vec![], vec![])
+    }
+
+    pub fn rebuild_ground(&mut self, edges: &[u32], stations: &[u32], level: f64, kind: i32, tracks: i32) -> Vec<f64> {
+        let (plan, mut changed, _, charged) = self.rebuild_plan(edges, &[], stations, level, kind, tracks);
+        changed.extend(plan.beyond.iter().map(|x| x.0));
+        let ground = self.build_ground(plan.take, changed, charged);
+        self.release(&plan.fresh.0, &plan.fresh.1);
+        ground
+    }
     /// Add a pack's street speeds (T-1577, `streets::StreetGrid::from_zones`): a bus runs at its
     /// share of the car's street speed where zones say so, and the bus lines are timed again. The
     /// arrays are the pack's (`pop`, `jobs`, `zone` per cell; `zone_gx`, `zone_gy`, `zone_size`
@@ -312,5 +338,52 @@ impl TrackApi {
         self.rasters.clear();
         self.w.net.set_water_mask(Box::new(m));
         self.reload_paid();
+    }
+}
+
+impl TrackApi {
+    fn build_ground(&mut self, ops: Vec<Op>, mut edges: Vec<u32>, mut nodes: Vec<u32>) -> Vec<f64> {
+        let net = &self.w.net;
+        let mut moved = false;
+        for op in &ops {
+            match op {
+                Op::Edge { id, data: Some(_) } => edges.push(*id),
+                Op::Split { edge, new_edge, .. } => edges.extend([*edge, *new_edge]),
+                Op::Station { node, data: Some(_) } => nodes.push(*node),
+                Op::Node { id, data: Some(_) } => {
+                    nodes.push(*id);
+                    if net.node_ok(*id) {
+                        edges.extend(net.node_ports[*id as usize].ends().iter().map(|c| c >> 1));
+                    }
+                }
+                Op::MovePlan(_) => moved = true,
+                _ => {}
+            }
+        }
+        edges.sort_unstable();
+        edges.dedup();
+        nodes.sort_unstable();
+        nodes.dedup();
+        // A pending move can cross a tile boundary. Read its new geometry, including stations
+        // following the track, without changing the laid network or settling services.
+        let inv = if moved { self.w.sketch_followed(Op::Batch(ops), false).ok() } else { None };
+        let net = &self.w.net;
+        let blocks = net.terrain_blocks_for(edges.iter().copied());
+        // Counted blocks, counted water-mask points, then each road polyline with its point count.
+        let mut out = vec![blocks.len() as f64];
+        out.extend(blocks.into_iter().map(f64::from));
+        nodes.retain(|&n| net.node_ok(n));
+        out.push(nodes.len() as f64);
+        for n in nodes {
+            out.extend([net.node_x[n as usize], net.node_y[n as usize]]);
+        }
+        for e in edges {
+            if !net.edge_ok(e) { continue; }
+            let line = self.edge_render(e);
+            out.push((line.len() / 3) as f64);
+            for p in line.chunks_exact(3) { out.extend_from_slice(&p[..2]); }
+        }
+        if let Some(inv) = inv { self.w.unsketch(inv); }
+        out
     }
 }

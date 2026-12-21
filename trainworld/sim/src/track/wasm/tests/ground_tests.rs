@@ -67,7 +67,7 @@ fn terrain_blocks_under_and_drop_keep_what_edges_stand_on() {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let k1 = block(ll[0].floor() + 1.2, ll[1]);
     assert!(k0 != k1);
-    let under = a.terrain_blocks_under(true);
+    let under = a.terrain_blocks_under();
     assert!(under.contains(&k0) && under.contains(&k1), "{under:?}");
     assert!(a.add_terrain(&terrain_block(ll[0], ll[1], 3)));
     assert!(a.add_terrain(&terrain_block(ll[0], ll[1] + 5.0, 3)));
@@ -87,7 +87,7 @@ fn terrain_blocks_under_and_drop_keep_what_edges_stand_on() {
     assert!(a.set_terrain_index(&idx));
     assert!(!a.set_terrain_index(b"TWI"));
     assert_eq!(a.take_terrain_wanted(), vec![k1], "k0 is installed, k1 is listed and not");
-    assert_eq!(a.terrain_blocks_under(true), vec![k1], "k0 is not listed in this index");
+    assert_eq!(a.terrain_blocks_under(), vec![k1], "k0 is not listed in this index");
 }
 
 /// Road tiles over the box of network points `(x0, y0)`-`(x1, y1)`: a road running north-south every

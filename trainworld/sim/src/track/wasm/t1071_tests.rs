@@ -493,7 +493,8 @@ fn row_caps(a: &TrackApi, id: u32) -> Vec<u32> {
 fn t6430_raising_a_line_never_lowers_another() {
     let (mut a, id, _) = long_line();
     let b = a.new_line_id();
-    assert_eq!(a.copy_line(id, b, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.copy_line(id, b, "B".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
     assert_eq!(a.drop_stop(id, 2), 0, "{}", a.issues());
     assert_eq!(a.set_line_row_trains(id, vec![1; 3]), 0, "{}", a.issues());
     // The longer round trip as the track fills can leave room for another train.
@@ -517,7 +518,8 @@ fn t6430_raising_a_line_never_lowers_another() {
 fn t6430_a_shorter_headway_never_lowers_another() {
     let (mut a, id, _) = long_line();
     let b = a.new_line_id();
-    assert_eq!(a.copy_line(id, b, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.copy_line(id, b, "B".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
     let old = row_caps(&a, b);
     assert_eq!(a.set_line_row_trains(b, old.clone()), 0, "{}", a.issues());
     assert_eq!(a.set_line_row_headways(id, vec![900; 3]), 0, "{}", a.issues());
@@ -562,7 +564,8 @@ fn t6412_a_cut_back_line_lowers_its_count_in_the_edit() {
 fn t6412_an_answered_edit_lowers_after_its_owed_settle() {
     let (mut a, id, stops) = long_line();
     let b = a.new_line_id();
-    assert_eq!(a.copy_line(id, b, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.copy_line(id, b, "B".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
     let old = row_caps(&a, b);
     assert_eq!(a.set_line_row_trains(b, old.clone()), 0, "{}", a.issues());
     assert_eq!(a.line_row_trains(b), old);
@@ -597,7 +600,8 @@ fn t6412_a_five_row_line_is_lowered() {
 fn load_lowers_two_lines_together_for_free_off_history() {
     let (mut a, id) = line_api();
     let copy = a.new_line_id();
-    assert_eq!(a.copy_line(id, copy, "C".into()), 0, "{}", a.issues());
+    assert_eq!(a.copy_line(id, copy, "C".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
     // An older save can have counts that no edit would leave today.
     for l in [id, copy] { a.w.net.line_trains[l as usize] = Some([20; 3]); }
     let bytes = a.save();
@@ -625,10 +629,12 @@ fn line_weekends_are_each_lines_own_reads() {
     assert_eq!(a.set_auto_headway(id, 120, 120, 120), 0, "{}", a.issues());
     assert_eq!(a.set_line_weekend_share(id, 50), 0, "{}", a.issues());
     let copy = a.new_line_id();
-    assert_eq!(a.copy_line(id, copy, "C".into()), 0, "{}", a.issues());
+    assert_eq!(a.copy_line(id, copy, "C".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
     assert_eq!(a.set_line_weekend_share(copy, 150), 0, "{}", a.issues());
     let count = a.new_line_id();
-    assert_eq!(a.copy_line(id, count, "N".into()), 0, "{}", a.issues());
+    assert_eq!(a.copy_line(id, count, "N".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
     assert_eq!(a.set_train_counts(count, 3, 2, 1), 0, "{}", a.issues());
     let ids = [id, copy, count, 9999];
     let mut want = vec![];

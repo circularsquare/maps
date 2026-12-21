@@ -408,10 +408,14 @@ impl TrackApi {
         self.run(Op::MovePlan(next))
     }
 
+    pub(super) fn move_group_ops(&self, root: u32) -> (Vec<Op>, MovePlan) {
+        self.move_plan_construct_ops(Some(&[root]), true, true)
+    }
+
     /// Construct one connected move group by its `root` id (even if switched off), together with
     /// any held platform-face changes (`face_plan`) on built stations touched by the group.
     pub fn construct_move_group(&mut self, root: u32) -> u32 {
-        let (ops, _) = self.move_plan_construct_ops(Some(&[root]), true, true);
+        let (ops, _) = self.move_group_ops(root);
         if ops.is_empty() {
             return self.refuse(Issue::NothingToConstruct);
         }
@@ -431,7 +435,7 @@ impl TrackApi {
     /// Construct cost (US$M) of a single pending move group `root`, matching `construct_move_group`.
     pub fn move_plan_group_cost(&mut self, root: u32) -> f64 {
         self.pay_owed();
-        let (ops, _) = self.move_plan_construct_ops(Some(&[root]), true, true);
+        let (ops, _) = self.move_group_ops(root);
         if ops.is_empty() {
             return 0.0;
         }

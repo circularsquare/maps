@@ -227,12 +227,12 @@ Web first, so it can be shared as a link.
   last read, as a read whose state was dropped for an edit between its pieces leaves the page its patches [T-4363].
   A station or delete clicked on the map (`edit`'s "click") whose edit was patched and cost nothing is answered right
   after its word; any other edit once `world` holds it, as before; a paid one after its state, whose world its money's
-  split is read off. **Blueprint track, stations, track deletes and line deletes are applied from what they touch** [T-4272, T-6559, T-6567]. Each click is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
+  split is read off. **Blueprint track, stations, track deletes, line deletes and line copies are applied from what they touch** [T-4272, T-6559, T-6567, T-7238]. Each click is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
   construction (it builds nothing: a split's or a join's re-pricing is no purchase) and never refused for money; it goes
   on the undo history and is answered at once (`commit_local`). Services follow the answer. When nothing running trains
   read changed, trips and boarding stay as they were; the undo and redo of such an edit are answered the same way
   (`step_local`) [T-6560], never joined by a click. Track under a running line's end platform counts even in
-  blueprint because the train must stand on built track. Rail stop and route edits can owe services the same way. Rows can answer edits immediately.
+  blueprint because the train must stand on built track. Rail stop and route edits can owe services the same way. A copy includes the badge and schedule defaults in the line edit. Its word and panel rows can go before its services, without forcing a map patch for the new line.
   When train work can move running trains, only a follow-up with a stop click posts the network without trips first
   [T-6462, T-6675]. Station and delete clicks show their map patches and wait for train work before the full update.
   Patches and rows share each owed line's stored stop service for that click. The stop list, directions, loop and path reflect

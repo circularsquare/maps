@@ -730,19 +730,21 @@ impl Network {
         !reaches
     }
 
-    /// The blocks with a terrain file that the terrain samples of live edges fall in (only the
-    /// blueprint's with `blueprint`), ascending.
-    pub fn terrain_blocks_under(&self, blueprint: bool) -> Vec<i32> {
+    pub fn terrain_blocks_under(&self) -> Vec<i32> {
+        self.terrain_blocks_for(0..self.edge_count() as u32).into_iter().filter(|k| self.terrain.listed(*k)).collect()
+    }
+
+    // A build can ask before the terrain index arrives. Filter against it only after the download.
+    pub(crate) fn terrain_blocks_for(&self, edges: impl Iterator<Item = u32>) -> Vec<i32> {
         let mut seen = std::collections::HashSet::new();
         let frame = self.frame;
-        for e in 0..self.edge_count() as u32 {
+        for e in edges {
+            if !self.edge_ok(e) { continue; }
             let i = e as usize;
-            if self.edge_ok(e) && !(blueprint && self.edge_built[i]) {
-                let pieces = self.pieces.get(self.edge_pieces[i]);
-                cost::terrain_blocks(self.edge_len[i], |s| { let (x, y, _) = geom::pos_at(pieces, s); frame.to_lonlat(x, y) }, &mut seen);
-            }
+            let pieces = self.pieces.get(self.edge_pieces[i]);
+            cost::terrain_blocks(self.edge_len[i], |s| { let (x, y, _) = geom::pos_at(pieces, s); frame.to_lonlat(x, y) }, &mut seen);
         }
-        let mut out: Vec<i32> = seen.into_iter().filter(|k| self.terrain.listed(*k)).collect();
+        let mut out: Vec<i32> = seen.into_iter().collect();
         out.sort_unstable();
         out
     }

@@ -271,7 +271,12 @@ impl TrackApi {
         let net = &self.w.net;
         let mut buses = net.bus_lines();
         buses.extend(net.ferry_lines());
-        self.construct_ops_with_plan(&net.blueprint_edges(), &net.blueprint_stations(), &buses, true)
+        self.construct_blueprint_ops(&buses)
+    }
+
+    pub(super) fn construct_blueprint_ops(&self, buses: &[u32]) -> Vec<Op> {
+        let net = &self.w.net;
+        self.construct_ops_with_plan(&net.blueprint_edges(), &net.blueprint_stations(), buses, true)
     }
 
     fn construct_ops_with_plan(&self, edges: &[u32], stations: &[u32], buses: &[u32], all: bool) -> Vec<Op> {
@@ -650,8 +655,13 @@ impl TrackApi {
 
     /// Construct what a line needs to run: its path's edges and its stops.
     pub fn construct_line(&mut self, line: u32) -> u32 {
-        let Some((edges, stops, buses)) = self.line_parts(line) else { return self.refuse(Issue::NoSuchLine { line }) };
-        self.construct_with_buses(&edges, &stops, &buses)
+        let Some(ops) = self.construct_line_ops(line) else { return self.refuse(Issue::NoSuchLine { line }) };
+        self.construct_run_ops(ops)
+    }
+
+    pub(super) fn construct_line_ops(&self, line: u32) -> Option<Vec<Op>> {
+        let (edges, stops, buses) = self.line_parts(line)?;
+        Some(self.construct_ops(&edges, &stops, &buses))
     }
 }
 

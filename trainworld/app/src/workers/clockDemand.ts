@@ -817,13 +817,7 @@ export function newLineWeekends(a: TrackApi, made: Made): Made {
 
 /** T-1475: a new bus line's name, "Bus n" with n the sim's next free line number (T-2194: "Ferry n"). */
 export function nextBusName(a: TrackApi, word = "Bus "): string { // i18n-ignore: a line's saved name
-  const taken = new Set<string>();
-  const info = a.lines_info();
-  for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) taken.add(a.line_name(info[i]));
-  for (;;) {
-    const name = a.next_line_name().replace(/^Line /, word);
-    if (!taken.has(name)) return name;
-  }
+  return a.next_line_name(word);
 }
 
 /** T-1464: `TrackApi.bus_quote` with each stop's and street stop's longitude and latitude after

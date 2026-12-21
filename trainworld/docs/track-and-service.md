@@ -2457,8 +2457,13 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   preview or edit waits for one: track drawn before its block lands is priced on flat ground and priced
   again when it lands, the blueprint quote following. A game being opened waits for the blocks under
   it, within 15 s, so its Built figure is right from the first state; one later than that reprices its
-  stretch when it lands (Built moves, no cash). Construct waits for the blocks, water masks and world
-  water under the blueprint, however long they take while they keep landing, and is refused ("The terrain here did not load. Try again.") once what is still missing under the blueprint has not changed for 20 s or one of
+  stretch when it lands (Built moves, no cash). Construct and Rebuild wait for terrain blocks and water data
+  under the track they will build or change, including planned tracks on built pieces, approaches
+  in the rebuild price and moves that belong to the selection. Stations need water data even when
+  built alone. Construct all respects the switches. A selected piece, station, line or move group
+  can be built even when switched off [T-7238]. The wait lasts while downloads keep landing.
+  The edit is refused ("The terrain here did not load. Try again.") once what is still missing
+  has not changed for 20 s or one of
   them could not be had, so nothing is paid on a guess (T-2613, T-7122). A listed block that answers 404, or
   bytes that are not a block, is a failure like any other, never flat. A download gives up after 60 s; a
   failed one still needed by the view or by track on the map is fetched again 2 s later, doubling to
@@ -2490,8 +2495,9 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   tile landing adds its own to the edges near it (found in the 1 km edge grid) and changes nothing
   else; a split, a reshape or a load works them out from the tiles in hand, nothing is saved.
   No preview or quote waits for tiles: one priced before they land is asked again when they do, and
-  Construct waits for the tiles under the blueprint, however long they take while they keep landing, and is refused ("The roads here did not load.
-  Try again.") once what is still missing under the blueprint has not changed for 20 s or one cannot be fetched, so nothing is paid on a guess (T-2613, T-7122; a 404 or 204 tile
+  Construct and Rebuild wait for road tiles under the same pieces as terrain blocks, however long
+  they take while they keep landing. The edit is refused ("The roads here did not load.
+  Try again.") once what is still missing has not changed for 20 s or one cannot be fetched, so nothing is paid on a guess (T-2613, T-7122; a 404 or 204 tile
   has no roads). The blueprint quote has one "Road crossings" row, kind 7,
   the weighted count and price.
 - The Build tab shows only the multiplier and price of the level currently selected, not the
@@ -2623,8 +2629,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   their busiest schedule's trains times their cars. Any edit that makes them need more than are
   owned (a construct that starts a line, a larger allocation, a headway that needs more trains,
   longer trains, or an undo) buys the difference with it, and is refused with nothing changed if
-  construction plus trains is more than the cash. Placing a station, removing one, deleting track, deleting a line, and editing a rail line's stops or route are never
-  refused for money (Anita 11-25, T-4272, T-6460, T-6567): they build nothing, and the cars they make the running lines need are
+  construction plus trains is more than the cash. Placing a station, removing one, deleting track, deleting or copying a line, and editing a rail line's stops or route are never
+  refused for money (Anita 11-25, T-4272, T-6460, T-6567, T-7238): they build nothing, and the cars they make the running lines need are
   bought right after their answer, once their services are worked out, with any the running lines lacked before it,
   the cash going below zero if short as a loan payment can, and a notice says what they cost (an undo of one buys only
   what it needs then, as any undo). Cars are never sold or refunded: those a line no

@@ -114,7 +114,12 @@ fn t4864_off_group_and_off_blueprint_station_not_constructed() {
     // Move nb north -> enters MovePlan (with e1 and e_bp), then switch the group OFF.
     assert_eq!(a.move_node(nb, 3000.0, 200.0), 0, "{}", a.issues());
     let root = a.w.net.move_plan.groups(&a.w.net)[0].root;
+    let active = a.selection_ground(&[e_bp], &[]);
+    assert_eq!(active, a.blueprint_ground());
+    assert!(active.windows(2).any(|xy| xy == [3000.0, 200.0]), "the new joint needs ground");
     assert_eq!(a.set_move_plan_off(root, true), 0);
+    assert!(a.selection_ground(&[e_bp], &[]).len() < active.len());
+    assert!(a.move_group_ground(root).windows(2).any(|xy| xy == [3000.0, 200.0]));
     assert_eq!(a.move_plan_cost(), 0.0);
 
     let cash0 = a.cash();

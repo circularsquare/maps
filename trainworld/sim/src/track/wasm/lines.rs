@@ -255,11 +255,12 @@ impl TrackApi {
         d.cars = cars;
         self.run(Op::Line { id, data: Some(d) })
     }
-    /// A copy has the source's stops and settings but no trains until the player sets them
-    /// (T-1161): headways stay headways, at none.
-    pub fn copy_line(&mut self, source: u32, id: u32, name: String) -> u32 {
+    /// Without new-line defaults a copy starts empty, retaining the source's scheduling mode.
+    pub fn copy_line(&mut self, source: u32, id: u32, name: String, symbol: Option<String>, headways: Option<Vec<u32>>, weekend: Option<u32>) -> u32 {
         let Some(mut d) = self.w.net.line_data(source) else { return self.refuse(Issue::NoSuchLine { line: source }) };
         d.name = name;
+        if let Some(s) = symbol { d.symbol = s; }
+        if let Some(share) = weekend { d.weekend = schedule::weekend_share(share); }
         d.day = 0;
         // a bus line's copy is a planned route, paid for on Construct (T-1464)
         if let Some(r) = d.bus.as_mut() {
@@ -279,6 +280,14 @@ impl TrackApi {
         d.x.tph = [0.0; 2];
         d.x.trains = [0; 2];
         d.x.auto = [0; 2];
+        if let Some(h) = headways {
+            let Some(a) = schedule::placed_headways(self.w.net.rows(source as usize), [0; 5], &h) else {
+                return self.refuse(Issue::LineSchedule { line: id });
+            };
+            let (main, extra) = unplace(a);
+            d.auto = Some(main);
+            d.x.auto = extra;
+        }
         // T-1791: the copy joins its source's group, a new one with the source if it had none
         let mut ops = vec![];
         if d.group == 0 {
@@ -288,16 +297,23 @@ impl TrackApi {
             ops.push(Op::Line { id: source, data: Some(s) });
         }
         ops.push(Op::Line { id, data: Some(d) });
-        let r = self.run(if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) });
+        let r = self.run_answered(if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) });
         if r == 0 { self.w.net.next_line_number = self.w.net.next_line_number.saturating_add(1); }
         r
     }
 
-    pub fn next_line_name(&mut self) -> String {
+    pub fn next_line_name(&mut self, prefix: Option<String>) -> String {
+        let net = &mut self.w.net;
+        let taken: std::collections::HashSet<_> = net.line_name.iter().zip(&net.line_alive)
+            .filter_map(|(name, &live)| live.then_some(name.as_str())).collect();
         loop {
-            let name = format!("Line {}", self.w.net.next_line_number);
-            self.w.net.next_line_number = self.w.net.next_line_number.saturating_add(1);
-            if !(0..self.w.net.line_count() as u32).any(|l| self.w.net.line_ok(l) && self.w.net.line_name[l as usize] == name) { return name; }
+            let number = net.next_line_number;
+            net.next_line_number = number.saturating_add(1);
+            let name = format!("Line {number}");
+            if taken.contains(name.as_str()) { continue; }
+            let Some(prefix) = &prefix else { return name };
+            let name = format!("{prefix}{number}");
+            if !taken.contains(name.as_str()) { return name; }
         }
     }
     /// Tier and reversal node `(tier, node)` of the last stop click, or `[-1, -1]`.

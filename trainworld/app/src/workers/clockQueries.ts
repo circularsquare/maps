@@ -105,11 +105,10 @@ const QUERY_HANDLERS: QueryHandlers = {
   blueprintPieces: (a) => Float64Array.from(a.blueprint_piece_costs()),
   movePlanGroups: (a) => Float64Array.from(a.move_plan_groups()),
   constructCost: (a, { target, id }) => {
-    const ready = +quoteGroundIn();
     switch (target) {
-      case "line": return Float64Array.of(ready, ...a.line_costs(id), ...a.line_plan_info(id));
-      case "piece": return Float64Array.of(ready, a.piece_construct_cost(id));
-      case "move": return Float64Array.of(ready, a.move_plan_group_cost(id));
+      case "line": return Float64Array.of(+quoteGroundIn(a.line_ground(id)), ...a.line_costs(id), ...a.line_plan_info(id));
+      case "piece": return Float64Array.of(+quoteGroundIn(a.selection_ground(Uint32Array.of(id), new Uint32Array())), a.piece_construct_cost(id));
+      case "move": return Float64Array.of(+quoteGroundIn(a.move_group_ground(id)), a.move_plan_group_cost(id));
     }
   },
   buildingQuote: (_a, q) => buildingQuoteAnswer(q.id, q.corners),

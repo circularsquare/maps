@@ -679,8 +679,9 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   }
   await parkedOn(worldWaterIntoModel());
   await parkedOn(masksFor(msg.op));
-  if (msg.op.op === "construct" || msg.op.op === "constructAll" || msg.op.op === "constructLine" || msg.op.op === "rebuild") {
-    const missing = await parkedOn(groundForBlueprint());
+  const ground = groundForBlueprint(msg.op);
+  if (ground) {
+    const missing = await parkedOn(ground);
     if (missing) return void send({ kind: "edited", seq: msg.seq, ok: false, issues: [missing], charge: 0 });
   }
   const a = cs.api!;
@@ -766,17 +767,20 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // follow at once)
   const tP = performance.now();
   let settled = false;
-  const patch = service || named || msg.rows ? undefined : mapPatch(a, [], TRAITS[op.op].lineStops ? undefined : () => { settled = settleOwedNow(); }, cs.timing);
+  // A new line needs settled services for a full map patch. Its word and panel rows can go ahead.
+  const owedRows = TRAITS[op.op].rowsFirst && a.owes();
+  const skipPatch = service || named || msg.rows || owedRows;
+  const patch = skipPatch ? undefined : mapPatch(a, [], TRAITS[op.op].lineStops ? undefined : () => { settled = settleOwedNow(); }, cs.timing);
   cs.timing.patch = performance.now() - tP;
   if (!patch) cs.timing.noPatch = 1;
-  if (import.meta.env.DEV && !patch && !service && !named && !msg.rows) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);
+  if (import.meta.env.DEV && !patch && !skipPatch) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);
   send({ kind: "applied", seq, word, ...(noNet ? { noNet: true as const } : {}), ...(patch ? { patch } : {}) });
   crossoverOffer = readOffer();
   markEdited();
   if (line !== undefined) { newLineShape(op, line); newLineFare(op, line); }
   // T-3581: a line deleted or brought back by an undo or redo has its fare multiple dropped or given back in the
   // state this edit sends, not only at the next network for demand
-  if (op.op === "removeLine" || op.op === "undo" || op.op === "redo") tidyLineFares(a);
+  if (op.op === "removeLine" || op.op === "undo" || op.op === "redo") tidyLineFares(a, op.op === "removeLine" ? op.line : undefined);
   if (op.op === "undo" || op.op === "redo") tidyStationFares(a);
   if (charge > 0) bookCharge(seq, charge, trainCharge ?? a.last_train_charge());
   forget();

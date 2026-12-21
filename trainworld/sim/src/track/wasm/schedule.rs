@@ -3,6 +3,17 @@
 use super::*;
 use crate::track::net::Extra;
 
+pub(super) fn weekend_share(share: u32) -> Weekend {
+    Weekend { share: share.clamp(WEEKEND_SHARE_MIN, WEEKEND_SHARE_MAX) as u16, counts: None, headways: [0; 3] }
+}
+
+pub(super) fn placed_headways(n: usize, mut a: [u32; 5], headways: &[u32]) -> Option<[u32; 5]> {
+    let rows = ROW_PLACES[n - ROWS_MIN];
+    if headways.len() != rows.len() { return None; }
+    for (&k, &h) in rows.iter().zip(headways) { a[k] = h; }
+    Some(a)
+}
+
 /// T-3542: five hours as `params::Cuts` (None for another count or an hour past 255).
 fn cuts_of(c: &[u32]) -> Option<Cuts> {
     let v: Vec<u8> = c.iter().map(|&h| u8::try_from(h).ok()).collect::<Option<_>>()?;
@@ -77,7 +88,7 @@ impl TrackApi {
     /// hand dropped. One undoable edit, charged for the trains it makes the line need (`cars_needed`).
     pub fn set_line_weekend_share(&mut self, id: u32, share: u32) -> u32 {
         if !self.w.net.line_ok(id) { return self.refuse(Issue::NoSuchLine { line: id }) }
-        let weekend = Weekend { share: share.clamp(WEEKEND_SHARE_MIN, WEEKEND_SHARE_MAX) as u16, counts: None, headways: [0; 3] };
+        let weekend = weekend_share(share);
         if self.w.net.line_weekend[id as usize] == weekend { return 0; }
         self.run(Op::Weekend { id, weekend })
     }
@@ -218,7 +229,7 @@ impl TrackApi {
     /// T-3521: run every line's weekends at `share` percent of its weekdays, counts set by hand
     /// dropped (`set_line_weekend_share`), as one undoable edit. A hidden twin follows its line.
     pub fn set_weekend_share_all(&mut self, share: u32) -> u32 {
-        let weekend = Weekend { share: share.clamp(WEEKEND_SHARE_MIN, WEEKEND_SHARE_MAX) as u16, counts: None, headways: [0; 3] };
+        let weekend = weekend_share(share);
         let net = &self.w.net;
         let ops: Vec<Op> = (0..net.line_count() as u32)
             .filter(|&l| net.line_ok(l) && net.line_weekend[l as usize] != weekend)
@@ -323,10 +334,9 @@ impl TrackApi {
     fn row_headways(&mut self, id: u32, headways: Vec<u32>, recorded: bool) -> u32 {
         let Some(d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let (net, l) = (&self.w.net, id as usize);
-        let rows = ROW_PLACES[net.rows(l) - ROWS_MIN];
-        if headways.len() != rows.len() { return self.refuse(Issue::LineSchedule { line: id }) }
-        let mut a = net.auto_of(l).unwrap_or([0; 5]);
-        for (&k, &h) in rows.iter().zip(&headways) { a[k] = h; }
+        let Some(a) = placed_headways(net.rows(l), net.auto_of(l).unwrap_or([0; 5]), &headways) else {
+            return self.refuse(Issue::LineSchedule { line: id });
+        };
         // the trains it starts from: those it has (a switch to headways keeps them, T-752), or a
         // headway line's for the new headways over its round trip
         let trains = match (net.auto_of(l), net.trains_of(l)) {

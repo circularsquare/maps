@@ -88,9 +88,10 @@ function makeFakeApi(opts: { noted: number[]; stamped?: number[]; owes: boolean;
     owes: () => opts.owes,
     is_bus: (id: number) => !!byId.get(id)?.bus,
     is_ferry: () => false,
-    lines_info: () => {
-      const out = new Float64Array(opts.live.length * LINE_INFO_STRIDE);
-      opts.live.forEach((l, idx) => {
+    lines_info_of: (ids: Uint32Array) => {
+      const live = opts.live.filter((l) => ids.includes(l.id));
+      const out = new Float64Array(live.length * LINE_INFO_STRIDE);
+      live.forEach((l, idx) => {
         const base = idx * LINE_INFO_STRIDE;
         out[base] = l.id;
         out[base + LINE_COL.ok] = l.ok ? 1 : 0;
@@ -105,6 +106,7 @@ function makeFakeApi(opts: { noted: number[]; stamped?: number[]; owes: boolean;
     line_back_path: (id: number) => Uint32Array.from(byId.get(id)?.backPath ?? []),
     line_stops: (id: number) => Uint32Array.from(byId.get(id)?.stops ?? []),
     line_back_stops: (id: number) => Uint32Array.from(byId.get(id)?.backStops ?? []),
+    line_exact_asymmetric: () => false,
   } as unknown as TrackApi;
 }
 

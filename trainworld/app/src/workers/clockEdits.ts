@@ -21,7 +21,7 @@ import { stateRows } from "./clockMain";
 import { settleOwedNow } from "./clockFollowUp";
 import { gameNow, renumberLineDays } from "./clockMoney";
 import { cs, freezeCheckpoint, loanOp, send, TRAM_MAX_CARS, TRAM_NEW_CARS } from "./clockState";
-import { EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
+import { EDGE_COL, EDGE_INFO_STRIDE } from "./infoRows";
 
 // ---------------------------------------------------------------- edits
 
@@ -175,7 +175,7 @@ function withKindHeadways(op: EditOp, run: () => Applied): Applied {
   return { ...out, charge: charge + a.last_charge(), trainCharge: trainCharge + a.last_train_charge() };
 }
 
-/** T-4185: the edits after a player action's first one (a new line's headways, a copy's badge) join it, so one undo takes
+/** T-4185: the edits after a player action's first one (a new line's headways) join it, so one undo takes
  * back the action. Called with the first edit's answer; on only when that edit was made. */
 function joinAfter(a: TrackApi, r: number): number {
   if (r === 0) a.join_edit(true);
@@ -228,7 +228,7 @@ function applyInner(op: EditOp): Applied {
     case "edgesTracks":
       return pickChanged(a, a.set_edges_tracks(new Uint32Array(op.edges), op.tracks));
     case "rebuild": {
-      const r = a.rebuild_pieces(new Uint32Array(op.edges), new Uint32Array(op.stations), op.level ?? 99, op.kind, op.tracks);
+      const r = a.rebuild_pieces(...rebuildArgs(op));
       return { r, skipped: a.last_skipped() };
     }
     case "removeEdge":
@@ -410,15 +410,7 @@ function applyInner(op: EditOp): Applied {
     }
     case "copyLine": {
       const id = a.new_line_id();
-      const existing = new Set<string>(), symbols = new Set<string>();
-      const info = a.lines_info();
-      let colour = 0;
-      for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) {
-        const nm = a.line_name(info[i]);
-        existing.add(nm);
-        symbols.add((a.line_symbol(info[i]) || letterOf(nm)).toLowerCase());
-        if (info[i] === op.line) colour = info[i + LINE_COL.colour];
-      }
+      const { names: existing, symbols } = takenBadges(a);
       const from = a.line_name(op.line);
       let name = cloneName(from, existing);
       if (op.name?.trim()) {
@@ -426,26 +418,16 @@ function applyInner(op: EditOp): Applied {
         name = base;
         for (let n = 2; existing.has(name); n++) name = `${base} ${n}`;
       }
-      const r = joinAfter(a, a.copy_line(op.line, id, name));
+
       // T-1872: the copy always has a symbol of its own (the source's, or the one it shows, stepped on)
       // T-2791: a lettered name ("Line 1d") gives the symbol too ("1d") when that is free, so bullet and name agree
       const tail = /\d+[A-Za-z]$/.exec(name)?.[0];
       const symbol = tail && !op.name?.trim() && tail.length <= 5 && !symbols.has(tail.toLowerCase()) ? tail : cloneSymbol(a.line_symbol(op.line) || letterOf(from), symbols);
-      if (r !== 0) return { r, line: id };
-      a.set_line_badge(id, name, colour, symbol);
-      // T-3834: a copy starts on the new-line default of its kind in every period the line uses, as a new line does
-      let charge = 0, trainCharge = 0;
-      const kind = a.is_ferry(op.line) ? "ferry" : a.is_bus(op.line) ? "bus" : a.line_tram(op.line) ? "tram" : a.line_fast(op.line) ? "fast" : "rail";
-      const wanted = headwaysFor(kind, cs.newLineHeadway, a.line_period_count(id));
-      if (wanted && a.set_line_row_headways(id, Uint32Array.from(wanted)) === 0) {
-        charge += a.last_charge();
-        trainCharge += a.last_train_charge();
-      }
-      if (cs.newLineWeekendShare !== null && cs.newLineWeekendShare !== 100 && a.set_line_weekend_share(id, cs.newLineWeekendShare) === 0) {
-        charge += a.last_charge();
-        trainCharge += a.last_train_charge();
-      }
-      return { r, line: id, charge, trainCharge };
+      const kind = a.is_ferry(op.line) ? "ferry" : a.is_bus(op.line) ? "bus" : railKind(a, op.line) ?? "rail";
+      const wanted = headwaysFor(kind, cs.newLineHeadway, a.line_period_count(op.line));
+      const share = cs.newLineWeekendShare;
+      const r = a.copy_line(op.line, id, name, symbol, wanted ? Uint32Array.from(wanted) : undefined, share === null || share === 100 ? undefined : share);
+      return { r, line: id };
     }
     case "setStops": {
       const set = () => a.set_stops(op.line, new Uint32Array(op.stops));
@@ -564,12 +546,7 @@ function applyInner(op: EditOp): Applied {
       return why ? { r: MOVE_REFUSED, why: [why] } : { r };
     }
     case "lineLook": {
-      let colour = 0;
-      if (op.colour === undefined) {
-        const info = a.lines_info();
-        for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) if (info[i] === op.line) colour = info[i + LINE_COL.colour];
-      }
-      const name = op.name ?? a.line_name(op.line), col = op.colour === undefined ? colour : hexInt(op.colour);
+      const name = op.name ?? a.line_name(op.line), col = op.colour === undefined ? a.line_colour(op.line) : hexInt(op.colour);
       return { r: op.letter === undefined ? a.set_line_look(op.line, name, col) : a.set_line_badge(op.line, name, col, op.letter.trim()) };
     }
     case "removeLine":
@@ -714,22 +691,24 @@ export function holdClip(c: Clip) { clipInHand = c; }
 /** `apply`'s answers for a pasteClip whose clip a newer build wrote, that does not read, or that is gone */
 export const CLIP_NEWER = -4, CLIP_UNREADABLE = -5, CLIP_GONE = -6;
 
+function takenBadges(a: TrackApi, excluded: number[] = []) {
+  const names = new Set<string>(), symbols = new Set<string>();
+  const badges = a.line_badges(Uint32Array.from(excluded));
+  for (let i = 0; i < badges.length; i += 2) {
+    const name = badges[i];
+    names.add(name);
+    symbols.add((badges[i + 1] || letterOf(name)).toLowerCase());
+  }
+  return { names, symbols };
+}
+
 /** T-1447: a pasted line whose name or symbol the game already uses is stepped as Copy line steps it, in the paste's
  * undo step. */
 function stepPastedNames(a: TrackApi, pasted: number[]) {
   const ne = pasted[0], ns = pasted[1 + ne], nl = pasted[2 + ne + ns];
-  const mine = new Set(pasted.slice(3 + ne + ns, 3 + ne + ns + nl));
-  const names = new Set<string>(), symbols = new Set<string>();
-  const info = a.lines_info();
-  for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) {
-    if (mine.has(info[i])) continue;
-    const nm = a.line_name(info[i]);
-    names.add(nm);
-    symbols.add((a.line_symbol(info[i]) || letterOf(nm)).toLowerCase());
-  }
-  for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) {
-    const id = info[i];
-    if (!mine.has(id)) continue;
+  const mine = pasted.slice(3 + ne + ns, 3 + ne + ns + nl).sort((a, b) => a - b);
+  const { names, symbols } = takenBadges(a, mine);
+  for (const id of mine) {
     const nm = a.line_name(id), sym = a.line_symbol(id) || letterOf(nm);
     const name = names.has(nm) ? cloneName(nm, names) : nm;
     const symbol = symbols.has(sym.toLowerCase()) ? cloneSymbol(sym, symbols) : a.line_symbol(id);
@@ -737,7 +716,7 @@ function stepPastedNames(a: TrackApi, pasted: number[]) {
     symbols.add((symbol || letterOf(name)).toLowerCase());
     if (name === nm && symbol === a.line_symbol(id)) continue;
     a.join_edit(true);
-    a.set_line_badge(id, name, info[i + LINE_COL.colour], symbol);
+    a.set_line_badge(id, name, a.line_colour(id), symbol);
   }
 }
 
@@ -770,9 +749,15 @@ export function buildingQuoteAnswer(id: number | null, corners: number[]): Float
   return new Float64Array([...q, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
 }
 
+export function rebuildArgs({ edges, stations, level, kind, tracks }: {
+  edges: number[]; stations: number[]; level: number | null; kind: number; tracks: number;
+}) {
+  return [new Uint32Array(edges), new Uint32Array(stations), level ?? 99, kind, tracks] as const;
+}
+
 /** The quote and its length prefix, refusal codes, then edge looks and their length suffix. */
 export function rebuildQuoteAnswer(edges: number[], stations: number[], level: number | null, kind: number, tracks: number): Float64Array {
-  const q = cs.api!.rebuild_quote(new Uint32Array(edges), new Uint32Array(stations), level ?? 99, kind, tracks);
+  const q = cs.api!.rebuild_quote(...rebuildArgs({ edges, stations, level, kind, tracks }));
   const kinds = cs.api!.issue_kinds();
   const looks = cs.api!.rebuild_quote_looks();
   const out = new Float64Array(2 + q.length + kinds.length + looks.length);

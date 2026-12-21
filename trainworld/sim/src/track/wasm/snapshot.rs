@@ -287,9 +287,18 @@ impl TrackApi {
     /// low, cars, path length m, round trip s x3, trains needed x3, delay s x3, dwell s,
     /// turnaround s, cars that fit, lap m, turning ends, total stop dwell s.
     pub fn lines_info(&self) -> Vec<f64> {
+        self.line_rows_for(0..self.w.net.line_count() as u32)
+    }
+    pub fn lines_info_of(&self, ids: &[u32]) -> Vec<f64> {
+        self.line_rows_for(ids.iter().copied())
+    }
+}
+
+impl TrackApi {
+    fn line_rows_for(&self, ids: impl Iterator<Item = u32>) -> Vec<f64> {
         let n = &self.w.net;
         let mut out = vec![];
-        for l in 0..n.line_count() as u32 {
+        for l in ids {
             if !n.line_ok(l) {
                 continue;
             }
@@ -323,10 +332,36 @@ impl TrackApi {
         }
         out
     }
+}
+
+#[wasm_bindgen]
+impl TrackApi {
     /// T-4194: settle rounds (service updates) this thread has run so far; the clock reads the
     /// difference around an edit to log how many it took.
     pub fn settle_rounds(&self) -> u32 {
         crate::track::world::SETTLE_UPDATES.with(|c| c.get())
+    }
+    pub fn line_exists(&self, id: u32) -> bool {
+        self.w.net.line_ok(id)
+    }
+    pub fn live_lines_of(&self, ids: &[u32]) -> Vec<u32> {
+        ids.iter().copied().filter(|&id| self.w.net.line_ok(id)).collect()
+    }
+    /// The fallback for an empty symbol is language-dependent, so the worker resolves it.
+    pub fn line_badges(&self, excluded: &[u32]) -> Vec<String> {
+        let excluded: HashSet<u32> = excluded.iter().copied().collect();
+        let n = &self.w.net;
+        let mut out = vec![];
+        for i in 0..n.line_count() {
+            if n.line_alive[i] && !excluded.contains(&(i as u32)) {
+                out.push(n.line_name[i].clone());
+                out.push(n.line_symbol[i].clone());
+            }
+        }
+        out
+    }
+    pub fn line_colour(&self, id: u32) -> u32 {
+        self.w.net.line_colour.get(id as usize).copied().unwrap_or_default()
     }
     pub fn line_name(&self, id: u32) -> String {
         self.w.net.line_name.get(id as usize).cloned().unwrap_or_default()

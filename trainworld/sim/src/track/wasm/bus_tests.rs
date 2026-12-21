@@ -433,7 +433,8 @@ fn stops_by_hand_clear_the_automatic_ones_and_keep_through_undo_a_redraw_and_a_s
 
     // a copy has them; a redraw keeps those it still passes, on the new route
     let copy = a.new_line_id();
-    assert_eq!(a.copy_line(b, copy, "Copy".into()), 0, "{}", a.issues());
+    assert_eq!(a.copy_line(b, copy, "Copy".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
     assert_eq!(bits(&a, copy).len(), bits(&a, b).len());
     assert!(a.bus_hand(copy));
     assert_eq!(a.remove_line(copy), 0);
@@ -1491,7 +1492,8 @@ fn bus_stop_only_per_direction_remaps_and_round_trips() {
 
     // copy_line keeps both station and street restrictions on the copy
     let c = a.new_line_id();
-    assert_eq!(a.copy_line(b, c, "Copy".into()), 0, "{}", a.issues());
+    assert_eq!(a.copy_line(b, c, "Copy".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
     let copy_street = stops(&a, c)[3][0] as u32;
     assert_eq!(only_of(&a, c, copy_street), k2);
     assert_eq!(only_of(&a, c, mid_station), k1);
@@ -1522,7 +1524,8 @@ fn bus_stop_only_survives_station_build_brt_redraw_and_copy() {
     let n0 = a.nodes_info()[0] as u32;
     let st = tool_station(&mut a, n0, 120, "PlannedSt");
     let c = a.new_line_id();
-    assert_eq!(a.copy_line(b, c, "CopyAuto".into()), 0, "{}", a.issues());
+    assert_eq!(a.copy_line(b, c, "CopyAuto".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
     let st_c = stops(&a, c);
     assert!(st_c.iter().any(|s| s[0] as u32 == st), "copy includes planned station");
     for s in &st_c {

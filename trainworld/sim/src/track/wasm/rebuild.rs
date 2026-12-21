@@ -1662,7 +1662,7 @@ impl TrackApi {
     /// track only made single, T-3321), and the stations it charges for (those in the pick or moving with it
     /// whose level or track type changes, any whose track changes family, and those on track made double).
     /// T-4518: with `parts` of pieces picked between stations (`windows`), the ids those after the cuts.
-    fn rebuild_plan(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: f64, kind: i32, tracks: i32) -> (Plan, Vec<u32>, Vec<u32>, Vec<u32>) {
+    pub(super) fn rebuild_plan(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: f64, kind: i32, tracks: i32) -> (Plan, Vec<u32>, Vec<u32>, Vec<u32>) {
         let (edges, parts, stations, level, kind, tracks) = self.rebuild_pick(edges, parts, stations, level, kind, tracks);
         let win = self.windows(&edges, &parts, &stations, level, kind, tracks);
         let r = self.on_windows(&win, |api| api.rebuild_changes(&win.picked, &stations, level, kind, tracks, &win.joints));

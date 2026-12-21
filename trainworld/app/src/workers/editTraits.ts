@@ -118,7 +118,7 @@ export const TRAITS: Record<OpName, Traits> = {
   // lines
   // (one with stops answers with its rows too: the line tool it opens reads the line from the world, not the patch)
   addLine: { nameOnly: "when", ...LINE_ROWS },
-  copyLine: { ...LINE_ROWS, buys: "trains" },
+  copyLine: LINE_ROWS,
   setStops: LINE_STOPS,
   insertStop: STOP,
   oneWayStop: LINE_STOPS,

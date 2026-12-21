@@ -366,7 +366,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
         "newLine" => {
             let id = a.new_line_id();
             let stops: Vec<u32> = v.iter().map(|&x| x as u32).collect();
-            let name = a.next_line_name();
+            let name = a.next_line_name(None);
             a.set_line_with_trains(id, &stops, 4, 3, 2, 30.0, 300.0, 6, 0x2e86de, name);
         }
         "addStop" => {
@@ -399,7 +399,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
         }
         "copyLine" => {
             let id = a.new_line_id();
-            a.copy_line(u(0), id, format!("copy {id}"));
+            a.copy_line(u(0), id, format!("copy {id}"), None, None, None);
         }
         "setStops" => {
             let s: Vec<u32> = v[1..].iter().map(|&x| x as u32).collect();
