@@ -245,12 +245,33 @@ class IdleTest(unittest.TestCase):
         self.assertIsNone(watch.upnext_line())
 
 
+class StandingTest(unittest.TestCase):
+    def test_standing_look_skips_while_app_busy(self):
+        testroot.make(self)
+        with mock.patch.object(watch.shared_lock, "app_busy", side_effect=["landing", None]), \
+                mock.patch.object(watch.subprocess, "run") as run:
+            watch.standing_check()
+            run.assert_not_called()
+            watch.standing_check()
+            self.assertEqual(run.call_args.args[0][-1], "due")
+
+
 class ClashAndTickTest(unittest.TestCase):
     def setUp(self):
-        for name in ("park_check", "prune_check"):
+        for name in ("park_check", "prune_check", "standing_check"):
             patch = mock.patch.object(watch, name, return_value=None)
             patch.start()
             self.addCleanup(patch.stop)
+
+    def test_hourly_standing(self):
+        testroot.make(self)
+        keys = ("quiet", "shared", "busy", "disk", "idle", "floor", "upnext", "upnext_poll")
+        watch._save_state(watch.state_path(), {"due": dict.fromkeys(keys, 1e9)})
+        self.assertEqual(watch.tick(now=100)["due"]["standing"], 3700)
+        watch.tick(now=3699)
+        watch.standing_check.assert_not_called()
+        watch.tick(now=3700)
+        watch.standing_check.assert_called_once_with()
 
     def test_daily_prune_only_tells_main_without_backlog(self):
         testroot.make(self)

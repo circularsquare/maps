@@ -250,11 +250,11 @@ function portFree(port) {
 }
 
 /** a port nobody is listening on, from the agents' 6100-6199 */
-export async function pickFreePort() {
+export async function pickFreePort(allowed = () => true) {
   const start = Math.floor(Math.random() * 100);
   for (let i = 0; i < 100; i++) {
     const p = 6100 + ((start + i) % 100);
-    if (await portFree(p)) return p;
+    if (allowed(p) && await portFree(p)) return p;
   }
   throw new Error('no free port in 6100-6199');
 }

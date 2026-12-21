@@ -27,5 +27,7 @@ orchestrator's only.
 
 - **Daily**: `tools/ops/check_resources.py` (read-only, about 2 minutes); every flagged line (OVER, HIGH, SOON, MISSING, STALE) goes in that day's
   report to her with what docs/ops-checks.md says to do.
-- **Recurring** (code health review, settings matrix, rule-file prune): the table in tools/recurring.py; the hourly watchdog files each as a task
+- **Recurring** (code health review, rule-file prune): the table in tools/recurring.py; the hourly watchdog files each as a task
   when due. `venv\Scripts\python.exe trainworld/tools/recurring.py` lists them.
+- **Nightly master checks** include the settings matrix. The board calls `node trainworld/checks/standing.mjs due` hourly.
+  Use `plan` to see calls and skips. Results and logs live in `artifacts/trainworld/standing/`. Confirmed failures file tasks.

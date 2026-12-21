@@ -15,6 +15,7 @@
 //
 // State, runs.jsonl and the hidden run's log: artifacts/trainworld/load-invariants/ of the main tree.
 import { spawnSync } from 'node:child_process';
+import { startHidden } from './lib/hidden.mjs';
 import { createServer, request as httpRequest } from 'node:http';
 import { appendFileSync, copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -69,9 +70,7 @@ function due(commit) {
   writeState({ ...st, at: new Date().toISOString(), started: commit });
   const cmd = join(HOME, 'run.cmd');
   writeFileSync(cmd, `@echo off\r\ncd /d "${MAPS}"\r\n"${process.execPath}" "${join(MAPS, 'trainworld', 'checks', 'load-invariants.mjs')}" run --record > "${join(HOME, 'last.log')}" 2>&1\r\n`);
-  // start_hidden.ps1: outlives the 8800 build that called this, with no window
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(MAPS, 'trainworld', 'tools', 'country', 'start_hidden.ps1'), cmd, '-NoChildren'], { encoding: 'utf8', windowsHide: true, cwd: MAPS });
-  say('started (' + changed.length + ' files changed): ' + (r.stdout ?? '').trim() + ', log ' + join(HOME, 'last.log'));
+  say('started (' + changed.length + ' files changed): ' + startHidden(cmd) + ', log ' + join(HOME, 'last.log'));
 }
 
 /** `src` as hard links under `dst` (a copy where a link can't be made) */

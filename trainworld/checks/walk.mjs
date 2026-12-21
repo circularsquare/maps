@@ -13,6 +13,7 @@
 // Output: artifacts/trainworld/walk/ of the main tree: state.json, last/ (the newest shots), prev/ (those before),
 // changed.json, sheet.html (contact sheet of the changed shots, new beside previous), last.log (the hidden walk's).
 import { spawnSync } from 'node:child_process';
+import { startHidden } from './lib/hidden.mjs';
 import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,9 +59,7 @@ function due(commit) {
   writeState({ ...st, at: new Date().toISOString(), started: commit });
   const cmd = join(HOME, 'run.cmd');
   writeFileSync(cmd, `@echo off\r\ncd /d "${MAPS}"\r\n"${process.execPath}" "${join(MAPS, 'trainworld', 'checks', 'walk.mjs')}" run --record > "${join(HOME, 'last.log')}" 2>&1\r\n`);
-  // start_hidden.ps1: outlives the 8800 build that called this, with no window
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(MAPS, 'trainworld', 'tools', 'country', 'start_hidden.ps1'), cmd, '-NoChildren'], { encoding: 'utf8', windowsHide: true, cwd: MAPS });
-  say('started (' + changed.length + ' files changed): ' + (r.stdout ?? '').trim() + ', log ' + join(HOME, 'last.log'));
+  say('started (' + changed.length + ' files changed): ' + startHidden(cmd) + ', log ' + join(HOME, 'last.log'));
 }
 
 function linkTree(src, dst) {

@@ -48,6 +48,7 @@ class Recurring(unittest.TestCase):
 
     def test_jobs_pass_tasks_add(self):
         names = [j["name"] for j in recurring.JOBS]
+        self.assertNotIn("settings-matrix", names)
         self.assertEqual(len(names), len(set(names)))
         out = self.run_on("2027-06-01")
         self.assertTrue(all(": filed T-" in ln for ln in out), out)
@@ -61,20 +62,34 @@ class Recurring(unittest.TestCase):
         self.assertFalse((self.tw / "notes" / "recurring.json").exists())
 
     def test_files_once_with_next_unused_ids(self):
-        out = self.run_on("2026-12-13")  # settings-matrix (since 12-06, weekly) due; rules-prune due 12-14; code-health 12-12
+        out = self.run_on("2026-12-13")
         self.assertIn("code-health: filed T-42 (since 2026-11-28, due 2026-12-12)", out)
-        self.assertIn("settings-matrix: filed T-43 (since 2026-12-06, due 2026-12-13)", out)
         self.assertIn("rules-prune: not due (since 2026-12-07, due 2026-12-14)", out)
         text = self.tasks_text()
         self.assertIn("- T-42 [P3] {L:code-health} Fortnightly code health review", text)
         self.assertLess(text.index("## Code health"), text.index("- T-42 "))
-        self.assertLess(text.index("- T-43 "), text.index("## Someday"))
+        self.assertLess(text.index("- T-42 "), text.index("## Someday"))
         self.assertNotIn("done:", (self.tw / "LINES.md").read_text(encoding="utf-8"))
         self.assertEqual(self.state()["code-health"], {"id": "T-42", "filed": "2026-12-13"})
         # still open a month later: not filed again
         out = self.run_on("2027-01-20")
         self.assertIn("code-health: not due (T-42 still open)", out)
         self.assertEqual(self.tasks_text().count("Fortnightly code health review"), 1)
+
+    def test_file_one_files_once_while_open(self):
+        def file():
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(recurring.main(["--root", str(self.tw), "file", "--key", "standing:x",
+                                                 "--line", "checks", "--title", "Repair x",
+                                                 "--context", "Failed twice.", "--goal", "Pass on master."]), 0)
+            return out.getvalue().splitlines()[-1]
+
+        self.assertEqual(file(), "filed T-42")
+        self.assertEqual(file(), "open T-42")
+        self.assertEqual(self.tasks_text().count("Repair x"), 1)
+        (self.tw / "ARCHIVE.md").write_text(ARCHIVE_MD + "- T-42 closed\n", encoding="utf-8")
+        (self.tw / "TASKS.md").write_text(TASKS_MD, encoding="utf-8")
+        self.assertEqual(file(), "filed T-43")
 
     def test_refiles_every_days_after_the_last_filing_once_closed(self):
         self.run_on("2026-12-13")

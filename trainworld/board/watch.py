@@ -28,6 +28,7 @@ Looks and cadences:
 - idle: work to start, add or plan below tasks.TARGET_AGENTS (every 5 minutes for changed ids, repeat hourly);
 - upnext: work to add or plan below tasks.UPNEXT_MIN at any agent count (every 5 minutes for changed ids, repeat hourly);
 - park: `checks/agent-tree.mjs park` once an hour, messaging only when a tree was parked.
+- standing: hourly look for the nightly master checks, which send their own filing summary.
 - prune: old CLI transcripts and Rust incremental builds daily, messaging only after removals.
 """
 import argparse
@@ -79,6 +80,7 @@ UPNEXT_EVERY = 3600
 QUIET_EVERY = 300
 DISK_EVERY = 300
 PARK_EVERY = 3600   # idle trees lose their Rust build folder, checked this often
+STANDING_EVERY = 3600
 PRUNE_EVERY = 86400
 BUSY_AT, BUSY_FOR, BUSY_EVERY, BUSY_POLL = 12, 1200, 3600, 60
 FLOOR_EVERY = 300   # idle and upnext are looked at this often as well as hourly
@@ -348,6 +350,16 @@ def prune_check():
         return "prune: " + disk.prune_summary(removed, freed, skipped)
 
 
+def standing_check():
+    if shared_lock.app_busy(tw()):
+        return
+    try:
+        subprocess.run(["node", str(tw() / "checks" / "standing.mjs"), "due"], cwd=twpaths.maps(),
+                       capture_output=True, check=True, timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"standing: {exc}", file=sys.stderr)
+
+
 def park_check():
     """The line `agent-tree.mjs park` prints when it parked a tree (idle six hours, no live agent), else None."""
     try:
@@ -525,7 +537,8 @@ def tick(now=None):
         if l:
             send(l, ("main", "world"))
 
-    for key, every, check in (("park", PARK_EVERY, park_check), ("prune", PRUNE_EVERY, prune_check)):
+    for key, every, check in (("park", PARK_EVERY, park_check), ("prune", PRUNE_EVERY, prune_check),
+                              ("standing", STANDING_EVERY, standing_check)):
         if now >= due.setdefault(key, now + every):
             due[key] = now + every
             l = check()
