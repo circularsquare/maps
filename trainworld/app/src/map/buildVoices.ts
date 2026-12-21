@@ -1,6 +1,6 @@
 // The synthesised building voice (T-1413), made with WebAudio and no files: "bung" (a plucked string);
 // and `sampleVoice`, which plays a recorded sound (T-1474). Pure functions of a context, so the same
-// code plays in the game and renders to WAV offline (checks/t1413-render.mjs). `level` is the master
+// code plays in the game. `level` is the master
 // level the sound sits under (buildSound.ts).
 
 /** A sine or triangle that jumps up and dies away exponentially, its pitch gliding down. */

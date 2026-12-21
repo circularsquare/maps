@@ -277,11 +277,9 @@ then for each new city:
 - in the market: a bubble selection's longer trips match and reach other places;
 - no page errors.
 
-Startup (optional for one city): a production build into a scratch folder (`node
-trainworld/app/node_modules/vite/bin/vite.js build trainworld/app --outDir <scratch>/dist
---emptyOutDir`), served by `node trainworld/checks/static-serve.mjs <scratch>/dist 6101`, timed by
-`checks/startup-timing.mjs` before and after the registry change. A new game opens only the viewed
-city, so a new city should add only its boundary and water-mask fetches.
+Startup (optional for one city): time load with `tools/perf_bench.mjs` before and after the
+registry change. A new game opens only the viewed city, so a new city should add only its boundary
+and water-mask fetches.
 
 ## 10. Docs
 
