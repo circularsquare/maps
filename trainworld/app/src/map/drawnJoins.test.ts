@@ -100,8 +100,17 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
       },
     } as unknown as LineEntry;
     const line = { key, rows: [before, after], strokes: [pair] };
-    const gaps = drawnJoinBreaks(new Map([[1, line]]), new Map([[1, cut]]), Uint32Array.of(1));
+    const check = () => drawnJoinBreaks(new Map([[1, line]]), new Map([[1, cut]]), Uint32Array.of(1));
+    const gaps = check();
     assert(!gaps.length, `lone member at 7 m cut: ${JSON.stringify(gaps)}`);
+
+    // An empty path entry between the rows must not hide a displaced stroke.
+    after.entry = 2;
+    cut.strokes.seg[4] += 2 * k;
+    cut.strokes.seg[6] += 2 * k;
+    const parted = check().filter(b => b.cause === "parted rails");
+    assert(parted.length === 1 && parted[0].detail.includes("row 1 is 2.00 m off its rail"),
+      `displaced row across skipped entry: ${JSON.stringify(parted)}`);
   }
 
   // Pair 0 on host piece 11 (7 m gap, rails at +-3.5 m, middle y = 0); pair 1 on crossover piece 13 (6.24 m gap,

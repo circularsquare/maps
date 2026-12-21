@@ -682,32 +682,34 @@ fn crossover_between(net: &Network, a: &LineRow, b: &LineRow, xo: &LineRow, w: [
     })
 }
 
-fn split_row_at<'a>(r: LineRow<'a>, bs: &[f64], src_idx: usize, out: &mut Vec<LineRow<'a>>, src: &mut Vec<usize>) {
+fn drawable_window([a, b]: [f64; 2]) -> bool {
+    b - a > SAME_S
+}
+
+fn split_row_at<'a>(mut r: LineRow<'a>, bs: &[f64], src_idx: usize, out: &mut Vec<LineRow<'a>>, src: &mut Vec<usize>) {
     let [a, b] = r.window;
-    let lo = bs.partition_point(|&s| s <= a + SAME_S);
-    let hi = bs.partition_point(|&s| s < b - SAME_S);
-    if lo >= hi {
-        out.push(r);
-        src.push(src_idx);
-        return;
-    }
-    let n = hi - lo + 1;
+    let lo = bs.partition_point(|&s| !drawable_window([a, s]));
     let start = out.len();
-    for k in 0..n {
-        let w0 = if k == 0 { a } else { bs[lo + k - 1] };
-        let w1 = if k + 1 == n { b } else { bs[lo + k] };
+    // Mapping host breaks onto a shorter crossover can bring them within SAME_S again.
+    for &s in &bs[lo..] {
+        if !drawable_window([s, b]) {
+            break;
+        }
+        if !drawable_window([r.window[0], s]) {
+            continue;
+        }
         let mut piece = r.clone();
-        piece.window = [w0, w1];
-        if k > 0 {
-            piece.flags &= !1;
-        }
-        if k + 1 < n {
-            piece.flags &= !2;
-        }
+        piece.window[1] = s;
+        piece.flags &= !2;
         out.push(piece);
         src.push(src_idx);
+        r.window[0] = s;
+        r.flags &= !1;
     }
-    if r.dir != 0 {
+    let reverse = r.dir != 0;
+    out.push(r);
+    src.push(src_idx);
+    if reverse && out.len() > start + 1 {
         out[start..].reverse();
     }
 }
@@ -926,7 +928,7 @@ fn stroke_groups(net: &Network, rows: &[LineRow]) -> Vec<StrokeGroup> {
 }
 
 fn consecutive_rows(p: &LineRow, q: &LineRow) -> bool {
-    p.run == q.run && p.branch == q.branch && (q.entry == p.entry + 1 || (q.entry == p.entry && q.rail.e == p.rail.e))
+    p.run == q.run && p.branch == q.branch
 }
 
 /// Pair middle point `[x, y]` that `sample_mid` writes at the end of `routed[nb]` where `nb_s` (own chainage) lies,
@@ -1117,7 +1119,12 @@ pub(super) fn line_polylines_by<'a>(
                         flags |= LINE_BLUEPRINT;
                     }
                     let rail = net.track_rail(t);
-                    routed.push(LineRow { rail, frame: None, run: r as u32, entry: entry_idx, window, dir: path_dir(p), flags, app_entry: -1, stretch: end_stretch[r], nodes: net.path_nodes(p), branch: b_id as i32 });
+                    // end_walk already skips an empty hop from the station anchor to its joint.
+                    let mut nodes = net.path_nodes(p);
+                    if entry_idx == 0 {
+                        nodes.0 = stop;
+                    }
+                    routed.push(LineRow { rail, frame: None, run: r as u32, entry: entry_idx, window, dir: path_dir(p), flags, app_entry: -1, stretch: end_stretch[r], nodes, branch: b_id as i32 });
                     entry_idx += 1;
                 }
             }
@@ -1130,9 +1137,6 @@ pub(super) fn line_polylines_by<'a>(
                 let Some(t) = net.piece_tracks(e).nth(track_idx) else { continue };
                 let len = net.edge_len[e as usize];
                 let (a, b) = (w0 * len, w1 * len);
-                if b - a <= SAME_S {
-                    continue;
-                }
                 let rail = net.track_rail(t);
                 let part = net.cuts_of(e).partition_point(|c| c.1 < (a + b) * 0.5) as u32;
                 let p = with_part(net.track_entry(t, dir), part);
@@ -1144,6 +1148,27 @@ pub(super) fn line_polylines_by<'a>(
                 next_branch += 1;
             }
         }
+        // A station anchor and its joint coincide. Keep the chain's outer nodes for branch attachment.
+        let mut kept = 0;
+        let mut first_node = routed.first().map(|r| r.nodes.0);
+        for i in 0..routed.len() {
+            let last = i + 1 == routed.len() || !consecutive_rows(&routed[i], &routed[i + 1]);
+            if drawable_window(routed[i].window) {
+                if let Some(node) = first_node.take() {
+                    routed[i].nodes.0 = node;
+                }
+                if kept != i {
+                    routed.swap(kept, i);
+                }
+                kept += 1;
+            } else if last && first_node.is_none() {
+                routed[kept - 1].nodes.1 = routed[i].nodes.1;
+            }
+            if last {
+                first_node = routed.get(i + 1).map(|r| r.nodes.0);
+            }
+        }
+        routed.truncate(kept);
         let (cut, src) = cut_rows(net, routed);
         let groups = stroke_groups(net, &cut);
         let (routed, groups) = rejoin_lone(cut, &src, groups);
@@ -1203,6 +1228,17 @@ pub(super) fn line_polylines_by<'a>(
     packed(rows, LINE_STRIDE, pts)
 }
 
+/// A joint's empty routing part has no drawn rail. Arrivals use the preceding rail, departures the next.
+fn stand_segment(entries: &[EntryAt<'_>], k: usize, cs: f64, arriving: bool) -> Option<(usize, f64)> {
+    if drawable_window(entries[k].window) {
+        return Some((k, cs));
+    }
+    let before = || (0..k).rev().find(|&j| drawable_window(entries[j].window));
+    let after = || (k + 1..entries.len()).find(|&j| drawable_window(entries[j].window));
+    let j = if arriving { before().or_else(after) } else { after().or_else(before) }?;
+    Some((j, if j < k { entries[j].end() } else { entries[j].piece_s(0.0) }))
+}
+
 /// `stop_stand_points` of the lines among `ids`.
 pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
     let net = &api.w.net;
@@ -1224,7 +1260,8 @@ pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
             for (i, &s) in run.stop_s.iter().enumerate() {
                 let k = run.seg_off.partition_point(|&o| o <= s).saturating_sub(1).min(run.segs.len() - 1);
                 let d = (s - run.seg_off[k]).clamp(0.0, run.seg_len(k));
-                let (mut via, mut x, mut cs) = ((r, k), &entries[r][k], entries[r][k].piece_s(d));
+                let (mut via_run, mut via_seg, mut cs) = (r, k, entries[r][k].piece_s(d));
+                let mut arriving = i + 1 == run.stop_s.len();
                 let mut flip = false;
                 // T-5467: a run's first stop where the train came in on its incoming hop (`run_ins`: the other run's
                 // last on an open line, this lap's own last on a balloon) and stands there as it arrived (`start_stand`),
@@ -1234,10 +1271,14 @@ pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                     let n0 = net.path_nodes(paths[r][0]).0;
                     if let Some((o, p)) = ins[r].filter(|&(_, p)| net.arrive_stand(Some(p), n0).is_some() && net.entry_track(p) != net.entry_track(paths[r][0])) {
                         if let Some(j) = paths[o].iter().rposition(|&q| q == p) {
-                            (via, x, cs, flip) = ((o, j), &entries[o][j], entries[o][j].end(), net.turns_back(p, paths[r][0]));
+                            (via_run, via_seg, cs) = (o, j, entries[o][j].end());
+                            arriving = true;
+                            flip = net.turns_back(p, paths[r][0]);
                         }
                     }
                 }
+                let Some((j, cs)) = stand_segment(&entries[via_run], via_seg, cs, arriving) else { continue };
+                let x = &entries[via_run][j];
                 let at = x.rail.point(cs);
                 let ahead = if x.dir == 0 { 1.0 } else { -1.0 };
                 let tg = x.rail.tangent(cs, if flip { -ahead } else { ahead });
@@ -1246,11 +1287,11 @@ pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                     let pin = crate::track::runs::end_pin(stored, r, i) == crate::track::runs::Pin::Pinned;
                     (q.side as f64, q.place.map_or(-1.0, |p| p as f64), pin as u8 as f64)
                 });
-                let seg = ls.runs[via.0].segs[via.1];
-                let (via_run, via_entry) = [via.0, 1 - via.0]
+                let seg = ls.runs[via_run].segs[j];
+                let (via_run, via_entry) = [via_run, 1 - via_run]
                     .into_iter()
                     .find_map(|sr| sp[sr].as_ref()?.d_entries.iter().position(|&de| de == seg).map(|j| (sr as f64, j as f64)))
-                    .unwrap_or((via.0 as f64, -1.0));
+                    .unwrap_or((via_run as f64, -1.0));
                 let node = run.nodes[run.stop_idx[i] as usize];
                 rows.extend([l as f64, r as f64, i as f64, node as f64, st.map_or(node, |q| q.serves) as f64, side, place, pin, via_run, via_entry, x.rail.e as f64, x.rail.key as f64, at[0], at[1], tg[0], tg[1]]);
             }

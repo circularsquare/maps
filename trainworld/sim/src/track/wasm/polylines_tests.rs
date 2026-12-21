@@ -89,6 +89,9 @@ fn routed<'a>(rows: &[&'a [f64]]) -> Vec<&'a [f64]> {
 pub(crate) fn i5_breaks(a: &TrackApi) -> (usize, Vec<String>) {
     let lv = a.line_polylines();
     let (all, pts) = unpack(&lv, LINE_STRIDE);
+    for row in &all {
+        assert!(row[7] - row[6] > SAME_S, "empty line row {row:?}");
+    }
     let rows = routed(&all);
     let (mut joins, mut out) = (0, vec![]);
     let mut by_piece: std::collections::HashMap<(u32, u32), Vec<&[f64]>> = std::collections::HashMap::new();
@@ -113,7 +116,7 @@ pub(crate) fn i5_breaks(a: &TrackApi) -> (usize, Vec<String>) {
         if k > 0 {
             let p = rows[k - 1];
             if p[0] == q[0] && p[1] == q[1] && p[13] == q[13] {
-                assert!(q[2] == p[2] + 1.0 || (q[2] == p[2] && q[3] == p[3]), "entries in order");
+                assert!(q[2] > p[2] || (q[2] == p[2] && q[3] == p[3]), "entries in order");
                 let (end, start) = (*row_pts(p, &pts).last().unwrap(), row_pts(q, &pts)[0]);
                 let gap = (end[0] - start[0]).hypot(end[1] - start[1]);
                 if gap > JOIN_M {
@@ -443,6 +446,18 @@ fn double_track_with_islands_and_turnback_crossovers() {
     assert_eq!(mid.len(), 2);
     assert!((mid[0][13] - mid[1][13]).abs() > 3.0, "{mid:?}");
     assert!(mid[0][14] * mid[1][14] < 0.0, "{mid:?}");
+
+    // A station on the joint at M leaves an empty path entry between the drawn halves in both directions.
+    let mut s = crate::track::wasm::test_util::scenes::chain(api(), None);
+    let m = crate::track::wasm::test_util::tool_station(&mut s.a, s.nodes[2], 200, "M");
+    let l = line(&mut s.a, &[s.stations[0], m, s.stations[1]]);
+    check_i5(&s.a, "double through node station");
+    check_drawn_joins(&s.a, &[(l, 0, s.xm, s.my), (l, 1, s.my, s.xm)]);
+
+    // Turnback crossovers can split the original pieces at M.
+    line(&mut s.a, &[s.stations[0], m]);
+    line(&mut s.a, &[m, s.stations[1]]);
+    check_i5(&s.a, "double terminating at node station from both sides");
 }
 
 /// Line `l`'s rows of `a` and points: its stroke rows, and per stroke row the routed rows naming it.

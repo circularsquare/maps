@@ -6,7 +6,6 @@ import { kAtY, pxPerUnitAt, toLngLat, WORLD_ANCHOR } from "./geo";
 import { bandFold, bandStrength, LANE_M } from "./rendererParts";
 import { LINE_K, LINE_SCALE_MAX, LINE_SCALE_MIN, lineGrowth, lineRampPx, lineSpreadPx, TRAM_WIDTH } from "./strokeWidth";
 import type { LineEntry } from "./networkLines";
-import { HALF_GAP_M } from "./trackStrokes";
 
 export interface BandView {
   zoom: number;
@@ -60,12 +59,12 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
   const flags = s.flags[seg];
   const laneVal = (s.lane?.[2 * seg + side] ?? LANE_ONE) / LANE_ONE;
   // Crossovers folded into a pair are drawn on their own points (`F_PAIR_XO`), not on the host pair's outer rail.
-  let px = rx, py = ry;
+  let miss = 0;
   if (!ownRail) {
-    const half = laneVal * HALF_GAP_M * kAtY(y, WORLD_ANCHOR);
+    const k = kAtY(y, WORLD_ANCHOR);
+    const half = laneVal * LANE_M * k / 2;
     const offset = (rx - x) * axis.x + (ry - y) * axis.y < 0 ? -half : half;
-    px = x + axis.x * offset;
-    py = y + axis.y * offset;
+    miss = Math.hypot(x + axis.x * offset - rx, y + axis.y * offset - ry) / k;
   }
   const blueprint = (flags & F_BLUEPRINT) !== 0;
   const lineK = LINE_K * ((flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1);
@@ -84,7 +83,7 @@ function drawnEnd({ strokes: s, rowSegs }: LineEntry, row: DrawnLineRow, i: numb
     const shift = lineShiftPx(on, line * band.slot, band.metres * perM, line, pairEdge, 1, railOff * perM, growth, loneW, band.n);
     return { shift, spread, width: loneW };
   };
-  return { x, y, px, py, axis, at };
+  return { x, y, axis, at, miss };
 }
 
 /** Gap between two consecutive stroke ends at `view`, minus half the drawn spread difference, and the visible gap threshold. */
@@ -110,8 +109,7 @@ export function drawnJoinBreaks(rails: ReadonlyMap<number, LineRails>, entries: 
       if (!consecutiveRows(p, q)) continue;
       const a = drawnEnd(entry, p, i - 1, true, isPairCrossover(lr, p));
       const b = drawnEnd(entry, q, i, false, isPairCrossover(lr, q));
-      const report = (cause: string, why = cause, size?: I5Break["size"]) => {
-        const spot = a ?? b;
+      const report = (cause: string, why = cause, size?: I5Break["size"], spot = a ?? b) => {
         out.push({ inv: "I5", line, node: null, cause, size, at: spot ? toLngLat(spot.x, spot.y, WORLD_ANCHOR) : undefined,
           detail: `drawn ${why}, pieces ${p.piece} -> ${q.piece}, run ${q.run}${pair(p) || pair(q) ? " (pair)" : ""}` }); // i18n-ignore: dev only
       };
@@ -120,8 +118,12 @@ export function drawnJoinBreaks(rails: ReadonlyMap<number, LineRails>, entries: 
         continue;
       }
       const k = kAtY((a.y + b.y) / 2, WORLD_ANCHOR);
-      const parted = Math.hypot(a.px - b.px, a.py - b.py) / k;
-      if (!(parted <= I5_JOIN_M)) report("parted rails", `${parted.toFixed(2)} m apart (parted)`, { value: parted, unit: "m" }); // i18n-ignore: dev only
+      const checkEnd = (row: number, end: NonNullable<typeof a>) => {
+        const { miss } = end;
+        if (!(miss <= I5_JOIN_M)) report("parted rails", `row ${row} is ${miss.toFixed(2)} m off its rail (parted)`, { value: miss, unit: "m" }, end); // i18n-ignore: dev only
+      };
+      checkEnd(i - 1, a);
+      checkEnd(i, b);
       let worst: { gap: number; zoom: number } | null = null;
       for (const view of bandViews(k)) {
         const { gap, threshold } = joinGapPx(a, b, view);
