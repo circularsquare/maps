@@ -114,9 +114,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5873 [P3] {L:edit-speed} Edit bench's ghost trail reads the drawn ghost
   - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
   - Goal: The ghost-lag figure matches what the player sees on screen
-- T-6558 [P2] {L:edit-speed} {goal:P1} A guard that times one edit at three save sizes (taking, 2026-12-21, agent t6558c)
+- T-6558 [P2] {L:edit-speed} {goal:P1} A guard that counts one edit's work at three save sizes (taking, 2026-12-21, agent t6558c)
   - Context: The simulation half landed 12-21: node trainworld/checks/edit-size.mjs, run by hand when planning a release, against checks/reach-known.json (26,172 pairs, worst first). Left: the same list for the clock worker's side (landing 3c, was T-7240). Neon, about 55 min.
-  - Goal: One command times the same edit at three sizes and lists what still grows with the save, in the sim and the worker, worst first
+  - Goal: One command counts the same edit's work at three save sizes (counts, not seconds: her 12-21) and lists what still grows with the save, in the sim and the worker, worst first
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Plan: notes/edit-speed-guard-plan.md
 - T-6804 [P2] {L:edit-speed} {goal:P2} Undo is as quick as on live
   - Context: NYC undo built after-run against live 0.4.7.4, then the worker legs the split names (buffers, queued, state; notes/T-6804-split.md)
@@ -546,9 +546,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7348 [P3] {L:schematic-layout} Stations joined by a ferry port share one name (taking, 2026-12-21, agent t7348)
   - Context: A ferry port between two stations too far apart to join by themselves makes one complex, but they keep two names. Her 12-21: "do whatevers consistent". Neon, about 40 min; needs a short plan.
   - Goal: Every station complex has one name, however it was joined
-- T-7353 [P3] {L:schematic-layout} {after:T-7348} A station opened from its port shows the station's name
-  - Context: A complex opened from its ferry port shows the port's name instead of the complex's one name. Follows her 12-21 "do whatevers consistent". From T-7348's planner. Astra, about 20 min.
-  - Goal: A station complex shows the same name wherever it is opened from
+- T-7353 [P3] {L:schematic-layout} {after:T-7348} A station complex never takes its port's name
+  - Context: A complex opened from its ferry port shows the port's name instead of the complex's one name. A port can also name the complex in the Stations tab, the far-out map label and the diagram (artifacts/trainworld/review/t7348-opus-review.md, finding 1). Follows her 12-21 "do whatevers consistent". Astra, about 30 min.
+  - Goal: A station complex shows the same name everywhere, whichever part it is opened from
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
