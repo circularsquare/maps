@@ -408,6 +408,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-17 (Anita, T-028, T-631): Removing constructed track refunds nothing (was half) and cars a line stops needing stay in the depot unsold, since a partial refund would reward buying and selling; so the free undo of a removal (T-1649) cannot make money.
 
 ## Buses
+- 2026-12-21 (Anita, T-7358): Any bus line can stop at a BRT station it passes ("ok lets do option B."), which ends T-3378's stations for BRT lines only. BRT still decides how long a stop takes and how many can wait. notes/T-7358.md
 - 2026-12-09 (Anita, T-5950): A Standard bus holds 70 packed (was 80), 7/24 of a train car, so 47 at 100% load; crowding still starts at 85% of the 100% load; costs and the Articulated bus (120 packed) unchanged. Partly offsets T-5901 for frequent buses. Bus and boat size hovers show the packed figure ("we should usually show the max load").
 - 2026-11-27 (Anita): "Buses are settled" is dropped as a rule ("its not really helpful"); bus changes go through the usual calls. A bus line's first stop becomes removable (on by default), and the 100 buses an hour lane cap goes, with its row.
 - 2026-11-25 (T-4257): The bus route tool takes the quickest road by the sim's bus speeds at its no-street-grid reference (streets 37.4 km/h, trunk and motorway 52.4, busways 60). Lie: in a dense centre a busway is 2.4x a street, the tool counts 1.6x. notes/T-4257.md

@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c953",
+      "text": "Any bus line can stop at a BRT station it passes. Lines with automatic stops do this by themselves; stops placed manually stay where they are.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7358",
+      "by": "agent",
+      "at": "2026-12-21T19:06:30Z",
+      "rev": 1,
+      "area": "other",
+      "fix": false
+    },
+    {
+      "id": "c952",
+      "text": "new games no longer carry over articulated buses or small and large boats from the previous game",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7299",
+      "by": "t7299",
+      "at": "2026-12-21T19:06:29Z",
+      "rev": 1,
+      "area": "bug",
+      "fix": true
+    },
+    {
       "id": "c951",
       "text": "The station panel shows the price beside Construct station",
       "edited": null,

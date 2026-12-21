@@ -384,9 +384,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-6597 [P3] {L:other-modes} Bring back the Choose modes gear
   - Context: Her 12-02: 'Hide Choose modes for v0.5 ... polish post-0.5'. 0.5 is out as a beta and the gear is still hidden (SHOW_MODES_GEAR is false). Only a Left line in notes/T-5257.md names it.
   - Goal: Choose modes is shown again and polished, as she asked for after 0.5
-- T-7299 [P3] {L:other-modes} Every fleet is one list in saves and recovery (taking, 2026-12-21, agent t7299b)
-  - Context: Split from notes/T-4485-plan.md (its second landing): WASM fleets()/set_fleets() replace the 8 per-fleet setters; a FLEET_FIELDS header table with fleetMonorail; crash recovery, load, new game, withAutoFast and debugCash use the list. Also fixes newGame zeroing only 5 of 8 fleets (read, not run). About 50-60 min, Neon.
-  - Goal: No fleet can be left out of a save, recovery, load or a new game, so owned monorail trains survive a reload (from T-4485); a new empty game has no spare buses or boats
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -546,10 +543,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1a, second half, in notes/T-7368-plan.md: which neighbours make one bundle, trams and planned track included, then the real timing stop. The stop may trip on New York; the plan lists three things to try first. Neon, about 90 min.
   - Goal: Rust finds the bundles on New York and Asia in at most half the time the drawing players have takes now
   - Other: Plan: notes/T-7368-plan.md, part B
-- T-7382 [P1] {L:track-drawing} Track draws in browsers with the smallest graphics limit (taking, 2026-12-21, agent t7382)
-  - Context: From T-7325. shader-varyings.mjs fails on master: T-7205 reads gl_FragCoord.z in the line shader, which counts as a ninth vector where only 8 are sure to work (Firefox with fingerprint protection, some phones). There the track shader may not compile. Fix before 0.5.1. Astra or Helium, about 30 min.
-  - Goal: shader-varyings.mjs passes with every shader at 8 vectors or fewer and the drawing unchanged
-  - Other: rendererShaders.ts; T-7369 edits the same shader
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -564,11 +557,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
-- T-7358 [P2] {L:buses} Plain buses stop at BRT stations (taking, 2026-12-21, agent t7358)
-  - Context: Her 12-21, option B: plain buses really stop at built BRT stations and riders treat it as a station for them too (longer walks, nicer waiting, quick changes). Stopping time and the number who can wait stay a plain bus's. She knows automatic lines in old saves within 200 m gain the stop. Study: artifacts/trainworld/review/plain-bus-at-brt-station.md. About 60 min.
-  - Goal: Any bus line can stop at a BRT station it passes
-  - Other: Plan: notes/T-7358-plan.md
-- T-7361 [P2] {L:buses} {after:T-7358} BRT stations are called bus stations
+- T-7361 [P2] {L:buses} BRT stations are called bus stations
   - Context: Her 12-21: 'we should just call them bus stations rather than brt stations'. Every text a player reads: the Station tool, panels, refusals, cost rows, wiki and unpublished changelog items, and the translations. BRT stays for lanes and lines. Old changelog entries stay as published. Astra for the English, Neon for the translations, about 45 min.
   - Goal: The game says bus station everywhere
 - T-3377 [P3] {L:open-source} Mod support beyond forks
@@ -689,7 +678,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
   - Plan: notes/T-7339-plan.md
   - Other: Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
-- T-7342 [P3] {L:track-rework} The switched-off price counts replacement crossovers
+- T-7342 [P3] {L:track-rework} The switched-off price counts replacement crossovers (taking, 2026-12-21, agent t7342)
   - Context: After T-7329: with part of a blueprint switched off, and a switched-on blueprint station covering a built crossover, the Build tab's price of what is off is too low by the crossover laid again (about US$20M each), or missing. The Construct price and the charge are right. Neon, about 35 min.
   - Goal: The Build tab's switched-off price is right when Construct has to lay a crossover again
 - T-7350 [P1] {L:track-rework} {after:T-7360} 0.4 saves where single track splits into double convert whole
@@ -872,23 +861,20 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tool is in: simulation trees named in one finish call are stacked, tested once and landed in one step, and a failing tree is set aside by name. Left is the trial, 12-21 to 12-24: count full Rust runs per landed simulation change with artifacts/trainworld/scratch/t7324/count.py, then keep it or take it out.
   - Goal: Under 0.6 full Rust runs per landed simulation change over three days, or the group code is taken out
   - Other: Plan: notes/T-7324-plan.md
-- T-7325 [P2] {L:checks} {after:T-7382 and T-7383} The smoke check passes on master
+- T-7325 [P2] {L:checks} {after:T-7383} The smoke check passes on master
   - Context: The empty land point moved and the smoke passes all 14 checks on 8800 (12-21). Left: a run without a url on master, once T-7382 and T-7383 are in.
   - Goal: smoke.mjs passes on master with and without a url
 - T-7346 [P3] {L:checks} Repair or delete outdated game checks
   - Context: Run on master 12-21, t3137-single-join, t3162, t2232, t3007 and t2233 all fail: they read fields the game no longer has, or stop before their point. t3137-way-switch needs a look too. t3166 is in T-7345. Logs: artifacts/trainworld/scratch/orchestrator/*-on-master.log. Astra, about 60 min.
   - Goal: Each of the six passes on master, or is deleted because a Rust test or nothing needs it, so a failing check means a fault again
-- T-7365 [P2] {L:checks} One command reviews a finished tree and lands it
+- T-7365 [P2] {L:checks} One command reviews a finished tree and lands it (taking, 2026-12-21, agent t7365)
   - Context: Same words of hers as T-7364. A Code written report takes 3-5 steps by hand: save the diff, pick and start the right model's review, mark the report read, then send the fixes or the closing steps, and later run finish. One command does them, printing only findings on a fail. Astra, about 75 min.
   - Goal: Taking a tree from its report to landed is one command per stage, each answering in a few lines
-- T-7367 [P2] {L:checks} Builders ask fewer questions; another model answers routine ones (taking, 2026-12-21, agent t7367)
-  - Context: Her 12-21: 'im a bit confused why these questions are necessary int he first palce'. First remove the causes the survey found: gaps the plan check can catch, approved test changes (a-2026-12-21-28), no supported way for a worker to delete a file it added. Then see whether another model answering is still worth it. Survey: notes/worker-questions-2026-12-21.md. Needs a plan.
-  - Goal: Builders only stop for choices nobody has made, and routine questions don't reach the orchestrator
 - T-7377 [P2] {L:checks} Paused world runs start again when the landing ends
   - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
   - Goal: Nobody has to remember to restart a world run after a landing
   - Other: Plan: notes/T-7366-plan.md, landing B
-- T-7383 [P3] {L:checks} The picking check runs again
+- T-7383 [P3] {L:checks} The picking check runs again (taking, 2026-12-21, agent t7383)
   - Context: From T-7325. picking-stacking.mjs crashes on master: pick.ts reads net.lines.flags and the check's made up network leaves it out. Give the fixture the field. Helium, about 15 min.
   - Goal: picking-stacking.mjs passes on master
 
