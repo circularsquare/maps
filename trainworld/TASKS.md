@@ -182,7 +182,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Four landings of notes/T-7237-plan.md, in order: 2, capacity questions read only the asked lines' track; 3 (was T-7314), train times settle over the edit's lines only, Opus review; 3b (was T-7317), the same for weekends, Opus review; 4 (was T-7315), timing and gaps skip groups the edit didn't touch. Neon, 85, 80, 70 and 90 min. T-7316's review adds clamp_moves, spaced_pairs, lines_touched, trains_read and update_scoped's loop to the places that still read every line.
   - Goal: Capacity, settling and timing after an edit grow with the lines and groups it reached, weekends included
   - Other: Plan: notes/T-7237-plan.md
-- T-7316 [P2] {L:edit-speed} {goal:P1} The before reading after an edit covers changed lines only (taking, 2026-12-21, agent t7316bench)
+- T-7316 [P2] {L:edit-speed} {goal:P1} The before reading after an edit covers changed lines only
   - Context: Landing 1b of notes/T-7237-plan.md: the run reads old trains only for lines it changes, through the one call that keeps the old copy. Takes in T-7267 (the plan's section on it): the old rates get one owner and the line by line swap goes. Neon, about 90 min.
   - Goal: Reading the old trains grows with the lines an edit changed
   - Other: Plan: notes/T-7237-plan.md
@@ -511,6 +511,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-21: thickness changing gradually and lines not bundling too early 'should not require an entire rework'. The small fix in today's drawing (8800's), split from T-7302, which keeps the full redraw. Also stops lines sliding sideways long before a bundle. Astra, about 100 min.
   - Goal: On 8800 a line alone is full width and narrows evenly over about 250 m before an overlap; it slides sideways only as early as a gentle turn (about 8.5 degrees at zoom 15) needs
   - Other: Plan: notes/T-7347-plan.md
+- T-7362 [P1] {L:track-drawing} {after:T-7347} {goal:L3} 0.5.1 shows the new line drawing
+  - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. Bundled lines are on 8800 only: turn them on for players. Known cost: New York's drawing takes 7-9 s against 5; find what a player waits for and lower it first. The full redraw (T-7302) comes later.
+  - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -532,6 +535,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-21, option B: plain buses really stop at built BRT stations and riders treat it as a station for them too (longer walks, nicer waiting, quick changes). Stopping time and the number who can wait stay a plain bus's. She knows automatic lines in old saves within 200 m gain the stop. Study: artifacts/trainworld/review/plain-bus-at-brt-station.md. About 60 min.
   - Goal: Any bus line can stop at a BRT station it passes
   - Other: Plan: notes/T-7358-plan.md
+- T-7361 [P2] {L:buses} {after:T-7358} BRT stations are called bus stations
+  - Context: Her 12-21: 'we should just call them bus stations rather than brt stations'. Every text a player reads: the Station tool, panels, refusals, cost rows, wiki and unpublished changelog items, and the translations. BRT stays for lanes and lines. Old changelog entries stay as published. Astra for the English, Neon for the translations, about 45 min.
+  - Goal: The game says bus station everywhere
 - T-3377 [P3] {L:open-source} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
@@ -558,6 +564,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7130 [P3] {L:releases} The live page check reads the entry script
   - Context: deploy.py --verify --page fails 'entry script: list index out of range' on every publish since 0.5.0.2 (0.5.0.2, 0.5.0.3, 0.5.0.4), while the page is fine (checked by hand: index.html names ./assets/index-*.js, which loads). The check's parsing is wrong, so a real failure would hide in the noise. About 20 min, Astra.
   - Goal: --verify --page passes on a good publish and fails only when the entry script is missing or wrong
+- T-7363 [P1] {L:releases} Convert every 0.4 save we hold, list what breaks (taking, 2026-12-21, agent t7363)
+  - Context: Her 12-21: 'we really wanna try converting with high success rate'. Today 40 held saves are checked, and only 10 at most landings. Gather every 0.4 save on this machine, players' reports included, plus community saves as the server's limit allows, convert each and list lines that stop, stations refused or squeezed, and track that moved. Group by cause.
+  - Goal: One list of what still breaks when 0.4 saves convert, by cause and by how many saves, before 0.5.1
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
