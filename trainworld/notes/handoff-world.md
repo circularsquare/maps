@@ -15,6 +15,13 @@ canada.ps1's $EditSrc yet. Map drawn at /zonediff/#ca1221. Asked her 12-21 00:15
 only Abbotsford+Chilliwack, Whistler, Okotoks, Parkland, Marathon; my pick, about 3 h) or the full redraw. Her answer decides
 which kit is made; the small one needs its own plan edit and kit.
 
+**Overnight (12-21 01:00):** her words: main orch takes priority on cores, "but yeah if theyre low we can totally start stuff".
+Queued under T-5548, solve-only on today's zones: t5548-fit-before, then t5548-ve, -eg, -vn (4 cores each, 5 km, farm share
+0.5). The runner starts nothing while any core claim waits; pause for landings as usual. After each: fit result, changelog,
+no-cut-plan.md. Builder t926 (T-926, Sonnet, tree t926) deletes the no-car layer's code; its landing waits for no job running.
+**No code edits by this role** (her 12-21, again: "u shouldnt be making code edits"): scripts, kits and hooks go to a worker. The
+guard misses this role (T-7327). canada.ps1's backup steps were edited by orch 8 12-20: the worker who finishes Canada's kit reviews them.
+
 **Now (12-20 23:50):** orch 8 holds world data since 08:55. The Windows watchdog task is off (her 12-20, handover.md
 "Watchdog"). Main orchestrator is trainworld orch 0 (local_fb382839). Nothing queued or running in the world queue
 (runner ended 19:12, "nothing left to start"). Her 12-20 rule: main landings wait on world data at most ~30 min; on

@@ -64,6 +64,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7201 [P3] {L:world-tooling} Landmarks the attractions list misses
   - Context: A player in Japan asked for Tottori Sand Dunes and Amanohashidate. Nature counts only for a few scenic classes; dunes, sandbars, gorges, waterfalls and caves are missed. Bangkok's Wat Arun, Wat Pho, Wat Saket and Wat Benchamabophit are missed the same way: their Wikidata classes reach no counted kind.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules.
+- T-7327 [P2] {L:world-tooling} The no-code guard covers the world orchestrator too
+  - Context: Anita 12-21: 'u shouldnt be making code edits. why are u even allowed to do that?' The guard in .claude/hooks/orchestrator.py finds orchestrators only through notes/handoff.md, so the world data orchestrator (notes/handoff-world.md) is never refused. It also misses scripts outside the code folders, such as rebuild scripts in artifacts/trainworld/scratch, which it edited this week.
+  - Goal: The world orchestrator's own edits to code or a rebuild script are refused, as the main one's are
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, batch 4 next
   - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28), Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia (11-29). Still missing, in notes: Nepal, Bhutan and Sri Lanka (52M), the Levant and Yemen (63M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
