@@ -499,19 +499,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7370 [P1] {L:track-drawing} {after:T-7379} {goal:L3} Redraw 1b, order, places, widths and edits in Rust
-  - Context: Landing 1b: the order in each bundle, seven places a point, widths, and making again only what an edit touches. When bundles open while zooming: her bundling rule, yes 12-21 (goal L3, notes/line-bundles-2026-12-21.md). No loose ends at Woodside. Has a timing stop. Neon, about 160 min.
-  - Goal: The whole layout takes no longer than the drawing players have now, and an edit moves only the bundles it reached
+- T-7370 [P1] {L:track-drawing} {after:T-7379} {goal:L3} Redraw 1b, the order in each bundle, in Rust
+  - Context: Landing 1b: the order in each bundle, both looks and the zoom each bundle opens at: her bundling rule, yes 12-21 (goal L3, notes/line-bundles-2026-12-21.md). First timing stop. Places and widths: T-7398; edits: T-7399. Opus, about 110 min.
+  - Goal: Every bundle has one steady order and one zoom where it opens, and the layout so far takes no longer than today's drawing
   - Other: Plan: notes/T-7370-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7371 [P1] {L:track-drawing} {goal:L3} Redraw 2a, joins, zoomed-out copies and posting (taking, 2026-12-21, agent t7371)
-  - Context: Landing 2a of the build plan, in the app. Astra, about 80 min.
-  - Goal: Joined segments, zoomed-out lines and edits sent to the map all read the stored places
-  - Other: Plan: notes/T-7371-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7372 [P1] {L:track-drawing} {after:T-7371} {goal:L3} Redraw 2b, trains, clicks and arrows follow it
+- T-7372 [P1] {L:track-drawing} {goal:L3} Redraw 2b, trains, clicks and arrows follow it
   - Context: Landing 2b: trains, picking, hover, one-way marks, culling and edits shown ahead. Astra, about 120 min.
   - Goal: A train, a click and an arrow at one spot are on the line as drawn
   - Other: Plan: notes/T-7372-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7373 [P1] {L:track-drawing} {after:T-7370 and T-7371} {goal:L3} Redraw 3, the game draws from the new places
+- T-7373 [P1] {L:track-drawing} {after:T-7399} {goal:L3} Redraw 3, the game draws from the new places
   - Context: Landing 3: the clock worker calls the layout in slices, and edits patch it. Pictures of the five places from the real game. Astra, about 130 min.
   - Goal: With the switch on, New York and Warsaw draw the new way in the real game
   - Other: Plan: notes/T-7373-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -531,6 +527,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1a, second half, in notes/T-7368-plan.md: which neighbours make one bundle, trams and planned track included, then the real timing stop. The stop may trip on New York; the plan lists three things to try first. Neon, about 90 min.
   - Goal: Rust finds the bundles on New York and Asia in at most half the time the drawing players have takes now
   - Other: Plan: notes/T-7368-plan.md, part B
+- T-7398 [P1] {L:track-drawing} {after:T-7370} {goal:L3} Redraw 1c, easing, joints, widths and the place table
+  - Context: Split from T-7370 (its plan, 12-21, says it doesn't fit one run): easing, joints, widths, the seven keys, added points, the table, pictures and the full timing stop. Opus, about 120 min. Needs its own plan.
+  - Goal: The whole layout takes no longer than the drawing players have now
+  - Other: Whole design: notes/T-7302-build-plan.md; split: notes/T-7370-plan.md
+- T-7399 [P1] {L:track-drawing} {after:T-7398} {goal:L3} Redraw 1d, an edit redraws only its bundles
+  - Context: Split from T-7370: an edit makes again only the bundles it reached. Opus, about 110 min. Needs its own plan.
+  - Goal: An edit moves only the bundles it reached
+  - Other: Whole design: notes/T-7302-build-plan.md; split: notes/T-7370-plan.md
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -670,7 +674,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7334's report: two places work out whether a route relies on unbuilt track, and in the planned view they disagree. cycle.rs paths_past counts a pair of track pieces the search took as ordinary track, so a detour offer or reroute can accept a slower route. Likely one owner: the search's own answer, stored. About 45 min.
   - Goal: Planned lines take the quickest route their track allows
   - Other: trainworld/notes/T-7334.md
-- T-7380 [P3] {L:track-rework} Switching the driving side keeps running lines on built track
+- T-7380 [P3] {L:track-rework} Switching the driving side keeps running lines on built track (taking, 2026-12-21, agent t7380)
   - Context: From T-7352's plan, by reading. Switching the driving side routes every line again over any track, so a running line beside a quicker blueprint bypass can come back on it and stop, and the switch can't be undone. Neon, about 35 min. How: section 10 of notes/T-7352-plan.md.
   - Goal: Switching the driving side never moves a running line onto track that isn't built while a built way exists
 - T-7381 [P1] {L:track-rework} 0.4 saves saved again in the beta keep running (taking, 2026-12-21, agent t7381)

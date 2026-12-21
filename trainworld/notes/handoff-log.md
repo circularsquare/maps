@@ -317,4 +317,4 @@ Stalled: session c25b79bf-b928-4220-bf01-7cacc4b7c236, name trainworld, hit its 
 
 Stalled: session ff571e64-be24-4ab7-8b2f-0c3b636b9d04, name world, hit its usage limit on account 1, seen 2026-12-20 13:24 UTC by the watchdog
 
-- 12-21 18:10 (trainworld orchestrator 16): compaction trial started. First compaction 17:29 at 369k: the handoff was 35 min old (missed two landings, two closed tasks, three started ones); nothing lost, the summary had them.
+- 12-21 17:55 (trainworld orchestrator 16): compaction trial started. First compaction 17:29 at 369k: the handoff was 35 min old (missed two landings, two closed tasks, three started ones); nothing lost, the summary had them.
