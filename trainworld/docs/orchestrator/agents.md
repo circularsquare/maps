@@ -36,6 +36,10 @@ which model: `docs/orchestrator.md` "Current settings". Both orchestrators, exce
      Context. Answer "goal <id>: true after this plan" or "goal <id> still untrue: <what>; held by <T-x or nobody>".
      Tasks can close independently. Ask Anita with the goal id and sentence before marking it achieved.
      Record her explicit approval with `asks.py answer <ask> --yes <id> --note "<her words>"`.
+- **Three Helium reads of each simulation plan** (a trial on 20 plans, T-7323; her yes 12-20): beside the plan check, run
+  `gemini_audit.py --model helium --effort xhigh --brief artifacts/trainworld/gemini/helium-read-<undo|saves|readers>.md --out notes/<id>-read-<kind>.md "<task and plan>"`,
+  all three at once. The planner (or you, for a plan already checked) takes the findings that hold up against the code and ignores
+  the rest. Add the plan to the tally in notes/T-7323.md, and fill in its last column after its first review.
 - **A call made mid-build** goes at the top of the task's plan on master, where the close check reads it without a
   rebase. Check the printed commit result and add calls made outside the worker commands by hand.
 

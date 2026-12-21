@@ -7,7 +7,7 @@ Paths are under `trainworld/sim/src/track/` unless they say otherwise.
 
 **At the top**
 - **A bug players can meet today, found by the check: placing a blueprint station can stop a running line at once, before Construct.** See 11b0. It can be fixed apart from the rest.
-- **One rule's wording changes, R33, so 11b0 waits for Anita's yes.** Old and new are under 11b0. T-7311 doesn't depend on it; T-7312 onward does.
+- **R33's new wording is approved (Anita, 12-20 ~23:33: "blueprint station should ideally leave running lines alone yes."), so 11b0 (T-7319) can be built.** Before that: one rule's wording changes, R33, so 11b0 waited for her yes. Old and new are under 11b0. T-7311 doesn't depend on it; T-7312 onward does.
 - **Five landings:** 11b0 (new id, 90 min), 11b1 T-7311 (75), 11b2a T-7312 (75), 11b2b (new id, 85), 11b3 T-7231 (80). No save level, no old-save conversion, no limit on stations per piece, no new refusal.
 - **Differs from T-6566-plan.md's sketch**, which made unbuilt stations windows of a piece like blueprint nodes. That needs wider path fields, a save level, converted planned lines and every "does this path pass station S" reader changed. This plan leaves stored paths as they are and changes what trains read.
 - No goal gets less true.
