@@ -3,7 +3,7 @@
 **For Anita: nothing.** No track rule is added or reworded, no goal is made less true, and nothing visible is unasked for.
 
 Written 12-21 against master 7f5fa346d and T-7360 as its Opus review changes it (`artifacts/trainworld/review/t7360-opus-review-1335.md`,
-all three plan changes accepted). Paths are under `trainworld/sim/src/track/` unless noted. "Measured" means my read-only scripts in
+all three plan changes accepted). The Neon check and the three points from the Helium reads are folded in below. Paths are under `trainworld/sim/src/track/` unless noted. "Measured" means my read-only scripts in
 `artifacts/trainworld/scratch/t7381/`, run on the archived 0.5.0.5 WASM and master's WASM. T-7360's reworked code was not there to run.
 
 ## What a re-saved save still holds
@@ -45,10 +45,11 @@ the codes: Helsinki 8 to 19 singles, Sao Paulo 30, Shanghai 19, boblovespi 21.
 ## The model
 
 **Invariant: a single that still carries an old side join opens with the direction the build that saved it ran it in, stored once on the track,
-whatever level the save is.**
+whatever level the save or blueprint clip is.**
 
-One conversion serves both. It lives in `ways.rs#store_04_split_ways` (T-7360), called once in `world/load.rs#reload_with` after the first
-derive and before the line repairs and `lay_old_loops`. T-7381 removes its upper level limit. It adds no second rule.
+One function serves 0.4 saves, beta saves and old clips. It is `ways.rs#store_04_split_ways` (T-7360), called right after the first derive: for a save in
+`world/load.rs#reload_with`, before the line repairs and `lay_old_loops`, and for a pasted clip in `wasm/copy.rs#paste`. T-7381 removes its upper level
+limit and moves the lower one inside it. It adds no second rule.
 
 Nothing simpler works: raising the limit is the whole change, except for one thing the beta adds, below. Repairing the lines instead would
 need a guess at the stops, and would leave the free loops.
@@ -60,8 +61,11 @@ on side-joined runs match the 0.4 file's 162 exactly; the count differs because 
 
 - **Crossovers the game laid after 0.4.** T-7360 leaves a leg automatic when a two-way crossover meets it. The 0.4 file has no such crossover, but
   the beta may have laid one between two split legs (T-7112's Berlin shape). So the test looks past pieces in `auto_turnbacks`, which the decoder fills
-  from the save and which is still full at this step. Exact. Singapore has 397 of these and none changes a result, so this needs its own test.
-  A crossover the player drew counts as T-7360 says.
+  from the save's automatic mark and which is still full at this step. Singapore has 397 of these and none changes a result, so this needs its own test.
+- **The known gap: automatic crossovers built before 12-13.** 0.5.0 and 0.5.0.1 saved the mark only while the crossover was blueprint (T-6340 fixed it, in
+  0.5.0.2), and no later save gets it back. The file holds nothing exact that tells these from a crossover the player drew, so they count as drawn: the
+  leg stays automatic, opens two-way as on master now, and a line that needs it one way stays stopped. That is also how every beta up to 0.5.0.4 ran such a leg.
+  Measured: no direction hangs on an unmarked crossover in any of the 25 held saves and fixtures I checked.
 - **Passing loops laid by the beta.** They go only on two-way track, so a leg that ends at one was already two-way in the 0.4 file.
 
 ### T-7350's part stays separate
@@ -71,37 +75,43 @@ conversions, not three: directions (T-7360 and T-7381, one function) and station
 
 ## What changes
 
-1. **`net.rs`, `net/store.rs`, `save/decode.rs#decode_read_at`:** T-7360's `legacy_04` bool becomes the save's level, one number, 0 outside a load and
-   cleared where `legacy_04` is cleared. The direction step asks for a level above `OLD_STATION_WAYS` (18). T-7350 asks the same number for 41 or lower.
-   The lower limit stays: at 18 and below `pin_station_runs` sets those runs two-way, as they ran then.
-2. **`world/load.rs#reload_with`:** the condition above.
-3. **`ways.rs#store_04_split_ways`:** look past `auto_turnbacks` in the two-way crossover test; its name and comment stop saying 0.4 only
+1. **`net.rs`, `net/store.rs`, `save/decode.rs#decode_read_at`:** one new bool beside the other `_old` ones, true when the level is `OLD_STATION_WAYS` (18) or
+   lower (suggested name `station_ways_old`), false for a new network. A bool, not a stored level: a level of 0 outside a load would read as "41 or lower".
+2. **`ways.rs#store_04_split_ways`:** does nothing when that bool is set, so every caller gets the lower limit. At 18 and below `pin_station_runs` sets those
+   runs two-way, as they ran then. It looks past `auto_turnbacks` in the two-way crossover test. Its name and comment stop saying 0.4 only
    (suggested name `store_old_side_ways`).
+3. **`world/load.rs#reload_with`:** the call no longer asks for `legacy_04`. The bool needs no clearing: `old_side_joins` is emptied at the end of the load
+   repairs, and without it the function returns at once.
+   **`wasm/copy.rs#paste`:** the same call after the clip's first derive, before its joins are settled, and a derive of what it touched if it stored anything.
+   Clips copied in 0.4 or a beta hold the same codes. The direction then goes in with the piece.
 4. **`docs/track-and-service.md`**, "Single track meeting double track": T-7360's "0.4 saves at levels 19 to 41" becomes "saves whose singles still
    carry a left or right join".
 
 **T-7360's stored pairs (Part B) and their links:** unchanged. They act only where a node has no stored pairs, below level 73. With directions now
-stored at 42 to 72 they can reach Helsinki's end loop (node 315). If L10 changes in Helsinki day-5 or day-77, limit Part B to level 41 and lower with the
-same number, as T-7360's plan already allows. Don't pin it.
+stored at 42 to 72 they can reach Helsinki's end loop (node 315). If L10 changes in Helsinki day-5 or day-77, limit Part B to `legacy_04`, as T-7360's plan
+already allows, and then clear `legacy_04` after `settle_net`, which runs Part B, not before it. Don't pin it.
+
+**`legacy_04` stays as T-7360 lands it** (levels 19 to 41, false outside a load). T-7350 is its next reader and its plan needs no change.
 
 ## Readers, from a search
 
 | Thing | Owner | Readers |
 |---|---|---|
 | `old_side_joins` | `net.rs:1497` | written `save/decode.rs:298, 499, 558`; read `net/conns.rs:352`, and T-7360's `old_side_away`; cleared `wasm/saves.rs:345`, `wasm/copy.rs:183` |
-| `legacy_04` (T-7360's tree) | `net.rs` | set `save/decode.rs`; read and cleared `world/load.rs#reload_with`; T-7350 will read it |
+| `legacy_04` (T-7360's tree) | `net.rs` | set `save/decode.rs`; read and cleared `world/load.rs#reload_with`; the read goes here, T-7350 adds its own |
+| `store_04_split_ways` (T-7360's tree) | `ways.rs` | `world/load.rs#reload_with`; this task adds `wasm/copy.rs#paste` |
 | `auto_turnbacks` on the network | `net.rs:1214` | written `save/decode.rs:627`, `wasm/mend.rs:261`; read `save/encode.rs:42, 53`; taken `wasm/saves.rs:372` |
-| `OLD_STATION_WAYS` | `save.rs:511` | `wasm/saves.rs:275`, and T-7360's flag |
+| `OLD_STATION_WAYS` | `save.rs:511` | `wasm/saves.rs:275`, T-7360's flag, and the new bool |
 
 ## Deletes
 
-- The upper level limit, and `legacy_04` as a bool.
+- The upper level limit.
 - Nothing else is replaced. New saves never hold the codes, so the conversion can't run twice.
 
 ## What the player will see
 
 A 0.4 save that was opened and saved in any 0.5 beta opens with its split singles one way, as the beta showed them, and its lines run with the same
-stops. No station gets a surprise second track.
+stops. No station gets a surprise second track. A blueprint clip copied in 0.4 or a beta pastes its split singles one way too.
 
 A line the beta already showed as stopped can stay stopped: on master Shanghai L19 and L20 run only because the singles became two-way, and they go
 back to stopped, as in the beta and in the held-save reference. New York day-1 (1) L1, stopped in the beta, runs.
@@ -115,7 +125,7 @@ None.
 
 ## Edit time, derived state, rules, goals
 
-- Edit time: load only, the same single pass T-7360 adds.
+- Edit time: load, the same single pass T-7360 adds, and a paste of an old clip, over the clip's pieces only. A clip with no old joins returns at once.
 - Derived state: none. The direction is stored on the track.
 - Track rules: 0 rows added, 0 removed. Serves R55 and R68. Goals: none less true; helps Track 1 (no free loops).
 
@@ -126,7 +136,8 @@ None.
 - `trainworld/sim/src/track/save/decode.rs#decode_read_at`
 - `trainworld/sim/src/track/net.rs#Network`
 - `trainworld/sim/src/track/net/store.rs#new`
-- `trainworld/sim/src/track/wasm/conns_tests.rs#t7360_04_split_singles_keep_direction_and_spacing#t7286_old_side_joins_convert_to_link_on_load`
+- `trainworld/sim/src/track/wasm/copy.rs#paste`
+- `trainworld/sim/src/track/wasm/conns_tests.rs#t7360_04_split_singles_keep_direction_and_spacing#t7286_old_side_joins_convert_to_link_on_load` (and the new tests)
 - `trainworld/sim/src/track/wasm/mend_tests.rs#t7350b_singapore_split_lines_run`
 - `trainworld/docs/track-and-service.md`
 
@@ -137,7 +148,9 @@ No changelog item: the fault is only on master (fixes unreleased T-7286).
 - **Singapore** (ignored, real save), second half: load `artifacts/trainworld/scratch/t7381/sg-beta105.net` at level 105 (raw network bytes the 0.5.0.5
   WASM wrote). All 203 lines run; the 11 have the stops and lengths of the 0.4 load; every single's direction matches the 0.4 load by position; no piece is widened.
 - **Synthetic**, T-7360's shapes (plain split, spur, siding with a bare end, bypass) with their side codes loaded at level 105: same directions as at level 41.
-  A leg with a game-laid crossover comes out one way; the same crossover drawn by the player leaves it automatic. A single set two-way (3) stays 3.
+  A leg with a game-laid crossover comes out one way; the same crossover without the automatic mark leaves it automatic. A single set two-way (3) stays 3.
+  At level 18 nothing is stored.
+- **Clip** (new, in `conns_tests.rs`), the plain split with its side codes, pasted at level 105: both singles go in one way and opposite.
 - **T-7360's level 42 control load** asserts nothing is stored one level above 41. That was the old limit: it now expects the same directions as level 41.
 - **`t7286_old_side_joins_convert_to_link_on_load`, part 1** loads side codes at the current level and expects two-way singles. It now expects them one way along the
   joined track; its pairs and its line stay as asserted. **These two are the only expected results this plan allows changing.**
@@ -156,9 +169,10 @@ No changelog item: the fault is only on master (fixes unreleased T-7286).
 
 ## Order, estimate and builder
 
-After T-7360, which owns the function. Before T-7350, so T-7350 reads the level number once and isn't rewritten. Before 0.5.1. Until then, nobody should save a
+After T-7360, which owns the function. Before or after T-7350: they share only the test file
+`mend_tests.rs`. Before 0.5.1. Until then, nobody should save a
 beta save over itself on a master build.
 
-About 60 minutes, 15 of them the full held-saves run. Gemini Neon, or the T-7360 worker resumed.
+About 70 minutes, 15 of them the full held-saves run. Gemini Neon, or the T-7360 worker resumed.
 
 VERDICT: simplest

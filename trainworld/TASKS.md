@@ -546,7 +546,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1a, second half, in notes/T-7368-plan.md: which neighbours make one bundle, trams and planned track included, then the real timing stop. The stop may trip on New York; the plan lists three things to try first. Neon, about 90 min.
   - Goal: Rust finds the bundles on New York and Asia in at most half the time the drawing players have takes now
   - Other: Plan: notes/T-7368-plan.md, part B
-- T-7382 [P1] {L:track-drawing} Track draws in browsers with the smallest graphics limit
+- T-7382 [P1] {L:track-drawing} Track draws in browsers with the smallest graphics limit (taking, 2026-12-21, agent t7382)
   - Context: From T-7325. shader-varyings.mjs fails on master: T-7205 reads gl_FragCoord.z in the line shader, which counts as a ninth vector where only 8 are sure to work (Firefox with fingerprint protection, some phones). There the track shader may not compile. Fix before 0.5.1. Astra or Helium, about 30 min.
   - Goal: shader-varyings.mjs passes with every shader at 8 vectors or fewer and the drawing unchanged
   - Other: rendererShaders.ts; T-7369 edits the same shader
@@ -710,7 +710,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7352's plan, by reading. Switching the driving side routes every line again over any track, so a running line beside a quicker blueprint bypass can come back on it and stop, and the switch can't be undone. Neon, about 35 min. How: section 10 of notes/T-7352-plan.md.
   - Goal: Switching the driving side never moves a running line onto track that isn't built while a built way exists
 - T-7381 [P1] {L:track-rework} {after:T-7360} 0.4 saves saved again in the beta keep running
-  - Context: From T-7360's report. Beta 0.5.0.5 dropped the directions of single tracks that split off a double, so a 0.4 save saved again there stops lines on master: 7 in the Singapore save, and 4 more skip stops. Players may have such saves, so it is needed before 0.5.1. Plan being written.
+  - Context: From T-7360's report. Beta 0.5.0.5 dropped the directions of single tracks that split off a double, so a 0.4 save saved again there stops lines on master: 7 in the Singapore save, and 4 more skip stops. Players may have such saves, so it is needed before 0.5.1. Neon, about 70 min.
   - Goal: A 0.4 save that was saved in the beta opens in 0.5.1 with every line that ran in the beta still running
   - Other: notes/T-7360-plan.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
@@ -872,8 +872,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tool is in: simulation trees named in one finish call are stacked, tested once and landed in one step, and a failing tree is set aside by name. Left is the trial, 12-21 to 12-24: count full Rust runs per landed simulation change with artifacts/trainworld/scratch/t7324/count.py, then keep it or take it out.
   - Goal: Under 0.6 full Rust runs per landed simulation change over three days, or the group code is taken out
   - Other: Plan: notes/T-7324-plan.md
-- T-7325 [P2] {L:checks} The smoke check passes on master (taking, 2026-12-21, agent t7325)
-  - Context: One of 14 fails: its "dead space" in Kansas is inside two city packs now, so the line gets 0.0001 riders. Move the point to land no pack reaches (find one from the registry's boxes) and keep the exact 0. Also a run without a url stops at 'readdir is not defined' (missing import). notes/tokyo-riders-2026-12-21.md. Helium, about 25 min.
+- T-7325 [P2] {L:checks} {after:T-7382 and T-7383} The smoke check passes on master
+  - Context: The empty land point moved and the smoke passes all 14 checks on 8800 (12-21). Left: a run without a url on master, once T-7382 and T-7383 are in.
   - Goal: smoke.mjs passes on master with and without a url
 - T-7346 [P3] {L:checks} Repair or delete outdated game checks
   - Context: Run on master 12-21, t3137-single-join, t3162, t2232, t3007 and t2233 all fail: they read fields the game no longer has, or stop before their point. t3137-way-switch needs a look too. t3166 is in T-7345. Logs: artifacts/trainworld/scratch/orchestrator/*-on-master.log. Astra, about 60 min.
