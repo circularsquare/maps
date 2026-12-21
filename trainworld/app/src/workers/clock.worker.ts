@@ -13,7 +13,7 @@ import { isCity, zonesTouching } from "../game/cities";
 import { setDataBase } from "../game/dataBase";
 import { dataFilesFrom } from "../game/dataFiles";
 import { blocksTouching } from "../game/terrainBlocks";
-import { M_PER_DEG, mercK } from "../game/frame";
+import { M_PER_DEG, MERC_FRAME_KIND, mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { editViolations, invariants } from "../game/invariants";
 import { strengths } from "../game/moneyTiming";
@@ -23,7 +23,7 @@ import { setDrawParams } from "../map/trackStrokes";
 import { checkStrides, railsByPiece } from "./railPolylines";
 import { sameNumbers } from "../same";
 import { readOutlinesForPlaces } from "../map/coarseOutlines";
-import { isBorderPair, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
+import { isBorderPair, isMercTrack, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { loadFailKey } from "../game/loadText";
@@ -674,8 +674,10 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   if (msg.op.op === "pasteClip") {
     const c = await readClip(msg.op.key);
     if (!c || !saves.activeLease) return void send({ kind: "edited", seq: msg.seq, ok: false, issues: [c ? "ClipNotHere" : "ClipGone"], charge: 0 }); // i18n-ignore
-    holdClip(c);
-    await parkedOn(masksForClip(c.bytes));
+    const conv = isMercTrack(c.bytes) ? c.bytes : TrackApi.convert_save_frame(c.bytes, MERC_FRAME_KIND);
+    const clip = conv.length ? { ...c, bytes: conv } : c;
+    holdClip(clip);
+    await parkedOn(masksForClip(clip.bytes));
   }
   await parkedOn(worldWaterIntoModel());
   await parkedOn(masksFor(msg.op));

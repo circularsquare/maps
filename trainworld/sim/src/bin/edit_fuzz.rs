@@ -640,10 +640,6 @@ fn main() {
     }));
     let args: Vec<String> = std::env::args().skip(1).collect();
     let bytes = std::fs::read(&args[0]).expect("track bytes");
-    let bytes = {
-        let c = TrackApi::convert_save_frame(&bytes, 2);
-        if c.is_empty() { bytes } else { c }
-    };
     let now: f64 = std::env::var("TW_NOW").ok().and_then(|s| s.parse().ok()).unwrap_or(111600.0);
     match args[1].as_str() {
         "run" => {

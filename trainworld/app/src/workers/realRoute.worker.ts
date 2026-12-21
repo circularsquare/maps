@@ -20,7 +20,7 @@
 
 import init, { TrackApi } from "../wasm/track/sim";
 import { NEW_GAME_FRAME } from "../game/cities";
-import { EARTH_R, MERC_FRAME_KIND } from "../game/frame";
+import { EARTH_R } from "../game/frame";
 import { inRing, ringBox } from "../game/rings";
 import { realGraph, type RealGraph } from "../game/realGraph";
 import { keepUnlessRejected, patientFetch } from "./patientFetch";
@@ -609,9 +609,7 @@ function lineOf(legs: Leg[], start: Cand, end: Cand): { line: Float64Array; leng
 let api: TrackApi | null = null;
 const apiReady = (async () => {
   await init();
-  const a = new TrackApi(NEW_GAME_FRAME.lon, NEW_GAME_FRAME.lat, true);
-  a.set_empty_frame(MERC_FRAME_KIND);
-  api = a;
+  api = new TrackApi(NEW_GAME_FRAME.lon, NEW_GAME_FRAME.lat, true);
 })();
 
 /** Work this long between looks at the messages, ms (T-754). */

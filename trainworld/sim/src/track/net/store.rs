@@ -42,13 +42,13 @@ impl Network {
         self.frame = Frame::new(kind, self.origin_lon, self.origin_lat);
     }
 
-    /// An empty network in the legacy equirectangular frame.
+    /// An empty network in the Mercator world frame.
     pub fn new(origin_lon: f64, origin_lat: f64, right_hand: bool) -> Network {
         Network {
             origin_lon,
             origin_lat,
-            frame_kind: FrameKind::Equirect,
-            frame: Frame::new(FrameKind::Equirect, origin_lon, origin_lat),
+            frame_kind: FrameKind::Merc,
+            frame: Frame::new(FrameKind::Merc, origin_lon, origin_lat),
             right_hand,
             node_alive: vec![],
             node_x: vec![],

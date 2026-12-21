@@ -39,15 +39,14 @@ export async function buildLine8() {
   const LNG0 = -73.985, LAT0 = 40.758;
   const api = new TrackApi(LNG0, LAT0, true);
   api.set_cash(1e9);
-  const kx = 111195 * Math.cos((LAT0 * Math.PI) / 180), ky = 111195;
-  const xy = ([lat, lng]) => [(lng - LNG0) * kx, (lat - LAT0) * ky];
+  const xy = ([lat, lng]) => Array.from(api.from_lonlat(lng, lat));
   const must = (r, what) => { if (r !== 0) throw new Error(`${what}: ${api.issue_kinds()}`); };
   const nodes = () => { const n = api.nodes_info(), out = []; for (let i = 0; i < n.length; i += 10) out.push({ id: n[i], x: n[i + 1], y: n[i + 2] }); return out; };
   const nodeNear = (x, y, within = 5) => nodes().find((m) => Math.hypot(m.x - x, m.y - y) < within);
   const end = (x, y) => { const n = nodeNear(x, y); return n ? [1, n.id, 0, 0, 0] : [0, 0, x, y, 0]; };
   // each line its own track and platforms; where lines share a stop their stations lie 250 m apart, linked
   const OFF = [[0, 0], [0, 250], [0, -250], [250, 0], [-250, 0]];
-  const used = {}, at = LINES.map(([, , list]) => list.map((s) => { const k = (used[s] = (used[s] ?? -1) + 1), [x, y] = xy(AT[s]); return [x + OFF[k][0], y + OFF[k][1]]; }));
+  const used = {}, at = LINES.map(([, , list]) => list.map((s) => { const k = (used[s] = (used[s] ?? -1) + 1), [x, y] = xy(AT[s]), sc = Math.cosh(y / 6371000); return [x + OFF[k][0] * sc, y + OFF[k][1] * sc]; }));
   LINES.forEach(([, hsr, list, via = {}], li) => {
     for (let i = 1; i < list.length; i++) {
       api.set_route_tangent(true);

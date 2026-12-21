@@ -35,28 +35,28 @@ fn streets_landing_time_again_only_the_bus_lines_they_meet() {
     let lines = [near, far];
     // the first speeds: every bus samples streets from then on
     let (lon_nowhere, _) = a.w.net.frame().to_lonlat(-600_000.0, 0.0);
-    assert_eq!(grid(&mut a, lon_nowhere, 40.758), 2);
+    assert_eq!(grid(&mut a, lon_nowhere, 0.0), 2);
     // speeds over the near line only
     let mut whole = api();
     let (n2, f2) = (bus(&mut whole, 0.0), bus(&mut whole, 200_000.0));
-    assert_eq!(grid(&mut whole, lon_nowhere, 40.758), 2);
+    assert_eq!(grid(&mut whole, lon_nowhere, 0.0), 2);
     let before = times(&a, &lines);
-    assert_eq!(grid(&mut a, -73.985, 40.758), 1, "only the near line");
+    assert_eq!(grid(&mut a, 0.0, 0.0), 1, "only the near line");
     assert_ne!(times(&a, &lines)[0], before[0], "the near line runs at the new speeds");
     assert_eq!(times(&a, &lines)[1], before[1]);
-    grid(&mut whole, -73.985, 40.758);
+    grid(&mut whole, 0.0, 0.0);
     whole.w.rework_buses(None);
     assert_eq!(times(&a, &lines), times(&whole, &[n2, f2]), "the same figures as timing every bus line again");
     // speeds over neither: nothing timed again, nothing changed
     let after = times(&a, &lines);
     let lon_mid = lon_far(&a, 100_000.0);
-    assert_eq!(grid(&mut a, lon_mid, 40.758), 0);
+    assert_eq!(grid(&mut a, lon_mid, 0.0), 0);
     assert_eq!(times(&a, &lines), after);
     // and over the far one
     let lon_f = lon_far(&a, 201_000.0);
-    assert_eq!(grid(&mut a, lon_f, 40.758), 1);
-    grid(&mut whole, lon_mid, 40.758);
-    grid(&mut whole, lon_f, 40.758);
+    assert_eq!(grid(&mut a, lon_f, 0.0), 1);
+    grid(&mut whole, lon_mid, 0.0);
+    grid(&mut whole, lon_f, 0.0);
     whole.w.rework_buses(None);
     assert_eq!(times(&a, &lines), times(&whole, &[n2, f2]));
 }
@@ -68,15 +68,15 @@ fn speeds_that_speak_nowhere_along_a_route_time_nothing_again() {
     let mut a = api();
     let line = bus(&mut a, 0.0);
     let (lon_nowhere, _) = a.w.net.frame().to_lonlat(-600_000.0, 0.0);
-    assert_eq!(grid(&mut a, lon_nowhere, 40.758), 1, "the first speeds time every bus line again");
+    assert_eq!(grid(&mut a, lon_nowhere, 0.0), 1, "the first speeds time every bus line again");
     let before = times(&a, &[line]);
     // a pack whose box spans the route (squares from y -1 to 5 km), with dense zones only in its top row, 3 to 5 km off it
     let (pop, jobs) = ([40_000.0f32, 40_000.0], [40_000.0f32, 40_000.0]);
-    let off = a.add_pack_streets(2000.0, -1000.0, -1000.0, 4, 3, &pop, &jobs, &[0, 1], &[0, 3], &[2, 2], &[], &[1, 1], -73.985, 40.758);
+    let off = a.add_pack_streets(2000.0, -1000.0, -1000.0, 4, 3, &pop, &jobs, &[0, 1], &[0, 3], &[2, 2], &[], &[1, 1], 0.0, 0.0);
     assert_eq!(off, 0, "no line's pace moved");
     assert_eq!(times(&a, &[line]), before);
     // the same zones on the route's row: timed again
-    let on = a.add_pack_streets(2000.0, -1000.0, -1000.0, 4, 3, &pop, &jobs, &[0, 1], &[0, 3], &[0, 0], &[], &[1, 1], -73.985, 40.758);
+    let on = a.add_pack_streets(2000.0, -1000.0, -1000.0, 4, 3, &pop, &jobs, &[0, 1], &[0, 3], &[0, 0], &[], &[1, 1], 0.0, 0.0);
     assert_eq!(on, 1);
     assert_ne!(times(&a, &[line]), before);
 }
@@ -111,9 +111,9 @@ fn streets_before_a_load_give_the_figures_of_streets_after_it() {
     assert!(plain.load(&bytes));
     let mut after = api();
     assert!(after.load(&bytes));
-    assert_eq!(grid(&mut after, -73.985, 40.758), 2, "the first speeds time every bus line again");
+    assert_eq!(grid(&mut after, 0.0, 0.0), 2, "the first speeds time every bus line again");
     let mut before = api();
-    assert_eq!(grid(&mut before, -73.985, 40.758), 0, "an empty network has no bus to time");
+    assert_eq!(grid(&mut before, 0.0, 0.0), 0, "an empty network has no bus to time");
     assert!(before.load(&bytes));
     assert_ne!(times(&before, &lines)[0], times(&plain, &lines)[0], "the load ran its buses at the speeds");
     assert_eq!(times(&before, &lines), times(&after, &lines));

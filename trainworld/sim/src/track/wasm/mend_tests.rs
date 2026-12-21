@@ -773,9 +773,7 @@ pub(crate) fn load_real(path: &str) -> Option<TrackApi> {
 
 pub(crate) fn load_real_at(path: &str, override_level: Option<u32>) -> Option<TrackApi> {
     let (level, raw) = save_net(path)?;
-    let c = TrackApi::convert_save_frame(&raw, 2);
-    let bytes = if c.is_empty() { raw } else { c };
-    Some(load_real_bytes(path, override_level.unwrap_or(level), &bytes))
+    Some(load_real_bytes(path, override_level.unwrap_or(level), &raw))
 }
 
 fn load_real_bytes(path: &str, level: u32, bytes: &[u8]) -> TrackApi {
@@ -1271,10 +1269,9 @@ fn t6825_her_berlin_end_at_turn() {
         .or_else(|_| std::env::var("T6179_SAVE"))
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../artifacts/trainworld/scratch/t6825/fetched/trainsworld-berlin-day-48-1.save").into());
     let (level, raw) = save_net(&path).expect("Berlin save");
-    let converted = TrackApi::convert_save_frame(&raw, 2);
     let mut a = TrackApi::new(13.4, 52.52, true);
     a.set_load_level(level);
-    assert!(a.load(if converted.is_empty() { &raw } else { &converted }));
+    assert!(a.load(&raw));
     let net = &a.w.net;
     let id = (0..net.line_count() as u32)
         .find(|&l| net.line_ok(l) && net.line_name[l as usize] == "Line 11").unwrap();
@@ -1369,10 +1366,9 @@ fn t6973_her_leeds_regent_st_on_both_tracks() {
     };
     let path = std::env::var("T6973_SAVE").unwrap_or_else(|_| default_path());
     let (level, raw) = save_net(&path).unwrap_or_else(|| panic!("T6973: no save at {path}"));
-    let converted = TrackApi::convert_save_frame(&raw, 2);
     let mut a = TrackApi::new(-1.55, 53.8, true);
     a.set_load_level(level);
-    assert!(a.load(if converted.is_empty() { &raw } else { &converted }), "{path} loads");
+    assert!(a.load(&raw), "{path} loads");
     let line = 2u32;
     let regent = 15u32;
     assert_eq!(a.platform_stop(line, regent, 0, 0), 0, "{}", a.issues());

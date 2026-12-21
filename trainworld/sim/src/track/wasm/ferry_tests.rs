@@ -201,10 +201,10 @@ fn ferries_save_and_load_and_saves_without_them_are_unchanged() {
     assert_eq!((bits(b.stop_times(l, 0, 0)), bits(b.stop_times(l, 1, 1))), (times, back));
     assert!(b.w.svc.lines[l as usize].running);
     assert_eq!(b.save(), saved, "a ferry save round trips to the bit");
-    // into another frame and back: ports and routes move with the ground
-    let merc = TrackApi::convert_save_frame(&saved, 2);
+    // into another frame and back on load: ports and routes move with the ground
+    let eq = TrackApi::convert_save_frame(&saved, 0);
     let mut c = api();
-    assert!(c.load(&merc));
+    assert!(c.load(&eq));
     let berth = c.port_berth(q);
     let landing = c.nodes_info().chunks_exact(10).find(|n| n[0] == q as f64).map(|n| [n[1], n[2]]).unwrap();
     assert!(((berth[0] - landing[0]).hypot(berth[1] - landing[1]) / c.w.net.k_at(landing[1]) - 100.0).abs() < 0.5);

@@ -213,19 +213,23 @@ impl TrackApi {
         crate::progress::step("decoding the network");
         let level = std::mem::replace(&mut self.load_level, save::LEVEL);
         let (bytes, eras) = split_eras(bytes);
+        // One conversion path (`save::convert_frame`): legacy equirect/conic saves convert to Mercator before decoding.
+        let converted;
+        let bytes = if save::is_merc(bytes) {
+            bytes
+        } else {
+            let Ok(c) = save::convert_frame(bytes, FrameKind::Merc) else { return false };
+            converted = c;
+            &converted
+        };
         match save::decode_at(bytes, level) {
             Ok(mut net) => {
                 // saves made from a real network before T-1442 carry its untidy names
                 super::super::names::tidy_network(&mut net);
-                // T-3234: the masks in the save's frame, set before its one derive (set after it,
-                // they would derive and settle the whole network again)
+                // T-3234: set the masks before the one derive (set after it, they would derive and settle again)
                 let water = !self.rasters.is_empty() || self.world_water.is_some();
                 if water {
-                    let frame = net.frame();
-                    for r in &mut self.rasters {
-                        r.seen = pack_mask_in(frame, &r.mask, r.lon, r.lat);
-                    }
-                    net.set_water_mask(Box::new(self.mask_set_in(frame)));
+                    net.set_water_mask(Box::new(self.mask_set()));
                 } else {
                     std::mem::swap(&mut net.water_mask, &mut self.w.net.water_mask);
                 }

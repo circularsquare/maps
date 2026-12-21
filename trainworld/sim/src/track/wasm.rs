@@ -239,9 +239,8 @@ pub struct TrackApi {
     /// The building the last `add_building` made (`u32::MAX` if none) and what the last add or
     /// reshape paid, US$M (T-2217).
     building_last: (u32, f64),
-    /// The pack rasters installed with `add_pack_water`, kept so the water mask can be rebuilt
-    /// when a loaded save is in another frame (T-125).
-    rasters: Vec<PackWater>,
+    /// The pack water masks installed with `add_pack_water` (each a `GeoMask` and its bounds).
+    rasters: Vec<(Arc<dyn WaterMask>, [f64; 4])>,
     /// The world's coarse water (`add_world_water`, T-1285), deciding where no pack raster does.
     world_water: Option<Arc<RunMask>>,
     /// Metres of the last preview by terrain class and over water (`preview_ground`, `ground_metres`),
@@ -537,7 +536,8 @@ pub use edits::EDGE_PI_N;
 pub(crate) use edits::EditMode;
 #[cfg(any(test, not(target_arch = "wasm32")))]
 pub use mend::cycle_line;
-use world_data::{pack_mask_in, PackWater};
+#[cfg(test)]
+use world_data::pack_mask_in;
 mod beside;
 mod crossings;
 mod crossovers;

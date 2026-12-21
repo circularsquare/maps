@@ -328,8 +328,6 @@ fn main() {
         "mirror-left" => game(false, -1.0, false),
         path => {
             let bytes = std::fs::read(path).expect("track bytes");
-            let c = TrackApi::convert_save_frame(&bytes, 2);
-            let bytes = if c.is_empty() { bytes } else { c };
             let mut a = TrackApi::new(-73.985, 40.758, true);
             assert!(a.load(&bytes), "not a save");
             a.set_unlimited(true);

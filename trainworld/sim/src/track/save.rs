@@ -804,8 +804,7 @@ fn one_way_default(net: &Network, l: usize) -> bool {
     net.line_bus[l].is_some() || net.line_ferry[l].is_some()
 }
 
-/// T-3953: the frame of network bytes written as TWT7, None for any other magic (for tests of what was written).
-#[cfg(test)]
+/// T-3953: the frame of network bytes written as TWT7, None for any other magic.
 pub(crate) fn twt7_frame(bytes: &[u8]) -> Option<super::frame::FrameKind> {
     if bytes.len() < 20 || &bytes[..4] != MAGIC_TWT7 {
         return None;
@@ -813,6 +812,11 @@ pub(crate) fn twt7_frame(bytes: &[u8]) -> Option<super::frame::FrameKind> {
     let mut r = R(bytes, 20);
     r.u().ok()?;
     super::frame::FrameKind::from_u8(r.u().ok()? as u8)
+}
+
+/// True when `bytes` are already in the Mercator world frame (TWT6 or TWT7 with frame 2).
+pub(crate) fn is_merc(bytes: &[u8]) -> bool {
+    bytes.len() >= 4 && (&bytes[..4] == MAGIC_TWT6 || twt7_frame(bytes) == Some(super::frame::FrameKind::Merc))
 }
 
 /// T-3949: where a network's bytes end before their `LBN1` (written last, whenever the bundles are known), for tests

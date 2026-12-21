@@ -1043,8 +1043,7 @@ mod kind_tests {
 
     fn line_net(kinds: [TrackKind; 2], level: Lv) -> super::super::net::Network {
         use super::super::net::{EdgeData, Network, NodeData};
-        use super::super::frame::FrameKind;
-        let mut net = Network::new_in(FrameKind::Merc, 0.0, 0.0, false);
+        let mut net = Network::new(0.0, 0.0, false);
         for x in [0.0f64, 500.0, 1000.0] {
             let n = net.alloc_node();
             net.set_node(n, Some(NodeData { x, y: 0.0, level, flying: false })).unwrap();

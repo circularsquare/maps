@@ -2,59 +2,15 @@
 
 use super::*;
 
-/// A pack's water raster and the origin of the pack's own frame.
-pub(super) struct PackWater {
-    pub(super) mask: Arc<RunMask>,
-    pub(super) lon: f64,
-    pub(super) lat: f64,
-    /// the raster seen from the network's frame and its bounds there, made again only when the
-    /// frame changes (T-1039)
-    pub(super) seen: (Arc<dyn WaterMask>, [f64; 4]),
-}
-
 /// A pack raster seen from `frame`, and its bounds there (`[xmin, ymin, xmax, ymax]`).
 pub(super) fn pack_mask_in(frame: crate::track::frame::Frame, mask: &Arc<RunMask>, lon: f64, lat: f64) -> (Arc<dyn WaterMask>, [f64; 4]) {
-    if frame.kind == FrameKind::Equirect {
-        let rad = PI / 180.0;
-        let offset = [EARTH_R * (lon - frame.lon0) * rad * (frame.lat0 * rad).cos(), EARTH_R * (lat - frame.lat0) * rad];
-        let scale = [(frame.lat0 * rad).cos() / (lat * rad).cos(), 1.0];
-        let (x1, y1) = (mask.x0 + mask.w as f64 * mask.cell, mask.y0 + mask.h as f64 * mask.cell);
-        let b = [offset[0] + scale[0] * mask.x0, offset[1] + scale[1] * mask.y0, offset[0] + scale[0] * x1, offset[1] + scale[1] * y1];
-        (Arc::new(TransformedMask { mask: mask.clone(), offset, scale }), b)
-    } else {
-        let g = GeoMask::new(mask.clone(), frame, lon, lat);
-        let b = g.bounds;
-        (Arc::new(g), b)
-    }
+    let g = GeoMask::new(mask.clone(), frame, lon, lat);
+    let b = g.bounds;
+    (Arc::new(g), b)
 }
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// Make the network empty and put it in a frame (`frame_kind` numbers: 0 legacy, 1 conic, 2
-    /// Mercator, `frame.rs`). False, changing nothing, if anything is drawn or the kind is not
-    /// known: a network's metres cannot be
-    /// reinterpreted, only converted (`convert_save_frame`).
-    pub fn set_empty_frame(&mut self, kind: u8) -> bool {
-        let n = &self.w.net;
-        if (0..n.node_count() as u32).any(|i| n.node_ok(i)) || (0..n.line_count() as u32).any(|l| n.line_ok(l)) || n.buildings.iter().any(Option::is_some) {
-            return false;
-        }
-        let Some(kind) = FrameKind::from_u8(kind) else { return false };
-        let mut net = Network::new_in(kind, n.origin_lon, n.origin_lat, n.right_hand);
-        std::mem::swap(&mut net.water_mask, &mut self.w.net.water_mask);
-        net.time_zones = self.w.net.time_zones.clone();
-        net.terrain = self.w.net.terrain.clone();
-        net.roads = self.w.net.roads.clone();
-        net.streets = self.w.net.streets.clone();
-        self.w = TrackWorld::new(net);
-        self.placed_turnbacks.clear();
-        self.crossover_offer = None;
-        self.touched.everything();
-        self.kept.everything();
-        self.rebuild_water();
-        true
-    }
-
     /// T-3297: the running side of an empty network (a new game's). False, changing nothing, once
     /// anything is drawn: what a player laid for one side (flyovers, single track joined to one
     /// track) is wrong on the other.
@@ -110,8 +66,8 @@ impl TrackApi {
         self.reload_paid();
     }
 
-    /// Append a pack raster transformed into the fixed network frame by an offset and scale
-    /// (the legacy frame only; `add_pack_water` serves every frame).
+    /// Append a pack raster transformed into the network frame by an offset and scale
+    /// (`add_pack_water` projects through lon/lat directly).
     pub fn append_water(&mut self, cell: f64, x0: f64, y0: f64, w: u32, h: u32, row: &[u32], xs: &[u16], offset_x: f64, offset_y: f64, scale_x: f64, scale_y: f64) {
         assert!(scale_x.is_finite() && scale_x > 0.0 && scale_y.is_finite() && scale_y > 0.0);
         let m = TransformedMask {
@@ -124,13 +80,12 @@ impl TrackApi {
     }
 
     /// Add a pack's water raster (T-125). `pack_lon`, `pack_lat` are the origin of the pack's own
-    /// equirectangular frame, in which the raster's grid is laid out. The mask follows the loaded
-    /// network's frame and is rebuilt when a save in another frame is loaded.
+    /// equirectangular frame, in which the raster's grid is laid out.
     pub fn add_pack_water(&mut self, cell: f64, x0: f64, y0: f64, w: u32, h: u32, row: &[u32], xs: &[u16], pack_lon: f64, pack_lat: f64) {
         let mask = Arc::new(RunMask::pack(cell, x0, y0, w, h, row.to_vec(), xs.to_vec()));
         let seen = pack_mask_in(self.w.net.frame(), &mask, pack_lon, pack_lat);
         let b = seen.1;
-        self.rasters.push(PackWater { mask, lon: pack_lon, lat: pack_lat, seen });
+        self.rasters.push(seen);
         let set = self.mask_set();
         self.w.net.add_water(Box::new(set), b);
     }
@@ -292,24 +247,17 @@ impl TrackApi {
 
 impl TrackApi {
     pub(super) fn mask_set(&self) -> MaskSet {
-        self.mask_set_in(self.w.net.frame())
-    }
-    pub(super) fn mask_set_in(&self, frame: crate::track::frame::Frame) -> MaskSet {
+        let frame = self.w.net.frame();
         MaskSet {
-            rasters: self.rasters.iter().map(|r| r.seen.clone()).collect(),
+            rasters: self.rasters.clone(),
             world: self.world_water.as_ref().map(|m| Arc::new(WorldWater { mask: m.clone(), frame }) as Arc<dyn WaterMask>),
         }
     }
 
-    /// Compose the water mask from the pack rasters for the loaded network's frame. In the legacy
-    /// frame each raster is the affine `TransformedMask` earlier builds used (same arithmetic as
-    /// the clock worker's, so the costs of legacy saves are unchanged); in the world frame it is
-    /// a `GeoMask` through longitude and latitude.
+    /// Reinstall the composed water mask and reload (for tests comparing incremental water updates
+    /// against a full rebuild).
+    #[cfg(test)]
     pub(super) fn rebuild_water(&mut self) {
-        let frame = self.w.net.frame();
-        for r in &mut self.rasters {
-            r.seen = pack_mask_in(frame, &r.mask, r.lon, r.lat);
-        }
         let set = self.mask_set();
         self.w.net.set_water_mask(Box::new(set));
         self.reload_paid();

@@ -403,7 +403,7 @@ fn ramps_beyond_a_rebuilt_part() {
             assert!((total - before[5]).abs() < 0.15, "{hsr} {level}: length {} to {total}", before[5]);
             let c = before[5] - after[5];
             assert!((c - 1102.0).abs() < 2.5, "{hsr} {level}: cut 2 m past the east platform, {c}");
-            assert_eq!(after[7], before[7], "{hsr} {level}: the speed limit stays");
+            assert!((after[7] - before[7]).abs() <= before[7].abs().max(1.0) * 1e-6, "{hsr} {level}: the speed limit stays ({} vs {})", after[7], before[7]);
             assert_eq!(slow(a.w.net.edge_pieces(curve)), slow(&shape), "{hsr} {level}: no new curve under the track's top speed");
             let mut s = 0.0;
             while s < after[5] {

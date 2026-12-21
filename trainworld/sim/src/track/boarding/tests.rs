@@ -826,11 +826,10 @@ fn a_change_mid_peak_keeps_the_account_on_the_drawn_trains() {
 /// schedule and riders run on each city's own hours.
 #[test]
 fn a_london_line_runs_on_londons_hours() {
-    use crate::track::frame::FrameKind;
     use crate::track::localtime::TimeZones;
     use crate::track::net::Network;
     use crate::track::world::TrackWorld;
-    let mut net = Network::new_in(FrameKind::Merc, -73.985, 40.758, true);
+    let mut net = Network::new(-73.985, 40.758, true);
     net.time_zones = TimeZones::from_table(&[-5.0, 120_000.0, -73.985, 40.758, -5.0, -79.3832, 43.6534, -5.0]);
     let mut w = TrackWorld::new(net);
     let city = |w: &mut TrackWorld, lon: f64, lat: f64| {
@@ -1578,11 +1577,10 @@ fn past_day_moved_along_equals_a_whole_read() {
 /// the opening is within a day of the window, equal a whole read.
 #[test]
 fn past_day_moved_along_through_local_midnight_and_an_opening() {
-    use crate::track::frame::FrameKind;
     use crate::track::localtime::TimeZones;
     use crate::track::net::Network;
     use crate::track::world::TrackWorld;
-    let mut net = Network::new_in(FrameKind::Merc, -73.985, 40.758, true);
+    let mut net = Network::new(-73.985, 40.758, true);
     net.time_zones = TimeZones::from_table(&[-5.0, 120_000.0, -73.985, 40.758, -5.0, -79.3832, 43.6534, -5.0]);
     let mut w = TrackWorld::new(net);
     let k = 1.0 / (51.51f64 * std::f64::consts::PI / 180.0).cos();

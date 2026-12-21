@@ -344,10 +344,6 @@ fn a_new_count_or_headway_on_full_track_takes_its_share() {
         eprintln!("skipped: no {path}");
         return;
     };
-    let bytes = {
-        let c = TrackApi::convert_save_frame(&bytes, 2);
-        if c.is_empty() { bytes } else { c }
-    };
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_load_level(0);
     assert!(a.load(&bytes));

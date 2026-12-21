@@ -362,12 +362,10 @@ fn main() {
 /// per period and route node its shared stretch's factor (`span::gaps`, as `TrackApi::shared_gaps` sends), else none;
 /// per line its track id, name and largest factor.
 fn save_net(raw: &[u8], save_level: u32, with_gaps: bool, gap_on: bool, auto: bool) -> (RealNet, Vec<f64>, Vec<f32>, Vec<(u32, String, f32)>) {
-    use trainworld_sim::track::frame::FrameKind;
-    use trainworld_sim::track::{save, span::gaps, wasm::TrackApi};
-    let bytes = save::convert_frame(raw, FrameKind::Merc).unwrap();
+    use trainworld_sim::track::{span::gaps, wasm::TrackApi};
     let mut api = TrackApi::new(0.0, 0.0, true);
     api.set_load_level(save_level);
-    assert!(api.load(&bytes), "save failed to load");
+    assert!(api.load(raw), "save failed to load");
     let (mended, stopped) = (api.load_mended().len(), api.load_stopped().len());
     if mended > 0 || stopped > 0 {
         println!("load mend (level {save_level}): {mended} mended, {stopped} stopped");

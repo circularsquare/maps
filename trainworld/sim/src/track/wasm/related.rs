@@ -108,8 +108,6 @@ impl TrackApi {
             })
             .map(|(o, os)| route_of(net, o as u32, &os.runs[0]))
             .collect();
-        let merc = net.frame_kind == FrameKind::Merc;
-        let k = |y: f64| if merc { crate::track::frame::merc_k(y) } else { 1.0 };
-        related::related(&route_of(net, line, run), &others, &cx, &k)
+        related::related(&route_of(net, line, run), &others, &cx, &crate::track::frame::merc_k)
     }
 }

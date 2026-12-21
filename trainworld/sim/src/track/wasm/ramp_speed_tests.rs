@@ -4,9 +4,8 @@
 use super::*;
 use crate::track::wasm::test_util::api_bare as api;
 
-fn base(a: &TrackApi) -> (f64, f64) {
-    let p = a.from_lonlat(-73.985, 40.758);
-    (p[0], p[1])
+fn base(_a: &TrackApi) -> (f64, f64) {
+    (0.0, 0.0)
 }
 /// Open ground at level `l0` to open ground at `l1`, along x.
 fn ends(a: &TrackApi, from: f64, to: f64, l0: i8, l1: i8) -> [f64; 10] {

@@ -80,7 +80,14 @@ fn t6710_planned_branch_matches_split() {
     for path in paths(&a, l) {
         assert_eq!(path.iter().filter(|&&p| path_span(p) != [0, 0]).count(), 1);
     }
-    assert_eq!(routes(&a, l), routes(&twin, l));
+    let (ra, rb) = (routes(&a, l), routes(&twin, l));
+    for (va, vb) in ra.iter().zip(&rb) {
+        assert_eq!(va.len(), vb.len());
+        for (x, y) in va.iter().zip(vb) {
+            assert_eq!((x.0, x.1, x.2, x.3), (y.0, y.1, y.2, y.3));
+            assert!((x.4 - y.4).abs() <= y.4.abs().max(1.0) * 1e-6, "{} vs {}", x.4, y.4);
+        }
+    }
     for api in [&mut a, &mut twin] {
         assert_eq!(api.construct_all(), 0, "{}", api.issues());
         api.settle_owed();

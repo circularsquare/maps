@@ -1,5 +1,4 @@
 use super::super::bus::keep::{KeepLink, KeptStop};
-use super::super::frame::FrameKind;
 use super::super::geom::{Lv, Pi};
 use super::super::moves::{self, Move, MoveKind};
 use super::super::net::{EdgeData, LineData, NodeData, StationData, ALIGHT_ONLY, BOARD_ONLY};
@@ -35,7 +34,7 @@ fn t6392_a_saved_stop_in_neither_run_loads_in_run_1() {
 
 /// A small network with a station, an edge and a line, in the world frame.
 fn sample() -> Vec<u8> {
-    let mut net = Network::new_in(FrameKind::Merc, -73.985, 40.758, true);
+    let mut net = Network::new(-73.985, 40.758, true);
     for x in [0.0f64, 1000.0] {
         let n = net.alloc_node();
         net.set_node(n, Some(NodeData { x, y: 0.0, level: Lv::of(0), flying: false })).unwrap();
@@ -295,7 +294,7 @@ fn t7190_decode_clears_path_and_back_with_gone_entry() {
     assert!(decoded2.line_breaks(l).is_empty(), "{:?}", decoded2.line_breaks(l));
 
     // T-7288: `pis_in` skips an old save's drawn-through points list and returns only the PIs.
-    let mut net3 = Network::new_in(FrameKind::Merc, -73.985, 40.758, true);
+    let mut net3 = Network::new(-73.985, 40.758, true);
     let a = net3.alloc_node();
     net3.set_node(a, Some(NodeData { x: 100.0, y: 200.0, level: Lv::of(0), flying: false })).unwrap();
     let expected = vec![

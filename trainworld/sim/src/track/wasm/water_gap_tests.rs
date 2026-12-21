@@ -2,9 +2,8 @@
 use super::*;
 use crate::track::wasm::test_util::api_bare as api;
 
-fn base(a: &TrackApi) -> (f64, f64) {
-    let p = a.from_lonlat(-73.985, 40.758);
-    (p[0], p[1])
+fn base(_a: &TrackApi) -> (f64, f64) {
+    (0.0, 0.0)
 }
 /// Water where x (from `base`) lies in any of the bands.
 fn water(a: &mut TrackApi, bands: &[(f64, f64)]) {
@@ -232,7 +231,6 @@ fn nyc_water_sweep() {
     let (lon, lat) = (head["origin"]["lon"].as_f64().unwrap(), head["origin"]["lat"].as_f64().unwrap());
     let game = || {
         let mut a = api();
-        assert!(a.set_empty_frame(1));
         a.add_pack_water(m.cell, m.x0, m.y0, m.w, m.h, &m.row, &m.xs, lon, lat);
         a
     };

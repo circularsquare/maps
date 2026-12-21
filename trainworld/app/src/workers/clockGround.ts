@@ -792,7 +792,7 @@ async function masksBeforeLoad(net: Uint8Array) {
 }
 
 /** T-1447: before a clip is pasted, the masks of the zones its track meets, as any edit's (a clip in another frame is
- * refused by the paste). */
+ * converted to Mercator before pasting). */
 export async function masksForClip(net: Uint8Array) {
   if (!isMercTrack(net)) return;
   const missing = zonesOfPoints(TrackApi.save_points(net)).filter((id) => !masksIn.has(id));

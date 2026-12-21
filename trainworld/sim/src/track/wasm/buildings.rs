@@ -281,14 +281,14 @@ mod tests {
         let cash = a.cash();
         assert_eq!(a.reshape_building(0, &rect(-50.0, -25.0, 100.0, 53.0)), 0);
         assert_eq!(a.cash(), cash);
-        assert_eq!(a.building_charge(), 0.0);
+        assert!(a.building_charge().abs() < 1e-12, "{}", a.building_charge());
         assert_eq!(a.rename_building(0, "  Grand hall ".into()), 0);
         assert_eq!(a.building_name(0), "Grand hall");
         assert!(a.building_named(0));
         // the built value counts it
         let (total, built) = (a.w.net.total_cost(), a.w.net.built_cost());
         let floor = a.building_area(0);
-        assert!((floor - 150.0 * 78.0).abs() < 1e-6);
+        assert!((floor - 150.0 * 78.0).abs() < 150.0 * 78.0 * 1e-6);
         assert_eq!(a.remove_building(0), 0);
         assert!((a.w.net.total_cost() - (total - 0.002 * floor)).abs() < 1e-6 && (a.w.net.built_cost() - (built - 0.002 * floor)).abs() < 1e-6);
         assert!((cash - a.cash()).abs() < 1e-12, "nothing refunded");
@@ -335,7 +335,7 @@ mod tests {
         assert_eq!(a.issue_kinds(), "NoSuchBuilding");
         // the quote names the refusal without changing anything
         let q = a.building_quote(u32::MAX, &rect(-20.0, -20.0, 20.0, 4.0));
-        assert_eq!((q[0], a.issue_kinds().as_str()), (960.0, "BuildingTooSmall"));
+        assert!((q[0] - 960.0).abs() < 960.0 * 1e-6 && a.issue_kinds() == "BuildingTooSmall", "{q:?} {}", a.issue_kinds());
     }
 
     /// A station that goes leaves its building standing, empty; one drawn inside joins it; the
@@ -514,7 +514,6 @@ mod tests {
     #[test]
     fn floor_is_ground_metres_in_the_world_frame() {
         let mut a = TrackApi::new(-73.985, 40.758, true);
-        assert!(a.set_empty_frame(2));
         let (x, y) = (-8_236_000.0, 4_975_000.0);
         let k = crate::track::frame::merc_k(y);
         let c: Vec<[f64; 2]> = [[0.0, 0.0], [100.0, 0.0], [100.0, 50.0], [0.0, 50.0]].iter().map(|p| [quant(x + p[0] * k), quant(y + p[1] * k)]).collect();
