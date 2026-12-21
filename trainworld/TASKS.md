@@ -36,9 +36,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6694 [P3] {L:world-tooling} The demand solver stops reading the seamless list
-  - Context: T-6656 deletes the seamless list from borders.json and its Python readers; joint_gravity.rs still has load_seamless, --no-seamless, the region_index for it, the empty header map and two tests, plus a stale seam_record comment in border_slice.rs. A missing list already reads as empty, so nothing breaks meanwhile. Plan: notes/T-6656-plan.md (its Rust part). About 20 min, sim/: the trainworld orchestrator's.
-  - Goal: joint_gravity.rs has no seamless code, and no figure moves
 - T-6813 [P3] {L:world-tooling} Status warns when no world plan is ready ahead
   - Context: Her 12-17: always have work planned ahead. Cores sat idle that day while the Philippines plan was written, and again 12-21: the queue was empty with 94 countries still on the commuting cut. handoff.py status says nothing when the queue holds no ready job and no checked country plan waits.
   - Goal: The world orchestrator is told, without looking, when the next country has no checked plan.
@@ -89,17 +86,13 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-6260 [P2] {L:loading} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2 (taking, 2026-12-21, agent t6260)
+- T-6260 [P2] {L:loading} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2 (taking, 2026-12-21, agent t6260bench)
   - Context: Measured 12-14: splitting markets across workers costs nothing; late November's master (about 70 s) is the fair base. Bench 12-16 (notes/T-6269-bench-resaved-2026-12-16.md, 2 runs): master takes 122.6 s on the re-saved NYC save against 79.2 s on the 0.4 save, same rail trips, more CPU, 72.7 vs 52.0 MB down. Players have re-saved saves: find that gap first.
   - Goal: NYC's load calculates trips within 20% of late November's 70 s
 - T-6596 [P2] {L:loading} {goal:P2} Tokyo loads and edits within 20% of v0.4.7
   - Context: Landed 12-21: the first map reads each line's drawing once (0.47 s sooner on New York, 0.28 s on Tokyo, in the worker). Left: the first map of later loads against v0.4.7 on Tokyo and New York, and station removal on all three saves, measured in one paired session of both builds (steps: notes/T-6596-plan.md).
   - Goal: First map and station removal on NYC, Tokyo and Belgrade are each within 20% of v0.4.7
-- T-7080 [P2] {L:loading} {goal:P3} A city with only an estimate gets the quick path
-  - Context: The code is written (tree t7080, 12-20): a city's view is marked as an estimate, and an estimate gets the quick path. Never seen working: needs a save whose load fills a city with an estimate before the player pans there. It also takes out the `estimate` speed switch and its line in perfFlags.ts, which T-7309 left for this tree.
-  - Goal: Panning to any city whose figures are only an estimate gets its own trips in seconds.
-  - Other: notes/T-6594-plan.md
-- T-7241 [P3] {L:loading} {after:T-7080} {goal:P3} A reached city's bare copy gets the quick path too
+- T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
@@ -196,8 +189,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 12b of notes/T-6567-plan.md: Construct and New line take the answered path, one pricing helper shared with the whole path; trains bought after the answer. Neon, about 90 min.
   - Goal: Construct and New line show up at the click on big saves
 - T-7237 [P2] {L:edit-speed} {goal:P1} Train work after an edit reads only reached lines (taking, 2026-12-21, agent t7237)
-  - Context: Landing 12c of notes/T-6567-plan.md: the owed follow-up still reads every line (before_edit, note_changes, line_rates_all, ahead, demand_view, capacity walks, cars_needed). A 60 min read-only Opus plan first, then about two Neon landings.
-  - Goal: Train work after an edit grows with the lines it reached, not the save
+  - Context: Landing 12c of notes/T-6567-plan.md: first of its six landings, notes/T-7237-plan.md. The rest of the work that still reads every line is T-7316 and T-7313 to T-7315.
+  - Goal: An edit that reaches no line places and times no trains, and a line's service has one way to be written
 - T-7244 [P3] {L:edit-speed} {after:T-7229} Passing loops and planned track wait for Construct
   - Context: Her 12-20 yes to a-2026-12-20-13 ('if it simplifies / makes things more consistent'): a passing loop or planned track added on part of a running stretch stops cutting the built piece and reworking trains until Construct, the way T-6565's chain does for blueprint crossovers and merges. Needs a plan after T-7229.
   - Goal: Adding a passing loop or planned track on running track leaves trains alone until Construct
@@ -768,7 +761,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7335 [P3] {L:cleanup} Removing a join and building members come from the simulation
+- T-7335 [P3] {L:cleanup} Removing a join and building members come from the simulation (taking, 2026-12-21, agent t7335)
   - Context: Left by T-7310: the app still measures distances to remove a join (cutPairs in game/links.ts) and to find a building's members (game/buildings.ts). Both move to the simulation, and the app's copy of the distance test goes. Helium or Neon, about 40 min.
   - Goal: The app never measures which stations belong together
   - Other: notes/T-7310-plan.md
