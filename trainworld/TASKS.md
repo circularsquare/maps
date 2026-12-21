@@ -195,7 +195,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: Plan: notes/T-6565-plan.md
 - T-7231 [P2] {L:edit-speed} {after:T-7311 and T-7319} {goal:P1} An unbuilt station on built track leaves it uncut
   - Context: Three landings of notes/T-7231-plan.md, in order: 11b2a (was T-7312), trains' parts exist beside path parts; 11b2b (was T-7320), running lines run on them, starting with its 10 minute probe; 11b3, an unbuilt station stops cutting built track, after T-7219, T-4484 and T-4485. Neon, about 75, 85 and 80 min.
-  - Goal: A station placed on a busy trunk is as fast as one on empty track
+  - Goal: A station placed on a busy trunk is as fast as one on empty track, and changes no running line's delay before Construct, long wrong-way legs included (throat.rs, left by T-7319)
 - T-7236 [P2] {L:edit-speed} {after:a-2026-12-20-23} {goal:P1} Construct and New line show up at the click
   - Context: Landing 12b of notes/T-6567-plan.md: Construct and New line take the answered path, one pricing helper shared with the whole path; trains bought after the answer. Neon, about 90 min.
   - Goal: Construct and New line show up at the click on big saves

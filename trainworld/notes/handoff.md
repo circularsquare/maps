@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 46120746-b86f-4a90-9199-b6f3fc7aed09, name trainworld orchestrator 3, account 1 (app), since 2026-12-21 03:53
-Updated: 2026-12-21 05:29
+Updated: 2026-12-21 05:50
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.5, live 0.4.7.4; no hotfixes unless she calls one. Keep 5-7 slots full (the launch refuses an eighth), one always a simplification (her 12-20 trial). Her words: scratch/orchestrator/her-words-orch{18,20,21,23}-2026-12-20.md and her-words-orch0-2026-12-21.md; she wrote nothing to orch 1 or 2. World data (world data orch 0) runs the Vietnam solve, 4 cores; ours come first: message it "pause for T-x", then "landed".
@@ -9,9 +9,9 @@ Updated: 2026-12-21 05:29
 **2. 8800** is at b30b20d6 since 05:06 (T-7265, T-6596 in) (T-7192 and T-7219 in; New York figures of both: every line identical). New for her since the build she last played: T-7292 (new track across built track leaves no broken-off rails), T-7318 (a second quick click no longer loses a line's new train count), T-7286 (Left/Right joins gone), T-7290 (complexes follow platforms as drawn), T-7305 (a save's own city solved once: Tokyo 3,018 to 2,675 MB, trips 137 to 114 s; Belgrade 5,174 to 4,256 MB, 870 to 799 s), T-7243 (no automatic shift past midnight), T-7238 (Copy line, Construct), T-7192 (expresses pass locals in both directions), T-7219 (a branch no longer changes the direction of its track). Nothing to see: T-7060, T-7289, T-7307, T-7309, T-7288, T-4483, T-4484, T-7287.
 **3. Landed 12-21 04:00-04:10:** T-7192 with T-7219 (one test for both, T-7324's trial), T-7333; pushed at 04:01. T-7328 landed too. Tell her: track rules 5,116 to 5,133 words, still 106 rules, and R55's new wording, which T-7219's plan had not listed.
 **4. Then, by tree:**
-- **t7332** (T-7332, clicking a save opens it or says why; Astra): both reviews' fixes made; rerunning t3395-saves, which timed out waiting for the start menu in a fresh profile (told it not to rerun blind). Then land; its eight strings go to Anita (report r-82edc68e lists them).
-- **t7319** (T-7319, blueprint stations; Neon t7319c, resumed 04:49): passed its fourth Opus review with three fixes, on its closing steps. Then land it. Then T-7329 (plan passed its recheck, 105 min, Neon), T-7326, T-7334, T-6959.
-- **T-7310** landed 05:27 before its New York edit_bench: run that against the build before it (b4322785d or 167f46609) once T-7306 lets the bench cores go; edits at least twice as slow would take it back out. Follow-up T-7335 filed.
+- **t7332** (T-7332; Astra, resumed 05:43): all reviews and fixes done; one check (t3395-saves, signed-out start menu blank) failed twice on a Vite started before its rebase, now rerun on a fresh one. Green: land it. Red: compare with master before anything (every new player's first screen). Its eight strings go to Anita (r-8ce303f8 lists them). Then T-6260 can launch (clockClient.ts).
+- **t7319** (T-7319, blueprint stations): done, four Opus reviews; its second landing try runs since 05:49 with `--rest T-7231` (log scratch/orchestrator/land-t7319b.log; the close check held the first over delays on wrong-way legs over 450 m, now in T-7231's goal). When it is in: launch T-7329 (Neon, 105 min, plan and recheck passed) and T-6959 (brief scratch/orchestrator/brief-t6959.md); rebuild 8800; R33's wording as approved. Then T-7326, T-7334.
+- **T-7310** landed 05:27 before its New York edit_bench: brief scratch/orchestrator/brief-t7310bench.md, build m-1221e ready; start it (Sonnet builder, `--bench-only`) when T-7306's builder t7306rng ends, then T-6946's traced run (brief-t6946trace.md, same build). An edit at least twice as slow takes T-7310 back out. Follow-up T-7335 filed.
 - **T-7265, T-6596** landed 04:55, on 8800.
 - **t7202** (T-7202; Neon, resumed 05:20 for the Opus review's three fixes, then its closing steps; ack a-2026-12-21-16). **t4485** (T-4485; Astra, since 05:29: settles its rebase, closing steps, then lands). Then t7299, t6694 (message world data "pause for T-6694" first; it agreed), t6558. **T-6260**: launch refused until t7332 lands (clockClient.ts); brief scratch/orchestrator/brief-t6260.md, launch line from brief.py. **T-7011** waits for T-6946's traced run, a builder's with the bench cores after T-7306. **Helium's trial:** T-7328 and T-6926 done, three to go. T-7324's trial: two groups, four simulation landings, two full runs.
 - **t926** (T-926) is world data's.
@@ -29,7 +29,7 @@ Updated: 2026-12-21 05:29
 **Paused:** T-6838, T-6275 (NYC packs). T-7011 held.
 **Trees kept, no agent:** t7011 held. t6366 paused (hers). t5900 holds the 0.4.7.4 backport (goes when 0.5.1 replaces it). t6846 world data's. t7080 unverified. Empty tree folders holding only artifacts/trainworld/check-cores.json keep coming back after a removal: find what writes them (told her).
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Standbys:** none is left once C takes over: start two on her next turn (`next_orchestrator.py trainworld --standby` prints the call). **Task ids:** next free after T-7333 (world data shares the range).
+**Standbys:** none, and orchestrator 3 is past 500k since 05:45: the app refused a start on an automatic turn, so on her next turn start the successor first (`next_orchestrator.py trainworld --advisor fable` prints the call), then two standbys (`--standby`). **Task ids:** next free after T-7335 (world data shares the range).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)

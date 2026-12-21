@@ -78,5 +78,21 @@
     "since": "2026-12-21",
     "by": "orch3",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-18",
+    "title": "Venezuela's commute reach: 10 km?",
+    "text": "Venezuela is solved with no commuter cut, but at a 5 km commute reach fewer people travel from the Valles del Tuy cities to Caracas, and a player had already said that looked too low. The 5 km was borrowed from Mexico, Brazil and Turkey. A test overnight solved it at 7.5 and 10 km. Commuters from Ocumare del Tuy to Caracas: 2,184 at 5 km, 4,149 at 7.5, 6,338 at 10. All commuters leaving Ocumare's zone: 17,057 with the old cut, then 12,010, 17,029 and 21,478. Trips a person stay at 2.30 at every reach. My pick is 10 km, the usual default for a country with no survey: official claims for the Caracas to Cua railway are 100,000 to 140,000 rides a day. The share of trips over 10 km (0.106) is still under the usual range (0.13 and up), but near the 0.112 it had with the cut. A yes means one more Venezuela solve, about an hour. Until it is settled, no newer world data can be published, Egypt and Vietnam included.",
+    "since": "2026-12-21",
+    "by": "world data orch 0",
+    "role": "world"
+  },
+  {
+    "id": "a-2026-12-21-19",
+    "title": "Canada's zones: a few moves, or the full redraw?",
+    "text": "Canada is ready to lose its commuter cut. The map http://localhost:8800/zonediff/#ca1221 compares the full redraw with today's zones. Small version: today's zones stay, except Abbotsford joins Chilliwack, Whistler goes to Vancouver, Okotoks to Lethbridge, Parkland County to Edmonton and Marathon to Thunder Bay; about 3 hours. Full redraw: more zones change across the country, 5 to 8 hours. My pick is the small version, since you wanted to be more careful with region redraws that might annoy people.",
+    "since": "2026-12-21",
+    "by": "world data orch 0",
+    "role": "world"
   }
 ]
