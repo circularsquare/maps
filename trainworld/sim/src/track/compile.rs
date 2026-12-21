@@ -44,6 +44,15 @@ pub(crate) struct HostStep {
     pub(crate) whole: bool,
 }
 
+/// One stretch along a piece to the next blueprint node (under `View::Planned`) or piece end (`View::AsBuilt`),
+/// carrying the path entry (or entries, when `View::AsBuilt` crosses unbuilt anchor-station cuts) it stands for.
+#[derive(Clone, Debug)]
+pub(in crate::track) struct Stretch {
+    pub far: u32,
+    pub step: HostStep,
+    pub entries: Vec<PathEntry>,
+}
+
 /// Host pieces and end offsets of a crossover or tail-merge single (`Network::host_run`).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct HostRun {
@@ -799,6 +808,52 @@ impl Network {
         })
     }
 
+    /// Stretch along piece `m` from chainage `start_s` (blueprint-node index `start_ix`, 0 when not at a blueprint
+    /// node) in direction `fwd` (`true` = toward B) to the next blueprint node in the same anchor part (under
+    /// `View::Planned`) or piece end (`View::AsBuilt`). Under `View::AsBuilt`, produces one entry per anchor-station
+    /// part from `start_s` to `far` so the last entry ends at `far`, matching a running line's own path.
+    pub(in crate::track) fn stretch(&self, m: u32, start_s: f64, start_ix: u32, fwd: bool, key: u8, view: super::net::View) -> Stretch {
+        let len = self.edge_len[m as usize];
+        let dir = u32::from(!fwd);
+        let part0 = self.blueprint_part(m, start_s);
+        if view == super::net::View::AsBuilt {
+            let (far, lo, hi) = if fwd { (self.end_node(m, 1), start_s, len) } else { (self.end_node(m, 0), 0.0, start_s) };
+            let n_parts = self.cuts_of(m).len() as u32 + 1;
+            let entries: Vec<PathEntry> = if fwd {
+                (part0..n_parts).map(|k| super::net::entry_part(m, key, k, dir)).collect()
+            } else {
+                (0..=part0).rev().map(|k| super::net::entry_part(m, key, k, dir)).collect()
+            };
+            return Stretch { far, step: HostStep { piece: m, same_dir: fwd, lo, hi, whole: lo == 0.0 && hi == len }, entries };
+        }
+        let bps = self.edge_recs[m as usize].blueprint_nodes();
+        let (far, lo, hi, span) = if fwd {
+            match bps.iter().enumerate().find(|&(i, b)| i as u32 + 1 != start_ix && b.chainage() > start_s && self.blueprint_part(m, b.chainage()) == part0) {
+                Some((i, b)) => (b.node, start_s, b.chainage(), [start_ix, i as u32 + 1]),
+                None => (self.end_node(m, 1), start_s, len, [start_ix, 0]),
+            }
+        } else {
+            match bps.iter().enumerate().rev().find(|&(i, b)| i as u32 + 1 != start_ix && b.chainage() < start_s && self.blueprint_part(m, b.chainage()) == part0) {
+                Some((i, b)) => (b.node, b.chainage(), start_s, [i as u32 + 1, start_ix]),
+                None => (self.end_node(m, 0), 0.0, start_s, [0, start_ix]),
+            }
+        };
+        let entry = super::net::with_span(super::net::entry_part(m, key, part0, dir), span);
+        Stretch { far, step: HostStep { piece: m, same_dir: fwd, lo, hi, whole: lo == 0.0 && hi == len }, entries: vec![entry] }
+    }
+
+    /// Stretch along piece `c >> 1` leaving node `n` in direction `c & 1` (`0` = toward B, `1` = toward A).
+    pub(in crate::track) fn stretch_from(&self, n: u32, c: u32, key: u8, view: super::net::View) -> Stretch {
+        let (m, mw) = (c >> 1, c & 1);
+        if view == super::net::View::AsBuilt {
+            let s0 = if mw == 0 { 0.0 } else { self.edge_len[m as usize] };
+            return self.stretch(m, s0, 0, mw == 0, key, view);
+        }
+        let s0 = self.port_s(n, c);
+        let start_ix = self.edge_recs[m as usize].blueprint_nodes().iter().position(|b| b.node == n).map_or(0, |i| i as u32 + 1);
+        self.stretch(m, s0, start_ix, mw == 0, key, view)
+    }
+
     /// Host pieces and end offsets of a crossover or tail-merge single (`Network::host_run`).
     pub(crate) fn host_run(&self, e: u32) -> Option<HostRun> {
         if !self.edge_ok(e) {
@@ -840,23 +895,6 @@ impl Network {
         let (j_a, j_b) = (pa.find(e, 0)?, pb.find(e, 1)?);
         let mid @ (mx, my, k_mid, len_tol) = self.parallel_mid(e)?;
         let e_len = self.edge_len[e as usize];
-        let step_from = |n: u32, m: u32, mw: u32| -> (u32, HostStep) {
-            let s0 = self.port_s(n, m << 1 | mw);
-            let len = self.edge_len[m as usize];
-            let bps = self.edge_recs[m as usize].blueprint_nodes();
-            let (far, lo, hi) = if mw == 0 {
-                match bps.iter().find(|b| b.node != n && b.chainage() > s0) {
-                    Some(b) => (b.node, s0, b.chainage()),
-                    None => (self.end_node(m, 1), s0, len),
-                }
-            } else {
-                match bps.iter().rev().find(|b| b.node != n && b.chainage() < s0) {
-                    Some(b) => (b.node, b.chainage(), s0),
-                    None => (self.end_node(m, 0), 0.0, s0),
-                }
-            };
-            (far, HostStep { piece: m, same_dir: mw == 0, lo, hi, whole: lo == 0.0 && hi == len })
-        };
 
         // Fast path: 1-hop host stretch between n_a and n_b on the same side as e.
         for q in 0..pa.n as usize {
@@ -867,7 +905,7 @@ impl Network {
             if !host_ok(m) {
                 continue;
             }
-            let (far, step) = step_from(n_a, m, mw);
+            let Stretch { far, step, .. } = self.stretch_from(n_a, m << 1 | mw, 0, super::net::View::Planned);
             if far == n_b && self.runs_beside(e, m, step.hi - step.lo, mid) {
                 return Some(HostRun { tail, chain: vec![step], offs });
             }
@@ -892,7 +930,7 @@ impl Network {
             if !host_ok(m) {
                 continue;
             }
-            let (mut next_n, first) = step_from(n_a, m, mw);
+            let Stretch { far: mut next_n, step: first, .. } = self.stretch_from(n_a, m << 1 | mw, 0, super::net::View::Planned);
             if next_n == n_b || !starts_along(first) {
                 continue;
             }
@@ -922,7 +960,10 @@ impl Network {
                         .filter(|&k| pn.side[k] != pn.side[in_q])
                         .map(|k| (pn.end[k] >> 1, pn.end[k] & 1))
                         .filter(|&(ne, _)| (ne == cur_e) == same_piece && host_ok(ne))
-                        .map(|(ne, nw)| step_from(next_n, ne, nw))
+                        .map(|(ne, nw)| {
+                            let st = self.stretch_from(next_n, ne << 1 | nw, 0, super::net::View::Planned);
+                            (st.far, st.step)
+                        })
                         .find(|&(_, ns)| {
                             !chain.iter().any(|c| c.piece == ns.piece && c.lo < ns.hi && ns.lo < c.hi)
                                 && starts_along(ns)

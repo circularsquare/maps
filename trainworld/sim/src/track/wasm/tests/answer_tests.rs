@@ -686,3 +686,488 @@ fn t7226_auto_crossover_clears_blueprint_nodes_and_stretch() {
     ])), 0, "{}", c.issues());
     assert_same_pis(&c, &stretch_curved, &c.w.net.edge_vertices(e1), "stretch_plan curved");
 }
+
+/// Lay the same crossover on `a` (as blueprint nodes on unsplit host `e_a`) and `twin` (really split).
+fn add_bp_and_twin_xo(a: &mut TrackApi, twin: &mut TrackApi, e_a: u32, span: [f64; 2], slots: [usize; 2]) -> (u32, u32) {
+    use crate::track::geom;
+    let pts = span.map(|s| {
+        let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e_a), s);
+        (x, y)
+    });
+    let e_t = edge_under(twin, (pts[0].0 + pts[1].0) * 0.5, (pts[0].1 + pts[1].1) * 0.5);
+    let clicks_t = pts.map(|(x, y)| twin.w.net.project(e_t, x, y).0);
+    let plan = twin.plan_crossover(e_t, clicks_t, slots, 3, false).unwrap();
+    let twin_single = plan.ops.iter().find_map(|op| match op {
+        Op::Edge { id, data: Some(d) } if *id == plan.single => Some(d.clone()),
+        _ => None,
+    }).unwrap();
+    let xo_t = plan.single;
+    assert_eq!(twin.run_answered(Op::Batch(plan.ops)), 0, "{}", twin.issues());
+    twin.settle_owed();
+    let (xo_a, _) = add_blueprint_crossover(a, &twin_single, e_a, span, slots);
+    (xo_a, xo_t)
+}
+
+/// Built double track from `(0, 0)` to `(len, 0)` (two pieces joined at `len * 0.5` so West's automatic scissors
+/// don't split the East host piece) with Terminal stations at both ends, constructed and settled.
+fn built_terminal_corridor(len: f64) -> (TrackApi, u32, [u32; 2]) {
+    let mut a = api();
+    a.set_cash(6000.0);
+    let mid = len * 0.5;
+    let r0: Vec<f64> = free(0.0, 0.0).iter().chain(free(mid, 0.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&r0, &[], 2, false), 0, "{}", a.issues());
+    let nm = crate::track::wasm::test_util::node_near(&a, mid, 0.0);
+    let r1: Vec<f64> = at_node(&a, nm).iter().chain(free(len, 0.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&r1, &[], 2, false), 0, "{}", a.issues());
+    let n0 = crate::track::wasm::test_util::node_near(&a, 0.0, 0.0);
+    let n1 = crate::track::wasm::test_util::node_near(&a, len, 0.0);
+    let s0 = tool_station(&mut a, n0, 200, "West");
+    let s1 = tool_station(&mut a, n1, 200, "East");
+    crate::track::tests::terminals_at_dead_ends(&mut a.w);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.settle_owed();
+    let e = edge_under(&a, mid + len * 0.25, 0.0);
+    (a, e, [s0, s1])
+}
+
+fn assert_ways_and_alt_match(a: &TrackApi, twin: &TrackApi, l: u32) {
+    let sa = runrows_tests::sent(a, l);
+    let st = runrows_tests::sent(twin, l);
+    assert_eq!(sa.flags, st.flags, "line_run_rows flags mismatch");
+    for i in 0..2 {
+        assert!((sa.throat[i] - st.throat[i]).abs() <= 0.5, "throat[{i}] mismatch: {} vs {}", sa.throat[i], st.throat[i]);
+    }
+    assert_eq!(sa.ways.len(), st.ways.len(), "ways count mismatch");
+    for (wa, wt) in sa.ways.iter().zip(&st.ways) {
+        assert_eq!((wa.run, wa.end), (wt.run, wt.end));
+        assert!((wa.s0 - wt.s0).abs() <= 0.5 && (wa.s1 - wt.s1).abs() <= 0.5, "way s mismatch: ({}, {}) vs ({}, {})", wa.s0, wa.s1, wt.s0, wt.s1);
+        for (pa, pt) in [(wa.pts.first().unwrap(), wt.pts.first().unwrap()), (wa.pts.last().unwrap(), wt.pts.last().unwrap())] {
+            let d = (pa[0] - pt[0]).hypot(pa[1] - pt[1]) / a.w.net.k_at(pa[1]);
+            assert!(d <= 0.5, "way endpoint mismatch: {d} m");
+        }
+    }
+    let aa = a.terminal_alt_ends(l);
+    let at = twin.terminal_alt_ends(l);
+    assert_eq!(aa.len(), at.len(), "terminal_alt_ends count mismatch");
+    let alt_m = |api: &TrackApi, rows: &[[f64; super::super::runrows::ROW]]| -> f64 {
+        rows.iter().map(|r| (r[3] - r[2]) * api.w.net.edge_len[r[0] as usize]).sum()
+    };
+    for (xa, xt) in aa.iter().zip(&at) {
+        assert_eq!((xa.run, xa.station), (xt.run, xt.station));
+        let (ma, mt) = (alt_m(a, &xa.rows), alt_m(twin, &xt.rows));
+        assert!((ma - mt).abs() <= 0.5, "terminal_alt_ends metres mismatch: {ma} vs {mt}");
+    }
+}
+
+#[test]
+fn t7227_terminal_end_turns_over_blueprint_scissors() {
+    let (mut a, e, stops) = built_terminal_corridor(4000.0);
+    let (mut twin, _, stops_t) = built_terminal_corridor(4000.0);
+    assert_eq!(stops, stops_t);
+
+    // Two blueprint crossover legs at East (4 blueprint nodes on the unsplit host, piece runs 2000..4000).
+    add_bp_and_twin_xo(&mut a, &mut twin, e, [1400.0, 1550.0], [0, 1]);
+    add_bp_and_twin_xo(&mut a, &mut twin, e, [1600.0, 1750.0], [1, 0]);
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(twin.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", twin.issues());
+    a.settle_owed();
+    twin.settle_owed();
+
+    let xo_count = |api: &TrackApi| (0..api.w.net.edge_count() as u32).filter(|&i| api.w.net.crossover(i).is_some()).count();
+    assert_eq!(xo_count(&a), xo_count(&twin), "same crossover count on both (no extra crossover laid at East)");
+    let host_e = edge_under(&a, 3500.0, 0.0);
+    assert_eq!(a.w.net.edge_recs[host_e as usize].blueprint_nodes().len(), 4, "East host unsplit with 4 blueprint nodes");
+    for r in 0..2 {
+        assert_eq!(a.w.svc.lines[l as usize].ends[r].places(), 2, "end {r} turns on two platforms");
+        assert_eq!(twin.w.svc.lines[l as usize].ends[r].places(), 2);
+    }
+    assert_eq!(a.line_summary(l), twin.line_summary(l));
+    assert_ways_and_alt_match(&a, &twin, l);
+
+    for api in [&mut a, &mut twin] {
+        assert_eq!(api.construct_all(), 0, "{}", api.issues());
+        api.settle_owed();
+    }
+    assert_eq!(a.cash, twin.cash);
+    assert_eq!(a.line_summary(l), twin.line_summary(l));
+}
+
+#[test]
+fn t7326_line_planned_first_then_blueprint_scissors() {
+    let (mut a, _, stops) = built_terminal_corridor(4000.0);
+    let (mut twin, _, _) = built_terminal_corridor(4000.0);
+    // Lay West scissors first so the line can turn at West, then turn auto turnbacks off so East waits for drawn scissors.
+    let e_w = edge_under(&a, 500.0, 0.0);
+    let plan_w = a.plan_crossover(e_w, [250.0, 400.0], [0, 1], 3, true).unwrap();
+    assert_eq!(a.run_answered(Op::Batch(plan_w.ops)), 0, "{}", a.issues());
+    let e_wt = edge_under(&twin, 500.0, 0.0);
+    let plan_wt = twin.plan_crossover(e_wt, [250.0, 400.0], [0, 1], 3, true).unwrap();
+    assert_eq!(twin.run_answered(Op::Batch(plan_wt.ops)), 0, "{}", twin.issues());
+    let e_a = edge_under(&a, 3500.0, 0.0);
+    a.settle_owed();
+    twin.settle_owed();
+
+    let len_e = a.w.net.edge_len[e_a as usize];
+    // Lay the nearer blueprint leg first so the planned line turns over it on 1 platform (`missing_crossover`), then
+    // add the farther blueprint leg after the line is planned and verify it turns on 2 platforms at once.
+    add_bp_and_twin_xo(&mut a, &mut twin, e_a, [len_e - 400.0, len_e - 250.0], [1, 0]);
+
+    test_util::auto_off(&mut a);
+    test_util::auto_off(&mut twin);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(twin.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", twin.issues());
+    a.settle_owed();
+    twin.settle_owed();
+    assert_eq!(a.w.svc.lines[l as usize].ends[0].places(), 1);
+    assert!(a.w.svc.lines[l as usize].ends[0].missing_crossover);
+
+    add_bp_and_twin_xo(&mut a, &mut twin, e_a, [len_e - 600.0, len_e - 450.0], [0, 1]);
+    a.settle_owed();
+    twin.settle_owed();
+
+    assert_eq!(a.w.svc.lines[l as usize].ends[0].places(), 2, "East turns on two platforms as soon as blueprint scissors are added");
+    assert_eq!(twin.w.svc.lines[l as usize].ends[0].places(), 2);
+    assert_eq!(a.line_summary(l), twin.line_summary(l));
+    assert_ways_and_alt_match(&a, &twin, l);
+}
+
+fn running_terminal_corridor() -> (TrackApi, u32) {
+    let mut a = api();
+    a.set_cash(6000.0);
+    a.set_route_kind(3);
+    let r0: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&r0, &[], 2, false), 0, "{}", a.issues());
+    let nm = crate::track::wasm::test_util::node_near(&a, 3000.0, 0.0);
+    let r1: Vec<f64> = at_node(&a, nm).iter().chain(free(6000.0, 0.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&r1, &[], 2, false), 0, "{}", a.issues());
+    let n0 = crate::track::wasm::test_util::node_near(&a, 0.0, 0.0);
+    let n1 = crate::track::wasm::test_util::node_near(&a, 6000.0, 0.0);
+    let s0 = tool_station(&mut a, n0, 40, "West");
+    let s1 = tool_station(&mut a, n1, 40, "East");
+    crate::track::tests::terminals_at_dead_ends(&mut a.w);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.settle_owed();
+    let e = edge_under(&a, 4500.0, 0.0);
+    // Built scissors inside THROAT_MAX_M (450 m of East at 6000): 5560..5610 and 5680..5730.
+    let p1 = a.plan_crossover(e, [2560.0, 2610.0], [0, 1], 3, true).unwrap();
+    assert_eq!(a.run_answered(Op::Batch(p1.ops)), 0, "{}", a.issues());
+    let e2 = edge_under(&a, 5705.0, 0.0);
+    let s2 = a.w.net.project(e2, 5680.0, 0.0).0;
+    let p2 = a.plan_crossover(e2, [s2, s2 + 50.0], [1, 0], 3, true).unwrap();
+    assert_eq!(a.run_answered(Op::Batch(p2.ops)), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[s0, s1], 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.settle_owed();
+    (a, l)
+}
+
+#[test]
+fn t7227_running_terminal_keeps_its_built_scissors() {
+    let (mut a, l) = running_terminal_corridor();
+    let (mut twin, _) = running_terminal_corridor();
+    assert_eq!(a.w.svc.lines[l as usize].ends[0].places(), 2);
+
+    let snap = |api: &TrackApi| {
+        let ls = &api.w.svc.lines[l as usize];
+        let runs: Vec<_> = ls.runs.iter().map(|r| (r.node_s.clone(), r.stop_s.clone(), r.turn.clone())).collect();
+        let alts: Vec<_> = api.terminal_alt_ends(l).into_iter().map(|t| (t.run, t.station, t.rows)).collect();
+        (ls.ends, runs, api.line_run_rows(l), alts)
+    };
+    let before = snap(&a);
+
+    // Add an unbuilt blueprint crossover pair nearer East than the built scissors (5790..5840 and 5870..5920).
+    let e_near = edge_under(&a, 5850.0, 0.0);
+    let s_a = a.w.net.project(e_near, 5790.0, 0.0).0;
+    add_bp_and_twin_xo(&mut a, &mut twin, e_near, [s_a, s_a + 50.0], [0, 1]);
+    add_bp_and_twin_xo(&mut a, &mut twin, e_near, [s_a + 80.0, s_a + 130.0], [1, 0]);
+    a.settle_owed();
+    assert_eq!(snap(&a), before, "running Terminal must keep its built scissors when unbuilt pair is added nearer");
+
+    for api in [&mut a, &mut twin] {
+        assert_eq!(api.construct_all(), 0, "{}", api.issues());
+        api.settle_owed();
+    }
+    assert_eq!(a.line_summary(l), twin.line_summary(l));
+    assert_ways_and_alt_match(&a, &twin, l);
+}
+
+#[test]
+fn t7326_branch_between_built_legs_adds_no_row() {
+    let (mut a, l) = running_terminal_corridor();
+    assert_eq!(a.w.svc.lines[l as usize].ends[0].places(), 2);
+    let snap = |api: &TrackApi| {
+        let ls = &api.w.svc.lines[l as usize];
+        let runs: Vec<_> = ls.runs.iter().map(|r| (r.node_s.clone(), r.stop_s.clone(), r.turn.clone())).collect();
+        let alts: Vec<_> = api.terminal_alt_ends(l).into_iter().map(|t| (t.run, t.station, t.rows)).collect();
+        (ls.ends, runs, api.line_run_rows(l), alts)
+    };
+    let before = snap(&a);
+
+    // Blueprint branch between the two built crossovers (5610..5680, at 5645):
+    // rebuilds the running line's service and must not emit an extra alt row on track the line already runs.
+    let e_between = edge_under(&a, 5645.0, 0.0);
+    let s_between = a.w.net.project(e_between, 5645.0, 0.0).0;
+    let (_, branch_ops) = a.blueprint_node_ops(e_between, s_between, (5900.0, 1500.0));
+    assert_eq!(a.run_answered(Op::Batch(branch_ops)), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(snap(&a), before, "running Terminal keeps its built scissors and alt rows after branch between legs");
+}
+
+#[test]
+fn t7326_blueprint_branch_between_platform_and_scissors() {
+    let (mut a, e, stops) = built_terminal_corridor(4000.0);
+    let (mut twin, _, _) = built_terminal_corridor(4000.0);
+
+    add_bp_and_twin_xo(&mut a, &mut twin, e, [1300.0, 1450.0], [0, 1]);
+    add_bp_and_twin_xo(&mut a, &mut twin, e, [1500.0, 1650.0], [1, 0]);
+
+    // Blueprint branch between East's platform (3797..3997) and the scissors (3650), at chainage 1720 (3720 m).
+    // Twin gets no branch: a blueprint branch in a throat takes nothing from a line.
+    let (_, br_ops) = a.blueprint_node_ops(e, 1720.0, (5220.0, 1500.0));
+    assert_eq!(a.run_answered(Op::Batch(br_ops)), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_recs[e as usize].blueprint_nodes().len(), 5);
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(twin.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", twin.issues());
+    a.settle_owed();
+    twin.settle_owed();
+
+    for r in 0..2 {
+        assert_eq!(a.w.svc.lines[l as usize].ends[r].places(), 2, "end {r} turns on two platforms past blueprint branch");
+        assert_eq!(twin.w.svc.lines[l as usize].ends[r].places(), 2);
+    }
+    assert_eq!(a.line_summary(l), twin.line_summary(l));
+    assert_ways_and_alt_match(&a, &twin, l);
+}
+
+#[test]
+fn t7326_anchor_terminal_turns_over_blueprint_scissors() {
+    let setup = || {
+        let mut a = api();
+        a.set_cash(6000.0);
+        let r0: Vec<f64> = free(0.0, 0.0).iter().chain(free(2000.0, 0.0).iter()).copied().collect();
+        assert_eq!(a.add_route(&r0, &[], 2, false), 0, "{}", a.issues());
+        let nm = crate::track::wasm::test_util::node_near(&a, 2000.0, 0.0);
+        let r1: Vec<f64> = at_node(&a, nm).iter().chain(free(6000.0, 0.0).iter()).copied().collect();
+        assert_eq!(a.add_route(&r1, &[], 2, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        let n0 = crate::track::wasm::test_util::node_near(&a, 0.0, 0.0);
+        let s0 = tool_station(&mut a, n0, 200, "West");
+        assert_eq!(a.add_station(0, e, 4000.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
+        let s1 = crate::track::wasm::test_util::node_near(&a, 4000.0, 0.0);
+        assert_eq!(a.set_station_upgrade(&[s0, s1], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.settle_owed();
+        (a, e, [s0, s1])
+    };
+    let (mut a, e, stops) = setup();
+    let (mut twin, _, stops_t) = setup();
+    assert_eq!(stops, stops_t);
+
+    add_bp_and_twin_xo(&mut a, &mut twin, e, [1400.0, 1550.0], [0, 1]);
+    add_bp_and_twin_xo(&mut a, &mut twin, e, [1600.0, 1750.0], [1, 0]);
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(twin.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", twin.issues());
+    a.settle_owed();
+    twin.settle_owed();
+
+    for r in 0..2 {
+        assert_eq!(a.w.svc.lines[l as usize].ends[r].places(), 2, "anchor Terminal end {r} turns on two platforms");
+        assert_eq!(twin.w.svc.lines[l as usize].ends[r].places(), 2);
+    }
+    assert_eq!(a.line_summary(l), twin.line_summary(l));
+    assert_ways_and_alt_match(&a, &twin, l);
+}
+
+#[test]
+fn t7326_loop_keeps_off_its_first_lap() {
+    use crate::track::net::{entry, path_dir, path_key};
+    use crate::track::shunt::FarTurn;
+
+    let setup = || {
+        let mut a = api();
+        a.set_cash(6000.0);
+        let r0: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();
+        assert_eq!(a.add_route(&r0, &[], 2, false), 0, "{}", a.issues());
+        let na = crate::track::wasm::test_util::node_near(&a, 0.0, 0.0);
+        let nb = crate::track::wasm::test_util::node_near(&a, 3000.0, 0.0);
+        let r1: Vec<f64> = at_node(&a, nb).iter().chain(free(1500.0, 2600.0).iter()).copied().collect();
+        assert_eq!(a.add_route(&r1, &[], 2, false), 0, "{}", a.issues());
+        let nc = crate::track::wasm::test_util::node_near(&a, 1500.0, 2600.0);
+        let r2: Vec<f64> = at_node(&a, nc).iter().chain(at_node(&a, na).iter()).copied().collect();
+        assert_eq!(a.add_route(&r2, &[], 2, false), 0, "{}", a.issues());
+        let sa = tool_station(&mut a, na, 200, "A");
+        let sb = tool_station(&mut a, nb, 200, "B");
+        let sc = tool_station(&mut a, nc, 200, "C");
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.settle_owed();
+        let e_ab = edge_under(&a, 1500.0, 0.0);
+        (a, e_ab, [sa, sb, sc, sa])
+    };
+    let (mut a, e_ab, stops) = setup();
+    let (mut twin, _, stops_t) = setup();
+    assert_eq!(stops, stops_t);
+
+    // Blueprint crossover in the middle of A-B; loop line uses both laps around A-B-C-A.
+    add_bp_and_twin_xo(&mut a, &mut twin, e_ab, [1400.0, 1550.0], [0, 1]);
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Loop".into()), 0, "{}", a.issues());
+    assert_eq!(twin.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Loop".into()), 0, "{}", twin.issues());
+    a.settle_owed();
+    twin.settle_owed();
+
+    // mirror_of bars the same metres and directions (world endpoints) as on the split twin.
+    let lap0_a = a.w.net.line_path(l).to_vec();
+    let lap0_t = twin.w.net.line_path(l).to_vec();
+    let mirror_a = a.w.net.mirror_of(&lap0_a);
+    let mirror_t = twin.w.net.mirror_of(&lap0_t);
+    let ban_coords = |api: &TrackApi, bans: &[crate::track::shunt::LapBan]| -> Vec<((i64, i64), (i64, i64))> {
+        let pos = |n: u32| ((api.w.net.node_x[n as usize] * 100.0).round() as i64, (api.w.net.node_y[n as usize] * 100.0).round() as i64);
+        let mut v: Vec<_> = bans.iter().map(|b| (pos(b.nodes.0), pos(b.nodes.1))).collect();
+        v.sort_unstable();
+        v
+    };
+    assert_eq!(ban_coords(&a, &mirror_a), ban_coords(&twin, &mirror_t), "mirror_of must bar the same stretches as twin");
+
+    // A whole-piece entry over a barred stretch on e_ab is refused by FarTurn::barred.
+    let ab_dir = lap0_a.iter().find(|&&p| path_edge(p) == e_ab).map(|&p| path_dir(p)).unwrap();
+    let ab_key = a.w.net.edge_recs[e_ab as usize].recs()[0].key;
+    let whole_fwd = entry(e_ab, ab_key, ab_dir);
+    let whole_rev = entry(e_ab, ab_key, 1 - ab_dir);
+    let far = FarTurn { shunt_m: 100.0, tram: false, mirror: &mirror_a };
+    assert!(far.barred(&a.w.net, whole_fwd), "whole-piece entry over barred stretch must be refused");
+    assert!(!far.barred(&a.w.net, whole_rev), "opposite direction must be allowed");
+
+    // Both laps' routes equal the twin's.
+    let routes = |api: &TrackApi| {
+        let net = &api.w.net;
+        let p0 = net.line_path(l).to_vec();
+        let p1 = net.back_path(l).unwrap_or_default();
+        [p0, p1].map(|v| {
+            net.stretches(&v).into_iter().map(|st| {
+                let (x, y) = net.path_nodes(st.entry);
+                let pos = |n: u32| ((net.node_x[n as usize] * 100.0).round() as i64, (net.node_y[n as usize] * 100.0).round() as i64);
+                (pos(x), pos(y), path_key(st.entry), path_dir(st.entry))
+            }).collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(routes(&a), routes(&twin), "both loop laps must match split twin");
+    assert_eq!(a.line_summary(l), twin.line_summary(l));
+}
+
+#[test]
+fn t7326_running_terminal_x_keeps_second_platform_past_blueprint_station() {
+    use crate::track::params::DEFAULT_DWELL_S;
+    use crate::track::wasm::test_util::{draw_xo, node_near, scenes};
+    let mut a = api();
+    a.set_cash(6000.0);
+    let r0: Vec<f64> = free(0.0, 0.0).iter().chain(free(2000.0, 0.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&r0, &[], 2, false), 0, "{}", a.issues());
+    for (x, name) in [(80.0, "Term"), (1600.0, "Far")] {
+        let e = edge_under(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 80, name.into(), scenes::TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", a.issues());
+    }
+    // Draw one leg at 460..560, construct it, upgrade Term to Terminal, then let set_line_with_trains lay its
+    // overlapping X mate on the exact same two nodes and construct the X before placing the blueprint station.
+    draw_xo(&mut a, 460.0, -2.0, 560.0, 2.0);
+    draw_xo(&mut a, 1400.0, 2.0, 1500.0, -2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let term = node_near(&a, 80.0, 0.0);
+    let far = node_near(&a, 1600.0, 0.0);
+    let mut sd = a.w.net.station_data(term).unwrap();
+    sd.upgrades |= crate::track::upgrades::TERMINAL;
+    assert_eq!(a.run(Op::Station { node: term, data: Some(sd) }), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[far, term], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "T".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.settle_owed();
+    let legs = a.w.svc.lines[l as usize].ends[0].alt.expect("Terminal X alt").legs.expect("scissors legs");
+    let end_pair = |xo: u32| {
+        let (x, y) = (a.w.net.edge_a[xo as usize], a.w.net.edge_b[xo as usize]);
+        (x.min(y), x.max(y))
+    };
+    assert_eq!(end_pair(legs[0]), end_pair(legs[1]), "both X legs must share the same two nodes");
+    let ep0 = a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize);
+    assert_eq!(ep0[0], 2, "baseline Terminal X end_places == 2");
+    let alt_m = |api: &TrackApi| -> f64 {
+        api.terminal_alt_ends(l).iter().flat_map(|t| &t.rows).map(|r| (r[3] - r[2]) * api.w.net.edge_len[r[0] as usize]).sum()
+    };
+    let alt0 = alt_m(&a);
+
+    // Place a blueprint station between Term (80) and the built X (460..520).
+    let e = edge_under(&a, 250.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 250.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 250.0, 0.0), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize), ep0, "running Terminal X must keep second platform past blueprint station");
+    assert!(!a.w.svc.lines[l as usize].ends[0].missing_crossover, "missing_crossover stays false");
+    assert!((alt_m(&a) - alt0).abs() <= 0.5, "alt rows must not shorten at blueprint station cut: {} vs {alt0}", alt_m(&a));
+}
+
+#[test]
+fn t7326_mirror_shares_only_the_crossover() {
+    use crate::track::net::{entry, with_span};
+    use crate::track::shunt::FarTurn;
+
+    let setup = || {
+        let mut a = api();
+        a.set_cash(6000.0);
+        let r0: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();
+        assert_eq!(a.add_route(&r0, &[], 2, false), 0, "{}", a.issues());
+        let e_ab = a.route_pieces[0];
+        let na = crate::track::wasm::test_util::node_near(&a, 0.0, 0.0);
+        let nb = crate::track::wasm::test_util::node_near(&a, 3000.0, 0.0);
+        let r1: Vec<f64> = at_node(&a, nb).iter().chain(free(1500.0, 2600.0).iter()).copied().collect();
+        assert_eq!(a.add_route(&r1, &[], 2, false), 0, "{}", a.issues());
+        let e_bc = a.route_pieces[0];
+        let nc = crate::track::wasm::test_util::node_near(&a, 1500.0, 2600.0);
+        let r2: Vec<f64> = at_node(&a, nc).iter().chain(at_node(&a, na).iter()).copied().collect();
+        assert_eq!(a.add_route(&r2, &[], 2, false), 0, "{}", a.issues());
+        let e_ca = a.route_pieces[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(e_ab != e_bc && e_bc != e_ca && e_ab != e_ca, "triangle must stay 3 pieces");
+        (a, e_ab, e_bc, e_ca)
+    };
+    let (mut a, e_ab, e_bc, e_ca) = setup();
+    let (mut twin, _, e_bc_t, e_ca_t) = setup();
+    let (xo_a, xo_t) = add_bp_and_twin_xo(&mut a, &mut twin, e_ab, [1400.0, 1550.0], [0, 1]);
+
+    let k = |n: &Network, e: u32, s: usize| n.edge_recs[e as usize].recs()[s].key;
+    let single = |n: &Network, xo: u32, from: u32| entry(xo, k(n, xo, 0), u32::from(n.edge_a[xo as usize] != from));
+    let n1 = a.w.net.edge_recs[e_ab as usize].blueprint_nodes()[0].node;
+    let host = |s: usize, span| with_span(entry(e_ab, k(&a.w.net, e_ab, s), 0), span);
+    let bc = entry(e_bc, k(&a.w.net, e_bc, 0), 0);
+    let ca = entry(e_ca, k(&a.w.net, e_ca, 0), 0);
+    let lap_a = [host(0, [0, 1]), single(&a.w.net, xo_a, n1), host(1, [2, 0]), bc, ca];
+
+    let p1 = edge_under(&twin, 700.0, 0.0);
+    let p2 = edge_under(&twin, 2200.0, 0.0);
+    let n1_t = twin.w.net.edge_b[p1 as usize];
+    let bc_t = entry(e_bc_t, k(&twin.w.net, e_bc_t, 0), 0);
+    let ca_t = entry(e_ca_t, k(&twin.w.net, e_ca_t, 0), 0);
+    let lap_t = [entry(p1, k(&twin.w.net, p1, 0), 0), single(&twin.w.net, xo_t, n1_t), entry(p2, k(&twin.w.net, p2, 1), 0), bc_t, ca_t];
+
+    let mirror_a = a.w.net.mirror_of(&lap_a);
+    let mirror_t = twin.w.net.mirror_of(&lap_t);
+    assert_eq!(mirror_a.len(), 4, "host stretches before and after crossover plus bc and ca are barred");
+    let ban_coords = |api: &TrackApi, bans: &[crate::track::shunt::LapBan]| -> Vec<((i64, i64), (i64, i64))> {
+        let pos = |n: u32| ((api.w.net.node_x[n as usize] * 100.0).round() as i64, (api.w.net.node_y[n as usize] * 100.0).round() as i64);
+        let mut v: Vec<_> = bans.iter().map(|b| (pos(b.nodes.0), pos(b.nodes.1))).collect();
+        v.sort_unstable();
+        v
+    };
+    assert_eq!(ban_coords(&a, &mirror_a), ban_coords(&twin, &mirror_t));
+
+    let far = FarTurn { shunt_m: 100.0, tram: false, mirror: &mirror_a };
+    assert!(far.barred(&a.w.net, host(0, [0, 0])), "whole-piece entry over barred stretches is refused");
+    assert!(!far.barred(&a.w.net, host(0, [1, 2])), "crossover host stretch itself is shared");
+    assert!(!far.barred(&a.w.net, entry(e_ab, k(&a.w.net, e_ab, 0), 1)), "opposite direction is allowed");
+}

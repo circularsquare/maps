@@ -824,7 +824,7 @@ mod tests {
                     let nr = &ls_.runs[next_run];
                     let plat_end = nr.platform_span(&w.net, 0, true).map_or(nr.stop_s[0], |(_, b)| b);
                     let throat_end = ls_.ends[run_idx as usize].alt.as_ref()
-                        .map_or(plat_end, |alt| alt.branch().iter().map(|st| w.net.edge_len[st.edge as usize]).sum());
+                        .map_or(plat_end, |alt| alt.branch().iter().map(|&p| w.net.entry_len(p)).sum());
                     let clear_s = (plat_end.max(throat_end) + CLEAR_OUT_M).min(nr.len);
                     next + profile::time_at(&ls_.prof_of(next_run, HIGH, 0).phases, clear_s)
                 } else {

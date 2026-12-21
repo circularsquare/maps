@@ -44,10 +44,21 @@ pub(super) struct FarTurn<'a> {
 impl FarTurn<'_> {
     pub fn barred(self, net: &Network, p: PathEntry) -> bool {
         let piece = path_edge(p);
-        net.edge_barred(piece, self.tram) || (!self.mirror.is_empty() && {
-            let nodes = net.path_nodes(p);
+        if net.edge_barred(piece, self.tram) {
+            return true;
+        }
+        if self.mirror.is_empty() {
+            return false;
+        }
+        let hit = |q: PathEntry| {
+            let nodes = net.path_nodes(q);
             self.mirror.iter().any(|ban| ban.nodes == nodes && ban.piece.is_none_or(|e| e == piece))
-        })
+        };
+        if net.edge_recs[piece as usize].blueprint_nodes().is_empty() {
+            hit(p)
+        } else {
+            net.stretches(&[p]).into_iter().any(|st| hit(st.entry))
+        }
     }
 }
 

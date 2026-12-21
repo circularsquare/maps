@@ -24,7 +24,7 @@
 //! searches, the line check (`steps_on`) and the readers of a path (`entry_track`) consult.
 
 use super::compile::{TrackId, WAY_AB, WAY_BA};
-use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, path_part, with_part, Network, PathEntry, Through, View};
+use super::net::{entry, entry_field, part_field, path_dir, path_edge, path_key, path_part, with_part, with_span, Network, PathEntry, Through, View};
 
 /// One single's contributions, or the sorted, deduplicated network table.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -339,8 +339,11 @@ impl Network {
         }
         let wrong = StubW { slow_s, r: self.path_nodes(last).1 };
         let start = st.moves.len();
+        let whole = with_span(last, [0, 0]);
         if arrival {
-            st.moves.push((last, flip(last)));
+            for p in self.windows_into(whole) {
+                st.moves.push((p, flip(last)));
+            }
             st.moves.extend(walk.windows(2).map(|x| (flip(x[1]), flip(x[0]))));
             st.moves.push((flip(walk[0]), out));
             st.wrong.push(((flip(walk[0]), out), wrong));
@@ -349,7 +352,9 @@ impl Network {
             st.moves.push((inn, walk[0]));
             st.wrong.push(((inn, walk[0]), wrong));
             st.moves.extend(walk.windows(2).map(|x| (x[0], x[1])));
-            st.moves.push((last, flip(last)));
+            for q in self.windows_ahead(flip(whole)) {
+                st.moves.push((last, q));
+            }
             st.legs.extend(legs);
             if let Some(side) = self.arrive_side(last) {
                 st.arrivals.push((wrong.r, side, last_t));

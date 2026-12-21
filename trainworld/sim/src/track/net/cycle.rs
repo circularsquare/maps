@@ -1398,20 +1398,31 @@ impl Network {
     /// ways and its turnback crossovers are shared. Two distinct arcs between the same nodes
     /// can form the entire loop, so only the piece used in that direction is barred there.
     pub(in crate::track) fn mirror_of(&self, lap: &[PathEntry]) -> Vec<LapBan> {
-        let pairs: Vec<_> = lap.iter().map(|&p| (self.path_nodes(p), path_edge(p))).collect();
-        let mut shared: Vec<u32> = vec![];
+        let pairs: Vec<_> = self
+            .stretches(lap)
+            .into_iter()
+            .map(|st| {
+                let p = st.entry;
+                let e = path_edge(p);
+                let win = self.path_window(p).unwrap_or((0.0, self.edge_len[e as usize]));
+                (self.path_nodes(p), e, win)
+            })
+            .collect();
+        let mut shared: Vec<(u32, f64, f64)> = vec![];
         for e in lap.iter().map(|&p| path_edge(p)) {
             if let Some(run) = self.crossover(e) {
-                shared.push(e);
-                shared.extend(run.chain.into_iter().map(|h| h.piece));
+                shared.push((e, 0.0, self.edge_len[e as usize]));
+                shared.extend(run.chain.into_iter().map(|h| (h.piece, h.lo, h.hi)));
             }
         }
         let mut out = vec![];
-        'piece: for &((u, v), piece) in &pairs {
-            if shared.contains(&piece) { continue; }
+        'piece: for &((u, v), piece, (a, b)) in &pairs {
+            if shared.iter().any(|&(se, slo, shi)| se == piece && slo < b - 1e-6 && a < shi - 1e-6) {
+                continue;
+            }
             let mut ban = LapBan { nodes: (u, v), piece: None };
-            let reverse = pairs.iter().filter(|&&(nodes, _)| nodes == (v, u));
-            for &(_, other) in reverse {
+            let reverse = pairs.iter().filter(|&&(nodes, _, _)| nodes == (v, u));
+            for &(_, other, _) in reverse {
                 if piece == other { continue 'piece; }
                 ban.piece = Some(piece);
             }

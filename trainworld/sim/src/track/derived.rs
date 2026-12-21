@@ -20,6 +20,16 @@ use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::net::{entry_part, part_field, path_dir, path_edge, path_part, path_span, with_field, with_span, Network, PathEntry};
 use super::service::Run;
 
+/// One blueprint-node-delimited stretch of a `PathEntry` (`Network::stretches`).
+#[derive(Clone, Copy, Debug)]
+pub(in crate::track) struct PathStretch {
+    pub entry: PathEntry,
+    pub index: usize,
+    pub off: f64,
+    /// True when this stretch reaches the end of `path[index]` (so its end offset is `seg_off[index + 1]`).
+    pub at_end: bool,
+}
+
 /// The first id of extra parts (a track cut inside its piece).
 pub const EXTRA_BASE: u32 = 1 << 29;
 
@@ -117,6 +127,46 @@ impl Network {
             span[1 - dir] = end;
             Some(with_span(p, span))
         }))
+    }
+
+    /// Cut `path` at every blueprint node strictly inside each entry's window, in travel order. Each stretch carries
+    /// its windowed `PathEntry`, its source index in `path`, and its start offset (m) into `path[index]`.
+    pub(in crate::track) fn stretches(&self, path: &[PathEntry]) -> Vec<PathStretch> {
+        let mut out = Vec::with_capacity(path.len());
+        for (index, &p) in path.iter().enumerate() {
+            let e = path_edge(p);
+            let bps = self.edge_recs.get(e as usize).map_or(&[][..], |r| r.blueprint_nodes());
+            if bps.is_empty() {
+                out.push(PathStretch { entry: p, index, off: 0.0, at_end: true });
+                continue;
+            }
+            let (a, b) = self.path_window(p).unwrap_or((0.0, self.edge_len[e as usize]));
+            let [s_lo, s_hi] = path_span(p);
+            let mut cuts: Vec<(u32, f64)> = Vec::new();
+            cuts.push((s_lo, a));
+            for (i, bn) in bps.iter().enumerate() {
+                let s = bn.chainage();
+                if s > a + 1e-6 && s < b - 1e-6 {
+                    cuts.push((i as u32 + 1, s));
+                }
+            }
+            if cuts.len() == 1 {
+                out.push(PathStretch { entry: p, index, off: 0.0, at_end: true });
+                continue;
+            }
+            cuts.push((s_hi, b));
+            let n = cuts.len() - 1;
+            if path_dir(p) == 0 {
+                for (j, w) in cuts.windows(2).enumerate() {
+                    out.push(PathStretch { entry: with_span(p, [w[0].0, w[1].0]), index, off: w[0].1 - a, at_end: j + 1 == n });
+                }
+            } else {
+                for (j, w) in cuts.windows(2).rev().enumerate() {
+                    out.push(PathStretch { entry: with_span(p, [w[0].0, w[1].0]), index, off: b - w[1].1, at_end: j + 1 == n });
+                }
+            }
+        }
+        out
     }
 
     pub(super) fn blueprint_part(&self, e: u32, s: f64) -> u32 {

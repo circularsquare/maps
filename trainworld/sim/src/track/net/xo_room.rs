@@ -7,11 +7,12 @@ use crate::track::pair_walk::placement::{any_steps, pair_on, split_pair, Walk};
 use crate::track::shunt::{FarTurn, WalkAction, WalkStep, WALK_LEGS};
 use crate::track::throat::{min_radius_s_len, AGGRESSIVE_PLAT_CLEAR, PLAT_TURNOUT_CLEAR, THROAT_MAX_M};
 
-/// One piece visited by `Network::throat_walk`: its id, walk direction (`true` toward end B), and tracked slot pair.
+/// One stretch visited by `Network::throat_walk`: its path entry on `slots[0]` (carrying piece, direction, anchor part
+/// and blueprint-node span), its far node, and its tracked slot pair.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::track) struct ThroatStep {
-    pub edge: u32,
-    pub fwd: bool,
+    pub entry: PathEntry,
+    pub far_node: u32,
     pub slots: [usize; 2],
 }
 
@@ -320,46 +321,60 @@ impl Network {
         best
     }
 
-    /// Whether node `m` (reached at end `w` of piece `e`) has an existing crossover single joining `slots[0]` and
-    /// `slots[1]` of `e` across its host, however many pieces inline nodes split that into (`crossover`), returning
-    /// `(single, host piece at its far node, that piece's far end, its slots there, is_facing)`.
-    /// When `facing` is `None`, prefers trailing (`is_facing = false`) over facing at the same node.
+    /// Continuing track pair past node `m` from `(e, w, slots)`: straight on along `e` at a blueprint node, else `pair_on`.
+    pub(in crate::track) fn next_pair_at(&self, m: u32, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32, [usize; 2])> {
+        if self.host_at(m, e).is_some() {
+            Some((e, 1 - w, slots))
+        } else {
+            pair_on(self, e, w, slots)
+        }
+    }
+
+    /// Whether node `m` (reached at end `w` of piece `e`, real or blueprint) has an existing crossover single joining
+    /// `slots[0]` and `slots[1]` of `e` across its host, returning `(single, host piece at its far node, that piece's
+    /// far end, its slots there, is_facing)`. When `facing` is `None`, prefers trailing (`is_facing = false`).
     pub(in crate::track) fn crossover_at_node_info(
         &self,
+        m: u32,
         e: u32,
         w: u32,
         slots: [usize; 2],
         facing: Option<bool>,
         view: View,
     ) -> Option<(u32, u32, u32, [usize; 2], bool)> {
-        let m = self.end_node(e, w);
-        if !self.node_ok(m) || self.port_count(m) < 3 {
+        if !self.node_ok(m) || self.ports_at(m).n < 3 {
             return None;
         }
-        let first = pair_on(self, e, w, slots)?;
+        let first = self.next_pair_at(m, e, w, slots)?;
         let ce = e << 1 | w;
         let mut facing_hit: Option<(u32, u32, u32, [usize; 2], bool)> = None;
-        for &c in self.node_ports[m as usize].ends() {
+        for &c in self.ports_at(m).ends() {
             let (s, sw) = (c >> 1, c & 1);
-            if view == View::AsBuilt && !self.edge_built[s as usize] {
+            if s == e || (view == View::AsBuilt && !self.edge_built[s as usize]) {
                 continue;
             }
-            let Some(run) = self.crossover(s) else { continue };
+            if self.crossover(s).is_none() {
+                continue;
+            }
             let m2 = self.end_node(s, 1 - sw);
             let (mut mid_e, mut mid_w, mut mid_slots) = first;
-            for _ in 1..run.chain.len() {
-                match pair_on(self, mid_e, 1 - mid_w, mid_slots) {
-                    Some(next) if self.end_node(mid_e, 1 - mid_w) != m2 => (mid_e, mid_w, mid_slots) = next,
-                    _ => break,
-                }
+            let mut cur_n = m;
+            let mut st = self.stretch_from(cur_n, mid_e << 1 | mid_w, 0, view);
+            let mut hops = 1usize;
+            while st.far != m2 && hops < WALK_LEGS {
+                cur_n = st.far;
+                let Some(next) = self.next_pair_at(cur_n, mid_e, 1 - mid_w, mid_slots) else { break };
+                (mid_e, mid_w, mid_slots) = next;
+                st = self.stretch_from(cur_n, mid_e << 1 | mid_w, 0, view);
+                hops += 1;
             }
             let mid_other_w = 1 - mid_w;
-            if self.end_node(mid_e, mid_other_w) != m2 {
+            if st.far != m2 {
                 continue;
             }
             let (far_0, far_1) = (
-                self.linked_ends(mid_e << 1 | mid_other_w, mid_slots[0]),
-                self.linked_ends(mid_e << 1 | mid_other_w, mid_slots[1]),
+                self.linked_ends_at(m2, mid_e << 1 | mid_other_w, mid_slots[0]),
+                self.linked_ends_at(m2, mid_e << 1 | mid_other_w, mid_slots[1]),
             );
             let at_m = self.linked_ends(s << 1 | sw, 0);
             let at_m2 = self.linked_ends(s << 1 | (1 - sw), 0);
@@ -377,9 +392,10 @@ impl Network {
     }
 
     /// Walk out depth-first from `(edge, start_s, fwd)` through the terminal throat (`THROAT_MAX_M`, at most
-    /// `WALK_LEGS` pieces, no piece twice, stopping at anchor obstacles, and at 3+ port junctions taking only
-    /// `pair_on`), taking every pair a plain joint offers (`any_steps`) that `line` runs at least one track of (or
-    /// every pair where `line` is `None`). Returns the nearest branch result for which `hit` returns `Some`.
+    /// `WALK_LEGS` stretches, no stretch twice, stopping at anchor obstacles, continuing straight through blueprint
+    /// nodes, and at 3+ port real junctions taking only `pair_on`), taking every pair a plain joint offers (`any_steps`)
+    /// that `line` runs at least one track of (or every pair where `line` is `None`). Returns the nearest branch result
+    /// for which `hit` returns `Some`.
     #[allow(clippy::too_many_arguments)]
     pub(in crate::track) fn throat_walk<T>(
         &self,
@@ -394,7 +410,7 @@ impl Network {
     ) -> Option<T> {
         let mut branch = Vec::with_capacity(WALK_LEGS);
         let mut best: Option<(f64, T)> = None;
-        self.throat_walk_dfs(station, edge, start_s, fwd, slots, 0.0, line, view, &mut branch, &mut hit, &mut best);
+        self.throat_walk_dfs(station, edge, None, start_s, fwd, slots, 0.0, line, view, &mut branch, &mut hit, &mut best);
         best.map(|(_, v)| v)
     }
 
@@ -403,6 +419,7 @@ impl Network {
         &self,
         station: u32,
         edge: u32,
+        start_node: Option<u32>,
         start_s: f64,
         fwd: bool,
         slots: [usize; 2],
@@ -413,49 +430,79 @@ impl Network {
         hit: &mut impl FnMut(&[ThroatStep]) -> Option<T>,
         best: &mut Option<(f64, T)>,
     ) {
-        if self.anchor_obstacle(edge, start_s, fwd, station, Some(slots), false, view).is_some() {
+        let Some(key) = self.edge_recs.get(edge as usize).and_then(|r| r.recs().get(slots[0])).map(|r| r.key) else {
+            return;
+        };
+        let st = match start_node {
+            Some(n) => self.stretch_from(n, edge << 1 | u32::from(!fwd), key, view),
+            None => self.stretch(edge, start_s, 0, fwd, key, view),
+        };
+        let far_s = if fwd { st.step.hi } else { st.step.lo };
+        if self.anchor_obstacle(edge, start_s, fwd, station, Some(slots), false, view).is_some_and(|obs| {
+            self.host_at(st.far, edge).is_none() || if fwd { obs < far_s - 1e-6 } else { obs > far_s + 1e-6 }
+        }) {
             return;
         }
-        let next_dist = dist + if fwd { self.edge_len[edge as usize] - start_s } else { start_s };
-        if next_dist > THROAT_MAX_M + 1e-6 && !self.is_crossover_host(edge) {
-            return;
+        let next_dist = dist + (if fwd { far_s - start_s } else { start_s - far_s }).max(0.0);
+        if next_dist > THROAT_MAX_M + 1e-6 {
+            let is_host = self.is_crossover_host(edge)
+                || start_node.is_some_and(|n| {
+                    self.ports_at(n).ends().iter().any(|&c| {
+                        let s = c >> 1;
+                        s != edge && self.edge_tracks[s as usize] == 1 && self.end_node(s, 1 - (c & 1)) == st.far && self.crossover(s).is_some()
+                    })
+                });
+            if !is_host {
+                return;
+            }
         }
         if best.as_ref().is_some_and(|(d, _)| next_dist >= *d - 1e-6) {
             return;
         }
-        branch.push(ThroatStep { edge, fwd, slots });
+        if st.entries.is_empty()
+            || branch.len() + st.entries.len() > WALK_LEGS
+            || st.entries.iter().any(|&pe| branch.iter().any(|s| path_edge(s.entry) == edge && part_field(s.entry) == part_field(pe)))
+        {
+            return;
+        }
+        let prev_len = branch.len();
+        for (i, &pe) in st.entries.iter().enumerate() {
+            let far_node = if i + 1 == st.entries.len() { st.far } else { self.path_nodes(pe).1 };
+            branch.push(ThroatStep { entry: pe, far_node, slots });
+        }
         if let Some(val) = hit(branch) {
             *best = Some((next_dist, val));
-            branch.pop();
+            branch.truncate(prev_len);
             return;
         }
         if branch.len() < WALK_LEGS {
             let w = fwd as u32;
-            let next: Vec<(u32, u32, [usize; 2])> = if let Some(pair) = pair_on(self, edge, w, slots) {
-                vec![pair]
-            } else if self.port_count(self.end_node(edge, w)) < 3 {
-                let mut steps = any_steps(self, edge, w, slots);
-                if let Some(paths) = line {
-                    steps.retain(|&(oe, _, nslots)| {
-                        let recs = self.edge_recs[oe as usize].recs();
-                        let keys = [recs[nslots[0]].key, recs[nslots[1]].key];
-                        paths.iter().any(|path| path.iter().any(|&p| path_edge(p) == oe && keys.contains(&path_key(p))))
-                    });
-                }
-                steps
+            if self.host_at(st.far, edge).is_some() {
+                self.throat_walk_dfs(station, edge, Some(st.far), far_s, fwd, slots, next_dist, line, view, branch, hit, best);
             } else {
-                vec![]
-            };
-            for (oe, ow, nslots) in next {
-                if branch.iter().any(|s| s.edge == oe) {
-                    continue;
+                let next: Vec<(u32, u32, [usize; 2])> = if let Some(pair) = pair_on(self, edge, w, slots) {
+                    vec![pair]
+                } else if self.port_count(st.far) < 3 {
+                    let mut steps = any_steps(self, edge, w, slots);
+                    if let Some(paths) = line {
+                        steps.retain(|&(oe, _, nslots)| {
+                            let recs = self.edge_recs[oe as usize].recs();
+                            let keys = [recs[nslots[0]].key, recs[nslots[1]].key];
+                            paths.iter().any(|path| path.iter().any(|&p| path_edge(p) == oe && keys.contains(&path_key(p))))
+                        });
+                    }
+                    steps
+                } else {
+                    vec![]
+                };
+                for (oe, ow, nslots) in next {
+                    let nfwd = ow == 0;
+                    let nstart_s = if nfwd { 0.0 } else { self.edge_len[oe as usize] };
+                    self.throat_walk_dfs(station, oe, Some(st.far), nstart_s, nfwd, nslots, next_dist, line, view, branch, hit, best);
                 }
-                let nfwd = ow == 0;
-                let nstart_s = if nfwd { 0.0 } else { self.edge_len[oe as usize] };
-                self.throat_walk_dfs(station, oe, nstart_s, nfwd, nslots, next_dist, line, view, branch, hit, best);
             }
         }
-        branch.pop();
+        branch.truncate(prev_len);
     }
 
     /// Walk out from `(edge, start_s, fwd)` through the terminal throat (`THROAT_MAX_M`) without crossing any station,
@@ -476,7 +523,7 @@ impl Network {
         self.throat_walk(station, edge, start_s, fwd, slots, line, view, |branch| {
             let last = branch.last()?;
             let (single, mid_e, mid_other_w, mid_slots, _) =
-                self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, facing, view)?;
+                self.crossover_at_node_info(last.far_node, path_edge(last.entry), u32::from(path_dir(last.entry) == 0), last.slots, facing, view)?;
             Some((single, mid_e, mid_other_w, mid_slots))
         })
     }
@@ -547,8 +594,14 @@ impl Network {
         let mate_for = |f: bool| {
             self.throat_walk(station, e, start_s, fwd, slots, None, View::Planned, |branch| {
                 let last = branch.last()?;
-                let (x, mid_e, w, pair, _) =
-                    self.crossover_at_node_info(last.edge, last.fwd as u32, last.slots, Some(f), View::Planned)?;
+                let (x, mid_e, w, pair, _) = self.crossover_at_node_info(
+                    last.far_node,
+                    path_edge(last.entry),
+                    u32::from(path_dir(last.entry) == 0),
+                    last.slots,
+                    Some(f),
+                    View::Planned,
+                )?;
                 (self.crossover(x).and_then(|r| r.only_host()) == Some(mid_e) && self.host_room(mid_e, w, pair, None))
                     .then_some(())
             })

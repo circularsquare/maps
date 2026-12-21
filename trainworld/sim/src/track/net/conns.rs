@@ -1431,17 +1431,42 @@ impl Network {
         self.conns_at(n).iter().copied().filter(|(a, b)| at.get(a) == Some(&n) && at.get(b) == Some(&n)).collect()
     }
 
+    /// T-4067 / T-7326: the track ends across node `n` from track `slot` of edge end `c` (`edge << 1 | end`) that `n`
+    /// pairs it with, as `(edge << 1 | end, slot)`, from the records alone (`n` may be a blueprint node on `c >> 1`).
+    pub fn linked_ends_at(&self, n: u32, c: u32, slot: usize) -> Vec<(u32, usize)> {
+        let (e, w) = (c >> 1, (c & 1) as usize);
+        let Some(key) = self.edge_ok(e).then(|| self.edge_recs[e as usize].recs().get(slot).map(|t| t.key)).flatten() else { return vec![] };
+        let id = self.end_id_at(n, e, key, w);
+        let p = &self.ports_at(n);
+        let Some(mine) = p.find(e, w as u32) else { return vec![] };
+        let mut out: Vec<(u32, usize)> = if id != 0 {
+            let others: Vec<u32> = self.conns_at(n).iter().filter_map(|&(a, b)| (a == id).then_some(b).or((b == id).then_some(a))).collect();
+            // (across the node: a pair between ends of one side, which no move runs through, is no partner)
+            self.node_ends(n)
+                .into_iter()
+                .filter(|x| others.contains(&x.at.id) && p.side[x.at.port as usize] != p.side[mine])
+                .map(|x| (x.edge << 1 | x.w as u32, x.slot))
+                .collect()
+        } else {
+            vec![]
+        };
+        if self.host_at(n, e).is_some() {
+            let opp = e << 1 | (1 - w as u32);
+            if !out.contains(&(opp, slot)) {
+                out.push((opp, slot));
+            }
+        }
+        out
+    }
+
     /// T-4067: the track ends across the node from track `slot` of edge end `c` (`edge << 1 | end`) that its node pairs it
     /// with, as (their edge end, slot), from the records alone.
     pub fn linked_ends(&self, c: u32, slot: usize) -> Vec<(u32, usize)> {
-        let (e, w) = (c >> 1, (c & 1) as usize);
-        let Some(id) = self.edge_ok(e).then(|| self.edge_recs[e as usize].recs().get(slot).map_or(0, |t| t.end[w])).filter(|&i| i != 0) else { return vec![] };
-        let n = self.end_node(e, w as u32);
-        let p = &self.ports_at(n);
-        let Some(mine) = p.find(e, w as u32) else { return vec![] };
-        let others: Vec<u32> = self.conns_at(n).iter().filter_map(|&(a, b)| (a == id).then_some(b).or((b == id).then_some(a))).collect();
-        // (across the node: a pair between ends of one side, which no move runs through, is no partner)
-        self.node_ends(n).into_iter().filter(|x| others.contains(&x.at.id) && p.side[x.at.port as usize] != p.side[mine]).map(|x| (x.edge << 1 | x.w as u32, x.slot)).collect()
+        let (e, w) = (c >> 1, c & 1);
+        if !self.edge_ok(e) {
+            return vec![];
+        }
+        self.linked_ends_at(self.end_node(e, w), c, slot)
     }
 
     /// The piece across plain joint `node` from piece `e` (T-244, T-1964): only `e` and one other piece end there, one on

@@ -1294,12 +1294,13 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
     }
     let paths: Vec<_> = ls.runs.iter().take(count).map(|r| r.piece_path(net)).collect();
     if paths.iter().any(Vec::is_empty) { return vec![]; }
-    let mut used_edge_keys = Vec::new();
-    for &p in paths.iter().flatten() {
-        let e = path_edge(p);
-        let k = path_key(p);
-        if !used_edge_keys.contains(&(e, k)) {
-            used_edge_keys.push((e, k));
+    let mut used = Vec::new();
+    for path in &paths {
+        for st in net.stretches(path) {
+            let key = (path_edge(st.entry), path_key(st.entry), crate::track::net::part_field(st.entry));
+            if !used.contains(&key) {
+                used.push(key);
+            }
         }
     }
     let mut out = vec![];
@@ -1316,26 +1317,37 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
         let push_key_row = |rows: &mut Vec<[f64; super::runrows::ROW]>, pe: u32, key: u8, w0: f64, w1: f64, dir: u32| {
             let tracks: Vec<crate::track::compile::TrackId> = net.piece_tracks(pe).collect();
             let Some(at) = tracks.iter().position(|&t| net.track(t).key == key) else { return };
-            rows.push([pe as f64, at as f64, w0.clamp(0.0, 1.0), w1.clamp(0.0, 1.0), dir as f64, stretch as f64, -1.0]);
+            let (w0, w1) = (w0.clamp(0.0, 1.0), w1.clamp(0.0, 1.0));
+            if let Some(r) = rows.last_mut().filter(|r| {
+                r[0] == pe as f64 && r[1] == at as f64 && r[4] == dir as f64 && r[5] == stretch as f64
+                    && ((r[2] - w1).abs() < 1e-6 || (r[3] - w0).abs() < 1e-6)
+            }) {
+                (r[2], r[3]) = (r[2].min(w0), r[3].max(w1));
+            } else {
+                rows.push([pe as f64, at as f64, w0, w1, dir as f64, stretch as f64, -1.0]);
+            }
         };
-        // Partner ways' entries not already on either run (replaces separate branch + legs loops).
-        let stub_fwd = alt.branch().first().is_some_and(|s| s.fwd);
-        let mut emitted: Vec<(u32, u8)> = vec![];
-        for &p in alt.way_out.as_slice().iter().chain(alt.way_in.as_slice()) {
-            let (pe, key) = (path_edge(p), path_key(p));
-            if !net.edge_ok(pe) || used_edge_keys.contains(&(pe, key)) || emitted.contains(&(pe, key)) {
+        // Partner ways' entries not already on either run (cut with `stretches` too so `used` and ways compare like with like).
+        let stub_fwd = alt.branch().first().is_some_and(|&p| path_dir(p) == 0);
+        let mut emitted = vec![];
+        for st in net.stretches(alt.way_out.as_slice()).into_iter().chain(net.stretches(alt.way_in.as_slice())) {
+            let p = st.entry;
+            let (pe, key, pf) = (path_edge(p), path_key(p), crate::track::net::part_field(p));
+            if !net.edge_ok(pe) || used.contains(&(pe, key, pf)) || emitted.contains(&(pe, key, pf)) {
                 continue;
             }
-            emitted.push((pe, key));
-            let (w0, w1) = if pe == e_stub {
+            emitted.push((pe, key, pf));
+            let len = net.edge_len[pe as usize].max(1e-9);
+            let (a, b) = net.path_window(p).unwrap_or((0.0, len));
+            let (n0, n1) = net.path_nodes(p);
+            let (w0, w1) = if pe == e_stub && (n0 == station || n1 == station) {
                 if let Some((from, to)) = net.platform_extent(station, e_stub) {
-                    let len = net.edge_len[e_stub as usize].max(1e-9);
-                    if stub_fwd { (from / len, 1.0) } else { (0.0, to / len) }
+                    if stub_fwd { (from / len, b / len) } else { (a / len, to / len) }
                 } else {
-                    (0.0, 1.0)
+                    (a / len, b / len)
                 }
             } else {
-                (0.0, 1.0)
+                (a / len, b / len)
             };
             push_key_row(&mut rows, pe, key, w0, w1, path_dir(p));
         }

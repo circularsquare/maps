@@ -739,6 +739,37 @@ fn t7319_oneway_double_shunt_and_far_turn_run() {
     t7319_terminal_mid_placed_and_deleted_drops_waited_legs();
 }
 
+#[test]
+fn t7326_shunt_turn_keeps_throat_length() {
+    use crate::track::service::Run;
+    use crate::track::wasm::test_util::{api_rich, draw_xo};
+    let mut a = api_rich();
+    assert_eq!(route(&mut a, (0.0, 0.0), (6000.0, 0.0), 2), 0, "{}", a.issues());
+    for (x, name) in [(400.0, "PW"), (2100.0, "W"), (3900.0, "E"), (5600.0, "PE")] {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station(3, e, x, 0.0, 120, name.into()), 0, "{name}: {}", a.issues());
+    }
+    draw_xo(&mut a, 1940.0, 2.0, 1830.0, -2.0);
+    draw_xo(&mut a, 4060.0, -2.0, 4170.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let w = station_at(&a, 2100.0, 0.0);
+    let es = station_at(&a, 3900.0, 0.0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running, "line running");
+    assert!(!a.w.svc.lines[l as usize].runs[0].shunts.is_empty(), "line uses shunt");
+    let net = &a.w.net;
+    let mut arr = a.w.svc.lines[l as usize].runs[0].clone();
+    let path = arr.piece_path(net);
+    let k = arr.shunts[0] as usize;
+    assert_eq!(net.shunt_span(&path, k), Some(1));
+    assert!(net.entry_len(path[k]) > arr.seg_off[k + 1] - arr.seg_off[k] + 100.0);
+    // Give the run a stop after path[0] (opposite track of path[k + 2]) so arr_lo = 1 and path[k] is the parting entry.
+    arr.stop_idx.insert(1, 1);
+    let got = super::runrows::dep_throat_m(net, &arr, &path, &Run::default(), &path[k + 1..]);
+    assert!((got - (arr.len - arr.seg_off[k + 1])).abs() < 1e-6);
+}
+
 /// Finding 1: lengthening First or Mid over a waited blueprint crossover re-lays it clear of the longer platform,
 /// keeping the running line's route and round trip unchanged before Construct and running after Construct all.
 fn t7319_lengthen_over_waited_crossover() {
