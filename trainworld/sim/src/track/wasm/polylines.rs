@@ -1004,6 +1004,8 @@ pub(super) fn line_polylines_by<'a>(
             sp[0].is_some().then_some((l, sp))
         })
         .collect();
+    #[cfg(test)]
+    crate::track::scans::count("line_polylines", spines.len());
     let mut pieces: Vec<u32> = spines.iter().flat_map(|(_, sp)| sp.iter().flatten().flat_map(|s| s.path.iter().map(|&p| path_edge(p)))).collect();
     for &(l, _) in &spines {
         if let Some(ls) = svc_of(l) {

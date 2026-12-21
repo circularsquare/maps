@@ -164,13 +164,29 @@ impl TrackApi {
     /// T-4113: of the lines the model noted (`svc.take_changed`), those whose stamp moved since the last take (a bus
     /// or ferry line, or one gone, always), and the stamps taken now, for `keep_stamps`.
     pub(super) fn stamped(&self, a: &mut Ahead, limit: usize) {
+        fn push_rows(out: &mut Vec<f64>, l: u32, rows: Vec<f64>) {
+            out.extend([l as f64, rows.len() as f64]);
+            out.extend(rows);
+        }
         if self.stamps_off {
             a.out.clone_from(&a.noted);
             return;
         }
         if a.noted.first() == Some(&u32::MAX) {
             if a.out.is_empty() {
-                a.now = (0..self.w.net.line_count() as u32).map(|l| (l, self.live_stamp(l).map(|x| x.0))).collect();
+                // Size the whole handover once to avoid doubling a large save's buffer.
+                let mut drawn = Vec::new();
+                a.now = (0..self.w.net.line_count() as u32).map(|l| {
+                    let stamp = self.live_stamp(l).map(|(hash, rows)| {
+                        drawn.push((l, rows));
+                        hash
+                    });
+                    (l, stamp)
+                }).collect();
+                a.rows.reserve_exact(drawn.iter().map(|(_, rows)| 2 + rows.len()).sum());
+                for (l, rows) in drawn {
+                    push_rows(&mut a.rows, l, rows);
+                }
                 a.out.push(u32::MAX);
             }
             return;
@@ -181,8 +197,7 @@ impl TrackApi {
             if s.is_none() || self.stamps.get(l as usize).copied().flatten() != s {
                 a.out.push(l);
                 if let Some((_, rows)) = live {
-                    a.rows.extend([l as f64, rows.len() as f64]);
-                    a.rows.extend(rows);
+                    push_rows(&mut a.rows, l, rows);
                 }
             }
             a.now.push((l, s));

@@ -42,7 +42,7 @@ impl TrackApi {
         self.keep_stamps(a.now);
         a.out
     }
-    /// For the read that just took changed lines: [line, length, line_polylines_of(&[line])...] per listed line stamped then.
+    /// [line, length, line_polylines_of(&[line])...] for each stamped line returned by the take, including a whole read.
     pub fn take_stamped_rows(&mut self) -> Vec<f64> {
         std::mem::take(&mut self.stamped_rows)
     }

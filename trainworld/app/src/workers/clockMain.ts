@@ -468,35 +468,30 @@ function railLists(a: TrackApi, edges: readonly ClockEdge[]) {
   return { edgeRails: edges.map((e) => railMerc.get(e.id)) };
 }
 
-function lineLists(a: TrackApi): ReadonlyMap<number, LineRails> {
+function lineLists(a: TrackApi, lines: readonly ClockLine[]): ReadonlyMap<number, LineRails> {
   const since = stateRows.changedSince(lineRailsRead, 2);
-  cs.timing.nHanded = cs.timing.nBuilt = 0;
+  const ids = since ?? new Set(lines.map((line) => line.id));
+  if (!since) for (const id of lineRails.keys()) if (!ids.has(id)) lineRails.delete(id);
   const put = (id: number, buf: Float64Array | undefined) => {
     if (!buf) lineRails.delete(id);
     else if (!sameBytes(lineRails.get(id)?.key, buf)) lineRails.set(id, lineRailsOf(buf, worldOf));
   };
-  if (!since) {
-    const got = linesById(a.line_polylines());
-    for (const id of lineRails.keys()) if (!got.has(id)) lineRails.delete(id);
-    for (const [id, buf] of got) put(id, buf);
-  } else if (since.size) {
-    const missing: number[] = [];
-    for (const id of since) {
-      const rows = stateRows.stampedRows.get(id);
-      if (!rows) missing.push(id);
-      else {
-        if (postCfg.patchMode === "check" && !sameBytes(a.line_polylines_of(Uint32Array.of(id)), rows)) {
-          console.error(`T-4442 check: line ${id}'s rows from the take differ from a fresh read`);
-        }
-        put(id, rows);
+  const missing: number[] = [];
+  for (const id of ids) {
+    const rows = stateRows.stampedRows.get(id);
+    if (!rows) missing.push(id);
+    else {
+      if (postCfg.patchMode === "check" && !sameBytes(a.line_polylines_of(Uint32Array.of(id)), rows)) {
+        console.error(`T-4442 check: line ${id}'s rows from the take differ from a fresh read`);
       }
+      put(id, rows);
     }
-    cs.timing.nHanded = since.size - missing.length;
-    cs.timing.nBuilt = missing.length;
-    if (missing.length) {
-      const got = linesById(a.line_polylines_of(Uint32Array.from(missing)));
-      for (const id of missing) put(id, got.get(id));
-    }
+  }
+  cs.timing.nHanded = ids.size - missing.length;
+  cs.timing.nBuilt = missing.length;
+  if (missing.length) {
+    const got = linesById(a.line_polylines_of(Uint32Array.from(missing)));
+    for (const id of missing) put(id, got.get(id));
   }
   stateRows.stampedRows.clear();
   lineRailsRead = stateRows.readNumber;
@@ -651,7 +646,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   if (postCfg.patchMode === "check") { const bad = platformLines.differs(edges, lines); if (bad.length) console.error(`T-4291 check: the platforms' ${bad.join(", ")} from changes differ from whole ones`); }
   const tq3 = performance.now(); cs.timing.sLines = tq3 - tq2;
   const betweenAtLines = rowsBetween;
-  const lineRailsNow = rowsOnly ? undefined : lineLists(a);
+  const lineRailsNow = rowsOnly ? undefined : lineLists(a, lines);
   if (!rowsOnly) cs.timing.sLineRails = performance.now() - tq3;
   const w = stateRows.work;
   cs.timing.sTake = w.takeMs;
