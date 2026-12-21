@@ -95,10 +95,12 @@ Each is run on the present code first and must fail there. The twin is the same 
 - trainworld/sim/src/track/world/ops.rs#apply_raw#apply_host_edit#apply_spread_updates#SpreadPlan#SpreadBefore
 - trainworld/sim/src/track/world/reroute.rs#apply_rerouted_inner#end_ops#marked#merge_derived
 - trainworld/sim/src/track/world/impact.rs#OpInfo#Frozen
-- trainworld/sim/src/track/world/history.rs#sketch_ended
+- trainworld/sim/src/track/world/history.rs#sketch_ended#move_plan_before#move_plan_adjust
+- trainworld/sim/src/track/world/remap.rs#TrackRemap
 - trainworld/sim/src/track/wasm/addtrack_tests.rs#t6491_added_tracks_join_free_tracks_they_line_up_with#t6491_an_added_track_never_merges#t7227_a_cut_host_edits_as_its_split_twin (new)
 - trainworld/docs/track-rules.md (Check column only: E32 gets `t7329_prices_joined_passage_and_scissors` back, R32 gets the new test)
 
+## Done and time
 **Done:** `agent_cargo.py test --full`, `agent_cargo.py wasm`, `edit-work.mjs t7227`, `held-saves.mjs`, `npm run check --prefix trainworld/app`, `gates.mjs --change feature`.
 
 **Time:** about 80 minutes for one Neon worker on this tree: 35 code, 25 tests, 20 closing. This is a guess from the size: the token log has no Neon run of this kind to compare with.
