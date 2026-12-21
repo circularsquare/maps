@@ -1,5 +1,7 @@
 # T-7348 plan: stations joined by a ferry port share one name
 
+**Call made mid-build, 12-21 10:23 (orchestrator, to t7348):** The review passed (artifacts/trainworld/review/t7348-opus-review.md). Two things: 1) docs/ui-map.md line 723 says a port never gives the complex its name; that is not true yet in the Stations tab row, the station panel and the far-out map label, so word it to what is true now (T-7353 does the rest). 2) Your WASM bindings are old: run agent_cargo.py wasm before the typecheck. Then the closing steps, and the plan's one game run showing two stations joined by a port with one name, since no test covers the names in the app.
+
 Written 12-21 by a read-only planner against master 75a773dc3 (T-7310 and T-7335 in). Nothing was run. Sim paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`.
 
 **At the top:** no goal less true, nothing refused, nothing saved. Track rules: 0 rows added, removed or reworded. Her answer: "do whatevers consistent".
