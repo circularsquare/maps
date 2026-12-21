@@ -1,5 +1,7 @@
 # T-7265 plan: on Auto, a save's own measurements let the first load share its biggest zone
 
+**Call made mid-build, 12-21 03:37 (orchestrator, to t7265):** The review passed with no fixes: artifacts/trainworld/review/t7265-neon-review.md. Run the closing steps for this tree and fix what fails. Write the DECISIONS.md line you mention into notes/T-7265.md, word for word, at most 50 words with its source; I add it at landing. The timing against master is mine and runs beside you, so it is not left over from your side: if the closing steps pass, end with Fate: done.
+
 ## Step 0 is done: build it (orchestrator 2, 12-21)
 boblovespi's New York day 489 on m-1221, four runs in turns, the same 16,429,157 rail trips in each: trips calculated in 97.7 and 94.7 s on Auto, 75.1 and 78.8 s with 3 workers. Busiest worker 75-79 s against 50. Peak tab memory the same within the spread (about 2,090 and 2,079 MB).
 
