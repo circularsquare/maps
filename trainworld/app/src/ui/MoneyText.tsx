@@ -1,7 +1,8 @@
 // A money figure in the panels, in the alert red while it is negative (T-722). `dollars` is in
 // dollars, as `money` takes it; `cash` writes it to four figures (`moneyCash`) instead of three.
 
-import { money, moneyCash, moneyNegative, withFullSymbol } from "../game/format";
+import { FARE_LIMIT } from "../game/fareCurve";
+import { distUnit, moneyWhole, perDistance, smallMoney, money, moneyCash, moneyNegative, withFullSymbol } from "../game/format";
 import { t, tNumber } from "../i18n";
 import type { Vehicle } from "../game/vehicle";
 
@@ -23,4 +24,8 @@ export function Money({ dollars, cash, full }: { dollars: number; cash?: boolean
   const shown = cash ? moneyCash(dollars) : money(dollars);
   const text = full ? withFullSymbol(shown) : shown;
   return moneyNegative(dollars) ? <span class="money-neg">{text}</span> : <>{text}</>;
+}
+
+export function FareLimitNote() {
+  return <li><span class="small muted" style={{ gridColumn: "1 / -1", whiteSpace: "normal" }}>{t("moneyTab.fareLimit", { base: moneyWhole(FARE_LIMIT.base), rate: smallMoney(perDistance(FARE_LIMIT.perKm)), unit: distUnit() })}</span></li>;
 }

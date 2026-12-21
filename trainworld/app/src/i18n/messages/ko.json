@@ -1713,6 +1713,7 @@
   "moneyTab.daysLeft": "남은 일수",
   "moneyTab.fare": "요금",
   "moneyTab.fareCustom": "고급 요금 설정에서 설정됨",
+  "moneyTab.fareLimit": "승객이 내는 최대 요금은 {base}에 {unit}당 {rate}를 더한 금액입니다",
   "moneyTab.fareImpact": "요금 변경 예상 효과",
   "moneyTab.fareScale": "요금 배수",
   "moneyTab.fares": "요금",

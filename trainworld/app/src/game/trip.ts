@@ -68,7 +68,7 @@ export interface TripRoute {
   /** index into `TripPeriod.pairs` */
   pair: number;
   legs: TripLeg[];
-  /** T-3578: the largest own fare multiple of the lines it rides, which its base fare is times; absent for 1 */
+  /** T-3578: the route base multiplier after the trip limit; absent for 1 */
   baseMul?: number;
 }
 

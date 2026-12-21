@@ -1713,6 +1713,7 @@
   "moneyTab.daysLeft": "Kalan gün",
   "moneyTab.fare": "Ücret",
   "moneyTab.fareCustom": "Gelişmiş ücretlerde ayarlandı",
+  "moneyTab.fareLimit": "Yolcular en fazla {base} artı {unit} başına {rate} öder",
   "moneyTab.fareImpact": "Ücret değişikliğinin tahmini etkisi",
   "moneyTab.fareScale": "ücret çarpanı",
   "moneyTab.fares": "Ücretler",

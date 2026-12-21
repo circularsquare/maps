@@ -39,12 +39,9 @@ export interface LineDemand {
   /** T-1255: the riders coming to each platform, laid out as `board` and at least it; those beyond
    * it demand's hold turned away there, this line's trains full (T-5901), and a full platform turns them away */
   arrive?: Float32Array[];
-  /** per period, US$: what the fare curve adds beyond its first stretch's base and rate on the
-   * trips that ride this line, by km (T-1143, T-1516, the sim's `fare_extra`); absent or 0 while the curve is a
-   * straight line */
+  /** Distance and zone adjustments after the trip limit, plus transfer fares, US$ per period. */
   fareX?: number[];
-  /** T-3578: per period, US$: what the lines' own multiples add past one base on the trips riding this line, by
-   * km (the sim's `base_extra`); income adds the network's to the base fares `baseTrips` shares out */
+  /** Line multiples and the trip limit adjust the shared base pool, US$ per period. */
   baseX?: number[];
   /** T-324: from the free-flow estimate of a solve still running. A line new or changed since the
    * shown final result gets these first figures early, and the final round replaces them. */

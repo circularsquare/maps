@@ -48,7 +48,7 @@ impl DemandApi {
         let walk0 = self.walk_all * p.period_share as f64;
         let net = Self::period_net(svc, q);
         let mut g = build_graph(&net, &p);
-        put_fares(&mut g, &self.fare_curve, &self.fare_zones, &self.fare_km, &self.fare_mul, &self.base_mul, &self.base_at, self.base.fare_min, self.fare_per_km, self.base.fare_w);
+        put_fares(&mut g, &self.fare_curve, &self.fare_zones, &self.fare_km, &self.fare_mul, &self.base_mul, &self.base_at, self.base.fare_min, self.fare_per_km, self.base.fare_w, self.fare_limit);
         let no_crowding = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &no_crowding);
         let xi = xfer_index(&g);
@@ -83,7 +83,7 @@ impl DemandApi {
         if g.rn_ride.len() != src.g.rn_ride.len() || g.n != src.g.n {
             return false;
         }
-        put_fares(&mut g, &self.fare_curve, &self.fare_zones, &self.fare_km, &self.fare_mul, &self.base_mul, &self.base_at, self.base.fare_min, self.fare_per_km, self.base.fare_w);
+        put_fares(&mut g, &self.fare_curve, &self.fare_zones, &self.fare_km, &self.fare_mul, &self.base_mul, &self.base_at, self.base.fare_min, self.fare_per_km, self.base.fare_w, self.fare_limit);
         let no_crowding = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &no_crowding);
         let xi = xfer_index(&g);
@@ -301,14 +301,11 @@ impl DemandApi {
     pub fn alight(&self, q: usize) -> Vec<f32> {
         self.per.get(q).and_then(|p| p.as_ref()).map_or(vec![], |st| self.svc().out_split(st.avg.rn_alight.clone()))
     }
-    /// The fare curve's extra in period `q` (T-1143), US$, at each route node where the trips paying
-    /// it first board: what the trips pay beyond the base and the first stretch's rate per km; with
-    /// the transfer fares (T-1801) at the route nodes riders board after changing.
+    /// Distance and zone adjustments including the fare limit, plus transfers, in US$ per route node.
     pub fn fare_extra(&self, q: usize) -> Vec<f32> {
         self.per.get(q).and_then(|p| p.as_ref()).map_or(vec![], |st| self.svc().out_split(fare_extra_usd(&st.avg.rn_fare_x, &st.p, &st.g, &st.xi, &st.xfer)))
     }
-    /// T-3578: what the base's own multiples add past one base in period `q`, US$ (below 0 under 1), on the km
-    /// ridden from each route node; all 0 while no line has one. Income adds it to the base fares it shares out.
+    /// Line multiples and the fare limit adjust the shared base pool, in US$ per route node.
     pub fn base_extra(&self, q: usize) -> Vec<f32> {
         self.per.get(q).and_then(|p| p.as_ref()).map_or(vec![], |st| self.svc().out_split(fare_x_usd(&st.avg.rn_base_x, st.p.fare_w)))
     }

@@ -1873,6 +1873,7 @@
   "moneyTab.daysLeft": "الأيام المتبقية",
   "moneyTab.fare": "الأجرة",
   "moneyTab.fareCustom": "مضبوطة في أجور متقدمة",
+  "moneyTab.fareLimit": "يدفع الركاب بحد أقصى {base} بالإضافة إلى {rate} لكل {unit}",
   "moneyTab.fareImpact": "الأثر التقديري لتغيير الأجرة",
   "moneyTab.fareScale": "مقياس الأجرة",
   "moneyTab.fares": "الأجور",

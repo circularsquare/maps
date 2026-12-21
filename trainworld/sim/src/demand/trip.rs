@@ -498,6 +498,19 @@ pub(crate) fn routes(g: &Graph, sk: &Skims, p: &Params, a: usize, t: usize, min_
             }
         }
     }
+    if g.fare_curve.limit.is_some() {
+        for (_, legs) in &mut out {
+            let Some(first) = legs.first() else { continue };
+            let rides = legs.iter().filter(|l| l.kind == 1);
+            let km = rides.clone().map(|l| l.km).sum();
+            let rest = rides.map(|l| l.fare).sum();
+            let factor = g.fare_curve.held(g.fare_curve.base * first.base_mul, rest, km);
+            for l in legs {
+                l.base_mul *= factor;
+                l.fare *= factor;
+            }
+        }
+    }
     // T-3888: a train's way in on the first ride, out on the last
     if !g.rn_in.is_empty() {
         for (_, legs) in &mut out {

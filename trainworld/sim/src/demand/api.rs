@@ -264,6 +264,7 @@ pub struct DemandApi {
     pub(crate) fare_zones: FareZones,
     /// The fare curve's knots, km and US$ in pairs (T-883, `set_fare_curve`); empty for the straight line.
     pub(crate) fare_curve: Vec<f32>,
+    pub(crate) fare_limit: Option<(f32, f32)>,
     open_ms: f64,
     /// The complex of each station of the next `set_network` (`set_complexes`, T-161).
     complex_in: Vec<u32>,

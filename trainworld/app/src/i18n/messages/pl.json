@@ -1803,6 +1803,7 @@
   "moneyTab.daysLeft": "Pozostałe dni",
   "moneyTab.fare": "Taryfa",
   "moneyTab.fareCustom": "Ustawiono w Zaawansowanych taryfach",
+  "moneyTab.fareLimit": "Pasażerowie płacą najwyżej {base} plus {rate} za każdy {unit}",
   "moneyTab.fareImpact": "Szacowany wpływ zmiany taryfy",
   "moneyTab.fareScale": "skala taryfy",
   "moneyTab.fares": "Taryfy",

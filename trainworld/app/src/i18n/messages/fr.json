@@ -1713,6 +1713,7 @@
   "moneyTab.daysLeft": "Jours restants",
   "moneyTab.fare": "Tarif",
   "moneyTab.fareCustom": "Défini dans Tarifs avancés",
+  "moneyTab.fareLimit": "Les voyageurs paient au maximum {base} plus {rate} par {unit}",
   "moneyTab.fareImpact": "Effet estimé du changement de tarif",
   "moneyTab.fareScale": "échelle des tarifs",
   "moneyTab.fares": "Tarifs",

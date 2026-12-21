@@ -78,6 +78,7 @@ impl IntercityApi {
         }
         // the other nodes were needed to reach the stations, but only the stations are read and priced
         col.truncate(g.n_st);
+        let km = g.fare_curve.limit.map(|_| col.clone());
         if g.fare_curve.zones.is_empty() {
             for (i, v) in col.iter_mut().enumerate() {
                 let k = *v;
@@ -107,6 +108,14 @@ impl IntercityApi {
             }
         }
         // T-3718: read by the station a trip starts from
+        if let Some(km) = km {
+            let c = &g.fare_curve;
+            for (i, v) in col.iter_mut().enumerate() {
+                if i != dst {
+                    *v += (c.held(c.base, *v, km[i]) - 1.0) * (c.base + *v);
+                }
+            }
+        }
         st.start_column(col);
     }
     /// T-1229: each served everyday pair's kind, home place, rail legs in period `q` and the

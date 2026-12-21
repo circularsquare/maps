@@ -3297,3 +3297,19 @@ fn elsewhere_split_by_country() {
     let e = api.place_elsewhere_split(place, AVERAGE, &parts(even, Some((0, 1.01)))).unwrap_err();
     assert!(e.contains(&format!("p{place}")) && e.contains("country_parts.py"), "{e}");
 }
+
+// docs/track-and-service.md "Fares and the ledgers"
+#[test]
+fn income_groups_weigh_the_limited_fare() {
+    let mut a = api();
+    network(&mut a, 6., 1.);
+    a.zone_fx = vec![1.; a.m.zones.len()];
+    a.set_fare_limit(500., 5.);
+    a.set_fares(600., 0.2, &[1.; 14]).unwrap();
+    assert!(a.solve(0));
+    let per = a.per(0).unwrap();
+    let g = &per.g;
+    let sk = skims_for(g, &per.p, &[true; 5]);
+    let fares = a.pair_km(g, &[true; 5], |dst| Some(sk.strategy(sk.slot[dst] as usize)));
+    assert!(((fares[4] + per.p.fare_min) / per.p.fare_w - 520.).abs() < 0.001);
+}

@@ -5,10 +5,11 @@
 // Room is left below the countries for fare zones (T-3740) and a fare per stop (T-3744).
 // docs/ui-panels.md "Advanced fares".
 
+import { FareLimitNote } from "./MoneyText";
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { brtFare, busFare, fareAt, HSR_FARE, hsrFare, isCustomCurve, MAX_NODES, NODE_KM, scaleNodes, transferFare, type FareArea, type FareNode, type Fares } from "../game/fareCurve";
+import { brtFare, busFare, fareAt, HSR_FARE, hsrFare, isCustomCurve, passesLimit, MAX_NODES, NODE_KM, scaleNodes, transferFare, type FareArea, type FareNode, type Fares } from "../game/fareCurve";
 import { chargedPrices, MAX_ZONES } from "../game/fareZones";
 import { newArea, removeArea, renameArea, setAreaOff, setZonePrice, startPainting, topZone } from "../game/fareZonePaint";
 import { roundTo } from "../game/currency";
@@ -242,6 +243,7 @@ function Panel({ start }: { start: string }) {
               </span>
             </li>
             <KindFareRows f={f} transfer={<TransferFareRow fare={transferFare(f)} base={f.nodes[0]?.[1] ?? f.base} scale={scale} />} />
+            {passesLimit(shown, 1) && <FareLimitNote />}
           </>} />
         <FareEffect preview={panelPreview.value} scale={scale} />
         <FareAreas f={f} scale={rate} />

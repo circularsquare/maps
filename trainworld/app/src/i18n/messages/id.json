@@ -1713,6 +1713,7 @@
   "moneyTab.daysLeft": "Sisa hari",
   "moneyTab.fare": "Tarif",
   "moneyTab.fareCustom": "Diatur di Tarif lanjutan",
+  "moneyTab.fareLimit": "Penumpang membayar paling banyak {base} ditambah {rate} per {unit}",
   "moneyTab.fareImpact": "Perkiraan dampak perubahan tarif",
   "moneyTab.fareScale": "skala tarif",
   "moneyTab.fares": "Tarif",

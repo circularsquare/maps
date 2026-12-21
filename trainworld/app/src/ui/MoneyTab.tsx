@@ -1,12 +1,13 @@
 // The Money tab: cash, the ledger, the fare curve and the fleet.
 
+import { FareLimitNote } from "./MoneyText";
 import { boatRunRule, boatsText, busesText, busRouteRule, busRunRule, currencySpec, fromShown, money, moneyCash, price, priceTyped, runCostHere, runCostLine, runCostRule, toShown, upkeepLines } from "../game/format";
 import { roundTo } from "../game/currency";
 import { borrow, repay, setFareBus, setFareCityScale, setFareFerry, setFareHsr, setFareRef, setFareScale, setFareTransfer, stationsById, world } from "../game/world";
 import { LOAN_AMOUNTS, LOAN_RATE, LOAN_TERM, loanAllowed, loanBalance, loanPayment, loanProfit, type Loan } from "../game/loan";
 import { liveMoney, moneyState, stationCity, stationCountry } from "../game/money";
 import { cityById, HOME_CITY, isCity, viewedZone, zoneCountry } from "../game/cities";
-import { BRT_FARE, brtFare, BUS_FARE, busFare, FERRY_FARES, ferryFare, HSR_FARE, hsrFare, isCustomCurve, scaleNodes, tidyHsr, tidyTransfer, transferFare, type FareNode, type Fares } from "../game/fareCurve";
+import { BRT_FARE, brtFare, BUS_FARE, busFare, FERRY_FARES, ferryFare, HSR_FARE, hsrFare, isCustomCurve, passesLimit, scaleNodes, tidyHsr, tidyTransfer, transferFare, type FareNode, type Fares } from "../game/fareCurve";
 import { boatOf, boatRunKm, boatStock, MEDIUM, type Boat } from "../game/boats";
 import { shownEstimate } from "../game/fareEstimate";
 import { faresIn, roundedDefault } from "../game/fareDefault";
@@ -413,6 +414,7 @@ export function MoneyTab() {
           <FerryFareRows fares={m.fares} sizes={kinds.boats} />
           <TransferFareRow fare={transferFare(m.fares)} base={m.fares.nodes[0]?.[1] ?? m.fares.base} scale={scale} />
           <FareScaleRow f={m.fares} place={place} />
+          {passesLimit(shown, 1) && <FareLimitNote />}
         </>} />
       <FareEffect preview={farePreview.value} scale={scale} />
       <MoneyHistory zone={zone} />

@@ -150,6 +150,7 @@ pub struct FareCurve {
     pub min: Vec<f32>,
     pub base: f32,
     pub rate: f32,
+    pub limit: Option<(f32, f32)>,
     /// T-3740, T-3758: the fare zones, which take the curve's place on zone rides (`ZoneWork`); empty
     /// with none. `base` and `rate` are set whenever these are.
     pub zones: FareZones,
@@ -213,11 +214,23 @@ impl FareZones {
 }
 
 impl FareCurve {
+    pub fn held(&self, base: f32, rest: f32, km: f32) -> f32 {
+        if let Some((at, rate)) = self.limit {
+            let max = at + rate * km;
+            if base + rest > max {
+                return max / (base + rest);
+            }
+        }
+        1.0
+    }
+    pub(super) fn cuts(&self, m: f32, km: f32, kmw: f32, extra: f32) -> (f32, f32) {
+        let (base, rest) = (self.base * m, self.rate * kmw + extra);
+        let cut = self.held(base, rest, km) - 1.0;
+        (base * cut, rest * cut)
+    }
     pub fn is_line(&self) -> bool {
         self.km.len() < 2
     }
-    /// Whether every trip pays the straight line (no curve, no fare zones): its fare km are then
-    /// never needed.
     pub fn flat(&self) -> bool {
         self.is_line() && self.zones.is_empty()
     }
@@ -973,6 +986,8 @@ macro_rules! with_ids {
     };
 }
 
+pub(super) use with_ids;
+
 /// `trip_km` with each route node's fare km to the next stop given (`Graph::rn_km`'s layout).
 pub fn trip_km_on(g: &Graph, st: Strategy, dst: usize, hop_km: &[f32], km: &mut Vec<f32>, dep: &mut Vec<(u32, f32)>) {
     with_ids!(st, |next, order| trip_km_in(g, st, dst, next, order, hop_km, km, dep))
@@ -1121,90 +1136,6 @@ pub fn base_extra(g: &Graph, mb: f32) -> f32 {
 pub fn fare_mul_of(km: f32, kmw: f32) -> f32 {
     if km > 0.0 { kmw / km } else { 1.0 }
 }
-
-/// The fare curve's extra on the trips towards `dst` (`col(src)` riders from each station), each
-/// trip's at its station pair's expected km (`trip_km`, already in `km`): the curve's part of the
-/// fare that the base and rate leave out, perceived minutes. It is added into `out` per route node
-/// by the km ridden from it, so each line a trip rides takes its share by km and none goes below
-/// its base and rate (T-1516): each trip's extra a km goes along its strategy as `assign` splits
-/// the riders and as `trip_km` counts the km. `q`: scratch.
-pub fn board_extra(g: &Graph, st: Strategy, dst: usize, col: impl Fn(usize) -> f32, km: &[f32], dep: &mut Vec<(u32, f32)>, q: &mut Vec<f32>, out: &mut [f32]) {
-    let hops = if g.rn_kmw.is_empty() { &g.rn_km } else { &g.rn_kmw };
-    with_ids!(st, |next, order| board_extra_in(g, st, dst, next, order, col, km, |src| g.fare_curve.extra(km[src]), hops, dep, q, out))
-}
-
-/// T-3578: the base multiplier's part of the trips towards `dst` (`base_extra` on each start
-/// station's multiplier in `mb`, `trip_base_mul`), into `out` as `board_extra` puts the curve's: by
-/// the plain km ridden from each route node, so a line at 0 still takes its share.
-#[allow(clippy::too_many_arguments)]
-pub fn board_base(g: &Graph, st: Strategy, dst: usize, col: impl Fn(usize) -> f32, km: &[f32], mb: &[f32], dep: &mut Vec<(u32, f32)>, q: &mut Vec<f32>, out: &mut [f32]) {
-    with_ids!(st, |next, order| board_extra_in(g, st, dst, next, order, col, km, |src| g.base_pair(src, dst) * base_extra(g, mb[src]), &g.rn_km, dep, q, out))
-}
-
-/// Each trip's `extra(src)` spread along its strategy by `hops` a km of its `km`.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn board_extra_in<I: Id>(g: &Graph, st: Strategy, dst: usize, next: &[I], order: &[I], col: impl Fn(usize) -> f32, km: &[f32], extra: impl Fn(usize) -> f32, hops: &[f32], dep: &mut Vec<(u32, f32)>, q: &mut Vec<f32>, out: &mut [f32]) {
-    let (s, n) = (g.n_st, g.n);
-    let end = n + st.change.len();
-    q.clear();
-    q.resize(end, 0.0);
-    let mut any = false;
-    for src in 0..s {
-        let f = col(src);
-        if f == 0.0 || src == dst || !(km[src] > 0.0) {
-            continue;
-        }
-        let x = f * extra(src);
-        if x != 0.0 {
-            q[src] = x / km[src];
-            any = true;
-        }
-    }
-    if !any {
-        return;
-    }
-    let on_train = |v: usize| (s..n).contains(&next[v].ix());
-    let hop = |r: usize| hops.get(r).copied().unwrap_or(0.0);
-    // the reverse of the settle order: every node is reached after all that feed it
-    for &id in order.iter().rev() {
-        let id = id.ix();
-        let v = q[id];
-        if v == 0.0 || id == dst {
-            continue;
-        }
-        if id < s || id >= n {
-            departures(g, st.board, st.change, st.share, id, dep);
-            let sum: f32 = dep.iter().map(|d| d.1).sum();
-            if !(sum > 0.0) {
-                continue;
-            }
-            for &(e, a) in dep.iter() {
-                let r = g.adj_to[e as usize] as usize - s;
-                let w = v * a / sum;
-                if on_train(s + r) {
-                    q[s + r] += w;
-                } else {
-                    // a boarding rides a stop first (T-1055)
-                    out[r] += w * hop(r);
-                    let nx = g.rn_next[r] as usize;
-                    if nx < end {
-                        q[nx] += w;
-                    }
-                }
-            }
-        } else {
-            let nx = next[id].ix();
-            if nx >= end {
-                continue;
-            }
-            if on_train(id) {
-                out[id - s] += v * hop(id - s);
-            }
-            q[nx] += v;
-        }
-    }
-}
-
 
 /// One destination's strategy, as a `Skims` slot holds it.
 pub struct DestStrategy {
@@ -1473,11 +1404,12 @@ impl<'a> DestSearch<'a> {
             // T-3758: under fare zones a trip's fare follows its rides (`ZoneWork`)
             let zoned = !curve.zones.is_empty();
             let bent = !curve.flat() && !zoned;
-            let weighed = bent && !q.g.rn_kmw.is_empty();
+            let need_km = bent || curve.limit.is_some();
+            let weighed = need_km && !q.g.rn_kmw.is_empty();
             if zoned {
                 self.zw.run(q.g, d.view(), dst, &q.g.rn_km, &q.g.rn_kmw, &mut self.dep);
             }
-            if bent {
+            if need_km {
                 trip_km(q.g, d.view(), dst, &mut self.km, &mut self.dep);
             }
             if weighed {
@@ -1511,7 +1443,13 @@ impl<'a> DestSearch<'a> {
                 // The first boarding is not a transfer; the trip's base fare is added later.
                 let x = if zoned { self.zw.extra_less_free(src, q.g.xfer_fare) } else if bent { curve.extra(self.km[src]) * if weighed { fare_mul_of(self.km[src], self.kmw[src]) } else { 1.0 } } else { 0.0 };
                 let change = q.p.change_at(q.g.change_f(src));
-                let b = if based || base_at { base_extra(q.g, q.g.base_pair(src, dst) * if based { self.mb[src] } else { 1.0 }) } else { 0.0 };
+                let m = if based || base_at { q.g.base_pair(src, dst) * if based { self.mb[src] } else { 1.0 } } else { 1.0 };
+                let mut b = if based || base_at { base_extra(q.g, m) } else { 0.0 };
+                if curve.limit.is_some() {
+                    let km = self.km[src];
+                    let (fixed, distance) = curve.cuts(m, km, if weighed { self.kmw[src] } else { km }, if zoned { self.zw.extra(src) } else { x });
+                    b += fixed + distance;
+                }
                 let b = if ends { b + self.ends[src] } else { b };
                 col.push(q.dist[src] - change + x + b);
                 if entries {

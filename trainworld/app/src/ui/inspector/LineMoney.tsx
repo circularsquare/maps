@@ -5,8 +5,8 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { dateName, shortDate } from "../../game/days";
-import { FARE_MAX, LINE_FARE_MAX, lineFareMul, ownLineFare, tidyLineFare } from "../../game/fareCurve";
-import { baseFareIn } from "../../game/fareDefault";
+import { FARE_MAX, LINE_FARE_MAX, lineFareMul, ownLineFare, passesLimit, tidyLineFare } from "../../game/fareCurve";
+import { cityFareScales } from "../../game/fareDefault";
 import { money, moneyWhole } from "../../game/format";
 import { liveMoney, moneyState, stationFareCity } from "../../game/money";
 import { boatOf } from "../../game/boats";
@@ -16,7 +16,7 @@ import type { LineInput } from "../../game/types";
 import type { Vehicle } from "../../game/vehicle";
 import { t, tNumber, tRich } from "../../i18n";
 import { barTop, FareCostBars, type BarCol } from "../MoneyHistory";
-import { runningRow } from "../MoneyText";
+import { FareLimitNote, runningRow } from "../MoneyText";
 import { Icon, Segmented, Stepper } from "../widgets";
 
 const H = 64, DAYS = 30, CAP_SHOWN_MS = 5000;
@@ -37,15 +37,20 @@ export function LineFare({ l }: { l: LineInput }) {
   if (!m) return null;
   const mul = ownLineFare(m.fares, l.id);
   const text = (v: number) => `${tNumber(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
-  // highest base fare charged across the line's stops, US$ (its own country's, or city's with fares by city)
-  let baseUsd = 0;
+  let highestBase = 0, highestRate = 0;
+  const include = (city: string | null) => {
+    const { base, rate } = cityFareScales(city, m.fares);
+    highestBase = Math.max(highestBase, base);
+    highestRate = Math.max(highestRate, rate);
+  };
   if (w && l.stops.length) {
     const stAt = stationsById(w), busAt = busStopsById(w);
     for (const id of l.stops) {
       const s = stAt.get(id) ?? busAt.get(id);
-      baseUsd = Math.max(baseUsd, baseFareIn(m.fares, s ? stationFareCity(s) : null));
+      include(s ? stationFareCity(s) : null);
     }
-  } else baseUsd = baseFareIn(m.fares, null);
+  } else include(null);
+  const baseUsd = (m.fares.nodes[0]?.[1] ?? m.fares.base) * highestBase;
   const set = (v: number): boolean => {
     const next = tidyLineFare(v);
     if (next > mul && baseUsd * next > FARE_MAX + 1e-6) { setCapAt(Date.now()); return false; }
@@ -74,6 +79,7 @@ export function LineFare({ l }: { l: LineInput }) {
         <Stepper value={text(mul)} wide label={t("lineMoney.fareLabel")} onStep={(d) => { if (d < 0 ? mul <= 0 : mul >= LINE_FARE_MAX) return false; return set(Math.round(mul * 100) / 100 + d * 0.05); }}
           type={{ text: mul.toFixed(2), set, tip: t("lineMoney.fareTip") }} />
       </li>
+      {passesLimit(m.fares.nodes, mul * highestBase, mul * kindMul * highestRate) && <FareLimitNote />}
       {capAt > 0 && <li class="line-fare-cap" role="alert">{t("lineMoney.fareCap", { max: moneyWhole(FARE_MAX) })}</li>}
     </ul>
   );

@@ -5,7 +5,7 @@ import { cityById, worldToCity, worldToLonLat, type CityId } from "../game/citie
 import { PURPOSE_KEYS } from "../game/purposeTable";
 import { PERIODS } from "../game/periods";
 import { DEMAND_DAYS } from "../game/days";
-import { curveKnots, scaledKnots, transferFare } from "../game/fareCurve";
+import { curveKnots, FARE_LIMIT, scaledKnots, transferFare } from "../game/fareCurve";
 import { countryFareScales, faresIn, meanScale, roundedDefault } from "../game/fareDefault";
 import { demandZones } from "../game/fareZones";
 import { fareFactors, fareScale, fareWeight, marketFareWeight } from "../game/income";
@@ -137,6 +137,7 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
       if (p instanceof DemandApi) layoutAt(p, ctx.version, ctx.exactLayout);
       p.set_ferry(m.ferry ?? new Uint8Array(0)); // T-2196, T-3892: the outings' fans and the commute's
     }
+    p.set_fare_limit(FARE_LIMIT.base, FARE_LIMIT.perKm);
     p.set_fares(rounded ? rounded.base : m.fare.base * scale, rounded ? rounded.perKm : m.fare.perKm * scale, m.hopKm);
     const nSt = m.stXY.length / 2, ownRateF = Math.fround(own.rate), ownBaseF = Math.fround(own.base);
     let anyRate = false, anyBase = false;

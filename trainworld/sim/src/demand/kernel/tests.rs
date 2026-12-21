@@ -3009,3 +3009,68 @@ fn t6545_end_loop_stem_wait_is_half_headway_loop_is_own() {
     let loop_want = first_two(2.0, 9.0, 10.0).0;
     assert!((sk.r[3 * s + 4] - loop_want).abs() < 1e-4, "loop wait: {} vs {loop_want}", sk.r[3 * s + 4]);
 }
+
+// docs/track-and-service.md "Fares and the ledgers"
+#[test]
+fn trip_limit_agrees_in_choice_income_and_routes() {
+    let p = common_test_params();
+    let net = common_test_net(&[&[0, 1], &[1, 2, 3]], &[12.0, 12.0], &[2.0, 6.0]);
+    let km = [5., 0., 5., 0., 20., 20., 0., 20., 20., 0.];
+    let mut free = build_graph(&net, &p);
+    set_crowding(&mut free, &[1.; 10]);
+    let plain = skims(&free, &p);
+    let w = p.fare_w;
+    for zoned in [false, true] {
+        for base in [2.5, 800.] {
+            let mut g = build_graph(&net, &p);
+            let mul: Vec<f32> = g.rn_line.iter().map(|&l| if l == 0 { 1. } else { 10. }).collect();
+            let zones = if zoned {
+                FareZones { st: vec![257, 258, 257, 258], off: vec![0, 2], min: vec![base + 1., base + 3.], ..Default::default() }
+            } else { FareZones::default() };
+            crate::demand::api::put_fares(&mut g, &[0., base, 5., base + 1., 45., base + 4.], &zones,
+                &km, &mul, &mul, &[1., 2., 2., 1.], base * w, 0.2 * w, w, None);
+            set_crowding(&mut g, &[1.; 10]);
+            let off = skims(&g, &p);
+            g.fare_curve.limit = Some((500. * w, 5. * w));
+            let sk = skims(&g, &p);
+            for (i, a) in [0_f32, 5., 25., 45.].into_iter().enumerate() {
+                for (j, b) in [0_f32, 5., 25., 45.].into_iter().enumerate() {
+                    if i == j { continue; }
+                    let pair = i * 4 + j;
+                    let mut od = [0.; 16];
+                    od[pair] = 2.;
+                    let l = assign(&g, &sk, &od);
+                    if base < 500. {
+                        let before = assign(&g, &off, &od);
+                        for (x, y) in [(&sk.r, &off.r), (&l.rn_base_x, &before.rn_base_x), (&l.rn_fare_x, &before.rn_fare_x)] {
+                            assert!(x.iter().zip(y.iter()).all(|(a,b)| a.to_bits() == b.to_bits()));
+                        }
+                        continue;
+                    }
+                    let limit = (500. + 5. * (a - b).abs()) * w;
+                    let choice = sk.r[pair] - plain.r[pair] + base * w;
+                    assert!((choice - limit).abs() < 0.02, "{i}->{j} {choice} vs {limit}");
+                    let mut paid = 2. * base * w * g.base_pair(i, j);
+                    for r in 0..km.len() {
+                        let share = l.seg[r] * g.rn_fare[r] + l.rn_fare_x[r];
+                        assert!(share >= -0.001);
+                        paid += share + l.rn_base_x[r];
+                    }
+                    assert!((paid - 2. * limit).abs() < 0.05, "{i}->{j} {paid} vs {}", 2. * limit);
+                    let routes = crate::demand::trip::routes(&g, &sk, &p, i, j, 0.01);
+                    assert!(!routes.is_empty());
+                    for (_, legs) in routes {
+                        let fare = base * w * legs[0].base_mul + legs.iter().map(|l| l.fare).sum::<f32>();
+                        assert!((fare - limit).abs() < 0.02);
+                    }
+                }
+            }
+        }
+    }
+    let mut g = build_graph(&net, &p);
+    let mul: Vec<f32> = g.rn_line.iter().map(|&l| l as f32).collect();
+    crate::demand::api::put_fares(&mut g, &[], &FareZones::default(), &km, &mul, &mul, &[], 800. * w, w, w, Some((500., 5.)));
+    set_crowding(&mut g, &[1.; 10]);
+    let l = assign(&g, &skims(&g, &p), &[1.; 16]);
+    assert!(l.rn_fare_x.iter().all(|x| x.is_finite()));
+}

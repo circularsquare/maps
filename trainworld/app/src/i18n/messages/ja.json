@@ -1713,6 +1713,7 @@
   "moneyTab.daysLeft": "残り日数",
   "moneyTab.fare": "運賃",
   "moneyTab.fareCustom": "運賃の詳細設定で設定済み",
+  "moneyTab.fareLimit": "乗客が支払う上限は{base}に1{unit}あたり{rate}を加えた額です",
   "moneyTab.fareImpact": "運賃変更の影響（推定）",
   "moneyTab.fareScale": "運賃の倍率",
   "moneyTab.fares": "運賃収入",

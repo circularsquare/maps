@@ -427,6 +427,7 @@ pub struct IntercityApi {
     pub(super) fare_per_km: f32,
     /// `DemandApi::set_fare_curve`'s knots (T-883)
     pub(super) fare_curve: Vec<f32>,
+    pub(super) fare_limit: Option<(f32, f32)>,
     /// T-1286: per zone, its country's fare factor less 1 (`set_fare_factors`); empty while every
     /// factor is 1.
     pub(super) zone_fx: Vec<f32>,

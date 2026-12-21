@@ -618,13 +618,8 @@ fn assign_lanes(g: &Graph, sk: &Skims, cols: &Columns, ix: &XferIndex, xfer: &mu
     let mut rec: Vec<(u32, f32, u32)> = vec![];
     let mut use_k: Vec<(u32, f32)> = vec![];
     let mut dep: Vec<(u32, f32)> = vec![];
-    let mut km: Vec<f32> = vec![];
-    let mut fxq: Vec<f32> = vec![];
-    let mut mb: Vec<f32> = vec![];
-    let mut zw = ZoneWork::default();
-    let bent = !g.fare_curve.flat();
-    // T-3578
-    let based = !g.rn_base_mul.is_empty();
+    let mut fare_work = FareWork::default();
+    let fares = FareWork::needed(g);
     let used: Vec<(usize, &[u32], &[u32], &[f32])> = cols.off.iter().enumerate().filter(|(_, o)| !o.is_empty()).map(|(k, o)| (k, &o[..], &cols.src[k][..], &cols.trips[k][..])).collect();
     for dst in 0..s {
         let mut total = ZERO;
@@ -659,21 +654,8 @@ fn assign_lanes(g: &Graph, sk: &Skims, cols: &Columns, ix: &XferIndex, xfer: &mu
                     add_lanes(&mut flow[b as usize], f);
                 }
             }
-            if bent || based {
-                let st = sk.strategy(slot);
-                trip_km(g, st, dst, &mut km, &mut dep);
-                // T-3758: under fare zones each trip's fare follows its rides
-                if !g.fare_curve.zones.is_empty() {
-                    let hops = if g.rn_kmw.is_empty() { &g.rn_km } else { &g.rn_kmw };
-                    zw.run(g, st, dst, &g.rn_km, &g.rn_kmw, &mut dep);
-                    zw.spread(g, st, dst, |src| flow[src].iter().sum(), hops, if counting { g.xfer_fare } else { 0.0 }, &mut dep, &mut l.rn_fare_x);
-                } else if bent {
-                    board_extra(g, st, dst, |src| flow[src].iter().sum(), &km, &mut dep, &mut fxq, &mut l.rn_fare_x);
-                }
-                if based {
-                    trip_base_mul(g, st, dst, &mut mb, &mut dep);
-                    board_base(g, st, dst, |src| flow[src].iter().sum(), &km, &mb, &mut dep, &mut fxq, &mut l.rn_base_x);
-                }
+            if fares {
+                fare_work.spread(g, sk.strategy(slot), dst, |src| flow[src].iter().sum(), counting, &mut dep, &mut l.rn_fare_x, &mut l.rn_base_x);
             }
             let mut w = LaneWalk { g, s, n, dst, bits: &sk.board[slot][..], cn: &sk.change[slot], sh: &sk.share[slot], flow: &mut flow, l: &mut l, head: &mut head, rec: &mut rec, use_k: &mut use_k, dep: &mut dep, xfer: if counting { Some((ix, &mut *xfer)) } else { None } };
             match (&sk.next[slot], &sk.order[slot]) {
@@ -2187,6 +2169,12 @@ impl EverydayApi {
         }
         Ok(())
     }
+    pub fn set_fare_limit(&mut self, usd: f32, usd_per_km: f32) {
+        self.engine.set_fare_limit(usd, usd_per_km);
+        if self.engine.same == 0 {
+            self.per.iter_mut().for_each(|v| *v = None);
+        }
+    }
     /// T-1801: `DemandApi::set_transfer_fare`.
     pub fn set_transfer_fare(&mut self, usd: f32) -> Result<(), String> {
         self.engine.set_transfer_fare(usd)?;
@@ -2213,7 +2201,7 @@ impl EverydayApi {
         };
         let net = DemandApi::period_net(svc, q);
         let mut g = build_graph(&net, &p);
-        put_fares(&mut g, &self.engine.fare_curve, &self.engine.fare_zones, &self.engine.fare_km, &self.engine.fare_mul, &self.engine.base_mul, &self.engine.base_at, self.engine.base.fare_min, self.engine.fare_per_km, self.engine.base.fare_w);
+        put_fares(&mut g, &self.engine.fare_curve, &self.engine.fare_zones, &self.engine.fare_km, &self.engine.fare_mul, &self.engine.base_mul, &self.engine.base_at, self.engine.base.fare_min, self.engine.fare_per_km, self.engine.base.fare_w, self.engine.fare_limit);
         let fac = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &fac);
         let xi = xfer_index(&g);
@@ -2271,7 +2259,7 @@ impl EverydayApi {
         if g.rn_ride.len() != src.g.rn_ride.len() || g.n != src.g.n {
             return false;
         }
-        put_fares(&mut g, &self.engine.fare_curve, &self.engine.fare_zones, &self.engine.fare_km, &self.engine.fare_mul, &self.engine.base_mul, &self.engine.base_at, self.engine.base.fare_min, self.engine.fare_per_km, self.engine.base.fare_w);
+        put_fares(&mut g, &self.engine.fare_curve, &self.engine.fare_zones, &self.engine.fare_km, &self.engine.fare_mul, &self.engine.base_mul, &self.engine.base_at, self.engine.base.fare_min, self.engine.fare_per_km, self.engine.base.fare_w, self.engine.fare_limit);
         let fac = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &fac);
         let xi = xfer_index(&g);

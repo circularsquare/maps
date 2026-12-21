@@ -1751,6 +1751,7 @@
   "moneyTab.fare": "Fare",
   "moneyTab.advanced": "Advanced",
   "moneyTab.fareCustom": "Set in Advanced fares",
+  "moneyTab.fareLimit": "Riders pay at most {base} plus {rate} per {unit}",
   "moneyTab.fareImpact": "Estimated impact of fare change",
   "moneyTab.fareScale": "fare scale",
   "moneyTab.fares": "Fares",

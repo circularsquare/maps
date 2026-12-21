@@ -1713,6 +1713,7 @@
   "moneyTab.daysLeft": "Tage übrig",
   "moneyTab.fare": "Fahrpreis",
   "moneyTab.fareCustom": "Unter „Erweiterte Fahrpreise“ eingestellt",
+  "moneyTab.fareLimit": "Fahrgäste zahlen höchstens {base} plus {rate} pro {unit}",
   "moneyTab.fareImpact": "Geschätzte Wirkung der Fahrpreisänderung",
   "moneyTab.fareScale": "Fahrpreisfaktor",
   "moneyTab.fares": "Fahrpreise",

@@ -2048,3 +2048,19 @@ fn total_pop_counts_pack_residents_not_commute_home() {
     assert!((api.total_pop() - 1000.0).abs() <= 1e-6);
     assert!((api.with_weights(vec![1.0, 2.0], vec![3.0, 4.0]).total_pop() - 1000.0).abs() <= 1e-6);
 }
+
+// docs/track-and-service.md "Fares and the ledgers"
+#[test]
+fn fare_limit_skips_ordinary_networks() {
+    let (mut api, xy, n, stops, times, tph, cars) = small();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    let len = 2 * stops.len();
+    api.set_fare_limit(500., 5.);
+    api.set_base_mul(&vec![10.; len]).unwrap();
+    api.set_fare_mul(&vec![12.5; len]).unwrap();
+    for base in [2.5, 600.] {
+        api.set_fares(base, 0.2, &vec![1.; len]).unwrap();
+        api.solve(0);
+        assert_eq!(api.per[0].as_ref().unwrap().g.fare_curve.limit.is_some(), base == 600.);
+    }
+}

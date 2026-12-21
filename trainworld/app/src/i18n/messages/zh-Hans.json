@@ -1713,6 +1713,7 @@
   "moneyTab.daysLeft": "剩余天数",
   "moneyTab.fare": "票价",
   "moneyTab.fareCustom": "已在高级票价中设置",
+  "moneyTab.fareLimit": "乘客最多支付{base}，另加每{unit}{rate}",
   "moneyTab.fareImpact": "票价调整的预计影响",
   "moneyTab.fareScale": "票价倍数",
   "moneyTab.fares": "票款收入",

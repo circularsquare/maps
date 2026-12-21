@@ -23,6 +23,7 @@ pub(crate) fn put_fare_curve(g: &mut Graph, knots: &[f32], zones: &FareZones, ho
         min: if knots.len() < 4 { vec![] } else { knots.iter().skip(1).step_by(2).map(|v| v * fare_w).collect() },
         base: fare_min,
         rate: per_km,
+        limit: None,
         // T-3740: a zone price is never below the base fare charged
         zones: FareZones { min: zones.min.iter().map(|v| (v * fare_w).max(fare_min)).collect(), ..zones.clone() },
     };
@@ -90,7 +91,7 @@ pub(crate) fn demand_base_at(st_map: &[u32], n: usize, mul: &[f32]) -> Vec<f32> 
 /// the base's multiplier per route node in `base_mul` (T-3578, each line's own; empty: all 1), and
 /// the base's multiplier per station in `base_at` (empty: all 1).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn put_fares(g: &mut Graph, knots: &[f32], zones: &FareZones, hop_km: &[f32], mul: &[f32], base_mul: &[f32], base_at: &[f32], fare_min: f32, per_km: f32, fare_w: f32) {
+pub(crate) fn put_fares(g: &mut Graph, knots: &[f32], zones: &FareZones, hop_km: &[f32], mul: &[f32], base_mul: &[f32], base_at: &[f32], fare_min: f32, per_km: f32, fare_w: f32, limit: Option<(f32, f32)>) {
     let km = |r: usize| hop_km.get(r).copied().unwrap_or(0.0);
     let m = |r: usize| mul.get(r).copied().unwrap_or(1.0);
     g.rn_fare = (0..g.rn_fare.len()).map(|r| km(r) * per_km * m(r)).collect();
@@ -103,15 +104,36 @@ pub(crate) fn put_fares(g: &mut Graph, knots: &[f32], zones: &FareZones, hop_km:
     if base_mul.iter().any(|&v| v != 1.0) {
         g.rn_base_mul = (0..n).map(|r| base_mul.get(r).copied().unwrap_or(1.0)).collect();
         g.base_min = fare_min;
-        // the base's share goes on the km ridden, a straight curve's too (`board_base`)
-        if g.rn_km.is_empty() {
-            g.rn_km = (0..n).map(km).collect();
-        }
     }
     if base_at.iter().any(|&v| v != 1.0) {
         g.st_base_at = (0..g.n_st).map(|s| base_at.get(s).copied().unwrap_or(1.0)).collect();
         g.base_min = fare_min;
     }
+    if let Some((usd, rate)) = limit {
+        let bound = (usd * fare_w, rate * fare_w);
+        if limit_on(g, hop_km, fare_min, per_km, bound) {
+            g.fare_curve.limit = Some(bound);
+            g.fare_curve.base = fare_min;
+            g.fare_curve.rate = per_km;
+        }
+    }
+    if g.rn_km.is_empty() && (!g.rn_base_mul.is_empty() || g.fare_curve.limit.is_some()) {
+        g.rn_km = (0..n).map(km).collect();
+    }
+}
+
+// Between knots the bound and limit are linear. A strategy cannot ride more than all the hops.
+fn limit_on(g: &Graph, hops: &[f32], base: f32, rate: f32, (at, slope): (f32, f32)) -> bool {
+    let c = &g.fare_curve;
+    if !c.zones.is_empty() {
+        return true;
+    }
+    let highest = |v: &[f32]| v.iter().copied().fold(1.0, f32::max);
+    let fixed = base * highest(&g.st_base_at) * highest(&g.rn_base_mul);
+    let mul = highest(&g.rn_fare_mul);
+    let end = hops.iter().sum::<f32>();
+    let passes = |k| fixed + mul * (rate * k + c.extra(k)) > at + slope * k;
+    passes(0.0) || passes(end) || c.km.iter().take_while(|&&k| k < end).any(|&k| passes(k))
 }
 
 /// T-1626: checks a fare multiplier per route node (`count` of them, or none).

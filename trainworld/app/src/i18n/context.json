@@ -1739,6 +1739,7 @@
   "moneyTab.fare": "Heading of the fare graph section in the Money tab.",
   "moneyTab.advanced": "Button beside the Money tab's Fare heading that opens the Advanced fares panel.",
   "moneyTab.fareCustom": "Line in the Money tab, in place of the fare curve's rows, once the curve has other than three points (set in the Advanced fares panel).",
+  "moneyTab.fareLimit": "Note below fares in Money, Advanced fares and the line panel when a trip could reach the limit. Base and rate are formatted prices, unit is km or mi.",
   "moneyTab.fareImpact": "Hover on the figures of the Riders per day and Fares per day rows under the fare graph.",
   "moneyTab.fareScale": "Screen reader name of the stepper that sets a country's fare multiple.",
   "moneyTab.fares": "Row label of the Money tab's ledger: income from fares.",

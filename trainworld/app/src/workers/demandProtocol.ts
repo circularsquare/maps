@@ -553,12 +553,9 @@ export type FromDemand =
       arrive?: Float32Array;
       /** busiest-hour load on the segment leaving the node, share of crush capacity */
       loadOfCrush: Float32Array;
-      /** per route node, US$ in the period: the fare curve's extra on the trips first boarding there
-       * (T-1143, the sims' `fare_extra`; all 0 for a straight line) */
+      /** Distance and zone adjustments after the trip limit, plus transfer fares, US$ per period. */
       fareX?: Float32Array;
-      /** T-3578: per route node, US$ in the period: what the lines' own multiples add past one base (below 0
-       * under 1), on the km ridden (the sims' `base_extra`); all 0 while no line has one. Income adds it to the base
-       * fares it shares out (game/money.ts `baseTrips`), not to any line */
+      /** Line multiples and the trip limit adjust the shared base pool, US$ per period. */
       baseX?: Float32Array;
       /** riders boarding at each route node after changing lines in the period, every purpose
        * (T-1530, the sims' `transfers_in`), one block of route nodes per kind of day

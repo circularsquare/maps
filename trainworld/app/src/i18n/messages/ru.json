@@ -1713,6 +1713,7 @@
   "moneyTab.daysLeft": "Дней осталось",
   "moneyTab.fare": "Тариф",
   "moneyTab.fareCustom": "Задан в расширенных тарифах",
+  "moneyTab.fareLimit": "Пассажиры платят не больше {base} плюс {rate} за каждый {unit}",
   "moneyTab.fareImpact": "Ожидаемый эффект от смены тарифа",
   "moneyTab.fareScale": "коэффициент тарифа",
   "moneyTab.fares": "Тарифы",

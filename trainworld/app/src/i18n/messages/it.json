@@ -1801,6 +1801,7 @@
   "moneyTab.daysLeft": "Giorni rimasti",
   "moneyTab.fare": "Tariffa",
   "moneyTab.fareCustom": "Impostata in Tariffe avanzate",
+  "moneyTab.fareLimit": "I passeggeri pagano al massimo {base} più {rate} per {unit}",
   "moneyTab.fareImpact": "Impatto stimato della modifica tariffaria",
   "moneyTab.fareScale": "scala tariffaria",
   "moneyTab.fares": "Tariffe",

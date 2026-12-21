@@ -216,7 +216,7 @@ export function baseTrips(w: WorldView, dv: DemandView | null, fares: MoneyTerms
   let boardingsAll = 0;
   for (const l of w.save.lines) boardingsAll += dv.lines.get(l.id)?.ridersPerDay ?? 0;
   const perBoarding = boardingsAll > 0 ? Math.min(1, dv.railTripsPerDay / boardingsAll) : 1;
-  const ids: string[] = [], cap: number[] = [], byB: number[] = [], byKm: number[] = [], own: number[] = [];
+  const ids: string[] = [], cap: number[] = [], byB: number[] = [], byKm: number[] = [];
   let sumB = 0, sumKm = 0, pool = 0, extra = 0;
   let transfers = 0, endpoints = 0, uniform: number | undefined;
   const kept = perLineOf(baseLinesBy, kind);
@@ -231,8 +231,10 @@ export function baseTrips(w: WorldView, dv: DemandView | null, fares: MoneyTerms
     // a line with no passenger-km takes no fare in `incomeFor`, so none of the pool either
     if (!(p.pk > 0)) continue;
     const b = p.b, sc = p.sc, pk = p.pk;
-    ids.push(l.id); cap.push(b); byB.push(b); byKm.push(pk * sc); own.push(p.own);
-    sumB += b; sumKm += pk * sc; pool += b * perBoarding;
+    // The line's own multiple weights its share and cap. The trip limit reduces the pool even at 1x.
+    const boardWeight = b * p.own, kmWeight = pk * sc * p.own;
+    ids.push(l.id); cap.push(boardWeight); byB.push(boardWeight); byKm.push(kmWeight);
+    sumB += boardWeight; sumKm += kmWeight; pool += b * perBoarding;
     endpoints += p.endpoints;
     uniform ??= p.uniform;
     if (uniform !== p.uniform) uniform = NaN;
@@ -241,16 +243,7 @@ export function baseTrips(w: WorldView, dv: DemandView | null, fares: MoneyTerms
   // Keep the original arithmetic where transfers are unknown or cannot change the mean.
   const starts = boardingsAll - transfers;
   if (transfers > 0 && Number.isNaN(uniform) && starts > 0) pool = Math.max(0, endpoints / starts * Math.min(boardingsAll, dv.railTripsPerDay));
-  // T-3578: a trip pays the base times the largest own multiple of its lines: the pool takes what that adds (or
-  // takes off), and each line's share and cap go by its own multiple, so a line at 0x takes none and none goes below 0
-  if (own.some((m) => m !== 1)) {
-    sumB = 0; sumKm = 0;
-    for (let i = 0; i < ids.length; i++) {
-      cap[i] *= own[i]; byB[i] *= own[i]; byKm[i] *= own[i];
-      sumB += byB[i]; sumKm += byKm[i];
-    }
-    pool = Math.max(0, pool + extra);
-  }
+  pool = Math.max(0, pool + extra);
   const kmPart = sumKm > 0 ? 1 - byBoardings : 0;
   const wt = ids.map((_, i) => (sumB > 0 ? (1 - kmPart) * byB[i] / sumB : 0) + (kmPart > 0 ? kmPart * byKm[i] / sumKm : 0));
   // fill to the caps: lines whose share would pass one base a boarding are held there, the rest re-shared

@@ -171,7 +171,7 @@ impl IntercityApi {
         };
         let net = DemandApi::period_net(svc, q);
         let mut g = build_graph(&net, &p);
-        put_fares(&mut g, &self.fare_curve, &self.fare_zones, &self.fare_km, &self.fare_mul, &self.base_mul, &self.base_at, self.base.fare_min, self.fare_per_km, self.base.fare_w);
+        put_fares(&mut g, &self.fare_curve, &self.fare_zones, &self.fare_km, &self.fare_mul, &self.base_mul, &self.base_at, self.base.fare_min, self.fare_per_km, self.base.fare_w, self.fare_limit);
         let no_crowding = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &no_crowding);
         let (mut fac, mut uniform) = (no_crowding, true);
@@ -371,6 +371,13 @@ impl IntercityApi {
             self.per.iter_mut().for_each(|p| *p = None);
         }
         Ok(())
+    }
+    pub fn set_fare_limit(&mut self, usd: f32, usd_per_km: f32) {
+        let limit = Some((usd, usd_per_km));
+        if self.fare_limit != limit {
+            self.fare_limit = limit;
+            self.per.iter_mut().for_each(|p| *p = None);
+        }
     }
     pub fn set_fare_curve(&mut self, knots: &[f32]) -> Result<(), String> {
         check_fare_curve(knots)?;

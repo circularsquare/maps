@@ -30,6 +30,7 @@ impl IntercityApi {
             fare_zones: Default::default(),
             fare_per_km: 0.,
             fare_curve: vec![],
+            fare_limit: None,
             zone_fx: vec![],
             complex_in: vec![],
             ups_in: vec![],

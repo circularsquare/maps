@@ -103,6 +103,15 @@ const income = ([a, b]: number[]) => (a + b) * fares.base;
 assert(income(shares(4, 1, first(0))) === 100 * fares.base, "a change in Windsor adds no base");
 assert(income(shares(4, 3, first(0))) === 100 * fares.base * meanScale(1, 3), "only the endpoint multiples count");
 const uniform = shares(1, 1, first(0)), oldUniform = shares(1, 1);
+for (const cut of [0, -25]) {
+  const demand = new Map(["west", "east"].map(id => [id, { ...fwd, baseX: [cut] }]));
+  const pool = baseTrips(world, { lines: demand, railTripsPerDay: 100 } as DemandView, fares, Symbol());
+  for (const id of demand.keys()) assert(Object.is(pool.get(id), 50 + cut / fares.base), "base pool includes the limit even at 1x");
+}
+const { passesLimit } = await import("./fareCurve");
+assert(!passesLimit([[0, 101]], 1, 5), "high speed leaves the base alone");
+assert(passesLimit([[0, 101], [10, 115]], 1, 5), "the last stretch can cross the limit");
+
 assert(uniform.every((v, i) => Object.is(v, oldUniform[i]) && v === 50), "one multiple preserves each share exactly");
 assert(shares(4, 1, undefined, true).every(v => v === 125), "without trip starts keep the old boarding share");
 assert(income(shares(4, 1, first(0), true)) === 100 * fares.base, "skipped lines keep their starts in the denominator");
