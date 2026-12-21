@@ -1110,6 +1110,8 @@ uniform float u_ring;
 uniform vec3 u_ink;
 uniform vec3 u_bad;
 uniform vec3 u_crowd_rgb;
+uniform vec3 u_bp_mid;
+uniform vec3 u_bp_rail;
 uniform highp int u_layer;
 uniform highp int u_pass;
 uniform vec4 u_fade;     // T-5748: with track selected, the stations not selected mixed this much (w) towards the casing's colour (rgb)
@@ -1132,9 +1134,6 @@ ${CENTRE_VARS("in")}
 ${CENTRE_GLSL}
 out vec4 o;
 ${SHAPE_GLSL}
-// blueprint track's colours (renderer.ts BP_RAIL_RGB, BP_MID_RGB); a blueprint station is drawn at alpha 0.6
-#define BP_RIM vec3(0.184, 0.384, 0.702)
-#define BP_FILL vec3(0.663, 0.804, 0.953)
 void main() {
   bool bp = v_alpha > 0.45 && v_alpha < 0.99;
   // along and across the platform's own centre line (T-254), as the vertex shader has it; a dot's own frame
@@ -1168,7 +1167,7 @@ void main() {
     // the whole shape dark, painted white inside the rim next; a blueprint (faded to 0.6, T-2930)
     // is blueprint track's blue: a dark blue rim round a light blue fill
     float a = (v_alpha < 0.99 && !bp ? outer - inner : outer) * (bp ? 1.0 : v_alpha);
-    o = vec4(mix(bp ? BP_RIM : u_ink, vec3(1.0), ${HOT_RIM_MIX} * v_hot) * a, a);
+    o = vec4(mix(bp ? u_bp_rail : u_ink, vec3(1.0), ${HOT_RIM_MIX} * v_hot) * a, a);
   } else if (u_layer == 1) {
     // marking where the track is drawn over the station (T-236): the white's inside, no colour
     if (u_mask > 0.5) {
@@ -1179,7 +1178,7 @@ void main() {
     float a = inner * (bp ? 1.0 : v_alpha);
     // a dot (zoomed out) shows its platforms' crowd as a pie (T-228, T-553): the white fills
     // clockwise from 12 o'clock with the crowd grey by the fullest side's share, red once full
-    vec3 col = bp ? BP_FILL : vec3(1.0);
+    vec3 col = bp ? u_bp_mid : vec3(1.0);
     float share = clamp(v_crowd.x, 0.0, 1.0);    if (v_dot > 0.0 && u_tint > 0.5 && share > 0.0) {
       vec2 s = vec2(dot(v_p, v_scr.xy), dot(v_p, v_scr.zw));
       float turn = atan(s.x, s.y);

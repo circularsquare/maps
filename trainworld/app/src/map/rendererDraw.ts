@@ -113,7 +113,7 @@ function beginStrokes(rnd: NetworkRenderer, c: Ctx1) {
   // bus lines have no strokes: their own pass, under the track (T-1464, busLayer.ts)
   if (redraw && buses) {
     const sh = shadeColours();
-    rnd.buses.draw(lc, a, vp, zoom, dpr, { wLine, casing, wSel, rail: BP_RAIL_RGB, railShare: BP_RAIL_SHARE, sel: opt.selLine, hot: opt.hotLine ?? -1, lit: opt.hotBuses ?? [], litStops: opt.hotStops ?? [], dim: opt.dimOthers ?? 1, shades: sh, fill: rgbf(sh.casing), casingRgb: rgbf(sh.casing),
+    rnd.buses.draw(lc, a, vp, zoom, dpr, { wLine, casing, wSel, bpMid: BP_MID_RGB, rail: BP_RAIL_RGB, railShare: BP_RAIL_SHARE, sel: opt.selLine, hot: opt.hotLine ?? -1, lit: opt.hotBuses ?? [], litStops: opt.hotStops ?? [], dim: opt.dimOthers ?? 1, shades: sh, fill: rgbf(sh.casing), casingRgb: rgbf(sh.casing),
       paint: opt.paint ?? null, phases: n.phases, meta: n.meta, trackRgb: TRACK_RGB,
       // (the strokes' cache has a stencil; the canvas has one when `hasStencil`; another target is asked)
       stencil: !rnd.keepGl ? undefined : cache ? true : c.view ? undefined : rnd.hasStencil });
@@ -520,6 +520,8 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.uniform3fv(su.u_ink, rnd.ink);
     gl.uniform3fv(su.u_bad, BAD_RGB);
     gl.uniform3fv(su.u_crowd_rgb, CROWD_RGB);
+    gl.uniform3fv(su.u_bp_mid, BP_MID_RGB);
+    gl.uniform3fv(su.u_bp_rail, BP_RAIL_RGB);
     gl.uniform1f(su.u_line, wLine);
     // (half a single track's drawn width, `wl` in the stroke shader's lane modes; a double's track lies 2 m off its middle)
     const G = lanes.gap * dpr, lt = lanes.share * G * wTrack / wLine, tr = Math.min(trackPx(zoom, dpr, c.k, false), trackCap);
@@ -781,7 +783,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
             if (pass === 0 && p0Culled && !rnd.stationIndex.isVisible(w.a) && !rnd.stationIndex.isVisible(w.b)) continue;
             if ((vis.blueprints && (fl & 2) !== 0) || drawnSelected(rnd, w.a) !== (pass === 1) || rnd.stationHidden(w.a)) continue;
             const bp = (fl & 2) !== 0, off = (fl & 8) !== 0;
-            gl.uniform3fv(rnd.wedgeRimU.u_rgb, faded(pass, off ? [0.55, 0.55, 0.58] : bp ? [0.184, 0.384, 0.702] : rnd.ink));
+            gl.uniform3fv(rnd.wedgeRimU.u_rgb, faded(pass, off ? [0.55, 0.55, 0.58] : bp ? BP_RAIL_RGB : rnd.ink));
             gl.uniform1f(rnd.wedgeRimU.u_alpha, off ? 0.55 : 1.0);
             gl.drawArrays(gl.TRIANGLES, k * 12, 12);
           }
@@ -794,7 +796,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
             if (pass === 0 && p0Culled && !rnd.stationIndex.isVisible(w.a) && !rnd.stationIndex.isVisible(w.b)) continue;
             if ((vis.blueprints && (fl & 2) !== 0) || drawnSelected(rnd, w.a) !== (pass === 1) || rnd.stationHidden(w.a)) continue;
             const bp = (fl & 2) !== 0, off = (fl & 8) !== 0;
-            gl.uniform3fv(rnd.wedgeFillU.u_rgb, faded(pass, bp && !off ? [0.663, 0.804, 0.953] : [1, 1, 1]));
+            gl.uniform3fv(rnd.wedgeFillU.u_rgb, faded(pass, bp && !off ? BP_MID_RGB : [1, 1, 1]));
             gl.uniform1f(rnd.wedgeFillU.u_alpha, off ? 0.65 : 1.0);
             gl.drawArrays(gl.TRIANGLES, k * vertsPer, vertsPer);
           }
@@ -1190,6 +1192,8 @@ export function useBridges(rnd: NetworkRenderer, lc: LocalCamera, vp: readonly [
   gl.uniform3fv(bu.u_ink, rnd.ink);
   gl.uniform3fv(bu.u_bad, BAD_RGB);
   gl.uniform3fv(bu.u_crowd_rgb, CROWD_RGB);
+  gl.uniform3fv(bu.u_bp_mid, BP_MID_RGB);
+  gl.uniform3fv(bu.u_bp_rail, BP_RAIL_RGB);
   gl.uniform1f(bu.u_mask, 0);
   gl.uniform1i(bu.u_no_bp, vis.blueprints ? 1 : 0);
 }
