@@ -692,6 +692,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Player Max Xiong, Discord 12-21, confirmed both ways round in Rust: when a crossover ends where a branch joins, no train can go between the crossover and the branch, so a line of three stops has no route. Branch first: wire_crossover_end pairs the crossover only with the outer track. Crossover first: nearest_pairs leaves out ends already joined. Opus.
   - Goal: A train can go from a crossover onto a branch that joins at the same spot, whichever was drawn first
   - Other: Diagnosis: notes/discord-2026-12-21.md B.3
+- T-7401 [P2] {L:track-rework} {after:T-7400} A single drawn off a double serves both ways
+  - Context: Player HWTra, Discord 12-21: a two-way single drawn off a double joins only the nearer track, with no crossover, so trains run the wrong way on one track (2 stops) or have no route (3 stops). Doubling past a single's end joins both. Changes what the game lays: rule wording goes to Anita before any build.
+  - Goal: A line on a two-way single that joins a double runs both ways without the player working out a crossover
+  - Other: Diagnosis: notes/discord-2026-12-21.md B.1, B.2
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
