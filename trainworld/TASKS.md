@@ -991,10 +991,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: You said it was "definitely noticeable". Russia is built (T-2295) on tier 0's job proxy (30% GHSL non-residential volume, 50% OSM job places, 20% people). Moscow is not among T-2297's 61 census rows, so it needs a rebuild of its own.
   - Goal: Moscow's jobs bunched in the centre and business districts as Mosstat's okrug figures are, by a proxy change for big cities.
   - Other: notes/someday.md
-- T-926 [P3] {L:world-rebuild} Drop the unread nocar layer
-  - Context: Anita 12-21: 'yeah i think we can delete this'. Nothing reads the layer; it goes from the code now. 2,611 packs still hold it: each drops it the next time it is rewritten (merge_cells.write_pack), not in one pass, which would make players download those cities again to save tens of KB each.
-  - Goal: No pipeline code or credit is left for the no-car layer, and any pack written from now on is without it
-  - Other: notes/someday.md; also T-1114's pipeline G (closed); notes/T-3459.md
 
 ### The next data batch on every pack
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve

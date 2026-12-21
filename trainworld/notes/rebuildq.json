@@ -1,5 +1,5 @@
 {
-  "world_cores": 6,
+  "world_cores": 4,
   "jobs": [
     {
       "id": "t1375-ca-replan",
@@ -168,25 +168,6 @@
       }
     },
     {
-      "id": "t5548-fit-before",
-      "task": "T-5548",
-      "what": "Venezuela, Egypt and Vietnam measured on the fit board with the cut, before their no-cut solves",
-      "kind": "check",
-      "cmd": [
-        "{py}",
-        "trainworld/pipeline/fit_board.py",
-        "measure",
-        "VE",
-        "EG",
-        "VN",
-        "--label",
-        "with cut 12-21"
-      ],
-      "cores": 2,
-      "writes": [],
-      "est_min": 20
-    },
-    {
       "id": "t5548-ve",
       "task": "T-5548",
       "what": "Venezuela solved with no cut at 5 km on today's zones, its farm and family workers half off the commute, then a freeze",
@@ -215,66 +196,6 @@
         "t5548-fit-before"
       ],
       "note": "no zone built again. 5 km by analogy with Mexico, Brazil and Turkey; farming 8.9% of jobs. zone-fixes-by-country: Carora waits, it needs a zone edit and her look at a map. After: compare Valles del Tuy to Caracas (T-3706)"
-    },
-    {
-      "id": "t5548-eg",
-      "task": "T-5548",
-      "what": "Egypt solved with no cut at 5 km on today's zones, its farm and family workers half off the commute, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "EG",
-        "--jobs",
-        "{cores}"
-      ],
-      "cores": 4,
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 3,
-      "est_min": 90,
-      "after": [
-        "t5548-fit-before"
-      ],
-      "note": "no zone built again. 5 km by analogy with Turkey, Syria and Pakistan; farming 17.5% of jobs. zone-fixes-by-country: Kharga waits, it needs a replan and her look at a map"
-    },
-    {
-      "id": "t5548-vn",
-      "task": "T-5548",
-      "what": "Vietnam solved with no cut at 5 km on today's zones, its farm and family workers half off the commute, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "VN",
-        "--jobs",
-        "{cores}"
-      ],
-      "cores": 4,
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 3,
-      "est_min": 90,
-      "after": [
-        "t5548-fit-before"
-      ],
-      "note": "no zone built again. 5 km by analogy with Thailand, Cambodia and the Philippines; farming 25% of jobs. zone-fixes-by-country: Con Dao waits, it needs a zone edit"
     }
   ]
 }

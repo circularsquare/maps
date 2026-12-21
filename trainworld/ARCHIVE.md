@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-926 [P3] {L:world-rebuild} Drop the unread nocar layer (2026-12-21): nocar.py and its fetchers deleted; packs drop the layer when next merged. Close check (Neon): done.
 - T-7328 [P3] {L:checks} A rebase settles files master already deleted (2026-12-21): agent-tree.mjs continue takes --take-deleted <file> on the worker's own tree, prints the dropped text, and refuses to skip an emptied commit while other edits are unstaged. Helium's first trial task: 63 min in two runs, one fix round after the Opus review. Close check (Neon): done.
 - T-7333 [P1] {L:releases} Converting a 0.4 save never loses the original (2026-12-21): The write that replaces a 0.4 save in its slot stores that save as the kept original in the same storage transaction, or neither is written: full storage, a second tab, an account copy and a crash can no longer lose it. No live or beta player could meet the fault. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7219 [P3] {L:track-rework} Single track ways read the stored branch marks (2026-12-21): A track's direction reads the stored branch marks, so a branch, siding or crossover off it changes no other track's way; one the player set one-way still ends an automatic stretch. The old group model is deleted. Close check (Claude Opus): done.
