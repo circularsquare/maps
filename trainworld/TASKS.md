@@ -89,7 +89,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-6260 [P2] {L:loading} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2
+- T-6260 [P2] {L:loading} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2 (taking, 2026-12-21, agent t6260)
   - Context: Measured 12-14: splitting markets across workers costs nothing; late November's master (about 70 s) is the fair base. Bench 12-16 (notes/T-6269-bench-resaved-2026-12-16.md, 2 runs): master takes 122.6 s on the re-saved NYC save against 79.2 s on the 0.4 save, same rail trips, more CPU, 72.7 vs 52.0 MB down. Players have re-saved saves: find that gap first.
   - Goal: NYC's load calculates trips within 20% of late November's 70 s
 - T-6596 [P2] {L:loading} {goal:P2} Tokyo loads and edits within 20% of v0.4.7
@@ -102,10 +102,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {after:T-7080} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
-- T-7336 [P2] {L:loading} Opening a save never calculates trips for the previous game (taking, 2026-12-21, agent t7336)
-  - Context: Found through T-7306: while a save loads, its packs can open before its network arrives, and the previous game's network is then solved over them. One line in demandClientSolve.ts flush: ask packs.netOnItsWay() instead of gameLoadArmed(). The 50 s it cost on beta 0.5.0.5 is already gone (T-7252). Helium, about 20 min.
-  - Goal: Loading a save calculates trips once, never for the game before it
-  - Other: artifacts/trainworld/review/nyc-solves-2-or-3.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -157,7 +153,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From the pan-lag profile: with a build tool and Terrain on, terrainTint.ts redraw stalls 150-300 ms each time the camera stops, growing with window size. Only if still felt after T-6936.
   - Goal: The camera stopping with Terrain on causes no stall a player can feel.
   - Other: notes/pan-lag-world-size-2026-12-17.md
-- T-6946 [P2] {L:edit-speed} {goal:P1} Panning with no tool lags on big saves
+- T-6946 [P2] {L:edit-speed} {goal:P1} Panning with no tool lags on big saves (taking, 2026-12-21, agent t6946trace)
   - Context: Drawing frames are still 98-175 ms on her Asia save (bench1). Next: a traced Asia run naming what runs in them (pan-z10-clock first, for T-7011), then plan the biggest. The same bench checks three landed changes against before: no trip-figures frame over 50 ms on Asia, St Petersburg and Leeds (T-6963), none from figures landing (T-7009), fps_bench on asianita-day633.save (T-6891).
   - Goal: Panning over empty ground on her Asia save feels as smooth as on a small save.
   - Other: Plan: notes/T-6946-plan2.md (its L1); notes/pan-lag-world-size-2026-12-17.md; folded in: notes/T-6891-plan.md, notes/T-6963-plan2.md, notes/pan-timings-2026-12-18.md, notes/T-7009-bench.md
@@ -203,7 +199,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7236 [P2] {L:edit-speed} {after:a-2026-12-20-23} {goal:P1} Construct and New line show up at the click
   - Context: Landing 12b of notes/T-6567-plan.md: Construct and New line take the answered path, one pricing helper shared with the whole path; trains bought after the answer. Neon, about 90 min.
   - Goal: Construct and New line show up at the click on big saves
-- T-7237 [P2] {L:edit-speed} {goal:P1} Train work after an edit reads only reached lines
+- T-7237 [P2] {L:edit-speed} {goal:P1} Train work after an edit reads only reached lines (taking, 2026-12-21, agent t7237)
   - Context: Landing 12c of notes/T-6567-plan.md: the owed follow-up still reads every line (before_edit, note_changes, line_rates_all, ahead, demand_view, capacity walks, cars_needed). A 60 min read-only Opus plan first, then about two Neon landings.
   - Goal: Train work after an edit grows with the lines it reached, not the save
 - T-7244 [P3] {L:edit-speed} {after:T-7229} Passing loops and planned track wait for Construct
@@ -228,7 +224,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1 of notes/T-7227-plan.md: the code that turns trains walks from node to node, real or blueprint, instead of whole pieces of track. A running line is given built track only. No tool makes these crossovers yet. Neon, about 115 min.
   - Goal: A new line that ends at a Terminal turns over a crossover drawn there before Construct, so T-7227 can land with nothing getting worse
   - Other: Plan: notes/T-7227-plan.md
-- T-7329 [P2] {L:edit-speed} Lengthening a blueprint station leaves built crossovers until Construct
+- T-7329 [P2] {L:edit-speed} Lengthening a blueprint station leaves built crossovers until Construct (taking, 2026-12-21, agent t7329)
   - Context: Lengthening a blueprint station over a built crossover moves the crossover and charges for it at the click, and a running line breaks if no new one fits. Placing one already changes nothing until Construct (R33). notes/T-7319-check.md shows how: keep the crossover and move it when the station is constructed. Neon, 50-80 min.
   - Goal: Lengthening a blueprint station changes no running line and costs nothing until Construct
   - Other: notes/T-7319-design.md, notes/T-7319-check.md
@@ -469,11 +465,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7200 [P3] {L:passing-tracks} The line panel shows each end's wait
   - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
   - Goal: A line's panel shows the wait at each end of the line.
-- T-7202 [P2] {L:passing-tracks} End waits stored once for headway and train count lines (taking, 2026-12-21, agent t7202)
-  - Context: From the Fable survey (her 12-19 question on the two kinds drifting): the wait at each end is kept in three parts and added up separately in six places, the source of six overtake bugs. Store it once per line, level and kind of day; only the settle knows the kind. No figure should change on NYC. About 90 min.
-  - Goal: Headway and train count lines read the end wait through one function, with no figure change on NYC.
-  - Other: notes/count-vs-headway-2026-12-19-audit.md
-- T-7203 [P2] {L:passing-tracks} {after:T-7202} On full shared track both kinds of line give way
+- T-7203 [P2] {L:passing-tracks} On full shared track both kinds of line give way
   - Context: Her 12-19 (a-2026-12-19-71): 'we ca have them behave consistently and both run a little less often.' Today, where shared track is full, a headway line keeps its trains and a train count line is the one cut back (notes/count-vs-headway-2026-12-19-audit.md). After T-7202 stores end waits once. Moves figures: NYC diff at landing.
   - Goal: Where shared track is full, headway and train count lines both run a little less often, by the same rule.
 - T-3838 [P3] {L:islands} Reggio Calabria counts as part of Sicily
@@ -707,10 +699,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7334 [P2] {L:track-rework} Construct never sends a running line onto unbuilt track
+- T-7334 [P2] {L:track-rework} {after:T-7329 and T-7326} Construct never sends a running line onto unbuilt track
   - Context: From T-7319's third review: constructing a station or line that breaks a running line's route reroutes it over unbuilt track when that is quicker, so the line stops, and a crossover on that route is built and charged. Older behavior. The reroute should use built track, plus what is being constructed. About 60 min.
   - Goal: A running line keeps running through any Construct that leaves it a built route
   - Other: artifacts/trainworld/review/t7319-opus-review3.md item 3; also t7319-opus-review4.md item 4 (an end with no room for a crossover cancels the one waiting at the other end)
+- T-7337 [P2] {L:track-rework} {goal:T2} {after:T-7227 and T-7334} Drawing a crossover leaves a running line alone
+  - Context: Found while planning T-7334, by reading only: a blueprint crossover (or added track) that saves a running line a second or more moves the line onto it as it is drawn, so the line stops until Construct. T-7227's plan noted it too. About 60 min, needs a short plan.
+  - Goal: A running line keeps running when a crossover is drawn on its track, and takes it once it is constructed
+  - Other: notes/T-7334-plan.md section 10
+- T-7338 [P3] {L:track-rework} {after:T-7334} No room at one end keeps the other end's crossover
+  - Context: From T-7319's fourth review: with blueprint stations near both ends of a running line and no room for a crossover at one end, the one laid for the other end isn't kept, so constructing the station there stops the line. Rare. About 75 min.
+  - Goal: Constructing a station keeps a running line running wherever the crossover at that end fits
+  - Other: notes/T-7334-plan.md section 10
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
