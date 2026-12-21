@@ -17,7 +17,7 @@
 //        [--and <name2> "<one sentence>" <its own task options> ...]   a round: one WASM rebuild at the end
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--dry-run] [--skip-checks]   land only (no changelog, tasks, removal)
 //   node trainworld/checks/agent-tree.mjs rebase <name> [--dry-run]   rebase onto master (commits dirty work as WIP, auto-settles safe conflicts; does not touch master)
-//   node trainworld/checks/agent-tree.mjs continue <name>   after resolving the conflict a landing, rebase or merge stopped on
+//   node trainworld/checks/agent-tree.mjs continue <name> [--take-deleted <file> ...]   after resolving the conflict a landing, rebase or merge stopped on
 //   node trainworld/checks/agent-tree.mjs restore <name> trainworld/<file> ...   put tracked files back to HEAD
 //   node trainworld/checks/agent-tree.mjs hold <name> "<why>" [--minutes 120]   merge window: other trees' landings wait until <name> lands
 //   node trainworld/checks/agent-tree.mjs release   ends a merge window early
@@ -63,7 +63,7 @@ import { landing } from './lib/landing.mjs';
 import { closedTrees, parkTrees, parkVerdict, targetUse } from './park.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
-import { checkoutFiles, git, gitRaw, isLink } from './lib/tree-files.mjs';
+import { checkoutFiles, deletedReport, dropDeleted, git, gitRaw, isLink, parseTakeDeleted, rebasing, unmergedIn } from './lib/tree-files.mjs';
 // The main tree, also when this copy of the script sits in an agent's tree.
 const here = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const maps = path.dirname(path.resolve(here, git(here, 'rev-parse', '--git-common-dir')));
@@ -79,10 +79,8 @@ const DATA = 'trainworld/data', OWN_DATA = 'work';
 // `finish` sets LOG: everything the steps print (git warnings, wasm build) goes to that file, and a failure throws.
 let LOG = null;
 let warned = 0;
-const say = (m) => (LOG ? fs.appendFileSync(LOG, `${m}
-`) : console.log(m));
-const warn = (m) => { if (LOG) { warned++; fs.appendFileSync(LOG, `WARNING ${m}
-`); } else console.warn(m); };
+const say = (m) => (LOG ? fs.appendFileSync(LOG, `${m}\n`) : console.log(m));
+const warn = (m) => { if (LOG) { warned++; fs.appendFileSync(LOG, `WARNING ${m}\n`); } else console.warn(m); };
 function runToLog(cmd, args, opts) {
   say(`$ ${cmd} ${args.join(' ')}`);
   const fd = fs.openSync(LOG, 'a+');
@@ -395,7 +393,6 @@ const itemText = (i) => i.edited || i.reworded || i.text;
 const sameItem = (a, b) => (a.text === b.text || itemText(a) === itemText(b)) && (a.task ?? null) === (b.task ?? null);
 const CONFLICT = /^<<<<<<< [^\n]*\n([\s\S]*?)(?:^\|\|\|\|\|\|\| [^\n]*\n([\s\S]*?))?^=======\r?\n([\s\S]*?)^>>>>>>> [^\n]*(?:\n|$)/gm;
 const MARKERS = /^(?:<<<<<<<|=======|>>>>>>>|\|{7})(?: |$)/m;
-const UNMERGED = /^(AA|UU|DD|AU|UA|DU|UD) /;
 function readStage(dir, stage, rel) {
   try {
     return execFileSync('git', ['-C', dir, 'show', `:${stage}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
@@ -479,25 +476,21 @@ export function settleText(dir, rel) {
     : append ? "kept both sides, master's first" : 'kept the side that already holds the other';
   return text === null || MARKERS.test(text) ? null : { text, reason };
 }
-const rebasing = (dir) => ['rebase-merge', 'rebase-apply'].some((n) => fs.existsSync(path.resolve(dir, git(dir, 'rev-parse', '--git-path', n))));
-const unmergedIn = (dir) => gitRaw(dir, 'status', '--porcelain', '-z', '--no-renames', '-uno').split('\0').filter((l) => UNMERGED.test(l)).map((l) => [l.slice(0, 2), l.slice(3)]);
-
 // Only an explicit continue accepts a marker-free resolution (including a deletion) on the worker's behalf.
-export function stageResolved(dir) {
+export function stageResolved(dir, takeDeleted = [], onDrop = say) {
+  const unmerged = unmergedIn(dir);
+  const dropped = dropDeleted(dir, unmerged, takeDeleted, onDrop);
   const ready = [], marked = [];
-  for (const [, rel] of unmergedIn(dir)) {
+  for (const [, rel] of unmerged) {
+    if (dropped.has(rel)) continue;
     let text;
-    try { text = fs.readFileSync(path.join(dir, rel), 'utf8'); }
-    catch (e) { if (e.code !== 'ENOENT') throw e; }
-    if (text && MARKERS.test(text)) marked.push(rel);
-    else ready.push(rel);
+    try { text = fs.readFileSync(path.join(dir, rel), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (text && MARKERS.test(text)) marked.push(rel); else ready.push(rel);
   }
   if (ready.length) gitLoud(dir, '--literal-pathspecs', 'add', '-A', '--', ...ready);
   // An already staged file can differ from the working copy. Check the version Git would commit.
   const staged = gitRaw(dir, 'diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRT').split('\0').filter(Boolean);
-  for (const rel of staged) {
-    if (!ready.includes(rel) && MARKERS.test(gitRaw(dir, 'show', ':' + rel))) marked.push(rel);
-  }
+  for (const rel of staged) if (!ready.includes(rel) && MARKERS.test(gitRaw(dir, 'show', ':' + rel))) marked.push(rel);
   return marked;
 }
 const resolutionHint = (dir) => `resolve the conflicts there, then run \`node trainworld/checks/agent-tree.mjs continue ${path.basename(dir)}\` to stage the resolutions and continue`;
@@ -513,7 +506,7 @@ function continueRebase(dir, last = null, { after = 'land again' } = {}) {
     if (!unmerged.length && last) fail(`the rebase onto master failed in ${dir} without a conflict: ${last.message}`);
     if (!active) return;
     if (round === 30) fail(`the rebase onto master in ${dir} kept conflicting after 30 rounds; resolve there by hand`);
-    const stuck = [];
+    const stuck = [], deleted = [], hold = (st, rel) => { stuck.push(rel); if (st === 'DU') deleted.push(rel); };
     for (const [st, rel] of unmerged) {
       const file = path.join(dir, rel);
       if ((st === 'AA' || st === 'UU') && /^trainworld\/wiki\/read\//.test(rel)) {
@@ -524,7 +517,7 @@ function continueRebase(dir, last = null, { after = 'land again' } = {}) {
       }
       if (rel === CHANGELOG) {
         const res = settleChangelog(dir, rel);
-        if (!res) { stuck.push(rel); continue; }
+        if (!res) { hold(st, rel); continue; }
         if (res.deleted) {
           gitLoud(dir, 'rm', '-f', '-q', '--', rel);
           say(`rebase conflict in ${rel}: kept master's deletion (no new changelog items on the branch)`);
@@ -537,16 +530,20 @@ function continueRebase(dir, last = null, { after = 'land again' } = {}) {
         continue;
       }
       const out = (st === 'AA' || st === 'UU') && settleText(dir, rel);
-      if (!out) { stuck.push(rel); continue; }
+      if (!out) { hold(st, rel); continue; }
       fs.writeFileSync(file, out.text);
       gitLoud(dir, 'add', '--', rel);
       say(`rebase conflict in ${rel}: ${out.reason}`);
     }
     if (stuck.length) {
-      fail(`the rebase onto master stopped on a conflict in ${dir}: ${stuck.join(', ')}. Please ${resolutionHint(dir)}${after ? ` and ${after}` : ''} (or \`git rebase --abort\`).`);
+      fail(`the rebase onto master stopped on a conflict in ${dir}: ${stuck.join(', ')}. Please ${resolutionHint(dir)}${after ? ` and ${after}` : ''} (or \`git rebase --abort\`).${deletedReport(dir, deleted)}`);
     }
     last = null;
-    const empty = !git(dir, 'diff', '--cached', '--name-only');
+    const empty = !gitRaw(dir, 'diff', '--cached', '--name-only', '-z').split('\0').some(Boolean);
+    if (empty) {
+      const dirty = gitRaw(dir, 'diff', '--name-only', '-z').split('\0').filter(Boolean);
+      if (dirty.length) fail(`the commit in ${dir} is empty after resolving, so skipping it would discard unstaged edits to ${dirty.join(', ')}. Save or restore those edits (port after the rebase ends), then run \`node trainworld/checks/agent-tree.mjs continue ${path.basename(dir)}\` again.`);
+    }
     try { run('git', ['-C', dir, '-c', 'core.editor=true', 'rebase', empty ? '--skip' : '--continue'], { env: noEditorEnv() }); } catch (e) { last = e; }
   }
 }
@@ -1152,7 +1149,6 @@ function pidAlive(pid, since, born) {
     if (out === '1') return true;
     if (out === '0') return false;
   }
-  if (expired) return false;
   const t = spawnSync('tasklist', ['/FI', `PID eq ${n}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
   if (!t.error && t.status === 0) return new RegExp(`,"${n}",`).test(t.stdout ?? '');
   return true;
@@ -1821,7 +1817,8 @@ function liveTreeNames(since = null) {
 export function workerRefusal(env, cmd, name, rest) {
   if (!env.TW_WORKER_RUN) return null;
   const own = path.basename(env.TW_WORKER_TREE || '');
-  const allowed = cmd === 'restore' ? rest.length > 0 : ['rebase', 'continue'].includes(cmd) && rest.length === 0;
+  const allowed = cmd === 'restore' ? rest.length > 0
+    : cmd === 'rebase' ? rest.length === 0 : cmd === 'continue' && parseTakeDeleted(rest) !== null;
   return allowed && own && name === own ? null
     : 'agent-tree.mjs: a worker runs only rebase, continue or restore on its own tree';
 }
@@ -1936,9 +1933,13 @@ if (cmd === 'restore') {
   // need a git commit or rebase --continue of their own.
   const { dir } = treeOf(name);
   if (!fs.existsSync(path.join(dir, '.git'))) fail(`no tree ${dir}`);
+  const takeDeleted = parseTakeDeleted(rest);
+  if (takeDeleted === null) fail('continue takes only optional --take-deleted <file> pairs');
   const merging = fs.existsSync(path.resolve(dir, git(dir, 'rev-parse', '--git-path', 'MERGE_HEAD')));
   if (!rebasing(dir) && !merging) fail(`${dir} has no rebase or merge in progress: nothing to continue`);
-  const marked = stageResolved(dir);
+  if (takeDeleted.length && !rebasing(dir)) fail('--take-deleted is only for a rebase stopped on files master deleted');
+  let marked;
+  try { marked = stageResolved(dir, takeDeleted); } catch (e) { fail(e.message); }
   if (marked.length) fail(`conflict markers are left in ${marked.join(', ')} (${dir}): decide the text there, then continue again`);
   if (merging) {
     run('git', ['-C', dir, '-c', 'core.editor=true', 'commit', '--no-edit'], { env: noEditorEnv() });

@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { buildLanding, commitWipAndFlattenMerges, ffMerge, holders, notesOnly, pidAlive, targetUse } from './agent-tree.mjs';
+import { buildLanding, commitWipAndFlattenMerges, ffMerge, holders, notesOnly, pidAlive, stageResolved, targetUse, workerRefusal } from './agent-tree.mjs';
+import { deletedReport, dropDeleted, git, unmergedIn } from './lib/tree-files.mjs';
 import { alignBranch, benchName, buildChain, freeBench, takeBench } from './lib/chain.mjs';
 import { landing } from './lib/landing.mjs';
-import { git } from './lib/tree-files.mjs';
 import { progress, runChild } from './lib/progress.mjs';
 import { pythonExe } from './cores.mjs';
 
@@ -93,7 +94,8 @@ if cmd == 'wasm':
         future = os.path.getmtime(wasm / module / 'sim_bg.wasm') + 1
         os.utime(wasm / module / 'sim_bg.wasm', (future, future))
     (wasm / '.sim-tree').write_text(sim)`);
-  write(main, 'trainworld/tools/corridor_file.mjs', `import fs from 'node:fs';
+  write(main, 'trainworld/tools/corridor_file.mjs', `import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 if (!fs.existsSync('.tw-trees/round-bench.lock')) throw Error('bench released before WASM copy');
 if (process.env.LATE_EDIT) fs.writeFileSync('.tw-trees/t0/trainworld/sim/late', 'keep me');
 fs.writeFileSync('copied', 'yes');`);
@@ -146,16 +148,14 @@ test('late edits during WASM copy keep the tree, name the files and still archiv
   assert.deepEqual(fs.readFileSync(path.join(main, 'archived'), 'utf8').trim().split(/\r?\n/), ['T-1', 'T-2']);
 });
 
-test('every bench WASM build includes demand on top, prefixes and retry', async t => {
-  const { trace, detail } = await finish(t, { bad: 1 });
-  const builds = trace.split(/\r?\n/).filter(line => line.startsWith('$ ') && line.includes('agent_cargo.py wasm'));
-  assert.ok(builds.length >= 3, detail);
-  assert.ok(builds.every(line => line.endsWith('wasm --all')), builds.join('\n'));
-});
-
 for (const bad of [0, 1, 2]) test('finish sets aside t' + bad + ' and continues through archiving', async t => {
   const { main, workers, dir, result, trace, detail } = await finish(t, { bad });
   assert.equal(result.code, 1, detail);
+  if (bad === 1) {
+    const builds = trace.split(/\r?\n/).filter(line => line.startsWith('$ ') && line.includes('agent_cargo.py wasm'));
+    assert.ok(builds.length >= 3, detail);
+    assert.ok(builds.every(line => line.endsWith('wasm --all')), builds.join('\n'));
+  }
   assert.match(result.out, new RegExp('FAILED .* for t' + bad), detail);
   assert.equal(trace.match(/quick check rust tests/g)?.length, bad === 1 ? 2 : 1, detail);
   assert.equal(trace.match(/master is now/g)?.length, 1, detail);
@@ -480,4 +480,181 @@ test('bench waits for a live owner, refuses orphans and recovers a stale rebase'
   assert.equal(head(f.dir), head(f.members[0].dir));
   assert.equal(git(f.dir, 'status', '--porcelain'), '');
   freeBench(f.dir);
+});
+
+test('pidAlive keeps a stored-born owner alive when the Python check fails past 45 minutes', t => {
+  const prev = process.env.TW_PYTHON;
+  process.env.TW_PYTHON = path.join(os.tmpdir(), 'no-such-python-t7328.exe');
+  t.after(() => {
+    if (prev === undefined) delete process.env.TW_PYTHON;
+    else process.env.TW_PYTHON = prev;
+  });
+  const old = Date.now() / 1000 - 3600;
+  assert.equal(pidAlive(process.pid, old, '12345.67'), true);
+  assert.equal(pidAlive(process.pid, old, ''), false);
+  assert.equal(pidAlive(process.pid, old, undefined), false);
+});
+
+function workerEnv(dir) {
+  const system = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+    /^(path|pathext|systemroot|windir|comspec|temp|tmp|userprofile|localappdata|appdata|programfiles|psmodulepath)$/i.test(key)));
+  return { ...system, TW_NOPIN: '1', TW_NO_BOARD: '1', TW_PYTHON: pythonExe(), TW_WORKER_RUN: 'run-t7328', TW_WORKER_TREE: dir };
+}
+
+test('rebase prints deleted-on-master diff and continue hint; plain continue keeps it', async t => {
+  const { main, tree, advance } = repo(t);
+  scripts(main);
+  write(main, 'trainworld/sim/gone.rs', 'line1\nline2');
+  advance();
+  const s = tree('t0');
+  write(s.dir, 'trainworld/sim/gone.rs', 'line1-edited\nline2');
+  git(s.dir, 'add', 'trainworld');
+  git(s.dir, 'commit', '-qm', 'edit gone');
+  fs.unlinkSync(path.join(main, 'trainworld/sim/gone.rs'));
+  git(main, 'rm', '-q', 'trainworld/sim/gone.rs');
+  git(main, 'commit', '-qm', 'delete gone on master');
+  const env = workerEnv(s.dir);
+  const runAt = (...args) => runChild('agent-tree ' + args[0], process.execPath, ['trainworld/checks/agent-tree.mjs', ...args], { cwd: main, env });
+
+  const keepStop = await runAt('rebase', 't0');
+  assert.equal(keepStop.code, 1, keepStop.out);
+  assert.match(keepStop.out, /Deleted on master/);
+  assert.match(keepStop.out, /-line1\r?\n\+line1-edited/);
+  assert.match(keepStop.out, /node trainworld\/checks\/agent-tree\.mjs continue t0 --take-deleted trainworld\/sim\/gone\.rs/);
+  assert.match(keepStop.out, /port any needed change after the rebase ends; ask the orchestrator if refused/);
+  assert.match(keepStop.out, /Plain `continue t0` brings back the file master deleted\./);
+  const keepDone = await runAt('continue', 't0');
+  assert.equal(keepDone.code, 0, keepDone.out);
+  assert.equal(fs.readFileSync(path.join(s.dir, 'trainworld/sim/gone.rs'), 'utf8'), 'line1-edited\nline2\n');
+});
+
+test('multi-commit and multi-file deleted-on-master conflicts, quoting, diff cap, skip guard and non-trainworld path', async t => {
+  const { main, tree, advance } = repo(t);
+  scripts(main);
+  const long = Array.from({ length: 100 }, (_, i) => `row-${i}`).join('\n');
+  write(main, 'trainworld/sim/a.rs', long);
+  write(main, 'trainworld/sim/a b.rs', 'space-v0');
+  write(main, 'outside.txt', 'out-v0');
+  git(main, 'add', 'outside.txt');
+  advance();
+  const s = tree('t0');
+  const b1 = long.replaceAll('row-', 'b1-');
+  write(s.dir, 'trainworld/sim/a.rs', b1);
+  write(s.dir, 'trainworld/sim/a b.rs', 'space-b1');
+  write(s.dir, 'trainworld/sim/keep.rs', 'kept');
+  git(s.dir, 'add', 'trainworld');
+  git(s.dir, 'commit', '-qm', 'first edit');
+  const firstSha = git(s.dir, 'rev-parse', '--short', 'HEAD');
+  write(s.dir, 'trainworld/sim/a.rs', b1.replace('b1-99', 'b2-99'));
+  git(s.dir, 'add', 'trainworld');
+  git(s.dir, 'commit', '-qm', 'second edit');
+  git(main, 'rm', '-q', 'trainworld/sim/a.rs', 'trainworld/sim/a b.rs', 'outside.txt');
+  git(main, 'commit', '-qm', 'delete all three');
+  const env = workerEnv(s.dir);
+  const runAt = (...args) => runChild('agent-tree ' + args[0], process.execPath, ['trainworld/checks/agent-tree.mjs', ...args], { cwd: main, env });
+
+  const stop1 = await runAt('rebase', 't0');
+  assert.equal(stop1.code, 1, stop1.out);
+  assert.match(stop1.out, /-row-0/);
+  assert.match(stop1.out, /more lines; run `git diff :1:trainworld\/sim\/a\.rs :3:trainworld\/sim\/a\.rs`/);
+  assert.match(stop1.out, /\+space-b1/);
+  assert.match(stop1.out, /continue t0 --take-deleted "trainworld\/sim\/a b\.rs" --take-deleted trainworld\/sim\/a\.rs/);
+  assert.match(stop1.out, /Plain `continue t0` brings back the files master deleted\./);
+
+  const stop2 = await runAt('continue', 't0', '--take-deleted', 'trainworld/sim/a.rs', '--take-deleted', 'trainworld/sim/a b.rs');
+  assert.equal(stop2.code, 1, stop2.out);
+  assert.match(stop2.out, /took master's deletion of trainworld\/sim\/a\.rs/);
+  assert.match(stop2.out, new RegExp(`more lines omitted; run \`git show ${firstSha} -- trainworld\\/sim\\/a\\.rs\` to see all`));
+  assert.match(stop2.out, /\+b2-99/);
+  assert.doesNotMatch(stop2.out, /\+b1-0/);
+  assert.match(stop2.out, /continue t0 --take-deleted trainworld\/sim\/a\.rs/);
+
+  // Porting into an unstaged tracked file before an empty skip must refuse instead of wiping it,
+  // and hand edits made to the deleted file since the stop must be printed before removal.
+  write(s.dir, 'trainworld/sim/keep.rs', 'ported edit');
+  write(s.dir, 'trainworld/sim/a.rs', b1.replace('b1-99', 'hand-edit'));
+  const refused = await runAt('continue', 't0', '--take-deleted', 'trainworld/sim/a.rs');
+  assert.equal(refused.code, 1, refused.out);
+  assert.match(refused.out, new RegExp(`working-tree edits since the rebase stopped[\\s\\S]*\\+hand-edit`));
+  assert.match(refused.out, /would discard unstaged edits to trainworld\/sim\/keep\.rs/);
+  assert.equal(fs.readFileSync(path.join(s.dir, 'trainworld/sim/keep.rs'), 'utf8'), 'ported edit\n');
+  assert.equal(fs.existsSync(path.join(s.dir, 'trainworld/sim/a.rs')), false);
+
+  // Restoring the unstaged edit lets the empty skip finish cleanly.
+  write(s.dir, 'trainworld/sim/keep.rs', 'kept');
+  const done = await runAt('continue', 't0');
+  assert.equal(done.code, 0, done.out);
+  assert.equal(fs.existsSync(path.join(s.dir, 'trainworld/sim/a.rs')), false);
+  assert.equal(fs.existsSync(path.join(s.dir, 'trainworld/sim/a b.rs')), false);
+  assert.equal(fs.readFileSync(path.join(s.dir, 'trainworld/sim/keep.rs'), 'utf8'), 'kept\n');
+
+  // Outside trainworld/ shows the diff without suggesting an unusable --take-deleted command.
+  const sOut = tree('t1');
+  git(sOut.dir, 'reset', '-q', '--hard', 'master~1');
+  write(sOut.dir, 'outside.txt', 'out-edited');
+  git(sOut.dir, 'add', 'outside.txt');
+  git(sOut.dir, 'commit', '-qm', 'edit outside');
+  assert.throws(() => git(sOut.dir, 'rebase', 'master'));
+  const report = deletedReport(sOut.dir, ['outside.txt']);
+  assert.match(report, /\+out-edited/);
+  assert.doesNotMatch(report, /--take-deleted/);
+  git(sOut.dir, 'rebase', '--abort');
+});
+
+test('take-deleted validates worker boundary, DU state, diff failure, rename note, links, batch atomicity and merge refusal', async t => {
+  const env = { TW_WORKER_RUN: 'run-a', TW_WORKER_TREE: 'C:/m/.tw-trees/mine' };
+  assert.equal(workerRefusal(env, 'continue', 'mine', ['--take-deleted', 'trainworld/sim/a.rs']), null);
+  assert.equal(workerRefusal(env, 'continue', 'mine', ['--take-deleted', 'trainworld/sim/a.rs', '--take-deleted', 'trainworld/sim/b.rs']), null);
+  for (const [cmd, name, rest] of [
+    ['continue', 'mine', ['--take-deleted']],
+    ['continue', 'mine', ['--take-deleted', '--force']],
+    ['continue', 'mine', ['--take-deleted', 'trainworld/sim/a.rs', '--force']],
+    ['continue', 'mine', ['--take-deleted', 'trainworld/sim/a.rs', 'extra']],
+    ['continue', 'other', ['--take-deleted', 'trainworld/sim/a.rs']],
+    ['rebase', 'mine', ['--take-deleted', 'trainworld/sim/a.rs']],
+  ]) assert.ok(workerRefusal(env, cmd, name, rest), `${cmd} ${name} ${rest.join(' ')}`);
+
+  const { main, tree, advance } = repo(t);
+  scripts(main);
+  advance();
+  const s = tree('t0');
+  const blob = text => execFileSync('git', ['-C', s.dir, 'hash-object', '-w', '--stdin'], { input: text, encoding: 'utf8', windowsHide: true }).trim();
+  const du0 = blob('du-v0\n'), duB = blob('du-branch\n'), uu0 = blob('uu-v0\n'), uuM = blob('uu-master\n'), uuB = blob('uu-branch\n');
+  const ud0 = blob('ud-v0\n'), udM = blob('ud-master\n'), same = blob('same\n');
+  const indexInfo = [
+    `100644 ${du0} 1\ttrainworld/sim/du.rs`, `100644 ${duB} 3\ttrainworld/sim/du.rs`,
+    `100644 ${uu0} 1\ttrainworld/sim/uu.rs`, `100644 ${uuM} 2\ttrainworld/sim/uu.rs`, `100644 ${uuB} 3\ttrainworld/sim/uu.rs`,
+    `100644 ${ud0} 1\ttrainworld/sim/ud.rs`, `100644 ${udM} 2\ttrainworld/sim/ud.rs`,
+    `100644 ${same} 1\ttrainworld/sim/same.rs`, `100644 ${same} 3\ttrainworld/sim/same.rs`,
+  ].join('\n') + '\n';
+  execFileSync('git', ['-C', s.dir, 'update-index', '--index-info'], { input: indexInfo, windowsHide: true });
+  write(s.dir, 'trainworld/sim/du.rs', 'du-branch');
+  write(s.dir, 'trainworld/sim/uu.rs', '<<<<<<< HEAD\nuu-master\n=======\nuu-branch\n>>>>>>> b');
+  write(s.dir, 'trainworld/sim/same.rs', 'same');
+  fs.symlinkSync(main, path.join(s.dir, 'trainworld/link'), 'junction');
+  const dropped = [];
+  for (const bad of ['trainworld/sim/uu.rs', 'trainworld/sim/ud.rs', 'trainworld/sim/none.rs', '../x', 'outside.rs', 'trainworld/link/du.rs']) {
+    assert.throws(() => stageResolved(s.dir, ['trainworld/sim/du.rs', bad], m => dropped.push(m)),
+      /not a deleted-on-master|relative file|through a link/, bad);
+    assert.equal(dropped.length, 0);
+    assert.ok(unmergedIn(s.dir).some(([st, rel]) => st === 'DU' && rel === 'trainworld/sim/du.rs'));
+  }
+  // A diff failure in dropDeleted must throw before removing the file.
+  assert.throws(() => dropDeleted(s.dir, [['DU', 'trainworld/sim/no-stage.rs']], ['trainworld/sim/no-stage.rs'], m => dropped.push(m)));
+  assert.equal(dropped.length, 0);
+  // Valid DU drops (and pure rename warns) while marked UU remains in marked.
+  assert.deepEqual(stageResolved(s.dir, ['trainworld/sim/du.rs', 'trainworld/sim/same.rs'], m => dropped.push(m)), ['trainworld/sim/uu.rs']);
+  assert.equal(dropped.length, 2);
+  assert.match(dropped[0], /\+du-branch/);
+  assert.match(dropped[1], /no content diff from base; if this file was renamed/);
+  assert.equal(fs.existsSync(path.join(s.dir, 'trainworld/sim/du.rs')), false);
+  assert.equal(fs.existsSync(path.join(s.dir, 'trainworld/sim/same.rs')), false);
+
+  // --take-deleted is refused during a merge (MERGE_HEAD).
+  fs.writeFileSync(path.join(git(s.dir, 'rev-parse', '--absolute-git-dir'), 'MERGE_HEAD'), head(main) + '\n');
+  const mergeRun = await runChild('agent-tree continue merge', process.execPath,
+    ['trainworld/checks/agent-tree.mjs', 'continue', 't0', '--take-deleted', 'trainworld/sim/du.rs'],
+    { cwd: main, env: workerEnv(s.dir) });
+  assert.equal(mergeRun.code, 1, mergeRun.out);
+  assert.match(mergeRun.out, /only for a rebase/);
 });

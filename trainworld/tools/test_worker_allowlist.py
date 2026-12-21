@@ -333,6 +333,14 @@ class SharedRules(Rooted):
             self.assertTrue(wl.verdict(f"{at} {sub} mine", "mine")["gemini"], sub)
             for cmd, tree in ((f"{at} {sub} other", "mine"), (f"{at} {sub} mine", None), (f"{at} {sub} mine --force", "mine")):
                 self.assertFalse(wl.verdict(cmd, tree)["gemini"], cmd)
+        for ok in (f"{at} continue mine --take-deleted trainworld/sim/copy.rs",
+                   f"{at} continue mine --take-deleted trainworld/sim/a.rs --take-deleted trainworld/checks/b.mjs"):
+            self.assertTrue(wl.verdict(ok, "mine")["gemini"], ok)
+        for bad, tree in ((f"{at} continue mine --take-deleted", "mine"),
+                          (f"{at} continue mine --take-deleted ../x", "mine"),
+                          (f"{at} continue other --take-deleted trainworld/sim/a.rs", "mine"),
+                          (f"{at} rebase mine --take-deleted trainworld/sim/a.rs", "mine")):
+            self.assertFalse(wl.verdict(bad, tree)["gemini"], bad)
         for sub in ("finish", "remove", "new", "park", "land"):
             self.assertFalse(wl.verdict(f"{at} {sub} mine", "mine")["gemini"], sub)
         self.assertEqual(wl.verdict("node trainworld/checks/line-limit.mjs", "mine"), {"gemini": True, "claude": True})
