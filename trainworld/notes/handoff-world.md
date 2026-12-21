@@ -31,7 +31,9 @@ included, until trainworld orch 23 (local_790394d3-4aa4-45e2-9e7b-1dbdc02c64b4) 
    give 2.14 between per 100, census 2016 1.93-2.20 (sweep_all.log). One reach does not fit both ends: Quebec set 3.72
    (census 2.25-2.61), Golden Horseshoe 1.64 (2.32-2.47). The 15 km run was stopped as not needed. Next, when
    orch 23 says clear: the dry run, drop t1375-ca-replan, t5059-ca-plan, t5059-ca-edm and t4876-tor-ca, add t6995-ca,
-   start the runner (~8 h). CA stays off vulnerable_at_home (her
+   start the runner (~8 h). Her 12-20: one overnight run is fine, as long as it can be paused
+   whenever something higher priority lands (docs/orchestrator-world.md "Pausing for a landing"; the kit now keeps its
+   backups on a restart, resume notes at its top). CA stays off vulnerable_at_home (her
    12-20, 7% rule). The 3 untracked notes/T-2106/plan_edit_IDN_*.waves.json are stale; auto mode refused deleting them.
 3. **Queue leftovers**: t4722-spikes and t4722-outlines name closed T-4722: decide whether the 115 spiky outlines
    still need recutting (fold into each country's no-cut rebuild, or drop).

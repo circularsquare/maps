@@ -139,6 +139,12 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   stopped solve drops its stage (live packs unchanged); a stopped build wave leaves its rows half written, which the
   rerun builds again. So every country kit takes `-From <step>` and keeps an existing backup folder instead of failing
   on it (brazil.ps1 is the model): set the job's `-From` to the step it stopped in before `again`.
+  A plain stop lets the current work finish, and a whole country can be one solve (Canada about an hour, Brazil hours):
+  not stopped in 10 minutes, or in a solve, use `stop <job-id> --now`. It is safe in a build (the zones in progress are
+  built again) and in a solve (it runs in a staged copy); let a kit's `retire` step or a solve's swap to live finish, a
+  few minutes. Her 12-20: the main orchestrator "should be able to pause these basically whenever to land higher prio
+  stuff", so with no answer from world data in 10 minutes it runs these commands itself and leaves a line in
+  notes/handoff-world.md "From trainworld".
   The runner: `rebuildq.py run` in a .cmd through `tools/country/start_hidden.ps1`; after a STOP (or `again <id>`),
   land the fix or change the entry or rows first (else pass `--why "<40+ char diagnosis or T-id>"`), then run again.
 - Each wakeup, also run `rebuildq.py status` (and `world_run.py status` while a run is live) and `tools/stalled.py`
