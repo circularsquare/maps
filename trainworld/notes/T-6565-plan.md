@@ -16,6 +16,8 @@
 
 **Call made mid-build, 12-21 12:57 (orchestrator, to t7227d):** T-7316 is on master now. When your last failing test is fixed, rebase: node trainworld/checks/agent-tree.mjs rebase t7227 (continue t7227 after settling conflicts), then the full suite once. If t7227_branch_construct_keeps_auto_joins still fails after two more runs, stop and report what it prints.
 
+**Call made mid-build, 12-21 13:25 (orchestrator, to t7227d):** Second Opus review: artifacts/trainworld/review/t7227-opus-review-1316.md. Your four fixes hold and undo through apply_raw is sound; two new blocking faults and six small ones are left. Check each against the code, write the failing test first for 1 and 2, then fix all eight, keeping to the smallest fix named. Finding 1: a single rule for which host record the wiring starts from, not one more branch. Finding 2: the refusal must be the existing PlatformCrossing and read the same as on the split twin; if a case would refuse something the twin allows, stop and report it. Finding 6: one rule, called from both places. Then the full suite, gates, notes, and a report whose first line is Code written: only what changed since this review will be read again. master has moved (T-7354, soon T-7344 and T-7368): rebase at the end.
+
 Written 12-20 against master ef134b8e2 by p6565 (Opus, read-only). Design: notes/edit-independent-of-save-size-2026-12-14.md section 2 "Planned cuts"; landing 9 as built: notes/T-6564-plan.md, notes/T-6703.md. Paths are under `trainworld/sim/src/track/`. No code changed or run.
 
 **Plan check** (Neon, notes/T-6565-check.md, PASS WITH FIXES): all four gaps were right and are folded into 10a below (capacity's scissors alignment, the four `chain` readers, the multi-hop walk, three text slips); none disputed.
