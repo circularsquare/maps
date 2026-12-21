@@ -17,6 +17,9 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
   gets the review). Her must-haves: track and stations, the demand model and trip choice, saves, money and fares, pipeline data joins.
 - **Sim work** has its one full review at "Code written" (the worker stops once its change compiles), with no second full one before
   landing as a routine step:
+  0. **Two Helium reads first** (a trial on 10 changes, T-7323; her yes 12-21): write the tree's diff to a file and run
+     `gemini_audit.py --model helium --effort xhigh --brief artifacts/trainworld/gemini/helium-code-<leftovers|readers>.md --out artifacts/trainworld/review/<t>-helium-<kind>.md "<diff file, tree, plan>"`,
+     both at once. The builder checks the findings against the code and fixes the real ones before step 1. Add the row to notes/T-7323.md.
   1. Review that tree's diff at once (`claude_audit.py --tree <t>`; `gemini_audit.py` has no `--tree`, so write
      `git -C .tw-trees/<t> diff <merge-base>` to a file and name it in the brief). The brief says: "Judge the code and any tests in the
      change. Full test runs, notes, changelog items and DECISIONS entries come later; their absence is not a finding. If a finding's fix

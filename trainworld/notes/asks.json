@@ -1,10 +1,10 @@
 [
   {
-    "id": "a-2026-12-21-1",
-    "title": "Woodside at zoom 17: readable lines, or very thin ones on their tracks?",
-    "text": "Round F of the line pictures (review/line-mockup-f-woodside.png). At zoom 17 four or five lines share one track at Woodside and the next track is 2 to 9 m away, so lines at their normal bundled width (5.9 px) still can't all sit on their own track. Either they stay that width and come apart fully around zoom 19, or they go very thin (about 2 px) so each group sits on its own track by 17. I'd keep them readable.",
+    "id": "a-2026-12-21-2",
+    "title": "Merge the beta as 0.5.1 before the new line drawing?",
+    "text": "Rough plan for 0.5.1: what is finished since the beta, the two loading fixes, blueprint stations, then the speed and saves checks, then the beta merges into the main game. The new line drawing (T-7302) is still pictures; it replaces about 2,600 lines of drawing code, so I'd merge without it and make it the first thing in 0.5.2. The other way: hold the merge until the new drawing is built and you've played it.",
     "since": "2026-12-21",
-    "by": "orch23",
+    "by": "orch0",
     "role": "main"
   }
 ]

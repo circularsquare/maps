@@ -162,7 +162,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7265 [P2] {L:loading} {goal:P2} On Auto the first load solves zones on one worker
   - Context: Lead from d7252 (notes/T-7252.md), not measured: on Auto, the first load never copies a zone (capped units count as unsized), so the biggest zone, New York's, is solved by one worker on the setting she plays. The bench always passes 3 demand workers, so it can't see this. Measure on Auto first.
   - Goal: On Auto, the first load shares the biggest zone across workers when that is faster
-- T-7305 [P1] {L:loading} {goal:P2} Opening a save no longer solves its own city twice
+- T-7305 [P1] {L:loading} {goal:P2} Opening a save no longer solves its own city twice (taking, 2026-12-21, agent t7305)
   - Context: Found in the 0.5.0.5 speed test, already in 0.5.0.4: while a save loads, a fourth demand worker solves the city in view beside the main workers, unseen (T-6594 deleted the early stop from T-2495). Up to 1 GB more peak memory (Belgrade 4.1 to 5.2 GB, Tokyo 2.5 to 3.1) and 170-770 s more CPU.
   - Goal: Opening a save starts no separate solve of a city the load is already solving; peak memory and CPU on Tokyo and Belgrade drop back
   - Other: notes/T-7305-diagnosis.md
@@ -336,6 +336,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b2b of notes/T-7231-plan.md, split from T-7312: starts with the 10 minute probe that no running line turns at an unbuilt station. Nothing a player sees. Neon, about 85 min.
   - Goal: An unbuilt station changes no running line's route
   - Other: Plan: notes/T-7231-plan.md
+- T-7326 [P2] {L:edit-speed} {after:T-7319} {goal:P1} Turning trains see drawn blueprint crossovers
+  - Context: Landing 1 of notes/T-7227-plan.md: the code that turns trains walks from node to node, real or blueprint, instead of whole pieces of track. A running line is given built track only. No tool makes these crossovers yet. Neon, about 115 min.
+  - Goal: A new line that ends at a Terminal turns over a crossover drawn there before Construct, so T-7227 can land with nothing getting worse
+  - Other: Plan: notes/T-7227-plan.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -1030,12 +1034,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7294 [P3] {L:cleanup} Track networks start in Mercator
   - Context: Landing L2 of notes/T-7289-plan.md: new and loaded networks are always Mercator; set_empty_frame and the Equirect branches go. Calls (orch 14, 12-20, reversible): realsave.rs builds real starts in Mercator (held-saves pins redone with the reason); bench.rs moves too, its perf figures start a new baseline. Neon, about 60-90 min. A test whose value moves beyond float noise is reported.
   - Goal: No live track network is ever in an old frame, and about 100 lines of frame code are gone
-- T-7307 [P2] {L:cleanup} Delete the unused simulation speed programs and debug checkers
-  - Context: Item 1 and 5 of the 12-20 deletions survey: seven old speed programs and test harnesses in sim/ that run on made-up networks, and two debug-only comparison files. Nothing reads them. About 1,750 lines go, none added. Helium, about 40 min.
-  - Goal: Those files are gone and every Rust test still passes
-  - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
-- T-7309 [P3] {L:cleanup} Delete the old speed comparison switches in the app (taking, 2026-12-20, agent t7309)
-  - Context: Item 4 of the 12-20 deletions survey: about 44 of 53 ?perfOff= switches have no caller left and keep older slower code paths alive in drawing and trip calculation. About 380 lines. Touches many app files, so after the drawing clean-ups land.
+- T-7309 [P3] {L:cleanup} Delete the last old speed comparison switches in the app
+  - Context: First pass landed: 19 switches gone, and checks/lib.mjs opens the game again. Left: the second pass in notes/T-7309.md, 29 switches in the files T-7305 and T-7060 were changing, plus the demand cache key that leaves out split=0 and two identical arrays in demandPack.ts. Start after T-7305 lands. Helium, about 20 min.
   - Goal: Only switches a check or tool still uses remain; the game draws and calculates as before
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
 - T-7310 [P3] {L:cleanup} {after:T-7290} Station complexes are worked out in one place
@@ -1170,6 +1170,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7322's plan, split 12-20: ready simulation trees are stacked, tested once and moved to master in one step; a failed run finds the bad tree. Ready trees wait up to 30 minutes for others. Her yes 12-20; three days, then judge by the plan's numbers.
   - Goal: Under 0.6 full Rust runs per landed simulation change
   - Other: Plan: notes/T-7324-plan.md
+- T-7325 [P3] {L:checks} Repair standing check smoke.mjs
+  - Context: smoke.mjs failed on 722e972e04a802eb3ca748af3b4682e48fe7f8f2, last passed never. Log artifacts/trainworld/standing/2026-12-21T02-48-39-557Z/smoke.mjs.retry.log cores: 3 (4,5,15, mask 0x8030), from the ledger, demandWorkers 2 FAIL smoke check ran readdir is not defined SMOKE FAILED: 5 of 20 checks, 708 s
+  - Goal: Each listed check passes on master or is deleted if nothing needs it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

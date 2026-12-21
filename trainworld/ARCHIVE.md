@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7307 [P2] {L:cleanup} Delete the unused simulation speed programs and debug checkers (2026-12-21): About 1,600 lines gone; track/bench.rs stays, test-only, for the networks tests build. Close check (Neon): done.
 - T-7321 [P2] {L:checks} A busy core list no longer reads as refusal (2026-12-21): The ledger calls it a sandbox refusal only after 2 seconds of failed tries; landed by hand, cores.py is outside trainworld/.
 - T-7060 [P3] {L:code-health} Every view difference is listed in VIEW_DIFFERENCES (2026-12-21): The source check covers the renderer, picking, trains and one-way marks; drawing is unchanged, and why thin lines keep the narrowest test is written beside it. Close check (Neon): done.
 - T-7289 [P2] {L:cleanup} Delete the Equirect and Conic runtime frames (2026-12-21): Equirect and Conic runtime frames gone; T-7294 starts track networks in Mercator next. Close check (Neon): done.
