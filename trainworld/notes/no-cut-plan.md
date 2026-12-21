@@ -125,6 +125,21 @@ to another zone per 100; with cut -> no cut):
   | leaving Charallave | 14,959 | 12,752 (5,680) | 15,985 (7,101) | 16,747 (7,451) | 20,070 (9,201) |
   | leaving Guarenas | 31,179 | 21,045 (10,098) | 26,978 (12,929) | 28,423 (13,670) | 34,767 (17,987) |
 
+Next, queued 12-21 on today's zones (reaches from artifacts/trainworld/scratch/reach-next/findings.md, which has each source; "farm" = half of
+farm and family workers off the commute). Weakest basis: Kazakhstan and Russia.
+
+| Country | Reach km | Basis | Farm |
+|---|---|---|---|
+| Taiwan | 5 | census 2020: 1.57 commuters between zones per 100 | no |
+| Malaysia | 10 | employers' survey 2007, mean 13 km by road | yes |
+| Bangladesh, North Korea, Uzbekistan, Iraq, Peru, Argentina, Algeria, Nigeria | 5 | like measured neighbours | yes |
+| Iran, Colombia, Morocco | 5 | census counts between regions, as a ceiling | yes |
+| Australia | 15 | census 2016 commuting distances | no |
+| Russia | 8 | between Ukraine and Poland | no |
+| Kazakhstan | 7 | between Ukraine and Russia | yes |
+| South Africa | 10 | Gauteng survey 2013, mean 14 km | no |
+| Chile | 7 | census 2024, region to region | no |
+
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 
 A held fix is not parked: each country's no-cut fit is prepared ahead, so its fixes and its no-cut solve run as one

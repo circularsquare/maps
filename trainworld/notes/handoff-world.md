@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-21 11:17
+Updated: 2026-12-21 11:20
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 8 (local_5de4780d-9a97-43c8-8c8d-c20bdae7aa6e, since 08:40). Its track landings come first: it writes
@@ -13,9 +13,10 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
 
 **Anita is away about 24 h from 11:30 on 12-21** (her: "is there stuff we can work on in that time?"). World data may take 6 cores then. Order: 1, 2, then the rest of 1.
 1. **T-5548 (no cut, solve-only on today's zones)**: Egypt, Vietnam (5 km) and Venezuela (7 km, her pick) accepted; newest publishable freeze
-   20261221-103004. Next, back to back after Canada: Taiwan, Malaysia, Bangladesh, North Korea, then the rest (90 countries). Helper reach-next is
-   setting their reaches (scratch/reach-next/findings.md). Each job like t5548-ve7 (scratch/t5548-ve-reach/t5548-ve7-job.json); farm share in borders.json
-   `vulnerable_at_home` where farming is 7%+ of jobs. Accepting without her: docs/orchestrator-world.md "Before a region's run".
+   20261221-103004. Next 18 countries are queued
+   behind Canada (12 solve jobs, Taiwan + North Korea first, about 19 h in all; reaches in notes/no-cut-plan.md, set in borders.json; t5548-fit-before2 measures
+   them with the cut first). Accepting without her: docs/orchestrator-world.md "Before a region's run". data-register.md needs their sources
+   (scratch/reach-next/findings.md): add to T-7178.
 2. **Canada (T-6995): the full redraw is running** (job t6995-ca, since 11:14 on 4 cores; her "lets do it"), 10 km, about 8 h on 6 cores. State:
    scratch/t6995prep/kit/canada.state, log artifacts/trainworld/t6995-run.log. Backup, replan, edits and retire use one core; when the builds start and she is
    gone (from 11:30), stop it (`world_run.py stop t6995-ca`), set `cores` 6 and `-From build` in its cmd, `rebuildq.py again`, `run`.

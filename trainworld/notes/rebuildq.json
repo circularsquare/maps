@@ -70,6 +70,436 @@
       }
     },
     {
+      "id": "t5548-fit-before2",
+      "task": "T-5548",
+      "what": "the next 18 no-cut countries measured on the fit board with the cut, before their solves",
+      "kind": "check",
+      "cmd": [
+        "{py}",
+        "trainworld/pipeline/fit_board.py",
+        "measure",
+        "TW",
+        "MY",
+        "BD",
+        "KP",
+        "AU",
+        "RU",
+        "KZ",
+        "UZ",
+        "IR",
+        "IQ",
+        "ZA",
+        "CO",
+        "AR",
+        "PE",
+        "CL",
+        "DZ",
+        "MA",
+        "NG",
+        "--label",
+        "with cut 12-21"
+      ],
+      "cores": 2,
+      "writes": [],
+      "est_min": 60
+    },
+    {
+      "id": "t5548-tw-kp",
+      "task": "T-5548",
+      "what": "Taiwan at 5 km and North Korea at 5 km, half its farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "TW,KP",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 75,
+      "after": [
+        "t5548-fit-before2"
+      ],
+      "asked": {
+        "on": "2026-12-21",
+        "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
+      },
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-my",
+      "task": "T-5548",
+      "what": "Malaysia at 10 km, half its farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "MY",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 60,
+      "after": [
+        "t5548-fit-before2"
+      ],
+      "asked": {
+        "on": "2026-12-21",
+        "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
+      },
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-bd",
+      "task": "T-5548",
+      "what": "Bangladesh at 5 km, half its farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "BD",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 150,
+      "after": [
+        "t5548-fit-before2"
+      ],
+      "asked": {
+        "on": "2026-12-21",
+        "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
+      },
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-au",
+      "task": "T-5548",
+      "what": "Australia at 15 km: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "AU",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 60,
+      "after": [
+        "t5548-fit-before2"
+      ],
+      "asked": {
+        "on": "2026-12-21",
+        "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
+      },
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-ru",
+      "task": "T-5548",
+      "what": "Russia at 8 km: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "RU",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 180,
+      "after": [
+        "t5548-fit-before2"
+      ],
+      "asked": {
+        "on": "2026-12-21",
+        "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
+      },
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-ir-iq",
+      "task": "T-5548",
+      "what": "Iran at 5 km, half its farm and family workers off the commute and Iraq at 5 km, half its farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "IR,IQ",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 130,
+      "after": [
+        "t5548-fit-before2"
+      ],
+      "asked": {
+        "on": "2026-12-21",
+        "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
+      },
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-kz-uz",
+      "task": "T-5548",
+      "what": "Kazakhstan at 7 km, half its farm and family workers off the commute and Uzbekistan at 5 km, half its farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "KZ,UZ",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 80,
+      "after": [
+        "t5548-fit-before2"
+      ],
+      "asked": {
+        "on": "2026-12-21",
+        "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
+      },
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-za",
+      "task": "T-5548",
+      "what": "South Africa at 10 km: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "ZA",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 60,
+      "after": [
+        "t5548-fit-before2"
+      ],
+      "asked": {
+        "on": "2026-12-21",
+        "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
+      },
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-co-pe",
+      "task": "T-5548",
+      "what": "Colombia at 5 km, half its farm and family workers off the commute and Peru at 5 km, half its farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "CO,PE",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 90,
+      "after": [
+        "t5548-fit-before2"
+      ],
+      "asked": {
+        "on": "2026-12-21",
+        "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
+      },
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-ar-cl",
+      "task": "T-5548",
+      "what": "Argentina at 5 km, half its farm and family workers off the commute and Chile at 7 km: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "AR,CL",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 80,
+      "after": [
+        "t5548-fit-before2"
+      ],
+      "asked": {
+        "on": "2026-12-21",
+        "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
+      },
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-dz-ma",
+      "task": "T-5548",
+      "what": "Algeria at 5 km, half its farm and family workers off the commute and Morocco at 5 km, half its farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "DZ,MA",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 100,
+      "after": [
+        "t5548-fit-before2"
+      ],
+      "asked": {
+        "on": "2026-12-21",
+        "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
+      },
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
+      "id": "t5548-ng",
+      "task": "T-5548",
+      "what": "Nigeria at 5 km, half its farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "NG",
+        "--jobs",
+        "{cores}"
+      ],
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "need_gb": 3,
+      "est_min": 40,
+      "after": [
+        "t5548-fit-before2"
+      ],
+      "asked": {
+        "on": "2026-12-21",
+        "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
+      },
+      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
+    },
+    {
       "id": "t4722-spikes",
       "task": "T-4722",
       "what": "the 115 pack outlines with a hairline spike (Karbala's runs 59 km across the zone) written again without it, no area change",
