@@ -1,5 +1,7 @@
 # T-7227 design: a cut moves every note taken before it
 
+**Call made mid-build, 12-21 15:59 (orchestrator, to t7227):** The watch saw t7227_a_cut_host_edits_as_its_split_twin fail three runs in a row after the fix went in. Before running it again, write down in notes/T-7227.md, in a few lines, which assertion fails, the two values, and whether you think the fault is in the test scene (it does not build what the design describes) or in the code (the cut twin really differs from the split twin). One more run is fine once that is written and it tests that one reading. If it still fails, stop and report with those lines: the design says to stop and report the shape you need after 2 runs that do not reproduce. Do not change what the test expects to make it pass.
+
 By reading only: nothing was built or run. Paths are under `trainworld/sim/src/track/` in tree t7227. The first review's finding 1 holds up. I found the same cause in three more places a player can reach, and one related fault for its own task (last section).
 
 ## 1. The model
