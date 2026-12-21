@@ -1,10 +1,10 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-21 11:20
+Updated: 2026-12-21 13:58
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
-trainworld orchestrator 11 (local_e9d3f517-4efe-4ebe-ab9e-2c61e72ac6e8, since 11:16). Its track landings come first: it writes
+trainworld orchestrator 12 (session 3de22df1; id in `list_sessions`). Its track landings come first: it writes
 "pause for T-x", then "landed". World data takes 4 cores while Anita is up, 6 when she's in bed or 5+ stay free.
 T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t5548-ve-reach/ve_reach.py for the next reach trial
 (t6293 and t6814b's sweeps pass it). No figure should move from it; if one does, tell the main orchestrator.
@@ -17,10 +17,11 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    behind Canada (12 solve jobs, Taiwan + North Korea first, about 19 h in all; reaches in notes/no-cut-plan.md, set in borders.json; t5548-fit-before2 measures
    them with the cut first). Accepting without her: docs/orchestrator-world.md "Before a region's run". data-register.md needs their sources
    (scratch/reach-next/findings.md): add to T-7178.
-2. **Canada (T-6995): the full redraw is running** (job t6995-ca, since 11:14 on 4 cores; her "lets do it"), 10 km, about 8 h on 6 cores. State:
-   scratch/t6995prep/kit/canada.state, log artifacts/trainworld/t6995-run.log. Backup, replan, edits and retire use one core; when the builds start and she is
-   gone (from 11:30), stop it (`world_run.py stop t6995-ca`), set `cores` 6 and `-From build` in its cmd, `rebuildq.py again`, `run`.
-   Restart steps: notes/T-6995.md. After: look at the fit (far about 0.20 expected), docs task, changelog item, delete data/work/pre-refill (920 MB).
+2. **Canada (T-6995): the full redraw is running** (job t6995-ca, her "lets do it"), 10 km. The replan, edits and retire are done; the builds (33 rows,
+   then lth, mef, rdd) run since 13:54 on 6 cores with `-From build`, then the solve. The queue is at `cores 6` while she is away: back to 4 when she returns.
+   State: scratch/t6995prep/kit/canada.state, log artifacts/trainworld/t6995-run.log. Restart steps: notes/T-6995.md. To requeue it, `rebuildq.py pause` first
+   (else Taiwan's solve starts in the gap), and start the runner only through start_hidden.ps1 (a shell's `run` dies with the session).
+   After: look at the fit (far about 0.20 expected), docs task, changelog item, delete data/work/pre-refill (920 MB).
    Seen on the way: indonesia.ps1 and brazil.ps1 end a failed build with exit 4, which the queue reads as "stopped", and backup.py leaves out .places.json.
 3. **Queue leftovers** t4722-spikes and t4722-outlines name closed T-4722: decide whether the 115 spiky outlines still need
    recutting (ride along with each country's next rebuild, or drop).

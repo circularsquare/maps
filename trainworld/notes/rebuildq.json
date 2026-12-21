@@ -1,5 +1,5 @@
 {
-  "world_cores": 4,
+  "world_cores": 6,
   "jobs": [
     {
       "id": "t6995-ca",
@@ -12,9 +12,11 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "artifacts/trainworld/scratch/t6995prep/kit/canada.ps1"
+        "artifacts/trainworld/scratch/t6995prep/kit/canada.ps1",
+        "-From",
+        "build"
       ],
-      "cores": 4,
+      "cores": 6,
       "min": 3,
       "writes": [
         "packs",
@@ -68,40 +70,6 @@
         "on": "2026-12-21",
         "words": "this full redraw looks pretty good lets do it"
       }
-    },
-    {
-      "id": "t5548-fit-before2",
-      "task": "T-5548",
-      "what": "the next 18 no-cut countries measured on the fit board with the cut, before their solves",
-      "kind": "check",
-      "cmd": [
-        "{py}",
-        "trainworld/pipeline/fit_board.py",
-        "measure",
-        "TW",
-        "MY",
-        "BD",
-        "KP",
-        "AU",
-        "RU",
-        "KZ",
-        "UZ",
-        "IR",
-        "IQ",
-        "ZA",
-        "CO",
-        "AR",
-        "PE",
-        "CL",
-        "DZ",
-        "MA",
-        "NG",
-        "--label",
-        "with cut 12-21"
-      ],
-      "cores": 2,
-      "writes": [],
-      "est_min": 60
     },
     {
       "id": "t5548-tw-kp",
