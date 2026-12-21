@@ -16,23 +16,24 @@ Two faults this removes, both on master now:
 - `claude_audit.py --tree` saves `git diff HEAD`, which leaves out whatever the tree has already committed (a rebase commits the worker's changes).
 
 ## What it does, in order
-1. **Refuses before spending anything**, with the one thing to fix: no such tree, its worker is running (`run_history.busy_trees`), no worker report, or an Ask Anita line not filed (`reports.unfiled_refusal`).
-2. **Says when no review is due**, exit 0: nothing changed under `sim/`, `app/` or `pipeline/`, or the task already had its "Code written" review and this is the final report. `--ask` forces one.
+1. **Refuses before spending anything**, with the one thing to fix: no such tree, its worker is running (`run_history.busy_trees`), no builder's report, an Ask Anita line not filed (`reports.unfiled_refusal`), or a final report whose task isn't done by `tasks.open_work` (with `--hold` it is reviewed anyway, for a landing with `--left`).
+2. **Says when no review is due**, exit 0: nothing changed under `sim/`, `app/` or `pipeline/`, new uncommitted files included, or the task already had its "Code written" review and this is the final report. `--ask` forces one.
 3. **Saves the diff** to `artifacts/trainworld/gemini/diff-<tree>-<time>.patch`. It leaves out only the game files copied in unedited (`claude_audit.copied_unedited_game_json`), so a deliberate edit to one is reviewed. New files are listed by name, as the close check does.
-4. **Simulation changes on a "Code written" report: the two Helium reads**, at once. The main reviewer is given both files and told to judge each finding, as T-7334's brief did. The docs have the builder fix them first, which costs a worker run in between. A failed read is one line in the output; the review goes on.
-5. **The review**, by `worker_models.checker(<builder's model>)`: Opus on Neon and Helium builds, Neon on the rest. The brief is fixed text: the task, plan and notes paths, the plan's readers list, the paragraph now quoted in landing.md, and the last line `VERDICT: PASS` or `VERDICT: FIX <numbers>`. `--ask "<question>"` adds the task's own questions.
+4. **Simulation changes on a "Code written" report: the two Helium reads**, at once. The main reviewer gets both files and judges each finding (settled 12-21; the docs had the builder fix them first, a worker run more). A failed read is one line in the output; the review goes on.
+5. **The review**, by `worker_models.checker(<builder's model>)`: Opus on Neon and Helium builds, Neon on the rest. The brief is fixed text: the task, plan and notes paths, the plan's readers list, the paragraph now quoted in landing.md, and the last line `VERDICT: PASS` or `VERDICT: FIX <numbers>`. `--ask "<question>"` adds the task's own questions. The answer goes to a new file each time, so an old review is never read as this one's.
 6. **Acts on the verdict**:
 
 | Verdict | Report | What happens |
 |---|---|---|
-| any PLAN CHANGE | either | nothing sent; prints those findings and the path |
+| any `PLAN CHANGE:` in the text, markdown aside, unless "none" follows | either | nothing sent; prints those findings and the path |
 | FIX | either | resumes the worker with the path: check each, fix the real ones, name the others |
 | PASS | Code written | resumes the worker to finish: full tests, notes, changelog |
 | PASS | final | nothing sent; "passed, ready for finish" |
-| no verdict line, or the reviewer failed | either | nothing sent; prints why |
+| the last line is neither of the two forms (a `FAIL - redo simpler` too), or the reviewer failed | either | nothing sent; prints why |
 
 The resume is the worker's own `resume <name> --note`, which already adds the closing steps and records the note on the plan. After a resume that worked, the "Code written" or sent-back report is marked read through `reports.py read`. A passed final report stays unread, because the watch's `land together:` line and `finish` need it so.
-A Claude builder can't be resumed from a script: it prints the message to send.
+
+**Whose report:** the newest one on the task from a worker, or from an Agent-tool builder (`agent_type` `tw-builder`; planners' and helpers' reports carry the task id too), skipping runs launched `--bench-only`: a Helium bench run reports on the same task and tree. A record without a model goes by its kind. An Agent-tool builder can't be resumed from a script: the message to send is printed and its report stays unread.
 
 `--hold` reviews and sends nothing. `--reviewer opus|neon|astra` picks another reviewer after one failed; it never switches by itself.
 
@@ -40,25 +41,22 @@ A Claude builder can't be resumed from a script: it prints the message to send.
 ```
 T-7348: Opus says PASS (Neon's build, Code written; Helium reads 0 and 1)
 sent: t7348 resumed to finish
-review: C:\...\review\t7348-opus-review.md
+review: C:\...\review\t7348-opus-review-1221-1130.md
 ```
 On FIX, the numbered findings' first lines come before the path. On a refusal, `Not reviewed: ` and the fix, exit 2. It never lands, never sends past a PLAN CHANGE, and never runs a failed step a second way.
 
 ## Stays with the orchestrator
 - Settling a PLAN CHANGE in the plan, then resuming the worker by hand.
-- A report or notes that say something isn't done (printed, from `tasks.open_work`), and anything for Anita.
+- A report or notes that say something isn't done, and anything for Anita.
 - `--hold` when the worker has run about 2 hours and a fresh one should take over.
 - The screenshot review and the player-text review, which need the right images and strings picked.
 - Whether a fix touching saves or money needs a second look (`--ask`), and `finish`.
 
-## One thing to settle first
-The Helium code reads were a trial on 10 changes, and `notes/T-7323.md` now has all 10. Its rule keeps them if at most 3 of 10 were sent back: rows 1, 2 and 7 were, so exactly 3 (4 if T-7319's second version, row 2b, counts). This plan assumes they are kept and the table stops. If dropped, step 4 goes, with the two briefs.
-
 ## Changes, by function
-- `close_check.py`: `main` gets `--review`, `--ask`, `--hold`, `--reviewer`, and `--tree` defaults to `t<id>` for a review; a new `review` function does the steps; `write_patch` takes the paths to leave out; `neon`, `opus`, `astra` take a time limit (10 minutes is too short for a review); the "Code written" builder comes from the newest report record, as `code_written_info` reads it.
-- `claude_audit.py`: `--tree` and its diff go.
+- `close_check.py`: `main` gets `--review`, `--ask`, `--hold`, `--reviewer`, and `--tree` defaults to `t<id>` for a review; a new `review` function does the steps; `write_patch` takes the paths to leave out; `neon`, `opus`, `astra` take a time limit (10 minutes is too short for a review); the builder is found as above.
+- `claude_audit.py`: `--tree` and its diff go. `--diff` reads the patch as given: `filter_patch_file` goes too, because without a tree it strips four game files even when they were edited on purpose, and both callers now leave out the copies themselves.
 - Docs: landing.md "Code reviews" steps 0-3 become the command and the table above in two lines; agents.md "Reports" names it.
-- After landing, by the orchestrator (outside trainworld/): `.agents/skills/orchestrate-trainworld/SKILL.md` line 33.
+- After landing, by the orchestrator (outside trainworld/): `.agents/skills/orchestrate-trainworld/SKILL.md` line 33, to a saved diff and `claude_audit.py --diff`. A Gemini orchestrator can't run `close_check.py --review`: its hook's list of unsandboxed commands grows only on Anita's word.
 
 ## Readers
 | Thing | Read at |
@@ -67,28 +65,30 @@ The Helium code reads were a trial on 10 changes, and `notes/T-7323.md` now has 
 | `code_written_info` | close_check.py:300, test_close_check.py:353 |
 | `neon`, `opus`, `astra` | close_check.py:268-269 |
 | `claude_audit --tree`, `dump_tree_diff` | claude_audit.py:4, 334, landing.md:23, SKILL.md:33 |
+| `filter_patch_file` | claude_audit.py:338 |
 | `copied_unedited_game_json` (stays) | claude_audit.py:171, 338, claude_agent.py:339, run_history.py:80 |
 
 The board shows `close_check.py` runs as reviews already (`build.py _review_items`). Its label says "close check"; a `--review` run should say "code review". Workers are refused `close_check.py`.
 
 ## Deletes
-- `claude_audit.py --tree`, `dump_tree_diff`
+- `claude_audit.py --tree`, `dump_tree_diff`, `filter_patch_file`
 - hand steps in landing.md: saving the diff, picking the model, the quoted brief paragraph, sending findings with `--closing`
 
 ## Tests (test_close_check.py, with stubbed reviewers and a stubbed resume)
-Each must show: every row of the verdict table; each refusal starts no reviewer; the reviewer for Neon, Helium, Astra and Opus builds; reads only for a "Code written" report with `sim/` changes; the diff holds committed and uncommitted work and an edited game file, not a copied one; `code_written_info` finds that diff afterwards; a failed resume leaves the report unread.
+Each must show: every row of the verdict table, a bold numbered PLAN CHANGE included; each refusal starts no reviewer; the reviewer for Neon, Helium, Astra and Opus builds, with a later bench or planner report on the same task; reads only for a "Code written" report with `sim/` changes; the diff holds committed and uncommitted work and an edited game file, not a copied one; `code_written_info` finds that diff afterwards; a failed resume leaves the report unread.
 `test_codex_agent.py` fails on master today: it still expects Opus then Neon to close Neon's builds, and since 12-21 it is Astra then Opus. Correct that expected line here.
-Done: that file, `test_running_now.py`, ruff and gates pass, and `--review --hold` on one real finished tree gives a verdict (the orchestrator runs that one).
+Done: that file, `test_codex_agent.py`, `test_running_now.py`, ruff and gates pass, and `--review --hold` on one real finished tree gives a verdict (the orchestrator runs that one).
 
 ## Production files
 - trainworld/tools/close_check.py#main#write_patch#neon#opus#astra#run_tool#code_written_info
-- trainworld/tools/claude_audit.py#main#dump_tree_diff
+- trainworld/tools/claude_audit.py#main#dump_tree_diff#filter_patch_file
+- trainworld/tools/test_codex_agent.py
 - trainworld/board/build.py#_review_items
 - trainworld/docs/orchestrator/landing.md, trainworld/docs/orchestrator/agents.md
 
 Edit time: none. Derived state: none.
 
 ## Estimate
-About 50 minutes, Astra (the task said 75; landing is out). T-6558 took 43, T-7324 30. It shares only docs with T-7364, so either can go first.
+About 60 minutes, Astra (50 before the plan check's fixes; the task said 75, with landing). T-6558 took 43, T-7324 30. It shares only docs with T-7364, so either can go first.
 
 VERDICT: simplest

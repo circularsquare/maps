@@ -861,6 +861,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7365 [P2] {L:checks} {after:T-7364} One command reviews a finished tree and lands it
   - Context: Same words of hers as T-7364. A Code written report takes 3-5 steps by hand: save the diff, pick and start the right model's review, mark the report read, then send the fixes or the closing steps, and later run finish. One command does them, printing only findings on a fail. Astra, about 75 min.
   - Goal: Taking a tree from its report to landed is one command per stage, each answering in a few lines
+- T-7366 [P3] {L:checks} Unrelated commits don't make a landing start its checks over
+  - Context: 12-21: T-7334's landing repeated its checks twice, for commits to pipeline/borders.json and a .claude hook. notesOnly in agent-tree.mjs passes only .md files and trainworld's notes, docs and wiki. Let it also pass files the checks never read: most of maps outside trainworld, and world data files when the landing has none. Helium, 30 min.
+  - Goal: A landing repeats its checks only when master changed something those checks read
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
