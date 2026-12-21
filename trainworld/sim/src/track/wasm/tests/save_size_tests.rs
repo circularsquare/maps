@@ -173,7 +173,7 @@ mod count {
         c.a.set_now(43200.);
         let net = &c.a.w.net;
         // Copies shift east. Break ties towards the first copy, on a piece with room to branch.
-        let running = |e| net.lines_on_edge(e).iter().filter(|&&l| c.a.svc_any(l).is_some_and(|s| s.running)).count();
+        let running = |e| net.lines_on_edge(e).iter().filter(|&&l| c.a.w.svc_any(l).is_some_and(|s| s.running)).count();
         let busy = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_built[e as usize]
             && net.edge_kind[e as usize] == TrackKind::Regular)
             .max_by_key(|&e| (running(e), net.edge_len[e as usize] as u32, std::cmp::Reverse(e))).unwrap();
@@ -233,10 +233,10 @@ mod count {
         let hover = |a: &mut TrackApi| a.click_path(line, stops[1]);
         let stop = |a: &mut TrackApi| a.toggle_stop(line, stops[1]);
         c.trial("planned-stop", hover, stop);
-        assert!(!c.a.svc_any(line).is_some_and(|s| s.running));
+        assert!(!c.a.w.svc_any(line).is_some_and(|s| s.running));
         let pieces: Vec<_> = live(&c.a).into_iter().filter(|&e| c.a.w.net.node_y[c.a.w.net.edge_a[e as usize] as usize] == ly).collect();
         c.edit("construct", |a| a.construct(&pieces, &stops));
-        assert!(c.a.svc_any(line).is_some_and(|s| s.running));
+        assert!(c.a.w.svc_any(line).is_some_and(|s| s.running));
         c.trial("running-stop", hover, stop);
         let mut next = u32::MAX;
         c.edit("new-line", |a| {
@@ -246,7 +246,7 @@ mod count {
         c.edit("delete-line", |a| a.remove_line(next));
         c.edit("copy-line", |a| {
             let id = a.new_line_id();
-            a.copy_line(line, id, "Copy".into())
+            a.copy_line(line, id, "Copy".into(), None, None, None)
         });
 
         // Leave unreachable spans so the next derive pays for a real pool compaction.
