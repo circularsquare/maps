@@ -514,7 +514,7 @@ counting 0.6 of its distance and 4 m more (T-4716; before, 3 times as far and 30
 and a click on a street under it lands on the street; where that road
 has no path from the active end, it lands on the nearest other road within 100 m that has one, each
 metre further from the click counting as 3 m of road (T-2467). The point stays where it landed.
-A click, tap or drag onto another bus line's visible stop lands on that stop when the roads reach it (T-6446).
+A click, tap or drag onto another bus line's visible stop lands on it within 60 m if the roads reach it (T-6446).
 
 A route never runs straight off the roads (T-2451, T-2467). A click, the first included, is refused
 with a message at the map's bottom left where no road is within 100 m ("Too far from a road. Click
@@ -617,14 +617,18 @@ lighter; at most 16 of each.
   keys (S or the panel's Edit stops button, shown while the line is manual; Enter or Stop editing ends it).
   The first time it starts from the route's two ends. A stop is the train editor's disc, and a hollow marker
   follows the pointer along the route. Stops go only on the route (T-2982): stations have no marker and take no
-  click. Within 200 m of where the route passes nearest a station the route can stop at (`STATION_REACH_M`) the
+  click. Within 120 m of the point on the route nearest a station the line can serve, the
   marker snaps to that point and the tag names the station; a click there adds the station's stop, on the route (on a
   Manual line, a station passed twice at least 1 km apart along the road snaps and takes a stop on each pass). Near a
   skipped BRT station the marker does not snap, the tag names it and adds why buses do not stop there yet, and a click
   adds a plain stop where clicked (which becomes the station's stop once built).
-  Away from stations, within 100 m of where the route passes nearest another bus line's stop that is within
+  Away from stations, within 60 m of where the route passes nearest another bus line's stop that is within
   100 m of the route (`BUS_XFER_M`, demand's station merge; T-2992), the marker snaps there and the tag names
-  that line, so the stop is one place with the other line's.
+  that line, so the stop is one place with the other line's. Outside both snaps the stop stays where clicked on
+  the route. The tag still names another line if its stop is within 100 m of the placed stop.
+  The marker skips a snap to another bus line if that would put the stop within 120 m of a station pass the line
+  can serve. On an open route the marker stays between the two end stops unless the first was removed, in which
+  case it can go back to the start of the route.
   Holding Ctrl (Cmd on a Mac) while placing (T-4069) turns both snaps off: the marker, and the stop, go where the
   route is nearest the pointer, within 8 px of it, and the stop is never a station's (`BusRoute::exact`, saved in
   `LBE1`; the Ctrl-placed point keeps that through a redraw). It still needs the route's road and stays 50 m

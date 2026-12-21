@@ -25,6 +25,7 @@ fn render_ts() -> String {
         export const WATER_COST = {WATER_COST};\n\
         export const WATER_SURCHARGE = {WATER_SURCHARGE};\n\
         export const TRAM_STOP_UPKEEP = {};", TrackKind::Tram.spec().station_upkeep.unwrap()).unwrap();
+    writeln!(out, "export const HAND_STATION_REACH_M = {};", crate::track::bus::HAND_STATION_REACH_M).unwrap();
     out
 }
 

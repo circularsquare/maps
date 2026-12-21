@@ -1375,6 +1375,35 @@ fn a_bus_line_pays_its_share_of_the_busway() {
     close(share(&check(&mut a), first as f64), road);
 }
 
+#[test]
+fn manual_stop_reach_is_the_same_when_the_station_is_built_later() {
+    for later in [false, true] {
+        let mut a = api();
+        if !later {
+            rail(&mut a, 8, 2000.0);
+        }
+        let b = a.new_line_id();
+        let route = [1850.0, 100.0, 1.0, 7500.0, 100.0, 3.0];
+        assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_hand(b), 0);
+        for x in [4100.0, 6150.0] {
+            assert_eq!(a.set_bus_stop(b, x, 100.0, true), 0, "{}", a.issues());
+        }
+        if later {
+            assert_eq!(stops(&a, b)[1][4] as u8, KIND_MIDDLE);
+            rail(&mut a, 8, 2000.0);
+        }
+        let s = stops(&a, b);
+        assert_eq!(s.iter().map(|c| c[4] as u8).collect::<Vec<_>>(), [KIND_STATION, KIND_STATION, KIND_MIDDLE, KIND_END], "{s:?}");
+        assert!((s[1][1] - 4000.0).abs() < 1e-6 && (s[2][1] - 6150.0).abs() < 1e-6, "{s:?}");
+        assert_eq!(a.set_bus_stop(b, s[0][1], s[0][2], false), 0);
+        assert!(a.bus_first_off(b));
+        assert_eq!(a.set_bus_stop(b, s[0][1], s[0][2], true), 0);
+        assert!(!a.bus_first_off(b));
+        assert_eq!(stops(&a, b)[0][5], s[0][5]);
+    }
+}
+
 /// T-4069: Ctrl+click puts a by-hand stop where the pointer is, beside a station too; a plain click there is the station's.
 #[test]
 fn an_exact_stop_beside_a_station_stays_a_plain_stop_through_a_redraw_and_a_save() {

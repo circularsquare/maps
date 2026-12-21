@@ -84,6 +84,7 @@ fn road_factor(kind: u8) -> f64 {
 
 /// A train station this near the route (ground m) is a stop.
 pub const STATION_REACH_M: f64 = 200.0;
+pub const HAND_STATION_REACH_M: f64 = 120.0;
 /// Street stops along the road, m.
 pub const STREET_STOP_M: f64 = 400.0;
 /// Seconds a bus stands at a street stop, taken out of the hop's running time (T-1798).
@@ -743,7 +744,7 @@ fn spaced_stops(fixed: &[(f64, u8, Option<u32>)], sp: f64) -> Vec<(f64, u8, Opti
 }
 
 /// The route's ends (`first`, `last`) and the stops at `points` between them (T-2891), in road order:
-/// a point within `STATION_REACH_M` along the road of a station the route reaches (`kept`) is that
+/// a point within `HAND_STATION_REACH_M` along the road of a station the route reaches (`kept`) is that
 /// station's stop (unless `exact` has the point, T-4069), and a stop on top of an end or the stop before it is dropped.
 fn hand_stops(poly: &Poly, net: &Network, kept: &[(f64, u32, f64)], first: (f64, u8, Option<u32>), last: (f64, u8, Option<u32>), points: &[[f64; 2]], exact: &[[f64; 2]], first_off: bool) -> (Vec<(f64, u8, Option<u32>)>, bool) {
     // a point on the way out and back of a route that loops back is a stop on both passes (T-3109)
@@ -754,7 +755,7 @@ fn hand_stops(poly: &Poly, net: &Network, kept: &[(f64, u32, f64)], first: (f64,
             on_route_at(poly, net, p[0], p[1]).into_iter().map(move |s| (s, pinned))
         })
         .map(|(s, pinned)| {
-            let station = kept.iter().filter(|k| !pinned && (k.0 - s).abs() <= STATION_REACH_M).min_by(|a, b| (a.0 - s).abs().total_cmp(&(b.0 - s).abs()));
+            let station = kept.iter().filter(|k| !pinned && (k.0 - s).abs() <= HAND_STATION_REACH_M).min_by(|a, b| (a.0 - s).abs().total_cmp(&(b.0 - s).abs()));
             station.map_or((s, KIND_MIDDLE, None), |k| (k.0, KIND_STATION, Some(k.1)))
         })
         .collect();
