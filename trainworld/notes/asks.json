@@ -6,5 +6,13 @@
     "since": "2026-12-21",
     "by": "orch14",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-35",
+    "title": "Same cause found twice: go straight to a new design?",
+    "text": "Blueprint crossovers (T-7227) took 4 runs and 6.5 hours, because three reviews in a row each found the same mistake in a new place and the first two were patched. Going to a design round one review earlier would have saved a round. Today: 'An approach that failed review, or a worker's stop on a settled part of the plan, becomes a design round, never another code run.' Added after it: 'When a second review finds another fault with the same cause as the first, the next step is a short design round, never another fix.' I'd say yes.",
+    "since": "2026-12-21",
+    "by": "orch14",
+    "role": "main"
   }
 ]

@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7360 [P1] {L:track-rework} 0.4 lines keep running where single tracks join a double (2026-12-21): 0.4's rule for groups of single track, copied from v0.4.7.4 and run only while a 0.4 save loads; split singles keep their pairing and spacing; all 11 Singapore lines run, 40 held saves with 0 lines lost. Close check (Astra): done.
+- T-7386 [P3] {L:checks} Review findings always reach the worker (2026-12-21): verdict() skips 'not a plan change:' as it skips 'no plan change:'; one test with the line that tripped it; reviewed by the orchestrator (Opus) Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7368 [P1] {L:track-drawing} {goal:L3} Redraw 1a first half, neighbours in Rust (2026-12-21): Tracks, neighbour search and strands in Rust, the same whatever order the rows come in; forecast 27% of today's time on New York and 39% on Asia. Close check (Astra): done. goal L3 still untrue: players still see the old drawing; held by T-7302.
 - T-7342 [P3] {L:track-rework} The switched-off price counts replacement crossovers (2026-12-21): The Build tab's disabled price is what stays unbuilt after Construct all, from the construction trial itself; the separate sum in the panel is gone. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7361 [P2] {L:buses} BRT stations are called bus stations (2026-12-21): Every player string, wiki page and doc says bus station; 26 missing or stale strings translated in all 15 other languages. Close check (Neon): done.

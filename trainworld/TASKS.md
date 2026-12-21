@@ -146,7 +146,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains (taking, 2026-12-21, agent t7227d)
+- T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains (taking, 2026-12-21, agent t7227)
   - Context: Landing 10c of notes/T-6565-plan.md. The crossover tool cuts built track with blueprint nodes instead of splitting it, so drawing one owes no train work. Estimate 70 minutes, builder Neon.
   - Goal: Drawing a crossover on a running line no longer redoes the trains on that line, so later edits on a busy trunk stop waiting.
   - Other: Plan: notes/T-7227-design-split-ids.md (what is left; the rest, landing 10c, is built in tree t7227)
@@ -664,7 +664,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
   - Plan: notes/T-7339-plan.md
   - Other: Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
-- T-7350 [P1] {L:track-rework} {after:T-7360} 0.4 saves where single track splits into double convert whole
+- T-7350 [P1] {L:track-rework} 0.4 saves where single track splits into double convert whole
   - Context: Her 12-21: "people say that when they have this it breaks on conversion". Every 0.4 player meets this at the merge. Neon is finding the cause and the reports first.
   - Goal: A 0.4 save with single track splitting into double opens with its lines still running
 - T-7352 [P2] {L:track-rework} {after:T-7339} Stop edits keep a running line on built track
@@ -674,14 +674,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7334's report: two places work out whether a route relies on unbuilt track, and in the planned view they disagree. cycle.rs paths_past counts a pair of track pieces the search took as ordinary track, so a detour offer or reroute can accept a slower route. Likely one owner: the search's own answer, stored. About 45 min.
   - Goal: Planned lines take the quickest route their track allows
   - Other: trainworld/notes/T-7334.md
-- T-7360 [P1] {L:track-rework} 0.4 lines keep running where single tracks join a double (taking, 2026-12-21, agent t7360)
-  - Context: Second half of T-7350. On master (T-7286, landed 12-21, not in a release) split single tracks from 0.4 saves load as two-way, so lines L87, L102 and L169 of the Singapore save probably stop: read from the code, not yet run. First a 15 minute probe, then the fix it points to. Neon, about 100 min.
-  - Goal: A 0.4 save's lines run after converting, wherever single and double track meet
-  - Other: Plan: notes/T-7360-plan.md
-- T-7380 [P3] {L:track-rework} {after:T-7360} Switching the driving side keeps running lines on built track
+- T-7380 [P3] {L:track-rework} Switching the driving side keeps running lines on built track
   - Context: From T-7352's plan, by reading. Switching the driving side routes every line again over any track, so a running line beside a quicker blueprint bypass can come back on it and stop, and the switch can't be undone. Neon, about 35 min. How: section 10 of notes/T-7352-plan.md.
   - Goal: Switching the driving side never moves a running line onto track that isn't built while a built way exists
-- T-7381 [P1] {L:track-rework} {after:T-7360} 0.4 saves saved again in the beta keep running
+- T-7381 [P1] {L:track-rework} 0.4 saves saved again in the beta keep running (taking, 2026-12-21, agent t7381)
   - Context: A 0.4 save saved again in the beta still holds which side of the double each split single joined, but master only reads that up to level 41. So lines stop on master (7 in the Singapore save, 4 more skip stops) and free second track is added. Needed before 0.5.1. Neon, about 70 min.
   - Goal: A 0.4 save that was saved in the beta opens in 0.5.1 with every line that ran in the beta still running
   - Other: Plan: notes/T-7381-plan.md
@@ -696,6 +692,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7227's design, by reading, not yet run: tools that try an edit first (platform and passing tracks, rebuild, links, routes, stations) read a piece cut short at a blueprint crossover, write it back whole, and could lose the track past it. Master has it for branches. Start with one failing test. Neon. Before 0.5.1.
   - Goal: Editing a station or track beside a drawn crossover never removes or shortens other track
   - Other: notes/T-7227-design-split-ids.md section 8
+- T-7390 [P2] {L:track-rework} Clicking the drawn rail picks it at the closest zoom
+  - Context: Found by T-7346's repaired check t3162, which fails the same way on master: at zoom 20.5 six clicks on drawn track pick free ground. Four were 28 and 72 px above and below a double's centre and expected that rail, two 5 px before a loose end expected its end. Read the pick code first. Details: notes/T-7346.md.
+  - Goal: At every zoom a click anywhere on a drawn rail or end picks that rail or end
+  - Other: notes/T-7346.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -858,8 +858,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7325 [P2] {L:checks} The smoke check passes on master
   - Context: The empty land point moved and the smoke passes all 14 checks on 8800 (12-21). Left: a run without a url on master, once T-7382 and T-7383 are in.
   - Goal: smoke.mjs passes on master with and without a url
-- T-7346 [P3] {L:checks} Repair or delete outdated game checks (taking, 2026-12-21, agent t7346)
-  - Context: Run on master 12-21, t3137-single-join, t3162, t2232, t3007 and t2233 all fail: they read fields the game no longer has, or stop before their point. t3137-way-switch needs a look too. t3166 is in T-7345. Logs: artifacts/trainworld/scratch/orchestrator/*-on-master.log. Astra, about 60 min.
+- T-7346 [P3] {L:checks} Repair or delete outdated game checks
+  - Context: t2232 is repaired but not proven: run it once with the plain demand wait and read its delay rows (notes/T-7346.md)
   - Goal: Each of the six passes on master, or is deleted because a Rust test or nothing needs it, so a failing check means a fault again
 - T-7377 [P2] {L:checks} Paused world runs start again when the landing ends
   - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
@@ -869,9 +869,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7355's plan check: demand_mem --save, which the New York rider comparison runs on, skips every bus line, so a change that moves bus riders reads as no change. Pack bus lines as the game does: car size 7/24, street stops by their own positions, checked against the game's packing. Helium or Neon, about 45 min.
   - Goal: A change that moves bus riders shows up in the comparison run at each landing
   - Other: notes/T-7355-check.md
-- T-7386 [P3] {L:checks} Review findings always reach the worker
-  - Context: close_check.py line 120 looks for the words plan change followed by a colon and skips only 'no plan change'. T-7360's review said 'Not a plan change:', so the findings weren't sent to the worker and the command failed (12-21). Skip 'not a plan change' too, with a test line. Helium, about 10 min.
-  - Goal: A review with ordinary fixes reaches its worker without the orchestrator
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
