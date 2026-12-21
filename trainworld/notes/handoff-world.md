@@ -1,11 +1,14 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-21 04:52
+Updated: 2026-12-21 08:59
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
-trainworld orchestrator 3 (local_22a9d298-6ad7-45e1-ba50-e5aa16071463), which takes priority on cores. World stays at one
-4-core job (queue at `cores 4`) and no side trials until it messages (the Venezuela trial it allowed is done).
+trainworld orchestrator 8 (local_5de4780d-9a97-43c8-8c8d-c20bdae7aa6e, since 08:40), which takes priority on cores. Orchestrator 3 set world to one
+4-core job (queue at `cores 4`) and no side trials until told; ask 8 whether that still holds before the next one. Sonnet work goes to Helium now (docs/orchestrator.md "Current settings").
+T-6694 landed 12-21 (68916bf60), solves may start; the queue's pause flag is still set and `rebuildq.py run` clears it. joint_gravity
+no longer takes `--no-seamless`: old scratch sweeps (t6293, t6814b) pass it, so copy t5548-ve-reach/ve_reach.py for the next reach trial.
+No figure should move from it; if the first solve after it shows one, tell the main orchestrator.
 
 ## Next
 

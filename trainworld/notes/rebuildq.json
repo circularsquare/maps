@@ -2,86 +2,35 @@
   "world_cores": 4,
   "jobs": [
     {
-      "id": "t1375-ca-replan",
-      "task": "T-6995",
-      "what": "Canada's zones replanned (Fraser Valley one zone, Whistler arm to Vancouver; ~30 rows regrouped by rules since T-1239)",
-      "kind": "country",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_plan.py",
-        "zones",
-        "--countries",
-        "CA",
-        "--replan"
-      ],
-      "cores": 1,
-      "writes": [
-        "plan"
-      ],
-      "est_min": 20,
-      "hold": {
-        "until": [
-          "T-1375"
-        ],
-        "why": "orchestrator: regroups about 30 shipped Canadian rows and retires 31 ids (notes/T-1375.md), among them every row t3033-ca and t4876-tor-ca rebuild, so one Canada rebuild of the planned rows follows it with those folded in; order in notes/task-sweep-2026-11-30-world-data.md"
-      }
-    },
-    {
-      "id": "t5059-ca-plan",
-      "task": "T-5059",
-      "what": "the CAN plan edit for Calgary's piece apart: Okotoks (32k), ringed by Foothills No. 31, from Calgary (cag) to the replan's Lethbridge zone (lth)",
+      "id": "t5548-ve7",
+      "task": "T-5548",
+      "what": "Venezuela solved again with no cut at her 7 km commute reach on today's zones, then a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
         "-I",
-        "trainworld/notes/T-3688/kit/plan_edit.py",
-        "trainworld/notes/T-5059/CAN.json",
-        "--go"
+        "trainworld/pipeline/world_run.py",
+        "solve",
+        "T-5548",
+        "VE",
+        "--jobs",
+        "{cores}"
       ],
-      "cores": 1,
+      "cores": 4,
+      "min": 3,
       "writes": [
-        "plan"
+        "packs",
+        "registry"
       ],
-      "after": [
-        "t1375-ca-replan"
-      ],
-      "est_min": 2,
-      "note": "lth is the id the 11-30 dry replans give Lethbridge's new zone; plan_edit refuses if the replan names it otherwise (edit the spec then). Takes over t3033-ca-plan's Okotoks move. Not before the replan: setting cag planned first lets the replan grow Calgary (Vulcan County, Kneehill, Drumheller) and freezes Lethbridge as drawn by hand. The Canada run after it builds cag in a wave before lth (cag's old outline holds Okotoks)",
+      "locks": "own",
+      "backup": true,
+      "need_gb": 2,
+      "est_min": 60,
       "asked": {
-        "on": "2026-12-09",
-        "words": "okotoks is fine. jakarta is fine. mongolia is fine."
-      }
-    },
-    {
-      "id": "t5059-ca-edm",
-      "hold": {
-        "until": [
-          "T-5059"
-        ],
-        "why": "waits for Canada replan (t1375-ca-replan) and plan_edit dry-run check of Parkland County enclaves and pkl rename (T-5059)"
+        "on": "2026-12-21",
+        "words": "lets do 7"
       },
-      "task": "T-5059",
-      "what": "the CAN plan edit for Edmonton's piece apart: Parkland County (43k) from pkl into Edmonton (edm), joining Stony Plain and Spruce Grove (56k) to Edmonton (her 11-30)",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "-X",
-        "utf8",
-        "trainworld/notes/T-3688/kit/plan_edit.py",
-        "trainworld/notes/T-5059/CAN-edm.json",
-        "--go"
-      ],
-      "cores": 1,
-      "writes": [
-        "plan"
-      ],
-      "after": [
-        "t1375-ca-replan"
-      ],
-      "est_min": 2,
-      "note": "pkl is the id the 11-30 dry replans give Parkland County's new zone; plan_edit refuses if the replan names it otherwise. Before lifting hold, dry-run plan_edit.py on the replanned pkl to check if enclaves inside Parkland County (Spring Lake, Wabamun, Wabamun 133A/133B) split pkl and must move with it, and whether pkl needs a new name (notes/T-5056.md, notes/T-5059.md)"
+      "note": "Replaces t5548-ve (5 km, never accepted). No zone built again; the farm share is already in the packs. The trial put 7.5 km at trips 2.30, share over 10 km 0.098, 1.71 commuters to another zone per 100 (notes/no-cut-plan.md), so the board will hold it for the share, which she knew when she picked: fit_board.py yes VE if the figures land near those. Carora still waits (needs a zone edit and her look)."
     },
     {
       "id": "t4722-spikes",
@@ -134,68 +83,6 @@
       },
       "est_min": 10,
       "note": "the sea work is cached, so a run redoes only the zones whose boundaries changed (docs/world-run.md says when outlines are rebuilt); notes/T-4722.md"
-    },
-    {
-      "id": "t4876-tor-ca",
-      "task": "T-6995",
-      "what": "Vancouver, Halifax built again on today's code so YVR, YHZ get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "rebuild",
-        "T-4876",
-        "van,hli",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "est_min": 115,
-      "need_gb": 2.8,
-      "note": "jobs short of the staff figure near the airport: 18,873 (before, packs today: YVR 4354/21531; YHZ 1410/3105); notes/T-4876.md",
-      "hold": {
-        "until": [
-          "T-6995"
-        ],
-        "why": "rides with Canada's no-cut job once its fit is prepared (notes/no-cut-plan.md); T-4876 closed"
-      }
-    },
-    {
-      "id": "t5548-ve",
-      "task": "T-5548",
-      "what": "Venezuela solved with no cut at 5 km on today's zones, its farm and family workers half off the commute, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "VE",
-        "--jobs",
-        "{cores}"
-      ],
-      "cores": 4,
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 2,
-      "est_min": 45,
-      "after": [
-        "t5548-fit-before"
-      ],
-      "note": "no zone built again. 5 km by analogy with Mexico, Brazil and Turkey; farming 8.9% of jobs. zone-fixes-by-country: Carora waits, it needs a zone edit and her look at a map. After: compare Valles del Tuy to Caracas (T-3706)"
     }
   ]
 }
