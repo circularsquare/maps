@@ -1,5 +1,7 @@
 //! Every tuning constant of the track model in one place (SPEC 6, notes/T-008.md, notes/T-040.md).
 
+use super::lv::Lv;
+
 // ---- geometry and speed (SPEC 6.1) ----
 
 /// Lateral acceleration allowed in curves, m/s² (LGV design: 7,000 m for 320 km/h).
@@ -335,11 +337,12 @@ pub enum TrackKind {
     HighSpeed = 1,
     StreetTram = 2,
     Tram = 3,
-    /// T-3378 stage 4: an off-road busway, for buses only (family 2: it joins no other kind of track).
+    /// T-3378 stage 4: an off-road busway, for buses only.
     Busway = 4,
+    Monorail = 5,
 }
 
-pub const TRACK_KINDS: usize = 5;
+pub const TRACK_KINDS: usize = 6;
 
 /// T-3378: what a busway's price per level is over off-road tram track's (Anita 11-21: US$25M a km at ground, as
 /// BRT lanes in town are two thirds of street tram track's).
@@ -355,6 +358,14 @@ pub const BUSWAY_STOP_EXTRA_S: f64 = 7.0;
 /// runs within `BUSWAY_MATCH_DEG` of it, either way.
 pub const BUSWAY_MATCH_M: f64 = 8.0;
 pub const BUSWAY_MATCH_DEG: f64 = 30.0;
+
+pub const MONORAIL_MIN_RADIUS: f64 = 30.0;
+pub const MONORAIL_KMH: f64 = 80.0;
+const MONORAIL_MULT: [f64; LEVELS] = {
+    let mut prices = scaled(LEVEL_MULT, 0.75);
+    prices[TABLE_REACH as usize] = 0.6;
+    prices
+};
 
 /// T-2997: tram track's smallest curve, centre line, m: one every common modern low-floor tram takes
 /// (Citadis and Skoda 18, Combino 15); old street networks go down to 11-13 (notes/T-2921.md).
@@ -378,8 +389,11 @@ pub struct CarSpec {
 
 /// Everything that differs between kinds of track.
 pub struct TrackSpec {
-    /// Nodes join only within a family: 0 rail, 1 tram (the check comes with T-2926).
+    /// Vehicles carried (0 rail, 1 tram, 2 bus, 3 monorail).
     pub family: u8,
+    /// R109 allows joins and retyping within a group.
+    pub join_group: u8,
+    pub lowest_level: Lv,
     pub v_cap_kmh: f64,
     pub min_radius: f64,
     /// Price multiplier per level, -5 to +5 (`at_level`), in the units of `LEVEL_MULT`.
@@ -422,30 +436,36 @@ const fn scaled(m: [f64; LEVELS], k: f64) -> [f64; LEVELS] {
     out
 }
 
+const REGULAR: TrackSpec = TrackSpec {
+    family: 0,
+    join_group: 0,
+    lowest_level: Lv::MIN,
+    v_cap_kmh: 160.0,
+    min_radius: MIN_RADIUS,
+    level_mult: LEVEL_MULT,
+    terrain_mult: 1.0,
+    water_mult: 1.0,
+    price_scale: 1.0,
+    upkeep: 1.0,
+    road_crossings: true,
+    ramps_over: true,
+    section_s: SECTION_BASE_S,
+    conflict_s: CONFLICT_S,
+    platform_margin_s: PLATFORM_MARGIN_S,
+    platform: (PLATFORM_MIN, PLATFORM_MAX),
+    station_flat: None,
+    station_upkeep: None,
+    dwell_s: DEFAULT_DWELL_S,
+    turnaround_s: DEFAULT_TURNAROUND_S,
+    car: CarSpec { price: CAR_PRICE, run_train_km: RUN_COST_TRAIN_KM, run_car_km: RUN_COST_CAR_KM, riders_scale: 1.0, fleet: 0 },
+};
+
 pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
+    REGULAR,
     TrackSpec {
         family: 0,
-        v_cap_kmh: 160.0,
-        min_radius: MIN_RADIUS,
-        level_mult: LEVEL_MULT,
-        terrain_mult: 1.0,
-        water_mult: 1.0,
-        price_scale: 1.0,
-        upkeep: 1.0,
-        road_crossings: true,
-        ramps_over: true,
-        section_s: SECTION_BASE_S,
-        conflict_s: CONFLICT_S,
-        platform_margin_s: PLATFORM_MARGIN_S,
-        platform: (PLATFORM_MIN, PLATFORM_MAX),
-        station_flat: None,
-        station_upkeep: None,
-        dwell_s: DEFAULT_DWELL_S,
-        turnaround_s: DEFAULT_TURNAROUND_S,
-        car: CarSpec { price: CAR_PRICE, run_train_km: RUN_COST_TRAIN_KM, run_car_km: RUN_COST_CAR_KM, riders_scale: 1.0, fleet: 0 },
-    },
-    TrackSpec {
-        family: 0,
+        join_group: 0,
+        lowest_level: Lv::MIN,
         v_cap_kmh: 320.0,
         min_radius: HSR_MIN_RADIUS,
         level_mult: scaled(LEVEL_MULT, HSR_COST),
@@ -467,6 +487,8 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
     },
     TrackSpec {
         family: 1,
+        join_group: 0,
+        lowest_level: Lv::MIN,
         v_cap_kmh: 60.0,
         min_radius: TRAM_MIN_RADIUS,
         level_mult: STREET_TRAM_MULT,
@@ -490,6 +512,8 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
     },
     TrackSpec {
         family: 1,
+        join_group: 0,
+        lowest_level: Lv::MIN,
         v_cap_kmh: TRAM_V_CAP_KMH,
         min_radius: TRAM_MIN_RADIUS,
         level_mult: TRAM_MULT,
@@ -513,6 +537,8 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
     // or tram runs on it and no station stands on it, so the rest is tram's and never read
     TrackSpec {
         family: 2,
+        join_group: 1,
+        lowest_level: Lv::MIN,
         v_cap_kmh: BUSWAY_KMH,
         min_radius: BUSWAY_MIN_RADIUS,
         level_mult: scaled(TRAM_MULT, BUSWAY_COST),
@@ -532,10 +558,22 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         turnaround_s: 120.0,
         car: CarSpec { price: TRAM_CAR_PRICE, run_train_km: RUN_COST_TRAIN_KM, run_car_km: RUN_COST_CAR_KM, riders_scale: 0.75, fleet: 4 },
     },
+    TrackSpec {
+        family: 3,
+        join_group: 2,
+        lowest_level: Lv::GROUND,
+        v_cap_kmh: MONORAIL_KMH,
+        min_radius: MONORAIL_MIN_RADIUS,
+        level_mult: MONORAIL_MULT,
+        terrain_mult: 0.5,
+        conflict_s: 150.0,
+        platform: (40, 120),
+        ..REGULAR
+    },
 ];
 
 impl TrackKind {
-    pub const ALL: [TrackKind; TRACK_KINDS] = [TrackKind::Regular, TrackKind::HighSpeed, TrackKind::StreetTram, TrackKind::Tram, TrackKind::Busway];
+    pub const ALL: [TrackKind; TRACK_KINDS] = [TrackKind::Regular, TrackKind::HighSpeed, TrackKind::StreetTram, TrackKind::Tram, TrackKind::Busway, TrackKind::Monorail];
 
     pub fn spec(self) -> &'static TrackSpec {
         &TRACK_SPECS[self as usize]
@@ -855,7 +893,6 @@ pub(super) fn floor_mm(v: f64) -> f64 {
 #[cfg(test)]
 mod kind_tests {
     use super::*;
-    use crate::track::lv::Lv;
 
     #[test]
     fn regular_and_high_speed_rows_are_the_old_constants() {
@@ -934,13 +971,68 @@ mod kind_tests {
         assert!((track_cost(1000.0, &flat, &wet, 2, TrackKind::Tram) - 75.0 * (0.5 + 2.5)).abs() < 1e-9);
     }
 
-    fn line_net(kinds: [TrackKind; 2]) -> super::super::net::Network {
+    #[test]
+    fn t4483_monorail_prices_by_level_and_terrain() {
+        use super::super::cost::{track_cost, track_cost_t};
+        use TrackKind::{Monorail, Regular};
+        let cost = |kind, z| track_cost(1000.0, &[[0.0, z], [1000.0, z]], &[], 2, kind);
+        for (level, price) in [45.0, 56.25, 84.375, 112.5].into_iter().enumerate() {
+            assert!((cost(Monorail, level as f64 * LEVEL_H) - price).abs() < 1e-9);
+        }
+        for level in 1..=MAX_LEVEL {
+            let z = Lv::of(level).m();
+            assert!((cost(Monorail, z) - 0.75 * cost(Regular, z)).abs() < 1e-9);
+        }
+        let hill = |kind| track_cost_t(1000.0, &[[0.0, 0.0], [1000.0, 0.0]], &[], &[[0.0, 1000.0, 1.0]], 2, kind) - cost(kind, 0.0);
+        assert!(hill(Regular) > 0.0 && (hill(Monorail) - hill(Regular) / 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn t4483_only_train_tram_and_high_speed_track_join_other_kinds() {
+        use super::super::net::Issue;
+        use TrackKind::*;
+        let check = |pair| line_net(pair, Lv::GROUND).validate(&[0, 1], &[0, 1, 2], &[]);
+        for other in [Regular, HighSpeed, StreetTram, Tram, Busway] {
+            for pair in [[other, Monorail], [Monorail, other]] {
+                let issues = check(pair);
+                assert!(matches!(issues.as_slice(), [Issue::JoinsOwnOnly { node: 1, kind: Monorail }]), "{pair:?} {issues:?}");
+            }
+        }
+        assert!(check([Monorail, Monorail]).is_empty());
+        assert!(matches!(check([Busway, Regular]).as_slice(), [Issue::JoinsOwnOnly { node: 1, kind: Busway }]));
+        assert!(check([Regular, Tram]).is_empty());
+    }
+
+    #[test]
+    fn t4483_monorail_starts_at_ground() {
+        use super::super::{geom::GeomIssue, net::Issue};
+        use TrackKind::{Monorail, Regular};
+        let check = |kind, level| line_net([kind; 2], Lv::of(level)).validate(&[0, 1], &[0, 1, 2], &[]);
+        let vertices = |issues: Vec<Issue>| issues.into_iter().filter_map(|i| match i {
+            Issue::Geom { edge, issue: GeomIssue::LevelRange(v) } => Some((edge, v)),
+            _ => None,
+        }).collect::<Vec<_>>();
+        assert_eq!(vertices(check(Monorail, -1)), [(0, 0), (0, 1), (1, 0), (1, 1)]);
+        // set_node rejects heights outside the global range before edge validation.
+        let mut net = line_net([Monorail; 2], Lv::MIN);
+        let mut d = net.edge_data(0).unwrap();
+        d.pis.push(super::super::geom::Pi::new(250.0, 0.0, 0.0, Lv::of(-31)));
+        net.set_edge(0, Some(d)).unwrap();
+        let mut bad = vertices(net.validate(&[0], &[], &[]));
+        bad.sort_unstable();
+        assert_eq!(bad, [(0, 0), (0, 1), (0, 2)]);
+        assert!(check(Monorail, 0).is_empty());
+        assert!(check(Monorail, 1).is_empty());
+        assert!(check(Regular, -1).is_empty());
+    }
+
+    fn line_net(kinds: [TrackKind; 2], level: Lv) -> super::super::net::Network {
         use super::super::net::{EdgeData, Network, NodeData};
         use super::super::frame::FrameKind;
         let mut net = Network::new_in(FrameKind::Merc, 0.0, 0.0, false);
         for x in [0.0f64, 500.0, 1000.0] {
             let n = net.alloc_node();
-            net.set_node(n, Some(NodeData { x, y: 0.0, level: Lv::of(0), flying: false })).unwrap();
+            net.set_node(n, Some(NodeData { x, y: 0.0, level, flying: false })).unwrap();
         }
         for (k, kind) in kinds.into_iter().enumerate() {
             let e = net.alloc_edge();
@@ -953,7 +1045,7 @@ mod kind_tests {
     #[test]
     fn rail_and_tram_track_meet_at_a_node() {
         for pair in [[TrackKind::Regular, TrackKind::Tram], [TrackKind::StreetTram, TrackKind::HighSpeed], [TrackKind::Regular, TrackKind::HighSpeed], [TrackKind::StreetTram, TrackKind::Tram]] {
-            let net = line_net(pair);
+            let net = line_net(pair, Lv::GROUND);
             assert!(net.validate(&[0, 1], &[0, 1, 2], &[]).is_empty(), "{pair:?}");
             let rail = pair.iter().find(|k| k.spec().family == 0).copied().unwrap_or(pair[0]);
             assert_eq!(net.node_kind(1), rail, "{pair:?}");

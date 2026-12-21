@@ -481,7 +481,7 @@ impl TrackWorld {
                 Issue::Geom { edge, .. } | Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } | Issue::Tracks { edge } => edges.push(edge),
                 Issue::Crossing { e1, e2, .. } => edges.extend([e1, e2]),
                 Issue::NodeHeading { node, .. }
-                | Issue::BuswayJoin { node }
+                | Issue::JoinsOwnOnly { node, .. }
                 | Issue::BuswayStation { node }
                 | Issue::StationFamily { node }
                 | Issue::NodeOneSided { node }

@@ -4,6 +4,27 @@ use super::*;
 use crate::track::lv::Lv;
 use crate::track::wasm::test_util::{api_bare as api, live, tool_station};
 
+#[test]
+fn t4483_retyping_rail_leaves_monorail_alone() {
+    let mut a = api();
+    a.set_cash(1e6);
+    for (kind, y) in [(TrackKind::Regular, 0.0), (TrackKind::Monorail, 500.0)] {
+        a.set_route_kind(kind as u8);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 1000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let edges = live(&a);
+    assert_eq!(edges.len(), 2);
+    let mono = *edges.iter().find(|&&e| a.w.net.edge_kind[e as usize] == TrackKind::Monorail).unwrap();
+    for (target, kind) in [(2, TrackKind::HighSpeed), (1, TrackKind::Regular)] {
+        let q = a.rebuild_quote(&edges, &[], 99.0, target, 0);
+        assert_eq!((q[1], q[3], q[4], q[5]), (1.0, 1.0, 1.0, mono as f64), "{q:?}");
+        assert_eq!(a.issue_kinds(), "KeepsKind:Monorail");
+        assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, target, 0), 0, "{}", a.issues());
+        assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == if e == mono { TrackKind::Monorail } else { kind }));
+    }
+}
+
 /// A built 8 km run with a station 1 km from each end and a line over it, 3 pieces of track.
 fn run() -> (TrackApi, [u32; 2], u32) {
     let mut a = api();

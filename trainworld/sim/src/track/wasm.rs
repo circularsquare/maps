@@ -607,6 +607,8 @@ fn issue_kind(net: &Network, i: &Issue) -> String {
         Issue::NoRoomForCrossovers { line, from, to } => format!("NoRoomForCrossovers:{line}:{from}:{to}"),
         // T-3964: the station panel names the line
         Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{line}"),
+        Issue::JoinsOwnOnly { kind, .. } => format!("JoinsOwnOnly:{kind:?}"),
+        Issue::KeepsKind { kind, .. } => format!("KeepsKind:{kind:?}"),
         Issue::NoSingle { why, .. } => format!("NoSingle:{why}"),
         Issue::AddTrack { why, .. } => format!("AddTrack:{why}"),
         Issue::NoRoomToSpread { split: true, .. } => "NoRoomToSpread:Split".into(),

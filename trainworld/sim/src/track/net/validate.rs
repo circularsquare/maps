@@ -256,12 +256,19 @@ impl Network {
         if let Some(p) = verts.iter().find(|p| !self.inside_world(p.x, p.y)) {
             out.push(Issue::OutsideWorld { x: p.x, y: p.y });
         }
-        let min_r = self.edge_kind[e as usize].spec().min_radius;
-        let f = geom::with_ramps(self.edge_ramps(e), || geom::fit_min(&verts, self.frame.scaled(), R_CAP, min_r));
+        let spec = self.edge_kind[e as usize].spec();
+        let f = geom::with_ramps(self.edge_ramps(e), || geom::fit_min(&verts, self.frame.scaled(), R_CAP, spec.min_radius));
+        if spec.lowest_level > Lv::MIN {
+            for (i, p) in verts.iter().enumerate() {
+                if (Lv::MIN..spec.lowest_level).contains(&p.level) {
+                    out.push(Issue::Geom { edge: e, issue: GeomIssue::LevelRange(i) });
+                }
+            }
+        }
         for &issue in &f.issues {
             out.push(Issue::Geom { edge: e, issue });
         }
-        self.tight_track(e, &f, min_r, out);
+        self.tight_track(e, &f, spec.min_radius, out);
         let vert = self.edge_vert(e);
         // T-3106: street tram track runs at ground level over the bridge its street has
         let street = self.edge_kind[e as usize] == TrackKind::StreetTram;
@@ -467,12 +474,22 @@ impl Network {
                 out.push(Issue::NodeHeading { node: n, edge: e });
             }
         }
-        // T-3378: a busway joins only busways, and holds no station (a BRT station stands beside it)
-        let busways = self.ports_at(n).ends().iter().filter(|&&c| self.edge_busway(c >> 1)).count();
-        if busways > 0 && busways < self.port_count(n) as usize {
-            out.push(Issue::BuswayJoin { node: n });
+        let mut lowest = u8::MAX;
+        let mut highest = TrackKind::Regular;
+        let mut busway = false;
+        for &c in self.ports_at(n).ends() {
+            let kind = self.edge_kind[(c >> 1) as usize];
+            let group = kind.spec().join_group;
+            lowest = lowest.min(group);
+            if group > highest.spec().join_group {
+                highest = kind;
+            }
+            busway |= kind.is_busway();
         }
-        let on_busway = busways > 0 || self.anchor_of(n).is_some_and(|(e, _)| self.edge_busway(e));
+        if lowest < highest.spec().join_group {
+            out.push(Issue::JoinsOwnOnly { node: n, kind: highest });
+        }
+        let on_busway = busway || self.anchor_of(n).is_some_and(|(e, _)| self.edge_busway(e));
         if on_busway && self.platform_len(i as u32) > 0 && self.station_berth(i as u32).is_none() && self.station_road(i as u32).is_none() {
             out.push(Issue::BuswayStation { node: n });
         }

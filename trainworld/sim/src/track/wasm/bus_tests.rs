@@ -1194,7 +1194,7 @@ fn a_busway_costs_runs_buses_at_its_speed_and_saves() {
     a.set_route_kind(0);
     let on = [1.0, end as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 3100.0, 1000.0, 0.0];
     assert_ne!(a.add_route(&on, &[], 2, false), 0);
-    assert!(a.issues().contains("BuswayJoin"), "{}", a.issues());
+    assert!(a.issue_kinds().contains("JoinsOwnOnly:Busway"), "{}", a.issues());
     let (ex, ey) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
     assert_ne!(a.add_station_as(1, end, ex, ey, 60, "S".into(), stations::TEMPLATE_SIDE, 2, ex, ey), 0);
     // saved at level 37 and loaded, the buses as fast

@@ -245,7 +245,7 @@ pub enum GeomIssue {
     RadiusTooSmall(usize),
     /// The ramp on this leg is longer than the leg (leg index, shortest ramp per level in m).
     RampTooShort(usize, u16),
-    /// A vertex level outside -3..+3.
+    /// A vertex level outside the levels its kind may use.
     LevelRange(usize),
 }
 

@@ -100,9 +100,9 @@ const TEXT: Record<string, () => string> = {
   PortStop: () => t("issues.portStop"), // T-3911
   BrtStop: () => t("issues.brtStop"),
   StationFamily: () => t("issues.stationFamily"),
-  BuswayJoin: () => t("issues.buswayJoin"), // T-3378
+  "JoinsOwnOnly:Busway": () => t("issues.buswayJoin"), // T-3378
   BuswayStation: () => t("issues.buswayStation"),
-  BuswayTrack: () => t("issues.buswayTrack"),
+  "KeepsKind:Busway": () => t("issues.buswayTrack"),
   NothingToConstruct: () => t("issues.nothingToConstruct"),
   TerrainMissing: () => t("issues.terrainMissing"),
   RoadsMissing: () => t("issues.roadsMissing"),

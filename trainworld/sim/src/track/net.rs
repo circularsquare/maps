@@ -934,12 +934,10 @@ pub enum Issue {
     StationPorts { node: u32 },
     /// T-3889: a station where tram track meets rail.
     StationFamily { node: u32 },
-    /// T-3378: a busway meets other track at a node (a busway joins only busways).
-    BuswayJoin { node: u32 },
+    JoinsOwnOnly { node: u32, kind: TrackKind },
     /// T-3378: a station on a busway (BRT stations go beside one).
     BuswayStation { node: u32 },
-    /// T-3378: what is for trains and trams only (a crossover, a train line's path) on a busway.
-    BuswayTrack { edge: u32 },
+    KeepsKind { edge: u32, kind: TrackKind },
     /// A station on a node where more than two pieces of track meet.
     StationJunction { node: u32 },
     PlatformLength { node: u32 },

@@ -449,11 +449,8 @@ fn beyond(net: &Network, cand: &[u32], level: Option<Lv>, built_ok: bool, joints
     out
 }
 
-/// A piece whose track type can change: plain double track (single track and crossovers have no high-speed or
-/// tram form).
 fn kind_ok(d: &EdgeData, w: Want) -> bool {
-    // T-3378: a busway is never retyped, nor anything retyped to one
-    !(w.kind.is_some() && d.kind.is_busway())
+    w.kind.is_none_or(|to| d.kind.spec().join_group == to.spec().join_group)
 }
 
 /// T-3296, T-5220, T-5439: widening piece `e` (`d`) to `w.tracks`, but for a one-way leg (`one_way_leg`).
@@ -482,7 +479,7 @@ fn fewer_ok(d: &EdgeData, w: Want) -> bool {
 /// change to them. Every piece the plan refuses says why, so a pick's notice never blames the pieces that changed.
 fn unfit(net: &Network, d: &EdgeData, w: Want, e: u32) -> Option<Issue> {
     if w.level.is_none() && !kind_ok(d, w) {
-        return Some(Issue::BuswayTrack { edge: e });
+        return Some(Issue::KeepsKind { edge: e, kind: d.kind });
     }
     let why = match w.tracks? {
         t if t == d.tracks.n() => return None,
@@ -940,7 +937,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             | Issue::SplitRamp { edge: e }
             | Issue::Alongside { edge: e }
             | Issue::AddTrack { edge: e, .. }
-            | Issue::BuswayTrack { edge: e } => edge(e, &mut out),
+            | Issue::KeepsKind { edge: e, .. } => edge(e, &mut out),
             Issue::NoSuchNode { node }
             | Issue::NodeOneSided { node }
             | Issue::NodeLevel { node }
@@ -948,7 +945,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             | Issue::StationPorts { node }
             | Issue::StationJunction { node }
             | Issue::StationFamily { node }
-            | Issue::BuswayJoin { node }
+            | Issue::JoinsOwnOnly { node, .. }
             | Issue::BuswayStation { node }
             | Issue::PlatformLength { node }
             | Issue::PlatformRoom { node, .. }
