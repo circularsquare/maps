@@ -305,9 +305,12 @@ export class DemandClientPacks {
     if (open.length) this.closeFull([], open);
   }
 
-  /** A whole-game load is in hand: its stations ahead have arrived, its hold is armed, or its solve's hold has not ended yet. */
+  netOnItsWay(): boolean {
+    return gameLoadArmed() || !!(this.ahead && !this.ahead.arrived);
+  }
+
   inGameLoad(): boolean {
-    return !!this.h.hold || gameLoadArmed() || !!(this.ahead && !this.ahead.arrived);
+    return !!this.h.hold || this.netOnItsWay();
   }
 
   /** T-276: nearby zones open for their bubbles only after the startup load and outside a loaded

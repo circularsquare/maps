@@ -1,6 +1,7 @@
 // T-3373 B: unit tests of the holding planner (app/src/workers/demandPlan.ts), loaded in Node (22.18+ strips
 // its types). No browser.   node trainworld/checks/t3373-plan.mjs
 import { planHolding, everywhere, measure, spanOf, keepPlaced, Holding, MARKET_UNIT } from '../app/src/workers/demandPlan.ts';
+import { isDeepStrictEqual } from 'node:util';
 
 let fails = 0;
 const ok = (cond, what) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${what}`); if (!cond) fails++; };
@@ -114,6 +115,25 @@ for (const [name, units] of [['many zones', china], ['one dominant city', nyc]])
     { id: 'nhv', trips: 4e5, mem: 10e6 },
     { id: MARKET_UNIT, mem: 200e6 },
   ];
+  const specs = [...nycSpecs, { id: 'warsaw', trips: 1e6, mem: 20e6 }];
+  const plan = (rows) => {
+    const holding = new Holding(3);
+    holding.seed(rows);
+    holding.planAll(specs, 3, 1e9, 1.5e9, byIndex(3));
+    return holding;
+  };
+  const guessed = plan(), partial = plan({
+    nyc: [1, 1, 1, 0, 0, 4236, 32], [MARKET_UNIT]: [12, 2, 11, 0, 0, 1063, 105], warsaw: [0, 0, 328, 161, 160],
+  });
+  const placement = (p) => [p.loads(), specs.map(({ id }) => [p.placedHolders(id), p.solver(id)])];
+  ok(isDeepStrictEqual(placement(partial), placement(guessed)) && new Set(partial.solver('nyc')).size === 3 &&
+    !Object.keys(partial.savedCosts()).length, 'T-7252: partial NYC, market and Warsaw rows plan like guesses and split NYC three ways');
+  partial.noteMeasured('nyc', { cost: [0.3, 2, 3, 4, 5] });
+  for (const missing of [0, -1]) {
+    partial.noteMeasured('nyc', { cost: [9, 9, missing, 9, 9] });
+    ok(isDeepStrictEqual(partial.savedCosts().nyc, [1, 2, 3, 4, 5]), `T-7252: a ${missing} period preserves the earlier measurement`);
+  }
+  ok(isDeepStrictEqual(plan(partial.savedCosts()).savedCosts().nyc, [1, 2, 3, 4, 5]), 'T-7252: sub-ms pass survives saving and seeding');
   h.planAll(nycSpecs, 2, 1e9, 1.5e9, two);
   const nycH2 = h.placedHolders('nyc') ?? [];
   const nycS2 = h.solver('nyc') ?? [];

@@ -658,7 +658,7 @@ export type FromDemand =
       viewGapLeft: [number, number];
     }
   /** `localHeld` (T-2188): a cluster here holds a period from a local solve no whole solve has replaced since;
-   * `unitMs` (T-3373 B stage 8): measured pass ms per period for each unit this worker solved (-1 for periods not solved here) */
+   * `unitMs` (T-3373 B stage 8): measured pass ms per period for each unit this worker solved (-1 for periods not solved or not timed here) */
   | { kind: "done"; version: number; memBytes: number; heap?: Heap; clusters?: [number, number]; periods?: [number, number]; local?: CityId[]; localHeld?: boolean; unitMs?: Record<string, number[]> }
   /** T-4220 (`solve.snap`): what this worker holds of the figures on screen, before the whole solve sets any of it up */
   | { kind: "shown"; version: number; snap: Snapshot }

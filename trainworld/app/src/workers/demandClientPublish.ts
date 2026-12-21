@@ -456,10 +456,8 @@ export class DemandClientPublish {
     }
     this.refreshSoon();
     // T-3373 B stage 8: record measured per-population costs into the save header, and re-deal between solves if >25% imbalanced
-    if (this.h.holding && !s.rough && s.unitMs?.size) {
-      for (const [unit, row] of s.unitMs) {
-        if (row.every((v) => v >= 0) && row.some((v) => v > 0)) this.h.holding.noteMeasured(unit, { cost: row });
-      }
+    if (this.h.holding && !s.rough && s.unitMs?.size && !this.h.packs.netOnItsWay() && s.svc === this.h.latest()) {
+      for (const [unit, row] of s.unitMs) this.h.holding.noteMeasured(unit, { cost: row });
       this.h.holding.noteWork(this.h.memCtrl.solveWork());
       const saved = this.h.holding.savedCosts();
       if (Object.keys(saved).length) reportDemandCosts(saved);

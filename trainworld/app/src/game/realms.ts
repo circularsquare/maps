@@ -9,7 +9,7 @@
 // stations are read (T-1539: from its save, ahead of its first state), and for good when the zones'
 // coarse outlines are missing (T-1006: the shade is cut from them); a zone with no realm is always shown.
 
-import { computed, effect, signal } from "@preact/signals";
+import { batch, computed, effect, signal } from "@preact/signals";
 import type { MultiPolygon } from "geojson";
 import realmsJson from "./realms.json";
 import { CITIES, cityById, cityNear, cityWithin, outlinesIn, outlinesMoved, zoneBox, zonesTouching, type CityId } from "./cities";
@@ -227,12 +227,11 @@ export const showZoneRealm = (zone: CityId) => showRealm(zoneRealm(zone));
  * by a click go with the game before. */
 export function setGameStart(start: CityId | null | undefined) {
   startZone = start ?? null;
-  startRealm.value = start ? zoneRealm(start) ?? null : null;
-  mapStart.value = !start;
   clicked.value = new Set();
   waitFor = world.peek();
 }
-let waitFor: unknown;
+// Until the next snapshot, the old stations still belong with the old start.
+let waitFor: typeof world.value | undefined;
 let startZone: CityId | null = null;
 /** The zone the game in hand was started in (null for an old save with none), for the playtime ping. */
 export const gameStartZone = (): CityId | null => startZone;
@@ -256,7 +255,6 @@ export function followStations(): () => void {
   let outlinesSeen = outlinesIn.peek();
   return effect(() => {
     const w = world.value, outlines = outlinesIn.value;
-    if (startRealm.peek() !== undefined && w !== waitFor && !gameIn.peek()) gameIn.value = true;
     if (outlines !== outlinesSeen) {
       for (const [id, p] of at) if (outlinesMoved(p.lng, p.lat, outlinesSeen)) at.delete(id);
       outlinesSeen = outlines;
@@ -290,6 +288,14 @@ export function followStations(): () => void {
     }
     if (missing.size) void ensureRealmOutlines(missing);
     const prev = built.peek();
-    if (next.size !== prev.size || [...next].some((r) => !prev.has(r))) built.value = next;
+    batch(() => {
+      if (waitFor !== undefined && w !== waitFor) {
+        startRealm.value = startZone ? zoneRealm(startZone) ?? null : null;
+        mapStart.value = !startZone;
+        gameIn.value = true;
+        waitFor = undefined;
+      }
+      if (next.size !== prev.size || [...next].some((r) => !prev.has(r))) built.value = next;
+    });
   });
 }

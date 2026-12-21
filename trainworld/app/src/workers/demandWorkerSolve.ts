@@ -903,18 +903,23 @@ function finishJob(r: RunState) {
   let unitMs: Record<string, number[]> | undefined;
   if (sp && !only) {
     unitMs = {};
+    const timedRow = (pops: Population[], owns: (q: number) => boolean) => allP.map((q) => {
+      if (!owns(q)) return -1;
+      let total = 0;
+      for (const p of pops) {
+        const ms = passMs.get(p)?.[q];
+        if (ms === undefined) return -1;
+        total += ms;
+      }
+      return total;
+    });
     for (const [id, a] of jobLocal) {
       const e = everyday.get(id);
-      const row = allP.map((q) => (solvesQ(a, q) ? (passMs.get(a)?.[q] ?? 0) + (e ? passMs.get(e)?.[q] ?? 0 : 0) : -1));
+      const row = timedRow(e ? [a, e] : [a], (q) => solvesQ(a, q));
       if (row.some((v) => v >= 0)) unitMs[id] = row;
     }
     if (regional && mSolver) {
-      const row = allP.map((q) => {
-        if (mSolver[q] !== sp.me) return -1;
-        let s = 0;
-        for (const c of state.jobClusters) if (c.part) s += passMs.get(c.part)?.[q] ?? 0;
-        return s;
-      });
+      const row = timedRow(state.jobClusters.flatMap((c) => c.part ? [c.part] : []), (q) => mSolver[q] === sp.me);
       if (row.some((v) => v >= 0)) unitMs[MARKET_POP] = row;
     }
   }

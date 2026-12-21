@@ -230,8 +230,9 @@ plus its solve's working memory (`Holding.noteWork`: each worker's heap peak ove
 unit of its costliest pass), so Auto's 25% stops copies of a heavily built zone while a count picked on the Cores slider
 (no share) still splits it. Until a solve has measured a zone's working bytes (the first load of a save with no
 `demandCosts`), Auto makes no copy of it (`Holding.capped`, `PlanUnit.unsized`); a picked count copies freely. Measured per-population pass times, opening times and copy bytes are saved in the save
-header (`demandCosts`) so a reloaded save plans before packs open;
-between solves, `maybeRedeal` re-deals when the busiest worker is over 25% above the even share and the new plan
+header (`demandCosts`) so a reloaded save plans before packs open. Only a whole solve of the game's own network
+supplies costs. Each of the five periods saves at least 1 ms. A row with a zero or untimed period loads as a guess.
+Between solves, `maybeRedeal` re-deals when the busiest worker is over 25% above the even share and the new plan
 shortens it by at least 8%, deferring `close` messages until a newer non-rough final is published so queries on the
 shown solve still reach its old holders. A phone's 1-worker pool (`phoneLoad`) skips `Holding` so it keeps `auxShared`.
 At each solve every solving worker receives the `SplitPlan` (zones in registry order with their boxes and holders, the
