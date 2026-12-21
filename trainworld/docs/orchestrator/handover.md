@@ -3,7 +3,7 @@
 Read when a standby is used or missing, when you hand over, and before starting a successor. Both orchestrators, except the last
 section. When to hand over and how to wind down: the `handoff` skill.
 
-## Standbys: one for trainworld, two for world data
+## Two standbys always (one for trainworld during the compaction trial)
 
 The app refuses a session start from a turn an automatic event began, so standbys wait for each role: one for trainworld since its
 orchestrator compacts instead of handing over (trial, 12-21; `docs/orchestrator.md` "Your own cycling"), two for world data.
