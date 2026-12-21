@@ -47,7 +47,7 @@ which kit is made; the small one needs its own plan edit and kit.
 4. **No cut for the rest of the world (T-5548)**: 94 countries, 1,480 zones still have it (notes/no-cut-plan.md "Where the
    cut is left"): solve-only runs on today's zones, no redraw. Next: reaches and fit measures for Venezuela, Bangladesh,
    Russia, Egypt, Vietnam, Iran.
-4b. **Open tasks swept 12-21** (her: >200 open "is not a great state"): world lines about 91 to 43. Per-country zone and
+4b. **Open tasks swept 12-21** (her: >200 open "is not a great state"): world lines 91 to 50 after a recheck reopened seven (her 12-21: \"most drops should require thought\"). Per-country zone and
    missing-land fixes are lists now, not tasks: notes/zone-fixes-by-country.md (T-4918, T-5059); read it before any rebuild.
    Her 12-21 rule of thumb: a thing that only waits for a rebuild goes on that list or the queue, not in TASKS.md.
 5. **pre-T5548** (keep indefinitely, her 12-14) is no longer in data/work (not there on 12-19 either); its copy is
