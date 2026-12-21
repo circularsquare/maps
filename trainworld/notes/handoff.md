@@ -1,7 +1,8 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 47ca2f13-9346-402d-b355-483cdfcc5979, name trainworld orchestrator 9, account 1 (app), since 2026-12-21 09:46
-Updated: 2026-12-21 11:14
+Orchestrator: session 4284a811-1d6a-439b-81b5-ce6b540247bd, name trainworld orchestrator 11, account 1 (app), since 2026-12-21 11:16
+Previous: session 47ca2f13-9346-402d-b355-483cdfcc5979, name trainworld orchestrator 9, handed over 2026-12-21 11:14, finishing in-flight work (T-7334 with T-7348)
+Updated: 2026-12-21 11:16
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.5, live 0.4.7.4; no hotfixes unless she calls one. Keep 5-7 slots full (the launch refuses an eighth), one always a simplification. Her words today: scratch/orchestrator/her-words-orch{3,8,9}-2026-12-21.md. World data (world data orch 0) has 4 cores by day, 6 at night: Venezuela at 7 km, then Canada's full redraw (about 8 h); message it "pause for T-x", then "landed".

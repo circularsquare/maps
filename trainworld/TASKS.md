@@ -855,6 +855,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7346 [P3] {L:checks} Repair or delete outdated game checks
   - Context: Run on master 12-21, t3137-single-join, t3162, t2232, t3007 and t2233 all fail: they read fields the game no longer has, or stop before their point. t3137-way-switch needs a look too. t3166 is in T-7345. Logs: artifacts/trainworld/scratch/orchestrator/*-on-master.log. Astra, about 60 min.
   - Goal: Each of the six passes on master, or is deleted because a Rust test or nothing needs it, so a failing check means a fault again
+- T-7364 [P2] {L:checks} One command starts a task
+  - Context: Her 12-21: 'automating / streamlining the task start and review and land processes might be significantly beneficial yeah'. brief.py prints a launch line that is fixed and run by hand, often with files missing when a plan's path lacks trainworld/. It writes the launch itself, with whole paths, and runs it. Astra, about 45 min.
+  - Goal: Starting a planned task is one command with a two-line answer, and no file is dropped without a refusal that names it
+- T-7365 [P2] {L:checks} {after:T-7364} One command reviews a finished tree and lands it
+  - Context: Same words of hers as T-7364. A Code written report takes 3-5 steps by hand: save the diff, pick and start the right model's review, mark the report read, then send the fixes or the closing steps, and later run finish. One command does them, printing only findings on a fail. Astra, about 75 min.
+  - Goal: Taking a tree from its report to landed is one command per stage, each answering in a few lines
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

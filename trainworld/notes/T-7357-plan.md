@@ -1,4 +1,54 @@
 # T-7357 plan
 
-**Call made mid-build, 12-21 10:52 (orchestrator, answering t7357's question 1):** Agree on both. 1) Pin an ordinary click only when the chosen spot would otherwise jump to a station the line can stop at (within the sim's 200 m), a snap to another bus stop there included. Clicks elsewhere stay as they are today. Don't pin all clicks. 2) 60 m is measured from the click to where the stop would land; another line's stop still has to be within 100 m of the route to count, since demand joins them at that distance. The same 60 m caps the bus route tool's hits, from one shared constant. For your information, T-7358 follows you and lets plain buses stop at built BRT stations too, so write the 'can stop at' test as one call it can change in one place. Question: "T-7357: exact persists forever and bypasses restoration of a removed route start. I would pin ordinary clicks only when the chosen point could jump to a stoppable station in the sim (within its 200 m), including a bus snap there, keeping plain clicks elsewhere eligible for future stations, start restoration and skipped BRT activation as today. Alternative pin all nonstation clicks forever. Also I would keep the existing 100 m route eligibility for transfers and use 60 m from the click to the projected stop as docs describe, capping busDraw visible hits at 60 m. Agree?"
+Her words, 12-21: "lower the bus stop snap radius by like 40% its quite aggressive currently".
 
+**Call, 12-21 (orchestrator, after the failed review, Neon's diagnosis and Opus's check):** ordinary clicks are no longer pinned (that part of the 10:52 mid-build call is withdrawn), and there is no save conversion. The other part stands: 60 m from the click to where the stop lands, another line's stop still within 100 m of the route.
+
+- Premise of the first build: pinning a click can stand in for a shorter reach.
+- Observation: false. The app snapped at 120 m while the sim still pulled stops at 200 m, and pinning with `exact` to hide that broke skipped bus stations, the removed first stop and later stations (artifacts/trainworld/review/t7357-neon-review.md, findings 1-3, all real).
+- What changes: the sim's own reach for hand-placed stops becomes 120 m, and the pinning goes.
+
+## Model
+
+A hand-placed stop belongs to a station within 120 m of it, the same number in the app and the sim, and `exact` means only a Ctrl or Cmd click.
+
+- `hand_stops` in bus.rs uses a new `HAND_STATION_REACH_M` of 120. `STATION_REACH_M` stays 200 for everything else: automatic stops, `lines_touched`, `reach`, `plan_by`, `set_bus_route`, `routeMeets`, riders' choices.
+- The app's snap to a station is 120 m on the ground, read from the sim's constant through the generated app constants (sim/src/app_tables.rs). Ground distance is enough: inside it the app sends the station's own point on the route, outside it the road distance is longer still, so the sim can't join the stop either.
+- The snap to another bus line's stop is 60 m, one shared app constant for the stop markers and the bus route tool.
+- Keep from the first build: the shared 60 m constant and its uses, the docs. Take out: `pin`, every place that sends `exact` for an ordinary click, and the pinning text in docs/ui-building.md.
+- The route's ends still join a station within 200 m, so a stop past an end station would be dropped. On an open route `pickOnRoute` gives no marker before the first stop (unless the start was taken out) or after the last.
+- docs/track-and-service.md's hand-stop rule ("within 200 m along the road") says 120 m.
+
+## Old saves
+
+No conversion. An ordinary click beside a station was stored at the station's own point, so it still joins. A stop that a station 120-200 m away took later (a station built nearby afterwards, or a redrawn route) goes back to where the player put it. That is accepted.
+
+Stops' numbers in the boarding marks are read while the save is decoded (`read_lbo2`, `read_laf1`), with the route planned at the new reach. Before reporting, count over the held saves how many hand-placed bus lines come out with a different stop list than on master, and how many of those carry boarding marks. Put both counts in the report. If any line with marks changes, stop and ask, with the save and line.
+
+## What the player will see
+
+When placing or moving a stop on a Manual bus line, the stop goes where they click unless a station is within 120 m (was 200) or another line's stop within 60 m (was 100). A stop placed 150 m from a station stays there. A stop close to a bus station that isn't open to it yet still joins once it is. In an old save, a few stops that a later station had taken may stand on the street again.
+
+## Tests
+
+- Rust: a stop 150 m along the road from a station stays a street stop, one at 100 m joins it; a station built later 100 m from a placed stop takes it, one built 150 m away doesn't; a removed first stop comes back when its place is clicked (when the start is a station's stop, click the station's place).
+- App (busStops.test.ts): the 120 and 60 m edges, and that an ordinary click never sends `exact`, a skipped bus station with another station near included; no marker past the end stops.
+- Full Rust suite, typecheck, one game run showing a stop placed 150 m from a station staying put.
+
+## Production files
+
+- trainworld/sim/src/track/bus.rs#HAND_STATION_REACH_M#hand_stops
+- trainworld/sim/src/app_tables.rs#*
+- trainworld/app/src/map/busStopPick.ts#*
+- trainworld/app/src/map/busStops.ts#BusStopMarkers
+- trainworld/app/src/map/busDraw.ts#*
+- trainworld/app/src/map/busStops.test.ts#*
+- trainworld/sim/src/track/wasm/bus_tests.rs#*
+- trainworld/app/src/game/trackSpecs.ts#* (regenerated)
+- trainworld/docs/ui-building.md, trainworld/docs/track-and-service.md, trainworld/changelog/next.json
+
+Edit time: no new scan. Derived state: none. Track rules: none. Changelog: one item.
+
+Estimate: 45 minutes, Astra. T-7358 follows and is no harder: nothing here depends on which stations a plain bus can use.
+
+VERDICT: simplest
