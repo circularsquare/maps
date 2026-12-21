@@ -1,10 +1,10 @@
-import { writePlace } from "./bandConstants";
-import { PLACE_STRIDE } from "./linePlace";
+import { placeRow, writePlace } from "./bandConstants";
+import { PLACE_SCALE, PLACE_STRIDE, placeAt } from "./linePlace";
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
 import { bandGapPx, BAND_SHARE, bandWidth, copyBands, lineShiftPx, ribbonMember, newBand, readRailOff, sampleOnStroke, slotShift, strokeRange, strokeWalk, writeBandEnd, writeRailOff } from "./bandConstants";
 import { BAND_END, COUNT_RANGE, acrossAt, bandDiffers, curveRefs, joinBand, writeAcross, BAND_STRIDE, BEND_FLOATS, BEND_ROW, KNOT, widthRamp, bandAt, bendWriter, knotBand, profileWithBends, sameBands, writeTrackTangent } from "./bandConstants";
 import { runBreak, significance, simplified } from "./strokeLod";
-import { kAtY } from "./geo";
+import { kAtY, pxPerUnitAt } from "./geo";
 import { STROKE_VS, TRAIN_VS } from "./rendererShaders";
 import oneWayMarksSrc from "./oneWayMarks.ts?raw";
 import { LINE_K, lineGrowth, lineRampPx, lineSpreadPx, lineWidthEased, TRACK_K, TRAM_WIDTH } from "./strokeWidth";
@@ -14,7 +14,7 @@ function assert(cond: unknown, msg: string): asserts cond {
 }
 // (rendererParts' imports read the page's address when loaded)
 (globalThis as Record<string, unknown>).location ??= { search: "" };
-const { HSR_WIDTH } = await import("./rendererParts");
+const { HSR_WIDTH, LOD_TOL_PX } = await import("./rendererParts");
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
 {
@@ -26,6 +26,35 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
   const refs = new Float32Array(8);
   curveRefs(refs, 0, b, 1, 0.5, 1);
   assert(refs[0] === 0 && refs[1] === 0 && refs[4] === 0 && refs[5] === 0, "places have no bends");
+}
+
+{
+  const band = newBand(2), places = new Int16Array(3 * PLACE_STRIDE);
+  const s = { count: 2, band, places, seg: Float32Array.of(0, 0, 1, 0, 1, 0, 2, 0), colour: new Uint32Array(2),
+    edge: new Uint32Array(2), stretch: new Float32Array(2), level: new Float32Array(2), flags: new Float32Array(2), dist: new Float32Array(2) };
+  for (const i of [0, 1]) for (const side of [0, 1]) writePlace(band, i, side, i + side);
+  const sig = new Float32Array(2);
+  significance(s, null, sig);
+  assert(!runBreak(s, 1) && simplified(s, sig, 0, null).strokes.count === 1, "constant places merge");
+  for (let i = 0; i < 3; i++) places[i * PLACE_STRIDE] = i * PLACE_SCALE;
+  significance(s, null, sig);
+  assert(!runBreak(s, 1) && simplified(s, sig, 0, null).strokes.count === 1, "linear places merge");
+  writePlace(band, 1, 0, 2);
+  significance(s, null, sig);
+  assert(runBreak(s, 1) && sig[1] === Infinity, "a split joint survives every tolerance");
+  writePlace(band, 1, 0, 1);
+  for (const bend of [0.01, 0.25]) {
+    places[PLACE_STRIDE + 1] = Math.round(bend * PLACE_SCALE);
+    significance(s, null, sig);
+    assert(simplified(s, sig, 0, null).strokes.count === 2, "a bend survives fine tolerance");
+    for (let z = 10; z <= 14; z++) {
+      const copy = simplified(s, sig, LOD_TOL_PX / pxPerUnitAt(z), null).strokes;
+      const move = (i: number, side: number) => placeAt(copy.places!, placeRow(copy.band!, i, side), z);
+      const a = move(0, 0), b = move(0, 1), actual = placeAt(places, 1, z);
+      const error = (j: number) => actual[j] - (copy.count === 1 ? (a[j] + b[j]) / 2 : b[j]);
+      for (const size of [1, 2]) assert(Math.hypot(error(0), error(1)) * lineRampPx(z, 1, size) <= 1, `copy strays at ${z}, size ${size}`);
+    }
+  }
 }
 
 {

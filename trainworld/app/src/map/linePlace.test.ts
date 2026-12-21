@@ -1,6 +1,6 @@
 // docs/code-map.md "Map, rendering and strokes" — CPU and shader must agree on each stored place.
 import "./testLocation";
-import { PLACE_GLSL, PLACE_SCALE, PLACE_STRIDE, PLACE_TEXTURE_WIDTH, placeAt } from "./linePlace";
+import { PLACE_GLSL, PLACE_SCALE, PLACE_STRIDE, PLACE_TEXTURE_WIDTH, placeAt, placeKeys, placeLodError } from "./linePlace";
 import { placeRow } from "./bandConstants";
 import { StrokeBuilder } from "./trackStrokes";
 
@@ -19,6 +19,21 @@ for (let k = 0; k < keys.length; k++) {
   table[base + 14 + k] = Math.round(k * PLACE_SCALE / 6);
 }
 table[base + 21] = 3 * PLACE_SCALE;
+assert(placeKeys(table, row).join() === keys.join(), "swap keys");
+assert(placeKeys(table, -1).join() === "13,14,15,17.2,18.5", "fixed keys");
+{
+  const rows = new Int16Array(3 * PLACE_STRIDE);
+  const error = () => placeLodError(rows, 0, 1, 2, 0.5, [1, 2, 3], 0.25);
+  assert(!error(), "constant places");
+  for (let k = 0; k < 3; k++) {
+    for (const word of [2 * k, 2 * k + 1, 14 + k]) {
+      rows[PLACE_STRIDE + word] = PLACE_SCALE / 2;
+      assert(error() === (k + 1) * (word >= 14 ? 0.125 : 0.5), "place bend or width step");
+      rows[2 * PLACE_STRIDE + word] = PLACE_SCALE;
+      assert(!error(), "linear places");
+    }
+  }
+}
 const source = PLACE_GLSL.slice(PLACE_GLSL.indexOf("float placeWord"), PLACE_GLSL.indexOf("vec2 placeOffset"))
   .replace(/(float|vec3) (placeWord|placeKey|placeAt)\(/g, "function $2(")
   .replace(/\b(int|float|ivec4) (\w+)\s*=/g, "let $2 =")

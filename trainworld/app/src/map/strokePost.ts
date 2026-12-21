@@ -77,28 +77,31 @@ function put(kind: StrokeKind, out: Record<string, TypedArray>, p: StrokePiece, 
   }
 }
 
-const bendCount = (pieces: readonly StrokePiece[]) => pieces.reduce((n, p) => n + (p.strokes.count ? p.strokes.bends?.length ?? 0 : 0), 0) / BEND_FLOATS;
+const PLACES = { field: "places", stride: PLACE_STRIDE, Ctor: Int16Array } as const;
+const BENDS = { field: "bends", stride: BEND_FLOATS, Ctor: Float32Array } as const;
+function bendCount(pieces: readonly StrokePiece[]) {
+  const { field, stride } = placesOn ? PLACES : BENDS;
+  return pieces.reduce((n, p) => n + (p.strokes.count ? p.strokes[field]?.length ?? 0 : 0), 0) / stride;
+}
 
 function lay(kind: StrokeKind, pieces: readonly StrokePiece[], n: number, cap: number, start = 0, room = bendCount(pieces)) {
   const { s, whole } = allocate(kind, n, cap);
-  const bends = kind === "lines" ? new Float32Array(room * BEND_FLOATS) : undefined;
-  const places = kind === "lines" && placesOn
-    ? new Int16Array(pieces.reduce((n, p) => n + (p.strokes.places?.length ?? 0), 0)) : undefined;
-  let at = 0, end = 0, placeEnd = 0;
+  const { field, stride, Ctor } = placesOn ? PLACES : BENDS;
+  const table = kind === "lines" ? new Ctor(room * stride) : undefined;
+  let at = 0, end = 0;
   for (const p of pieces) if (p.strokes.count) {
-    put(kind, whole, p, at, places ? placeEnd / PLACE_STRIDE : start + end / BEND_FLOATS);
-    if (places && p.strokes.places) {
-      places.set(p.strokes.places, placeEnd);
-      placeEnd += p.strokes.places.length;
+    put(kind, whole, p, at, start + end / stride);
+    const rows = table && p.strokes[field];
+    if (table && rows) {
+      table.set(rows, end);
+      end += rows.length;
     }
     at += p.strokes.count;
-    if (bends && p.strokes.bends) {
-      bends.set(p.strokes.bends, end);
-      end += p.strokes.bends.length;
-    }
   }
-  if (places) s.places = places;
-  if (bends) s.bends = bends.subarray(0, end);
+  if (table instanceof Int16Array) {
+    s.places = table.subarray(0, end);
+    s.bends = new Float32Array();
+  } else if (table) s.bends = table.subarray(0, end);
   return s;
 }
 
@@ -147,7 +150,7 @@ export class StrokeSender {
    */
   post(kind: StrokeKind, pieces: readonly StrokePiece[], count: number, runs: Int32Array | null, oldCount: number): StrokePost {
     const none = new Int32Array(0);
-    if (runs && this.room[kind] > 0 && !(kind === "lines" && placesOn)) {
+    if (runs && this.room[kind] > 0) {
       if (count === oldCount && (count === 0 || (runs.length === 3 && runs[0] === 0 && runs[1] === count && runs[2] === 0)))
         return { mode: "same", strokes: bare(kind, count), buffers: [], ranges: none, moves: none };
       // a segment kept is where it was or moved as a run; the rest is new
@@ -237,13 +240,16 @@ export function planStrokes(kind: StrokeKind, prev: Strokes | undefined, msg: St
   const out: Record<string, unknown> = { count };
   const writes: (() => void)[] = [];
   if (kind === "lines") {
-    const old = prev.bends, tail = msg.bends;
-    if (!old || !tail || tail.length % BEND_FLOATS || old.byteOffset || old.byteLength + tail.byteLength > old.buffer.byteLength) return null;
-    if (range ? range.start * BEND_FLOATS !== old.length || range.generation !== prev.bendGeneration : tail.length || old.length) return null;
-    const bends = new Float32Array(old.buffer, 0, old.length + tail.length);
-    out.bends = bends;
+    const { field, stride, Ctor } = prev.places || msg.places ? PLACES : BENDS;
+    const old = prev[field], tail = msg[field];
+    if (!old || !tail || old.length % stride || tail.length % stride || old.byteOffset || old.byteLength + tail.byteLength > old.buffer.byteLength) return null;
+    if (range ? range.start * stride !== old.length || range.generation !== prev.bendGeneration : tail.length || old.length) return null;
+    const View: new (buffer: ArrayBufferLike, offset: number, length: number) => TypedArray = Ctor;
+    const table = new View(old.buffer, 0, old.length + tail.length);
+    out.bends = prev.bends;
+    out[field] = table;
     out.bendGeneration = prev.bendGeneration;
-    writes.push(() => bends.set(tail, old.length));
+    writes.push(() => table.set(tail, old.length));
   }
   for (const f of FIELDS[kind]) {
     const a = prev[f] as TypedArray | undefined, tail = msg[f] as TypedArray | undefined, w = WIDTH[f];

@@ -3,7 +3,8 @@
 // with the shader's own drawn spread allowance 0.5 * |S_a - S_b| and visible gap threshold max(1 px, 0.25 * min width).
 // Run with: npm run test:ts --prefix trainworld/app src/map/drawnJoins.test.ts
 import "./testLocation";
-import { bendWriter, KNOT, lineShiftPx, newBand, writeBandEnd, writeRailOff } from "./bandConstants";
+import { bendWriter, KNOT, lineShiftPx, newBand, writeBandEnd, writePlace, writeRailOff } from "./bandConstants";
+import { PLACE_SCALE, PLACE_STRIDE } from "./linePlace";
 import { drawnJoinBreaks, joinGapPx, type BandView, type DrawnEnd } from "./drawnJoins";
 import { kAtY, WORLD_ANCHOR } from "./geo";
 import type { LineEntry } from "./networkLines";
@@ -111,6 +112,27 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     const parted = check().filter(b => b.cause === "parted rails");
     assert(parted.length === 1 && parted[0].detail.includes("row 1 is 2.00 m off its rail"),
       `displaced row across skipped entry: ${JSON.stringify(parted)}`);
+  }
+
+  {
+    const rows = [0, 1].map(i => makeRow(0, i, i, 0, -1, 0, [i * k, 0, 0, (i + 1) * k, 0, 0]));
+    const band = newBand(2), places = new Int16Array(2 * PLACE_STRIDE);
+    for (const i of [0, 1]) {
+      writePlace(band, i, 1 - i, i);
+      places[i * PLACE_STRIDE + 6] = PLACE_SCALE;
+      places[i * PLACE_STRIDE + 21] = 3 * PLACE_SCALE;
+    }
+    const entry = { rails: key, rowSegs: Int32Array.of(0, 1, 1, 2), strokes: {
+      band, places, seg: Float32Array.of(0, 0, k, 0, k, 0, 2 * k, 0), lane: new Uint8Array(4), flags: new Float32Array(2),
+    } } as unknown as LineEntry;
+    const gaps = () => drawnJoinBreaks(new Map([[1, { key, rows, strokes: [] }]]), new Map([[1, entry]]), Uint32Array.of(1))
+      .filter(b => b.cause === "drawn gap");
+    assert(!gaps().length, "same vector at every key");
+    places[3] = PLACE_SCALE;
+    assert(gaps().length === 1, "north/south mismatch at 14");
+    places[3] = 0;
+    places[21] += PLACE_SCALE / 2;
+    assert(gaps().length === 1, "east/west mismatch inside the swap");
   }
 
   // Pair 0 on host piece 11 (7 m gap, rails at +-3.5 m, middle y = 0); pair 1 on crossover piece 13 (6.24 m gap,

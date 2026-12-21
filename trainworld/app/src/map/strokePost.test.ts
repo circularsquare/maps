@@ -39,13 +39,28 @@ function line(delta: number, count = 1, perKnot = 1): Strokes {
     return { strokes };
   });
   const sender = new StrokeSender();
-  sender.post("lines", pieces, 2, null, 0);
-  const { mode, strokes } = sender.post("lines", pieces, 2, Int32Array.of(0, 2, 0), 2);
-  assert(mode === "whole", "places always travel with their strokes");
+  const { strokes } = sender.post("lines", pieces, 2, null, 0);
+  assert(strokes.bends?.buffer.byteLength === 0, "places reserve no bends");
+  const { mode } = sender.post("lines", pieces, 2, Int32Array.of(0, 2, 0), 2);
+  assert(mode === "same", "unchanged places stay on the page");
   for (const i of [0, 1]) for (const side of [0, 1]) {
     const row = placeRow(strokes.band!, i, side);
     assert(strokes.places![row * PLACE_STRIDE] === 10 * (i + 1) + side, "posted place row");
   }
+  const runs = Int32Array.of(0, 1, -1, 1, 1, 1);
+  pieces[0].strokes.places![0] = 30;
+  const patch = sender.post("lines", pieces, 2, runs, 2);
+  assert(patch.mode === "patch" && patch.bendRange?.start === 4, "append after the first four places");
+  const merge = planStrokes("lines", strokes, patch.strokes, patch.mode, patch.ranges, patch.moves, patch.bendRange);
+  assert(merge && merge.strokes.places!.buffer === strokes.places!.buffer, "reuse place room");
+  assert(placeRow(strokes.band!, 0, 0) === 0, "defer the write");
+  merge.write();
+  const now = merge.strokes;
+  assert(placeRow(now.band!, 0, 0) === 4 && placeRow(now.band!, 1, 0) === 2, "rebase only the replacement");
+  assert(now.places![4 * PLACE_STRIDE] === 30 && now.places![2 * PLACE_STRIDE] === 20, "new and kept places");
+  pieces[0].strokes.places = new Int16Array(now.places!.buffer.byteLength / 2);
+  const compact = sender.post("lines", pieces, 2, runs, 2);
+  assert(compact.mode === "whole" && compact.strokes.bendGeneration === patch.bendRange.generation + 1, "place compaction");
   setPlaces(false);
 }
 

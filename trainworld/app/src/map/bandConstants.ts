@@ -392,7 +392,7 @@ export function joinBand(out: Int16Array, segment: number, b: Int16Array, first:
   copyAcross(out, segment, b, first, last);
 }
 
-function sameEnd(a: Int16Array, i: number, b: Int16Array, j: number, x?: Float32Array | Int16Array, y?: Float32Array | Int16Array, lod = false) {
+export function sameEnd(a: Int16Array, i: number, b: Int16Array, j: number, x?: Float32Array | Int16Array, y?: Float32Array | Int16Array, lod = false) {
   for (let k = 0; k < END; k++) if (k !== 2 && k !== 4 && k !== 5 && a[i + k] !== b[j + k]) return false;
   // Only simplification can drop an intermediate weight along the same linear knot pair.
   if (a[i + 2] !== b[j + 2] && !(lod && startOf(a, i) === startOf(b, j))) return false;

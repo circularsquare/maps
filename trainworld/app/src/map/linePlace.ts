@@ -11,13 +11,34 @@ const keys = [13, 14, 15, -halfSwap, halfSwap, 17.2, 18.5];
 const relative = (i: number) => i === 3 || i === 4;
 const widths = 2 * keys.length;
 const swapAt = PLACE_STRIDE - 1;
+const swapZoom = (table: Int16Array, base: number) => keys[0] + table[base + swapAt] / PLACE_SCALE;
+const keyZoom = (i: number, swap: number) => keys[i] + (relative(i) ? swap : 0);
+
+export function placeKeys(table: Int16Array, row: number) {
+  if (row < 0) return keys.filter((_, i) => !relative(i));
+  const swap = swapZoom(table, row * PLACE_STRIDE);
+  return keys.map((_, i) => keyZoom(i, swap));
+}
+
+/** Below zoom 15 only the first three keys contribute. Between keys the error is bounded by the endpoints. */
+export function placeLodError(table: Int16Array, lo: number, v: number, hi: number, t: number, keyScale: readonly number[], widthWeight: number) {
+  if (lo === v && v === hi) return 0;
+  const read = (row: number, word: number) => row < 0 ? 0 : table[row * PLACE_STRIDE + word];
+  const error = (word: number) => read(v, word) - (1 - t) * read(lo, word) - t * read(hi, word);
+  let worst = 0;
+  for (let k = 0; k < keyScale.length; k++) {
+    const stray = Math.hypot(error(2 * k), error(2 * k + 1)) + widthWeight * Math.abs(error(widths + k));
+    worst = Math.max(worst, stray * keyScale[k]);
+  }
+  return worst / PLACE_SCALE;
+}
 
 /** East and south in line widths, then the share bundled. */
 export function placeAt(table: Int16Array, row: number, zoom: number): [number, number, number] {
   if (row < 0) return [0, 0, 0];
   const base = row * PLACE_STRIDE;
-  const swap = keys[0] + table[base + swapAt] / PLACE_SCALE;
-  const key = (i: number) => keys[i] + (relative(i) ? swap : 0);
+  const swap = swapZoom(table, base);
+  const key = (i: number) => keyZoom(i, swap);
   let i = 0;
   while (i < keys.length - 2 && zoom > key(i + 1)) i++;
   const t = Math.max(0, Math.min(1, (zoom - key(i)) / (key(i + 1) - key(i))));

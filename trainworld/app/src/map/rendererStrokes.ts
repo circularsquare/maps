@@ -7,7 +7,7 @@ import { pxPerUnitAt } from "./geo";
 import { chunkBoxes, chunkBoxesLater, mergeRanges, patchSignificance, patchSimplified, significance, simplified, simplifiedLater, visibleRanges, type ChunkBoxes } from "./strokeLod";
 import { StrokeGather, bindBands } from "./strokeGather";
 import { LANE_ONE, type Strokes } from "./networkTypes";
-import { BAND_STRIDE, BEND_FLOATS, BEND_ROW } from "./bandConstants";
+import { BAND_STRIDE, BEND_ROW } from "./bandConstants";
 import { shownSpeed, StrokeVao, plainWmul, fullAttr, STROKE_ATTRIBS, LOD_TOP_ZOOM, GATHER_MAX, GATHER_PAD_PX, cullLevel, StrokeLodState, StrokeBand, LOD_TOL_PX, CULL_ZOOM, CULL_MARGIN_PX, RANGE_GAP } from "./rendererParts";
 import type { NetworkRenderer } from "./renderer";
 import { sameBytes } from "../same";
@@ -119,6 +119,15 @@ export function keepTexture(rnd: NetworkRenderer, k: KeptTex | null, data: Array
   return k;
 }
 
+function appendedRows(old: KeptTex | undefined, data: Int16Array | Float32Array, width: number) {
+  if (old?.width !== width || old.data.buffer !== data.buffer) return undefined;
+  const before = old.data.byteLength;
+  if (before === data.byteLength) return [];
+  const rowBytes = width * compsOf(old.kind) * data.BYTES_PER_ELEMENT;
+  const first = Math.floor(before / rowBytes);
+  return [first, Math.ceil(data.byteLength / rowBytes) - first];
+}
+
 /** Only the source VAO owns the texture. Simplified and gathered draws use that same table. */
 const emptyPlace = new Int16Array(4);
 export function strokeBends(rnd: NetworkRenderer, v: StrokeVao, bends?: Float32Array, places?: Int16Array) {
@@ -126,18 +135,14 @@ export function strokeBends(rnd: NetworkRenderer, v: StrokeVao, bends?: Float32A
     // WebGL validates the integer sampler even when the shader skips the read.
     const prev = v.placeTex;
     const data = places?.length ? places : emptyPlace;
-    v.placeTex = keepTexture(rnd, prev ?? null, data, "rgba16i", data === emptyPlace ? 1 : PLACE_TEXTURE_WIDTH);
+    const width = data === emptyPlace ? 1 : PLACE_TEXTURE_WIDTH;
+    v.placeTex = keepTexture(rnd, prev ?? null, data, "rgba16i", width, appendedRows(prev, data, width));
     if (!prev) v.res!.push({ del: () => rnd.gl.deleteTexture(v.placeTex!.tex) });
     else if (prev !== v.placeTex) rnd.gl.deleteTexture(prev.tex);
   }
   if (!bends?.length) return;
   const old = v.bendTex;
-  const before = old?.data.byteLength ?? 0;
-  const rowBytes = BEND_ROW * BEND_FLOATS * 4, first = Math.floor(before / rowBytes);
-  const rows = old?.data.buffer === bends.buffer
-    ? before === bends.byteLength ? [] : [first, Math.ceil(bends.byteLength / rowBytes) - first]
-    : undefined;
-  v.bendTex = keepTexture(rnd, old ?? null, bends, "rgba32f", BEND_ROW, rows);
+  v.bendTex = keepTexture(rnd, old ?? null, bends, "rgba32f", BEND_ROW, appendedRows(old, bends, BEND_ROW));
   if (!old) v.res!.push({ del: () => rnd.gl.deleteTexture(v.bendTex!.tex) });
   else if (old !== v.bendTex) rnd.gl.deleteTexture(old.tex);
 }
