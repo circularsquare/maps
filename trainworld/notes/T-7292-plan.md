@@ -1,3 +1,5 @@
+**Call made mid-build, 12-20 19:29 (orchestrator, to t7292):** Design round done: your approach (the drawnEnd stored-axis fallback) failed review (artifacts/trainworld/review/t7292-review.md: it hides real stray dots on non-East-West track). The plan is rewritten on master: read it with git -C C:/Users/anita/projects/maps show HEAD:trainworld/notes/T-7292-plan.md (checked: notes/T-7292-check2.md). Build that: drop zero-length rows where line_polylines_by makes them; back out the drawnEnd readAcross fallback, bandConstants.ts and the NYC zero-stroke test; keep the per-row report and notes as the plan says. Then run the plan's done command, agent_cargo.py test, npm run check, gates.mjs --change fix, and report. Ask before changing any test's expected result, loosening a check or changing a rule.
+
 Rewrite after the t7292 review (artifacts/trainworld/review/t7292-review.md, FAIL "redo simpler"); replaces the 12-20 three-owner plan.
 
 # T-7292 plan: no drawn line row has zero length
