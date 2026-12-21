@@ -6,6 +6,8 @@
 // moment: the crowd left by the last train to leave it plus the riders who have arrived since.
 
 import { signal } from "@preact/signals";
+import { BOATS, boatOf, type Boat } from "./boats";
+import { BUSES, busSizeOf, type BusSize } from "./buses";
 import type { DemandView } from "./demand";
 import { profileLine, profileRun } from "../map/profiles";
 
@@ -224,20 +226,15 @@ export const BOAT_CARS = 2;
 /** A car's length, m. */
 export const CAR_M = 20;
 
+/** Car-equivalent rider capacity of a line's vehicle: boats from BOATS, buses from BUSES, rail/tram from cars. */
+export function vehicleCarCapacity(line: { bus?: { ferry?: { boat?: Boat }; size?: BusSize }; cars: number }): number {
+  return line.bus?.ferry ? BOATS[boatOf(line.bus)].cars : line.bus ? BUSES[busSizeOf(line.bus)].cars : line.cars;
+}
+
 /** Seats, riders at the rated load and at crush of a train of `cars` cars, or of a bus (T-2919: its size's share of a
  * car, game/buses.ts `BUSES`, so its crowding reads as a train's) or boat (`BOAT_CARS`). */
 export function capacity(cars: number): { seats: number; rated: number; crush: number } {
   return { seats: SEATS_PER_CAR * cars, rated: RATED_PER_CAR * cars, crush: CRUSH_PER_CAR * cars };
-}
-
-/** The train gauge (T-2186): half full when every seat is taken, 1 at the rated load, then a
- * second band from 1 to 2 at crush; 2 = packed to crush. */
-export function gauge(aboard: number, cars: number): number {
-  const { seats, rated, crush } = capacity(cars);
-  if (aboard <= seats) return seats > 0 ? (0.5 * Math.max(0, aboard)) / seats : 0;
-  if (aboard <= rated) return 0.5 + (0.5 * (aboard - seats)) / (rated - seats);
-  if (aboard < crush - 0.5 && crush > rated) return Math.min(1.99, 1 + (aboard - rated) / (crush - rated));
-  return 2;
 }
 
 /** The platform lengths a player can set, m, a car apart. */

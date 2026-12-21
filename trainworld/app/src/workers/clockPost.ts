@@ -146,7 +146,7 @@ const runKey = (l: { id: number; from?: number }): number | string => (l.from ==
 // ---------------------------------------------------------------- posting only what changed (T-1029)
 
 /** the network's typed arrays that, when as last posted, are left out of the message (`NetPatch.same`) */
-export const SAME_FIELDS = ["phases", "meta", "samples", "lineTable", "sampleBend", "bends", "lineCars", "lineTail", "lineColours", "sampleLane", "sampleBand", "sampleCurve", "sampleSide", "corridor", "sampleStretch", "sampleStroke", "sampleStrokeBase", "stations", "stationAxis", "stationShape", "stationLine", "stationPlatforms", "stationLength", "stationLinkIdx", "stationLinks", "lots", "junctions", "marks", "oneWay", "oneWayTrack"] as const;
+export const SAME_FIELDS = ["phases", "meta", "samples", "lineTable", "sampleBend", "bends", "lineCars", "lineCapacity", "lineTail", "lineColours", "sampleLane", "sampleBand", "sampleCurve", "sampleSide", "corridor", "sampleStretch", "sampleStroke", "sampleStrokeBase", "stations", "stationAxis", "stationShape", "stationLine", "stationPlatforms", "stationLength", "stationLinkIdx", "stationLinks", "lots", "junctions", "marks", "oneWay", "oneWayTrack"] as const;
 type SameField = (typeof SAME_FIELDS)[number];
 /** The last network's world sources and the rows held by the page. */
 export const posted = {

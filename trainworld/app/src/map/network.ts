@@ -369,6 +369,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     lineTable: r.lineTable,
     ...(r.sampleBend ? { sampleBend: r.sampleBend, bends: r.bends } : {}),
     lineCars: lb.lineCars,
+    lineCapacity: lb.lineCapacity,
     lineTail: lb.lineTail,
     ...stationShapes(sb),
     sampleStroke: lb.sampleStroke.t,

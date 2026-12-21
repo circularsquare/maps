@@ -2,9 +2,7 @@
 // outline, trains and the position probe, with the constants they and the renderer share.
 
 import { CAR_M, CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
-import { BOATS } from "../game/boats";
-import { BUSES } from "../game/buses";
-import { LANE_ONE, BUS_CAR, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
+import { LANE_ONE, F_PAIR_XO, LOOK_SHIFT, PAIR_LOOK_GLSL, RAIL_GLSL } from "./networkTypes";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
 import { ACROSS_GLSL, COUNT_RANGE, BAND_GLSL, trainBandGLSL, FIXED_PITCH, BAND_SHARE, BAND_WIDTH_GLSL, LINE_SHIFT_GLSL, RAIL_OFF_RANGE_M, TRACK_TANGENT_GLSL } from "./bandConstants";
@@ -1556,7 +1554,8 @@ void main() {
   if ((u_pass == 0) == chosen || !trainDist(L, d, line, runLen)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // T-3420: a hidden line's trains
   if (texelFetch(u_line_colours, ivec2(line % ${LINES_W}, line / ${LINES_W}), 0).a < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float rawCars = texelFetch(u_cars, tc(line, ${LINES_W}), 0).x;
+  vec2 carInfo = texelFetch(u_cars, tc(line, ${LINES_W}), 0).xy;
+  float rawCars = carInfo.x, held = carInfo.y;
   // a tram (T-2926): its sections as a whole number plus a half; 2.4 m across, sections end to end
   bool tram = rawCars >= 1.0 && fract(rawCars) > 0.25;
   if (tram) rawCars = floor(rawCars);
@@ -1697,15 +1696,9 @@ void main() {
         aboard = mix(came, aboard, g_stand);
       }
     }
-    // a boat holds its size's cars' riders (T-3892: told by its length, map/network.ts BOAT_CAR), a bus its size's
-    // (T-2919, T-5565: told by its length, BUS_CAR; game/buses.ts BUSES)
-    float held = boat ? (rawCars > -1.5 ? ${BOATS[0].cars.toFixed(1)} : rawCars > -3.0 ? ${BOATS[1].cars.toFixed(1)} : ${BOATS[2].cars.toFixed(1)}) : bus ? (rawCars > ${((BUS_CAR[0] + BUS_CAR[1]) / 2).toFixed(2)} ? ${BUSES[1].cars.toFixed(6)} : ${BUSES[0].cars.toFixed(6)}) : cars;
     float seats = ${SEATS_PER_CAR.toFixed(1)} * held, rated = ${RATED_PER_CAR.toFixed(1)} * held, crush = ${CRUSH_PER_CAR.toFixed(1)} * held;
-    // T-2186: 1 at the rated load, then the second band to 2 at crush (game/boarding.ts gauge)
-    v_fill = aboard <= seats ? 0.5 * aboard / seats : aboard <= rated ? 0.5 + 0.5 * (aboard - seats) / (rated - seats) : min(1.99, 1.0 + (aboard - rated) / (crush - rated));
-    // packed to crush (the account never goes past it: whoever does not fit waits) draws with the
-    // red edge, so a full train stands out from one nearly full (T-207)
-    if (aboard >= crush - 0.5) v_fill = 2.0;
+    // T-2186: half full at seats, 1 at rated, then a second band to 2 at crush (red rim, T-207)
+    v_fill = aboard <= seats ? (seats > 0.0 ? 0.5 * max(0.0, aboard) / seats : 0.0) : aboard <= rated ? 0.5 + 0.5 * (aboard - seats) / (rated - seats) : aboard < crush - 0.5 && crush > rated ? min(1.99, 1.0 + (aboard - rated) / (crush - rated)) : 2.0;
   } else {
     // no account for this train (its line's stops just changed, or demand is not in yet): no
     // gauge, rather than the forecast's average train in its place (T-230, Anita); striped as

@@ -33,7 +33,9 @@ import { ParkingLots } from "./parkingLots";
 import { BuildingFloors } from "./buildingFloors";
 import { TrainGuard } from "./trainGuard";
 import { netIn, platformShapeAt, stationIndexOf } from "./networkEval";
-import { F_BLUEPRINT, type NetworkBuffers, type Strokes } from "./networkTypes";
+import { BOATS } from "../game/boats";
+import { BUSES } from "../game/buses";
+import { BOAT_CAR, BUS_CAR, carsOf, F_BLUEPRINT, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { phaseRows, phasesFromFirst, type SlotLayout, type SlotTex } from "./trainSlots";
 import type { EditTouched, StationBox } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
@@ -822,7 +824,23 @@ export class NetworkRenderer {
     this.fillStale = true;
     const cars = n.lineCars ?? new Float32Array(Math.max(1, n.lineTable.length / 4)).fill(8);
     this.maxCars = Math.max(1, ...cars);
-    put("cars", "lineCars", () => [cars, "r32f", LINES_W]);
+    put("cars", ["lineCars", "lineCapacity"], () => {
+      const cap = n.lineCapacity;
+      const packed = new Float32Array(cars.length * 2);
+      for (let i = 0; i < cars.length; i++) {
+        const raw = cars[i];
+        packed[i * 2] = raw;
+        let held: number;
+        if (cap) held = cap[i];
+        else {
+          const bi = (BOAT_CAR as readonly number[]).indexOf(raw);
+          const ui = bi < 0 ? (BUS_CAR as readonly number[]).indexOf(raw) : -1;
+          held = bi >= 0 ? BOATS[bi].cars : ui >= 0 ? BUSES[ui].cars : Math.max(1, carsOf(raw));
+        }
+        packed[i * 2 + 1] = held;
+      }
+      return [packed, "rg32f", LINES_W];
+    });
     put("tail", "lineTail", () => [n.lineTail?.length ? n.lineTail : new Float32Array(2), "rg32f", TEX_W]);
     this.crowds = new PlatformCrowds(n.stationCount);
 

@@ -2,6 +2,7 @@
 // builders. Extracted from `network.ts`.
 
 import { LANE_ONE } from "./networkTypes";
+import { vehicleCarCapacity } from "../game/boarding";
 import { backStretches, run0Stretch } from "../game/lineRuns";
 import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
@@ -994,6 +995,7 @@ export interface LinesBuildResult {
   maxLine: number;
   lineColours: Uint8Array;
   lineCars: Float32Array;
+  lineCapacity: Float32Array;
   /** T-5459: per line table row, the track it carries on along past either end (lineTails.ts) */
   lineTail: Float32Array;
   lineParts: LineEntry[];
@@ -1048,7 +1050,12 @@ export function buildLines(
   const maxLine = allLines.reduce((m, l) => Math.max(m, l.id), -1);
   const lineColours = new Uint8Array(Math.max(1, maxLine + 1) * 4);
   const lineCars = new Float32Array(r.lineTable.length / 4).fill(8);
-  for (const l of allLines) lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR[busSizeOf(l.bus)] : l.tram ? Math.max(1, l.cars) + TRAM_MARK : Math.max(1, l.cars);
+  const lineCapacity = new Float32Array(r.lineTable.length / 4).fill(8);
+  for (const l of allLines) {
+    const railCars = Math.max(1, l.cars);
+    lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR[busSizeOf(l.bus)] : l.tram ? railCars + TRAM_MARK : railCars;
+    lineCapacity[l.id] = vehicleCarCapacity({ bus: l.bus, cars: railCars });
+  }
   const tailRows = r.lineTable.length / 4;
   const wayLines = backBaseOf(r.lineTable, r.meta) || tailRows;
   let wayPts = 0;
@@ -1473,7 +1480,7 @@ export function buildLines(
     putRange(sampleBand, w.first * 2, w.count * 2, null, 0, true);
   }
   return {
-    allLines, maxLine, lineColours, lineCars, lineTail,
+    allLines, maxLine, lineColours, lineCars, lineCapacity, lineTail,
     lineParts, lineCount, linesSeen, samplesSeen, stretchesNew, lanesNew, lineIds, touched, bandInSeen,
     countsWas, counted, laid, sampleStroke, sampleLane, sampleBand, sampleCurve, sampleStretch, sampleStrokeBase,
     slotsSeen, changed, plansSeen: plans, sampleSide, corridor: slotsOut.table,
