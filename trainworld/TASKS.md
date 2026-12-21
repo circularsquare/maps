@@ -198,6 +198,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7316 keeps the old trains by copying each per-line list of the network by name, and forgot five of them, which review caught. The compiler then refuses a build that forgets one, and ten hand-copied rules get one owner. Neon, about 75 min.
   - Goal: A new per-line list can't be left out when an edit keeps or restores the old trains
   - Other: Plan: notes/T-7343-plan.md
+- T-7356 [P2] {L:edit-speed} {after:T-6558} {goal:P1} Count an edit's work in two builds and compare
+  - Context: Her 12-21: time only before releases, count work for each change. checks/edit-size.mjs already counts how often each function runs for an edit, but only compares save sizes within one build. Add a run on New York at one size that takes master and a tree and lists what each edit does more or less of. Simulation first, then the worker.
+  - Goal: One command says whether a change makes an edit do more or less work, and in which function, the same on a busy machine
+  - Other: notes/edit-speed-guard-plan.md
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings

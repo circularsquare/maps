@@ -142,7 +142,7 @@ fixed bundles byte-identical. Pictures: Woodside, Times Square, Prymasa, Warsaw 
 | Herald Square | Lines change sides together at one place, where the tracks cross, if that adds no crossing | 5 |
 | Trams (T-6568), planned track (T-6725) | In the bundles from 1a, at their own widths, planned as wide as built. Never drawn in a mock-up; first pictures in 1b | 1a, 1b |
 | Station boxes | A line may get thinner in a box but no longer moves. At Woodside 15 and 16 the ribbon runs beside and across the box, not along its platforms; looked at in 3 | 5 |
-| A blue end sticking out under the station, Woodside 16.3 and 17 | Cause not looked into; probably the line's end lies outside the bundle | 5 |
+| A blue line in loose pieces under the station, Woodside 16.3 and 17 | Being looked into (artifacts/trainworld/review/t7302-blue-end.md). Anita 12-21: "it has some loose ends ... we of course wouldn't want this to be how it looks at any point". No loose end at any zoom, mid-swap included, is a condition of landing 5 | 5 |
 | Nested pairs, middle zooms (T-6495) | Two groups when their tracks have room, by the swap rule | 5 |
 | Buses beside rail | Stay on their street, as today | none |
 

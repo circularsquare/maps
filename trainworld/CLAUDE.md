@@ -181,9 +181,9 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   |---|---|
   | UI, text, CSS | typecheck + 1 screenshot (about 5 min); no benchmarks |
   | App logic | typecheck + 1 game run showing the fix; no benchmarks |
-  | Edit speed | the above + 1 `edit_bench` run on NYC, new build only |
-  | Trip figures, sim | Rust tests (the full suite, `agent_cargo.py test --full`, when the change moves routes or capacity: her 12-08); no figure diff in the tree: the orchestrator runs 1 on the real NYC save (total, lines that move most) at landing, beside it, not blocking it (her 12-07); a speedup adds 1 `perf_bench` NYC run |
-  | Loading, memory | the above + 1 `perf_bench` NYC run, judged on bytes and memory first |
+  | Edit speed | the above + 1 count of the work the edit does on NYC, before and after the change (T-7356; until it lands, name in the report the work that goes); no timed run |
+  | Trip figures, sim | Rust tests (the full suite, `agent_cargo.py test --full`, when the change moves routes or capacity: her 12-08); no figure diff in the tree: the orchestrator runs 1 on the real NYC save (total, lines that move most) at landing, beside it, not blocking it (her 12-07); a speedup adds the same count, no timed run |
+  | Loading, memory | the above + 1 `perf_bench` NYC run, judged on bytes and memory, never on seconds |
 
   The benchmark runs in this table are the orchestrator's call: a worker asks for them in its report, and the orchestrator starts a Helium worker (`gemini_agent.py start --model helium`) that runs them on the tree with the core hold (her 11-28; her 12-08: never from the orchestrator's own session), not a wait for a quiet machine:
   `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/perf_bench.mjs run ..."`
@@ -230,8 +230,8 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   bit-exact rule (her 11-24): a speedup that changes figures at all says so to her, with the shift on the real NYC save
   (total rail trips, the lines that move most) and the network shape that would show it worst. Aim to keep most lines'
   riders within 1% of before; no hard limit. A bigger shift is her call. Report all of `perf_bench`'s numbers from
-  the run your budget allows, not only the one you target. A single run is a sanity check (her 12-09): a figure at least
-  twice as bad goes to her at once; anything smaller is noted and left to the release run on all three saves. How to read it: notes/T-4025.md. She plays with Cores on Auto
+  the run your budget allows, not only the one you target. Seconds are judged only before a release, both builds in turns, as a sanity
+  check (her 12-21: "lets just time before releases ... and just try to count work"; one build differs from itself by up to 62%, notes/T-7306.md). How to read it: notes/T-4025.md. She plays with Cores on Auto
   (was "Use more cores" off) on purpose, as the median player with little memory: time big-save waits that way too. Both
   must work: test on Auto, and with a picked count too after a big change to loading or the workers (her 11-25). Her own Asia save
   (`artifacts/trainworld/perfbench/saves/asianita-day568.save`) is a stress test only. `edit_bench`: notes/T-4139.md.
