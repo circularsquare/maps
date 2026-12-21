@@ -1488,13 +1488,18 @@ pub struct Network {
     pub balloons_old: bool,
     pub single_balloons_old: bool,
     pub legacy_old: bool,
+    /// Save written by a 0.4 build (`OLD_STATION_WAYS < level <= LEGACY_04_LEVEL`). Never saved.
+    pub legacy_04: bool,
     /// A save or clip below `save::STORED_JOINS_LEVEL` still using its original joins. Never saved.
     pub conns_old: bool,
     /// Below `save::LINKED_ENDS_LEVEL` until the first resettle or paste.
     pub links_old: bool,
     /// Legacy Left/Right side joins decoded from older saves (`edge << 1 | end`, `left`), used only by the load pair
-    /// repair (`pair_window`/`off_track_in`) and cleared right after. Never saved.
+    /// repair (`pair_window`/`off_track_in`) and 0.4 split-direction migration (`store_04_split_ways`),
+    /// then cleared right after. Never saved.
     pub old_side_joins: Vec<(u32, bool)>,
+    /// T-7360: `(node, end_id)` of single ends paired by `store_split_pairs`, marked `Join::Link` after load repairs. Never saved.
+    pub(crate) split_pair_ends: Vec<(u32, u32)>,
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,
     /// Older saves need the restored joins to identify crossovers once on load. Never saved.

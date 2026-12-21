@@ -364,6 +364,9 @@ impl TrackApi {
                 if level < save::BUS_STATIONS_LEVEL {
                     crate::track::bus::keep_hand_stops(&mut self.w.net);
                 }
+                if self.w.net.link_split_pairs() {
+                    self.w.derive_pending();
+                }
                 self.w.rebuild_service();
                 crate::progress::step("trains and stops");
                 // T-2669: the last game's lines' prices are not this one's; the app sends them again

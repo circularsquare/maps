@@ -218,11 +218,13 @@ impl Network {
             balloons_old: false,
             single_balloons_old: false,
             legacy_old: false,
+            legacy_04: false,
             axes_turned: [0; 2],
             faces_old: false,
             conns_old: false,
             links_old: false,
             old_side_joins: vec![],
+            split_pair_ends: vec![],
             move_plan: MovePlan::default(),
         }
     }

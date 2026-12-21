@@ -145,6 +145,230 @@ impl Network {
         }
     }
 
+    /// T-7360: for 0.4 saves (`OLD_STATION_WAYS < level <= LEGACY_04_LEVEL`), compute each single-track run's
+    /// direction using the exact v0.4.7.4 rule (`lanes.rs`: `in_run`, `single_junction`, `run_group`, `group_ways`,
+    /// `run_way`) from `old_side_joins`, and store one-way results onto unset `TrackRec::way` for runs with an old
+    /// side join at one of their own ends (leaving bypasses, crossovers, two-way runs and set ways untouched).
+    pub(crate) fn store_04_split_ways(&mut self) -> bool {
+        if self.old_side_joins.is_empty() {
+            return false;
+        }
+        let old_joins: std::collections::HashMap<u32, bool> = self.old_side_joins.iter().copied().collect();
+        let loaded_xo: std::collections::HashSet<u32> = self.loaded_crossovers.iter().copied().collect();
+        let is_xo = |e: u32| loaded_xo.contains(&e) || self.is_crossover_single(e);
+        let in_run_04 = |e: u32| self.edge_ok(e) && self.edge_tracks[e as usize] == 1 && !is_xo(e);
+        let join_applies_04 = |c: u32| -> bool {
+            let p = &self.node_ports[self.end_node(c >> 1, c & 1) as usize];
+            let Some(i) = p.find(c >> 1, c & 1) else { return false };
+            let double = |k: usize| self.edge_tracks[(p.end[k] >> 1) as usize] == 2 && !is_xo(p.end[k] >> 1);
+            p.n >= 2 && (0..p.n as usize).any(|k| p.side[k] != p.side[i] && double(k))
+        };
+        let join_away_04 = |c: u32| -> Option<bool> {
+            let &left = old_joins.get(&c)?;
+            join_applies_04(c).then_some((!left) == self.right_hand)
+        };
+        let end_vote_04 = |c: u32| -> Vote {
+            let n = self.end_node(c >> 1, c & 1);
+            match self.node_ports[n as usize].n {
+                1 => if self.platform_len(n) > 0 { Vote::Both } else { Vote::None },
+                _ => join_away_04(c).map_or(Vote::Both, Vote::Joined),
+            }
+        };
+        let run_through_04 = |e: u32| -> (Vec<(u32, bool)>, bool) {
+            let (mut ahead, mut behind) = (vec![(e, true)], vec![]);
+            let mut closed = false;
+            for back in [false, true] {
+                let (mut cur, mut at_b) = (e, !back);
+                loop {
+                    let n = self.end_node(cur, at_b as u32) as usize;
+                    let p = &self.node_ports[n];
+                    let here = cur << 1 | at_b as u32;
+                    let Some(&o) = p.ends().iter().find(|&&c| c != here).filter(|_| p.n == 2) else { break };
+                    if !in_run_04(o >> 1) {
+                        break;
+                    }
+                    if o >> 1 == e {
+                        closed = true;
+                        break;
+                    }
+                    let f = o & 1 == 0;
+                    if back { behind.push((o >> 1, !f)) } else { ahead.push((o >> 1, f)) }
+                    (cur, at_b) = (o >> 1, f);
+                }
+                if closed {
+                    break;
+                }
+            }
+            behind.reverse();
+            behind.extend(ahead);
+            (behind, closed)
+        };
+        let run_way_04 = |run: &[(u32, bool)], closed: bool| -> i8 {
+            if closed {
+                return 0;
+            }
+            let ends = Self::run_ends(run);
+            let mut way = 0i8;
+            let bare = ends.iter().any(|&(c, _)| self.node_ports[self.end_node(c >> 1, c & 1) as usize].n == 1);
+            if bare && run.iter().any(|&(p, _)| self.station_on_piece(p)) {
+                return 0;
+            }
+            for (c, start) in ends {
+                match end_vote_04(c) {
+                    Vote::None => {}
+                    Vote::Both => return 0,
+                    Vote::Joined(away) => {
+                        let w = if away == start { 1 } else { -1 };
+                        if way != 0 && way != w {
+                            return 0;
+                        }
+                        way = w;
+                    }
+                }
+            }
+            way
+        };
+        let single_junction_04 = |n: u32| -> bool {
+            let p = &self.node_ports[n as usize];
+            self.node_ok(n) && p.n >= 3 && p.ends().iter().all(|&c| in_run_04(c >> 1))
+        };
+        let run_group_04 = |e: u32| -> Vec<(Vec<(u32, bool)>, bool)> {
+            let first = run_through_04(e);
+            let mut have: std::collections::HashSet<u32> = first.0.iter().map(|x| x.0).collect();
+            let mut runs = vec![first];
+            let mut i = 0;
+            while i < runs.len() {
+                if !runs[i].1 {
+                    for (c, _) in Self::run_ends(&runs[i].0) {
+                        let n = self.end_node(c >> 1, c & 1);
+                        if !single_junction_04(n) {
+                            continue;
+                        }
+                        for &o in self.node_ports[n as usize].ends() {
+                            if !have.contains(&(o >> 1)) {
+                                let r = run_through_04(o >> 1);
+                                have.extend(r.0.iter().map(|x| x.0));
+                                runs.push(r);
+                            }
+                        }
+                    }
+                }
+                i += 1;
+            }
+            runs
+        };
+        let group_ways_04 = |runs: &[(Vec<(u32, bool)>, bool)]| -> Option<Vec<i8>> {
+            if runs.len() < 2 || runs.iter().any(|r| r.1) {
+                return None;
+            }
+            let mut rel: Vec<i8> = vec![0; runs.len()];
+            let mut at: std::collections::HashMap<u32, bool> = std::collections::HashMap::new();
+            rel[0] = 1;
+            let mut outer: Vec<(u32, bool, usize)> = vec![];
+            let mut queue = vec![0usize];
+            let run_of = |c: u32| runs.iter().position(|(run, _)| Self::run_ends(run).iter().any(|x| x.0 == c));
+            while let Some(r) = queue.pop() {
+                for (c, start) in Self::run_ends(&runs[r].0) {
+                    let n = self.end_node(c >> 1, c & 1);
+                    let arrive = |rel: i8| (rel == 1) != start;
+                    if !single_junction_04(n) {
+                        outer.push((c, start, r));
+                        continue;
+                    }
+                    let p = &self.node_ports[n as usize];
+                    if (0..p.n as usize).all(|k| p.side[k] == p.side[0]) {
+                        return None;
+                    }
+                    let side = p.side[p.find(c >> 1, c & 1)?] == 1;
+                    let here = arrive(rel[r]) != side;
+                    match at.get(&n) {
+                        Some(&a) if a != here => return None,
+                        Some(_) => {}
+                        None => {
+                            at.insert(n, here);
+                            for k in 0..p.n as usize {
+                                let o = p.end[k];
+                                let s = run_of(o)?;
+                                let ostart = Self::run_ends(&runs[s].0).iter().find(|x| x.0 == o)?.1;
+                                let want_arrive = here != (p.side[k] == 1);
+                                let orel = if want_arrive != ostart { 1 } else { -1 };
+                                if rel[s] == 0 {
+                                    rel[s] = orel;
+                                    queue.push(s);
+                                } else if rel[s] != orel {
+                                    return None;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if rel.contains(&0) {
+                return None;
+            }
+            let node = |c: u32| self.end_node(c >> 1, c & 1);
+            let joined = |c: u32| matches!(end_vote_04(c), Vote::Joined(_));
+            let mut votes: Vec<i8> = vec![];
+            for &(c, start, r) in &outer {
+                match end_vote_04(c) {
+                    Vote::Joined(away) => votes.push(if away == start { rel[r] } else { -rel[r] }),
+                    Vote::Both
+                        if !old_joins.contains_key(&c)
+                            && join_applies_04(c)
+                            && outer.iter().any(|&(o, _, _)| o != c && node(o) == node(c) && joined(o)) => {}
+                    _ => return None,
+                }
+            }
+            let g = *votes.first()?;
+            if votes.iter().any(|&v| v != g) {
+                return None;
+            }
+            Some(rel.iter().map(|&r| r * g).collect())
+        };
+
+        let all: Vec<u32> = (0..self.edge_count() as u32).collect();
+        let mut seen = std::collections::HashSet::new();
+        let mut to_store = vec![];
+        for &e in &all {
+            if !in_run_04(e) || seen.contains(&e) {
+                continue;
+            }
+            let runs = run_group_04(e);
+            let ways = group_ways_04(&runs).unwrap_or_else(|| runs.iter().map(|(run, closed)| run_way_04(run, *closed)).collect());
+            for ((run, _), way) in runs.iter().zip(ways) {
+                for &(p, f) in run {
+                    seen.insert(p);
+                    if self.oneway_of(p) != 0 || self.crossover_across(p) {
+                        continue;
+                    }
+                    let infer = match (way, f) {
+                        (1, true) | (-1, false) => 1,
+                        (1, false) | (-1, true) => 2,
+                        _ => 0,
+                    };
+                    if infer == 0 {
+                        continue;
+                    }
+                    // Store only on runs that have an old side join at one of their own ends, so bypasses stay automatic.
+                    let (cur_run, closed) = self.run_through(p);
+                    if !closed && Self::run_ends(&cur_run).iter().any(|&(c, _)| old_joins.contains_key(&c)) {
+                        to_store.push((p, infer));
+                    }
+                }
+            }
+        }
+        let any = !to_store.is_empty();
+        for (p, w) in to_store {
+            self.edge_recs[p as usize].set_way(w);
+            self.touch.edges.push(p);
+        }
+        if any {
+            let moved = self.derive_ways(&all, &[]);
+            self.touch.edges.extend(moved);
+        }
+        any
+    }
+
     /// T-4067: what the 2+ tracks across the node that run end `c` is linked to (`linked_ends`) say about its way:
     /// trains from the node into the run where they all bring trains in, out of it where they all take trains away,
     /// else both; nothing where no 2+ track is paired with it. Single-track pieces across are ignored; any 2+ track is

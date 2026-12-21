@@ -1779,3 +1779,86 @@ fn t7261_her_sao_paulo_hairpin() {
         eprintln!("{name} new-check-only count: {}", count_new(&c));
     }
 }
+
+#[test]
+#[ignore]
+fn t7350b_singapore_split_lines_run() {
+    let path = std::env::var("T7360_SAVE").unwrap_or_else(|_| {
+        let in_tree = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../artifacts/trainworld/feedback/discord/bug-reports/1581766209769054360-1-trainsworld-singapore-day-292_1.save"
+        );
+        if std::path::Path::new(in_tree).exists() {
+            in_tree.to_string()
+        } else {
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../../artifacts/trainworld/feedback/discord/bug-reports/1581766209769054360-1-trainsworld-singapore-day-292_1.save"
+            )
+            .to_string()
+        }
+    });
+    let a = load_real(&path).unwrap_or_else(|| panic!("Singapore save missing at {path}"));
+    // The three stopped lines plus the eight others whose routes detoured after T-7286.
+    // Expected (line_id, stop_count, pre_7286_length_m).
+    let expected: &[(u32, usize, f64)] = &[
+        (87, 22, 10179.0),
+        (102, 24, 20786.0),
+        (169, 30, 20740.0),
+        (89, 13, 6851.0),
+        (92, 13, 5296.0),
+        (103, 46, 32804.0),
+        (154, 14, 5302.0),
+        (193, 21, 9773.0),
+        (194, 28, 16032.0),
+        (195, 19, 11307.0),
+        (201, 14, 6152.0),
+    ];
+    let info = a.lines_info();
+    for &(l, stops, want_len) in expected {
+        assert!(!a.line_broken(l), "L{l} must run (issue={})", a.line_issue(l));
+        assert!(a.w.net.check_line(l).is_ok(), "L{l} check_line failed: {}", a.line_issue(l));
+        assert_eq!(a.line_stops(l).len(), stops, "L{l} stop count");
+        let len = info.chunks_exact(25).find(|r| r[0] as u32 == l).map_or(0.0, |r| r[9]);
+        assert!((len - want_len).abs() <= 50.0, "L{l} route length {len:.0} m vs pre-T-7286 {want_len:.0} m");
+    }
+
+    // At n8468 the double keeps its 4 m spacing and each single meets its own track.
+    let n = 8468u32;
+    assert!(a.w.net.node_ok(n), "n8468 must exist");
+    let p = a.w.net.ports_at(n);
+    let mut dbl = None;
+    let mut singles = vec![];
+    for k in 0..p.n as usize {
+        let c = p.end[k];
+        let e = c >> 1;
+        match a.w.net.edge_tracks[e as usize] {
+            2 => dbl = Some((e, (c & 1) as usize)),
+            1 => singles.push((e, (c & 1) as usize)),
+            _ => {}
+        }
+    }
+    let (de, dw) = dbl.expect("double piece at n8468");
+    assert_eq!(singles.len(), 2, "two singles at n8468");
+    let rows = a.track_rows();
+    let n_tracks = rows[0] as usize;
+    let end_offs = |edge: u32, end: usize| -> Vec<f32> {
+        (0..n_tracks)
+            .filter_map(|i| {
+                let k = 1 + i * 7;
+                (rows[k + 1] as u32 == edge).then_some(rows[k + 5 + end])
+            })
+            .collect()
+    };
+    let d_offs = end_offs(de, dw);
+    assert_eq!(d_offs.len(), 2, "double has 2 tracks at n8468");
+    assert!((d_offs[0] - d_offs[1]).abs() >= 3.5, "double stays 4 m wide at n8468: {d_offs:?}");
+    let mut paired_slots = vec![];
+    for &(se, sw) in &singles {
+        let links = a.w.net.linked_ends(se << 1 | sw as u32, 0);
+        assert_eq!(links.len(), 1, "single e{se} paired 1-to-1 at n8468: {links:?}");
+        assert_eq!(links[0].0, de << 1 | dw as u32, "single e{se} paired to double e{de}");
+        paired_slots.push(links[0].1);
+    }
+    assert_ne!(paired_slots[0], paired_slots[1], "singles paired to distinct tracks at n8468");
+}
