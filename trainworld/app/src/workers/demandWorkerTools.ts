@@ -102,7 +102,6 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
       }
       p.set_fare_weight(marketFareWeight(m.fare.scales) / own.rate);
       p.set_fare_factors(JSON.stringify(fareFactors(m.fare.scales, own.rate)));
-      p.set_sampled(true);
       // T-377: the market takes stations as longitude and latitude, each zone in its own frame
       const ll = new Float64Array(m.stXY.length);
       for (let k = 0; k < ll.length; k += 2) [ll[k], ll[k + 1]] = worldToLonLat(m.stXY[k], m.stXY[k + 1]);
@@ -112,7 +111,6 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
       p.set_bus_ll(m.catchN ?? new Uint32Array(0), cll);
       ctx.setupMs += beside && p === beside.sub ? p.set_network_ll_beside(beside.part, ll, m.lineN, m.stops, m.times, m.tph, m.cars) : p.set_network_ll(ll, m.lineN, m.stops, m.times, m.tph, m.cars);
     } else {
-      if (p instanceof DemandApi) p.set_chunked(true);
       const city = c.cities.find((id) => cities.get(id) === p || everyday.get(id) === p)!;
       const country = cityById(city).country;
       p.set_fare_weight(fareWeight(country));

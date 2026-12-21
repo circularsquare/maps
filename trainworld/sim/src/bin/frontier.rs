@@ -341,7 +341,6 @@ fn main() {
         ev.set_tram_lines(&[s.tram as u8]);
         api.set_stairs(&[], &s.grade);
         ev.set_stairs(&[], &s.grade);
-        api.set_chunked(true);
         api.set_fare_weight(num(fares, "weight") as f32).unwrap();
         ev.set_fare_weight(num(fares, "weight") as f32).unwrap();
         api.set_bus(&s.catch_n, &s.catch_xy);

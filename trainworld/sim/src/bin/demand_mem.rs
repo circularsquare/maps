@@ -121,9 +121,7 @@ fn main() {
             h.add(&std::fs::read_to_string(format!("{root}/data/packs/{id}.market.json")).unwrap()).unwrap();
         }
         st.mark(&format!("market: {} packs added", markets.len()));
-        let mut a = h.market().unwrap();
-        a.set_sampled(true);
-        a.set_far_chunks(true);
+        let a = h.market().unwrap();
         st.mark("market: composed (IntercityApi)");
         if parts { println!("\nmarket packs held:\n{}", h.mem_report()); }
         ic = Some(a);
@@ -175,7 +173,6 @@ fn main() {
         if let Some(e) = e {
             e.set_bus(&catch_n, &cxy);
         }
-        a.set_chunked(true);
         // T-921: `--set name=value,..` on the commutes' parameters (commute_chunk_day=0 is today's chunking)
         if let Some(s) = set_arg.as_deref() {
             for kv in s.split(',').filter(|x| !x.is_empty()) {

@@ -19,7 +19,9 @@ impl IntercityApi {
     /// T-409: the same market with no network yet, sharing this one's data, for a network of its
     /// own: one per cluster the market reaches.
     pub fn beside(&self) -> IntercityApi {
-        IntercityApi::on(self.m.clone())
+        let mut a = IntercityApi::on(self.m.clone());
+        a.chunk = self.chunk;
+        a
     }
     pub fn set_complexes(&mut self, complex: &[u32]) {
         self.complex_in = complex.to_vec();
@@ -75,21 +77,6 @@ impl IntercityApi {
             None => catch_ll.iter().map(|&v| v as f32).collect(),
         };
         self.bus_in = (catch_n.to_vec(), xy);
-    }
-    /// T-780: zone pairs sampled in chunks of `MARKET_CHUNK` trips (`solved_pairs`), or every pair
-    /// solved; the next network sets its pairs up again.
-    pub fn set_sampled(&mut self, on: bool) {
-        self.set_chunk(if on { MARKET_CHUNK } else { 0. });
-    }
-    /// T-2641: with sampled pairs, the chunk grows with the trip's distance and far place pairs are
-    /// dealt over both places' zones; the next network sets its pairs up again.
-    pub fn set_far_chunks(&mut self, on: bool) {
-        if on != self.far_chunks {
-            self.displace_pairs();
-            self.far_chunks = on;
-            self.svc = None;
-            self.served.clear();
-        }
     }
     /// T-1735: from the next `set_network` on, only the pairs with an end in a window of zones:
     /// those with a station marked in `st_mask` (one byte per station that call takes) in an access
@@ -226,6 +213,7 @@ impl IntercityApi {
         });
         [self.m.cw.daily * SHARES[q] as f64, self.m.cw.commuters * (TO_WORK[q] + TO_HOME[q]) as f64, e_trips, e_walk_base]
     }
+    #[cfg(test)]
     pub(super) fn set_chunk(&mut self, chunk: f64) {
         if chunk != self.chunk {
             self.displace_pairs();

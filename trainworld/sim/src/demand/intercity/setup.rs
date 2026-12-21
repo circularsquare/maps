@@ -178,7 +178,7 @@ impl IntercityApi {
         let inw = |z: usize| win.is_empty() || win[z];
         let joined = |i: usize, k: usize| (inw(served[i]) || inw(served[k])) && comp[i].iter().any(|c| comp[k].binary_search(c).is_ok());
         self.pairs = vec![];
-        let (any, each) = solved_pairs(&m, &served, &joined, self.chunk, self.far_chunks);
+        let (any, each) = solved_pairs(&m, &served, &joined, self.chunk, true);
         let mut pairs = Vec::with_capacity(2 * each.len());
         let (mut bit, mut next) = (0, each.into_iter());
         for (i, &a) in served.iter().enumerate() {
@@ -259,7 +259,7 @@ impl IntercityApi {
     /// sampling read the market, the chunk and the zones served, its being solved only that and
     /// which zones share a track component.
     fn same_pairs_as(&self, part: &IntercityApi, served: &[usize], comp: &[Vec<u32>]) -> bool {
-        part.win.is_empty() && part.chunk == self.chunk && part.far_chunks == self.far_chunks && Rc::ptr_eq(&part.m, &self.m) && part.served == served && same_joins(&part.served_comp, comp)
+        part.win.is_empty() && part.chunk == self.chunk && Rc::ptr_eq(&part.m, &self.m) && part.served == served && same_joins(&part.served_comp, comp)
     }
     /// T-2878: `set_served` from the tables of `part` (`same_pairs_as`): `part`'s pairs with an end
     /// in the window, in their order.

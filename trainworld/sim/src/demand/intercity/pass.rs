@@ -45,7 +45,6 @@ impl IntercityApi {
             pier_in: (vec![], vec![]),
             tram_in: vec![],
             chunk: 0.,
-            far_chunks: true,
             served_comp: vec![],
             st_pat: StPattern::default(),
             win: vec![],

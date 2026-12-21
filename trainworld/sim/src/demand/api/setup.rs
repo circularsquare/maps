@@ -222,15 +222,6 @@ impl DemandApi {
         self.on_in = on.to_vec();
     }
 
-    /// T-874: commute zone pairs under the level's chunk (`Lod::chunk`) trips a period dealt in
-    /// chunks (`Params::commute_chunk`), or every pair solved (`?perfOff=chunks`).
-    pub fn set_chunked(&mut self, on: bool) {
-        let c = if on { self.lod.chunk } else { 0.0 };
-        if c != self.base.commute_chunk {
-            self.params_mut().commute_chunk = c;
-        }
-    }
-
     /// Cells, zones, home -> work trips a day, the walk share of all trips with no rail at all,
     /// the ms the constructor took, and (T-2214) the home -> work trips a day between two land
     /// parts, which no way but rail serves.

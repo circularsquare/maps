@@ -1664,6 +1664,7 @@ fn market_packs_compose_and_answer_all_modes_without_a_solve() {
     let base = h.market().unwrap();
     let mut part = base.beside();
     let mut direct = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
+    direct.set_chunk(MARKET_CHUNK);
     assert!(base.same_market(&part) && !base.same_market(&direct));
     for a in [&mut part, &mut direct] {
         world_lines(a, true, true);
@@ -3312,4 +3313,21 @@ fn income_groups_weigh_the_limited_fare() {
     let sk = skims_for(g, &per.p, &[true; 5]);
     let fares = a.pair_km(g, &[true; 5], |dst| Some(sk.strategy(sk.slot[dst] as usize)));
     assert!(((fares[4] + per.p.fare_min) / per.p.fare_w - 520.).abs() < 0.001);
+}
+
+// docs/regional.md "Sites, pairs and what is solved"
+#[test]
+fn market_starts_sampled_and_beside_keeps_chunk() {
+    let packs = world_packs();
+    let rows = rows_json(&packs);
+    let mut held = MarketPacks::new(&format!(r#"{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{RULE},"places":5,"rows":{rows},"attractions":[]}}"#)).unwrap();
+    for p in &packs[..2] {
+        held.add(p).unwrap();
+    }
+    let m = held.market().unwrap();
+    assert_eq!(m.chunk, MARKET_CHUNK);
+    assert_eq!(m.beside().chunk, MARKET_CHUNK);
+    let direct = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
+    assert_eq!(direct.chunk, 0.);
+    assert_eq!(direct.beside().chunk, 0.);
 }

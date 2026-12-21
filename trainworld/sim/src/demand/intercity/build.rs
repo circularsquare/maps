@@ -818,7 +818,10 @@ impl MarketPacks {
         if rows {
             *self.corridors.borrow_mut() = Some(m.cw.clone());
         }
-        Ok(IntercityApi::on(Rc::new(m)))
+        // the game's constructor starts sampled; `IntercityApi::on` stays at 0 for exact-reference tests
+        let mut api = IntercityApi::on(Rc::new(m));
+        api.chunk = MARKET_CHUNK;
+        Ok(api)
     }
 }
 pub(super) fn parse(header: &str) -> Result<Market, String> {
