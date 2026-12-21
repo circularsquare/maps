@@ -227,8 +227,8 @@ market leaves the busiest worker more than 15% over the even share and room allo
 another solving worker and splits its five periods by `PERIOD_COST` (`planAll`). A copy costs the unit's held bytes
 plus its solve's working memory (`Holding.noteWork`: each worker's heap peak over its heap after the solve, given to the
 unit of its costliest pass), so Auto's 25% stops copies of a heavily built zone while a count picked on the Cores slider
-(no share) still splits it. Until a solve has measured a zone's working bytes (the first load of a save with no
-`demandCosts`), Auto makes no copy of it (`Holding.capped`, `PlanUnit.unsized`); a picked count copies freely. Measured per-population pass times, opening times and copy bytes are saved in the save
+(no share) still splits it. Auto copies a zone only once a solve or the save supplies the size of a whole copy
+(`Holding.capped`, `PlanUnit.unsized`). A picked count copies freely. Measured per-population pass times, opening times and copy bytes are saved in the save
 header (`demandCosts`) so a reloaded save plans before packs open. Only a whole solve of the game's own network
 supplies costs. Each of the five periods saves at least 1 ms. A row with a zero or untimed period loads as a guess.
 Between solves, `maybeRedeal` re-deals when the busiest worker is over 25% above the even share and the new plan

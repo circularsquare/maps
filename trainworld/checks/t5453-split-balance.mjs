@@ -58,6 +58,7 @@ function sound(p, units, n) {
 }
 
 const ROOM = 3.3 * GB;
+const AUTO = 1.3625 * GB;
 const saves = [['Belgrade-like (1 huge city + 8 small)', belgrade], ['Tokyo-like (1 mega city + 12 medium)', tokyo], ['North-America-like (160 cities)', northAmerica]];
 for (const [name, make] of saves) {
   const units = make();
@@ -105,7 +106,7 @@ for (const [name, make] of saves) {
   // solve takes about 650 MB on each worker solving it; counted by held bytes, Auto's cap let 3 copies through.
   // The pool's room on an 8 GB budget and 3 workers (`DemandClientMemory.planRoom`): Auto 25% of it less the workers'
   // floors, 1.36 GB; a count picked on the Cores slider, all of it less the page, 6.76 GB.
-  const AUTO = 1.3625 * GB, MANUAL = 6.7625 * GB, n = 3;
+  const MANUAL = 6.7625 * GB, n = 3;
   const units = [city('beg', 5.31e6, 0.7, 6), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => city('rs' + i, 1.5e5, 0.0025, 2)), city(MARKET_UNIT, 0, 0.28, 300)];
   const solveMB = (id) => (id === 'beg' ? 650 : id === MARKET_UNIT ? 60 : 5);
   const specs = units.map((u) => ({ id: u.id, ...(u.id === MARKET_UNIT ? {} : { trips: u.trips }), mem: u.mem }));
@@ -124,18 +125,18 @@ for (const [name, make] of saves) {
   firstManual.planAll(specs, n, ROOM, MANUAL, byIndex(n));
   ok(firstManual.placedHolders('beg').length === 3, `T-5504 Cores picked, first load: the zone is copied to all 3 workers`);
   const work = [0, 1, 2].map((w) => Math.max(0, ...units.filter((u) => first.solver(u.id).includes(w)).map((u) => solveMB(u.id) * MB)));
-  first.noteWork(work);
   units.forEach((u) => first.noteMeasured(u.id, { mem: u.mem }));
+  first.noteWork(work);
   const saved = first.savedCosts();
   ok(saved.beg?.[6] >= 600 && saved.beg[6] <= 660, `T-5504: the zone's saved copy bytes count its solve's working memory (${saved.beg?.[6]} MB, held 6)`);
 
-  // the save loaded again: its packs open (the held part measured), copies planned by whole bytes
+  // The first plan must fit before any pack can report its held bytes.
   const reload = (totalRoom) => {
     const h = new Holding(n);
     h.capped = totalRoom === AUTO;
     h.seed(saved);
-    units.forEach((u) => h.noteMeasured(u.id, { mem: u.mem }));
     h.planAll(specs, n, ROOM, totalRoom, byIndex(n));
+    units.forEach((u) => h.noteMeasured(u.id, { mem: u.mem }));
     return h;
   };
   const auto = reload(AUTO), manual = reload(MANUAL);
@@ -143,6 +144,33 @@ for (const [name, make] of saves) {
   const copyMB = (h) => { const c = h.savedCosts(); return sum(units.map((u) => h.placedHolders(u.id).length * c[u.id][6])); };
   ok(auto.placedHolders('beg').length === 1 && copyMB(auto) <= AUTO / MB, `T-5504 Auto: the zone held once, the copies within the cap (${copyMB(auto).toFixed(0)} of ${(AUTO / MB).toFixed(0)} MB; busiest ${over(loadOf(auto)).toFixed(2)}x the even share)`);
   ok(manual.placedHolders('beg').length === 3 && over(loadOf(manual)) <= 1.3, `T-5504 Cores picked: the zone on all 3 workers, busiest ${over(loadOf(manual)).toFixed(2)}x the even share (at most 1.3), ${copyMB(manual).toFixed(0)} MB of ${(MANUAL / MB).toFixed(0)}`);
+}
+
+{
+  // The two largest rows from boblovespi's NYC day 489 isolate the effect of the saved copy size.
+  const nyc = [20783, 15668, 20810, 11630, 5576, 3676, 97];
+  const market = [11592, 8898, 11353, 6185, 2209, 912, 128];
+  const reload = (row) => {
+    const h = new Holding(3);
+    h.capped = true;
+    h.seed({ nyc: row, [MARKET_UNIT]: market });
+    h.planAll([{ id: 'nyc' }, { id: MARKET_UNIT }], 3, ROOM, AUTO, byIndex(3));
+    return h;
+  };
+  const sized = reload(nyc), unsized = reload(nyc.slice(0, 6));
+  ok(unsized.placedHolders('nyc').length === 1, 'Auto holds NYC once without saved MB');
+  ok(sized.placedHolders('nyc').length > 1, 'Auto shares NYC before packs open with saved MB');
+  const peak = (h) => Math.max(...h.loads());
+  ok(peak(sized) < peak(unsized), `Auto sharing reduces the busiest worker from ${peak(unsized)} to ${peak(sized)} ms`);
+}
+
+{
+  // A pack can fit in the worker's existing heap, leaving no measured growth on open.
+  const h = new Holding(1);
+  h.planAll([{ id: 'beg', mem: 6 * MB }], 1, ROOM);
+  h.noteMeasured('beg', { open: 1, cost: trueCost(belgrade()[0]) });
+  h.noteWork([650 * MB]);
+  ok(h.savedCosts().beg?.[6] === 656, 'A solve saves estimated held bytes plus working bytes when opening measured no growth');
 }
 
 /** the guess `Holding` makes for a unit with no measured costs (cities by trips, the market at 40% of the whole) */

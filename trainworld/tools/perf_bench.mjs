@@ -6,7 +6,8 @@
 //   node trainworld/tools/perf_bench.mjs build <commit | tree folder> [--label L]   a production build, printed path
 //   node trainworld/tools/perf_bench.mjs run <dist> --label L [--saves nyc,tokyo,belgrade] [--runs 1]
 //        [--published vX.Y.Z] [--no-ledger] [--edit-trips] [--min-cores 3]       measure, append to the ledger
-//        [--baseline] [--cores 4] [--workers 3] [--query split=0] (run or compare, implies --no-ledger)
+//        [--baseline] [--cores 4] [--workers 3|auto] [--query split=0]
+//   For run or compare, --workers auto and --query imply --no-ledger and rule out --baseline and --published.
 //        [--focus nyc|tyo|sel|<lng,lat,zoom>] [--pan na|asia|<lng,lat,zoom;...>]   T-5452: --pan adds the memory after a flight
 //
 // Inside .tw-trees/<name>/ the default save is nyc and a run is diffed against master's stored numbers
@@ -29,7 +30,7 @@
 //
 // From the maps root or a tree; the ledger is always the main tree's. Builds go through checks/agent-tree.mjs; dists,
 // Cargo target dirs, saves and each run's full record live in the main tree's artifacts/trainworld/perfbench/. Each run
-// is a fresh headless Chrome with its own profile and 3 demand workers whatever the cores, so the work counts compare
+// is a fresh headless Chrome with its own profile and by default 3 demand workers whatever the cores, so the work counts compare
 // however busy the machine is; the cores claimed in cores.py only decide how fast it goes.
 import { spawn, spawnSync } from 'node:child_process';
 import { progress } from '../checks/lib/progress.mjs';
@@ -55,12 +56,14 @@ const cmd = args[0];
 const pos = args.filter((a, i) => i > 0 && !a.startsWith('--') && !args[i - 1].startsWith('--'));
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (args[i + 1] === undefined || args[i + 1].startsWith('--') ? true : args[i + 1]); };
 // Anita 2026-12-04: load time is measured with 3 demand workers on 4 cores; --workers and --cores override for a one-off
-const WORKERS = Number(opt('workers', 3));                               // demand workers in every run, whatever the cores
+const workers = opt('workers', 3);
+const WORKERS = workers === 'auto' ? workers : Number(workers);
 const WANT_CORES = Number(opt('cores', 4));
 const QUERY = opt('query', '');
 if (QUERY === true) throw new Error('--query needs page flags such as split=0');
-if (QUERY && (opt('baseline', false) || opt('published', false))) throw new Error('one-off --query runs cannot set reference numbers');
-const NO_LEDGER = !!QUERY || opt('no-ledger', false);
+const ONE_OFF = !!QUERY || WORKERS === 'auto';
+if (ONE_OFF && (opt('baseline', false) || opt('published', false))) throw new Error('--query and --workers auto runs cannot set reference numbers');
+const NO_LEDGER = ONE_OFF || opt('no-ledger', false);
 /** --pan na|asia|"lng,lat,zoom;...": after the edit, fly across those places and back, then read memory again (T-5452) */
 const PAN = typeof opt('pan', null) === 'string' ? (PANS[opt('pan')] ?? points(opt('pan'))) : null;
 /** --focus nyc|tyo|sel|"lng,lat,zoom": jump the map there once the lines are drawn, so a big save is read at one city */
