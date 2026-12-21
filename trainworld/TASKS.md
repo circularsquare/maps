@@ -261,7 +261,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7173 [P2] {L:solve-speed} Fix the source of the bad crowding load twstats names
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
-- T-7355 [P2] {L:solve-speed} Measure what a few bus lines add to calculating time
+- T-7355 [P2] {L:solve-speed} Measure what a few bus lines add to calculating time (taking, 2026-12-21, agent t7355-measure)
   - Context: Her 12-21: people complain that calculating time goes up a lot after adding a few bus lines. Only bus-heavy saves were ever profiled. Time the old Belgrade save, converted, and New York, each with few and many bus lines, split into searches, mode choice and crowding rounds, and check the note's four ideas against the code.
   - Goal: Know which part grows and which fix is worth building, T-3993 included
   - Other: notes/T-7355.md
@@ -499,16 +499,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7368 [P1] {L:track-drawing} {goal:L3} Redraw 1a first half, neighbours in Rust (taking, 2026-12-21, agent t7368)
-  - Context: Her 12-21: 'we should just start on the rust rebuilt for line drawing, and taht whole chain. lets try it.' Landing 1a, first half: the tracks, places only where something changes, the neighbour search and a first timing stop. Behind a switch that is off. Neon, about 80 min.
-  - Goal: Rust finds which lines run beside each other, and a count says whether the whole can fit in half of today's time
-  - Other: Plan: notes/T-7368-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7369 [P1] {L:track-drawing} {goal:L3} Redraw S, one stored place reaches the drawn stroke
   - Context: Landing S of the build plan: every stroke point of New York gets one constant place from Rust, read in the shader and on the CPU by the same rule. Behind a switch that is off. Astra, about 120 min.
   - Goal: A place worked out in Rust is what the map draws, with nothing changed while the switch is off
   - Other: Plan: notes/T-7369-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7370 [P1] {L:track-drawing} {after:T-7379} {goal:L3} Redraw 1b, order, places, widths and edits in Rust
-  - Context: Landing 1b: the order in each bundle, seven places a point, widths, and making again only what an edit touches. When bundles open while zooming waits for Anita's bundling rule (notes/line-bundles-2026-12-21.md). No loose ends at Woodside. Has a timing stop. Neon, about 160 min.
+  - Context: Landing 1b: the order in each bundle, seven places a point, widths, and making again only what an edit touches. When bundles open while zooming: her bundling rule, yes 12-21 (goal L3, notes/line-bundles-2026-12-21.md). No loose ends at Woodside. Has a timing stop. Neon, about 160 min.
   - Goal: The whole layout takes no longer than the drawing players have now, and an edit moves only the bundles it reached
   - Other: Plan: notes/T-7370-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-7371 [P1] {L:track-drawing} {after:T-7369} {goal:L3} Redraw 2a, joins, zoomed-out copies and posting
@@ -535,7 +531,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
   - Other: Plan: notes/T-7376-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7379 [P1] {L:track-drawing} {after:T-7368} {goal:L3} Redraw 1a second half, bundles in Rust
+- T-7379 [P1] {L:track-drawing} {goal:L3} Redraw 1a second half, bundles in Rust
   - Context: Landing 1a, second half, in notes/T-7368-plan.md: which neighbours make one bundle, trams and planned track included, then the real timing stop. The stop may trip on New York; the plan lists three things to try first. Neon, about 90 min.
   - Goal: Rust finds the bundles on New York and Asia in at most half the time the drawing players have takes now
   - Other: Plan: notes/T-7368-plan.md, part B
@@ -668,9 +664,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
   - Plan: notes/T-7339-plan.md
   - Other: Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
-- T-7342 [P3] {L:track-rework} The switched-off price counts replacement crossovers (taking, 2026-12-21, agent t7342)
-  - Context: After T-7329: with part of a blueprint switched off, and a switched-on blueprint station covering a built crossover, the Build tab's price of what is off is too low by the crossover laid again (about US$20M each), or missing. The Construct price and the charge are right. Neon, about 35 min.
-  - Goal: The Build tab's switched-off price is right when Construct has to lay a crossover again
 - T-7350 [P1] {L:track-rework} {after:T-7360} 0.4 saves where single track splits into double convert whole
   - Context: Her 12-21: "people say that when they have this it breaks on conversion". Every 0.4 player meets this at the merge. Neon is finding the cause and the reports first.
   - Goal: A 0.4 save with single track splitting into double opens with its lines still running
@@ -692,6 +685,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A 0.4 save saved again in the beta still holds which side of the double each split single joined, but master only reads that up to level 41. So lines stop on master (7 in the Singapore save, 4 more skip stops) and free second track is added. Needed before 0.5.1. Neon, about 70 min.
   - Goal: A 0.4 save that was saved in the beta opens in 0.5.1 with every line that ran in the beta still running
   - Other: Plan: notes/T-7381-plan.md
+- T-7388 [P3] {L:track-rework} A double click carries on past a crossover
+  - Context: Her 12-21: 'yes but doesnt matter that much'. A double click on track selects the stretch but stops at the first crossover. Needs a plan.
+  - Goal: A double click selects the whole stretch of track, crossovers included
+- T-7387 [P3] {L:track-rework} The + shows when the box catches a station
+  - Context: Her 12-21: yes, 'tho feel like it should add track by the station too but not confident on that / doesnt matter much'. Today a box select with double track and a station in it shows no +, as T-7157 built it. The plan settles whether the station gets a track too, leaning yes.
+  - Goal: Box selecting double track with a station in it shows the +, and it adds a track along the whole stretch
+  - Other: notes/T-7157-plan.md, notes/T-7354-plan.md
+- T-7389 [P1] {L:track-rework} {after:T-7227} {goal:T6} Edits near blueprint crossovers keep all the track
+  - Context: From T-7227's design, by reading, not yet run: tools that try an edit first (platform and passing tracks, rebuild, links, routes, stations) read a piece cut short at a blueprint crossover, write it back whole, and could lose the track past it. Master has it for branches. Start with one failing test. Neon. Before 0.5.1.
+  - Goal: Editing a station or track beside a drawn crossover never removes or shortens other track
+  - Other: notes/T-7227-design-split-ids.md section 8
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -854,7 +858,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7325 [P2] {L:checks} The smoke check passes on master
   - Context: The empty land point moved and the smoke passes all 14 checks on 8800 (12-21). Left: a run without a url on master, once T-7382 and T-7383 are in.
   - Goal: smoke.mjs passes on master with and without a url
-- T-7346 [P3] {L:checks} Repair or delete outdated game checks
+- T-7346 [P3] {L:checks} Repair or delete outdated game checks (taking, 2026-12-21, agent t7346)
   - Context: Run on master 12-21, t3137-single-join, t3162, t2232, t3007 and t2233 all fail: they read fields the game no longer has, or stop before their point. t3137-way-switch needs a look too. t3166 is in T-7345. Logs: artifacts/trainworld/scratch/orchestrator/*-on-master.log. Astra, about 60 min.
   - Goal: Each of the six passes on master, or is deleted because a Rust test or nothing needs it, so a failing check means a fault again
 - T-7377 [P2] {L:checks} Paused world runs start again when the landing ends
@@ -865,6 +869,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by T-7355's plan check: demand_mem --save, which the New York rider comparison runs on, skips every bus line, so a change that moves bus riders reads as no change. Pack bus lines as the game does: car size 7/24, street stops by their own positions, checked against the game's packing. Helium or Neon, about 45 min.
   - Goal: A change that moves bus riders shows up in the comparison run at each landing
   - Other: notes/T-7355-check.md
+- T-7386 [P3] {L:checks} Review findings always reach the worker
+  - Context: close_check.py line 120 looks for the words plan change followed by a colon and skips only 'no plan change'. T-7360's review said 'Not a plan change:', so the findings weren't sent to the worker and the command failed (12-21). Skip 'not a plan change' too, with a test line. Helium, about 10 min.
+  - Goal: A review with ordinary fixes reaches its worker without the orchestrator
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

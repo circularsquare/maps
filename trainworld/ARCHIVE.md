@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7368 [P1] {L:track-drawing} {goal:L3} Redraw 1a first half, neighbours in Rust (2026-12-21): Tracks, neighbour search and strands in Rust, the same whatever order the rows come in; forecast 27% of today's time on New York and 39% on Asia. Close check (Astra): done. goal L3 still untrue: players still see the old drawing; held by T-7302.
+- T-7342 [P3] {L:track-rework} The switched-off price counts replacement crossovers (2026-12-21): The Build tab's disabled price is what stays unbuilt after Construct all, from the construction trial itself; the separate sum in the panel is gone. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7361 [P2] {L:buses} BRT stations are called bus stations (2026-12-21): Every player string, wiki page and doc says bus station; 26 missing or stale strings translated in all 15 other languages. Close check (Neon): done.
 - T-7353 [P3] {L:schematic-layout} A station complex never takes its port's name (2026-12-21): One naming rule for complexes, used by the panel, the Stations tab, the map, ridership circles, achievements and city rows; ports keep their own names. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-6953 [P2] {L:edit-speed} {goal:P1} Guard only the trips near the view (2026-12-21): closed without code: Its whole plan is on master (guard 1.55 to 1.11 ms a frame on the Asia save). The 0.56 ms left is about 3% of a frame, and the 12-21 pan recording shows it in no long frame, so a player wouldn't see it (notes/T-6953-check2.md).
