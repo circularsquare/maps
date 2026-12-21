@@ -1,5 +1,7 @@
 # T-7358 plan: plain buses stop at BRT stations
 
+**From the check (12-21, passed with these fixes; they win over the steps below):** step 5 (`keep_hand_stops`) gates on `!r.brt`, not `!r.brt_any()`: a constructed Manual line with only blueprint BRT lanes did not stop at BRT stations either. Step 4: `same_build` also compares `a.brt == b.brt`. A stop the player named or connected within 50 m of a BRT station gives way as it already does today beside a train station or on a BRT line: no special case.
+
 Written 12-21 against master 0565ea9c7, from code only, nothing run. Anita chose option B ("ok lets do option B."). Rust paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. One landing, after T-7357: re-read `map/busStopPick.ts` and its test once that is on master.
 
 ## Model
