@@ -16,6 +16,8 @@
 
 **Call made mid-build, 12-21 16:33 (orchestrator, to t7379):** Decision by the orchestrator: build the strands pre-filter you named, since it gives exactly the same result. Prove that: the strands, chains, bundles and places for New York and Asia are identical before and after (compare them in full, not only counts). Then re-time once, New York and Asia, same way. If Asia is still at or over 50 percent, stop and report. Do not change the z14 mem_diff test or its limit: the three junction cases you explained go to the code review to judge. Then the full suite and gates, and report Code written with both timings and the identity check.
 
+**Call made mid-build, 12-21 17:04 (orchestrator, to t7379):** Review findings in C:\Users\anita\projects\maps\artifacts\trainworld\review\t7379-T-7379-code-written-20261221165959689494-opus.md. Check each against the code, fix the real ones and name the others.
+
 Planned 12-21 against master b7ad42684, rewritten the same day after Neon's check (notes/T-7368-check.md); from reading only, nothing here was run. Design: notes/T-7302-build-plan.md ("Speed", "The model", landing 1a). Anita 12-21: "we should just start on the rust rebuilt for line drawing, and taht whole chain. lets try it."
 Rust paths are under `trainworld/sim/src/track/`. The mock-up to port is `artifacts/trainworld/scratch/t7302-landing0/` (called L0 below): `fast/f.mjs`, `fast/rule.mjs`, `rust/near.rs`.
 
