@@ -564,10 +564,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
-- T-7357 [P2] {L:buses} Bus stop snapping reaches 40% less far (taking, 2026-12-21, agent t7357)
-  - Context: Her 12-21: 'lower the bus stop snap radius by like 40% its quite aggressive currently'. Manual stop editing snaps within 200 m of a station and 100 m of another line's stop (busStopPick.ts): make them 120 and 60. A click outside that stays put, as a Ctrl click does today. Auto stops and riders' changes stay. Astra, 30 min.
-  - Goal: A manual bus stop goes where the player clicks unless it is close to a station or stop
-- T-7358 [P2] {L:buses} {after:T-7357} Plain buses stop at BRT stations
+- T-7358 [P2] {L:buses} Plain buses stop at BRT stations (taking, 2026-12-21, agent t7358)
   - Context: Her 12-21, option B: plain buses really stop at built BRT stations and riders treat it as a station for them too (longer walks, nicer waiting, quick changes). Stopping time and the number who can wait stay a plain bus's. She knows automatic lines in old saves within 200 m gain the stop. Study: artifacts/trainworld/review/plain-bus-at-brt-station.md. About 60 min.
   - Goal: Any bus line can stop at a BRT station it passes
   - Other: Plan: notes/T-7358-plan.md
@@ -687,28 +684,24 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7319's fourth review: with blueprint stations near both ends of a running line and no room for a crossover at one end, the one laid for the other end isn't kept, so constructing the station there stops the line. Rare. About 75 min.
   - Goal: Constructing a station keeps a running line running wherever the crossover at that end fits
   - Other: notes/T-7334-plan.md section 10
-- T-7339 [P2] {L:track-rework} Construct brings only the crossovers a line needs
-  - Context: Second landing of T-7334's plan. With a blueprint bypass drawn, the crossover a running line needs isn't built at Construct, so the line stops; and a crossover it doesn't need can be built and charged. By reading only. About 75 min, Neon.
+- T-7339 [P2] {L:track-rework} {after:T-7227} Construct brings only the crossovers a line needs
+  - Context: Second landing of T-7334's plan. With a blueprint bypass drawn, the crossover a running line needs isn't built at Construct, so the line stops; and a crossover it doesn't need can be built and charged. By reading only. About 90 min, Neon, after T-7227.
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
   - Plan: notes/T-7334-plan.md
   - Other: section 5 of the plan. Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
 - T-7342 [P3] {L:track-rework} The switched-off price counts replacement crossovers
   - Context: After T-7329: with part of a blueprint switched off, and a switched-on blueprint station covering a built crossover, the Build tab's price of what is off is too low by the crossover laid again (about US$20M each), or missing. The Construct price and the charge are right. Neon, about 35 min.
   - Goal: The Build tab's switched-off price is right when Construct has to lay a crossover again
-- T-7344 [P2] {L:track-rework} The station panel shows the price beside Construct
+- T-7344 [P2] {L:track-rework} The station panel shows the price beside Construct (taking, 2026-12-21, agent t7344)
   - Context: Constructing one station from its panel shows no price before the click, which can also build and charge a crossover a running line needs there. Her yes, 12-21: "price beside construct: sure" (a-2026-12-21-17). Price from the Build tab's quote, for that station alone. Astra, about 45 min; needs a short plan.
   - Goal: Before clicking Construct in the station panel, a player sees what the click will charge, any crossover included
-- T-7345 [P2] {L:track-rework} Add a track leaves crossovers alone (taking, 2026-12-21, agent t7345)
-  - Context: Picking a crossover on its own and clicking + widens it like track, and charges for it. The second click can break a planned line. Found 12-21 by the standing check t3166, fault read in the code by Neon. Also bring that check's outdated counts up to date. Neon, about 50 min; needs a short plan.
-  - Goal: Adding tracks to a stretch with a crossover never widens or charges for the crossover, and the line on it keeps its status
-  - Other: notes/T-7345.md
 - T-7350 [P1] {L:track-rework} {after:T-7360} 0.4 saves where single track splits into double convert whole
   - Context: Her 12-21: "people say that when they have this it breaks on conversion". Every 0.4 player meets this at the merge. Neon is finding the cause and the reports first.
   - Goal: A 0.4 save with single track splitting into double opens with its lines still running
-- T-7352 [P2] {L:track-rework} Stop edits keep a running line on built track
-  - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, or switching the driving side, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 60 min; needs a short plan.
+- T-7352 [P2] {L:track-rework} {after:T-7339} Stop edits keep a running line on built track
+  - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 90 min, after T-7339. Driving side: T-7380.
   - Goal: Editing a running line's stops never moves it onto track that isn't built while a built way exists
-- T-7354 [P2] {L:track-rework} {after:T-7345} Add a track works on a box with a crossover
+- T-7354 [P2] {L:track-rework} Add a track works on a box with a crossover (taking, 2026-12-21, agent t7354)
   - Context: Selecting double track with a box shows no + when a crossover is inside the box. Her 12-21: "yes it should show up and leave the crossover alone". Astra, about 30 min; needs a short plan.
   - Goal: + shows for box selected track with a crossover in it, and adds the track beside the crossover without changing it
 - T-7359 [P3] {L:track-rework} A planned line isn't given a slower route by mistake
@@ -719,6 +712,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second half of T-7350. On master (T-7286, landed 12-21, not in a release) split single tracks from 0.4 saves load as two-way, so lines L87, L102 and L169 of the Singapore save probably stop: read from the code, not yet run. First a 15 minute probe, then the fix it points to. Neon, about 100 min.
   - Goal: A 0.4 save's lines run after converting, wherever single and double track meet
   - Other: Plan: notes/T-7360-plan.md
+- T-7380 [P3] {L:track-rework} {after:T-7360} Switching the driving side keeps running lines on built track
+  - Context: From T-7352's plan, by reading. Switching the driving side routes every line again over any track, so a running line beside a quicker blueprint bypass can come back on it and stop, and the switch can't be undone. Neon, about 35 min. How: section 10 of notes/T-7352-plan.md.
+  - Goal: Switching the driving side never moves a running line onto track that isn't built while a built way exists
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -887,14 +883,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7365 [P2] {L:checks} One command reviews a finished tree and lands it
   - Context: Same words of hers as T-7364. A Code written report takes 3-5 steps by hand: save the diff, pick and start the right model's review, mark the report read, then send the fixes or the closing steps, and later run finish. One command does them, printing only findings on a fail. Astra, about 75 min.
   - Goal: Taking a tree from its report to landed is one command per stage, each answering in a few lines
-- T-7366 [P2] {L:checks} Unrelated commits don't make a landing start over (taking, 2026-12-21, agent t7366)
-  - Context: Her 12-21: 'depending on u to remember sending "landed" is kinda stupid. could that be automated?' No hold is needed: each restart cost about a minute, but used one of four attempts. One function decides which files can change a landing's result; a file it doesn't know restarts the checks. Astra, about 30 min.
-  - Goal: A landing's checks start over only for a file that could change their result, so nobody holds commits for it
-  - Other: Plan: notes/T-7366-plan.md
 - T-7367 [P2] {L:checks} Builders ask fewer questions; another model answers routine ones
   - Context: Her 12-21: 'im a bit confused why these questions are necessary int he first palce'. First remove the causes the survey found: gaps the plan check can catch, approved test changes (a-2026-12-21-28), no supported way for a worker to delete a file it added. Then see whether another model answering is still worth it. Survey: notes/worker-questions-2026-12-21.md. Needs a plan.
   - Goal: Builders only stop for choices nobody has made, and routine questions don't reach the orchestrator
-- T-7377 [P2] {L:checks} {after:T-7366} Paused world runs start again when the landing ends
+- T-7377 [P2] {L:checks} Paused world runs start again when the landing ends
   - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
   - Goal: Nobody has to remember to restart a world run after a landing
   - Other: Plan: notes/T-7366-plan.md, landing B

@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7366 [P2] {L:checks} Unrelated commits don't make a landing start over (2026-12-21): Landing checks rerun only when a file that matters to that landing changed on master; the log names the first such file, and nobody has to hold commits or send a landed message. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-7357 [P2] {L:buses} Bus stop snapping reaches 40% less far (2026-12-21): the simulation and the map share the 120 m reach; no stop moved in 40 held saves. Close check (Neon): done.
+- T-7345 [P2] {L:track-rework} Add a track leaves crossovers alone (2026-12-21): a marked crossover never takes a track, however it is picked. Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7356 [P2] {L:edit-speed} {goal:P1} Count an edit's work in two builds and compare (2026-12-21): edit-work.mjs <tree> counts instructions and copied bytes per function over 67 New York edits, the same on a busy machine. Close check (Neon): done. goal P1 still untrue: edits on big saves still scale with save size in before-edit reads, settling/timing, unbuilt stations/crossovers/merges/turnbacks, Construct/New line, and pan/guard work; held by T-6946, T-6948, T-6953, T-7103, T-7227, T-7228, T-7229, T-7231, T-7236, T-7311, T-7313, T-7316, T-7343 (on the worker's report; tree unchanged).
 - T-7378 [P1] {L:track-drawing} A crowded spot never stops a game opening (2026-12-21): a point takes 180 zoom bends and joins the closest past that; smoke opens New York's real network. Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7364 [P2] {L:checks} One command starts a task (2026-12-21): brief.py <id> starts a planned task; an unplaced file is refused by name. Close check (Neon): done. (on the worker's report; tree unchanged).
