@@ -158,7 +158,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: the guard still costs about 1.1 ms a frame on dense ground (single-track candidates allocate per frame, whole-buffer remap, line checks); the goal is about 1 ms less, this landing took 0.44 ms
   - Goal: Panning on a big save costs about 1 ms less per frame.
   - Other: notes/T-6946.md
-- T-6959 [P2] {L:edit-speed} {goal:P1} The Rebuild quote on a big selection takes a minute
+- T-6959 [P2] {L:edit-speed} {goal:P1} The Rebuild quote on a big selection takes a minute (taking, 2026-12-21, agent t6959)
   - Context: Landing 2b (Neon, sim: stub-turn footprints and changed-node line views) and the first Asia bench figure for the 500-piece Rebuild quote.
   - Goal: A Rebuild quote on a 500-segment selection shows up in a few seconds.
   - Plan: notes/T-6959-plan2.md
@@ -170,7 +170,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7227 [P2] {L:edit-speed} {after:T-7326} {goal:P1} Blueprint crossovers on running track stop reworking trains
+- T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains
   - Context: Landing 10c of notes/T-6565-plan.md. The crossover tool cuts built track with blueprint nodes instead of splitting it, so drawing one owes no train work. Estimate 70 minutes, builder Neon.
   - Goal: Drawing a crossover on a running line no longer redoes the trains on that line, so later edits on a busy trunk stop waiting.
   - Other: Plan: notes/T-6565-plan.md
@@ -199,21 +199,20 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Placing a station edits no passing line's record
   - Other: Plan: notes/T-7231-plan.md
 - T-7313 [P2] {L:edit-speed} {after:T-7316} {goal:P1} Settling and timing after an edit cover only its lines
-  - Context: Four landings of notes/T-7237-plan.md, in order: 2, capacity questions read only the asked lines' track; 3 (was T-7314), train times settle over the edit's lines only, Opus review; 3b (was T-7317), the same for weekends, Opus review; 4 (was T-7315), timing and gaps skip groups the edit didn't touch. Neon, 85, 80, 70 and 90 min.
+  - Context: Four landings of notes/T-7237-plan.md, in order: 2, capacity questions read only the asked lines' track; 3 (was T-7314), train times settle over the edit's lines only, Opus review; 3b (was T-7317), the same for weekends, Opus review; 4 (was T-7315), timing and gaps skip groups the edit didn't touch. Neon, 85, 80, 70 and 90 min. T-7316's review adds clamp_moves, spaced_pairs, lines_touched, trains_read and update_scoped's loop to the places that still read every line.
   - Goal: Capacity, settling and timing after an edit grow with the lines and groups it reached, weekends included
   - Other: Plan: notes/T-7237-plan.md
 - T-7316 [P2] {L:edit-speed} {goal:P1} The before reading after an edit covers changed lines only (taking, 2026-12-21, agent t7316)
   - Context: Landing 1b of notes/T-7237-plan.md: the run reads old trains only for lines it changes, through the one call that keeps the old copy. Takes in T-7267 (the plan's section on it): the old rates get one owner and the line by line swap goes. Neon, about 90 min.
   - Goal: Reading the old trains grows with the lines an edit changed
   - Other: Plan: notes/T-7237-plan.md
-- T-7326 [P2] {L:edit-speed} {goal:P1} Turning trains see drawn blueprint crossovers (taking, 2026-12-21, agent t7326)
-  - Context: Landing 1 of notes/T-7227-plan.md: the code that turns trains walks from node to node, real or blueprint, instead of whole pieces of track. A running line is given built track only. No tool makes these crossovers yet. Neon, about 115 min.
-  - Goal: A new line that ends at a Terminal turns over a crossover drawn there before Construct, so T-7227 can land with nothing getting worse
-  - Other: Plan: notes/T-7227-plan.md
 - T-7329 [P2] {L:edit-speed} Lengthening a blueprint station leaves built crossovers until Construct (taking, 2026-12-21, agent t7329)
   - Context: Lengthening a blueprint station over a built crossover moves the crossover and charges for it at the click, and a running line breaks if no new one fits. Placing one already changes nothing until Construct (R33). notes/T-7319-check.md shows how: keep the crossover and move it when the station is constructed. Neon, 50-80 min.
   - Goal: Lengthening a blueprint station changes no running line and costs nothing until Construct
   - Other: notes/T-7319-design.md, notes/T-7319-check.md
+- T-7343 [P3] {L:edit-speed} {after:T-7316} {goal:P1} Each line's figures live in one table
+  - Context: T-7316 keeps the old trains by copying each per-line list of the network by name, and forgot five of them, which review caught. One struct for those lists makes copying them one act that can't miss any. About 1,000 places read them, mostly mechanical. Neon, about 90 min, needs a short plan.
+  - Goal: A new per-line list can't be left out when an edit keeps or restores the old trains
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -439,7 +438,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-7299 [P3] {L:other-modes} Every fleet is one list in saves and recovery
   - Context: Split from notes/T-4485-plan.md (its second landing): WASM fleets()/set_fleets() replace the 8 per-fleet setters; a FLEET_FIELDS header table with fleetMonorail; crash recovery, load, new game, withAutoFast and debugCash use the list. Also fixes newGame zeroing only 5 of 8 fleets (read, not run). About 50-60 min, Neon.
   - Goal: No fleet can be left out of a save, recovery, load or a new game, so owned monorail trains survive a reload (from T-4485); a new empty game has no spare buses or boats
-- T-7341 [P3] {L:other-modes} The app's track kinds come from the simulation
+- T-7341 [P3] {L:other-modes} The app's track kinds come from the simulation (taking, 2026-12-21, agent t7341)
   - Context: First landing of notes/T-4486-plan.md, before monorail's tools: the app treats any kind it doesn't know as tram in about 15 places, so its table is written from the simulation's by a Rust test, with one stored track type and snapping by which kinds join. Astra, about 95 min.
   - Goal: A new track kind can't be priced or drawn as another one; train or tram track drawn over a busway passes across instead of being refused
   - Plan: notes/T-4486-plan.md
@@ -689,7 +688,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7334 [P2] {L:track-rework} {after:T-7326} Construct never sends a running line onto unbuilt track
+- T-7334 [P2] {L:track-rework} Construct never sends a running line onto unbuilt track (taking, 2026-12-21, agent t7334)
   - Context: From T-7319's third review: constructing a station or line that breaks a running line's route reroutes it over unbuilt track when that is quicker, so the line stops, and a crossover on that route is built and charged. Older behavior. The reroute should use built track, plus what is being constructed. About 60 min.
   - Goal: A running line keeps running through any Construct that leaves it a built route
   - Other: artifacts/trainworld/review/t7319-opus-review3.md item 3; also t7319-opus-review4.md item 4 (an end with no room for a crossover cancels the one waiting at the other end)
@@ -765,10 +764,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7335 [P3] {L:cleanup} Removing a join and building members come from the simulation (taking, 2026-12-21, agent t7335)
-  - Context: Left by T-7310: the app still measures distances to remove a join (cutPairs in game/links.ts) and to find a building's members (game/buildings.ts). Both move to the simulation, and the app's copy of the distance test goes. Helium or Neon, about 40 min.
-  - Goal: The app never measures which stations belong together
-  - Other: notes/T-7310-plan.md
 - T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
   - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
   - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
