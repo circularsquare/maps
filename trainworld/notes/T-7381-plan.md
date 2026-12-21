@@ -1,5 +1,7 @@
 # T-7381 plan: 0.4 saves saved again in a beta keep their split singles' directions
 
+**Call made mid-build, 12-21 16:41 (orchestrator, to t7381):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t7381-T-7381-code-written-20261221163354242854-opus.md). Finish the tests, notes and changelog.
+
 **For Anita: nothing.** No track rule is added or reworded, no goal is made less true, and nothing visible is unasked for.
 
 Written 12-21 against master 7f5fa346d and T-7360 as its Opus review changes it (`artifacts/trainworld/review/t7360-opus-review-1335.md`,
