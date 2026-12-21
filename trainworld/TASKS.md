@@ -685,10 +685,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Constructing a station keeps a running line running wherever the crossover at that end fits
   - Other: notes/T-7334-plan.md section 10
 - T-7339 [P2] {L:track-rework} {after:T-7227} Construct brings only the crossovers a line needs
-  - Context: Second landing of T-7334's plan. With a blueprint bypass drawn, the crossover a running line needs isn't built at Construct, so the line stops; and a crossover it doesn't need can be built and charged. By reading only. About 90 min, Neon, after T-7227.
+  - Context: Second landing of T-7334's plan. With a blueprint bypass drawn, the crossover a running line needs isn't built at Construct, so the line stops; and a crossover it doesn't need can be built and charged. By reading only. About 100 min, Neon, after T-7227.
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
-  - Plan: notes/T-7334-plan.md
-  - Other: section 5 of the plan. Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
+  - Plan: notes/T-7339-plan.md
+  - Other: Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
 - T-7342 [P3] {L:track-rework} The switched-off price counts replacement crossovers
   - Context: After T-7329: with part of a blueprint switched off, and a switched-on blueprint station covering a built crossover, the Build tab's price of what is off is too low by the crossover laid again (about US$20M each), or missing. The Construct price and the charge are right. Neon, about 35 min.
   - Goal: The Build tab's switched-off price is right when Construct has to lay a crossover again
@@ -699,7 +699,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-21: "people say that when they have this it breaks on conversion". Every 0.4 player meets this at the merge. Neon is finding the cause and the reports first.
   - Goal: A 0.4 save with single track splitting into double opens with its lines still running
 - T-7352 [P2] {L:track-rework} {after:T-7339} Stop edits keep a running line on built track
-  - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 90 min, after T-7339. Driving side: T-7380.
+  - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 105 min, after T-7339. Driving side: T-7380.
   - Goal: Editing a running line's stops never moves it onto track that isn't built while a built way exists
 - T-7354 [P2] {L:track-rework} Add a track works on a box with a crossover (taking, 2026-12-21, agent t7354)
   - Context: Selecting double track with a box shows no + when a crossover is inside the box. Her 12-21: "yes it should show up and leave the crossover alone". Astra, about 30 min; needs a short plan.

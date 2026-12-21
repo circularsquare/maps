@@ -1,2 +1,3 @@
 # Release findings: lower findings left for the release review, one line each (task id, the line, what breaks); cleared after each publish
 - 12-21, T-7345's review (artifacts/trainworld/review/t7345-opus-review.md, minor 1): track copied before 0.5.0.4 and pasted now has unmarked crossovers, so Add a track still widens and charges for them. wasm/copy.rs paste should mark them as wasm/saves.rs load does.
+- T-7316 (12-21, review/t7316-opus-review2.md, four small ones, none visible): RunSnap::swap_into can miss a new table without an error; same_rates repeats LineRates by hand; the train key loop is written twice in service/eras.rs; two stale comments. Take with T-7313 or T-7343.
