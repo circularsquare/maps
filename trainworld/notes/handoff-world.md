@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
-Orchestrator: session 4c7d0b7f-b84c-4731-8f41-a333d3d2b2cf, name world data orch 8, account 1, since 2026-12-20 08:55
-Updated: 2026-12-21 01:00
+Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
+Updated: 2026-12-21 00:52
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 0 (local_fb382839-9db2-4640-b99b-03f76e85c9a6), which takes priority on cores.
