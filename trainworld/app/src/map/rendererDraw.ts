@@ -99,9 +99,9 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   const stationsOff = opt.showStations === false;
   rnd.stationsOff = stationsOff;
   const flat = flatMode(opt.flatMarks, opt.allFlatMarks);
-  const paintCode: TrackPaint["mode"] = opt.paint === "level" ? 1 : opt.paint === "speed" ? 2 : opt.paint === "profit" ? 3 : opt.paint === "direction" ? 4 : opt.paint === "reach" ? 5 : 0;
-  const redraw = !cache || cache.stale(vp[0], vp[1], [zoom, dpr, ...lc.m, ...lc.globe, ...lc.plane, ...lc.at, k, paintCode, rnd.reachVersion, ...rnd.reachOffsets, opt.selLine, (opt.selLines ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.selEdges.reduce((h, v) => (h * 31 + v + 1) | 0, 7), rnd.pickShapesV, opt.hotLine ?? -1, opt.hotEdge ?? -1, (opt.hotBuses ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), (opt.hotStops ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.dimOthers ?? 1, flat, opt.showOneWayTrack ? 1 : 0, opt.rampMarks !== false ? 1 : 0, buses ? rnd.buses.version : -1, through ? 1 : 0, rnd.uploads, rnd.strokeCull ? 1 : 0, rnd.strokeLod ? 1 : 0, rnd.strokeGather ? 1 : 0, rnd.lineBands ? 1 : 0, stationsOff ? 1 : 0, vis.v], shadeColours());
-  return { cam, time, lanes, zoom, dpr, opt, flat, paintCode, view, gl, n, uTime, a, lc, vp, pxPerUnit, k, wLine, wTrack, wSel, casing, boxes, hidden, ring, boxLinePx, boxRingPx, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, redraw };
+  const paintCode: TrackPaint["mode"] = opt.paint === "level" ? 1 : opt.paint === "speed" ? 2 : opt.paint === "profit" ? 3 : opt.paint === "direction" ? 4 : opt.paint === "reach" ? 5 : 0; // view: trackOverlay
+  const redraw = !cache || cache.stale(vp[0], vp[1], [zoom, dpr, ...lc.m, ...lc.globe, ...lc.plane, ...lc.at, k, paintCode, rnd.reachVersion, ...rnd.reachOffsets, opt.selLine, (opt.selLines ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.selEdges.reduce((h, v) => (h * 31 + v + 1) | 0, 7), rnd.pickShapesV, opt.hotLine ?? -1, opt.hotEdge ?? -1, (opt.hotBuses ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), (opt.hotStops ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.dimOthers ?? 1, flat, opt.showOneWayTrack ? 1 : 0, opt.rampMarks !== false ? 1 : 0, buses ? rnd.buses.version : -1, through ? 1 : 0, rnd.uploads, rnd.strokeCull ? 1 : 0, rnd.strokeLod ? 1 : 0, rnd.strokeGather ? 1 : 0, rnd.lineBands ? 1 : 0, stationsOff ? 1 : 0, vis.v], shadeColours()); // view: trackOverlay
+  return { cam, time, lanes, zoom, dpr, opt, flat, paintCode, view, gl, n, uTime, a, lc, vp, pxPerUnit, k, wLine, wTrack, wSel, casing, boxes, hidden, ring, boxLinePx, boxRingPx, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, redraw }; // view: trackOverlay
 }
 
 function beginStrokes(rnd: NetworkRenderer, c: Ctx1) {
@@ -115,7 +115,7 @@ function beginStrokes(rnd: NetworkRenderer, c: Ctx1) {
   if (redraw && buses) {
     const sh = shadeColours();
     rnd.buses.draw(lc, a, vp, zoom, dpr, { wLine, casing, wSel, bpMid: BP_MID_RGB, rail: BP_RAIL_RGB, railShare: BP_RAIL_SHARE, sel: opt.selLine, hot: opt.hotLine ?? -1, lit: opt.hotBuses ?? [], litStops: opt.hotStops ?? [], dim: opt.dimOthers ?? 1, shades: sh, fill: rgbf(sh.casing), casingRgb: rgbf(sh.casing),
-      paint: opt.paint ?? null, phases: n.phases, meta: n.meta, trackRgb: TRACK_RGB,
+      paint: opt.paint ?? null, phases: n.phases, meta: n.meta, trackRgb: TRACK_RGB, // view: trackOverlay
       // (the strokes' cache has a stencil; the canvas has one when `hasStencil`; another target is asked)
       stencil: !rnd.keepGl ? undefined : cache ? true : c.view ? undefined : rnd.hasStencil });
   }
@@ -153,12 +153,12 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   gl.uniform2f(u.u_mute, mute?.[0] ?? 0, mute?.[1] ?? 0);
   const shades = shadeColours();
   const paint: TrackPaint = {
-    mode: c.paintCode,
+    mode: c.paintCode, // view: trackOverlay
     levelColours: rnd.levelColours,
     headingColours: headingTable(shades),
     casingRgb: rgbf(shades.casing),
-    profitTex: c.paintCode === 5 ? rnd.reachTex : rnd.profitTex,
-    profitN: c.paintCode === 5 ? rnd.reachN : rnd.profitN,
+    profitTex: c.paintCode === 5 ? rnd.reachTex : rnd.profitTex, // view: trackOverlay
+    profitN: c.paintCode === 5 ? rnd.reachN : rnd.profitN, // view: trackOverlay
     reachOffsets: rnd.reachOffsets,
     trackRgb: TRACK_RGB,
     bpOffRail: rgbf(shades.offRail),
@@ -168,14 +168,14 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   setTrackPaint(gl, u, paint);
   // Lines sharing track are drawn over each other, the last on top (T-190); picking knows the
   // line width, and that no line strokes are drawn when the track is coloured by height, speed, profit or direction.
-  rnd.slotPx = opt.paint ? 0 : wLine / dpr;
+  rnd.slotPx = opt.paint ? 0 : wLine / dpr; // view: trackOverlay
   // T-1799: lines sharing track side by side in the Line view, folding into one stroke as lines
   // thin out zoomed out and as double track opens into its two tracks close in
   // and in the Traffic view (stage 2) each band its riders' width, the shifts `a_wmul.yz`
   const view = rnd.trafficWidths ? "traffic" : "line"; // view: ridersWidth
   const setup = viewStrokeSetup(view, zoom, lanes, k, {
     lineBands: !!rnd.lineBands,
-    paint: !!opt.paint,
+    paint: !!opt.paint, // view: trackOverlay
     hasTrafficBands: !!rnd.trafficBands, // view: ridersRibbon
     lineScale: opt.lineScale,
   });
@@ -231,10 +231,11 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   // (track-rules R38) every track lies at its true offset; a double is drawn track by track once its two no longer
   // touch (`bareApart`), before which one stroke covers the same pixels. It moves nothing: it decides how a double is
   // drawn and when each track's own chevrons and Direction colours show.
-  const singlePx = trackPx(zoom, dpr, k, !!opt.paint), bareApart = G > singlePx;
+  const singlePx = trackPx(zoom, dpr, k, !!opt.paint), bareApart = G > singlePx; // view: trackOverlay
   rnd.laneOffPx = laneOffPx(lanes, bareApart);
   gl.uniform1f(u.u_lane_off, rnd.laneOffPx * dpr);
   gl.uniform4f(u.u_lanes, G, lanes.t, lanes.grow, lanes.share * G);
+  // Thin or muted lines open a gap before lanes.t > 0; interleaving keeps unused crossovers visible above line casing (DECISIONS.md 12-02).
   const narrowest = rnd.trafficWidths ? Infinity : lineWidthPx(zoom, dpr, k, lanes, TRAM_WIDTH) * (mute?.[0] ?? 1); // view: ridersWidth
   return { u, mute, bandOn, setup, shades, paint, fullPass, bpMid, bpRail, G, bareApart, singlePx, narrowest };
 }
@@ -290,7 +291,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
       gl.uniform1i(u.u_only_sel, only);
       gl.uniform1i(u.u_full_pass, full);
       // At city scale parallel rail strokes can overlap almost completely. Keep the nearer centre.
-      const nearest = opt.paint === "reach" && s0 === rnd.track && cas === 0;
+      const nearest = opt.paint === "reach" && s0 === rnd.track && cas === 0; // view: trackOverlay
       if (nearest) {
         gl.enable(gl.DEPTH_TEST);
         gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -313,8 +314,8 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
   // Colour by height: the track itself, at line width, and no line strokes over it. Blueprint
   // track and the lines planned on it go over built track and its lines (T-695).
   const trackStrokes = (cap = 0) => {
-    const byOverlay = !!opt.paint;
-    const trackW = byOverlay ? wLine : wTrack;
+    const byOverlay = !!opt.paint; // view: trackOverlay
+    const trackW = byOverlay ? wLine : wTrack; // view: trackOverlay
     const selTrack = opt.selEdges.length > 0;
     // (T-5735: a selected track's lines are drawn selected too)
     const selLine = opt.selLine >= 0 || !!opt.selLines?.length || selTrack;
@@ -341,14 +342,14 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
       // through a station's box blueprint track is drawn whole (rails and middle) over a blueprint box
       const c = part === 2 ? 0 : cap;
       // T-5198: built track strokes draw above inter-track corridor fill (mode 1) and below line tracks (modes 2, 3)
-      if (!byOverlay && linesApart && c === 0 && part !== 2) {
+      if (!byOverlay && linesApart && c === 0 && part !== 2) { // view: trackOverlay
         drawTrack(c, "under");
         drawLines(c, "under");
         drawTrack(c, "over");
         drawLines(c, "over");
       } else {
         drawTrack(c, "all");
-        if (!byOverlay) drawLines(c, "all", part === 2);
+        if (!byOverlay) drawLines(c, "all", part === 2); // view: trackOverlay
       }
       // T-4864: pending built-track moves (`MovePlan`) drawn in blueprint blue over laid track and lines
       if (rnd.movePlan && !vis.blueprints && (part === 2 || part === 0)) {
@@ -417,13 +418,13 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
   trackStrokes();
   // single-lead junction crossovers, over their tracks once those are drawn apart (T-3161)
   if (bareApart) stroke(rnd.turnback, 0, wTrack, false);
-  rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, "built");
+  rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, "built"); // view: trackOverlay
   // T-2991: one-way loops' chevrons on the Line view's strokes (the Traffic view's bands move apart)
   if (c.setup.oneWayChevrons)
     rnd.oneWay.draw(lc, vp, zoom, dpr, { wLine, band: bandOn, pitch: rnd.bandPitch, bends: rnd.lines?.bendTex?.tex, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: mute ? opt.selLine : -1, selLine: opt.selLine, ease: [lanes.share * G, c.wSel, lanes.t] });
   // T-5264, T-6069: track chevrons, shown in the Direction view and while placing track/stations, editing stops, or deleting
   if (opt.showOneWayTrack) {
-    rnd.oneWayTrack.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, lanes.share * G * 1.25)), band: 0, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(c, c.paintCode === 5 ? 0 : c.paintCode) });
+    rnd.oneWayTrack.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, lanes.share * G * 1.25)), band: 0, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(c, c.paintCode === 5 ? 0 : c.paintCode) }); // view: trackOverlay
   }
   }
   if (cache) {
@@ -472,7 +473,7 @@ function ghostPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.uniform1i(u.u_lane_mode, 0);
   }
   gl.uniform1i(u.u_ghost, 0);
-  rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, "drawing");
+  rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, "drawing"); // view: trackOverlay
   if (rnd.preview) rnd.oneWayGhost.draw(lc, vp, zoom, dpr, { wLine: Math.min(24 * dpr, Math.max(wLine * 1.6, c.lanes.share * c.G * 1.25)), band: 0, mPx: pxPerUnitAt(zoom) * kAtY(0) * dpr, sel: -1, track: trackChevronStyle(c, 0) });
 }
 

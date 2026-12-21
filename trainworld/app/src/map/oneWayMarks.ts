@@ -435,7 +435,7 @@ void main() {
   bool both = lone && (look & 3) == 3;
   float w, h, t, loss = 0.0;
   if (lone) {
-    if (both && u_paint != 4) {
+    if (both && u_paint != 4) { // view: trackOverlay
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
     }
     if (levelHidden(a_band.z)) {
@@ -486,12 +486,12 @@ void main() {
     bool bp = bpCode >= 1;
     bool swOff = bpCode == 2;
     vec3 col;
-    if (u_paint == 0) {
+    if (u_paint == 0) { // view: trackOverlay
       col = swOff ? u_bp_off_rail : bp ? u_bp_rgb : u_track;
     } else {
-      if (u_paint == 4) col = directionRgb(look, a_mark.zw, u_casing_rgb);
-      else if (u_paint == 1) col = levelRgb(a_band.z);
-      else if (u_paint == 2) col = speedRgb(a_more.z);
+      if (u_paint == 4) col = directionRgb(look, a_mark.zw, u_casing_rgb); // view: trackOverlay
+      else if (u_paint == 1) col = levelRgb(a_band.z); // view: trackOverlay
+      else if (u_paint == 2) col = speedRgb(a_more.z); // view: trackOverlay
       else col = profitRgb(profitAt(int(floor(a_more.x + 0.5)), a_along));
       if (bp) col = bpFadeRgb(col, swOff);
     }
@@ -660,7 +660,7 @@ export class OneWayChevrons {
       gl.uniform1f(u.u_darken, tr.darken);
       gl.uniform1f(u.u_apart, tr.apartPx);
     } else {
-      gl.uniform1i(u.u_paint, 0);
+      gl.uniform1i(u.u_paint, 0); // view: trackOverlay
       gl.uniform1i(u.u_profit_n, 0);
       gl.uniform1f(u.u_darken, 0);
       gl.uniform1f(u.u_apart, 0);

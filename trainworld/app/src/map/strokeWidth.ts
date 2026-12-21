@@ -75,8 +75,8 @@ export interface ViewDifference {
   readonly predicate: (c: ViewParityCase) => boolean;
   readonly fields: readonly ViewParityField[];
 }
-/** Every intentional difference between Line view and Traffic view line drawing (T-6998). Enforced by both the
- * numeric parity loop and the source tag check in `strokeWidth.test.ts`. */
+/** Every intentional difference between map views in stroke drawing and renderer setup (T-6998, T-7060). Enforced by
+ * both the Line-vs-Traffic numeric parity loop and the source tag check in `strokeWidth.test.ts`. */
 export const VIEW_DIFFERENCES: readonly ViewDifference[] = [
   {
     key: "ridersWidth",
@@ -113,6 +113,12 @@ export const VIEW_DIFFERENCES: readonly ViewDifference[] = [
     reason: "Traffic view keeps the pale riders band behind parted tracks in lane mode 1 (Anita 10-19, settled a-2026-12-17-72).",
     predicate: (c) => !c.blueprint && c.mode === 1 && c.t > 0 && c.cap === 0,
     fields: ["drawn", "w", "cw", "innerGap", "wire", "flags"],
+  },
+  {
+    key: "trackOverlay",
+    reason: "Track overlays (Level, Speed, Profit, Direction, Reach) colour bare track at line width without line strokes, bands, or one-way chevrons, keeping the full inter-track stripe.",
+    predicate: () => false,
+    fields: [],
   },
 ];
 export interface WidthCase {

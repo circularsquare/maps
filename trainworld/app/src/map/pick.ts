@@ -208,8 +208,8 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     const start = bands && bandAt(bands, i, 0, band?.bends, ov.renderer.bandPitch), finish = bands && bandAt(bands, i, 1, band?.bends, ov.renderer.bandPitch);
     const flags = line ? net.lines.flags[i] : 0;
     const pe = ov.renderer.pickEase;
-    const tw = !ov.renderer.trafficBands && (flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1;
-    const lineK = ov.renderer.trafficBands ? 1 : LINE_K * tw;
+    const tw = !ov.renderer.trafficBands && (flags & F_TRAM) !== 0 ? TRAM_WIDTH : 1; // view: ridersWidth
+    const lineK = ov.renderer.trafficBands ? 1 : LINE_K * tw; // view: ridersWidth
     const col = line ? net.lines.colour[i] : -1;
     const isSel = !!pe && (col === pe.selLine || !!pe.selLines?.includes(col));
     const baseW = lineW * (wide ? wide[i] : 1) * lineK;

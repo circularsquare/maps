@@ -17,6 +17,10 @@ import { BAND_SHARE, COUNT_RANGE, LINE_VIEW_WIDTH, acrossAt, bandAt, bandGapPx, 
 import demandSrc from "./demandLayers.ts?raw";
 import rendererPartsSrc from "./rendererParts.ts?raw";
 import rendererDrawSrc from "./rendererDraw.ts?raw";
+import rendererSrc from "./renderer.ts?raw";
+import pickSrc from "./pick.ts?raw";
+import rendererTrainsSrc from "./rendererTrains.ts?raw";
+import oneWayMarksSrc from "./oneWayMarks.ts?raw";
 import { interp } from "./gl";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -932,12 +936,13 @@ assert(/look\s*===\s*"line"\s*&&\s*\(cas\s*>\s*0\s*\|\|\s*full\)\s*&&\s*mode\s*=
   "rendererDraw must skip mode 1 for casing and crowded passes on built lines");
 console.log(`strokeWidth: ${parityCases} Line-vs-Traffic shader parity + ${setupCases} setup parity cases; ok`);
 
-// T-6998 L2: Source tag check — every line of STROKE_VS, rendererParts.ts and rendererDraw.ts that reads a Traffic
-// view flag must end with `// view: <key>` where <key> is in VIEW_DIFFERENCES, and every key must be used.
+// T-6998 L2, T-7060: Source tag check — every line of STROKE_VS, STROKE_FS, rendererParts.ts, rendererDraw.ts,
+// renderer.ts, pick.ts, rendererTrains.ts, and oneWayMarks.ts that reads a Traffic or overlay view flag must end with
+// `// view: <key>` where <key> is in VIEW_DIFFERENCES, and every key must be used.
 const FIX_HINT = "add an entry to VIEW_DIFFERENCES with its reason (a visible one goes to Anita first) and tag the line, or draw it through the shared width";
 const validKeys = new Set(VIEW_DIFFERENCES.map((d) => d.key));
 const usedKeys = new Set<string>();
-const flagRe = /\b(trafficLine|trafficBand|u_band_traffic|tBand|trafficWidths|trafficBands)\b/;
+const flagRe = /\b(trafficLine|trafficBand|u_band_traffic|tBand|trafficWidths|trafficBands|fullTraffic|u_paint|paintCode|byOverlay)\b|\b(?:opt|flags)\.paint\b/;
 const tagRe = /\/\/\s*view:\s*(\w+)\s*$/;
 const checkSource = (name: string, src: string, extraLine?: (line: string, inSetup: boolean) => boolean) => {
   let inSetup = false;
@@ -947,7 +952,7 @@ const checkSource = (name: string, src: string, extraLine?: (line: string, inSet
     if (trimmed.includes("): ViewStrokeSetup {")) { inSetup = true; continue; }
     else if (inSetup && trimmed === "}") inSetup = false;
     if (!trimmed || trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*") || trimmed.startsWith("import ") || trimmed.startsWith("uniform ")) continue;
-    const code = raw.replace(/\/\/.*$/, "");
+    const code = raw.replace(/\/\/.*$/, "").replace(/"[^"]*"/g, "");
     const hit = flagRe.test(code) || (extraLine ? extraLine(code, inSetup) : false);
     if (!hit) continue;
     const m = tagRe.exec(raw);
@@ -958,8 +963,13 @@ const checkSource = (name: string, src: string, extraLine?: (line: string, inSet
 const endFnAt = STROKE_VS.indexOf("StrokeEnd strokeEnd(");
 assert(endFnAt > 0, "STROKE_VS missing StrokeEnd strokeEnd(");
 checkSource("rendererShaders.ts#STROKE_VS", STROKE_VS.slice(endFnAt));
+checkSource("rendererShaders.ts#STROKE_FS", STROKE_FS);
 checkSource("rendererParts.ts", rendererPartsSrc, (code, inSetup) => inSetup && /\btraffic\b/.test(code) && !/const traffic\b/.test(code));
 checkSource("rendererDraw.ts", rendererDrawSrc);
+checkSource("renderer.ts", rendererSrc);
+checkSource("pick.ts", pickSrc);
+checkSource("rendererTrains.ts", rendererTrainsSrc);
+checkSource("oneWayMarks.ts", oneWayMarksSrc);
 for (const k of validKeys) {
   assert(usedKeys.has(k), `VIEW_DIFFERENCES key "${k}" is unused — remove it or tag its branch`);
 }

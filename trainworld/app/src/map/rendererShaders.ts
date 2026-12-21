@@ -577,7 +577,7 @@ void main() {
   // is split lengthwise, each half its own track's colour as when drawn apart
   int dirLook = 0, dirLeft = 0;
   v_color_l = vec3(0.0);
-  if (u_paint == 4 && u_kind == 0 && !placement) {
+  if (u_paint == 4 && u_kind == 0 && !placement) { // view: trackOverlay
     int lL = (flags >> ${LOOK_SHIFT}) & 7, lR = (flags >> ${LOOK_SHIFT + 3}) & 7;
     dirLook = lm == 3 ? lL : lm == 1 ? pairLook(lL, lR) : lR;
     if (lm == 0 && lfm > 0.0 && lL != lR && lL != 0 && lR != 0) dirLeft = lL;
@@ -586,14 +586,14 @@ void main() {
   // T-1152: a weaker edge towards the casing's colour, not see-through, which would bead at the joints
   else if (u_casing > 0.0) v_color = bpTrack ? (swOff ? u_bp_off_rail : u_bp_rail) : placement && !ghost ? u_sel : fullOut ? u_casing_rgb : full ? mix(u_casing_rgb, u_full_rgb, fs) : u_casing_rgb;
   else if ((flags & 16) != 0) v_color = u_bad;
-  else if ((u_kind == 2 && !placement) || u_paint == 1) v_color = lc;
-  else if (u_paint == 2) v_color = speedRgb(a_speed);
+  else if ((u_kind == 2 && !placement) || u_paint == 1) v_color = lc; // view: trackOverlay
+  else if (u_paint == 2) v_color = speedRgb(a_speed); // view: trackOverlay
   // T-3130: a ghost has no profit. T-6169: track of more than one stretch takes its colour per fragment (\`v_profit\`),
   // along its piece from \`a_full.x\` (\`fullAttr\`)
-  else if ((u_paint == 3 || u_paint == 5) && !placement) {
+  else if ((u_paint == 3 || u_paint == 5) && !placement) { // view: trackOverlay
     int ei = int(a_edge);
-    if (u_kind == 0 && (u_paint == 5 || profitParted(ei))) {
-      if (u_paint == 5) {
+    if (u_kind == 0 && (u_paint == 5 || profitParted(ei))) { // view: trackOverlay
+      if (u_paint == 5) { // view: trackOverlay
         int rail = railOf(flags);
         if (rail == 0 && lm >= 2 && lfm > 0.0) rail = lm == 3 ? 1 : 2;
         v_stroke_flags |= rail << 10;
@@ -640,7 +640,7 @@ void main() {
     : STRIPE_SHARE * e1.cw * smoothstep(u_hsr.y, u_hsr.z, e1.cw))
     : max(0.3, bpShape && bareOpen ? mix(STRIPE_SHARE * e1.w, 0.08 * G, t) : 0.08 * G);
   // A full-width grey stripe can read as a third track in the open gap (Line and Traffic views).
-  if (lm == 1 && u_kind == 0 && !bpShape && u_paint == 0) { hs0 *= 0.5; hs1 *= 0.5; }
+  if (lm == 1 && u_kind == 0 && !bpShape && u_paint == 0) { hs0 *= 0.5; hs1 *= 0.5; } // view: trackOverlay
   if (striped && u_kind != 1 && !casing && lm < 2 && !full && v_aa <= 0.0 && (!ghost || u_ghost_layer == 2) && max(hs0, hs1) >= 0.1) {
     v_stripe = vec4(lm == 0 ? rail : (bpTrack || placement ? rail : v_color), mix(hs0, hs1, u));
     if (lm == 1 && (u_kind == 0 || ghost)) v_stroke_flags |= STRIPE_ONLY;
@@ -770,7 +770,7 @@ void main() {
   if (v_unpicked > ${PICK_TIE_M.toFixed(2)}) discard;
   float past = -min(v_cap.x, v_cap.y);
   gl_FragDepth = gl_FragCoord.z;
-  if (u_paint == 5) {
+  if (u_paint == 5) { // view: trackOverlay
     float dist = length(vec2(max(0.0, past), v_cap.z));
     gl_FragDepth = dist / (1.0 + dist);
   }
@@ -782,7 +782,7 @@ void main() {
   // (a split stroke's two halves meet over a pixel, so a thin one far out blends rather than stipples)
   vec3 c = strokeFlag(SPLIT) ? mix(v_color, v_color_l, clamp(v_cap.z + 0.5, 0.0, 1.0)) : v_color;
   bool parted = v_profit >= 0;
-  if (parted) c = touchedRgb(u_paint == 5 ? reachRgb() : profitRgb(profitAt(v_profit, v_profit_at)));
+  if (parted) c = touchedRgb(u_paint == 5 ? reachRgb() : profitRgb(profitAt(v_profit, v_profit_at))); // view: trackOverlay
   // the red edges, as a line's own outside its casing, in a rim of the casing's colour
   if (edge) {
     // (no round caps: at a run's end, where the band's width changes, they would ring it)

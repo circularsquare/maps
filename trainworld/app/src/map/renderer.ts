@@ -242,23 +242,23 @@ export class NetworkRenderer {
   /** T-1799: the bands picked against (`Strokes.band`'s layout) and CSS px a unit of their shift is
    * drawn at the last draw; the Traffic view's own (`TrafficBands.pick`) while it is shown */
   get pickBand() {
-    return this.trafficBands ? { band: this.trafficBands.pick } : this.net?.lines;
+    return this.trafficBands ? { band: this.trafficBands.pick } : this.net?.lines; // view: ridersRibbon
   }
   get pickBandPx(): number {
-    return this.trafficBands ? this.bandPx * TRAFFIC_PICK_DIV : this.bandPx;
+    return this.trafficBands ? this.bandPx * TRAFFIC_PICK_DIV : this.bandPx; // view: ridersRibbon
   }
   /** per train sample, its band's shift as drawn (`NetworkBuffers.sampleBand`, or the Traffic view's) */
   get sampleBand(): Float32Array | undefined {
-    return this.trafficBands?.sample ?? this.net?.sampleBand;
+    return this.trafficBands?.sample ?? this.net?.sampleBand; // view: ridersRibbon
   }
   /** Train culling and picking need the same conservative reach in ground metres. */
   get bandReach(): number {
     const lines = this.net?.lines;
     if (!this.bandOn || !lines?.band) return 0;
-    const [slot, m] = this.trafficBands ? [this.trafficReach, BAND_M_RANGE] : bandBounds(lines.band, lines.bends);
+    const [slot, m] = this.trafficBands ? [this.trafficReach, BAND_M_RANGE] : bandBounds(lines.band, lines.bends); // view: ridersRibbon
     return slot * this.bandShiftM + m * this.bandOn;
   }
-  trafficBands: TrafficBands | null = null;
+  trafficBands: TrafficBands | null = null; // view: ridersRibbon
   trafficReach = 0;
   /** per line stroke segment, its width as a multiple of `slotPx` (traffic thickness), or null
    * when all are plain: picking reaches across wide lines (T-227) */
@@ -365,7 +365,7 @@ export class NetworkRenderer {
   bridgeInstances = 0;
   /** T-1799: lines sharing track side by side; T-1886: the Settings switch, off by default (main.ts) */
   lineBands = false;
-  trafficWidths = false;
+  trafficWidths = false; // view: ridersWidth
   gathers = new Map<StrokeVao, StrokeGather>();
   speedShown = new WeakMap<Strokes, Float32Array>();
   /** the line strokes' demand widths (3 a segment: width, the Traffic view's band shift at its start
@@ -621,10 +621,10 @@ export class NetworkRenderer {
     lines.wmulHeld = wm;
     this.lineWidths = ok ? l.lineWidth : null;
     this.linesWmul = wm;
-    this.trafficWidths = !!l?.traffic;
+    this.trafficWidths = !!l?.traffic; // view: ridersWidth
     // trains on their Traffic view band (T-1799 stage 2): the lane texture's band channel
-    if (tb !== this.trafficBands) {
-      this.trafficBands = tb;
+    if (tb !== this.trafficBands) { // view: ridersRibbon
+      this.trafficBands = tb; // view: ridersRibbon
       this.trafficReach = 0;
       if (tb) for (let i = 0; i < tb.sample.length; i += 2) this.trafficReach = Math.max(this.trafficReach, Math.abs(tb.sample[i]));
       putLane(this, n);
@@ -648,20 +648,20 @@ export class NetworkRenderer {
   setFull(edges: ReadonlySet<number> | null, traffic: boolean) {
     const was = this.fullEdges;
     const same = (!edges || !edges.size) === (!was || !was.size) && (!edges || !was || (edges.size === was.size && [...edges].every((e) => was.has(e))));
-    if (same && traffic === this.fullTraffic) return;
+    if (same && traffic === this.fullTraffic) return; // view: crowdedMarks
     this.fullEdges = edges;
-    this.fullTraffic = traffic;
+    this.fullTraffic = traffic; // view: crowdedMarks
     this.writeFull();
   }
   fullEdges: ReadonlySet<number> | null = null;
-  fullTraffic = false;
+  fullTraffic = false; // view: crowdedMarks
   /** the crowded stretches as last written, line * 4096 + stretch: the busiest hour's load as a
    * share of the rated load and that hour (the line's local time) */
   fullKeys = new Map<number, CrowdedStretch>();
   fullDrawn = "";
   /** The crowding drawn on line `line`'s run 0 stretch `s` (T-2236); null where none is. */
   fullStretch(line: number, s: number): CrowdedStretch | null {
-    return this.fullTraffic ? this.fullKeys.get(line * 4096 + s) ?? null : null;
+    return this.fullTraffic ? this.fullKeys.get(line * 4096 + s) ?? null : null; // view: crowdedMarks
   }
   writeFull() {
     const l = this.lines, n = this.net;
@@ -683,7 +683,7 @@ export class NetworkRenderer {
   /** the crowded stretches (line * 4096 + stretch) drawn, and the marks' inputs as text: the edges at capacity and those */
   private fullInputs(): { keys: Map<number, CrowdedStretch>; key: string } {
     const keys = new Map<number, CrowdedStretch>();
-    const b = this.board, fs = this.fullTraffic ? b?.crowdStretches : undefined;
+    const b = this.board, fs = this.fullTraffic ? b?.crowdStretches : undefined; // view: crowdedMarks
     for (let k = 0; b && fs && k < fs.length; k += 2) {
       const j = k / 2;
       keys.set(fs[k] * 4096 + fs[k + 1], { load: b.crowdLoads[j] ?? 0, hour: b.crowdHours[j] ?? 0 });
