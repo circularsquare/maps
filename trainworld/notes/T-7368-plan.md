@@ -18,6 +18,8 @@
 
 **Call made mid-build, 12-21 17:04 (orchestrator, to t7379):** Review findings in C:\Users\anita\projects\maps\artifacts\trainworld\review\t7379-T-7379-code-written-20261221165959689494-opus.md. Check each against the code, fix the real ones and name the others.
 
+**Call made mid-build, 12-21 17:30 (orchestrator, to t7379):** places_nyc_px_steps_and_single_owner failed three runs in a row. Don't run it again yet: write 5-10 lines in notes/T-7379.md saying which assertion fails, with which values, what you assumed that the values disprove, and what in the code writes the wrong value. Then one fix and one run. If the test and the review's fix 2 (ownership link limit not growing with the zoom step) want different things, send me a question with both numbers instead of changing the test.
+
 Planned 12-21 against master b7ad42684, rewritten the same day after Neon's check (notes/T-7368-check.md); from reading only, nothing here was run. Design: notes/T-7302-build-plan.md ("Speed", "The model", landing 1a). Anita 12-21: "we should just start on the rust rebuilt for line drawing, and taht whole chain. lets try it."
 Rust paths are under `trainworld/sim/src/track/`. The mock-up to port is `artifacts/trainworld/scratch/t7302-landing0/` (called L0 below): `fast/f.mjs`, `fast/rule.mjs`, `rust/near.rs`.
 
