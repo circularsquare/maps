@@ -89,7 +89,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-6260 [P2] {L:loading} {after:T-7310} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2
+- T-6260 [P2] {L:loading} {goal:P2} NYC's load calculates trips as fast as v0.4.7.2
   - Context: Measured 12-14: splitting markets across workers costs nothing; late November's master (about 70 s) is the fair base. Bench 12-16 (notes/T-6269-bench-resaved-2026-12-16.md, 2 runs): master takes 122.6 s on the re-saved NYC save against 79.2 s on the 0.4 save, same rail trips, more CPU, 72.7 vs 52.0 MB down. Players have re-saved saves: find that gap first.
   - Goal: NYC's load calculates trips within 20% of late November's 70 s
 - T-6596 [P2] {L:loading} {goal:P2} Tokyo loads and edits within 20% of v0.4.7
@@ -780,11 +780,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7310 [P3] {L:cleanup} Station complexes are worked out in one place (taking, 2026-12-21, agent t7310)
-  - Context: Item 3 of the 12-20 deletions survey: the app works out station complexes in TypeScript beside the same rule in the simulation, kept matching by hand. Have the simulation hand over its answer and delete the copy, about 800 lines. Needs a plan: edits away from stations must stay as fast.
-  - Goal: The app reads complexes from the simulation and its own copy is deleted
-  - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
-- T-7335 [P3] {L:cleanup} {after:T-7310} Removing a join and building members come from the simulation
+- T-7335 [P3] {L:cleanup} Removing a join and building members come from the simulation
   - Context: Left by T-7310: the app still measures distances to remove a join (cutPairs in game/links.ts) and to find a building's members (game/buildings.ts). Both move to the simulation, and the app's copy of the distance test goes. Helium or Neon, about 40 min.
   - Goal: The app never measures which stations belong together
   - Other: notes/T-7310-plan.md
