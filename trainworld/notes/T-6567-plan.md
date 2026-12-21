@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-20 22:42 (orchestrator, to t7238):** t7286 (deletes the old left and right side joins) also changes struct Network in sim/src/track/net.rs and new() in net/store.rs, and it lands first. Keep your changes there as small as they are and carry on; you rebase onto it after you report. If you are adding stored state to Network, say in your report what keeps it in step with edits and why working it out isn't simpler.
 
+**Call made mid-build, 12-20 22:42 (orchestrator, to t7238):** Design call: no new stored state on Network. Take out ground_edges, line_names, group_maxima and changed_badges. Each would have to be kept right through every edit, undo, redo and load, and what they save is small. One pass over the lines that reads one small field (a name, a badge) is fine, about a microsecond per hundred lines; what must go is building whole tables per edit, such as edges_info() for every piece, or one worker call per line. So: next_line_name and the copy name are one pass in Rust; the ground wait asks Rust for blueprint pieces only, found by one pass over pieces testing their blueprint flag; tidyLineFares gets the changed or deleted line ids from the edit's own answer if it already has them, otherwise one pass. copy_line as one answered edit stays as planned. If a pass turns out slow on the Asia save, report the number instead of adding a cache.
+
 Written 12-20 against master 8d6678300 by p6567 (Opus, read-only). Paths are under `trainworld/sim/src/track/` unless they
 start with `app/` or `docs/`. Design: notes/edit-independent-of-save-size-2026-12-14.md sections 2, 4 and 5; guard:
 notes/edit-speed-guard-plan.md; landings 5 and 10-11 as planned: notes/T-6560-plan.md, T-6565-plan.md, T-6566-plan.md. Nothing run.
