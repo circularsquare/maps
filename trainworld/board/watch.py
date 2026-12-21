@@ -118,13 +118,13 @@ def next_launch(r, upnext, planned=(), heads=None):
     counts = tasks.waiting_counts(heads)
     pool = tasks.chain_first(list(upnext) + list(planned), heads)
     for t in pool:
-        tree = "t" + t.split("-")[1]
+        tree = brief.task_tree(t)
         try:
             plans = tasks.plan_files(r, t, brief.task_block(r.root, t))
-            files, _ = brief.production_files(r.root, t, plans)
+            files = brief.production_files(r.root, t, plans)["files"]
         except tasks.PlanError:
             continue
-        problems = tasks.launch_refusal(r, [t], tree, files or [])
+        problems = tasks.launch_refusal(r, [t], tree, files)
         hint = ""
         if problems:
             if len(problems) != 1 or problems[0][0] != "commit":
@@ -135,8 +135,9 @@ def next_launch(r, upnext, planned=(), heads=None):
                 continue
             hint = f"commit {paths}, then: "
         notes = ([f"{counts[t]} wait on it"] if counts.get(t) else []) + (
-            [f"not in Up next: tasks.py upnext add {t} first"] if t not in upnext else []) + ["--files from its plan"]
-        return t, f"start {t} ({'; '.join(notes)}): {hint}tasks.py launch {tree} --task {t} --tree {tree}"
+            [f"not in Up next: tasks.py upnext add {t} first"] if t not in upnext else [])
+        detail = f" ({'; '.join(notes)})" if notes else ""
+        return t, f"start {t}{detail}: {hint}brief.py {t}"
     return None, None
 
 

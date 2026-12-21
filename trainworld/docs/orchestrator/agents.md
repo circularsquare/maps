@@ -57,14 +57,14 @@ have been going faster), and tell her which.
 - **"Like it is now"** (her 12-14, after "43% like current" became 43% and made lines thinner): when Anita says something should stay like it is now, the task says "unchanged from today", never a number. Before she sees a picture, compare it with her own words.
 - **Below the target**, the board watch's idle line names the top Up next task to start. During a freeze only ready in-scope work
   counts. Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready, not to fill a slot.
-- **The brief**: `venv\Scripts\python.exe trainworld/tools/brief.py` (usage at its top), with `--out <file>`; a TODO.md short-term item
-  goes in verbatim with `--todo`, her exact words on the task with `--her-words`. It collects what is filed under the task id (plan
-  and check, plans its entry names or its `{after:}` task has, reviews and diagnoses with the id in their file names, its repeats.md
-  entry), so file them by id instead of retyping paths.
-- **The launch**: `brief.py` prints one PowerShell line on stderr: the whole `tasks.py launch` (it only puts the agent on the board), then
-  the command that starts the worker, run only if the launch succeeded. `--files` comes from the plan's "Production files" block, and
-  what was left out of it is listed above the line. A Claude builder's command prints an Agent call to make (a
-  `tw-builder` subagent; `claude_agent.py start` is the fallback).
+- **Start a planned task** with `venv\Scripts\python.exe trainworld/tools/brief.py T-123`. It saves the brief in
+  `artifacts/trainworld/scratch/orchestrator/brief-t123.md`, runs `tasks.py launch` and starts the worker on success.
+  For a Claude builder, make the printed Agent call. Use `--no-start` for just the brief and resolved file list.
+  The plan supplies one Production files block. Give each file with its folder. A short path must have a unique match on
+  master. A new file needs an existing parent folder. Without a block, supply `--files a,b#fn` or `--files none`.
+  Override defaults with `--tree`, `--model` or `--kind` (sim for sim changes, otherwise logic for app, otherwise tooling).
+  Pass `--trivial`, `--diagnosis`, `--anita-ok` and `--her-ok` directly to the brief. It collects plans, reviews, diagnoses and repeats by task id.
+  Use `--todo` for a verbatim short-term item and `--her-words` for her exact words.
 - For a Helium worker running only speed tests with no edits, use
   `tasks.py launch <name> --task T-123 --tree <tree> --bench-only "Measure NYC edit time"` before `gemini_agent.py start <name> --model helium`.
   Omit `--files`. The launch records the reason, claims no files, skips overlap and leaves the retry count unchanged.
@@ -76,9 +76,9 @@ have been going faster), and tell her which.
 
 ## Overlap (`checks/overlap.mjs`)
 
-- **Launch a writing tree with `--files`**, the code files it will change: `.rs`/`.ts`/`.tsx`/`.mjs`/`.js` as `path#fn1#fn2` for functions or
+- **For a manual launch, give `tasks.py launch` `--files`**, the code files it will change: `.rs`/`.ts`/`.tsx`/`.mjs`/`.js` as `path#fn1#fn2` for functions or
   items, `#use` for use/import lines, or `path#*` to hold the whole file on purpose. Folders and bare code files are refused; an
-  unknown function name counts as the whole file. Docs (`docs/`, `wiki/`, any `.md`) and test files never count, so they are never listed.
+  unknown function name counts as the whole file. Docs (`docs/`, `wiki/`, any `.md`) are ignored.
 - **A brief that has the worker rebase its tree** names `agent-tree.mjs continue <t>` for resolved conflicts (`git add` is refused).
 - **The launch refuses**, naming the owner and shared functions, when they meet another open tree's changed or declared parts or the main
   tree's uncommitted files (commit those first, so the tree starts with them), and refuses an undeclared tree while another owner

@@ -405,7 +405,11 @@ PLAN_CALL = "**Call made mid-build, "
 PLAN_VERDICT = re.compile(r"\A(?!.*simpler\s+exists).*VERDICT:\s*simplest", re.S | re.I)
 PLAN_FIELD = re.compile(r"\bPlan: *(\S+?)[.,;)]*(?=\s|$)")
 PLAN_BLOCK = re.compile(r"^#+ [^\n]*production files[^\n]*\n(.*?)(?=^#|\Z)", re.S | re.M | re.I)
-PLAN_PATH = re.compile(r"(?<![\w./#-])(?:(?:[A-Za-z]:)?/)?(?:[\w.-]+/)+[\w.-]+\.[A-Za-z]\w*(?:#[\w$*]+)*")
+PLAN_PATH = re.compile(
+    r"(?<![\w./#-])(?:(?:[A-Za-z]:)?/)?"
+    r"(?:(?:[\w.-]+/)+[\w.-]*[\w-]|(?:[\w.-]+/)+|[\w.-]+\.[A-Za-z]\w*)"
+    r"(?:#[\w$*]+)*(?![\w/-])"
+)
 
 
 class PlanError(ValueError):
@@ -506,7 +510,7 @@ def files_for_plan(plan):
 
 
 def production_blocks(tid, plans):
-    """Only the first block supplies --files, but the worker needs access to every block."""
+    """Collect every block so both launch paths check the entire plan."""
     blocks = {}
     for plan in plans:
         body = next(plan_texts([plan]), "")

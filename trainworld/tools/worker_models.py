@@ -28,5 +28,14 @@ def is_builder(name):
     return worker_model(name) in MODELS["claude"]
 
 
+def display_name(model):
+    return next((name.title() for models in MODELS.values() for name, value in models.items() if value == model), model)
+
+
+def code_model(files, tests):
+    production = {entry.partition("#")[0] for entry in files if not entry.startswith("trainworld/checks/")} - set(tests)
+    return "neon" if production and all(p.startswith("trainworld/sim/") for p in production) else "astra"
+
+
 def checker(builder_model):
     return MODELS["claude"]["opus"] if worker_model(builder_model).startswith("gemini") else MODELS["gemini"]["neon"]

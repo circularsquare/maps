@@ -32,7 +32,7 @@ loading or memory, judged on bytes and memory; and before a publish. At release,
 1. One Gemini adversarial pass over everything since the last publish, split by area, given each change's Goal (not the builders' reports) and
    `notes/release-findings.md`; one fix round; one full text and translation sweep across all locales (`i18n.mjs` + player wording); then the
    skill's checks. Clear the list after the publish.
-   Generate the translation job with `trainworld/tools/brief.py --kind translate --tree <release-tree>` and never rebase that tree.
+   Generate the translation job with `trainworld/tools/brief.py <task-id> --no-start --kind translate --files none --tree <release-tree>` and never rebase that tree.
 2. Before smoke, start both checks early in the background from the maps root on the release commit on master.
    Run `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (about 8 minutes) alongside
    `node trainworld/checks/held-saves.mjs` (all 40 saves, about 10 minutes). Use the main tree's WASM.

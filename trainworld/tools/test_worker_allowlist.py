@@ -638,10 +638,10 @@ class BriefCommands(Rooted):
                 words = cmd.split()
                 self.assertTrue(any(wl._codex_rule(words[:i], "allow") in rules for i in range(1, len(words) + 1)), cmd)
 
-    def build(self, ids="none", kind="tooling"):
+    def build(self, kind="tooling"):
         root = twpaths.main()
         Path(root, "TASKS.md").write_text("- T-1 [ ] Do a thing\n", encoding="utf-8")
-        a = argparse.Namespace(task="T-1", kind=kind, model="opus", tree="t1", port=6123, ids=ids,
+        a = argparse.Namespace(task="T-1", kind=kind, model="opus", tree="t1",
                                decisions=None, invariant=False, todo=None)
         return brief.build(a, str(root))
 
@@ -669,15 +669,16 @@ class BriefCommands(Rooted):
                 self.assertTrue(wl.agy_ok(cmd, **g), cmd)
 
     def test_every_command_the_brief_gives_is_allowed(self):
-        for ids in ("none", "T-2"):
-            text = self.build(ids)
-            cmds = re.findall(r"(?:\bpython|\bnode|venv/Scripts/python\.exe) trainworld/[\w/.-]+\.(?:py|mjs)"
-                              r"(?: continue [\w.-]+| \d+)?", text)
-            self.assertTrue(cmds)
-            for cmd in cmds:
-                self.assertEqual(wl.verdict(cmd, "t1"), {"gemini": True, "claude": True}, cmd)
-            self.assertNotIn("tasks.py", text.replace("Don't run tasks.py", ""))
-            self.assertIn("If a command you need is refused, please don't work around it", text)
+        self.assertIn("brief.py", wl.REFUSED_SCRIPTS)
+        self.assertFalse(any(wl.verdict("venv/Scripts/python.exe trainworld/tools/brief.py T-1", "t1").values()))
+        text = self.build()
+        cmds = re.findall(r"(?:\bpython|\bnode|venv/Scripts/python\.exe) trainworld/[\w/.-]+\.(?:py|mjs)"
+                          r"(?: continue [\w.-]+| \d+)?", text)
+        self.assertTrue(cmds)
+        for cmd in cmds:
+            self.assertEqual(wl.verdict(cmd, "t1"), {"gemini": True, "claude": True}, cmd)
+        self.assertNotIn("tasks.py", text.replace("Don't run tasks.py", ""))
+        self.assertIn("If a command you need is refused, please don't work around it", text)
 
     def test_the_gates_run_with_every_option(self):
         cmd = "node trainworld/checks/gates.mjs --change delete --deletes trainworld/notes/T-1.md"

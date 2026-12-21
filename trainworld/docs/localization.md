@@ -212,7 +212,7 @@ diagnostics (`game/currency.ts`, `saveState.ts`, `crashCount.ts`, `freezeTrace.t
 
 ## Translating
 
-For the release sweep, use `trainworld/tools/brief.py --kind translate` on the release tree for all languages and the final sample review.
+For the release sweep, use `trainworld/tools/brief.py <task-id> --no-start --kind translate --files none` on the release tree for all languages and the final sample review.
 
 For a new language, Claude translates and reviews. Each unit of work goes through passes by
 different agents (the reasons: `research/localization.md` 5). The tools are `checks/l10n.mjs` (its header lists

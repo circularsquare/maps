@@ -98,6 +98,18 @@ class Overlap(unittest.TestCase):
             {"file": "trainworld/tools/b.py", "owners": ["the main tree", "a"]},
         ])
 
+    def test_declare_short_paths_and_new_functions(self):
+        self.write(self.maps, "trainworld/other/track/save.rs", "fn save() {}")
+        self.git("add", "trainworld/other")
+        self.git("commit", "-q", "-m", "ambiguous suffix")
+        result = json.loads(self.script(OVERLAP, "console.log(JSON.stringify(m.declarable(process.argv.slice(1))))",
+                                        "track/save.rs", "save.rs", "src/track/save.rs#new", "tools/new.py",
+                                        "sim/src/track", "missing/save.rs", "tools/a.py#fresh", "TASKS.md"))
+        self.assertEqual(result["refused"], ["track/save.rs", "sim/src/track", "missing/save.rs"])
+        self.assertEqual(result["files"], [SAVE + "#*", "trainworld/tools/new.py", "trainworld/tools/a.py"])
+        self.assertEqual(result["added"], ["trainworld/tools/new.py"])
+        self.assertFalse(result["left"])
+
     def test_launch_refuses_meeting_files_and_undeclared_while_a_hotspot_is_held(self):
         code, out = self.launch("c")
         self.assertEqual(code, 2)

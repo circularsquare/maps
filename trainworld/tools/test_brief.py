@@ -43,7 +43,7 @@ class FiledUnderTheId(unittest.TestCase):
         return p
 
     def brief(self, kind="tooling", her_words=None):
-        a = argparse.Namespace(task="T-100", kind=kind, model="m", tree="t100", port=6100, ids="none", decisions=None,
+        a = argparse.Namespace(task="T-100", kind=kind, model="m", tree="t100", decisions=None,
                                her_words=her_words, invariant=False, todo=None)
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
@@ -101,10 +101,8 @@ class FiledUnderTheId(unittest.TestCase):
         for absent in ("Plan:", "Other plans", "Earlier findings", "repeat ask", "Her words", "Edit time"):
             self.assertNotIn(absent, out)
         self.assertEqual(err, "")
-        a = argparse.Namespace(task="T-100", tree="t100", model="m", out=None)
-        launch, _, notes = brief.launch_lines(str(self.root), a)
-        self.assertIn("--files '<files>' --trivial \"<why>\"", launch)
-        self.assertIn('no plan with a "Production files" heading', notes[0])
+        with self.assertRaisesRegex(tasks.PlanError, "Production files"):
+            brief.production_files(str(self.root), "T-100", [])
 
     def test_model_names_on_board_and_worker(self):
         for name, tool, expected in (
@@ -119,15 +117,21 @@ class FiledUnderTheId(unittest.TestCase):
             ("claude-fable-5-2", "builder.py new", "fable"),
         ):
             with self.subTest(name=name):
-                a = argparse.Namespace(task="T-100", tree="t100", model=name, out=None)
-                launch, start, _ = brief.launch_lines(str(self.root), a)
-                self.assertIn(f"--model {expected} ", launch)
-                self.assertIn(f"{tool} t100 ", start)
-                self.assertTrue(start.endswith(f"--model {expected}"), start)
+                a = argparse.Namespace(task="T-100", tree="t100", model=brief.worker_models.worker_model(name),
+                                       trivial=None, diagnosis=None, her_ok=None, anita_ok=None, kind="tooling")
+                with mock.patch.object(brief, "command", return_value=SimpleNamespace(returncode=0, stdout="Agent call")) as cmd, \
+                        contextlib.redirect_stdout(io.StringIO()) as output:
+                    brief.start(a, "b.md", [])
+                launch, start = [call.args for call in cmd.call_args_list]
+                self.assertEqual(launch[-2:], ("--model", expected))
+                self.assertEqual(start[:3], (*tool.split(), "t100"))
+                self.assertEqual(start[start.index("--model") + 1], expected)
+                if tool.startswith("builder"):
+                    self.assertIn("Agent call", output.getvalue())
 
     def test_vite_line_only_for_claude_builders(self):
         for model, expect in (("opus", True), ("sonnet", True), ("gpt-6.3-astra", False), ("gemini-4-neon-medium", False)):
-            a = argparse.Namespace(task="T-100", kind="tooling", model=model, tree="t100", port=6100, ids="none",
+            a = argparse.Namespace(task="T-100", kind="tooling", model=model, tree="t100",
                                    decisions=None, her_words=None, invariant=False, todo=None)
             out = brief.build(a, str(self.root))
             if expect:
@@ -139,7 +143,8 @@ class FiledUnderTheId(unittest.TestCase):
 
     def test_plan_approved_only_with_a_passing_check(self):
         self.write("notes/T-100-plan.md", "plan")
-        self.assertNotIn("--trivial", brief.launch_lines(str(self.root), argparse.Namespace(task="T-100", tree="t100", model="m", out=None))[0])
+        with self.assertRaisesRegex(tasks.PlanError, "Production files"):
+            brief.production_files(str(self.root), "T-100", [str(self.root / "notes/T-100-plan.md")])
         out, err = self.brief()
         self.assertIn("Plan: trainworld/notes/T-100-plan.md is a draft plan", out)
         self.assertIn("T-100's plan has no passing check", err)
@@ -322,7 +327,7 @@ class CommittedPlan(unittest.TestCase):
         return p
 
     def build_brief(self, tid="T-100"):
-        a = argparse.Namespace(task=tid, kind="tooling", model="m", tree="t100", port=6100, ids="none", decisions=None,
+        a = argparse.Namespace(task=tid, kind="tooling", model="m", tree="t100", decisions=None,
                                invariant=False, todo=None)
         with contextlib.redirect_stderr(io.StringIO()):
             return brief.build(a, str(self.root))
@@ -388,24 +393,82 @@ class CommittedPlan(unittest.TestCase):
             self.build_brief()
         self.assertIn("commit trainworld/notes/T-80-plan.md first", str(cm.exception))
 
-    def test_launch_lines_are_complete_from_the_plans_production_files(self):
-        self.write("sim/src/a.rs", "type Alias = u8;\nfn one() {}\nfn two() {}\n")
-        self.git("add", "trainworld/sim")
+    def invoke(self, *args, results=None, code=0):
+        output = io.StringIO()
+        answers = [SimpleNamespace(returncode=status, stdout=text) for status, text in
+                   (results if results is not None else [(0, ""), (0, "")])]
+        with mock.patch.object(brief, "command", side_effect=answers) as cmd, \
+                contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            actual = brief.main(["T-100", *args])
+        self.assertEqual(actual, code, output.getvalue())
+        return output.getvalue(), [call.args for call in cmd.call_args_list]
+
+    def test_launch_and_start_from_plan(self):
+        self.write("sim/src/net/a.rs", "type Alias = u8;\nfn one() {}\nfn two() {}\n")
+        self.write("app/src/i18n/en.json", "{}")
+        self.write("notes/T-100-plan.md", "# Plan\n\n## Production files (for --files)\n"
+                   "net/a.rs#Alias#one#missing,trainworld/sim/src/net/new.rs#fresh\n"
+                   "app/src/i18n/en.json\ntrainworld/docs/x.md, trainworld/changelog/next.json\n"
+                   "CLAUDE.md DECISIONS.md\nsim/src/net/a.rs is also T-9's.\n\n## Estimate\nsim/src/other.rs#far\n")
+        self.write("notes/T-100-check.md", "VERDICT: simplest\n")
+        self.git("add", "trainworld")
+        self.git("commit", "-q", "-m", "plan")
+        diagnosis = 'tested "a b" against the old premise'
+        messages = "T-100: marked\nboard: t100 on T-100\nup next: dropped T-100\nwarning: w\ncaution: c\nRECONSIDER x\n"
+        out, (launch, start) = self.invoke("--diagnosis", diagnosis, results=[(0, messages), (0, "worker")])
+        path = self.maps / "artifacts/trainworld/scratch/orchestrator/brief-t100.md"
+        files = "trainworld/sim/src/net/a.rs#Alias#one,trainworld/sim/src/net/new.rs#*,trainworld/app/src/i18n/en.json"
+        common = ("--task", "T-100", "--tree", "t100", "--model", "gpt-6.3-astra")
+        self.assertEqual(launch, ("tasks.py", "launch", "t100", *common, "--files", files, "--diagnosis", diagnosis))
+        self.assertEqual(start, ("codex_agent.py", "start", "t100", "--brief", str(path), *common, "--new-tree"))
+        self.assertIn("Kind: Trip figures, sim", path.read_text(encoding="utf-8"))
+        self.assertIn("warning: w\ncaution: c\nRECONSIDER x\nstarted t100: Astra on T-100, sim budget, 3 files held", out)
+        self.assertIn("sim/src/net/new.rs (held), not held: sim/src/net/a.rs#missing", out)
+        self.assertNotIn("board:", out)
+        preview, calls = self.invoke("--no-start", results=[])
+        self.assertFalse(calls)
+        self.assertIn(files, preview)
+        self.assertIn(str(path), preview)
+        self.assertNotIn("(held)", preview)
+
+    def test_defaults_from_resolved_files(self):
+        for rel in ("sim/src/net/a.rs", "app/src/a.ts", "tools/a.py", "checks/a.mjs", "tools/test_a.py"):
+            self.write(rel, "x")
+        self.git("add", "trainworld")
         self.git("commit", "-q", "-m", "code")
-        self.write("notes/T-100-plan.md", "# Plan\n\n## Production files (for --files)\nPlus wasm/a_tests.rs.\n```\n"
-                                          "trainworld/sim/src/a.rs#Alias#one#missing,trainworld/sim/src/new.rs#fresh\n"
-                                          "app/src/i18n/en.json\ntrainworld/docs/x.md, trainworld/changelog/next.json\n```\n"
-                                          "`sim/src/a.rs` is also T-9's.\n\n## Estimate\n`sim/src/other.rs#far`\n")
-        for folder in ("app", "docs", "changelog"):
-            (self.root / folder).mkdir()
-        a = argparse.Namespace(task="T-100", tree="t100", model="gemini-4-neon-medium", out="b.md")
-        launch, start, notes = brief.launch_lines(str(self.root), a)
-        self.assertTrue(launch.endswith("tasks.py launch t100 --task T-100 --tree t100 --model gemini-4-neon-medium --files "
-                                        "'trainworld/sim/src/a.rs#Alias#one,trainworld/sim/src/new.rs#*,trainworld/app/src/i18n/en.json'"), launch)
-        self.assertTrue(start.endswith(f'gemini_agent.py start t100 --brief "{os.path.abspath("b.md")}" --task T-100 --tree t100 '
-                                       "--new-tree --model gemini-4-neon-medium"), start)
-        self.assertEqual(notes, ["left out of --files, not in master's file: trainworld/sim/src/a.rs#missing",
-                                 "left out of --files, not a path from trainworld/: wasm/a_tests.rs"])
+        for files, model, kind in (("net/a.rs,tools/test_a.py,checks/a.mjs,docs/x.md", "Neon", "sim"),
+                                   ("app/src/a.ts", "Astra", "logic"), ("tools/a.py", "Astra", "tooling")):
+            out, (launch, start) = self.invoke("--files", files)
+            self.assertIn(f"{model} on T-100, {kind} budget", out)
+            self.assertEqual(len(out.splitlines()), 2)
+            self.assertNotIn("--trivial", launch)
+            self.assertEqual(start[0], "gemini_agent.py" if model == "Neon" else "codex_agent.py")
+
+    def test_refused_files_never_write(self):
+        for entry in ("compile.rs", "sim/src/track/", "net/missing.rs", "tools/brief.py"):
+            self.write("notes/T-100-plan.md", "## Production files\n" + entry)
+            out, calls = self.invoke(code=2, results=[])
+            self.assertIn(entry, out)
+            self.assertFalse(calls)
+        for args in (["--files", "none"], ["--files", "tools/a.py"]):
+            self.assertIn("remove --files", self.invoke(*args, code=2, results=[])[0])
+        self.write("notes/T-100-check.md", "## Production files\nanother.py")
+        self.assertIn("2 Production files blocks", self.invoke(code=2, results=[])[0])
+        self.assertFalse(brief.twpaths.scratch("orchestrator").exists())
+
+    def test_launch_refusal_and_start_failure(self):
+        refusal = "Not launched: busy\nwait for other tree\nor change the plan\n"
+        out, (launch,) = self.invoke("--files", "none", "--trivial", "small", results=[(2, refusal)], code=2)
+        self.assertNotIn("--files", launch)
+        self.assertEqual(launch[-2:], ("--trivial", "small"))
+        self.assertEqual(out, "Not started: " + refusal)
+        out, (launch, start, release) = self.invoke("--tree", "t100b", "--files", "none", "--model", "helium",
+                                                   results=[(0, ""), (1, "start failed"), (0, "")], code=2)
+        self.assertIn("start failed", out)
+        self.assertEqual(release, ("tasks.py", "release", "t100b"))
+        self.assertIn("gemini-helium-xhigh", start)
+        self.assertEqual(launch[2], start[2])
+        self.assertEqual(start[2], "t100b")
 
     def test_gitignored_artifact_plan_allowed(self):
         self.write("artifacts/trainworld/review/shared.md", "plan\nVERDICT: simplest\n", base=self.maps)

@@ -153,10 +153,10 @@ class LandTest(unittest.TestCase):
 class IdleTest(unittest.TestCase):
     def setUp(self):
         overlap = mock.patch.object(watch.tasks, "overlap_refusal", return_value="")
-        files = mock.patch.object(watch.brief, "production_files", return_value=(None, []))
+        files = mock.patch.object(watch.brief, "production_files", return_value={"files": []})
         self.overlap = overlap.start()
         self.addCleanup(overlap.stop)
-        files.start()
+        self.files = files.start()
         self.addCleanup(files.stop)
 
     def test_start_ranks_planned_add_suggestions_by_chain(self):
@@ -182,8 +182,8 @@ class IdleTest(unittest.TestCase):
             with mock.patch.object(watch.tasks, "UPNEXT_MIN", 3):
                 line = watch.idle_line()
                 self.assertIn(
-                    "start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first; --files from its plan): "
-                    "tasks.py launch t5875 --task T-5875 --tree t5875",
+                    "start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first): "
+                    "brief.py T-5875",
                     line,
                 )
                 self.assertNotIn("--files trainworld/", line)
@@ -195,7 +195,7 @@ class IdleTest(unittest.TestCase):
             # When Up next is already at UPNEXT_MIN and the only add suggestion is picked for start, no bare refill tail shows.
             with mock.patch.object(watch.tasks, "UPNEXT_MIN", 1):
                 line = watch.idle_line()
-                self.assertIn("start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first; --files from its plan):", line)
+                self.assertIn("start T-5875 (3 wait on it; not in Up next: tasks.py upnext add T-5875 first):", line)
                 self.assertNotIn("Up next has", line)
 
     def test_reported_or_landing_task_stays_out_of_start_candidates_and_idle_line(self):
@@ -221,12 +221,15 @@ class IdleTest(unittest.TestCase):
         with mock.patch.object(watch.tasks, "free_cores", return_value=(16, 12)):
             line = watch.idle_line()
             self.assertIn("start T-6101", line)
+            self.files.side_effect = watch.tasks.PlanError("cannot resolve path")
+            self.assertIsNone(watch.idle_line())
+            self.files.side_effect = None
             self.assertNotIn("T-5861", line)
             self.assertNotIn("T-5877", line)
             self.assertIsNone(watch.upnext_line())
             dirty = "plan is not committed at HEAD: commit trainworld/notes/T-6101-plan.md first"
             with mock.patch.object(watch.tasks, "uncommitted_plan_error", return_value=dirty):
-                self.assertIn("commit trainworld/notes/T-6101-plan.md, then: tasks.py launch t6101", watch.idle_line())
+                self.assertIn("commit trainworld/notes/T-6101-plan.md, then: brief.py T-6101", watch.idle_line())
                 self.overlap.return_value = "busy"
                 self.assertIsNone(watch.idle_line())
             self.assertIsNone(watch.idle_line())

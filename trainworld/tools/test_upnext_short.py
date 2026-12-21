@@ -56,11 +56,11 @@ class UpnextShort(unittest.TestCase):
         self.assertEqual(self.add("T-1"), 0)
         with mock.patch.object(tasks, "free_cores", return_value=(16, 12)), \
                 mock.patch.object(tasks, "overlap_refusal", return_value=""), \
-                mock.patch.object(watch.brief, "production_files", return_value=(None, [])), \
+                mock.patch.object(watch.brief, "production_files", return_value={"files": []}), \
                 mock.patch.object(watch, "tw", return_value=Path(self.r.root)):
             line = watch.idle_line()
             self.assertIn("running 1 agents", line)
-            self.assertIn("start T-1 (--files from its plan): tasks.py launch t1 --task T-1 --tree t1", line)
+            self.assertIn("start T-1: brief.py T-1", line)
             self.assertNotIn("--files trainworld/", line)
             self.assertIn("Up next has 1 startable", line)
             self.assertIn("plan needed: T-2", line)

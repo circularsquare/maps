@@ -29,8 +29,8 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
   planned work is ready, and keep plans ahead of free slots (her 12-19: "lets try to keep a good number of tasks going in
   parallel. especially sine we're no longer juts working on track tasks").
 - **Which model does what:**
-  - Code, trivial edits included: all of `sim/`, track included, goes to Neon (`gemini_agent.py`) (her 12-17: "lets swap over some
-    more tasks to neon"); app, UI and tooling, and a task that changes both `sim/` and app code, go to Astra (`codex_agent.py`, same
+  - Code, trivial edits included, follows `code_model` in `tools/worker_models.py` (her 12-17, "lets swap over some
+    more tasks to neon"). Neon uses `gemini_agent.py` and Astra uses `codex_agent.py` (same
     forms), whose usage needs no rationing. Either takes the other's work when that one is out of usage
     or can't run it; Opus (`builder.py new --model opus`) only when neither can.
   - **Helium** (`--model helium`, which is xhigh effort; a trial, her 12-20: "we can use helium xhigh effort on simple routine well scoped
