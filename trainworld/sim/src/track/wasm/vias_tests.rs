@@ -475,6 +475,7 @@ fn add_bypass_crossovers(t: &mut TrackApi, a_ja: u32, jb_b: u32, ja: u32, jb: u3
         assert_eq!(t.add_route(&ends(at_node(t, n1), at_node(t, n2)), &[], 1, false), 0, "{}", t.issues());
     }
     t.set_route_join(&[]);
+    assert_eq!(t.construct_all(), 0, "{}", t.issues());
     let (n500, n5500) = (node_near(t, 500.0, 0.0), node_near(t, 5500.0, 0.0));
     for (m, n) in [(n500, ja), (jb, n5500)] {
         let app = (0..t.w.net.edge_count() as u32)

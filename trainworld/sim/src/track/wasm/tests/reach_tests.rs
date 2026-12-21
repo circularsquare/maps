@@ -1077,6 +1077,44 @@ fn t7329_prices_joined_passage_and_scissors() {
     assert_eq!(t.set_station_props(m1, 240, "Mid".into()), 0, "{}", t.issues());
     assert_eq!(t.set_station_props(m2, 240, "Mid2".into()), 0, "{}", t.issues());
     assert_prices_agree(&mut t, "two_stations_one_xo");
+
+    // 5. Two close blueprint stations over two crossovers (folded from t7329_two_close_blueprint_stations_over_two_crossovers).
+    let mut s = scenes::straight(2, 2400.0, &[(300.0, "A"), (1800.0, "B")]);
+    let (st_a, st_b) = (s.stations[0], s.stations[1]);
+    draw_xo(&mut s.a, 400.0, -2.0, 480.0, 2.0);
+    draw_xo(&mut s.a, 1620.0, 2.0, 1700.0, -2.0);
+    let unbuilt_edges: Vec<u32> = (0..s.a.w.net.edge_count() as u32)
+        .filter(|&e| s.a.w.net.edge_ok(e) && !s.a.w.net.edge_built[e as usize])
+        .collect();
+    assert_eq!(s.a.construct(&unbuilt_edges, &[st_b]), 0, "{}", s.a.issues());
+    assert!(!s.a.w.net.station_built(st_a) && s.a.w.net.station_built(st_b));
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[st_a, st_b], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
+    draw_xo(&mut s.a, 610.0, -2.0, 690.0, 2.0);
+    let xo2_edges: Vec<u32> = (0..s.a.w.net.edge_count() as u32)
+        .filter(|&e| s.a.w.net.edge_ok(e) && !s.a.w.net.edge_built[e as usize])
+        .collect();
+    assert_eq!(s.a.construct(&xo2_edges, &[]), 0, "{}", s.a.issues());
+    let e2 = edge_under(&s.a, 790.0, 0.0);
+    assert_eq!(s.a.add_station_as(3, e2, 790.0, 0.0, 80, "M2".into(), scenes::TEMPLATE_SIDE, 2, 790.0, 0.0), 0, "{}", s.a.issues());
+    let m2 = s.a.last_stations()[0];
+    assert_eq!(s.a.set_station_props(st_a, 400, "A".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_station_props(m2, 400, "M2".into()), 0, "{}", s.a.issues());
+    assert!(s.a.line_crossovers(l).iter().any(|&c| s.a.crossover_spot(c)[0] < 500.0), "L should start on xo1");
+    assert!(st_a < m2, "clears run in node id order");
+    assert!(!s.a.w.net.crossovers_in_way(st_a).is_empty() && !s.a.w.net.crossovers_in_way(m2).is_empty());
+
+    assert_prices_agree(&mut s.a, "terminus_then_mid");
+    assert!(s.a.runs_join(l) && !s.a.line_broken(l), "line broke on Construct");
+    assert!(
+        s.a.line_crossovers(l).iter().any(|&c| {
+            let x = s.a.crossover_spot(c)[0];
+            s.a.w.net.edge_built[c as usize] && (500.0..590.0).contains(&x)
+        }),
+        "expected built replacement crossover in 500..590"
+    );
+    assert_no_xo_in(&s.a, 100.0, 500.0);
+    assert_no_xo_in(&s.a, 590.0, 990.0);
 }
 
 #[test]
@@ -1229,46 +1267,6 @@ fn t7329_end_station_no_room_and_node_station() {
     assert!(ns.a.platform_cost(&[end_node], 340) > 0.0, "node station still priced at click");
     assert_eq!(ns.a.set_station_props(end_node, 340, "NodeSt".into()), 0, "{}", ns.a.issues());
     assert!(nc0 - ns.a.cash() > 0.0, "node station still charged at click");
-}
-
-#[test]
-fn t7329_two_close_blueprint_stations_over_two_crossovers() {
-    let mut s = scenes::straight(2, 2400.0, &[(300.0, "A"), (1800.0, "B")]);
-    let (st_a, st_b) = (s.stations[0], s.stations[1]);
-    draw_xo(&mut s.a, 400.0, -2.0, 480.0, 2.0);
-    draw_xo(&mut s.a, 1620.0, 2.0, 1700.0, -2.0);
-    let unbuilt_edges: Vec<u32> = (0..s.a.w.net.edge_count() as u32)
-        .filter(|&e| s.a.w.net.edge_ok(e) && !s.a.w.net.edge_built[e as usize])
-        .collect();
-    assert_eq!(s.a.construct(&unbuilt_edges, &[st_b]), 0, "{}", s.a.issues());
-    assert!(!s.a.w.net.station_built(st_a) && s.a.w.net.station_built(st_b));
-    let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[st_a, st_b], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
-    draw_xo(&mut s.a, 610.0, -2.0, 690.0, 2.0);
-    let xo2_edges: Vec<u32> = (0..s.a.w.net.edge_count() as u32)
-        .filter(|&e| s.a.w.net.edge_ok(e) && !s.a.w.net.edge_built[e as usize])
-        .collect();
-    assert_eq!(s.a.construct(&xo2_edges, &[]), 0, "{}", s.a.issues());
-    let e2 = edge_under(&s.a, 790.0, 0.0);
-    assert_eq!(s.a.add_station_as(3, e2, 790.0, 0.0, 80, "M2".into(), scenes::TEMPLATE_SIDE, 2, 790.0, 0.0), 0, "{}", s.a.issues());
-    let m2 = s.a.last_stations()[0];
-    assert_eq!(s.a.set_station_props(st_a, 400, "A".into()), 0, "{}", s.a.issues());
-    assert_eq!(s.a.set_station_props(m2, 400, "M2".into()), 0, "{}", s.a.issues());
-    assert!(s.a.line_crossovers(l).iter().any(|&c| s.a.crossover_spot(c)[0] < 500.0), "L should start on xo1");
-    assert!(st_a < m2, "clears run in node id order");
-    assert!(!s.a.w.net.crossovers_in_way(st_a).is_empty() && !s.a.w.net.crossovers_in_way(m2).is_empty());
-
-    assert_prices_agree(&mut s.a, "terminus_then_mid");
-    assert!(s.a.runs_join(l) && !s.a.line_broken(l), "line broke on Construct");
-    assert!(
-        s.a.line_crossovers(l).iter().any(|&c| {
-            let x = s.a.crossover_spot(c)[0];
-            s.a.w.net.edge_built[c as usize] && (500.0..590.0).contains(&x)
-        }),
-        "expected built replacement crossover in 500..590"
-    );
-    assert_no_xo_in(&s.a, 100.0, 500.0);
-    assert_no_xo_in(&s.a, 590.0, 990.0);
 }
 
 #[test]

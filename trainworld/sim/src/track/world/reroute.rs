@@ -3,15 +3,24 @@ use crate::track::ends::{LaidEnds, LEAD_M, MEET_M};
 
 impl TrackWorld {
     pub(crate) fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        self.apply_and_derive_with(op, true, true)
+        self.apply_and_derive_inner(op, true, true, true)
     }
 
     pub(crate) fn apply_and_derive_trial(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        self.apply_and_derive_with(op, false, false)
+        self.apply_and_derive_inner(op, false, false, true)
+    }
+
+    pub(super) fn apply_and_derive_raw(&mut self, op: Op, note: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+        self.apply_and_derive_inner(op, true, note, false)
     }
 
     pub(super) fn apply_and_derive_with(&mut self, op: Op, check_back_watch: bool, note: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        let inv = match self.apply_host_edit(op) {
+        self.apply_and_derive_inner(op, check_back_watch, note, true)
+    }
+
+    fn apply_and_derive_inner(&mut self, op: Op, check_back_watch: bool, note: bool, split_hosts: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+        let res = if split_hosts { self.apply_host_edit(op) } else { self.apply_raw(op) };
+        let inv = match res {
             Ok(i) => i,
             Err(e) => {
                 let t = self.net.take_touch();
@@ -167,12 +176,14 @@ impl TrackWorld {
         } else {
             None
         };
-        let pre = rerouted.then(|| {
+        let mut pre = rerouted.then(|| {
             let info = pre_info.unwrap_or_else(|| impact::op_info(&self.net, &op));
             (impact::Frozen::capture(&self.net, &info, manual_xo), info)
         });
-        let (laid, outer) = rerouted.then(|| marked(&op)).map_or((None, [vec![], vec![]]), |(l, o)| (Some(l), o));
-        let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, watch, !trial)?;
+        let outer = if rerouted { outer_stations(&op) } else { [vec![], vec![]] };
+        let (mut inv, mut t, mut der) = self.apply_and_derive_inner(op, watch, !trial, rerouted)?;
+        let laid = std::mem::take(&mut t.laid);
+        let laid = rerouted.then_some(laid);
         let mut issues = vec![];
         if let Some(laid) = laid.as_ref() {
             // Legacy station cuts use Auto until the batch settles. A new loop needs its ends sooner to turn.
@@ -222,6 +233,12 @@ impl TrackWorld {
         }
         // T-4033: a line's entries on a piece whose tracks were laid again (single doubled, a double made single, the
         // running side flipped) take the track that now runs their way, in the same edit
+        if !t.cuts.is_empty() {
+            if let Some((frozen, info)) = pre.as_mut() {
+                info.follow_cuts(&t.cuts);
+                frozen.follow_cuts(&self.net, &t.cuts);
+            }
+        }
         let ops = pre.as_ref().map_or_else(Vec::new, |(_, info)| self.rekey_ops(&der, &info.widened));
         if !ops.is_empty() {
             if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch, !trial) {
@@ -499,11 +516,13 @@ impl TrackWorld {
             }
         }
         for run in &laid.runs {
-            let carried = net.carried_ways(run);
+            let max_n = run.iter().filter(|&&e| net.edge_ok(e)).map(|&e| net.edge_recs[e as usize].n()).max().unwrap_or(0);
+            let wide: Vec<u32> = run.iter().copied().filter(|&e| net.edge_ok(e) && net.edge_recs[e as usize].n() == max_n).collect();
+            let carried = net.carried_ways(&wide);
             if !carried.iter().any(|&w| w != 0) {
                 continue;
             }
-            for &e in run {
+            for &e in &wide {
                 if !net.edge_ok(e) {
                     continue;
                 }
@@ -623,27 +642,19 @@ fn only_lost_gone_tracks(net: &Network, node: u32, next: &StationData) -> bool {
     kept_ok && lost_gone
 }
 
-/// T-5724, T-5871: what `op` marks laid (`Op::Laid`) and outer-platform stations (`Op::Outer`, by `through`), put together.
-pub(super) fn marked(op: &Op) -> (LaidEnds, [Vec<u32>; 2]) {
-    fn walk(op: &Op, laid: &mut LaidEnds, outer: &mut [Vec<u32>; 2]) {
+/// T-5871: outer-platform stations (`Op::Outer`, by `through`) marked by `op`.
+pub(super) fn outer_stations(op: &Op) -> [Vec<u32>; 2] {
+    fn walk(op: &Op, outer: &mut [Vec<u32>; 2]) {
         match op {
-            Op::Laid(l) => {
-                laid.ends.extend(&l.ends);
-                laid.tracks.extend(&l.tracks);
-                laid.moves.extend(&l.moves);
-                laid.joints.extend(&l.joints);
-                laid.runs.extend(l.runs.iter().cloned());
-                laid.added.extend(l.added.iter().cloned());
-            }
             Op::Outer { stations, through } => outer[usize::from(*through)].extend(stations),
-            Op::Batch(v) => v.iter().for_each(|o| walk(o, laid, outer)),
+            Op::Batch(v) => v.iter().for_each(|o| walk(o, outer)),
             _ => {}
         }
     }
-    let (mut laid, mut outer) = (LaidEnds::default(), [vec![], vec![]]);
-    walk(op, &mut laid, &mut outer);
+    let mut outer = [vec![], vec![]];
+    walk(op, &mut outer);
     outer.iter_mut().for_each(|v| { v.sort_unstable(); v.dedup(); });
-    (laid, outer)
+    outer
 }
 
 
@@ -677,6 +688,7 @@ pub(super) fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Der
     t.joined.extend(t2.joined);
     t.station_places.extend(t2.station_places);
     t.bus_routes.extend(t2.bus_routes);
+    t.cuts.extend(t2.cuts);
     der.crossings.extend(der2.crossings);
 }
 

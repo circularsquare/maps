@@ -754,6 +754,8 @@ impl Network {
         if let Some(bp) = nodes.iter().find(|x| x.s == q64(s)) {
             a.b = bp.node;
             b.a = bp.node;
+            // Raw state only (the 2nd Op::Split in a batch runs before derive): check the crossover mark directly.
+            let linked = self.node_ports[bp.node as usize].ends().iter().any(|&c| self.edge_recs[(c >> 1) as usize].is_crossover());
             // An edit can widen the host in the same batch that materialises this junction.
             let mut next = self.next_end;
             for (left, right) in a.tracks.recs_mut().iter_mut().zip(b.tracks.recs_mut()) {
@@ -761,6 +763,10 @@ impl Network {
                     || crate::track::tracks::BlueprintNode::fresh_ends(&mut next), |r| r.1);
                 left.end[1] = ids[0];
                 right.end[0] = ids[1];
+                if linked {
+                    left.join[1] = Join::Link;
+                    right.join[0] = Join::Link;
+                }
             }
         }
         Ok((node, a, b, s))

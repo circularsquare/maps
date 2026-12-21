@@ -646,6 +646,7 @@ struct MovePlanBefore {
     old_edges_built: f64,
     stations: Vec<MovedStationBefore>,
     old_crossings_built: std::collections::BTreeMap<(u32, u32), f64>,
+    splits: Vec<(u32, u32)>,
     old_passages_built: f64,
     junctions: Vec<(u32, f64)>,
 }

@@ -45,53 +45,55 @@ fn gather_members(members: &[u32], station: impl Fn(u32) -> (Vec<u32>, Vec<Sprea
 pub(crate) struct Covered(Vec<(u32, u8)>);
 
 impl Covered {
-    fn has_piece(&self, piece: u32) -> bool {
-        self.0.binary_search_by_key(&piece, |&(e, _)| e).is_ok()
-    }
-
-    fn has_track(&self, piece: u32, key: u8) -> bool {
-        self.0.binary_search(&(piece, key)).is_ok()
+    fn has_piece(&self, piece: u32) -> bool { self.0.binary_search_by_key(&piece, |&(e, _)| e).is_ok() }
+    fn has_track(&self, piece: u32, key: u8) -> bool { self.0.binary_search(&(piece, key)).is_ok() }
+    pub(crate) fn follow_cut(&mut self, cut: &crate::track::world::TrackRemap) {
+        let crate::track::world::TrackRemap::Split { edge, new_edge, .. } = *cut else { return };
+        let add: Vec<_> = self.0.iter().filter(|&&(e, _)| e == edge).map(|&(_, k)| (new_edge, k)).collect();
+        if !add.is_empty() { self.0.extend(add); self.0.sort_unstable(); self.0.dedup(); }
     }
 }
 
 /// Scope of a spread solve: optional track restriction (`allowed`) and built crossovers (`gone`)
 /// that constructing its blueprint stations will remove.
 #[derive(Clone, Copy, Default)]
-pub(super) struct SpreadScope<'a> {
-    pub(super) allowed: Option<&'a Covered>,
-    pub(super) gone: &'a [u32],
-}
+pub(super) struct SpreadScope<'a> { pub(super) allowed: Option<&'a Covered>, pub(super) gone: &'a [u32] }
 
 #[derive(Clone, Copy)]
-pub(crate) enum Room<'a> {
-    Others(&'a [u32]),
-    Own,
-    Squeeze,
-}
+pub(crate) enum Room<'a> { Others(&'a [u32]), Own, Squeeze }
 
 #[derive(Clone)]
-pub(crate) struct Before {
-    pub(crate) pushes: Vec<Push>,
-    plats: Vec<SpreadPlatform>,
-}
+pub(crate) struct Before { pub(crate) pushes: Vec<Push>, plats: Vec<SpreadPlatform> }
 
 impl Before {
     pub(crate) fn combined<'a>(mut groups: impl Iterator<Item = &'a Self>) -> Option<std::borrow::Cow<'a, Self>> {
         let mut all = std::borrow::Cow::Borrowed(groups.next()?);
         for group in groups {
-            let merged = all.to_mut();
-            for &p in &group.pushes {
-                if !merged.pushes.contains(&p) {
-                    merged.pushes.push(p);
-                }
-            }
-            for &p in &group.plats {
-                if !merged.plats.contains(&p) {
-                    merged.plats.push(p);
-                }
-            }
+            let m = all.to_mut();
+            for &p in &group.pushes { if !m.pushes.contains(&p) { m.pushes.push(p); } }
+            for &p in &group.plats { if !m.plats.contains(&p) { m.plats.push(p); } }
         }
         Some(all)
+    }
+
+    pub(crate) fn follow_cut(&mut self, cut: &crate::track::world::TrackRemap) {
+        let crate::track::world::TrackRemap::Split { edge, new_edge, len1, .. } = *cut else { return };
+        if self.pushes.iter().any(|p| p.piece == edge) {
+            let mut next = Vec::with_capacity(self.pushes.len() + 2);
+            for p in std::mem::take(&mut self.pushes) {
+                if p.piece == edge { crate::track::lateral::slice_push(p, [edge, new_edge], len1, 0.0, [0.0; 2], &mut next); } else { next.push(p); }
+            }
+            self.pushes = next;
+        }
+        if self.plats.iter().any(|&(e, ..)| e == edge) {
+            let mut next = Vec::with_capacity(self.plats.len() + 2);
+            for (e, k, lo, hi, f) in std::mem::take(&mut self.plats) {
+                if e != edge { next.push((e, k, lo, hi, f)); continue; }
+                if lo < len1 - 1e-6 { next.push((edge, k, lo, hi.min(len1), f)); }
+                if hi > len1 + 1e-6 { next.push((new_edge, k, (lo - len1).max(0.0), hi - len1, f)); }
+            }
+            self.plats = next;
+        }
     }
 }
 

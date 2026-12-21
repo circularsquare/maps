@@ -240,6 +240,9 @@ impl TrackWorld {
         t: &mut super::net::Touch,
         der: &mut super::net::Derived,
     ) -> Vec<Issue> {
+        if !t.cuts.is_empty() {
+            plan.follow_cuts(&t.cuts);
+        }
         let mut spread_issues = vec![];
         let mut was = plan.join_targets;
         let mut planned_validate = vec![];
@@ -442,7 +445,7 @@ impl TrackWorld {
                 merge_derived(t, der, touched, derived);
                 *inv = Op::Batch(vec![undo, std::mem::replace(inv, Op::Batch(vec![]))]);
             } else {
-                let _ = self.apply_and_derive_with(undo, true, note);
+                let _ = self.apply_and_derive_raw(undo, note);
             }
         }
         let net = &self.net;
@@ -641,6 +644,7 @@ impl TrackWorld {
         }
         let mut undo = UndoLog::default();
         undo.apply(self, op)?;
+        self.net.touch.cuts.clear();
         let splits = self.net.planned_splits(nodes);
         if !splits.is_empty() {
             undo.apply(self, Op::Batch(splits))?;
@@ -857,7 +861,11 @@ impl TrackWorld {
                 Op::DailySchedule { id, daily: n.set_daily(id as usize, daily) }
             }
             Op::MovePlan(plan) => Op::MovePlan(std::mem::replace(&mut n.move_plan, plan)),
-            Op::Laid(_) | Op::Outer { .. } => Op::Batch(vec![]),
+            Op::Laid(l) => {
+                n.touch.laid.push(&l);
+                Op::Batch(vec![])
+            }
+            Op::Outer { .. } => Op::Batch(vec![]),
             Op::Spread { node, pushes } => Op::Spread { node, pushes: n.set_station_spread(node, pushes) },
             Op::JoinSpread { target, parts } => {
                 let mut changes: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = vec![];
@@ -1001,6 +1009,8 @@ impl TrackWorld {
                 ops.extend(spread_ops);
                 carry_lines(n, &mut ops, &[], std::slice::from_ref(&remap));
                 undo.apply(self, Op::Batch(ops))?;
+                self.net.touch.laid.follow_cut(&remap);
+                self.net.touch.cuts.push(remap);
                 undo.into_op()
             }
             Op::DeleteEdge { id } => {
@@ -1121,6 +1131,23 @@ impl SpreadBefore {
             .filter(|w| w.nodes.iter().any(|&n| net.node_ok(n) && net.spread_node(n) == sn))
             .map(|w| &w.spread))
     }
+
+    fn follow_cut(&mut self, cut: &TrackRemap) {
+        let TrackRemap::Split { edge, new_edge, len1, .. } = *cut else { return };
+        if self.plats.iter().any(|&(e, ..)| e == edge) {
+            let mut next = Vec::with_capacity(self.plats.len() + 2);
+            for (e, k, lo, hi) in std::mem::take(&mut self.plats) {
+                if e != edge { next.push((e, k, lo, hi)); continue; }
+                if lo < len1 - 1e-6 { next.push((edge, k, lo, hi.min(len1))); }
+                if hi > len1 + 1e-6 { next.push((new_edge, k, (lo - len1).max(0.0), hi - len1)); }
+            }
+            self.plats = next;
+        }
+        self.spread.follow_cut(cut);
+        for (_, cov) in &mut self.partners {
+            cov.follow_cut(cut);
+        }
+    }
 }
 
 #[derive(Clone, Default)]
@@ -1136,6 +1163,24 @@ pub(super) struct SpreadPlan {
     surviving_nodes: Vec<u32>,
     /// Removing a station can erase its pushes before any spread batch runs.
     meetings: crate::track::ends::MeetingPairs,
+}
+
+impl SpreadPlan {
+    fn follow_cuts(&mut self, cuts: &[TrackRemap]) {
+        for cut in cuts {
+            if let TrackRemap::Split { edge, new_edge, .. } = *cut {
+                let add: Vec<_> = self.added.iter().filter(|&&(e, _)| e == edge).map(|&(_, k)| (new_edge, k)).collect();
+                self.added.extend(add);
+            }
+            self.meetings.follow_cut(cut);
+            for (_, _, before) in &mut self.stations {
+                if let Some(b) = before { b.follow_cut(cut); }
+            }
+            for b in &mut self.join_targets {
+                b.follow_cut(cut);
+            }
+        }
+    }
 }
 
 pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {

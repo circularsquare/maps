@@ -309,10 +309,9 @@ impl TrackWorld {
         let can_partial = !has_other_cost_op(&op) && !op_moves_linked_station(&self.net, &op);
         let held = self.held_spreads(&op);
         let mp_before = self.move_plan_before(&op);
-        let pairs = mp_before.as_ref().map(|b| b.old_crossings_built.keys().copied().collect::<Vec<_>>());
         let flags = self.net.line_broken.clone();
         let (inv, t, der, _) = self.apply_checked_inner(op, true, Some(false))?;
-        let crossings = flat_crossings_of(&self.net, pairs.as_deref());
+        let crossings = flat_crossings_of(&self.net, mp_before.as_ref(), &t.cuts);
         let use_partial = can_partial && t.stations.is_empty();
         let (edges, nodes) = if use_partial {
             self.trial_cost_scope(&t, &der, &inv)
@@ -547,8 +546,8 @@ impl TrackWorld {
     /// for a refused preview's ghost; returns one inverse (`Op::Batch`, eases first) for `unsketch`.
     #[cfg(feature = "track-api")]
     pub(crate) fn sketch_ended(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
-        let (laid, _) = super::reroute::marked(&op);
         let (mut inv, mut t, mut der) = self.apply_and_derive_trial(op)?;
+        let laid = std::mem::take(&mut t.laid);
         let _ = self.lay_joins(&[], &laid, None, false, false, &mut inv, &mut t, &mut der);
         Ok(inv)
     }
@@ -606,7 +605,7 @@ impl TrackWorld {
         #[cfg(test)]
         let mut lines = Vec::new();
         for inv in inverses {
-            let _ = self.apply_host_edit(inv);
+            let _ = self.apply_raw(inv);
             let t = self.net.take_touch();
             let _der = self.net.derive_kept(&t);
             #[cfg(test)]
@@ -692,9 +691,10 @@ impl TrackWorld {
     pub fn commit_local(&mut self, op: Op) -> Result<Local, Vec<Issue>> {
         debug_assert!(self.owed_rejoins(), "a click owed with train work it cannot begin again (`owed_rejoins`)");
         let snap = self.owed.is_none().then(|| RunSnap::capture(self));
-        let (inv, t, der, rows) = self.apply_checked(op, true)?;
+        let (inv, mut t, der, rows) = self.apply_checked(op, true)?;
+        t.cuts.clear();
         if !t.schedules.is_empty() || !t.weekend.is_empty() {
-            let _ = self.apply_and_derive(inv);
+            let _ = self.apply_and_derive_raw(inv, true);
             return Ok(Local::Whole);
         }
         self.impact = rows;
@@ -786,7 +786,7 @@ impl TrackWorld {
         let whole = !t.schedules.is_empty() || !t.weekend.is_empty() || sets_rates(&self.net, &inv) || self.trains_read(&t, &der);
         debug_assert!(!whole, "Rates::local set on a step that reads trains or sets schedules/rates");
         if whole {
-            let _ = self.apply_and_derive(inv);
+            let _ = self.apply_and_derive_raw(inv, true);
             if redo {
                 self.redo.push(((op, back), self.undo.len(), vec![]));
             } else {
@@ -863,7 +863,7 @@ impl TrackWorld {
             return None;
         }
         let inv = self.undo.pop()?.step.0;
-        let der = self.apply_and_derive(inv).map(|(_, _, der)| der).unwrap_or_default();
+        let der = self.apply_and_derive_raw(inv, true).map(|(_, _, der)| der).unwrap_or_default();
         self.impact.clear();
         if let Some(o) = &mut self.owed {
             if o.later == 0 {
@@ -1319,27 +1319,17 @@ impl TrackWorld {
         if net.move_plan.is_empty() {
             return None;
         }
-        fn find_plan<'a>(op: &'a Op, has_geom: &mut bool) -> Option<&'a super::net::MovePlan> {
+        fn find_plan<'a>(op: &'a Op, has_geom: &mut bool, splits: &mut Vec<(u32, u32)>) -> Option<&'a super::net::MovePlan> {
             match op {
                 Op::MovePlan(p) => Some(p),
-                Op::Node { .. } | Op::Edge { .. } | Op::Station { .. } => {
-                    *has_geom = true;
-                    None
-                }
-                Op::Batch(v) => {
-                    let mut found = None;
-                    for o in v {
-                        if let Some(p) = find_plan(o, has_geom) {
-                            found = Some(p);
-                        }
-                    }
-                    found
-                }
+                Op::Node { .. } | Op::Edge { .. } | Op::Station { .. } => { *has_geom = true; None }
+                Op::Split { edge, new_edge, .. } => { splits.push((*edge, *new_edge)); None }
+                Op::Batch(v) => v.iter().fold(None, |acc, o| find_plan(o, has_geom, splits).or(acc)),
                 _ => None,
             }
         }
-        let mut has_geom = false;
-        let next = find_plan(op, &mut has_geom)?;
+        let (mut has_geom, mut splits) = (false, vec![]);
+        let next = find_plan(op, &mut has_geom, &mut splits)?;
         if !has_geom {
             return None;
         }
@@ -1406,14 +1396,14 @@ impl TrackWorld {
                 }
             })
             .collect();
-        let old_crossings_built = flat_crossings_built(net);
+        let old_crossings_built = flat_crossings_built(net, &[], &[]);
         let old_passages_built = net.passages_cost(true);
         let junctions: Vec<(u32, f64)> = applied_nodes
             .iter()
             .filter(|&&n| net.priced_ends(n, |e| net.edge_built[e]) >= 3)
             .map(|&n| (n, super::cost::junction_cost(net.node_level[n as usize], net.node_flying[n as usize], net.node_is_wet(n as usize))))
             .collect();
-        Some(MovePlanBefore { old_edges_built, stations, old_crossings_built, old_passages_built, junctions })
+        Some(MovePlanBefore { old_edges_built, stations, old_crossings_built, splits, old_passages_built, junctions })
     }
 
     /// `crossings`: what the built flat crossings of each of `before`'s pairs cost after the edit, read before its
@@ -1471,11 +1461,7 @@ impl TrackWorld {
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.reads");
         let (inv, t, der, rows) = self.apply_checked(op, forward)?;
-        let crossings = pricing.as_ref().and_then(|(_, _, plan)| plan.as_ref())
-            .map_or_else(Vec::new, |plan| {
-                let pairs = plan.old_crossings_built.keys().copied().collect::<Vec<_>>();
-                flat_crossings_of(&self.net, Some(&pairs))
-            });
+        let crossings = flat_crossings_of(&self.net, pricing.as_ref().and_then(|(_, _, p)| p.as_ref()), &t.cuts);
         self.impact = if forward { rows } else { vec![] };
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.apply_check");
@@ -1978,21 +1964,23 @@ fn op_moves_linked_station(net: &Network, op: &Op) -> bool {
 }
 
 /// What the flat crossings between two built pieces cost, by piece pair (`move_plan_adjust`).
-fn flat_crossings_built(net: &Network) -> std::collections::BTreeMap<(u32, u32), f64> {
+fn flat_crossings_built(net: &Network, splits: &[(u32, u32)], cuts: &[super::remap::TrackRemap]) -> std::collections::BTreeMap<(u32, u32), f64> {
+    let root = super::remap::TrackRemap::cut_roots(splits, cuts);
     let mut out: std::collections::BTreeMap<(u32, u32), f64> = Default::default();
     for x in &net.crossings {
         if let super::net::CrossKind::Flat(lv) = x.kind {
             if net.edge_built[x.e1 as usize] && net.edge_built[x.e2 as usize] {
-                *out.entry((x.e1.min(x.e2), x.e1.max(x.e2))).or_default() += super::cost::crossing_cost(lv, net.water_mask.is_water(x.x, x.y));
+                let (a, b) = (root.get(&x.e1).copied().unwrap_or(x.e1), root.get(&x.e2).copied().unwrap_or(x.e2));
+                *out.entry((a.min(b), a.max(b))).or_default() += super::cost::crossing_cost(lv, net.water_mask.is_water(x.x, x.y));
             }
         }
     }
     out
 }
 
-/// `flat_crossings_built` for each of `pairs` (0 where none), none without.
-fn flat_crossings_of(net: &Network, pairs: Option<&[(u32, u32)]>) -> Vec<f64> {
-    let Some(pairs) = pairs else { return vec![] };
-    let now = flat_crossings_built(net);
-    pairs.iter().map(|p| now.get(p).copied().unwrap_or(0.0)).collect()
+/// `flat_crossings_built` for each of `before`'s pairs (0 where none), none without.
+fn flat_crossings_of(net: &Network, before: Option<&MovePlanBefore>, cuts: &[super::remap::TrackRemap]) -> Vec<f64> {
+    let Some(before) = before else { return vec![] };
+    let now = flat_crossings_built(net, &before.splits, cuts);
+    before.old_crossings_built.keys().map(|p| now.get(p).copied().unwrap_or(0.0)).collect()
 }

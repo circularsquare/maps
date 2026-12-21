@@ -15,7 +15,8 @@ use std::collections::{HashMap, HashSet};
 use super::compile::TrackId;
 use super::drawn::Lead;
 use super::lateral::{ease_sum, min_ramp_len, old_ramp, q, ramp_lens, Shape, TrackEase};
-use super::net::{EdgeData, EndsState, Network};
+use super::net::{EdgeData, EndsState, Network, Where};
+use super::world::TrackRemap;
 
 /// Placement precision, m: rails this close meet.
 pub(crate) const MEET_M: f64 = 1e-3;
@@ -85,6 +86,65 @@ impl LaidEnds {
     pub fn run(pieces: &[u32]) -> Self {
         Self { runs: if pieces.is_empty() { vec![] } else { vec![pieces.to_vec()] }, ..Self::of(pieces) }
     }
+
+    pub(crate) fn push(&mut self, other: &Self) {
+        self.ends.extend_from_slice(&other.ends);
+        self.tracks.extend_from_slice(&other.tracks);
+        self.moves.extend_from_slice(&other.moves);
+        self.joints.extend_from_slice(&other.joints);
+        self.runs.extend(other.runs.iter().cloned());
+        self.added.extend(other.added.iter().cloned());
+    }
+
+    pub(crate) fn follow_cut(&mut self, cut: &TrackRemap) {
+        let TrackRemap::Split { edge, new_edge, len1, .. } = *cut else { return };
+        let both_ends = self.ends.contains(&(edge << 1)) && self.ends.contains(&(edge << 1 | 1));
+        for c in &mut self.ends {
+            if let Some((np, _, Where::End(nw), _)) = cut.end(*c >> 1, 0, (*c & 1) as u8) {
+                *c = np << 1 | nw as u32;
+            }
+        }
+        if both_ends {
+            self.ends.extend([edge << 1 | 1, new_edge << 1]);
+        }
+        let mut both_keys = vec![];
+        for &(c, k) in &self.tracks {
+            if c == (edge << 1) && !both_keys.contains(&k) && self.tracks.contains(&(edge << 1 | 1, k)) {
+                both_keys.push(k);
+            }
+        }
+        for (c, k) in &mut self.tracks {
+            if let Some((np, nk, Where::End(nw), _)) = cut.end(*c >> 1, *k, (*c & 1) as u8) {
+                (*c, *k) = (np << 1 | nw as u32, nk);
+            }
+        }
+        for k in both_keys {
+            self.tracks.extend([(edge << 1 | 1, k), (new_edge << 1, k)]);
+        }
+        for (c, k, _) in &mut self.moves {
+            if let Some((np, nk, Where::End(nw), _)) = cut.end(*c >> 1, *k, (*c & 1) as u8) {
+                (*c, *k) = (np << 1 | nw as u32, nk);
+            }
+        }
+        for (p, s, side) in &mut self.joints {
+            if *p == edge && ((*s > len1 + 1e-9) || ((*s - len1).abs() <= 1e-9 && *side == 0)) {
+                if let Some((np, _, ns, _)) = cut.place(*p, 0, (*s).max(len1)) {
+                    (*p, *s) = (np, ns);
+                }
+            }
+        }
+        for run in &mut self.runs {
+            if let Some(i) = run.iter().position(|&p| p == edge) {
+                run.insert(i + 1, new_edge);
+            }
+        }
+        for run in &mut self.added {
+            if let Some(i) = run.iter().position(|&(p, _, _)| p == edge) {
+                let (_, rev, key) = run[i];
+                run.insert(i + usize::from(!rev), (new_edge, rev, key));
+            }
+        }
+    }
 }
 
 type RailEnd = (u32, u8);
@@ -92,6 +152,28 @@ type RailEnd = (u32, u8);
 pub(super) struct MeetingPairs {
     pub pieces: HashSet<u32>,
     nodes: std::collections::BTreeMap<u32, HashSet<[RailEnd; 2]>>,
+}
+
+impl MeetingPairs {
+    pub(crate) fn follow_cut(&mut self, cut: &TrackRemap) {
+        let TrackRemap::Split { edge, new_edge, .. } = *cut else { return };
+        if self.pieces.contains(&edge) {
+            self.pieces.insert(new_edge);
+        }
+        let far = edge << 1 | 1;
+        for pairs in self.nodes.values_mut() {
+            if !pairs.iter().any(|p| p[0].0 == far || p[1].0 == far) { continue; }
+            *pairs = pairs.drain().map(|mut p| {
+                for r in &mut p {
+                    if let Some((np, nk, Where::End(nw), _)) = cut.end(r.0 >> 1, r.1, (r.0 & 1) as u8) {
+                        *r = (np << 1 | nw as u32, nk);
+                    }
+                }
+                p.sort_unstable();
+                p
+            }).collect();
+        }
+    }
 }
 
 fn replace_end(recs: &mut Vec<TrackEase>, key: u8, len: f64, w: usize, cover: f64, by: f64) -> f64 {

@@ -1466,17 +1466,32 @@ impl TrackApi {
         let mut found = vec![];
         let mut walk = |e: u32, mid: f64, keys: &[u8], reach: f64, shift: f64| {
             let Some(sides) = net.platform_walk_from(e, mid, keys, reach + shift.abs(), over) else { return };
-            for (side, stop) in sides.into_iter().enumerate().flat_map(|(i, path)| path.stops.into_iter().map(move |st| (i, st))) {
-                let clear = if side == 0 { reach - shift } else { reach + shift };
-                if stop.covered >= clear || stop.meets != crate::track::net::Meets::Junction {
-                    continue;
-                }
-                let joint = net.end_node(stop.piece, stop.end);
+            let mut add = |joint: u32, on: Option<(u32, &[u8])>| {
                 for &port in net.ports_at(joint).ends() {
                     let xo = port >> 1;
-                    if net.crossover(xo).is_some() && !(over && net.edge_built[xo as usize]) && !found.contains(&xo) {
+                    if net.crossover(xo).is_some()
+                        && !(over && net.edge_built[xo as usize])
+                        && on.is_none_or(|(p, k)| net.crossover_touches_keys(xo, p, k))
+                        && !found.contains(&xo)
+                    {
                         found.push(xo);
                     }
+                }
+            };
+            for (side, path) in sides.into_iter().enumerate() {
+                let clear = if side == 0 { reach - shift } else { reach + shift };
+                for b in net.edge_recs[e as usize].blueprint_nodes() {
+                    let d = if side == 0 { mid - b.chainage() } else { b.chainage() - mid };
+                    if (0.0..clear).contains(&d) { add(b.node, Some((e, keys))); }
+                }
+                for h in &path.hops {
+                    let len = net.edge_len[h.piece as usize];
+                    for b in net.edge_recs[h.piece as usize].blueprint_nodes() {
+                        if h.covered + if h.end == 0 { b.chainage() } else { len - b.chainage() } < clear { add(b.node, Some((h.piece, &h.keys))); }
+                    }
+                }
+                for stop in path.stops {
+                    if stop.covered < clear && stop.meets == crate::track::net::Meets::Junction { add(net.end_node(stop.piece, stop.end), None); }
                 }
             }
         };

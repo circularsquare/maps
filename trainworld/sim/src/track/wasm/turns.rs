@@ -535,6 +535,58 @@ impl TrackApi {
         }
     }
 
+    /// Sketch `planned_splits` for every blueprint crossover node reachable in `start`'s throat, so `lay_turn` sees
+    /// real pieces (X scissors, parallel 4-track hosts, tight fits). Returns true when any split was sketched.
+    fn realize_throat_blueprint_crossovers(&mut self, station: u32, start: (u32, f64, bool, [usize; 2]), out: &mut Laid) -> bool {
+        let (e, start_s, fwd, slots) = start;
+        let mut bp_nodes = Vec::new();
+        {
+            let net = &self.w.net;
+            if net.dedges.bp_hosts.is_empty() {
+                return false;
+            }
+            net.throat_walk(station, e, start_s, fwd, slots, None, View::Planned, |branch| {
+                let n = branch.last()?.far_node;
+                if net.blueprint_host(n).is_some() {
+                    for &p in net.ports_at(n).ends() {
+                        let xo = p >> 1;
+                        if net.crossover(xo).is_some() {
+                            bp_nodes.extend([net.edge_a[xo as usize], net.edge_b[xo as usize]]);
+                        }
+                    }
+                }
+                None::<()>
+            });
+        }
+        if bp_nodes.is_empty() {
+            return false;
+        }
+        let splits = self.w.net.planned_splits(bp_nodes);
+        if splits.is_empty() {
+            return false;
+        }
+        let Ok(inv) = self.w.sketch(Op::Batch(splits.clone()), false) else { return false };
+        out.sketched.push(inv);
+        out.ops.extend(splits);
+        true
+    }
+
+    fn realize_candidate_throat(&mut self, c: Candidate, cy: &Proposal, out: &mut Laid) -> bool {
+        let all: Vec<PathEntry> = cy.cycle.runs.iter().flatten().copied().collect();
+        let Some(i) = crossing_at(&self.w.net, &all, c) else { return false };
+        let (p, q) = (all[i], all[(i + 1) % all.len()]);
+        if path_dir(p) == path_dir(q) {
+            return false;
+        }
+        let net = &self.w.net;
+        let station = net.path_nodes(p).1;
+        let recs = &net.edge_recs[path_edge(p) as usize];
+        let (Some(sp), Some(sq)) = (recs.slot_of(path_key(p)), recs.slot_of(path_key(q))) else { return false };
+        let need = TurnNeed::at(net, station, path_edge(p), path_dir(p), sp as usize, sq as usize);
+        let start = if c.far.is_some() { self.far_start(&need) } else { net.arrival_start(&need) };
+        start.is_some_and(|st| self.realize_throat_blueprint_crossovers(need.station, st, out))
+    }
+
     /// Lay the crossovers cycle `inp` needs, one per round so each subsequent candidate sees fresh piece ids after
     /// earlier splits; on a refusal disable that candidate and search again. Mid-run lane-change candidates as `mid`
     /// allows. Err with the stops either side of a candidate no room was found for when no cycle closes without it.
@@ -545,11 +597,13 @@ impl TrackApi {
         let mut mark_closed = out.mark();
         // (each candidate laid, with the index in `out.singles` and the id of the first single laid for it)
         let mut laid_for: Vec<(Candidate, usize, u32)> = vec![];
+        // A throat split sketched before re-proposing on real pieces; taken back if the next round lays no single.
+        let mut pending_split: Option<([usize; 8], Candidate)> = None;
         for _ in 0..LAY_ROUNDS {
             let runs = inp.runs();
             let mut existing = self.existing_cycle(inp, out, known);
             if let Some(ex) = &existing {
-                if best_closed.is_none_or(|b| ex.rank().better_than(b, 1e-3)) {
+                if pending_split.is_none() && best_closed.is_none_or(|b| ex.rank().better_than(b, 1e-3)) {
                     best_closed = Some(ex.rank());
                     mark_closed = out.mark();
                 }
@@ -560,6 +614,11 @@ impl TrackApi {
             // Each sketch can split a piece and rewrite the saved entries on both runs.
             cands.mid.refresh(|| self.stored_paths(inp.line_id()).into_iter().flatten().copied().map(path_edge).collect());
             let Some(p) = self.w.net.propose_cycle(&runs, &mut cands) else {
+                if let Some((split_mark, orig_c)) = pending_split.take() {
+                    self.unlay_to(out, split_mark);
+                    cands.disabled.push(orig_c);
+                    continue;
+                }
                 if best_closed.is_some() && out.singles.len() > mark_closed[5] {
                     self.unlay_to(out, mark_closed);
                 }
@@ -572,6 +631,11 @@ impl TrackApi {
                 return refused.map_or(Ok(()), |(a, b)| Err(LayErr::Refused(a, b)));
             };
             let Some(&c) = p.laid.first() else {
+                if let Some((split_mark, orig_c)) = pending_split.take() {
+                    self.unlay_to(out, split_mark);
+                    cands.disabled.push(orig_c);
+                    continue;
+                }
                 if best_closed.is_some() && out.singles.len() > mark_closed[5] {
                     self.unlay_to(out, mark_closed);
                     existing = self.existing_cycle(inp, out, known);
@@ -587,18 +651,36 @@ impl TrackApi {
             // (offered again while what was laid for it stands: the cycle does not run that, so another copy along the
             // throat would not serve it either)
             if laid_for.iter().any(|&(x, i, s)| x == c && out.singles.get(i) == Some(&s)) {
-                cands.disabled.push(c);
+                if let Some((split_mark, orig_c)) = pending_split.take() {
+                    self.unlay_to(out, split_mark);
+                    cands.disabled.push(orig_c);
+                } else {
+                    cands.disabled.push(c);
+                }
                 continue;
             }
             let mark = out.mark();
+            if pending_split.is_none() && self.realize_candidate_throat(c, &p, out) {
+                pending_split = Some((mark, c));
+                continue;
+            }
+            let rollback = pending_split.take();
             match self.lay_candidate(c, &p, &runs, built, out) {
                 // (not found on the cycle's path: searching again would offer it again every round)
-                Ok(_) if out.mark() == mark => cands.disabled.push(c),
+                Ok(_) if out.mark() == mark => {
+                    if let Some((split_mark, orig_c)) = rollback {
+                        self.unlay_to(out, split_mark);
+                        cands.disabled.push(orig_c);
+                    } else {
+                        cands.disabled.push(c);
+                    }
+                }
                 // T-5834 (I-drop): never lay a crossover through a spot the player removed for this line;
                 // kept apart from `refused` so a dropped spot never turns into "No room for crossovers".
                 Ok(_) if self.on_dropped(inp.line_id(), &out.singles[mark[5]..]) => {
-                    self.unlay_to(out, mark);
-                    cands.disabled.push(c);
+                    let (m, dc) = rollback.unwrap_or((mark, c));
+                    self.unlay_to(out, m);
+                    cands.disabled.push(dc);
                 }
                 Ok(()) => {
                     laid_for.extend(out.singles.get(mark[5]).map(|&s| (c, mark[5], s)));
@@ -606,15 +688,19 @@ impl TrackApi {
                 Err(stops) => {
                     // Unlay speculative crossovers laid since the last closed cycle when `c` was on a piece predating
                     // them, so a crossover laid for a later-refused candidate is not left behind as an orphan.
-                    if !out.edges[mark_closed[3]..mark[3]].contains(&c.piece) {
+                    let (m, dc) = rollback.unwrap_or((mark, c));
+                    if !out.edges[mark_closed[3]..m[3]].contains(&dc.piece) {
                         self.unlay_to(out, mark_closed);
                     } else {
-                        self.unlay_to(out, mark);
+                        self.unlay_to(out, m);
                     }
-                    cands.disabled.push(c);
+                    cands.disabled.push(dc);
                     refused = Some(stops);
                 }
             }
+        }
+        if let Some((split_mark, _)) = pending_split.take() {
+            self.unlay_to(out, split_mark);
         }
         if best_closed.is_some() && out.singles.len() > mark_closed[5] {
             self.unlay_to(out, mark_closed);
@@ -986,13 +1072,15 @@ impl TrackApi {
             for facing in [false, true] {
                 let need = self.line_turns(l).into_iter().find(|n| n.station == need.station).unwrap_or(need);
                 if self.w.net.throat_crossover(&need, Some(facing), Some(self.stored_paths(l)), View::Planned).is_none() {
-                    let [p0, p1] = self.stored_paths(l);
-                    let (p0, p1) = (p0.to_vec(), p1.to_vec());
                     let mark = out.mark();
                     let start = self.w.net.arrival_start(&need);
-                    if self.lay_turn(&need, start, facing, built, None, None, &[Walk::Throat], Some([&p0, &p1]), out)
-                        && self.on_dropped(l, &out.singles[mark[5]..])
-                    {
+                    let split = start.is_some_and(|st| self.realize_throat_blueprint_crossovers(need.station, st, out));
+                    let need = if split { self.line_turns(l).into_iter().find(|n| n.station == need.station).unwrap_or(need) } else { need };
+                    let [p0, p1] = self.stored_paths(l);
+                    let (p0, p1) = (p0.to_vec(), p1.to_vec());
+                    let start = self.w.net.arrival_start(&need);
+                    let laid = self.lay_turn(&need, start, facing, built, None, None, &[Walk::Throat], Some([&p0, &p1]), out);
+                    if !laid || self.on_dropped(l, &out.singles[mark[5]..]) {
                         self.unlay_to(out, mark);
                     }
                 }
@@ -1067,7 +1155,7 @@ impl TrackApi {
         };
         let mut del_ops = vec![Op::DeleteEdge { id: xo }];
         for n in [n1, n2] {
-            if self.w.net.port_count(n) == 1 && self.w.net.platform_len(n) == 0 {
+            if self.w.net.node_ports[n as usize].n == 1 && self.w.net.platform_len(n) == 0 {
                 del_ops.push(Op::Node { id: n, data: None });
             }
         }

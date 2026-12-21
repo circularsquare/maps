@@ -890,7 +890,6 @@ fn t7008_double_cut_on_one_track_is_one_pair() {
     assert_eq!(xs.a.construct_all(), 0, "{}", xs.a.issues());
     xs.a.set_auto_crossovers(true);
     let xo = draw_xo(&mut xs.a, 450.0, 2.0, 520.0, -2.0);
-    let host = xs.a.w.net.crossover(xo).and_then(|r| r.only_host()).expect("crossover host");
     let line = xs.a.new_line_id();
     assert_eq!(xs.a.set_line_with_trains(line, &[xs.stations[0], xs.stations[1]], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", xs.a.issues());
     {
@@ -904,6 +903,7 @@ fn t7008_double_cut_on_one_track_is_one_pair() {
         }
     }
     assert_eq!(xs.a.construct_all(), 0, "{}", xs.a.issues());
+    let host = xs.a.w.net.crossover(xo).and_then(|r| r.only_host()).expect("crossover host");
     let lv = xs.a.line_polylines_of(&[line]);
     let (all, pts) = unpack(&lv, LINE_STRIDE);
     let strokes: Vec<&[f64]> = all.iter().copied().filter(|r| r[8] as u32 & LINE_STROKE != 0).collect();

@@ -1112,6 +1112,10 @@ pub struct Touch {
     /// T-5170: pieces whose stored station spreads changed since the last derive (old and new push pieces), so lines
     /// running on them are re-timed.
     pub spread_edges: Vec<u32>,
+    /// What this edit laid (`Op::Laid`), moved in place by each `Op::Split` that follows it.
+    pub laid: crate::track::ends::LaidEnds,
+    /// `apply_host_edit`'s own splits, so notes taken before the edit can follow them once.
+    pub(crate) cuts: Vec<crate::track::world::TrackRemap>,
 }
 
 /// What `derive` rebuilt.

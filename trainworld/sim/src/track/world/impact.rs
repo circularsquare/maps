@@ -72,6 +72,26 @@ impl Frozen {
             }
         }
     }
+
+    pub(super) fn follow_cuts(&mut self, net: &Network, cuts: &[TrackRemap]) {
+        let mut pieces: Vec<u32> = cuts.iter().filter_map(|c| match *c {
+            TrackRemap::Split { edge, new_edge, .. } => Some([edge, new_edge]),
+            _ => None,
+        }).flatten().collect();
+        if pieces.is_empty() { return; }
+        pieces.sort_unstable();
+        pieces.dedup();
+        let mut lines = net.lines_over(&pieces);
+        lines.sort_unstable();
+        lines.dedup();
+        for l in lines {
+            if let Some(back) = self.backs.get_mut(l as usize).and_then(Option::as_mut) {
+                for cut in cuts {
+                    *back = cut.path(back);
+                }
+            }
+        }
+    }
 }
 
 fn is_rail_parent(net: &Network, l: u32) -> bool {
@@ -100,6 +120,21 @@ pub(super) struct OpInfo {
     pub(super) hosts: Vec<u32>,
     pub(super) unkept: Vec<u32>,
     pub(super) pairs: Vec<u32>,
+}
+
+impl OpInfo {
+    pub(super) fn follow_cuts(&mut self, cuts: &[TrackRemap]) {
+        for cut in cuts {
+            if let TrackRemap::Split { edge, new_edge, .. } = *cut {
+                if self.widened.contains(&edge) { self.widened.push(new_edge); }
+                if self.laid.contains(&edge) { self.laid.push(new_edge); }
+            }
+        }
+        self.widened.sort_unstable();
+        self.widened.dedup();
+        self.laid.sort_unstable();
+        self.laid.dedup();
+    }
 }
 
 /// `op` as it is about to apply to `net`.

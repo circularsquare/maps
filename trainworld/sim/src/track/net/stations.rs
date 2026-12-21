@@ -1098,6 +1098,12 @@ impl Network {
                         out.push(Issue::PlatformCrossing { node: n });
                     }
                 }
+                if !self.edge_recs[e as usize].blueprint_nodes().is_empty() {
+                    let keys: Vec<u8> = self.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+                    if self.bp_crossover_hits_span(e, a, b, &keys) {
+                        out.push(Issue::PlatformCrossing { node: n });
+                    }
+                }
             }
         }
         self.check_ground_water(n, out);
@@ -1163,6 +1169,9 @@ impl Network {
                     out.push(Issue::PlatformCrossing { node: n });
                 }
             }
+            if self.bp_crossover_hits_span(span.piece, span.from, span.to, &span.keys) {
+                out.push(Issue::PlatformCrossing { node: n });
+            }
             // T-5067: single track is the only real unit; anchors on disjoint tracks of the same piece may overlap lengthwise
             if let Some(idx) = idx {
                 for &(other, ofrom, oto, ref okeys) in idx.on_piece(span.piece) {
@@ -1224,19 +1233,38 @@ impl Network {
         if !self.edge_ok(e) || self.edge_tracks[e as usize] < 2 {
             return vec![];
         }
+        self.crossovers_on(e).map(|c| c >> 1).filter(|&xo| self.crossover_touches_keys(xo, e, keys)).collect()
+    }
+
+    /// Whether crossover `xo` touches or spans any track in `keys` on host piece `e`.
+    pub(crate) fn crossover_touches_keys(&self, xo: u32, e: u32, keys: &[u8]) -> bool {
+        let Some(run) = self.crossover(xo) else { return false };
+        let Some(step) = run.chain.iter().find(|s| s.piece == e) else { return true };
+        let sgn = if step.same_dir { 1.0 } else { -1.0 };
+        let (a, b) = (sgn * run.offs[0], sgn * run.offs[1]);
+        let (lo, hi) = (a.min(b) - 1e-3, a.max(b) + 1e-3);
         let recs = &self.edge_recs[e as usize];
-        let plat_slots: Vec<usize> = keys.iter().filter_map(|&k| recs.slot_of(k).map(|s| s as usize)).collect();
-        if plat_slots.is_empty() {
-            return vec![];
+        keys.iter().filter_map(|&k| recs.slot_of(k)).any(|sl| (lo..=hi).contains(&recs.slot_off_m(sl as usize)))
+    }
+
+    /// Whether any blueprint crossover on `piece` touches `keys` and overlaps `[from - 1.0, to + 1.0]`.
+    fn bp_crossover_hits_span(&self, piece: u32, from: f64, to: f64, keys: &[u8]) -> bool {
+        let bps = self.edge_recs[piece as usize].blueprint_nodes();
+        if bps.is_empty() { return false; }
+        for b in bps {
+            for &port in self.node_ports[b.node as usize].ends() {
+                let xo = port >> 1;
+                if self.edge_built[xo as usize] || !self.edge_recs[xo as usize].is_crossover() { continue; }
+                if let Some(run) = self.crossover(xo) {
+                    if run.chain.iter().any(|s| s.piece == piece && s.lo < to + 1.0 && from - 1.0 < s.hi)
+                        && self.crossover_touches_keys(xo, piece, keys)
+                    {
+                        return true;
+                    }
+                }
+            }
         }
-        self.crossovers_on(e)
-            .filter_map(|c| {
-                self.crossed_slots(c, e).and_then(|[ma, mb]| {
-                    let (lo, hi) = (ma.min(mb), ma.max(mb));
-                    plat_slots.iter().any(|&ps| ps >= lo && ps <= hi).then_some(c >> 1)
-                })
-            })
-            .collect()
+        false
     }
 
     pub(crate) fn anchor_keys(&self, n: u32, e: u32) -> Vec<u8> {

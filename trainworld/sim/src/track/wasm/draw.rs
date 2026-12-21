@@ -10,18 +10,28 @@ pub(super) use super::stations::{
     template_faces, Pick, TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE, TEMPLATE_SINGLE,
 };
 
+/// Order cuts so blueprint edits and their `carry_lines` run before any real `Op::Split`
+/// (`Op::Split` renames lines itself as it applies; `carry_lines` reads the pre-split `net`).
+pub(super) fn order_cut_ops(net: &Network, cut_ops: Vec<Op>, plans: &[crate::track::world::TrackRemap]) -> Vec<Op> {
+    let (splits, mut ops): (Vec<_>, Vec<_>) = cut_ops.into_iter().partition(|o| matches!(o, Op::Split { .. }));
+    if !plans.is_empty() {
+        crate::track::world::carry_lines(net, &mut ops, &[], plans);
+    }
+    ops.extend(splits);
+    ops
+}
+
 impl Resolved {
     pub(super) fn route_ops(net: &Network, a: &Self, b: &Self) -> Vec<Op> {
-        use crate::track::world::{carry_lines, TrackRemap};
-        let mut ops = a.ops.clone();
-        ops.extend(b.ops.clone());
+        use crate::track::world::TrackRemap;
+        let mut cut_ops = a.ops.clone();
+        cut_ops.extend(b.ops.clone());
         let plans: Vec<_> = [a, b].into_iter().filter_map(|r| {
             let (edge, d) = r.planned()?;
             let i = d.tracks.blueprint_nodes().iter().position(|b| b.node == r.node).unwrap() as u32 + 1;
             Some(TrackRemap::Plan { edge, i })
         }).collect();
-        carry_lines(net, &mut ops, &[], &plans);
-        ops
+        order_cut_ops(net, cut_ops, &plans)
     }
 
     pub(super) fn split_orig(&self, net: &Network, other: &Self) -> Option<u32> {
@@ -47,6 +57,20 @@ impl Resolved {
     }
 }
 
+/// Result of cutting a piece for blueprint track (`TrackApi::cut_at`).
+pub(super) enum Cut {
+    Reuse(u32),
+    Plan { node: u32, host: EdgeData, remap: crate::track::world::TrackRemap, ops: Vec<Op> },
+    Split { node: u32, new_edge: u32, op: Op },
+}
+
+/// Prior cut in the same edit, so a second cut on the same host extends it.
+#[derive(Clone, Copy)]
+pub(super) enum PriorCut<'a> {
+    Plan { edge: u32, node: u32, host: &'a EdgeData },
+    Split { edge: u32, s: f64, new_edge: u32 },
+}
+
 fn blueprint_node_ops(e: u32, mut host: EdgeData, s: f64, node: u32, nd: NodeData, ids: &mut u32) -> Vec<Op> {
     use crate::track::{lateral::q64, tracks::BlueprintNode};
     let ends = host.tracks.recs().iter().map(|r| (r.key, BlueprintNode::fresh_ends(ids))).collect();
@@ -58,6 +82,65 @@ fn blueprint_node_ops(e: u32, mut host: EdgeData, s: f64, node: u32, nd: NodeDat
 
 #[wasm_bindgen]
 impl TrackApi {
+    /// Cut piece `e` at chainage `s` (snapped to `at` with `nd` from `split_plan_at`) for blueprint track:
+    /// reuses an exact blueprint node hit, refuses within `SPLIT_ROOM` of another blueprint node,
+    /// adds a blueprint node on a built host under `MAX_BLUEPRINT_NODES`, else falls back to `Op::Split`.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn cut_at(
+        &mut self,
+        e: u32,
+        mut s: f64,
+        nd: NodeData,
+        at: f64,
+        prior: Option<PriorCut<'_>>,
+        ids: &mut u32,
+        nodes: &mut Vec<u32>,
+        edges: &mut Vec<u32>,
+    ) -> Result<Cut, Issue> {
+        use crate::track::{lateral::q64, tracks::MAX_BLUEPRINT_NODES, world::TrackRemap};
+        let net = &self.w.net;
+        let planned = match prior {
+            Some(PriorCut::Plan { edge, node, host }) if edge == e => Some((node, host)),
+            _ => None,
+        };
+        let host_tracks = planned.map_or(&net.edge_recs[e as usize], |(_, h)| &h.tracks);
+        if let Some(b) = host_tracks.blueprint_nodes().iter().find(|b| b.s == q64(at)) {
+            if planned.is_some_and(|(pn, _)| pn == b.node) {
+                return Err(Issue::EdgeLoop { edge: u32::MAX });
+            }
+            return Ok(Cut::Reuse(b.node));
+        }
+        if host_tracks.blueprint_nodes().iter().any(|b| (b.chainage() - at).abs() < SPLIT_ROOM) {
+            return Err(Issue::SplitPoint { edge: e });
+        }
+        if net.edge_built[e as usize] && host_tracks.blueprint_nodes().len() < MAX_BLUEPRINT_NODES {
+            let host = planned.map_or_else(|| net.edge_data(e).unwrap(), |(_, h)| h.clone());
+            let node = self.w.net.alloc_node();
+            nodes.push(node);
+            let ops = blueprint_node_ops(e, host, at, node, nd, ids);
+            let Some(Op::Edge { data: Some(updated), .. }) = ops.last() else { unreachable!() };
+            let i = updated.tracks.blueprint_nodes().iter().position(|b| b.node == node).unwrap() as u32 + 1;
+            let host = updated.clone();
+            return Ok(Cut::Plan { node, host, remap: TrackRemap::Plan { edge: e, i }, ops });
+        }
+        let mut target = e;
+        if let Some(PriorCut::Split { edge: oe, s: os, new_edge }) = prior {
+            if oe == e {
+                // The first split keeps `e` for 0..os; anything beyond is in its new half.
+                let (_, _, _, os) = net.split_plan_at(e, os)?;
+                if s > os {
+                    target = new_edge;
+                    s -= os;
+                }
+            }
+        }
+        let node = self.w.net.alloc_node();
+        let new_edge = self.w.net.alloc_edge();
+        nodes.push(node);
+        edges.push(new_edge);
+        Ok(Cut::Split { node, new_edge, op: Op::Split { edge: target, s, node, new_edge } })
+    }
+
     pub(super) fn resolve(&mut self, end: End, pick: Option<TrackPick>, prior: Option<&Resolved>, ids: &mut u32, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<Resolved, Issue> {
         let net = &self.w.net;
         match end {
@@ -82,8 +165,7 @@ impl TrackApi {
                 if net.host_run(e).is_some() {
                     return Err(Issue::SplitPoint { edge: e });
                 }
-                let (mut s, _) = net.project(e, x, y);
-                let mut target = e;
+                let (s, _) = net.project(e, x, y);
                 let (nd, first, second, at) = net.split_plan_at(e, s)?;
                 // Rounding the split to millimetres can leave the two halves with different tangents.
                 let neighbor = |pi: Option<&Pi>, n: u32| {
@@ -93,40 +175,26 @@ impl TrackApi {
                 let (bx, by) = neighbor(second.pis.first(), second.b);
                 let forward = (nd.y - ay).atan2(nd.x - ax);
                 let backward = (by - nd.y).atan2(bx - nd.x) + PI;
-                let planned = prior.and_then(Resolved::planned).filter(|p| p.0 == e);
-                let host = planned.map_or(&net.edge_recs[e as usize], |p| &p.1.tracks);
-                if let Some(b) = host.blueprint_nodes().iter().find(|b| b.s == crate::track::lateral::q64(at)) {
-                    if prior.is_some_and(|r| r.node == b.node) {
-                        return Err(Issue::EdgeLoop { edge: u32::MAX });
+                let prior_cut = prior.and_then(|r| {
+                    if let Some((edge, host)) = r.planned() {
+                        Some(PriorCut::Plan { edge, node: r.node, host })
+                    } else if let Some(&Op::Split { edge, s, new_edge, .. }) = r.ops.first() {
+                        Some(PriorCut::Split { edge, s, new_edge })
+                    } else {
+                        None
                     }
-                    return self.resolve(End::Node(b.node), pick, prior, ids, nodes, edges);
-                }
-                if host.blueprint_nodes().iter().any(|b| (b.chainage() - at).abs() < SPLIT_ROOM) {
-                    return Err(Issue::SplitPoint { edge: e });
-                }
-                if first.built && host.blueprint_nodes().len() < crate::track::tracks::MAX_BLUEPRINT_NODES {
-                    let host = planned.map_or_else(|| net.edge_data(e).unwrap(), |p| p.1.clone());
-                    let node = self.w.net.alloc_node();
-                    nodes.push(node);
-                    let (x, y, level) = (nd.x, nd.y, nd.level);
-                    let ops = blueprint_node_ops(e, host, at, node, nd, ids);
-                    return Ok(Resolved { node, x, y, level, dirs: vec![forward, backward], new_junction: true, ops });
-                }
-                if let Some(&Op::Split { edge: oe, s: os, new_edge, .. }) = prior.and_then(|r| r.ops.first()) {
-                    if oe == e {
-                        // The first split keeps `e` for 0..os; anything beyond is in its new half.
-                        let (_, _, _, os) = net.split_plan_at(e, os)?;
-                        if s > os {
-                            target = new_edge;
-                            s -= os;
+                });
+                let (x, y, level) = (nd.x, nd.y, nd.level);
+                match self.cut_at(e, s, nd, at, prior_cut, ids, nodes, edges)? {
+                    Cut::Reuse(b_node) => {
+                        if prior.is_some_and(|r| r.node == b_node) {
+                            return Err(Issue::EdgeLoop { edge: u32::MAX });
                         }
+                        self.resolve(End::Node(b_node), pick, prior, ids, nodes, edges)
                     }
+                    Cut::Plan { node, ops, .. } => Ok(Resolved { node, x, y, level, dirs: vec![forward, backward], new_junction: true, ops }),
+                    Cut::Split { node, op, .. } => Ok(Resolved { node, x, y, level, dirs: vec![forward, backward], new_junction: true, ops: vec![op] }),
                 }
-                let node = self.w.net.alloc_node();
-                let new_edge = self.w.net.alloc_edge();
-                nodes.push(node);
-                edges.push(new_edge);
-                Ok(Resolved { node, x: nd.x, y: nd.y, level: nd.level, dirs: vec![forward, backward], new_junction: true, ops: vec![Op::Split { edge: target, s, node, new_edge }] })
             }
         }
     }

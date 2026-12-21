@@ -80,7 +80,8 @@ export function blueprintParts(w: WorldView, pieces: ArrayLike<number>): BpPart[
   for (const e of bp) { const ra = find(e.a), rb = find(e.b); if (ra !== rb) up.set(ra, rb); }
   const byRoot = new Map<number, TrackEdge[]>();
   for (const e of bp) push(byRoot, find(e.a), e);
-  const splits = (n: number) => isStation(n) || (bpAt.get(n)?.length ?? 0) !== 2 || (allAt.get(n)?.length ?? 0) >= 3;
+  const portCount = (n: number) => w.nodes.get(n)?.ports ?? allAt.get(n)?.length ?? 0;
+  const splits = (n: number) => isStation(n) || (bpAt.get(n)?.length ?? 0) !== 2 || portCount(n) >= 3;
   const endName = (n: number): { name: string; station: boolean } => {
     if (isStation(n)) return { name: stationByNum.get(n)?.name || t("blueprintStretches.station"), station: true };
     // track drawn from a station starts at its platform's end, so a station that close names the end
@@ -92,7 +93,7 @@ export function blueprintParts(w: WorldView, pieces: ArrayLike<number>): BpPart[
       if (d < bd && !s.port && s.name) bd = d, best = s.name;
     }
     if (best) return { name: best, station: true };
-    const all = allAt.get(n)?.length ?? 0;
+    const all = portCount(n);
     return { name: all >= 3 ? END_WORDS.junction : all <= 1 ? END_WORDS.end : END_WORDS.built, station: false };
   };
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

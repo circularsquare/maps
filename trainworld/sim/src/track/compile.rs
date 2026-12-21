@@ -905,8 +905,14 @@ impl Network {
             if !host_ok(m) {
                 continue;
             }
-            let Stretch { far, step, .. } = self.stretch_from(n_a, m << 1 | mw, 0, super::net::View::Planned);
-            if far == n_b && self.runs_beside(e, m, step.hi - step.lo, mid) {
+            let Some(qb) = pb.find(m, 1 - mw) else { continue };
+            if pb.side[qb] != pb.side[j_b] {
+                continue;
+            }
+            let (s_a, s_b) = (self.port_s(n_a, m << 1 | mw), self.port_s(n_b, m << 1 | (1 - mw)));
+            let (lo, hi) = if mw == 0 { (s_a, s_b) } else { (s_b, s_a) };
+            if hi > lo && self.runs_beside(e, m, hi - lo, mid) {
+                let step = HostStep { piece: m, same_dir: mw == 0, lo, hi, whole: lo == 0.0 && hi == self.edge_len[m as usize] };
                 return Some(HostRun { tail, chain: vec![step], offs });
             }
         }
