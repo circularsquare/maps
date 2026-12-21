@@ -47,7 +47,20 @@ speed, loading or memory; and before a publish. At release, pause new agents; sm
    the branch's game json to the release freeze (master's may come from a newer one, and snap8800 refuses the mismatch):
    `venv\Scripts\python.exe -I trainworld/pipeline/run_commit.py sync "<tree> on its release freeze" --root <tree>/trainworld --freeze <stamp> --force`
    (it moves only the tree's own branch), then `git -C <tree> checkout -- trainworld/app/src/game/`.
-4. Estimates to her for a publish come from `notes/release-timings.md`; add a row after each publish.
+4. The start-menu line is hers, written on the board: publish what is there, and never ask her for it (her 12-20: "i update it on the board every time").
+5. Estimates to her for a publish come from `notes/release-timings.md`; add a row after each publish.
+
+## The full speed test
+
+Her 12-20 procedure ("we can choose to explicitly do this full process rarely when we really need it ... mostly just for like update
+deploys i think, or after changing something that we think probably would affect it"). (Target: T-7306 for the measured range.)
+
+- **When**: before an update deploy, and after a change likely to move loading, trip calculation or memory. Otherwise don't run it.
+- **How**: the last published build and the new one in the same session, in turns: `node trainworld/tools/perf_bench.mjs compare <old dist>
+  <new dist> --saves nyc,tokyo --runs 2` (about 25 minutes), then Belgrade with `--runs 1` (about 30, big changes only), with the core hold.
+- **Never judge against a record from another day**: the same 0.5.0.4 build read 74% more CPU on 12-20 than on 12-19.
+- **Read the steady numbers first** (solves, zones, bytes). Time or CPU up while those are flat is probably noise.
+- **She gets the verdict only**, once the pair is in: "same as <version>, within the normal range", or what is slower, by how much, and the range.
 
 ## Publishing and servers
 
