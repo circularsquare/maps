@@ -783,7 +783,7 @@ impl Boarding {
                 let run = &ls.runs[r];
                 if !run.vars[lev].is_empty() {
                     h.add(ls.timed.is_some() as u64);
-                    for x in &run.vars[lev] {
+                    for x in run.vars[lev].iter() {
                         x.prof.dep.iter().for_each(|&v| h.f(v));
                     }
                     run.pattern[lev].iter().for_each(|&(k, v)| h.add((k as u64) << 8 | v as u64));
@@ -1070,7 +1070,7 @@ impl Boarding {
             let h0 = fe.rem_euclid(DAY);
             // T-1124: riders get off as the train stops, its stand before it leaves
             let stand = |i: usize| Some(fls.prof_of((f.run as usize).min(1), ra.trains.levels[i] as usize, ra.trains.vars[i])).and_then(|p| Some(p.dep.get(kf)? - p.arr.get(kf)?)).unwrap_or(0.0).max(0.0);
-            let most = run.prof.iter().chain(run.vars.iter().flatten().map(|x| &x.prof)).filter_map(|p| Some(p.dep.get(kf)? - p.arr.get(kf)?)).fold(0.0f64, f64::max);
+            let most = run.prof.iter().chain(run.vars.iter().flat_map(|v| v.iter()).map(|x| &x.prof)).filter_map(|p| Some(p.dep.get(kf)? - p.arr.get(kf)?)).fold(0.0f64, f64::max);
             for a in [-3600.0, 0.0] {
                 // the trains whose riders reach `q` in [a, a + 3600), weighed by riders aboard
                 trains.clear();

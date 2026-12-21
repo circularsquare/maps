@@ -885,7 +885,7 @@ fn fleet_line(n: u32) -> (TrackWorld, u32) {
 
 /// Change the line's fleet at game time `now`, as the clock worker does.
 fn set_fleet(w: &mut TrackWorld, id: u32, n: u32, now: f64) {
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     let tph = slots_to_rows(w.net.line_tph[id as usize]);
     w.apply(Op::TrainCounts { id, trains: Some([n, n, n]), tph }).unwrap();
     w.svc.note_changes(&w.net, &before, now);
@@ -1017,7 +1017,7 @@ fn a_new_pattern_never_sends_trains_out_in_pairs() {
     let tph = slots_to_rows(w.net.line_tph[id as usize]);
     w.apply(Op::TrainCounts { id, trains: Some([9, 5, 2]), tph }).unwrap();
     let now = 86400.0 + 8.0 * 3600.0 + 1000.0;
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     w.apply(Op::TrainCounts { id, trains: Some([12, 5, 2]), tph }).unwrap();
     w.svc.note_changes(&w.net, &before, now);
     for r in 0..2 {

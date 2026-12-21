@@ -371,12 +371,10 @@ pub(super) fn spaced_pairs(net: &Network, svc: &mut Service, lines: &[u32]) {
         res.extend(cl[i].res.iter().copied());
     }
     let saved_moves = std::mem::replace(&mut svc.moves, player_moves);
-    let held: Vec<(u32, Held)> = (0..n)
-        .filter_map(|l| {
-            (redo[l] && svc.lines[l].runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty())))
-                .then(|| take(svc.lines.make_mut(l)).map(|h| (l as u32, h)))
-                .flatten()
-        })
+    // Keep the original Arc pointers so unchanged lines stay pointer-equal for RunSnap (T-7316).
+    let saved_lines: Vec<(usize, std::sync::Arc<super::service::LineSvc>)> = (0..n)
+        .filter(|&l| redo[l])
+        .map(|l| (l, svc.lines.get_arc(l).unwrap().clone()))
         .collect();
     let mut saved_pairs: Vec<(u32, Vec<Pair>)> = vec![];
     for l in (0..n as u32).filter(|&l| redo[l as usize]) {
@@ -407,9 +405,10 @@ pub(super) fn spaced_pairs(net: &Network, svc: &mut Service, lines: &[u32]) {
             by_cl.entry(c0).or_default().push(p);
         }
     }
-    clear(svc, &redo);
     svc.moves = saved_moves;
-    put_back(svc, held);
+    for (l, ls) in saved_lines {
+        svc.lines.set_arc(l, ls);
+    }
     for (l, ps) in saved_pairs {
         svc.pairs.insert(l, ps);
     }
@@ -471,7 +470,7 @@ pub fn retime(net: &Network, svc: &mut Service, owed: &[u32]) -> Vec<(u32, [Opti
     // T-3896: the variants are in the line's phase tables, which the page reads again only for the
     // lines noted as changed: any line timed otherwise than before is noted, edited or not
     let redone: Vec<u32> = (0..n as u32).filter(|&l| redo[l as usize]).collect();
-    let before: Vec<Vec<Vec<Variant>>> = redone.iter().map(|&l| svc.lines[l as usize].runs.iter().flat_map(|r| r.vars.iter().cloned()).collect()).collect();
+    let before: Vec<Vec<std::sync::Arc<Vec<Variant>>>> = redone.iter().map(|&l| svc.lines[l as usize].runs.iter().flat_map(|r| r.vars.iter().cloned()).collect()).collect();
     clear(svc, &redo);
     #[cfg(test)]
     {
@@ -781,7 +780,7 @@ fn count_end_wait_k(
 /// A line's variants, patterns and timing, kept through a trial that times no train (`Service::timing_held`).
 #[derive(Clone, Debug)]
 pub struct Held {
-    runs: Vec<([Vec<Variant>; SLOTS], [Vec<(u32, u8)>; SLOTS])>,
+    runs: Vec<([std::sync::Arc<Vec<Variant>>; SLOTS], [Vec<(u32, u8)>; SLOTS])>,
     timed: Option<TimingKey>,
 }
 
@@ -824,7 +823,9 @@ fn clear(svc: &mut Service, redo: &[bool]) {
         let ls = svc.lines.make_mut(l);
         for r in ls.runs.iter_mut() {
             for lev in 0..SLOTS {
-                r.vars[lev].clear();
+                if !r.vars[lev].is_empty() {
+                    r.vars[lev] = std::sync::Arc::default();
+                }
                 r.pattern[lev].clear();
             }
         }
@@ -870,7 +871,9 @@ fn floor(net: &Network, svc: &mut Service, redo: &[bool], lats: &[Option<Lattice
             for r in 0..2 {
                 if stand_at_end(net, svc, l, r, lev).is_some_and(|s| s < need[r]) {
                     let run = &mut svc.lines.make_mut(l).runs[r];
-                    run.vars[lev].clear();
+                    if !run.vars[lev].is_empty() {
+                        run.vars[lev] = std::sync::Arc::default();
+                    }
                     run.pattern[lev].clear();
                 }
             }
@@ -906,8 +909,8 @@ fn floor(net: &Network, svc: &mut Service, redo: &[bool], lats: &[Option<Lattice
             for (r, lev, place) in drop {
                 let run = &mut svc.lines.make_mut(l).runs[r];
                 run.pattern[lev].retain(|x| x.0 != place);
-                if run.pattern[lev].is_empty() {
-                    run.vars[lev].clear();
+                if run.pattern[lev].is_empty() && !run.vars[lev].is_empty() {
+                    run.vars[lev] = std::sync::Arc::default();
                 }
             }
         }
@@ -921,7 +924,7 @@ fn install(svc: &mut Service, done: Vec<Timed>, lats: &[Option<Lattice>]) {
     for t in done {
         let mv = svc.moves_of(t.line as usize);
         let ls = svc.lines.make_mut(t.line as usize);
-        ls.runs[t.run].vars[t.lev] = t.vars;
+        ls.runs[t.run].vars[t.lev] = std::sync::Arc::new(t.vars);
         ls.runs[t.run].pattern[t.lev] = t.pattern;
         ls.timed = lats[t.line as usize].as_ref().map(|x| x.timing_key(&mv));
     }

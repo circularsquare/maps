@@ -129,8 +129,8 @@ pub(crate) fn merge_dirty(d: &mut Dirty, n: Dirty) {
 }
 
 /// T-4272: whether an applied edit, by `inv` its inverse (which holds each line it set as it was), made or removed a line
-/// or set one's trains, headways, rates or rows. `commit_local` answers such edits by carrying their pre-apply rates and
-/// `Ahead` row in `Owed::pre` (T-6567), while keeping their undo/redo and `take_back_local` on the whole path so `Rates`
+/// or set one's trains, headways, rates or rows. `commit_local` answers such edits by keeping the pre-run snapshot in
+/// `Owed::snap` (T-7316), while keeping their undo/redo and `take_back_local` on the whole path so `Rates`
 /// restores them exactly (`Rates::local`, `step_local`, `take_back_local`). A line moved through a new station or around
 /// a split keeps its service unchanged (`same_service`).
 pub(super) fn line_service_changed(net: &Network, id: u32, was: &Option<LineData>) -> bool {

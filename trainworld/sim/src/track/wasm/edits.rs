@@ -104,7 +104,7 @@ impl TrackApi {
         self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
-        let before = self.w.svc.before_edit(&self.w.net, at);
+        let before = self.w.svc.before_edit(&self.w.net, at, None);
         let cash = self.spendable();
         let history = match mode.history {
             EditHistory::Recorded if self.join => HistoryMode::Off { with_edit: true },
@@ -146,8 +146,8 @@ impl TrackApi {
 
     /// T-4272: a station placed, track deleted, or line deleted on the map, answered from what it touches (`commit_local`): its services
     /// are owed, worked out after its answer (`settle_owed`), and the trains they need bought then, the cash going below
-    /// zero if short (her 11-25: "thats fine to make money go negative"). `Owed::pre` carries the pre-apply rates and
-    /// `Ahead` row of lines the op sets (T-6567); only one that sets schedules or weekend rows goes the whole way, as
+    /// zero if short (her 11-25: "thats fine to make money go negative"). `Owed::snap` keeps the pre-run line pointers,
+    /// moves, and flat rate tables (T-7316); only one that sets schedules or weekend rows goes the whole way, as
     /// does one sent among several edits of one player action (`join`); neither is refused
     /// for money either, so the ghost and every click keep one rule. It constructs nothing, so it charges no construction
     /// either way: a station on constructed track was charged the re-pricing of the pieces its split left ($0.001 to
@@ -174,39 +174,42 @@ impl TrackApi {
         }
     }
 
-    /// T-4272: what answered edits owe worked out as the whole path's edit would have: the trains running now noted
-    /// (`before_edit`, `note_changes`, from the game time now, as an edit with no lead takes effect), and the trains
-    /// the services need bought whatever the cash, which may go below zero as loan payments can. What they touched
-    /// waits in `owed_pending` for the next edit's result or `settle_owed`. Run first in every edit, undo, redo, trial
-    /// with services and reload, so each reads, pays and undoes as on the whole path.
+    /// T-4272/T-7316: what answered edits owe worked out as the whole path's edit would have: at the end of the run,
+    /// `TrackWorld` reads old trains from its pre-run snapshot only for changed lines (`before_edit`, `note_changes`,
+    /// at the game time the work began), and the trains the services need are bought whatever the cash, which may go
+    /// below zero as loan payments can. What they touched waits in `owed_pending` for the next edit's result or
+    /// `settle_owed`. Run first in every edit, undo, redo, trial with services and reload, so each reads, pays and
+    /// undoes as on the whole path.
     pub(super) fn pay_owed(&mut self) {
         debug_assert!(self.dry.is_none(), "a commit point without the dry guard");
         while self.pay_owed_step() {}
     }
 
-    /// T-4442: one piece of `pay_owed` (`TrackWorld::settle_owed_step`); whether more is left. The trains running are
-    /// noted in a piece of their own before the first, and kept through clicks owed together after it (which begin the
-    /// work again), so a run's trains are noted when its train work runs, as one click's are.
+    /// T-4442/T-7316: one piece of `pay_owed` (`TrackWorld::settle_owed_step_at`); whether more is left. The game time
+    /// is noted when the work begins and kept through clicks owed together after it; at the end, `TrackWorld` reads old
+    /// trains only for changed lines from its kept pre-run snapshot.
     fn pay_owed_step(&mut self) -> bool {
         self.settled_running |= self.w.owes_trains();
         // (another run's, worked out by a path that did not come here: `settle_owed_here`)
         let run = self.w.owed_run();
-        if self.owed_from.as_ref().is_some_and(|f| f.3 != run) {
+        if self.owed_from.as_ref().is_some_and(|f| f.1 != run) {
             self.owed_from = None;
         }
-        let mut had = None;
+        let mut rises: Option<Vec<(u32, u32, u32)>> = None;
         if self.w.owes() {
-            if self.owed_from.is_none() {
-                let at = self.now;
-                self.owed_from = Some((self.w.before_edit_owed(at), line_car_value(&self.w), at, run));
+            let at = match self.owed_from {
+                Some((at, _)) => at,
+                None => {
+                    let at = self.now;
+                    self.owed_from = Some((at, run));
+                    at
+                }
+            };
+            let Some(r) = self.w.settle_owed_step_at(at) else {
                 return true;
-            }
-            if self.w.settle_owed_step() {
-                return true;
-            }
-            let (before, cars, at, _) = self.owed_from.take().expect("noted as the work began");
-            self.w.svc.note_changes(&self.w.net, &before, at);
-            had = Some(cars);
+            };
+            self.owed_from = None;
+            rises = Some(r);
         }
         // (or what a path that did not come here first worked out: no trains noted then, `settle_owed_here`)
         let Some(d) = self.w.take_owed_done() else { return false };
@@ -215,7 +218,7 @@ impl TrackApi {
         let trains: f64 = (0..FLEETS).map(|k| need[k].saturating_sub(fleet[k]) as f64 * FLEET_ROWS[k].price).sum();
         if trains > 0.0 {
             self.cash -= trains;
-            self.trains_bought.extend(by_rise(&self.w, had.as_deref(), trains));
+            self.trains_bought.extend(by_rise(&self.w, rises.as_deref(), trains));
             for k in (0..FLEETS).filter(|&k| need[k] > fleet[k]) {
                 self.bought_fleets |= 1 << k;
             }
@@ -236,11 +239,10 @@ impl TrackApi {
         self.pay_owed_step()
     }
 
-    /// T-4442: the piece `settle_owed_step` runs next, for the clock worker's laps: 0 the trains running noted, then
-    /// 1 + `TrackWorld::owed_piece`.
+    /// T-4442/T-7316: the piece `settle_owed_step` runs next, for the clock worker's laps (`SETTLE_PIECES[0..=3]`:
+    /// services, weekend copy, rates and departures, timing).
     pub fn owed_piece(&self) -> u32 {
-        let run = self.w.owed_run();
-        if self.owed_from.as_ref().map_or(true, |f| f.3 != run) { 0 } else { 1 + self.w.owed_piece() }
+        self.w.owed_piece()
     }
 
     /// T-4272: the services answered edits owe, worked out (`pay_owed`): the clock worker's first step after their
@@ -1218,7 +1220,7 @@ impl TrackApi {
             }
         }
         let fleet = self.fleet;
-        let before = self.w.svc.before_edit(&self.w.net, at);
+        let before = self.w.svc.before_edit(&self.w.net, at, None);
         let cash = self.spendable();
         match self.w.step_paid(redo, cash, &|w| trains_to_buy(w, fleet)) {
             Some(r) => self.settle(r, Some(&before)),
@@ -1345,17 +1347,14 @@ impl TrackApi {
     }
 }
 
-/// T-4272: each line's weekday trains at their busiest level times its cars, priced (US$M; 0 for a line not running): what
-/// `by_rise` shares trains bought by.
-fn line_car_value(w: &TrackWorld) -> Vec<f64> {
-    w.svc.lines.iter().enumerate().map(|(l, s)| if s.running && l < w.net.line_count() { (s.trains.iter().copied().max().unwrap_or(0) * s.cars) as f64 * FLEET_ROWS[fleet_kind(&w.net, l)].price } else { 0.0 }).collect()
-}
-
-/// T-4272: `trains` US$M bought for owed services, shared between the lines by how much their trains rose since `had`
-/// (`line_car_value`); all to no line (`u32::MAX`) where none rose or `had` is not known.
-fn by_rise(w: &TrackWorld, had: Option<&[f64]>, trains: f64) -> Vec<(u32, f64)> {
-    let rise: Vec<(u32, f64)> = had.map_or(vec![], |had| {
-        line_car_value(w).into_iter().enumerate().filter_map(|(l, v)| { let d = v - had.get(l).copied().unwrap_or(0.0); (d > 0.0).then_some((l as u32, d)) }).collect()
+/// T-4272/T-7316: `trains` US$M bought for owed services, shared between the changed lines whose cars rose
+/// (`rises`: `(line, old_cars, new_cars)`); all to no line (`u32::MAX`) where none rose or `rises` is not known.
+fn by_rise(w: &TrackWorld, rises: Option<&[(u32, u32, u32)]>, trains: f64) -> Vec<(u32, f64)> {
+    let rise: Vec<(u32, f64)> = rises.map_or(vec![], |rises| {
+        rises.iter().filter_map(|&(l, old, new)| {
+            let d = new.saturating_sub(old) as f64 * FLEET_ROWS[fleet_kind(&w.net, l as usize)].price;
+            (d > 0.0).then_some((l, d))
+        }).collect()
     });
     let all: f64 = rise.iter().map(|e| e.1).sum();
     if all <= 0.0 {

@@ -800,7 +800,7 @@ fn a_change_mid_peak_keeps_the_account_on_the_drawn_trains() {
     b.ensure(&w.net, &w.svc);
     let before_trips = w.svc.trips(&w.net, now - 600.0, now);
     let loads_before: Vec<Option<Vec<f32>>> = before_trips.iter().map(|t| b.trip_account(t.line, t.run as usize, t.dep)).collect();
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     set_headway(&mut w, l, [4.0, 5.0, 2.5]);
     w.svc.note_changes(&w.net, &before, now);
     b.ensure(&w.net, &w.svc);
@@ -1151,7 +1151,7 @@ fn a_new_lines_platforms_fill_from_when_its_trains_start() {
     let mut b = Boarding::default();
     b.set_riders(&riders(l, [3000.0, 2000.0, 2000.0, 2000.0, 100.0]));
     let now = 2.0 * DAY + 8.0 * 3600.0 + 1200.0;
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     set_headway(&mut w, l, [10.0, 5.0, 2.5]);
     w.svc.note_changes(&w.net, &before, now);
     let epoch = now - 1200.0;
@@ -1248,7 +1248,7 @@ fn a_long_lines_opening_day_runs_as_full_as_the_next() {
     let mut b = Boarding::default();
     b.set_riders(&v);
     let now = 2.0 * DAY + 7.0 * 3600.0 + 1200.0;
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     set_headway(&mut w, l, [4.0, 4.0, 4.0]);
     w.svc.note_changes(&w.net, &before, now);
     b.ensure(&w.net, &w.svc);
@@ -1625,7 +1625,7 @@ fn past_day_moved_along_through_local_midnight_and_an_opening() {
     let mut b = Boarding::default();
     b.set_riders(&v);
     let now = 2.0 * DAY + 7.0 * 3600.0 + 1200.0;
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     set_headway(&mut w, l, [4.0, 4.0, 4.0]);
     w.svc.note_changes(&w.net, &before, now);
     b.ensure(&w.net, &w.svc);
@@ -1651,7 +1651,7 @@ fn past_day_moved_along_through_local_midnight_and_an_opening() {
     }
     // a later change shows the last whole day until its own is in
     w.svc.prune_eras(&w.net, now + DAY);
-    let before = w.svc.before_edit(&w.net, now + DAY);
+    let before = w.svc.before_edit(&w.net, now + DAY, None);
     set_headway(&mut w, l, [8.0, 8.0, 8.0]);
     w.svc.note_changes(&w.net, &before, now + DAY);
     b.ensure(&w.net, &w.svc);

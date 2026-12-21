@@ -529,7 +529,7 @@ fn mixed_era_group_late_in_game_keeps_one_day_table() {
     w.gap_on = true;
     w.retime();
     let now = 3684.0 * DAY + 9.0 * 3600.0;
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     // move one train of b well clear of a's departures (a service edit leaves a's lattice and moves untouched)
     let tb = w
         .svc
@@ -588,7 +588,7 @@ fn second_edit_late_in_game_leaves_unedited_corridor_bit_identical() {
         w.retime();
     }
     let now = 3684.0 * DAY + 9.0 * 3600.0;
-    let before1 = w.svc.before_edit(&w.net, now);
+    let before1 = w.svc.before_edit(&w.net, now, None);
     let mut d = w.net.line_data(a1).unwrap();
     d.dwell_s = 55.0;
     w.apply(Op::Line { id: a1, data: Some(d) }).unwrap();
@@ -607,7 +607,7 @@ fn second_edit_late_in_game_leaves_unedited_corridor_bit_identical() {
 
     // second edit, ten minutes later, on the other corridor
     let now2 = now + 600.0;
-    let before2 = w.svc.before_edit(&w.net, now2);
+    let before2 = w.svc.before_edit(&w.net, now2, None);
     let mut d = w.net.line_data(b1).unwrap();
     d.dwell_s = 55.0;
     w.apply(Op::Line { id: b1, data: Some(d) }).unwrap();
@@ -640,7 +640,7 @@ fn gap_moves_do_not_depend_on_calendar() {
     w.retime();
 
     let now = 3684.0 * DAY + 9.0 * 3600.0;
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     let mut d = w.net.line_data(b).unwrap();
     d.dwell_s = 55.0;
     w.apply(Op::Line { id: b, data: Some(d) }).unwrap();

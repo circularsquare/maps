@@ -121,7 +121,7 @@ fn a_train_that_ran_moved_reads_the_move_it_ran() {
     let t = pick(&a, c);
     let now = t[1] + 3600.0;
     a.w.apply(a.w.move_op(c, 0, t[4], 60.0).unwrap().unwrap()).unwrap();
-    let before = a.w.svc.before_edit(&a.w.net, now);
+    let before = a.w.svc.before_edit(&a.w.net, now, None);
     a.w.apply(a.w.move_op(c, 0, t[4], -60.0).unwrap().unwrap()).unwrap();
     a.w.svc.note_changes(&a.w.net, &before, now);
     assert!(a.w.svc.moves_of(c as usize).is_empty() && a.w.svc.eras_of(c as usize).len() == 1);

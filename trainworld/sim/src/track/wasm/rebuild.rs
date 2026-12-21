@@ -1940,7 +1940,7 @@ impl TrackApi {
         self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
-        let before = self.w.svc.before_edit(&self.w.net, at);
+        let before = self.w.svc.before_edit(&self.w.net, at, None);
         let cash = self.spendable();
         let r = self.w.commit_edit(Op::Batch(plan.take), crate::track::world::HistoryMode::Final, cash, &|w| trains_to_buy(w, fleet), Some(&|w, _| full_price(&w.net, &priced, &charged, &plan.beyond)));
         self.release(&fresh.0, &fresh.1);

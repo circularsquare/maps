@@ -142,7 +142,7 @@ fn a_move_leaves_an_era_at_the_edit() {
     let all = trips(&w, c, now - 3.0 * 3600.0, now + 3.0 * 3600.0);
     let early = all.iter().find(|t| t.run == 0 && t.dep < now - 3600.0).copied().unwrap();
     let late = all.iter().find(|t| t.run == 0 && t.dep > now + 3600.0).copied().unwrap();
-    let before = w.svc.before_edit(&w.net, now);
+    let before = w.svc.before_edit(&w.net, now, None);
     for t in [early, late] {
         let op = w.move_op(c as u32, 0, t.dep, 60.0).unwrap().unwrap();
         w.apply(op).unwrap();

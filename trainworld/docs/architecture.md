@@ -237,9 +237,10 @@ Web first, so it can be shared as a link.
   [T-6462, T-6675]. Station and delete clicks show their map patches and wait for train work before the full update.
   Patches and rows share each owed line's stored stop service for that click. The stop list, directions, loop and path reflect
   the edit. Stop times stay blank while the old trains and round trip remain visible. Only a state with trips requires
-  services to be ready (`?patch=check`). The follow-up works them out in five pieces
-  (`settle_owed_step`: the trains running noted where they are, the weekdays' services
-  rebuilt, their weekend copy, the settle and placing, the timing), so a click can come between them [T-4442]; then the
+  services to be ready (`?patch=check`). The follow-up works them out in four pieces
+  (`settle_owed_step`: the weekdays' services rebuilt, their weekend copy, the settle and placing, the timing), so a click
+  can come between them [T-4442], with the run keeping the pre-run line pointers, moves and flat rate tables and reading old
+  trains at the end only for lines that changed [T-7316]; then the
   trains the services need bought whatever the cash, which may go below zero as a loan payment
   can (Anita 11-25), with any the running lines lacked before the click (the click raises no fleet), booked by the
   lines whose trains rose and told to the page for its notice (`trainsBought`); then the drawn lines they moved are
@@ -254,8 +255,8 @@ Web first, so it can be shared as a link.
   out as the whole path's one edit making all of it, with its trains noted and bought once. Lie: on shared track a settle depends on where it starts, so a line
   there can end a train up or down from the same clicks made slowly. The run's first click's undo puts back exactly
   what was there before the run once its later clicks are undone, unless a line they did not move moved since; a later
-  click's undo settles as an edit does. An answered edit carries the pre-apply rates and `Ahead` row of the lines it sets
-  (`Owed::pre`), so deleting or setting a line settles identically to the whole path while its undo stays whole [T-6567];
+  click's undo settles as an edit does. The run captures pre-apply line pointers, moves and flat rate tables before its
+  first click (`Owed::snap`), so deleting or setting a line settles identically to the whole path while its undo stays whole [T-6567, T-7316];
   one that sets schedules or weekend rows still goes the whole way at the click, unrefused too. The patch leaves out a
   line whose owed services could say otherwise of it (mended, planned or running, its return run's
   stops); a line an edit breaks runs nothing from the click, its row, junction moves and track in use included

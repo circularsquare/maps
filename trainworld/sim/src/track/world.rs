@@ -43,8 +43,6 @@ use settle::{PaceIn, SETTLED};
 #[cfg(test)]
 use settle::{hold_circles, repeat_period, Swing, CYCLE_MAX, SETTLE_ROUNDS, SWING_NEAR, SWING_SHARE};
 
-/// A line's trains, rates and stop-to-stop times (by run, then level), as demand reads them.
-type DemandView = (Option<[u32; 5]>, [f32; SLOTS], [Vec<Vec<f64>>; 2]);
 /// The weekdays' trains, headways and midday and afternoon rows, put back after a weekend settle.
 type WeekdayRows = (Vec<Option<[u32; ROWS]>>, Vec<Option<[u32; ROWS]>>, Vec<Extra>);
 
@@ -233,12 +231,311 @@ enum OwedFrom {
     Redo { first: usize, back: Rates },
 }
 
-/// T-6567: a line's rates and `Ahead` row read before an answered edit applies (`commit_local`).
-struct PreLine {
-    rates: Option<LineRates>,
-    had: Option<[[f32; SLOTS]; 2]>,
-    keys: Option<[(u32, Option<u32>); SLOTS]>,
-    keys_rest: Option<[Option<u32>; SLOTS]>,
+/// T-7316: pre-run pointers (`LineSvcs`), moves, and flat per-line rate tables kept by an owed run
+/// (and by `Ahead` on the whole path) so what an edit moved is found by comparison and only changed
+/// lines' old trains are read at the end.
+struct RunSnap {
+    lines: super::service::LineSvcs,
+    moves: Vec<super::moves::Moves>,
+    line_ok: Vec<bool>,
+    line_tph: Vec<[f32; SLOTS]>,
+    line_tph_rest: Vec<[f32; SLOTS]>,
+    line_pace: Vec<[f32; SLOTS]>,
+    line_pace_rest: Vec<[f32; SLOTS]>,
+    pace_in: Vec<[PaceIn; SLOTS]>,
+    pace_in_rest: Vec<[PaceIn; SLOTS]>,
+    line_trains: Vec<Option<[u32; 3]>>,
+    line_auto: Vec<Option<[u32; 3]>>,
+    line_weekend: Vec<Weekend>,
+    line_x: Vec<Extra>,
+    line_phase: Vec<[f32; SLOTS]>,
+    line_split: Vec<[f32; SLOTS]>,
+    line_phase_rest: Vec<[f32; SLOTS]>,
+    line_split_rest: Vec<[f32; SLOTS]>,
+    line_offset_rest: Vec<[Option<f32>; SLOTS]>,
+    line_hold_rest: Vec<[f32; SLOTS]>,
+    settle_kept: Vec<(u32, usize, u32, u64, u32)>,
+    settle_kept_rest: Vec<(u32, usize, u32, u64, u32)>,
+    line_end_k: Vec<[Option<[u32; 2]>; SLOTS]>,
+    line_dwell: Vec<f32>,
+    line_turn: Vec<f32>,
+    line_daily: Vec<Option<std::rc::Rc<super::daily::DailySchedule>>>,
+    line_rows: Vec<u8>,
+    rows_default: u8,
+    slots: super::net::SlotTables,
+    rest_solved: bool,
+    rest_none: bool,
+}
+
+impl RunSnap {
+    fn capture(w: &TrackWorld) -> RunSnap {
+        let n = &w.net;
+        let count = n.line_count();
+        RunSnap {
+            lines: w.svc.lines.clone(),
+            moves: w.svc.moves.clone(),
+            line_ok: (0..count as u32).map(|l| n.line_ok(l)).collect(),
+            line_tph: n.line_tph.clone(),
+            line_tph_rest: n.line_tph_rest.clone(),
+            line_pace: n.line_pace.clone(),
+            line_pace_rest: n.line_pace_rest.clone(),
+            pace_in: w.pace_in.clone(),
+            pace_in_rest: w.pace_in_rest.clone(),
+            line_trains: n.line_trains.clone(),
+            line_auto: n.line_auto.clone(),
+            line_weekend: n.line_weekend.clone(),
+            line_x: n.line_x.clone(),
+            line_phase: n.line_phase.clone(),
+            line_split: n.line_split.clone(),
+            line_phase_rest: n.line_phase_rest.clone(),
+            line_split_rest: n.line_split_rest.clone(),
+            line_offset_rest: n.line_offset_rest.clone(),
+            line_hold_rest: n.line_hold_rest.clone(),
+            settle_kept: n.settle_kept.clone(),
+            settle_kept_rest: n.settle_kept_rest.clone(),
+            line_end_k: n.line_end_k.clone(),
+            line_dwell: n.line_dwell.clone(),
+            line_turn: n.line_turn.clone(),
+            line_daily: n.line_daily.clone(),
+            line_rows: n.line_rows.clone(),
+            rows_default: n.rows_default,
+            slots: n.slot_tables(),
+            rest_solved: n.rest_solved,
+            rest_none: w.svc_rest.is_none(),
+        }
+    }
+
+    fn line_ok(&self, l: u32) -> bool {
+        self.line_ok.get(l as usize).copied().unwrap_or(false)
+    }
+
+    fn trains_of(&self, l: usize) -> Option<[u32; 5]> {
+        let t = self.line_trains.get(l).copied().flatten()?;
+        Some(places(t, self.line_x.get(l).map_or([0; 2], |x| x.trains)))
+    }
+
+    fn auto_of(&self, l: usize) -> Option<[u32; 5]> {
+        let a = self.line_auto.get(l).copied().flatten()?;
+        Some(places(a, self.line_x.get(l).map_or([0; 2], |x| x.auto)))
+    }
+
+    fn rows(&self, l: usize) -> usize {
+        (match self.line_rows.get(l).copied().unwrap_or(0) { 0 => self.rows_default, r => r } as usize).clamp(ROWS_MIN, ROWS_MAX)
+    }
+
+    fn mix(&self, l: usize) -> Option<&super::net::Mix> {
+        self.slots.mix(l)
+    }
+
+    fn place(&self, l: usize, s: usize) -> usize {
+        match self.mix(l) {
+            Some(m) => m.main[s] as usize,
+            None => PERIOD_PLACE[self.rows(l) - ROWS_MIN][s],
+        }
+    }
+
+    fn mix_key(&self, l: usize, s: usize, p: [u32; 5]) -> u32 {
+        match self.mix(l).filter(|m| m.mixed[s]).map(|m| &m.w[s]) {
+            Some(w) => (0..5).filter(|&k| w[k] > 0.0).fold(0x811c9dc5u32, |h, k| (h ^ p[k] ^ (k as u32) << 28).wrapping_mul(0x01000193)),
+            None => p[self.place(l, s)],
+        }
+    }
+
+    fn fleet_key(&self, l: usize, s: usize) -> (u32, Option<u32>) {
+        match self.auto_of(l) {
+            Some(a) => (u32::MAX, Some(self.mix_key(l, s, a))),
+            None => (self.trains_of(l).map_or(0, |t| self.mix_key(l, s, t)), None),
+        }
+    }
+
+    fn weekend_auto(&self, l: usize) -> Option<[u32; 5]> {
+        let a = self.auto_of(l)?;
+        match self.line_weekend.get(l).copied().unwrap_or_default() {
+            Weekend { counts: Some(_), headways, .. } => {
+                let h = places(headways, self.line_x[l].weekend_headways);
+                let same = ROW_PLACES[self.rows(l) - ROWS_MIN].iter().all(|&k| h[k] == 0);
+                (!same).then_some(h)
+            }
+            Weekend { share: 100, .. } => Some(a),
+            Weekend { share: p, .. } => Some(a.map(|h| super::net::weekend_headway(h, p))),
+        }
+    }
+
+    fn rest_auto(&self, l: usize) -> [Option<u32>; SLOTS] {
+        let a = self.weekend_auto(l);
+        std::array::from_fn(|s| a.map(|a| self.mix_key(l, s, a)))
+    }
+
+    fn line_tph_on(&self, l: usize, row: usize, lev: usize) -> f32 {
+        if row == WEEKEND && self.rest_solved {
+            self.line_tph_rest.get(l).map_or(0.0, |t| t[lev])
+        } else {
+            self.line_tph.get(l).map_or(0.0, |t| t[lev])
+        }
+    }
+
+    fn end_k_of(&self, l: usize) -> [Option<[u32; 2]>; SLOTS] {
+        self.line_end_k.get(l).copied().unwrap_or([None; SLOTS])
+    }
+
+    fn kept_slice(list: &[(u32, usize, u32, u64, u32)], l: u32) -> &[(u32, usize, u32, u64, u32)] {
+        let start = list.partition_point(|e| e.0 < l);
+        let end = start + list[start..].partition_point(|e| e.0 == l);
+        &list[start..end]
+    }
+
+    fn line_rates_of(&self, l: u32) -> Option<LineRates> {
+        if !self.line_ok(l) {
+            return None;
+        }
+        let i = l as usize;
+        let z = [0.0; SLOTS];
+        let p = [PaceIn::default(); SLOTS];
+        Some(LineRates {
+            tph: self.line_tph[i],
+            tph_rest: self.line_tph_rest.get(i).copied().unwrap_or(z),
+            pace: self.line_pace.get(i).copied().unwrap_or(z),
+            pace_rest: self.line_pace_rest.get(i).copied().unwrap_or(z),
+            pace_in: self.pace_in.get(i).copied().unwrap_or(p),
+            pace_in_rest: self.pace_in_rest.get(i).copied().unwrap_or(p),
+            trains: self.trains_of(i),
+            phases: [(&self.line_phase, z), (&self.line_split, SPLIT_NONE), (&self.line_phase_rest, z), (&self.line_split_rest, SPLIT_NONE)]
+                .map(|(v, d)| v.get(i).copied().unwrap_or(d)),
+            kept: [Self::kept_slice(&self.settle_kept, l).to_vec(), Self::kept_slice(&self.settle_kept_rest, l).to_vec()],
+            end_k: self.end_k_of(i),
+        })
+    }
+
+    fn same_rates(&self, w: &TrackWorld, l: usize) -> bool {
+        let id = l as u32;
+        let (a, b) = (self.line_ok(id), w.net.line_ok(id));
+        if !a && !b {
+            return true;
+        }
+        if a != b {
+            return false;
+        }
+        let n = &w.net;
+        let z = [0.0; SLOTS];
+        let p = [PaceIn::default(); SLOTS];
+        self.line_tph[l] == n.line_tph[l]
+            && self.line_tph_rest.get(l).copied().unwrap_or(z) == n.line_tph_rest.get(l).copied().unwrap_or(z)
+            && self.line_pace.get(l).copied().unwrap_or(z) == n.line_pace.get(l).copied().unwrap_or(z)
+            && self.line_pace_rest.get(l).copied().unwrap_or(z) == n.line_pace_rest.get(l).copied().unwrap_or(z)
+            && self.pace_in.get(l).copied().unwrap_or(p) == w.pace_in.get(l).copied().unwrap_or(p)
+            && self.pace_in_rest.get(l).copied().unwrap_or(p) == w.pace_in_rest.get(l).copied().unwrap_or(p)
+            && self.trains_of(l) == n.trains_of(l)
+            && self.line_phase.get(l).copied().unwrap_or(z) == n.line_phase.get(l).copied().unwrap_or(z)
+            && self.line_split.get(l).copied().unwrap_or(SPLIT_NONE) == n.line_split.get(l).copied().unwrap_or(SPLIT_NONE)
+            && self.line_phase_rest.get(l).copied().unwrap_or(z) == n.line_phase_rest.get(l).copied().unwrap_or(z)
+            && self.line_split_rest.get(l).copied().unwrap_or(SPLIT_NONE) == n.line_split_rest.get(l).copied().unwrap_or(SPLIT_NONE)
+            && self.end_k_of(l) == n.end_k_of(l)
+            && Self::kept_slice(&self.settle_kept, id) == Self::kept_slice(&n.settle_kept, id)
+            && Self::kept_slice(&self.settle_kept_rest, id) == Self::kept_slice(&n.settle_kept_rest, id)
+    }
+
+    /// The levels each of `lines` ran no trains at (every worked level of a line not there before).
+    fn none_at(&self, lines: &[u32], row: usize) -> Vec<(u32, [bool; SLOTS])> {
+        let worked = self.slots.worked();
+        lines
+            .iter()
+            .map(|&l| {
+                let at = if self.line_ok(l) {
+                    std::array::from_fn(|s| worked[s] && self.line_tph_on(l as usize, row, s) == 0.0)
+                } else {
+                    worked
+                };
+                (l, at)
+            })
+            .filter(|e| e.1.contains(&true))
+            .collect()
+    }
+
+    /// The levels each of `lines` the edit gave other trains or another headway at, where it ran trains before (the
+    /// others are `none_at`'s).
+    fn reshare_at(&self, net: &Network, lines: &[u32]) -> Vec<(u32, [bool; SLOTS])> {
+        let worked = self.slots.worked();
+        let zero = self.none_at(lines, 0);
+        lines
+            .iter()
+            .filter(|&&l| net.line_ok(l) && self.line_ok(l))
+            .filter_map(|&l| {
+                let i = l as usize;
+                let z = zero.iter().find(|e| e.0 == l).map_or([false; SLOTS], |e| e.1);
+                let at: [bool; SLOTS] = std::array::from_fn(|s| worked[s] && !z[s] && self.fleet_key(i, s) != fleet_key(net, i, s));
+                at.contains(&true).then_some((l, at))
+            })
+            .collect()
+    }
+
+    /// T-7316/T-7267: exchange `self`'s pre-run `LineSvcs`, moves, and flat tables with `w`'s in one place.
+    fn swap_into(&mut self, w: &mut TrackWorld) {
+        std::mem::swap(&mut w.svc.lines, &mut self.lines);
+        std::mem::swap(&mut w.svc.moves, &mut self.moves);
+        let n = &mut w.net;
+        std::mem::swap(&mut n.line_tph, &mut self.line_tph);
+        std::mem::swap(&mut n.line_tph_rest, &mut self.line_tph_rest);
+        std::mem::swap(&mut n.line_pace, &mut self.line_pace);
+        std::mem::swap(&mut n.line_pace_rest, &mut self.line_pace_rest);
+        std::mem::swap(&mut w.pace_in, &mut self.pace_in);
+        std::mem::swap(&mut w.pace_in_rest, &mut self.pace_in_rest);
+        std::mem::swap(&mut n.line_trains, &mut self.line_trains);
+        std::mem::swap(&mut n.line_auto, &mut self.line_auto);
+        std::mem::swap(&mut n.line_weekend, &mut self.line_weekend);
+        std::mem::swap(&mut n.line_x, &mut self.line_x);
+        std::mem::swap(&mut n.line_phase, &mut self.line_phase);
+        std::mem::swap(&mut n.line_split, &mut self.line_split);
+        std::mem::swap(&mut n.line_phase_rest, &mut self.line_phase_rest);
+        std::mem::swap(&mut n.line_split_rest, &mut self.line_split_rest);
+        std::mem::swap(&mut n.line_offset_rest, &mut self.line_offset_rest);
+        std::mem::swap(&mut n.line_hold_rest, &mut self.line_hold_rest);
+        std::mem::swap(&mut n.settle_kept, &mut self.settle_kept);
+        std::mem::swap(&mut n.settle_kept_rest, &mut self.settle_kept_rest);
+        std::mem::swap(&mut n.line_end_k, &mut self.line_end_k);
+        std::mem::swap(&mut n.line_dwell, &mut self.line_dwell);
+        std::mem::swap(&mut n.line_turn, &mut self.line_turn);
+        std::mem::swap(&mut n.line_daily, &mut self.line_daily);
+        std::mem::swap(&mut n.line_rows, &mut self.line_rows);
+        std::mem::swap(&mut n.rows_default, &mut self.rows_default);
+        n.swap_slot_tables(&mut self.slots);
+        std::mem::swap(&mut n.rest_solved, &mut self.rest_solved);
+    }
+
+    /// T-7316: run `f` with `self`'s pre-run `LineSvcs`, moves, and tables swapped into `w`, then swap back.
+    fn with_old<R>(&mut self, w: &mut TrackWorld, f: impl FnOnce(&TrackWorld) -> R) -> R {
+        self.swap_into(w);
+        let r = f(w);
+        self.swap_into(w);
+        r
+    }
+
+    /// T-7316: lines whose `Arc<LineSvc>`, moves, or flat rate/config tables changed since `self`
+    /// (every line if `rest_solved`, `period_slot`, or `rows_default` changed).
+    fn changed_lines(&self, w: &TrackWorld) -> Vec<usize> {
+        let n = w.svc.lines.len().max(self.lines.len()).max(w.net.line_count()).max(self.line_ok.len());
+        if self.rest_solved != w.net.rest_solved || self.slots.period_slot != w.net.period_slot() || self.rows_default != w.net.rows_default {
+            return (0..n).collect();
+        }
+        (0..n).filter(|&l| {
+            let ptr_diff = match (self.lines.get_arc(l), w.svc.lines.get_arc(l)) {
+                (Some(a), Some(b)) => !std::sync::Arc::ptr_eq(a, b),
+                (None, None) => false,
+                _ => true,
+            };
+            ptr_diff
+                || self.moves.get(l).map_or(&[][..], |m| &**m) != w.svc.moves.get(l).map_or(&[][..], |m| &**m)
+                || !self.same_rates(w, l)
+                || self.auto_of(l) != w.net.auto_of(l)
+                || self.line_weekend.get(l).copied().unwrap_or_default() != w.net.line_weekend.get(l).copied().unwrap_or_default()
+                || self.line_x.get(l) != w.net.line_x.get(l)
+                || self.line_offset_rest.get(l).copied().unwrap_or([None; SLOTS]) != w.net.line_offset_rest.get(l).copied().unwrap_or([None; SLOTS])
+                || self.line_hold_rest.get(l).copied().unwrap_or([0.0; SLOTS]) != w.net.line_hold_rest.get(l).copied().unwrap_or([0.0; SLOTS])
+                || self.line_dwell.get(l).copied() != w.net.line_dwell.get(l).copied()
+                || self.line_turn.get(l).copied() != w.net.line_turn.get(l).copied()
+                || self.line_rows.get(l).copied().unwrap_or(0) != w.net.line_rows.get(l).copied().unwrap_or(0)
+                || self.mix(l) != w.net.mix(l)
+        }).collect()
+    }
 }
 
 /// T-4272: what the edits answered from what they touch (`commit_local`, `step_local`) left for their services: what they
@@ -253,25 +550,23 @@ struct Owed {
     trains: bool,
     later: u32,
     run: u64,
-    /// T-6567: per line set by an answered edit in this run, its rates and `Ahead` row before its first apply (first write wins)
-    pre: Vec<(u32, PreLine)>,
+    /// T-7316: pre-run `LineSvcs`, moves, and flat rate tables taken before the first click applied.
+    snap: RunSnap,
     /// T-7318: per alive line whose service an answered edit in this run set, the `(tph, trains)` its last apply left (for `put_back_run`)
     set_rates: Vec<(u32, [f32; SLOTS], Option<[u32; 5]>)>,
     /// T-4442: the train work begun a piece at a time (`settle_owed_step`)
     part: Option<Part>,
+    /// T-7316 test check: whole-save `before_edit` taken at the start of a one-click run to assert against the late scoped read.
+    #[cfg(test)]
+    full_before: Option<super::service::Before>,
 }
 
-/// T-4442: owed train work begun: what it read before its first piece, and how many pieces are done (`stage`). `stale`:
-/// a click was owed together since, so it begins again over all of them, from what it read before the run; after the
+/// T-4442: owed train work begun: how many pieces are done (`stage`). `stale`:
+/// a click was owed together since, so it begins again over all of them, from `Owed::snap`; after the
 /// settle (`RATES_SET`), with the rates and departures put back as they were then (`put_back_run`).
 struct Part {
     stage: u8,
     stale: bool,
-    before: Vec<Option<LineRates>>,
-    solved: bool,
-    /// no weekend service before the run (its weekend settle makes one)
-    rest_none: bool,
-    ahead: Ahead,
     begun: Begun,
 }
 
@@ -290,7 +585,7 @@ struct Begun {
     cap_dirty: bool,
     cap_nodes: Vec<u32>,
     settles: bool,
-    before: Option<Vec<DemandView>>,
+    has_settle: bool,
     restored: Option<(Vec<(u32, LineRates)>, Vec<u32>)>,
     svc: super::service::ServiceDirty,
     /// T-4442: the lines a run begun again after its settle put back (`put_back_run`), rescheduled with the rebuild
@@ -307,22 +602,21 @@ pub enum Local {
     Whole,
 }
 
-/// What an edit reads of the services before it applies (`commit_with`), or before owed services are worked out
-/// (`settle_owed`): no track or station edit moves any of it.
-struct Ahead {
-    /// T-3482: each line's rates, weekdays' and weekends', None for a line not there
-    had: Vec<Option<[[f32; SLOTS]; 2]>>,
-    worked: [bool; SLOTS],
-    /// T-3655: each line's fleet per level: its headway, or a count line's trains
-    keys: Vec<Option<[(u32, Option<u32>); SLOTS]>>,
-    /// T-4283: each line's weekend headways per level, as the weekend settle reads them
-    keys_rest: Vec<Option<[Option<u32>; SLOTS]>>,
+/// Op-specific flags read before a whole-path edit applies (`commit_with`); default (all empty/false) on owed runs.
+#[derive(Default)]
+struct EditAhead {
     /// T-752: a line switching between counts and headways, and the levels it had no trains at
     switch: Option<(u32, [bool; SLOTS])>,
     /// T-3542: the game's hours, which move every line (`reslot`)
     hours_game: bool,
     /// T-3742: the lines the edit's nudges move (`nudge::lines_of`)
     nudged: Vec<u32>,
+}
+
+/// What a whole-path edit reads of the services before it applies (`commit_with`).
+struct Ahead {
+    snap: RunSnap,
+    edit: EditAhead,
 }
 
 /// T-3655: a line's fleet at a level: its headway, or a count line's trains (a headway line's trains follow from its
@@ -336,25 +630,6 @@ fn fleet_key(net: &Network, l: usize, s: usize) -> (u32, Option<u32>) {
 fn rest_auto(net: &Network, l: usize) -> [Option<u32>; SLOTS] {
     let a = net.weekend_auto(l);
     std::array::from_fn(|s| a.map(|a| net.mix_key(l, s, a)))
-}
-
-impl Ahead {
-    /// The levels each of `lines` ran no trains at (every worked level of a line not there before).
-    fn none_at(&self, lines: &[u32], row: usize) -> Vec<(u32, [bool; SLOTS])> {
-        let worked = self.worked;
-        lines.iter().map(|&l| (l, self.had.get(l as usize).copied().flatten().map_or(worked, |r| std::array::from_fn(|s| worked[s] && r[row][s] == 0.0)))).filter(|e| e.1.contains(&true)).collect()
-    }
-    /// The levels each of `lines` the edit gave other trains or another headway at, where it ran trains before (the
-    /// others are `none_at`'s).
-    fn reshare_at(&self, net: &Network, lines: &[u32]) -> Vec<(u32, [bool; SLOTS])> {
-        let zero = self.none_at(lines, 0);
-        lines.iter().filter(|&&l| net.line_ok(l)).filter_map(|&l| {
-            let k = self.keys.get(l as usize).copied().flatten()?;
-            let z = zero.iter().find(|e| e.0 == l).map_or([false; SLOTS], |e| e.1);
-            let at: [bool; SLOTS] = std::array::from_fn(|s| self.worked[s] && !z[s] && k[s] != fleet_key(net, l as usize, s));
-            at.contains(&true).then_some((l, at))
-        }).collect()
-    }
 }
 
 /// One entry of the undo history: the step back (the inverse and what it puts back) and, for an edit

@@ -2,7 +2,37 @@
 
 use super::*;
 
+/// T-7316: `Network`'s private slot and hour-mix tables, kept and swapped whole by `RunSnap`.
+#[derive(Clone)]
+pub(crate) struct SlotTables {
+    pub period_slot: [usize; 5],
+    pub slot_list: ([usize; SLOTS], usize),
+    pub line_mix: Vec<Option<Box<Mix>>>,
+}
+
+impl SlotTables {
+    pub fn worked(&self) -> [bool; SLOTS] {
+        std::array::from_fn(|s| self.slot_list.0[..self.slot_list.1].contains(&s))
+    }
+    pub fn mix(&self, l: usize) -> Option<&Mix> {
+        self.line_mix.get(l).and_then(|m| m.as_deref())
+    }
+}
+
 impl Network {
+    pub(crate) fn slot_tables(&self) -> SlotTables {
+        SlotTables {
+            period_slot: self.period_slot,
+            slot_list: self.slot_list,
+            line_mix: self.line_mix.clone(),
+        }
+    }
+
+    pub(crate) fn swap_slot_tables(&mut self, t: &mut SlotTables) {
+        std::mem::swap(&mut self.period_slot, &mut t.period_slot);
+        std::mem::swap(&mut self.slot_list, &mut t.slot_list);
+        std::mem::swap(&mut self.line_mix, &mut t.line_mix);
+    }
     /// The network's frame (origin and kind).
     pub fn frame(&self) -> Frame {
         self.frame

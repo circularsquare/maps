@@ -76,7 +76,7 @@ fn every_local_waits_for_its_express() {
         let lr = &w.svc.lines[local as usize].runs;
         eprintln!("{hl}/{hx}: variants {:?}, patterns {:?}", [lr[0].vars[0].len(), lr[1].vars[0].len()], [&lr[0].pattern[0][..12.min(lr[0].pattern[0].len())], &lr[1].pattern[0][..12.min(lr[1].pattern[0].len())]]);
         for r in 0..2 {
-            for v in &lr[r].vars[0] {
+            for v in lr[r].vars[0].iter() {
                 let extra: Vec<f64> = v.stop_holds.iter().zip(&lr[r].stop_holds[0]).map(|(a, b)| (a - b).round()).collect();
                 eprintln!("  run {r} variant: waits over the mean {extra:?}");
             }
@@ -145,7 +145,7 @@ fn an_express_with_nowhere_to_pass_follows_its_local() {
     let mean: Vec<f64> = (0..2).map(|r| er[r].prof[0].duration - er[r].free.duration).collect();
     eprintln!("express variants {:?}, mean loss {mean:.0?} s", [er[0].vars[0].len(), er[1].vars[0].len()]);
     for r in 0..2 {
-        for v in &er[r].vars[0] {
+        for v in er[r].vars[0].iter() {
             eprintln!("  run {r}: {:.0} s over free", v.prof.duration - er[r].free.duration);
         }
     }
@@ -600,7 +600,7 @@ fn a_line_timed_otherwise_is_noted_changed() {
     let timed = w.svc.lines[local as usize].runs[0].vars[0].len();
     assert!(timed > 1);
     // the local's variants as if worked out otherwise before: the next retime puts them back
-    w.svc.lines.make_mut(local as usize).runs[0].vars[0].pop();
+    std::sync::Arc::make_mut(&mut w.svc.lines.make_mut(local as usize).runs[0].vars[0]).pop();
     w.svc.forget_timing();
     w.svc.take_changed();
     w.retime();

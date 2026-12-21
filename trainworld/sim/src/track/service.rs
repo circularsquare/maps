@@ -105,8 +105,8 @@ pub struct Run {
     pub prof: [Profile; SLOTS],
     /// T-3346 stage 2 (`timing`): per slot, the train-by-train variants of this run's timetable,
     /// at most `timing::MAX_VARS`; a trip's `var` k > 0 runs `vars[slot][k - 1]`. Empty where every
-    /// train runs `prof`.
-    pub vars: [Vec<Variant>; SLOTS],
+    /// train runs `prof`. Shared (`Arc`, T-7316) so `LineSvcs::make_mut` copies pointers, not variants.
+    pub vars: [Arc<Vec<Variant>>; SLOTS],
     /// Per slot, each weekday departure's `var` by its place in the day (`Dep`'s place), sorted by
     /// place; a place not listed runs `prof`.
     pub pattern: [Vec<(u32, u8)>; SLOTS],

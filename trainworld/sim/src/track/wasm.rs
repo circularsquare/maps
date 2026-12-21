@@ -174,9 +174,8 @@ pub struct TrackApi {
     bought_fleets: u16,
     /// T-4272: owed services that could move running lines' trains were worked out since `take_settled_running`
     settled_running: bool,
-    /// T-4442: owed train work begun (`pay_owed_step`): the trains running then, each line's cars' value, the game time and
-    /// the run (`TrackWorld::owed_run`)
-    owed_from: Option<(crate::track::service::Before, Vec<f64>, f64, u64)>,
+    /// T-4442/T-7316: owed train work begun (`pay_owed_step`): the game time and the run (`TrackWorld::owed_run`)
+    owed_from: Option<(f64, u64)>,
     /// T-5172 (Slice 4): exact track identity picked under the pointer for the next route's ends (`set_route_pick`),
     /// and while one is laid out (`route_op`) the picks it uses.
     route_pick: Option<[Option<TrackPick>; 2]>,

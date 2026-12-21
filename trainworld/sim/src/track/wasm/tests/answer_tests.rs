@@ -530,7 +530,7 @@ fn t6567_line_delete_and_new_are_answered() {
     assert_eq!(a1.w.net.line_trains[0], Some([4, 2, 2]));
     assert_eq!(a1.set_line_with_trains(0, &stops, 6, 4, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a1.issues());
     assert!(a1.owes(), "existing line stop+trains edit is answered");
-    while a1.owed_piece() < 4 {
+    while a1.owed_piece() < 3 {
         assert!(a1.settle_owed_step(), "expected settle piece before timing");
     }
     assert_eq!(a1.w.net.line_trains[0], Some([6, 4, 2]), "new count set before second click");
@@ -560,7 +560,7 @@ fn t6567_line_delete_and_new_are_answered() {
     d.set_answer_first(false);
     let stops_c = c.w.net.line_stops(0).to_vec();
     assert_eq!(c.add_station(1, blue_c, 3000.0, 3000.0, 200, "Mid".into()), 0, "{}", c.issues());
-    while c.owed_piece() < 4 {
+    while c.owed_piece() < 3 {
         assert!(c.settle_owed_step(), "expected settle piece before timing");
     }
     assert_eq!(c.set_line_with_trains(0, &stops_c, 6, 4, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", c.issues());
