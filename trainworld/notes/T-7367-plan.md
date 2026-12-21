@@ -1,5 +1,7 @@
 # T-7367 plan: builders ask fewer questions
 
+**Call made mid-build, 12-21 13:27 (orchestrator, answering t7367's question 1):** Yes. Update that assertion to name all four commands: the plan asks for exactly this refusal text. The same goes for any other test whose expected text only lists the worker commands. Question: "landings.test.mjs:285 expects /a worker runs only rebase, continue or restore/ but the approved plan calls for a refusal naming delete too. May I update that expected string to /a worker runs only rebase, continue, restore or delete/? I recommend that exact assertion over keeping the old wording because it verifies all four commands."
+
 **Differs from what Anita said yes to.** On 12-21 she agreed to "routine question can have neon or astra answer". This plan doesn't build that: after the fixes below, about 5 to 7 of the 60 surveyed questions could still be answered from the plan, and a model would have to read all 40 left to find them (section "Another model answering"). She should be told before launch. Nothing here blocks building it later.
 
 No track rules added or removed, no player-visible change, no goal touched, no edit-time work, no derived state.
