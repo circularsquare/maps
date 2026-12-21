@@ -5,6 +5,7 @@ Updated: 2026-12-21 10:26
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **Core cap: `cores.py list` (14).** **Goals: trainworld/GOALS.md.** Live: beta 0.5.0.5, live 0.4.7.4; no hotfixes unless she calls one. Keep 5-7 slots full (the launch refuses an eighth), one always a simplification. Her words today: scratch/orchestrator/her-words-orch{3,8}-2026-12-21.md. World data (world data orch 0) has 4 cores by day, 6 at night: Venezuela at 7 km, then Canada's full redraw (about 8 h); message it "pause for T-x", then "landed".
+**0. Anita is away about 24 h from late morning 12-21** (remote control only, not very reachable): prefer work that needs nothing from her; new sessions start only on a turn she began, so hand over to standbys in order A, B, E, F and make each session last. Claude weekly use was 68% at 10:30, resets 12-24 13:00: plans and reviews of Neon work stay with Claude, everything else goes to Neon, Helium and Astra. Order: the 0.5.1 track fixes (T-7347, T-7350, T-7334, T-7345, T-7342, T-7344, then what they free), the edit speed chain (T-7227 to T-7229, T-7316 to T-7313, T-7311), T-7355 and T-7356, planned speed tasks (T-6804, T-6807, T-6948, T-6953). Overnight on a quiet machine: section 6's paired speed session, the 40 held saves and the smoke. A track plan that adds or rewords a rule waits for her: file the ask and take the next task.
 **1. Next update: 0.5.1, the merged beta**, in a few days: notes/plan-0.5.1.md. Read new beta complaints daily (next scan 12-22). Smoke to fix: the Kansas line gets 0.0001 riders where it wants exactly 0 (round it); the same Tokyo line reads 122,188 riders in the smoke and 109,442 alone, unexplained. T-7325 closes once the smoke gets past the readdir import.
 **2. Next free slots, in order:** T-7345 (Neon, plan and check ready), T-7346 (outdated checks), T-4486's landing B, monorail's tools (reopen it or land under T-4335, after T-7299). 8800 is being rebuilt with T-7329 (snapbuild-orch9b.log); pushed 12-21 09:56. T-7355 (what a few bus lines cost) after T-7345.
 **3. Running:**
@@ -25,7 +26,7 @@ Updated: 2026-12-21 10:26
 **Paused:** T-6838, T-6275 (NYC packs).
 **Trees kept, no agent:** t6366 paused (hers). t5900 holds the 0.4.7.4 backport (goes when 0.5.1 replaces it). t6846 world data's. Empty tree folders holding only artifacts/trainworld/check-cores.json keep coming back after a removal: find what writes them (told her).
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Standbys:** A (started 12-21 about 10:00) and B. **Task ids:** next free after T-7354 (world data shares the range).
+**Standbys:** A, B, E and F (E and F have read nothing yet; C and D were refused by auto mode). **Task ids:** next free after T-7354 (world data shares the range).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
