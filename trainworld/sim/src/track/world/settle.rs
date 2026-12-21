@@ -522,7 +522,7 @@ impl TrackWorld {
     pub(super) fn trains_from_counts(&mut self) {
         let moved: Vec<u32> = (0..self.net.line_count()).filter(|&l| self.settled_line(l) && self.svc.lines[l].trains != self.net.slot_trains(l)).map(|l| l as u32).collect();
         for &l in &moved {
-            self.svc.lines[l as usize].trains = self.net.slot_trains(l as usize);
+            self.svc.lines.make_mut(l as usize).trains = self.net.slot_trains(l as usize);
         }
         self.svc.note_changed(&moved);
     }
@@ -866,7 +866,7 @@ impl TrackWorld {
             for &l in resolve {
                 let i = l as usize;
                 if self.net.line_ok(l) && self.svc.lines.get(i).is_some_and(|s| s.ok) {
-                    self.svc.lines[i].resolve(&self.net, i);
+                    self.svc.lines.make_mut(i).resolve(&self.net, i);
                 }
             }
             // T-5116: every exact daily line sets its weekend slot rates directly (`deps_on(WEEKEND)`

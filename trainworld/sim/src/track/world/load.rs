@@ -539,7 +539,7 @@ impl TrackWorld {
             } else if i < self.net.line_end_k.len() {
                 self.net.line_end_k[i] = k;
             }
-            self.svc.lines[i].resolve(&self.net, i);
+            self.svc.lines.make_mut(i).resolve(&self.net, i);
             moved.push(l);
         }
         if moved.is_empty() || self.svc.timing_held.is_some() {
@@ -866,7 +866,9 @@ impl TrackWorld {
             let fleet = self.svc.daily_fleet(&self.net, l, WEEKDAYS);
             let trains = std::array::from_fn(|s| if tph[s] > 0.0 { fleet } else { 0 });
             let trains_moved = self.svc.lines[l].trains != trains;
-            self.svc.lines[l].trains = trains;
+            if trains_moved {
+                self.svc.lines.make_mut(l).trains = trains;
+            }
             if rate_moved || trains_moved {
                 noted.push(l as u32);
             }

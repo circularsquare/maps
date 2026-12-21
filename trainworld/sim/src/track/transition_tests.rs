@@ -161,7 +161,7 @@ fn count_edits_on_one_line_move_no_train() {
         let (mut w, ns) = corridor(7);
         let id = line(&mut w, &ns, [12.0, 6.0, 3.0]);
         if let Some(s) = shift {
-            w.svc.lines[id as usize].shift = s;
+            w.svc.lines.make_mut(id as usize).shift = s;
         }
         counts(&mut w, id, start);
         for (at, to) in edits {

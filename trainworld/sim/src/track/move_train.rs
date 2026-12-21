@@ -390,7 +390,7 @@ impl TrackWorld {
     /// T-4547: each line's stored moves clamped to the room its trains have now (`Range::raw_lo`, `raw_hi`; a train is always
     /// let stay unmoved), as they run (`Service::moves`). A move with no departure to take it, or on a line that runs no
     /// timetable, runs as stored. Run before `retime`, which reads what runs; a train's room depends on its neighbours'
-    /// moves, so it goes round until they stop changing (three times at most, the next edit goes on from there).
+    /// moves, so it goes round until they stop changing (three times at most, the next edit that reaches a line goes on from there).
     pub(super) fn clamp_moves(&mut self) {
         if self.net.line_moves.iter().all(|s| s.is_empty()) {
             return;

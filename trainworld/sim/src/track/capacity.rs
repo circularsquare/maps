@@ -16,7 +16,7 @@ use super::net::{app_entry, path_dir, path_edge, path_part, CrossKind, Crossing,
 use super::params::*;
 use super::profile::{self, Hold};
 use super::overtake::{self, Plan};
-use super::service::LineSvc;
+use super::service::{LineSvc, LineSvcs};
 use super::throat::{section_directed, turn_holds};
 use super::upgrades;
 use std::sync::Arc;
@@ -407,14 +407,14 @@ fn loop_reach(net: &Network, run: &super::service::Run, i0: usize, i1: usize, en
 }
 
 /// The running rail and tram lines of `cand`.
-fn running<'a>(lines: &'a [LineSvc], cand: &'a [u32]) -> impl Iterator<Item = (u32, &'a LineSvc)> {
+fn running<'a>(lines: &'a LineSvcs, cand: &'a [u32]) -> impl Iterator<Item = (u32, &'a LineSvc)> {
     cand.iter().map(|&l| (l, &lines[l as usize])).filter(|(_, ls)| ls.running && !ls.is_bus())
 }
 
 /// piece, dir, line, run, seg index, track
 type PieceUse = (u32, u32, u32, u8, u32, u32);
 /// The entries the live runs of `cand`'s running lines take, sorted by piece.
-fn piece_users(net: &Network, lines: &[LineSvc], cand: &[u32]) -> Vec<PieceUse> {
+fn piece_users(net: &Network, lines: &LineSvcs, cand: &[u32]) -> Vec<PieceUse> {
     let mut out = vec![];
     for (l, ls) in running(lines, cand) {
         for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {
@@ -425,7 +425,7 @@ fn piece_users(net: &Network, lines: &[LineSvc], cand: &[u32]) -> Vec<PieceUse> 
     out
 }
 
-fn hold_back(lines: &[LineSvc], l: usize) -> f64 {
+fn hold_back(lines: &LineSvcs, l: usize) -> f64 {
     lines[l].train_len / 2.0 + HOLD_MARGIN_M
 }
 
@@ -435,13 +435,13 @@ fn hold_back(lines: &[LineSvc], l: usize) -> f64 {
 /// passes whole sections).
 /// T-1805: a node's edge ends that a running train line uses. A branch no train runs on yet
 /// (blueprint, or constructed with no line) leaves the track through the node one section.
-fn live_ports(net: &Network, lines: &[LineSvc], node: u32) -> usize {
+fn live_ports(net: &Network, lines: &LineSvcs, node: u32) -> usize {
     net.node_ports[node as usize].ends().iter().filter(|&&c| {
         net.lines_on_edge(c >> 1).iter().any(|&l| lines.get(l as usize).is_some_and(|ls| ls.running && !ls.is_bus()))
     }).count()
 }
 
-fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(u32) -> bool, cap: &mut Capacity) {
+fn build_sections(net: &Network, lines: &LineSvcs, cand: &[u32], in_k: &dyn Fn(u32) -> bool, cap: &mut Capacity) {
     // (key, line, run, seg index)
     let mut occ: Vec<(u32, u32, u8, u32)> = vec![];
     for (l, ls) in running(lines, cand) {
@@ -660,7 +660,7 @@ fn turn_at(net: &Network, n: u32, l: usize, r: u8, at: f64, arrive: Option<DEntr
 
 /// Platforms, termini and junction moves at the nodes `in_n` accepts, from the runs of `cand`
 /// (which must hold every running line through those nodes).
-fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32) -> bool, cap: &mut Capacity) {
+fn build_nodes(net: &Network, lines: &LineSvcs, cand: &[u32], in_n: &dyn Fn(u32) -> bool, cap: &mut Capacity) {
     let mut plat: Vec<PlatUse> = vec![]; // node, track, line, run, stop, at, occ
     let mut term: Vec<TermUse> = vec![]; // node, line, run, at, occ
     let mut moves: Vec<(u32, f64, f64, u32, u8, f64)> = vec![]; // node, pA, pB, line, run, at
@@ -791,7 +791,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
 /// Push `ResKind::Crossing` resources for one side of a flat crossing or crossover diamond.
 #[allow(clippy::too_many_arguments)]
 fn push_crossing_tracks(
-    net: &Network, lines: &[LineSvc], on_edge: &[PieceUse],
+    net: &Network, lines: &LineSvcs, on_edge: &[PieceUse],
     own: u32, s_own: f64, own_track: Option<u32>,
     other: u32, s_other: f64, other_track: Option<u32>,
     xy: (f64, f64), users: &mut Vec<User>, cap: &mut Capacity,
@@ -832,7 +832,7 @@ fn push_crossing_tracks(
 /// Flat crossings `sel` accepts: each direction of each route, loaded by the other route. A train
 /// route crossed by an on-sight route has none because only the latter gives way. Its resource
 /// counts both routes at their own figures. `cand` must hold every running line on both edges.
-fn build_crossings(net: &Network, lines: &[LineSvc], cand: &[u32], sel: &dyn Fn(&Crossing) -> bool, cap: &mut Capacity) {
+fn build_crossings(net: &Network, lines: &LineSvcs, cand: &[u32], sel: &dyn Fn(&Crossing) -> bool, cap: &mut Capacity) {
     let on_edge = piece_users(net, lines, cand);
     let mut users = vec![];
     for c in &net.crossings {
@@ -994,7 +994,7 @@ pub fn line_active_rail(net: &Network, l: usize, ls: &LineSvc) -> bool {
 }
 
 /// Whether any actively running rail line's live runs use `track` on piece `piece`.
-pub fn track_in_use(net: &Network, lines: &[LineSvc], piece: u32, track: TrackId) -> bool {
+pub fn track_in_use(net: &Network, lines: &LineSvcs, piece: u32, track: TrackId) -> bool {
     net.lines_on_edge(piece).iter().any(|&l| {
         let Some(ls) = lines.get(l as usize).filter(|ls| line_active_rail(net, l as usize, ls)) else { return false };
         ls.runs.iter().take(ls.live_runs()).any(|run| run.segs.iter().any(|&p| net.d_live(p.edge()) && net.d_track(p.edge()) == track))
@@ -1004,17 +1004,17 @@ pub fn track_in_use(net: &Network, lines: &[LineSvc], piece: u32, track: TrackId
 /// T-5121 (Stage 4), T-5204: append `crossings_info` rows (`[x, y, kind, level, built, trams]`) for
 /// every crossover diamond crossing where active running rail lines use BOTH crossed tracks,
 /// deduplicating coincident diamonds at the same point.
-pub fn append_diamond_crossings(net: &Network, lines: &[LineSvc], out: &mut Vec<f64>) {
+pub fn append_diamond_crossings(net: &Network, lines: &LineSvcs, out: &mut Vec<f64>) {
     append_diamond_crossings_where(net, lines, true, out);
 }
 
 /// T-5245: inactive/blueprint crossover diamond crossings (shown while placing track),
 /// skipping any point that already has an active diamond crossing.
-pub fn append_inactive_diamond_crossings(net: &Network, lines: &[LineSvc], out: &mut Vec<f64>) {
+pub fn append_inactive_diamond_crossings(net: &Network, lines: &LineSvcs, out: &mut Vec<f64>) {
     append_diamond_crossings_where(net, lines, false, out);
 }
 
-fn append_diamond_crossings_where(net: &Network, lines: &[LineSvc], active: bool, out: &mut Vec<f64>) {
+fn append_diamond_crossings_where(net: &Network, lines: &LineSvcs, active: bool, out: &mut Vec<f64>) {
     let diamonds = crossover_diamonds(net);
     if diamonds.is_empty() {
         return;
@@ -1044,7 +1044,7 @@ fn append_diamond_crossings_where(net: &Network, lines: &[LineSvc], active: bool
 /// loading only the crossed track(s) and never uncrossed tracks of the host bundle.
 fn build_crossover_diamonds(
     net: &Network,
-    lines: &[LineSvc],
+    lines: &LineSvcs,
     diamonds: &[CrossoverDiamond],
     cand: &[u32],
     sel: &dyn Fn(&CrossoverDiamond) -> bool,
@@ -1066,7 +1066,7 @@ fn build_crossover_diamonds(
 /// T-1966, T-5204: the junction moves that cross at the same level (the pairs `build_nodes` loads
 /// each other's junction resource with), over actively running rail lines: per pair, the node and
 /// each move's arriving and leaving path entries as its run lists them.
-pub fn move_conflicts(net: &Network, lines: &[LineSvc]) -> Vec<(u32, [PathEntry; 4])> {
+pub fn move_conflicts(net: &Network, lines: &LineSvcs) -> Vec<(u32, [PathEntry; 4])> {
     let mut moves: Vec<(u32, f64, f64, PathEntry, PathEntry)> = vec![]; // node, pA, pB, in entry, out entry
     for (l, ls) in lines.iter().enumerate() {
         if !line_active_rail(net, l, ls) {
@@ -1108,7 +1108,7 @@ pub fn move_conflicts(net: &Network, lines: &[LineSvc]) -> Vec<(u32, [PathEntry;
 
 /// T-3745: the junction nodes where two moves some line runs cross (a line's own two directions
 /// count), sorted. A flat junction no line's moves cross at holds nothing, so the map hides its badge.
-pub fn conflict_nodes(net: &Network, lines: &[LineSvc]) -> Vec<u32> {
+pub fn conflict_nodes(net: &Network, lines: &LineSvcs) -> Vec<u32> {
     let mut nodes: Vec<u32> = move_conflicts(net, lines).iter().map(|p| p.0).collect();
     nodes.sort_unstable();
     nodes.dedup();
@@ -1117,7 +1117,7 @@ pub fn conflict_nodes(net: &Network, lines: &[LineSvc]) -> Vec<u32> {
 
 /// T-3745, T-5204: the edges some actively running rail line runs over, sorted. A flat crossing
 /// needs active running lines on both its edges to hold anything.
-pub fn edges_in_use(net: &Network, lines: &[LineSvc]) -> Vec<u32> {
+pub fn edges_in_use(net: &Network, lines: &LineSvcs) -> Vec<u32> {
     let mut edges: Vec<u32> = vec![];
     for (l, ls) in lines.iter().enumerate() {
         if !line_active_rail(net, l, ls) {
@@ -1207,7 +1207,7 @@ struct Chain {
     detours: Vec<Detour>,
 }
 
-fn stretches(net: &Network, lines: &[LineSvc], f: u32) -> [Vec<Stretch>; 2] {
+fn stretches(net: &Network, lines: &LineSvcs, f: u32) -> [Vec<Stretch>; 2] {
     let mut out: [Vec<Stretch>; 2] = Default::default();
     let Some(fs) = lines.get(f as usize).filter(|l| l.running && !l.is_bus()) else { return out };
     // the lines on its track, indexed by path entry
@@ -1378,7 +1378,7 @@ fn stretches(net: &Network, lines: &[LineSvc], f: u32) -> [Vec<Stretch>; 2] {
 /// resource, its one owner spanning them all. T-2231: a slower run that stops at a passing station
 /// inside its stretch waits there for the faster one (`overtake`), a wait resource at each.
 /// T-2419: a stretch behind one slower line and no other is timetabled with it (`follow_best`).
-fn build_follow(net: &Network, lines: &[LineSvc], owners: &[u32], cap: &mut Capacity) {
+fn build_follow(net: &Network, lines: &LineSvcs, owners: &[u32], cap: &mut Capacity) {
     let mut users: Vec<User> = vec![];
     for &f in owners {
         for (fr, mut stretches) in stretches(net, lines, f).into_iter().enumerate() {
@@ -1604,7 +1604,7 @@ impl Capacity {
 }
 
 /// Every resource and who uses it, from the lines' runs (paths, stops, free profiles).
-pub fn build(net: &Network, lines: &[LineSvc]) -> Capacity {
+pub fn build(net: &Network, lines: &LineSvcs) -> Capacity {
     let mut cap = Capacity { worked: std::array::from_fn(|s| net.slot_worked(s)), ..Default::default() };
     let all: Vec<u32> = (0..lines.len() as u32).collect();
     build_sections(net, lines, &all, &|_| true, &mut cap);
@@ -1712,7 +1712,7 @@ impl Capacity {
     /// rebuilt; `lines` already holds the rebuilt lines. `rescheduled`: lines whose trains per
     /// hour changed. Returns, per line, whether it owns a resource that was rebuilt or re-solved
     /// to a different delay, i.e. whether its holds may have changed.
-    pub fn update(&mut self, net: &Network, lines: &[LineSvc], edges: &[u32], nodes: &[u32], rescheduled: &[u32]) -> Vec<bool> {
+    pub fn update(&mut self, net: &Network, lines: &LineSvcs, edges: &[u32], nodes: &[u32], rescheduled: &[u32]) -> Vec<bool> {
         self.worked = std::array::from_fn(|s| net.slot_worked(s));
         self.fresh.clear();
         let donor = std::mem::take(&mut self.donor);
@@ -1948,7 +1948,7 @@ impl Capacity {
     /// where a clone of the whole capacity cost about half a millisecond a round in London): every
     /// resource's delays as they would be, and per line whether it owns one that moved. A following
     /// loss or a wait of a line no longer running, which `update` drops, has no delay.
-    pub fn probe(&self, net: &Network, lines: &[LineSvc], rescheduled: &[u32]) -> (Vec<[f64; SLOTS]>, Vec<bool>) {
+    pub fn probe(&self, net: &Network, lines: &LineSvcs, rescheduled: &[u32]) -> (Vec<[f64; SLOTS]>, Vec<bool>) {
         let mut affected = vec![false; lines.len()];
         let mut delay = self.delay.clone();
         let mut rs = vec![false; lines.len()];
@@ -2032,16 +2032,16 @@ impl Capacity {
 /// With `want`, only for the lines it marks (the others come back empty).
 pub type LineHolds = [[(Vec<Hold>, Vec<f64>); SLOTS]; 2];
 
-pub fn holds(cap: &Capacity, lines: &[LineSvc]) -> Vec<LineHolds> {
+pub fn holds(cap: &Capacity, lines: &LineSvcs) -> Vec<LineHolds> {
     holds_for(cap, lines, None)
 }
 
-pub fn holds_for(cap: &Capacity, lines: &[LineSvc], want: Option<&[bool]>) -> Vec<LineHolds> {
+pub fn holds_for(cap: &Capacity, lines: &LineSvcs, want: Option<&[bool]>) -> Vec<LineHolds> {
     holds_with(cap, &cap.delay, lines, want)
 }
 
 /// `holds_for` with each resource's delays from `delay` in place of the capacity's own (`probe`).
-pub fn holds_with(cap: &Capacity, delay: &[[f64; SLOTS]], lines: &[LineSvc], want: Option<&[bool]>) -> Vec<LineHolds> {
+pub fn holds_with(cap: &Capacity, delay: &[[f64; SLOTS]], lines: &LineSvcs, want: Option<&[bool]>) -> Vec<LineHolds> {
     let wanted = |l: usize| want.map_or(true, |w| w.get(l).copied().unwrap_or(false));
     let mut out: Vec<LineHolds> = lines.iter().enumerate().map(|(l, ls)| {
         std::array::from_fn(|r| std::array::from_fn(|s| (vec![], if wanted(l) && cap.worked[s] { vec![0.0; ls.runs[r].stop_s.len()] } else { vec![] })))

@@ -558,10 +558,10 @@ fn an_undone_edit_gets_its_account_back_at_once() {
     b.ensure(&w.net, &w.svc);
     let t = 2.0 * DAY + 8.0 * 3600.0;
     let before = b.hour(&w.net, &w.svc, t);
-    w.svc.lines[l as usize].running = false;
+    w.svc.lines.make_mut(l as usize).running = false;
     assert!(!b.ensure_service_some(&w.net, &w.svc, usize::MAX));
     assert!(b.accounts[0][l as usize].is_none(), "a paused line has no account");
-    w.svc.lines[l as usize].running = true;
+    w.svc.lines.make_mut(l as usize).running = true;
     assert!(b.ensure_service_some(&w.net, &w.svc, 0), "the line is back and owes its account");
     assert!(!b.ensure_service_some(&w.net, &w.svc, usize::MAX));
     assert_eq!(bits(&b.hour_kept(&w.net, &w.svc, t)), bits(&before), "its loads, not empty ones");

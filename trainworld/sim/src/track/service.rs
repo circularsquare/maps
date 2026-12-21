@@ -5,6 +5,7 @@
 //! Split into `service/{build,eras,lattice}.rs` (T-5111) plus `bends` and `tripkey`.
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 
 use super::capacity::Capacity;
 use super::derived::DEntry;
@@ -733,9 +734,61 @@ pub struct ServiceDirty {
     pub demand: Vec<u32>,
 }
 
+/// Shared list of line services (T-7237): read through indexing/iterators, written only through
+/// `make_mut` / `set_arc` so any held snapshot stays intact and a missed writer won't compile.
+#[derive(Clone, Debug, Default)]
+pub struct LineSvcs(Vec<Arc<LineSvc>>);
+
+impl LineSvcs {
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+    #[inline]
+    pub fn get(&self, i: usize) -> Option<&LineSvc> {
+        self.0.get(i).map(Arc::as_ref)
+    }
+    #[inline]
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &LineSvc> + DoubleEndedIterator {
+        self.0.iter().map(Arc::as_ref)
+    }
+    #[inline]
+    pub fn get_arc(&self, i: usize) -> Option<&Arc<LineSvc>> {
+        self.0.get(i)
+    }
+    #[inline]
+    pub fn make_mut(&mut self, i: usize) -> &mut LineSvc {
+        Arc::make_mut(&mut self.0[i])
+    }
+    #[inline]
+    pub fn set_arc(&mut self, i: usize, ls: Arc<LineSvc>) {
+        self.0[i] = ls;
+    }
+    pub fn resize_default(&mut self, len: usize) {
+        if len > self.0.len() {
+            let empty = Arc::new(LineSvc::default());
+            self.0.resize(len, empty);
+        } else {
+            self.0.truncate(len);
+        }
+    }
+}
+
+impl std::ops::Index<usize> for LineSvcs {
+    type Output = LineSvc;
+    #[inline]
+    fn index(&self, i: usize) -> &LineSvc {
+        &self.0[i]
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Service {
-    pub lines: Vec<LineSvc>,
+    pub lines: LineSvcs,
     pub cap: Capacity,
     /// Per line, the patterns it ran before recent changes, oldest first (T-206). Never saved:
     /// kept only while trains of an old pattern may still be drawn, then pruned.
@@ -886,8 +939,11 @@ impl Service {
 
     /// Every line's local time again, after the time zone table changed (T-309).
     pub fn reshift(&mut self, net: &Network) {
-        for (l, ls) in self.lines.iter_mut().enumerate() {
-            ls.shift = if ls.ok { net.line_shift(l as u32) } else { 0.0 };
+        for l in 0..self.lines.len() {
+            let want = if self.lines[l].ok { net.line_shift(l as u32) } else { 0.0 };
+            if self.lines[l].shift != want {
+                self.lines.make_mut(l).shift = want;
+            }
         }
     }
 

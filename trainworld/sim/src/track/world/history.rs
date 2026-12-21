@@ -967,8 +967,9 @@ impl TrackWorld {
     }
 
     /// T-4442: one piece of the owed train work (`settle_owed`), so a click can come between them: the weekdays' services
-    /// rebuilt, their weekend copy, the settle and placing, then the timing. Whether more is left. A click owed together
-    /// before the last piece begins it again over every click owed, from what was read before the first piece.
+    /// rebuilt, their weekend copy, the settle and placing, then the timing. Whether more is left. T-7237: ends after
+    /// `services_begin` when nothing settles and no weekend row, nudge, restore, or owed end-wait search is pending.
+    /// A click owed together before the last piece begins it again over every click owed, from what was read before the first piece.
     pub fn settle_owed_step(&mut self) -> bool {
         let Some(mut o) = self.owed.take() else { return false };
         match o.part.take() {
@@ -1027,16 +1028,15 @@ impl TrackWorld {
                 }
                 let begun = self.services_begin(&o.t, &o.der, &ahead, prev);
                 self.restore_to = None;
+                let skip = matches!(&begun, Ok(b) if !b.settles && b.before.is_none() && b.restored.is_none() && o.t.weekend.is_empty() && ahead.nudged.is_empty() && self.end_k_owed.is_empty());
                 match begun {
-                    Ok(begun) => {
-                        o.part = Some(Part { stage: 1, stale: false, before, solved, rest_none, ahead, begun });
-                        self.owed = Some(o);
-                        true
-                    }
-                    Err(dirty) => {
+                    Ok(b) if skip => {
+                        let dirty = Dirty { edges: o.der.edges, nodes: o.der.nodes, crossings: o.der.crossings, lines: vec![], service: b.svc };
                         self.owed_worked(&o.from, o.run, o.later, o.trains, &before, solved, dirty, vec![]);
                         false
                     }
+                    Ok(begun) => { o.part = Some(Part { stage: 1, stale: false, before, solved, rest_none, ahead, begun }); self.owed = Some(o); true }
+                    Err(dirty) => { self.owed_worked(&o.from, o.run, o.later, o.trains, &before, solved, dirty, vec![]); false }
                 }
             }
         }
@@ -1624,7 +1624,7 @@ impl TrackWorld {
             self.reslot(old_slots);
             let all: Vec<u32> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l)).collect();
             let service = super::service::ServiceDirty { rebuilt: all.clone(), recomputed: all.clone(), shared: vec![], demand: all.clone() };
-            return Err(Dirty { edges: der.edges.clone(), nodes: der.nodes.clone(), crossings: der.crossings.clone(), resources: (0..self.svc.cap.res.len() as u32).collect(), lines: all, service });
+            return Err(Dirty { edges: der.edges.clone(), nodes: der.nodes.clone(), crossings: der.crossings.clone(), lines: all, service });
         }
         let mut lines = self.lines_touched(t, der);
         if let Some(p) = &prev {
@@ -1833,14 +1833,6 @@ impl TrackWorld {
         self.retime();
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.retime");
-        let mut resources = vec![];
-        for (r, res) in self.svc.cap.res.iter().enumerate() {
-            let on_track = (res.edge != u32::MAX && der.edges.binary_search(&res.edge).is_ok())
-                || (res.node != u32::MAX && der.nodes.binary_search(&res.node).is_ok());
-            if on_track || self.svc.cap.users_of(r).iter().any(|u| direct.binary_search(&u.line).is_ok()) {
-                resources.push(r as u32);
-            }
-        }
         // T-3742: a nudge's lines run other times, with nothing to settle or place
         let mut lines = direct;
         if !a.nudged.is_empty() {
@@ -1849,9 +1841,7 @@ impl TrackWorld {
             lines.sort_unstable();
             lines.dedup();
         }
-        #[cfg(test)]
-        crate::track::scans::lap(&mut t_step, "tw.resources");
-        (Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, resources, lines, service: svc }, searched)
+        (Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, lines, service: svc }, searched)
     }
 
     /// Lines to rebuild after an edit: set directly, on track whose change they read (`Derived::moved`), stopping at a

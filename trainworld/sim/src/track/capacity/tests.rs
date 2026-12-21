@@ -482,14 +482,14 @@ fn same_as_global(w: &TrackWorld, what: &str) {
     let mut g = Service::default();
     g.update_all(&w.net);
     for l in 0..g.lines.len() {
-        if w.net.line_trains[l].is_some() { g.lines[l].trains = w.net.slot_trains(l); }
+        if w.net.line_trains[l].is_some() { g.lines.make_mut(l).trains = w.net.slot_trains(l); }
     }
     let (a, b) = (w.svc.cap.canonical(), g.cap.canonical());
     assert_eq!(a.len(), b.len(), "{what}: resource count");
     for (x, y) in a.iter().zip(&b) {
         assert_eq!(x, y, "{what}: resource");
     }
-    for (l, (x, y)) in w.svc.lines.iter().zip(&g.lines).enumerate() {
+    for (l, (x, y)) in w.svc.lines.iter().zip(g.lines.iter()).enumerate() {
         assert_eq!((x.ok, x.running), (y.ok, y.running), "{what}: line {l} state");
         if !x.ok {
             continue;

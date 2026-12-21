@@ -121,7 +121,6 @@ pub(crate) fn merge_dirty(d: &mut Dirty, n: Dirty) {
     join(&mut d.edges, n.edges);
     join(&mut d.nodes, n.nodes);
     d.crossings.extend(n.crossings);
-    join(&mut d.resources, n.resources);
     join(&mut d.lines, n.lines);
     join(&mut d.service.rebuilt, n.service.rebuilt);
     join(&mut d.service.recomputed, n.service.recomputed);

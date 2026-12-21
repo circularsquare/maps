@@ -2,6 +2,7 @@
 
 use super::{LineSvc, Run, Service, ServiceDirty, Span, Visit};
 use std::ops::Range;
+use std::sync::Arc;
 use crate::track::capacity;
 use crate::track::derived::DEntry;
 use crate::track::geom;
@@ -856,7 +857,7 @@ impl Service {
         #[cfg(test)]
         crate::track::scans::count("svc.rebuilt", rebuilt.len());
         let mut d = ServiceDirty { rebuilt: rebuilt.to_vec(), ..Default::default() };
-        self.lines.resize(net.line_count(), LineSvc::default());
+        self.lines.resize_default(net.line_count());
         // T-4149: what places each rebuilt line's runs on the track, to tell the lines that run anywhere new
         let old_geo: Vec<(bool, [(Vec<DEntry>, Vec<f64>, f64); 2])> = rebuilt
             .iter()
@@ -887,15 +888,15 @@ impl Service {
         // the rebuilt lines that are `week`'s builds, ascending
         let mut taken: Vec<u32> = vec![];
         for &l in rebuilt {
-            let (old_ok, old_run, old_carries) = (self.lines[l as usize].ok, self.lines[l as usize].running, self.lines[l as usize].carries_on);
-            let old_stops = std::mem::take(&mut self.lines[l as usize].stops);
-            let old_only = std::mem::take(&mut self.lines[l as usize].only);
             if let Some(held) = &mut self.timing_held {
-                if !held.iter().any(|h| h.0 == l) {
-                    held.extend(crate::track::timing::take(&mut self.lines[l as usize]).map(|h| (l, h)));
+                if !held.iter().any(|h| h.0 == l)
+                    && self.lines[l as usize].runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty()))
+                {
+                    held.extend(crate::track::timing::take(self.lines.make_mut(l as usize)).map(|h| (l, h)));
                 }
             }
-            let built = week.and_then(|w| w.lines.get(l as usize)).cloned();
+            let old = self.lines.get_arc(l as usize).unwrap().clone();
+            let built = week.and_then(|w| w.lines.get_arc(l as usize)).cloned();
             #[cfg(test)]
             if let Some(b) = &built {
                 assert!(same_build(b, &build_line(net, l)), "line {l}: the weekdays' build is not this one's");
@@ -903,9 +904,9 @@ impl Service {
             if built.is_some() {
                 taken.push(l);
             }
-            self.lines[l as usize] = built.unwrap_or_else(|| build_line(net, l));
+            self.lines.set_arc(l as usize, built.unwrap_or_else(|| Arc::new(build_line(net, l))));
             let now = &self.lines[l as usize];
-            if now.ok != old_ok || now.running != old_run || now.stops != old_stops || now.only != old_only || now.carries_on != old_carries {
+            if now.ok != old.ok || now.running != old.running || now.stops != old.stops || now.only != old.only || now.carries_on != old.carries_on {
                 demand.push(l);
             }
         }
@@ -953,18 +954,30 @@ impl Service {
         let holds = capacity::holds_for(&self.cap, &self.lines, touched.map(|_| &affected[..]));
         #[cfg(test)]
         crate::track::scans::lap(&mut t, "svc.holds_for");
-        for (l, ls) in self.lines.iter_mut().enumerate() {
-            if !ls.ok || !affected[l] {
+        for l in 0..self.lines.len() {
+            if !self.lines[l].ok || !affected[l] {
                 continue;
             }
             let forced = rebuilt.binary_search(&(l as u32)).is_ok();
             // (a rebuilt line taken from `week` holds `week`'s holds and the profiles they gave)
             let unlaid = forced && taken.binary_search(&(l as u32)).is_err();
+            let resched = rescheduled.binary_search(&(l as u32)).is_ok();
+            let holds_changed = unlaid || (0..2).any(|r| {
+                let run = &self.lines[l].runs[r];
+                net.slots().any(|lev| {
+                    let (h, sh) = &holds[l][r][lev];
+                    *h != run.holds[lev] || *sh != run.stop_holds[lev]
+                })
+            });
+            if !holds_changed && !forced && !resched {
+                continue;
+            }
             let before: [Vec<Vec<f64>>; 2] = if forced {
                 old_times.iter().find(|o| o.0 == l as u32).map(|o| o.1.clone()).unwrap_or_default()
             } else {
-                std::array::from_fn(|r| (0..SLOTS).map(|lev| ls.stop_to_stop_safe(r, lev)).collect())
+                std::array::from_fn(|r| (0..SLOTS).map(|lev| self.lines[l].stop_to_stop_safe(r, lev)).collect())
             };
+            let ls = self.lines.make_mut(l);
             let mut changed = false;
             let rail = net.line_bus[l].is_none() && net.line_ferry[l].is_none();
             for r in 0..2 {
@@ -993,7 +1006,6 @@ impl Service {
                     changed |= forced;
                 }
             }
-            let resched = rescheduled.binary_search(&(l as u32)).is_ok();
             if changed || resched {
                 // its variants are worked out again once the edit has settled (`timing::retime`)
                 ls.timed = None;

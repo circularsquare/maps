@@ -600,7 +600,7 @@ fn a_line_timed_otherwise_is_noted_changed() {
     let timed = w.svc.lines[local as usize].runs[0].vars[0].len();
     assert!(timed > 1);
     // the local's variants as if worked out otherwise before: the next retime puts them back
-    w.svc.lines[local as usize].runs[0].vars[0].pop();
+    w.svc.lines.make_mut(local as usize).runs[0].vars[0].pop();
     w.svc.forget_timing();
     w.svc.take_changed();
     w.retime();

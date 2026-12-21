@@ -392,9 +392,6 @@ pub struct Dirty {
     pub nodes: Vec<u32>,
     /// Positions of crossings removed or added, and their tram tracks (`Network::crossing_trams`).
     pub crossings: Vec<[f64; 3]>,
-    /// Resources (indices into `svc.cap.res`, valid until the next edit) on touched track or used
-    /// by a directly changed line.
-    pub resources: Vec<u32>,
     /// Lines whose path, stops, geometry or schedule changed.
     pub lines: Vec<u32>,
     pub service: ServiceDirty,

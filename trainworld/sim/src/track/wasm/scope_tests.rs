@@ -292,3 +292,71 @@ fn a_station_on_track_no_line_runs_rebuilds_no_line() {
         assert!(s.2 == f.2, "step {k}: the lines as rebuilding every one leaves them");
     }
 }
+
+/// T-7237 landing 1: an open-ground blueprint click reaches no line, so `settle_owed_step` finishes
+/// after `services_begin` with no placing, gap pass, or timing, leaves a passing pair with weekend
+/// trains and `gap_on` unchanged even if `retime()` runs after, and saves the same as its whole-path twin.
+#[test]
+fn t7237_open_ground_click_does_no_train_work() {
+    use crate::track::net::Weekend;
+    use crate::track::overtake::tests::{set_passing, shinkansen};
+    let build = || {
+        let (mut w, n, local, express) = shinkansen();
+        for id in [local, express] {
+            let k = w.net.line_trains[id as usize].unwrap_or([6, 6, 0]);
+            w.apply(Op::AutoTrains { id, auto: Some([600, 600, 0]), trains: Some(k) }).unwrap();
+        }
+        set_passing(&mut w, &n[1..6], true);
+        for id in [local, express] {
+            w.apply(Op::Weekend { id, weekend: Weekend { share: 50, ..Weekend::default() } }).unwrap();
+        }
+        w.gap_on = true;
+        w.retime();
+        assert!(w.net.rest_solved, "fixture has weekend trains");
+        assert!(w.svc.lines[local as usize].runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty())), "fixture has passing variants");
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.w = w;
+        a.set_unlimited(true);
+        a
+    };
+    let mut a = build();
+    let mut twin = build();
+    twin.set_answer_first(false);
+
+    let ends: Vec<f64> = free(0.0, 6000.0).iter().chain(free(2000.0, 6000.0).iter()).copied().collect();
+    let _ = crate::track::scans::take_steps();
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    assert!(a.owes(), "open-ground blueprint click uses the owed path");
+    assert!(a.settle_owed_step(), "piece 0 notes running trains (before_edit_owed)");
+    assert!(!a.settle_owed_step(), "piece 1 (services_begin) must finish without weekend, placing, or timing");
+    assert!(!a.owes());
+    let steps = crate::track::scans::take_steps();
+    let gap_rounds: u64 = steps.iter().filter(|s| s.name == "rt.gap_rounds").map(|s| s.count).sum();
+    assert_eq!(gap_rounds, 0, "open-ground click ran gap pass: {steps:?}");
+    assert!(
+        steps.iter().all(|s| !matches!(s.name, "tw.services_weekend" | "tw.retime" | "tw.place_week" | "tw.place_weekend")),
+        "open-ground click ran weekend, placing, or timing: {steps:?}"
+    );
+
+    let vars = |w: &TrackWorld| -> Vec<_> {
+        w.svc.lines.iter().map(|ls| (ls.timed.clone(), ls.runs.each_ref().map(|r| (r.vars.clone(), r.pattern.clone())))).collect()
+    };
+    let (v0, m0, p0, pr0, ek0) = (
+        vars(&a.w),
+        a.w.svc.moves.clone(),
+        a.w.net.line_phase.clone(),
+        a.w.net.line_phase_rest.clone(),
+        a.w.net.line_end_k.clone(),
+    );
+    a.w.retime();
+    assert_eq!(vars(&a.w), v0, "retime after early end changed variants");
+    assert_eq!(a.w.svc.moves, m0, "retime after early end changed moves");
+    assert_eq!(a.w.net.line_phase, p0, "retime after early end changed weekday phases");
+    assert_eq!(a.w.net.line_phase_rest, pr0, "retime after early end changed weekend phases");
+    assert_eq!(a.w.net.line_end_k, ek0, "retime after early end changed line_end_k");
+
+    assert_eq!(twin.add_route(&ends, &[], 2, false), 0, "{}", twin.issues());
+    assert_eq!(a.save(), twin.save());
+    assert_eq!(a.cash(), twin.cash());
+    assert_eq!(a.fleet(), twin.fleet());
+}

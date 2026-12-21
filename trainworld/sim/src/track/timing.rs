@@ -371,7 +371,13 @@ pub(super) fn spaced_pairs(net: &Network, svc: &mut Service, lines: &[u32]) {
         res.extend(cl[i].res.iter().copied());
     }
     let saved_moves = std::mem::replace(&mut svc.moves, player_moves);
-    let held: Vec<(u32, Held)> = (0..n).filter(|&l| redo[l]).filter_map(|l| take(&mut svc.lines[l]).map(|h| (l as u32, h))).collect();
+    let held: Vec<(u32, Held)> = (0..n)
+        .filter_map(|l| {
+            (redo[l] && svc.lines[l].runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty())))
+                .then(|| take(svc.lines.make_mut(l)).map(|h| (l as u32, h)))
+                .flatten()
+        })
+        .collect();
     let mut saved_pairs: Vec<(u32, Vec<Pair>)> = vec![];
     for l in (0..n as u32).filter(|&l| redo[l as usize]) {
         if let Some(ps) = svc.pairs.remove(&l) {
@@ -507,7 +513,10 @@ pub fn retime(net: &Network, svc: &mut Service, owed: &[u32]) -> Vec<(u32, [Opti
     for l in (0..n).filter(|&l| in_cl[l] && !redo[l]) {
         if svc.lines[l].runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty())) {
             let mv = svc.moves_of(l);
-            svc.lines[l].timed = lats[l].as_ref().map(|x| x.timing_key(&mv));
+            let want = lats[l].as_ref().map(|x| x.timing_key(&mv));
+            if svc.lines[l].timed != want {
+                svc.lines.make_mut(l).timed = want;
+            }
         }
     }
     for (i, c) in cl.iter().enumerate().filter(|x| !stood[x.0]) {
@@ -789,10 +798,12 @@ pub fn take(ls: &mut super::service::LineSvc) -> Option<Held> {
 /// now; the next `retime` keeps them where what they read is as it was, and works the rest out.
 pub fn put_back(svc: &mut Service, held: Vec<(u32, Held)>) {
     for (l, h) in held {
-        let Some(ls) = svc.lines.get_mut(l as usize) else { continue };
+        let i = l as usize;
+        let Some(ls) = svc.lines.get(i) else { continue };
         if ls.runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty())) {
             continue;
         }
+        let ls = svc.lines.make_mut(i);
         for (r, (vars, pattern)) in ls.runs.iter_mut().zip(h.runs) {
             (r.vars, r.pattern) = (vars, pattern);
         }
@@ -803,7 +814,14 @@ pub fn put_back(svc: &mut Service, held: Vec<(u32, Held)>) {
 /// Each line's variants and patterns dropped, and the line untimed, where `redo`.
 fn clear(svc: &mut Service, redo: &[bool]) {
     svc.pairs.retain(|&l, _| !redo.get(l as usize).copied().unwrap_or(true));
-    for (ls, _) in svc.lines.iter_mut().zip(redo).filter(|x| *x.1) {
+    for l in (0..svc.lines.len()).filter(|&l| redo.get(l).copied().unwrap_or(false)) {
+        let ls = &svc.lines[l];
+        let has_any = ls.timed.is_some()
+            || ls.runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty()) || r.pattern.iter().any(|p| !p.is_empty()));
+        if !has_any {
+            continue;
+        }
+        let ls = svc.lines.make_mut(l);
         for r in ls.runs.iter_mut() {
             for lev in 0..SLOTS {
                 r.vars[lev].clear();
@@ -851,7 +869,7 @@ fn floor(net: &Network, svc: &mut Service, redo: &[bool], lats: &[Option<Lattice
             }
             for r in 0..2 {
                 if stand_at_end(net, svc, l, r, lev).is_some_and(|s| s < need[r]) {
-                    let run = &mut svc.lines[l].runs[r];
+                    let run = &mut svc.lines.make_mut(l).runs[r];
                     run.vars[lev].clear();
                     run.pattern[lev].clear();
                 }
@@ -886,15 +904,15 @@ fn floor(net: &Network, svc: &mut Service, redo: &[bool], lats: &[Option<Lattice
                 }
             }
             for (r, lev, place) in drop {
-                let run = &mut svc.lines[l].runs[r];
+                let run = &mut svc.lines.make_mut(l).runs[r];
                 run.pattern[lev].retain(|x| x.0 != place);
                 if run.pattern[lev].is_empty() {
                     run.vars[lev].clear();
                 }
             }
         }
-        if svc.lines[l].runs.iter().all(|r| r.vars.iter().all(|v| v.is_empty())) {
-            svc.lines[l].timed = None;
+        if svc.lines[l].timed.is_some() && svc.lines[l].runs.iter().all(|r| r.vars.iter().all(|v| v.is_empty())) {
+            svc.lines.make_mut(l).timed = None;
         }
     }
 }
@@ -902,7 +920,7 @@ fn floor(net: &Network, svc: &mut Service, redo: &[bool], lats: &[Option<Lattice
 fn install(svc: &mut Service, done: Vec<Timed>, lats: &[Option<Lattice>]) {
     for t in done {
         let mv = svc.moves_of(t.line as usize);
-        let ls = &mut svc.lines[t.line as usize];
+        let ls = svc.lines.make_mut(t.line as usize);
         ls.runs[t.run].vars[t.lev] = t.vars;
         ls.runs[t.run].pattern[t.lev] = t.pattern;
         ls.timed = lats[t.line as usize].as_ref().map(|x| x.timing_key(&mv));

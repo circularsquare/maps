@@ -79,7 +79,7 @@ fn same_as_global(w: &TrackWorld, what: &str) {
     let mut g = Service::default();
     g.update_all(&w.net);
     assert_eq!(w.svc.cap.canonical(), g.cap.canonical(), "{what}: resources");
-    for (l, (x, y)) in w.svc.lines.iter().zip(&g.lines).enumerate() {
+    for (l, (x, y)) in w.svc.lines.iter().zip(g.lines.iter()).enumerate() {
         for r in 0..2 {
             assert_eq!((&x.runs[r].holds, &x.runs[r].stop_holds), (&y.runs[r].holds, &y.runs[r].stop_holds), "{what}: line {l} run {r}");
         }
