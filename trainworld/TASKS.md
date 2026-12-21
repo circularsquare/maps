@@ -146,11 +146,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains (taking, 2026-12-21, agent t7227)
-  - Context: Landing 10c of notes/T-6565-plan.md. The crossover tool cuts built track with blueprint nodes instead of splitting it, so drawing one owes no train work. Estimate 70 minutes, builder Neon.
-  - Goal: Drawing a crossover on a running line no longer redoes the trains on that line, so later edits on a busy trunk stop waiting.
-  - Other: Plan: notes/T-7227-design-split-ids.md (what is left; the rest, landing 10c, is built in tree t7227)
-- T-7228 [P2] {L:edit-speed} {after:T-7227} {goal:P1} Tail merges on running track stop reworking trains
+- T-7228 [P2] {L:edit-speed} {goal:P1} Tail merges on running track stop reworking trains
   - Context: Landing 10d of notes/T-6565-plan.md. A single merging onto a running line's built tail makes a blueprint node instead of a split. A flyover off a running double is shown to owe nothing. Estimate 50 minutes, builder Neon.
   - Goal: Drawing a merge onto a running line no longer redoes that line's trains, so edits on a busy line stay quick.
   - Other: Plan: notes/T-6565-plan.md
@@ -651,7 +647,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7337 [P2] {L:track-rework} {goal:T2} {after:T-7227} Drawing a crossover leaves a running line alone
+- T-7337 [P2] {L:track-rework} {goal:T2} Drawing a crossover leaves a running line alone
   - Context: Found while planning T-7334, by reading only: a blueprint crossover (or added track) that saves a running line a second or more moves the line onto it as it is drawn, so the line stops until Construct. T-7227's plan noted it too. About 60 min, needs a short plan.
   - Goal: A running line keeps running when a crossover is drawn on its track, and takes it once it is constructed
   - Other: notes/T-7334-plan.md section 10
@@ -659,7 +655,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7319's fourth review: with blueprint stations near both ends of a running line and no room for a crossover at one end, the one laid for the other end isn't kept, so constructing the station there stops the line. Rare. About 75 min.
   - Goal: Constructing a station keeps a running line running wherever the crossover at that end fits
   - Other: notes/T-7334-plan.md section 10
-- T-7339 [P2] {L:track-rework} {after:T-7227} Construct brings only the crossovers a line needs
+- T-7339 [P2] {L:track-rework} Construct brings only the crossovers a line needs
   - Context: Second landing of T-7334's plan. With a blueprint bypass drawn, the crossover a running line needs isn't built at Construct, so the line stops; and a crossover it doesn't need can be built and charged. By reading only. About 100 min, Neon, after T-7227.
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
   - Plan: notes/T-7339-plan.md
@@ -670,7 +666,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7352 [P2] {L:track-rework} {after:T-7339} Stop edits keep a running line on built track
   - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 105 min, after T-7339. Driving side: T-7380.
   - Goal: Editing a running line's stops never moves it onto track that isn't built while a built way exists
-- T-7359 [P3] {L:track-rework} A planned line isn't given a slower route by mistake
+- T-7359 [P3] {L:track-rework} A planned line isn't given a slower route by mistake (taking, 2026-12-21, agent t7359)
   - Context: From T-7334's report: two places work out whether a route relies on unbuilt track, and in the planned view they disagree. cycle.rs paths_past counts a pair of track pieces the search took as ordinary track, so a detour offer or reroute can accept a slower route. Likely one owner: the search's own answer, stored. About 45 min.
   - Goal: Planned lines take the quickest route their track allows
   - Other: trainworld/notes/T-7334.md
@@ -688,10 +684,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-21: yes, 'tho feel like it should add track by the station too but not confident on that / doesnt matter much'. Today a box select with double track and a station in it shows no +, as T-7157 built it. The plan settles whether the station gets a track too, leaning yes.
   - Goal: Box selecting double track with a station in it shows the +, and it adds a track along the whole stretch
   - Other: notes/T-7157-plan.md, notes/T-7354-plan.md
-- T-7389 [P1] {L:track-rework} {after:T-7227} {goal:T6} Edits near blueprint crossovers keep all the track
+- T-7389 [P1] {L:track-rework} {goal:T6} Edits near blueprint crossovers keep all the track (taking, 2026-12-21, agent t7389)
   - Context: From T-7227's design, by reading, not yet run: tools that try an edit first (platform and passing tracks, rebuild, links, routes, stations) read a piece cut short at a blueprint crossover, write it back whole, and could lose the track past it. Master has it for branches. Start with one failing test. Neon. Before 0.5.1.
   - Goal: Editing a station or track beside a drawn crossover never removes or shortens other track
   - Other: notes/T-7227-design-split-ids.md section 8
+- T-7400 [P1] {L:track-rework} A crossover and a junction at one spot connect
+  - Context: Player Max Xiong, Discord 12-21, confirmed both ways round in Rust: when a crossover ends where a branch joins, no train can go between the crossover and the branch, so a line of three stops has no route. Branch first: wire_crossover_end pairs the crossover only with the outer track. Crossover first: nearest_pairs leaves out ends already joined. Opus.
+  - Goal: A train can go from a crossover onto a branch that joins at the same spot, whichever was drawn first
+  - Other: Diagnosis: notes/discord-2026-12-21.md B.3
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -774,7 +774,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
-- T-7396 [P3] {L:code-health} {after:T-7227} Tight and normal crossover fits share one function each
+- T-7396 [P3] {L:code-health} Tight and normal crossover fits share one function each
   - Context: Code health finding 6 (track, 12-13): a yes/no flag for the tight fit runs through nine crossover functions, with the clearances set in two near copies. One named choice replaces it, about 50 lines fewer. Neon, about 40 min.
   - Goal: A crossover clearance is changed in one place
   - Other: notes/code-health-2026-12-13-track.md finding 6
