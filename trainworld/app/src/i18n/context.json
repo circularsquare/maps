@@ -2017,8 +2017,6 @@
   "savesPanel.playing": "Mark on the card of the game being played.",
   "savesPanel.readFailed": "Start menu error when a saved game or file cannot be read.",
   "savesPanel.readFailedPlaying": "Read error in Saved games during play. Reloading may lose edits.",
-  "savesPanel.slow": "After 15 seconds on the start menu while opening or downloading a saved game.",
-  "savesPanel.slowPlaying": "While opening or downloading a saved game during play.",
   "savesPanel.storageFull": "Shown under the chosen saved game after freeing cached trip results did not make enough space.",
   "savesPanel.rename": "Hover and screen reader name of the pencil beside the name of the game being played.",
   "savesPanel.sandbox": "Small mark beside the name of a saved sandbox game (the mode with unlimited money).",

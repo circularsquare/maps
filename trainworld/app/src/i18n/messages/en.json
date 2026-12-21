@@ -2029,8 +2029,6 @@
   "savesPanel.playing": "Playing",
   "savesPanel.readFailed": "This game could not be read. Reload the page to try again.",
   "savesPanel.readFailedPlaying": "This game could not be read.",
-  "savesPanel.slow": "This is taking a while. If it doesn't finish, reload the page to try again.",
-  "savesPanel.slowPlaying": "This is taking a while.",
   "savesPanel.storageFull": "Browser storage is full. Delete saved games you don't need or free up space on this device, then try again.",
   "savesPanel.rename": "Rename",
   "savesPanel.sandbox": "Sandbox",

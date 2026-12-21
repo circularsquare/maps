@@ -1154,7 +1154,7 @@ keeps what it had and earns no more.
 
 - [T-7332] The panel stays open through the checks. Here, on the start menu and in Community,
   `ui/saveRun.tsx` shows a spinner and “Loading...” under the choice after 150 ms, then the reason
-  if it fails. After 15 seconds it says the wait is long and keeps waiting. Closing the panel or
+  if it fails. Closing the panel or
   Community, or going Back in Community, cancels the choice. Only the newest choice
   can begin a write or open a game. Writes queue, so a copy already being written can finish
   without opening. Messages during play avoid advising a reload that could lose edits.

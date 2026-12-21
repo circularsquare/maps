@@ -18,7 +18,7 @@ import { Spinner } from "./Spinner";
 type Steps = { warn?: string; write?: () => Promise<string | void>; open: (key: string) => void };
 type Answer = string | Steps | null;
 type Status = { id: string } & (
-  | { loading: true; stage: "initial" | "visible" | "slow" }
+  | { loading: true; stage: "initial" | "visible" }
   | { loading: false; stations: number; died?: boolean; go: () => void }
   | { loading: false; text: string; go?: (lite?: boolean) => void }
 );
@@ -47,12 +47,10 @@ export async function runSave(id: string, prepare: () => Promise<Answer>, guard?
   let run: Status = { id, loading: true, stage: "initial" };
   saveRun.value = run;
   const live = () => saveRun.peek() === run;
-  const show = (stage: "visible" | "slow") => {
-    if (live()) saveRun.value = run = { id, loading: true, stage };
-  };
   // A fast read shouldn't move the centered menu.
-  const loading = setTimeout(() => show("visible"), 150);
-  const slow = setTimeout(() => show("slow"), 15_000);
+  const loading = setTimeout(() => {
+    if (live()) saveRun.value = run = { id, loading: true, stage: "visible" };
+  }, 150);
   let writing = false;
   try {
     const ready = await prepare();
@@ -83,7 +81,7 @@ export async function runSave(id: string, prepare: () => Promise<Answer>, guard?
     if (live()) endSaveRun();
   } catch (err) {
     if (live()) saveRun.value = { id, loading: false, text: saveErrorText(err, writing) };
-  } finally { clearTimeout(loading); clearTimeout(slow); }
+  } finally { clearTimeout(loading); }
 }
 
 export function SaveSays({ id }: { id: string }) {
@@ -92,7 +90,7 @@ export function SaveSays({ id }: { id: string }) {
   useEffect(() => { line.current?.scrollIntoView({ block: "nearest" }); }, [id, run]);
   if (run?.id !== id || (run.loading && run.stage === "initial")) return null;
   if (run.loading) return <div ref={line} class="small muted save-status save-loading" role="status">
-    <Spinner /> {t("savesPanel.loading")} {run.stage === "slow" && t(menu ? "savesPanel.slow" : "savesPanel.slowPlaying")}
+    <Spinner /> {t("savesPanel.loading")}
   </div>;
   if ("stations" in run) return <div ref={line} class="save-status">
     <MemoryWarn stations={run.stations} died={run.died} onGo={run.go} onCancel={endSaveRun} />
