@@ -217,9 +217,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Plan: notes/T-6807-plan.md
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6837 [P1] {L:edit-speed} Dropping an end stop never moves other lines' trains (taking, 2026-12-20, agent t6837)
-  - Context: Diagnosed 12-20 (notes/T-6837-diagnosis.md): while the drop is still being worked out, the changed line's phases are left out but the table that says where each line's phases start is stale, so on NYC 108 of 109 lines read other lines' keyframes until it settles. Trains can be drawn in wrong places for a moment, and 106 speed tables are remade twice (40-49 ms).
-  - Goal: After an end stop drop no other line's phases move at any moment, and only the changed line's speed table is remade.
+- T-6837 [P1] {L:edit-speed} Speed tables remade after dropping an end stop
+  - Context: The wrong places are fixed on master (T-7198's shared line geometry) and a test holds it. Left: on the real NYC save, count the speed tables remade after dropStop(1, 0). Before, 106 were remade twice, 40-49 ms; expected now: only the changed line's.
+  - Goal: Dropping an end stop remakes only the changed line's speed table
 - T-6891 [P2] {L:edit-speed} Frame rate drops once the map draws everything
   - Context: Time panning with fps_bench on artifacts/trainworld/perfbench/saves/asianita-day633.save, master vs this landing (US data is offline; the pixel check's only differences were the debug readout and a basemap label fade).
   - Goal: Panning her North America save holds a smooth frame rate with everything drawn, measured before and after.
@@ -328,7 +328,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 3b of notes/T-7237-plan.md: the weekend half of T-7314. A save keeps its weekend answer while any line anywhere runs its own weekend. Neon, about 70 min.
   - Goal: Weekend settling after an edit grows with the lines it reached
   - Other: Plan: notes/T-7237-plan.md
-- T-7318 [P1] {L:edit-speed} A second click may lose a line's new train count (taking, 2026-12-20, agent t7318)
+- T-7318 [P1] {L:edit-speed} A second click may lose a line's new train count
   - Context: Found by reading, 12-20 (notes/T-7237-plan.md, possible bug): since T-6567, a stop edit that changes a line's trains, then a second click once the first has settled, may put the old count back (put_back_run). Not seen in play. Test first; if it doesn't fail on master, close it with the test's result. Neon, about 40 min.
   - Goal: Two edits in a row keep the train count the first one set
   - Other: Plan: notes/T-7237-plan.md
@@ -959,10 +959,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7292 [P2] {L:track-rework} Two across edits leave rails parted 2 m apart
-  - Context: From t7198's NYC game check 12-20 (report r-3a3bc0c7): on paused NYC, two 1 km 'across' edits at [-73.89,40.74] and [-73.89,40.76] raise the red invariant banner 'I5 parted rails, found later', four places, worst drawn 2.00 m apart, pieces 6 -> 6, run 0 (pair). Not caused by T-7198. Diagnosis first; about 30 min.
-  - Goal: Laying track across built track never leaves its rails drawn apart; the I5 banner stays quiet on these edits
-- T-7319 [P1] {L:track-rework} {after:a-2026-12-20-54} A blueprint station never stops a running line
+- T-7319 [P1] {L:track-rework} {after:a-2026-12-20-54} A blueprint station never stops a running line (taking, 2026-12-20, agent t7319)
   - Context: Landing 11b0 of notes/T-7231-plan.md: placing a blueprint station inside a running line's turnback stretch breaks that line at the click, before Construct (in the code since 12-18, not tried in the beta). Running lines keep their route until Construct. Changes rule R33, asked in a-2026-12-20-54. Neon, about 90 min.
   - Goal: Placing a blueprint station changes no running line before Construct
   - Other: Plan: notes/T-7231-plan.md
@@ -1026,22 +1023,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7289 [P2] {L:cleanup} Delete the Equirect and Conic runtime frames
-  - Context: Track-sim and the app once ran in Equirect and Conic (lcc) frames; world Mercator replaced them (T-306). Old saves already convert on load (convert_save_frame in clockSaveOpen.ts). About 50 lines remain in store.rs, world_data.rs, cities.ts and frame.ts; demand packs and convert_frame keep theirs.
-  - Goal: The runtime frames are deleted and old saves convert on load into world Mercator.
-  - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
 - T-7290 [P2] {L:cleanup} Delete the straight-axis complex rule
   - Context: Complexes were once joined along a straight axis; the drawn platform centre-line replaced it (T-1859). Old saves are not converted: the old rule is re-checked on every derive so old complexes don't split. About 25 lines remain in complexes.ts, complexBuilder.ts and links.ts.
   - Goal: straightOffsets is deleted and old saves convert on load into complexes built on the drawn centre-line.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7294 [P3] {L:cleanup} {after:T-7289} Track networks start in Mercator
+- T-7294 [P3] {L:cleanup} Track networks start in Mercator
   - Context: Landing L2 of notes/T-7289-plan.md: new and loaded networks are always Mercator; set_empty_frame and the Equirect branches go. Calls (orch 14, 12-20, reversible): realsave.rs builds real starts in Mercator (held-saves pins redone with the reason); bench.rs moves too, its perf figures start a new baseline. Neon, about 60-90 min. A test whose value moves beyond float noise is reported.
   - Goal: No live track network is ever in an old frame, and about 100 lines of frame code are gone
-- T-7307 [P2] {L:cleanup} Delete the unused simulation speed programs and debug checkers (taking, 2026-12-20, agent t7307)
+- T-7307 [P2] {L:cleanup} Delete the unused simulation speed programs and debug checkers
   - Context: Item 1 and 5 of the 12-20 deletions survey: seven old speed programs and test harnesses in sim/ that run on made-up networks, and two debug-only comparison files. Nothing reads them. About 1,750 lines go, none added. Helium, about 40 min.
   - Goal: Those files are gone and every Rust test still passes
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
-- T-7309 [P3] {L:cleanup} Delete the old speed comparison switches in the app
+- T-7309 [P3] {L:cleanup} Delete the old speed comparison switches in the app (taking, 2026-12-20, agent t7309)
   - Context: Item 4 of the 12-20 deletions survey: about 44 of 53 ?perfOff= switches have no caller left and keep older slower code paths alive in drawing and trip calculation. About 380 lines. Touches many app files, so after the drawing clean-ups land.
   - Goal: Only switches a check or tool still uses remain; the game draws and calculates as before
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
@@ -1087,10 +1080,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
-- T-7060 [P3] {L:code-health} Every view difference is listed in VIEW_DIFFERENCES (taking, 2026-12-20, agent t7060)
-  - Context: The strokeWidth.test.ts source check skips renderer.ts (pickBand, bandReach, fullTraffic). Paint overlay branches sit outside VIEW_DIFFERENCES, and rendererDraw.ts has separate linesApart and apart rules. In sync today. About 25 lines. Not covered by T-6456. Neon fold (spare Gemini usage, her 12-18).
-  - Goal: The check covers renderer.ts, one apart rule is shared, and the remaining view branches are registered.
-  - Other: notes/code-health-sweep-2026-12-18.md finding 11
 - T-7267 [P3] {L:code-health} Old line rates reach before_edit as an argument
   - Context: T-6567 kept before_edit_owed: it swaps a line's pre-edit rates back into the network around svc.before_edit, then restores them. Passing Owed.pre in needs world's private LineRates threaded through service/eras.rs, lattice.rs and service.rs. One owner for old rates; delete the swap.
   - Goal: before_edit reads pre-edit rates from what it is given; no swap and restore
@@ -1167,12 +1156,20 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7182 [P3] {L:checks} Held saves swept for drawing banners after each 8800 build
   - Context: Landing 2 of notes/T-7149-plan.md: the clock worker's drawn sweep as one function shared by workers and a Node runner, run hidden after each 8800 build on held saves and her saves; new places go to the inbox. 0 s at landing (the gate form costs 15-40% of an app landing). About 45-60 min, Astra.
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
-- T-7300 [P2] {L:checks} Old scratch, run and temp folders clear themselves
-  - Context: Landing B of notes/T-7269-plan.md: scratch folders over 7 days go unless a tree, doc or open task names them; world_run batches over 7 days keep only reports; Temp tw-* folders, Vite caches and Playwright leftovers go after 2 days; staleTempProfiles goes; nightly_backup keeps 3 days of old/ on disk, 7 on Drive (her a-46). About 9 GB now. Astra, 45-55 min.
-  - Goal: These stores stay bounded with no manual clearing
 - T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range
   - Context: Her 12-20: 'is there a reasonable way we could get consistent estimates, or like at leats specify a reasonable range? ... uneasy at watching the cycle of panic / reocnfirmation each time.' The release bench compares one run with a record from another day: the same 0.5.0.4 build read 74% more CPU on 12-20 than on 12-19. She wants it run rarely (update deploys, or a change likely to matter) and documented: docs/orchestrator/publish.md 'The full speed test'. Left: measure the range, have the tool print the verdict, the publish skill's step 10.
   - Goal: A release's speed verdict comes from both builds run in turns, and says slower only outside a range measured on one build against itself
+- T-7322 [P2] {L:checks} A landing is tested whole before master moves (taking, 2026-12-21, agent t7322)
+  - Context: First of two landings (T-7324 is the group trial she said yes to 12-20). Each landing builds its finished commit, runs its checks on it, then moves master there in one step, so untested simulation code can't reach master and the full Rust suite no longer runs again under the lock. Astra, 50-65 min, then an Opus review.
+  - Goal: Master only ever holds simulation code that passed the full suite
+  - Other: Plan: notes/T-7322-plan.md
+- T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
+  - Context: Her yes 12-20. Three quick reads per simulation plan (undo, old saves, other readers): artifacts/trainworld/gemini/helium-read-*.md, tally in notes/T-7323.md. Keep them only if first reviews with a plan change fall from 30% to under 20%; else delete the step.
+  - Goal: The step is kept or deleted on its numbers after 20 plans
+- T-7324 [P2] {L:checks} {after:T-7322} Simulation changes are tested and landed in groups
+  - Context: Second landing of T-7322's plan, split 12-20: ready simulation trees are stacked, tested once and moved to master in one step; a failed run finds the bad tree. Ready trees wait up to 30 minutes for others. Her yes 12-20; three days, then judge by the plan's numbers.
+  - Goal: Under 0.6 full Rust runs per landed simulation change
+  - Other: Plan: notes/T-7324-plan.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

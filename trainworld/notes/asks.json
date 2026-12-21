@@ -1,34 +1,10 @@
 [
   {
-    "id": "a-2026-12-20-54",
-    "title": "Rule R33: a blueprint station leaves running lines alone",
-    "text": "Fixes: placing a blueprint station can stop a running line straight away, before you press Construct. It happens when trains turn back using a crossover further along and the new station sits on that stretch. Found by reading the code (a test in the code even expects it); not tried in the beta.\nOld: 'A touched line is routed again; a new station or platform lays the crossovers lines then need where they fit, else a line with no route is broken.'\nNew: 'A touched line is routed again; a new station or platform lays the crossovers lines then need, but a built line keeps its route until they are constructed.'\nIn play: trains keep running after you place it. A crossover the line will need still appears in blueprint. A line left with nowhere to turn breaks when you construct the station, not when you place it. OK?",
-    "since": "2026-12-20",
-    "by": "orch21",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-20-55",
-    "title": "Trial: one Rust test run per landing round",
-    "text": "From Fable's look at how we work (trainworld/notes/fast-agents-2026-12-20.md): each simulation change runs the full Rust tests by itself before landing, about 15 minutes, one after another. Trial for 3 days: land several changes together with one test run at the end. Saves about 10% of a task's time and about 4 hours a day of 3 cores. If the run fails, the whole round waits until the bad change is found and taken out. OK to build and try?",
-    "since": "2026-12-20",
-    "by": "orch21",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-20-56",
-    "title": "Trial: Helium reads simulation plans before building",
-    "text": "From the same piece: nearly half of the reviews that find something say the plan had missed a case. Trial on 20 simulation plans: three quick Helium reads of the plan before anything is built, each looking for one kind of miss (undo and redo, old saves, other places that use what changes). Keep it only if reviews blaming the plan drop from 30% to under 20%; otherwise delete it. OK to try, or one step too many?",
-    "since": "2026-12-20",
-    "by": "orch21",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-20-58",
-    "title": "Yellow around red at Warsaw East: once, then both sides up close?",
-    "text": "In line drawing mockup D (artifacts/trainworld/review/line-mockup-c-vs-d-close.png), yellow is drawn once, beside red, at zooms 14 and 15. At zoom 16, where every line fits on its own track, it is on both sides of red, because its two tracks really do run around red's. Keep it that way? The alternative is once at every zoom, which would put yellow off one of its tracks up close. I'd keep it.",
-    "since": "2026-12-20",
-    "by": "orch21",
+    "id": "a-2026-12-21-1",
+    "title": "Woodside at zoom 17: readable lines, or very thin ones on their tracks?",
+    "text": "Round F of the line pictures (review/line-mockup-f-woodside.png). At zoom 17 four or five lines share one track at Woodside and the next track is 2 to 9 m away, so lines at their normal bundled width (5.9 px) still can't all sit on their own track. Either they stay that width and come apart fully around zoom 19, or they go very thin (about 2 px) so each group sits on its own track by 17. I'd keep them readable.",
+    "since": "2026-12-21",
+    "by": "orch23",
     "role": "main"
   }
 ]

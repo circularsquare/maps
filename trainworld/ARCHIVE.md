@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7321 [P2] {L:checks} A busy core list no longer reads as refusal (2026-12-21): The ledger calls it a sandbox refusal only after 2 seconds of failed tries; landed by hand, cores.py is outside trainworld/.
+- T-7060 [P3] {L:code-health} Every view difference is listed in VIEW_DIFFERENCES (2026-12-21): The source check covers the renderer, picking, trains and one-way marks; drawing is unchanged, and why thin lines keep the narrowest test is written beside it. Close check (Neon): done.
+- T-7289 [P2] {L:cleanup} Delete the Equirect and Conic runtime frames (2026-12-21): Equirect and Conic runtime frames gone; T-7294 starts track networks in Mercator next. Close check (Neon): done.
+- T-7292 [P2] {L:track-rework} Two across edits leave rails parted 2 m apart (2026-12-20): Every drawn row spans some length, so two across edits keep their rails joined. Close check (Neon): done.
+- T-7300 [P2] {L:checks} Old scratch, run and temp folders clear themselves (2026-12-20): Scratch and world run folders over 7 days and temp folders over 2 days go daily, unless a tree, doc or open task names them; 3 days of old backups stay on disk. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7057 [P3] {L:code-health} Train crowding bar cannot differ from forecast (2026-12-20): The unused forecast gauge number is gone. Close check (Neon): done.
 - T-7301 [P2] {L:checks} A world run never holds back a sim landing (2026-12-20): Test saves no longer block landings; the income table the frozen build compiles in now does. Second Helium task. Close check (Neon): done.
 - T-7059 [P3] {L:code-health} Grade badges drawn and clicked by one rule (2026-12-20): markRadius and flatMode own it, end markers included. Close check (Neon): done.
