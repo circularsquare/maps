@@ -101,6 +101,16 @@ fit-board hold are in notes/T-6263-plan.md.
 4. The rest of the world, country by country as each is looked at: China next, then the US with its state lines
    (her 12-13: "lets do china before US actually").
 
+## Where the cut is left (read from the packs, 2026-12-21)
+
+A pack solved with no cut has `decay_pow` 1.0 and no `decay_flat_km` in its header's `gravity`. By that, 49 countries (3,431
+zones) have none, five of them all but a few zones (ID 9, ES 3, IN 2, PT 2, PH 1). **94 countries, 1,480 zones and about 1.5
+billion people still have it**: Bangladesh 141 zones, Russia 179, Egypt 73, Vietnam 93, Iran 84, South Africa 44, Colombia 49,
+Iraq 38, Argentina 41, Algeria 55, Afghanistan 48, Uzbekistan 36, Morocco 39, Canada 52, Peru 26, Malaysia 29, Venezuela 34,
+North Korea 29, Australia 29, Taiwan 12, Nigeria 4, Chile 16, Kazakhstan 28, Ecuador 18, Guatemala 17, and 69 smaller ones.
+They need a solve on today's zones only, no redraw and no zone built again. Venezuela early: a player said trips from the
+Valles del Tuy cities to Caracas look low (T-3706), which is what the cut does.
+
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 
 A held fix is not parked: each country's no-cut fit is prepared ahead, so its fixes and its no-cut solve run as one

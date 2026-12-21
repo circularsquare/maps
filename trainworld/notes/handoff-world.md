@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 4c7d0b7f-b84c-4731-8f41-a333d3d2b2cf, name world data orch 8, account 1, since 2026-12-20 08:55
-Updated: 2026-12-20 23:50
+Updated: 2026-12-21 00:55
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`.
 
@@ -10,10 +10,13 @@ State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `reb
 zones without me eyeballing the changes"; a modest improvement keeps today's zones), and 12-20 again: "we should maybe
 be a bit more cautious about these region redraws. they might annoy some people". What she saw 11-30 was an older plan,
 and her note on it (Marathon into Thunder Bay, notes/T-5056.md) is NOT in the current one: kcf runs Kenora to Marathon
-round a 3-unit Thunder Bay (tde). Fix that before the job runs.
+round a 3-unit Thunder Bay (tde). The fix is written (t6995prep/kit/CAN-thunderbay.json, 16 units kcf to tde) but NOT in
+canada.ps1's $EditSrc yet. Map drawn at /zonediff/#ca1221. Asked her 12-21 00:15: a small version (today's zones, no cut,
+only Abbotsford+Chilliwack, Whistler, Okotoks, Parkland, Marathon; my pick, about 3 h) or the full redraw. Her answer decides
+which kit is made; the small one needs its own plan edit and kit.
 
 **Now (12-20 23:50):** orch 8 holds world data since 08:55. The Windows watchdog task is off (her 12-20, handover.md
-"Watchdog"). Main orchestrator is trainworld orch 23 (local_790394d3). Nothing queued or running in the world queue
+"Watchdog"). Main orchestrator is trainworld orch 0 (local_fb382839). Nothing queued or running in the world queue
 (runner ended 19:12, "nothing left to start"). Her 12-20 rule: main landings wait on world data at most ~30 min; on
 "pause for T-x" from the main orchestrator, follow docs/orchestrator-world.md "Pausing for a landing".
 
@@ -41,8 +44,12 @@ round a 3-unit Thunder Bay (tde). Fix that before the job runs.
    12-20, 7% rule). The 3 untracked notes/T-2106/plan_edit_IDN_*.waves.json are stale; auto mode refused deleting them.
 3. **Queue leftovers**: t4722-spikes and t4722-outlines name closed T-4722: decide whether the 115 spiky outlines
    still need recutting (fold into each country's no-cut rebuild, or drop).
-4. **Open world tasks**: T-6814 (US code clean-up), T-7111, T-7178 (no-cut docs), T-7158, T-7201 (attractions),
-   T-7217 (outlier check), T-6730/T-6846 (visitors; tree t6846 kept for its builder), T-7077, T-7075.
+4. **No cut for the rest of the world (T-5548)**: 94 countries, 1,480 zones still have it (notes/no-cut-plan.md "Where the
+   cut is left"): solve-only runs on today's zones, no redraw. Next: reaches and fit measures for Venezuela, Bangladesh,
+   Russia, Egypt, Vietnam, Iran.
+4b. **Open tasks swept 12-21** (her: >200 open "is not a great state"): world lines about 91 to 43. Per-country zone and
+   missing-land fixes are lists now, not tasks: notes/zone-fixes-by-country.md (T-4918, T-5059); read it before any rebuild.
+   Her 12-21 rule of thumb: a thing that only waits for a rebuild goes on that list or the queue, not in TASKS.md.
 5. **pre-T5548** (keep indefinitely, her 12-14) is no longer in data/work (not there on 12-19 either); its copy is
    on Drive: gdrive:trainworld-backup/keep/world-before-2026-12-09.tar.gz (3.6 GB, 12-14; checked 12-20 19:40). The local copy C:\Users\anita\backups\trainworld\keep\world-before-2026-12-09 (6.8 GB) is orch 18's to delete (her 12-20 "if world data doesnt know lets delete it"; I said not needed).
 6. **Open with her**: flagship-park pull (offered as an ack); retry-limit change for review-fix relaunches.

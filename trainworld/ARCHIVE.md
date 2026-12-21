@@ -1,6 +1,58 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-1738 [P4] {L:new-countries} Bhamo, Myanmar's last zone (2026-12-21): closed without code: Folded into T-4918 on her 12-21 comment (a rebuild thing, not a task); text kept in notes/zone-fixes-by-country.md.
+- T-3706 [P4] {L:new-countries} Venezuela's trips to Caracas look low (2026-12-21): closed without code: Folded into T-5548: Venezuela still has the cut, so its no-cut solve comes first; hers 12-21: probably fixed with that.
+- T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals (2026-12-21): closed without code: Folded into T-5059; text kept in notes/zone-fixes-by-country.md.
+- T-7123 [P3] {L:region-redraws} Four zone fixes in Madrid west, Uzbekistan, Dazhou and Chicago (2026-12-21): closed without code: Folded into T-5059; text kept in notes/zone-fixes-by-country.md.
+- T-5563 [P3] {L:region-redraws} Split Abu Dhabi and Al Ain with OSM's regions (2026-12-21): closed without code: Folded into T-5059; text kept in notes/zone-fixes-by-country.md.
+- T-3942 [P3] {L:region-redraws} Norway zone borders (2026-12-21): closed without code: Folded into T-5059; text kept in notes/zone-fixes-by-country.md.
+- T-2969 [P3] {L:region-redraws} Kharga oasis needs its own zone (2026-12-21): closed without code: Folded into T-5059; text kept in notes/zone-fixes-by-country.md.
+- T-5276 [P3] {L:world-rebuild} Add central parts of Malaysia (2026-12-21): closed without code: Folded into T-4918; text kept in notes/zone-fixes-by-country.md.
+- T-3843 [P3] {L:region-redraws} Land in no outline at Isfahan and Ninghe (2026-12-21): closed without code: Folded into T-4918; text kept in notes/zone-fixes-by-country.md.
+- T-2966 [P3] {L:region-redraws} Reach-country dead space (2026-12-21): closed without code: Folded into T-4918; text kept in notes/zone-fixes-by-country.md.
+- T-1376 [P3] {L:region-redraws} Madeleine Islands zone fails the park check (2026-12-21): closed without code: Folded into T-4918; text kept in notes/zone-fixes-by-country.md.
+- T-3701 [P3] {L:region-redraws} Merge Carora into a neighbour (2026-12-21): closed without code: Folded into T-4918; text kept in notes/zone-fixes-by-country.md.
+- T-6987 [P3] {L:world-tooling} Bangkok's big temples join the attractions list (2026-12-21): closed without code: Folded into T-7201.
+- T-6847 [P3] {L:world-tooling} Explorer shows airport catchments for flight pairs (T-6730 L4) (2026-12-21): closed without code: Folded into T-6730 as its landing L4.
+- T-6778 [P3] {L:world-rebuild} Purposes: what the base model changes if they come in (2026-12-21): closed without code: Folded into T-6742.
+- T-6740 [P3] {L:world-rebuild} Should long-trip counts depend on what is nearby (2026-12-21): closed without code: Folded into T-6742.
+- T-6857 [P3] {L:world-tooling} Demand rules counted and checked like track's (T-6852 L5) (2026-12-21): closed without code: Folded into T-6852 as one of its landings; plan in notes/T-6852-plan.md.
+- T-6872 [P2] {L:world-tooling} Demand rules between cities (T-6852 L4) (2026-12-21): closed without code: Folded into T-6852 as one of its landings; plan in notes/T-6852-plan.md.
+- T-6871 [P2] {L:world-tooling} Demand rules for mode choice and capacity (T-6852 L3) (2026-12-21): closed without code: Folded into T-6852 as one of its landings; plan in notes/T-6852-plan.md.
+- T-6870 [P2] {L:world-tooling} Demand rules Part A, who travels and calendar (T-6852 L2) (2026-12-21): closed without code: Folded into T-6852 as one of its landings; plan in notes/T-6852-plan.md.
+- T-7111 [P3] {L:borders} India's no-cut docs (2026-12-21): closed without code: Folded into T-7178.
+- T-7074 [P3] {L:borders} Thailand's, Myanmar's and Cambodia's no-cut docs (2026-12-21): closed without code: Folded into T-7178.
+- T-7073 [P3] {L:borders} Turkey's no-cut docs (2026-12-21): closed without code: Folded into T-7178.
+- T-7010 [P3] {L:borders} Ukraine no-cut docs and data register (2026-12-21): closed without code: Folded into T-7178.
+- T-1375 [P3] {L:region-redraws} Replan Canada after the ring cut fix (2026-12-21): closed without code: Folded into T-6995.
+- T-462 [P4] {L:region-redraws} Japan zone tooling fixes (2026-12-21): closed without code: Dropped: a someday line that no longer says which fixes.
+- T-634 [P4] {L:route-choice} Bike or short-trip mode (2026-12-21): closed without code: Her 12-21 board comment: 'we can close this i think, not really a priority / nothing was done here really'.
+- T-1027 [P4] {L:region-redraws} Coarse zone outlines overlap (2026-12-21): closed without code: Dropped: a someday idea nobody reported.
+- T-632 [P4] {L:route-choice} Walking feels too strong (2026-12-21): closed without code: Her 12-21 board comment: 'this no longer applies'.
+- T-926 [P3] {L:world-rebuild} Drop the unread nocar layer (2026-12-21): closed without code: Dropped: nothing reads the layer, no player sees it, and it leaves each pack at its next rebuild.
+- T-5767 [P2] {L:world-tooling} World plan state build resumes per country after a crash (2026-12-21): closed without code: Dropped: hers was to leave it unless a state rebuild crashes; the last fills ran through. File it again if one does.
+- T-6813 [P3] {L:world-tooling} Status warns when no world plan is ready ahead (2026-12-21): closed without code: Dropped: the countries left are one list in notes/no-cut-plan.md that the world orchestrator works down.
+- T-6731 [P2] {L:world-rebuild} Fit board says with cut or the packs' reach (2026-12-21): closed without code: Dropped: only seven small countries' labels are left, and each fills in at its next measure.
+- T-932 [P3] {L:borders} Held neighbours left off solve margins (2026-12-21): closed without code: Stale: measured in October on the old cut solves; each country has since been solved whole at one reach.
+- T-5865 [P2] {L:world-rebuild} far_km edge cases and tests from the L1 review (2026-12-21): closed without code: Stale: the far-end setting it tests is gone, replaced by one reach per country (c4354dc84).
+- T-6012 [P2] {L:world-tooling} A curve change re-solves Japan's packs instead of rebuilding them (2026-12-21): closed without code: Stale: world_run.py solve re-solves a whole country at its reach on the packs as built (the US, 12-19, about 1h40 with no zone rebuilt).
+- T-6293 [P2] {L:borders} More countries' commute reach, and the default for the rest (2026-12-21): closed without code: Done: reaches fitted for India, Indonesia, Mexico, Brazil and the US; every other country takes 10 km at its next solve (her 12-15, T-6640).
+- T-5056 [P3] {L:region-redraws} Her Peru zone fixes, approved on zonediff (2026-12-21): closed without code: Done: the Philippines shipped, Peru rebuilt 12-11 with her fixes, and no job of it is left in the queue. Canada's Marathon fix is T-6995's.
+- T-3568 [P2] {L:terrain} OSM water for the TIGER packs (2026-12-21): closed without code: Done: the nine hand metros read OSM water (be2103b5a), built 12-17; deleting the TIGER code is T-6814.
+- T-4405 [P3] {L:world-rebuild} {goal:D4} Japan's small inhabited islands and the Kurils (2026-12-21): closed without code: Done: Tokyo's pack of 12-12 holds Izu Oshima, Hachijojima and Chichijima. The Kurils were not checked.
+- T-3530 [P3] {L:region-redraws} Coastal land for Japan's hand packs (2026-12-21): closed without code: Done: Tokyo's pack of 12-12 has Haneda's terminals inside its outline.
+- T-4020 [P3] {L:airports} Rerun airports for packs with a hub over 10M (2026-12-21): closed without code: Done: Shanghai, Seoul and London have airport sites in their packs; the 80-150 km share was not measured again.
+- T-3501 [P2] {L:airports} {goal:D5} Border airports lose ground trips in the build (2026-12-21): closed without code: Done: the t3501-air job ran 11-28; Hong Kong's share was not measured again. Reports of low airports go to T-3270 and T-6599.
+- T-6720 [P2] {L:world-rebuild} Plan never names the Southeast Asia extract for Qinbei (2026-12-21): closed without code: Done: Qinbei (qie) built on the small Vietnam extract and shipped 12-16.
+- T-6700 [P1] {L:world-tooling} Queue jobs run pipeline code from the real tree (2026-12-21): closed without code: Done: f321333fc; Bolivia's airport move passed from the queue 12-15 (T-6683's archive line).
+- T-6386 [P1] {L:borders} Players' networks before and after a data change, Europe first (2026-12-21): closed without code: Done: the riders check ran on Europe's freeze 12-15, its report written, and the publish prep runs it (bac5c0014).
+- T-6263 [P1] {L:borders} Europe's no-cut figures, her yes, then Europe re-solved (2026-12-21): closed without code: Done: Europe solved with no cut (601231cf9, freeze 20261215-031052) after her yes, and shipped.
+- T-6052 [P2] {L:region-redraws} China's split rows rebuilt with its unit rebuilds (2026-12-21): closed without code: Done: Jinghai is in Tianjin, Akto and Peyziwat in pey; all five zones shipped in China's 12-16 rebuild.
+- T-6051 [P2] {L:region-redraws} Rabigh, Khulays and Al Kamil move to Taif's zone (2026-12-21): closed without code: Done: Rabigh, Khulays and Al Kamil are in Medina's zone (mei), shipped 12-19 with T-6994's no-cut run.
+- T-5959 [P1] {L:world-rebuild} Resort weights reach the game with the Japan rebuild (2026-12-21): closed without code: Done: shipped in v0.5 with the Japan rebuild; the resort towns' 2 to 3x long trips are in its changelog.
+- T-4647 [P2] {L:region-redraws} Tashkent's Sergeli far denser than the centre (2026-12-21): closed without code: Done: Uzbekistan rebuilt 12-07 and 12-08; admin_totals.py reads all 12 Tashkent districts at 1.00x their census.
+- T-1765 [P3] {L:region-redraws} Origins on the densest pixel, far from town (2026-12-21): closed without code: Done: all 61 county-town zones ship at their new origins (checked against notes/T-1765-origins.json 12-21; China rebuilt 12-16).
 - T-7307 [P2] {L:cleanup} Delete the unused simulation speed programs and debug checkers (2026-12-21): About 1,600 lines gone; track/bench.rs stays, test-only, for the networks tests build. Close check (Neon): done.
 - T-7321 [P2] {L:checks} A busy core list no longer reads as refusal (2026-12-21): The ledger calls it a sandbox refusal only after 2 seconds of failed tries; landed by hand, cores.py is outside trainworld/.
 - T-7060 [P3] {L:code-health} Every view difference is listed in VIEW_DIFFERENCES (2026-12-21): The source check covers the renderer, picking, trains and one-way marks; drawing is unchanged, and why thin lines keep the narrowest test is written beside it. Close check (Neon): done.
