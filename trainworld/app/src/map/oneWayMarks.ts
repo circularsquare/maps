@@ -13,6 +13,7 @@ import { LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL } from "./strokeWidth";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import { LEVEL_MAX } from "../game/types";
 import { setTrackPaint, TRACK_PAINT_GLSL, TRACK_PAINT_UNIFORMS, type TrackPaint } from "./rendererShaders";
+import { LEVEL_HIDDEN_GLSL } from "./visibility";
 
 /** A run of one-way track whose marks all sit nearer a stop than this, ground metres, gets one mark that ignores stop clearance. */
 const LONE_CLEAR_M = 100;
@@ -427,6 +428,7 @@ ${LINE_SHIFT_GLSL}
 ${BAND_GLSL}
 ${BAND_WIDTH_GLSL}
 ${TRACK_PAINT_GLSL}
+${LEVEL_HIDDEN_GLSL}
 void main() {
   bool lone = a_band.w < -0.5;
   int look = int(a_more.w + 0.5);
@@ -436,7 +438,7 @@ void main() {
     if (both && u_paint != 4) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
     }
-    if (((u_level_hide >> (clamp(int(round(a_band.z)), -${LEVEL_MAX}, ${LEVEL_MAX}) + ${LEVEL_MAX})) & 1) != 0) {
+    if (levelHidden(a_band.z)) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
     }
     float sepM = a_band.x, peerM = a_band.y;

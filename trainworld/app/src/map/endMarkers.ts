@@ -20,6 +20,7 @@ import { live } from "./live";
 import { nodeHandleLocal } from "./movePlan";
 import { hidden, nodeOff, onBlueprintsHidden } from "./visibility";
 import { M_JUNCTION, MARK_STRIDE } from "./markData";
+import { flatMode, markRadius, type MarkView } from "./gradeMarks";
 import { handleRule, MARKS_ZOOM, NODE_HIT_PX, selectedNodes, stationEnds } from "./dragHandles";
 import type { Overlay } from "./overlay";
 import { marksLayer, onScreen, placeAt } from "./screenPlace";
@@ -270,19 +271,20 @@ export class EndMarkers {
   }
 
   /** T-663: a blueprint junction's fork badge is its own handle, and the square would cover it. The
-   * badges' places in cells of BADGE_CELL, found again when the network's marks are replaced. */
-  private badges: { marks: Float32Array | undefined; placing: boolean; cells: Set<string> } = { marks: undefined, placing: false, cells: new Set() };
+   * badges' places in cells of BADGE_CELL, found again when the network's marks or flat mode change. */
+  private badges: { marks: Float32Array | undefined; flat: 0 | 1 | 2; cells: Set<string> } = { marks: undefined, flat: 0, cells: new Set() };
   private badged(lx: number, ly: number): boolean {
-    const marks = this.overlay.renderer.net?.marks, placing = tool.peek() === "track";
-    if (!marks || !display.peek().flatMarks) return false;
-    if (marks !== this.badges.marks || placing !== this.badges.placing) {
+    const marks = this.overlay.renderer.net?.marks, flat = flatMode(display.peek().flatMarks, tool.peek() === "track");
+    if (!marks || !flat) return false;
+    if (marks !== this.badges.marks || flat !== this.badges.flat) {
+      const view: MarkView = { radii: [1, 0, 0], flat, ramps: false, noBp: false, levelHide: 0 };
       const cells = new Set<string>();
       for (let i = 0; i < marks.length; i += MARK_STRIDE) {
-        if (marks[i + 2] === M_JUNCTION && (Math.round(marks[i + 4]) & 1) === 1 && (marks[i + 4] < 1.5 || placing)) {
+        if (marks[i + 2] === M_JUNCTION && markRadius(M_JUNCTION, marks[i + 4], marks[i + 5], view) > 0) {
           cells.add(`${Math.round(marks[i] / BADGE_CELL)},${Math.round(marks[i + 1] / BADGE_CELL)}`);
         }
       }
-      this.badges = { marks, placing, cells };
+      this.badges = { marks, flat, cells };
     }
     const cx = Math.round(lx / BADGE_CELL), cy = Math.round(ly / BADGE_CELL);
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (this.badges.cells.has(`${cx + dx},${cy + dy}`)) return true;

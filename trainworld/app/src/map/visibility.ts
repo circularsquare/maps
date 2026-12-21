@@ -76,7 +76,7 @@ export function levelShown(z: number, mask = hidden.levels): number {
 }
 
 /** Whether a whole level is hidden. */
-export const levelHidden = (l: number) => (hidden.levels & (1 << (Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, Math.round(l))) + LEVEL_MAX))) !== 0;
+export const levelHidden = (l: number, mask = hidden.levels) => (mask & (1 << (Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, Math.round(l))) + LEVEL_MAX))) !== 0;
 
 /** T-4400: whether every kind in `bits` (`MODE_BIT`) is hidden; false for none known. */
 export const modesHidden = (bits: number) => bits !== 0 && (bits & ~hidden.modes) === 0;
@@ -111,6 +111,9 @@ export function codeHidden(code: number): boolean {
 
 /** Per stroke set (by its `seg` array), which segments a pick passes over: those not drawn. */
 export const pickSkip = new WeakMap<Float32Array, (i: number) => boolean>();
+
+/** Whether a whole level is hidden (as `levelHidden`), from `u_level_hide`. */
+export const LEVEL_HIDDEN_GLSL = `bool levelHidden(float l) { return ((u_level_hide >> (clamp(int(round(l)), -${LEVEL_MAX}, ${LEVEL_MAX}) + ${LEVEL_MAX})) & 1) != 0; }`;
 
 /** The shaders' share of a height drawn (as `levelShown`), from `u_level_hide`. */
 export const LEVEL_SHOWN_GLSL = `float levelShown(float z) {
