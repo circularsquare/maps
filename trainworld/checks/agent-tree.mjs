@@ -18,7 +18,7 @@
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--dry-run] [--skip-checks]   land only (no changelog, tasks, removal)
 //   node trainworld/checks/agent-tree.mjs rebase <name> [--dry-run]   rebase onto master (commits dirty work as WIP, auto-settles safe conflicts; does not touch master)
 //   node trainworld/checks/agent-tree.mjs continue <name> [--take-deleted <file> ...]   after resolving the conflict a landing, rebase or merge stopped on
-//   node trainworld/checks/agent-tree.mjs restore <name> trainworld/<file> ...   put tracked files back to HEAD
+//   node trainworld/checks/agent-tree.mjs restore|delete <name> trainworld/<file> ...   restore tracked files to HEAD or delete untracked additions
 //   node trainworld/checks/agent-tree.mjs hold <name> "<why>" [--minutes 120]   merge window: other trees' landings wait until <name> lands
 //   node trainworld/checks/agent-tree.mjs release   ends a merge window early
 //   node trainworld/checks/agent-tree.mjs wasm   rebuilds the main tree's WASM for master's sim/, in turn with landings' (after a failed rebuild)
@@ -63,7 +63,7 @@ import { landing } from './lib/landing.mjs';
 import { closedTrees, parkTrees, parkVerdict, targetUse } from './park.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
-import { checkoutFiles, deletedReport, dropDeleted, git, gitRaw, isLink, parseTakeDeleted, rebasing, unmergedIn } from './lib/tree-files.mjs';
+import { checkoutFiles, deleteAdded, deletedReport, dropDeleted, git, gitRaw, isLink, parseTakeDeleted, rebasing, unmergedIn } from './lib/tree-files.mjs';
 // The main tree, also when this copy of the script sits in an agent's tree.
 const here = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const maps = path.dirname(path.resolve(here, git(here, 'rev-parse', '--git-common-dir')));
@@ -362,9 +362,11 @@ export function copyGameJson(dir, root = maps) {
   if (dirty.length) console.log(`copied the main tree's uncommitted game json into the tree (land puts them back):\n  ${dirty.join('\n  ')}`);
   return dirty;
 }
+function readCopies(file) {
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+}
 export function restoreFiles(dir, rels) {
-  const file = copiedFile(dir);
-  const record = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  const file = copiedFile(dir), record = readCopies(file);
   const files = checkoutFiles(dir, rels);
   if (!files.some(rel => Object.hasOwn(record, rel))) return;
   for (const rel of files) delete record[rel];
@@ -1813,10 +1815,10 @@ function liveTreeNames(since = null) {
 export function workerRefusal(env, cmd, name, rest) {
   if (!env.TW_WORKER_RUN) return null;
   const own = path.basename(env.TW_WORKER_TREE || '');
-  const allowed = cmd === 'restore' ? rest.length > 0
+  const allowed = ['restore', 'delete'].includes(cmd) ? rest.length > 0
     : cmd === 'rebase' ? rest.length === 0 : cmd === 'continue' && parseTakeDeleted(rest) !== null;
   return allowed && own && name === own ? null
-    : 'agent-tree.mjs: a worker runs only rebase, continue or restore on its own tree';
+    : 'agent-tree.mjs: a worker runs only rebase, continue, restore or delete on its own tree';
 }
 
 export function main(listProcesses) {
@@ -1825,7 +1827,10 @@ const refused = workerRefusal(process.env, cmd, name, rest);
 if (refused) { console.error(refused); process.exit(2); }
 pinSelf();
 
-if (cmd === 'restore') {
+if (cmd === 'delete') {
+  const { dir } = treeOf(name);
+  deleteAdded(dir, rest, readCopies(copiedFile(dir)));
+} else if (cmd === 'restore') {
   restoreFiles(treeOf(name).dir, rest);
 } else if (cmd === 'new') {
   const { dir, branch } = treeOf(name);

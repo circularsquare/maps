@@ -180,7 +180,7 @@ SYSTEM_PROMPT = (
 
 PROMPT = (
     'You are Claude agent "{name}", one of the trainworld orchestrator\'s code agents, running unattended.\n\n'
-    + gemini_agent.WORKER_RULES + "\n"
+    + gemini_agent.WORKER_RULES + "\n" + gemini_agent.WORKER_DELETE + "\n"
     + """- Grep `TASKS.md` for your task id rather than reading it; exclude `i18n/` when grepping.
 - In Bash, name paths inside your tree from the tree root: no `../` and no `/c/...`. The exceptions take main-tree paths: your scratch-folder scripts, `git -C <another tree> diff|log|show ...` and `git apply [-3] <patch under artifacts/trainworld/>`. Read a file outside your tree (artifacts, the main TASKS.md, data/, other trees) with the Read or Grep tool by its main-tree path.
 - Run commands from the tree root without `cd`, and never `cd` before git. No shell variables, `$?`, PIPESTATUS, loops or `sleep`: wait on a log with `node trainworld/checks/wait.mjs <file> <pattern> <seconds>`, and read exit codes from the tool result.

@@ -38,6 +38,29 @@ export function checkoutFiles(dir, rels) {
   return files;
 }
 
+export function deleteAdded(dir, rels, copied) {
+  const files = [...new Set(checkTreePaths(dir, rels, 'delete'))];
+  const listed = (...args) => new Set(gitRaw(dir, '--literal-pathspecs', ...args, '--', ...files).split('\0'));
+  const added = listed('ls-files', '-z', '--others', '--exclude-standard');
+  // A staged removal followed by a rewrite also appears in --others.
+  const committed = listed('ls-tree', '-z', '--name-only', 'HEAD');
+  for (const rel of files) {
+    if (Object.hasOwn(copied, rel)) throw new Error('copied from the main tree: ' + rel);
+    if (!added.has(rel) || committed.has(rel)) {
+      if (unmergedIn(dir).some(([state, file]) => state === 'DU' && file === rel)) {
+        throw new Error(deletedReport(dir, [rel]));
+      }
+      if (committed.has(rel) && fs.lstatSync(path.join(dir, rel)).isFile()) throw new Error(`tracked file: use git rm ${shellArg(rel)}`);
+      throw new Error('not an untracked, non-ignored file: ' + rel);
+    }
+    if (!fs.lstatSync(path.join(dir, rel)).isFile()) throw new Error('not a regular file: ' + rel);
+  }
+  for (const rel of files) {
+    fs.unlinkSync(path.join(dir, rel));
+    console.log('deleted ' + rel);
+  }
+}
+
 export function parseTakeDeleted(rest) {
   const files = [];
   for (let i = 0; i < rest.length; i++) {

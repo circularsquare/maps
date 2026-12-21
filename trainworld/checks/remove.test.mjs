@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { busyRefusal, copyGameJson, removeRefusal, restoreFiles } from './agent-tree.mjs';
 import { copiedFile, treeFiles } from './overlap.mjs';
+import { deleteAdded } from './lib/tree-files.mjs';
 
 const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 // board/watch.py's question: which named trees hold work a landing would take
@@ -50,6 +51,28 @@ test('restore checks the entire batch before checkout and forgets only restored 
   assert.equal(fs.readFileSync(path.join(tree, NOTE), 'utf8').trim(), 'base');
   assert.equal(fs.readFileSync(path.join(tree, FLAGS), 'utf8').trim(), '{"a":1}');
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(copiedFile(tree), 'utf8'))), [FARES]);
+});
+
+test('delete checks every name before removing only untracked additions', t => {
+  const { main, tree, put } = fake(t);
+  const copy = 'trainworld/app/src/game/new.json', good = 'trainworld/notes/new.md';
+  put(main, copy, '{}');
+  copyGameJson(tree, main);
+  const record = JSON.parse(fs.readFileSync(copiedFile(tree), 'utf8'));
+  put(tree, good, 'keep');
+  put(tree, '.gitignore', 'ignored\n');
+  put(tree, 'trainworld/ignored', 'built');
+  put(tree, 'trainworld/staged', 'new');
+  git(tree, 'add', 'trainworld/staged');
+  fs.symlinkSync(main, path.join(tree, 'trainworld/link'), 'junction');
+  for (const [bad, why] of [[NOTE, /git rm/], [copy, /copied/], ['trainworld/link/' + FLAGS, /through a link/],
+    ['trainworld/../x', /relative file/], [path.join(tree, good), /relative file/],
+    ...['trainworld/staged', 'trainworld/ignored', 'trainworld/notes', 'trainworld/notes/*.md'].map(f => [f, /not an untracked/])]) {
+    assert.throws(() => deleteAdded(tree, [good, bad], record), why);
+    assert.equal(fs.readFileSync(path.join(tree, good), 'utf8'), 'keep');
+  }
+  deleteAdded(tree, [good, good.replaceAll('/', '\\')], record);
+  assert.ok(!fs.existsSync(path.join(tree, good)));
 });
 
 test('a tree holding only copies identical to the main tree is removable and has nothing to land', (t) => {

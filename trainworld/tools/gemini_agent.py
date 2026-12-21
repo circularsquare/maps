@@ -177,6 +177,9 @@ WORKER_RULES = """Worker rules (read `trainworld/CLAUDE.md` sections, `SPEC.md`,
 WORKER_STYLE = """- One copy per rule; comments only for *why* (not *what* or history); nothing may open a window on Anita's screen (`CREATE_NO_WINDOW` / `windowsHide: true`).
 - If changing player-facing text, read `trainworld/CLAUDE.md` "Player text" and "Changelog" on demand."""
 
+WORKER_DELETE = ("- Use `git rm trainworld/<file>` for a committed file and "
+                 "`node trainworld/checks/agent-tree.mjs delete {tree_name} trainworld/<file> ...` for untracked files you added.")
+
 WORKER_CORES = (
     "- Cargo runs, checks and the test game claim their cores when they run, and wait when none are free. For the "
     "pipeline or a script that starts its own browser, claim by hand under your tree's name: "
@@ -188,7 +191,7 @@ WORKER_REPORT = """- When you're done, reply with your report: {report_lines} (w
 
 PROMPT = (
     'You are Gemini agent "{name}", one of the trainworld orchestrator\'s code agents, running unattended.\n\n'
-    + WORKER_RULES + "\n"
+    + WORKER_RULES + "\n" + WORKER_DELETE + "\n"
     + "- Grep `TASKS.md` for your task id rather than reading it; exclude `i18n/` when grepping (`git grep ... -- ':!trainworld/app/src/i18n'`).\n"
     + WORKER_STYLE + "\n\n"
     + """This run:

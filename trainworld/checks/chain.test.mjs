@@ -523,6 +523,9 @@ test('rebase prints deleted-on-master diff and continue hint; plain continue kee
   assert.match(keepStop.out, /node trainworld\/checks\/agent-tree\.mjs continue t0 --take-deleted trainworld\/sim\/gone\.rs/);
   assert.match(keepStop.out, /port any needed change after the rebase ends; ask the orchestrator if refused/);
   assert.match(keepStop.out, /Plain `continue t0` brings back the file master deleted\./);
+  const refused = await runAt('delete', 't0', 'trainworld/sim/gone.rs');
+  assert.notEqual(refused.code, 0);
+  assert.match(refused.out, /continue t0 --take-deleted trainworld\/sim\/gone\.rs/);
   const keepDone = await runAt('continue', 't0');
   assert.equal(keepDone.code, 0, keepDone.out);
   assert.equal(fs.readFileSync(path.join(s.dir, 'trainworld/sim/gone.rs'), 'utf8'), 'line1-edited\nline2\n');

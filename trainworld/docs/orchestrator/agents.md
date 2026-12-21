@@ -20,22 +20,9 @@ which model: `docs/orchestrator.md` "Current settings". Both orchestrators, exce
 - A plan has a plain paragraph "What the player will see". It names what each intermediate landing still leaves guessed or
   patched, and goes straight to the end state when that isn't much bigger. One whose test reproduces a bug starts with a run of
   about 10 minutes that only shows the test fails on master; the rest is built after.
-- **The plan check** is one read-only check by the other model: `gemini_audit.py` (Neon) on a Claude plan
-  (`gemini_audit.py --brief artifacts/trainworld/gemini/plan-check-generic.md --out notes/T-x-check.md "<task and plan>"`),
-  `claude_audit.py` (Opus) on a Gemini plan, `--out notes/<id>-check.md`. It asks, one verdict line each, and any finding goes back
-  to the planner before launch:
-  1. Does a simpler model exist (fewer files, store once instead of repair)? "VERDICT: simplest" (`tasks.py launch` refuses a plan without it) or "simpler exists: ...". A plan that replaces a system and keeps the old one beside it (an old-save fallback, an "unconverted" path, a second model) is not simplest: old saves convert on load, and the old one is deleted in this landing or a named follow-up (her 12-20: "we should not be maintaining old models. if we are replacing a system, we need to include in the plan a plan to delete the old one").
-  2. Does it bring edit time back (no plan is approved that does): a whole-world scan inside a loop over stops, pairs or lines; a cache or cheap gate skipped; whole-save work on every edit, trial or preview; a rare slow path made common (artifacts/trainworld/review/edit-slowdown-survey-2026-12-08.md)? "edit time ok" or "edit time risk: ...".
-  3. Does it add anything worked out from other state that must be kept in sync after edits (a cache, a table, a copy with refresh or drop points), and why is storing or recomputing it not simpler? "derived state: none" or "derived state: <what, where it must be refreshed>".
-  4. Does the player see anything her words didn't ask for? "visible: as asked" or "visible: <one sentence>": that part waits for her yes (docs/orchestrator.md "Unasked visible extras wait"); the rest of the plan builds.
-  5. Does any stop rule use a fixed speed or memory number? It must compare with master's figure in the same run instead. Does the plan remove a penalty, rule or test limit? It names what that thing was holding up. A refusal removed or loosened: the table row with the layout it allowed (`wasm/edit_table_tests.rs`). "limits: ok" or "limits: ...".
-  6. "gaps: none" or "gaps: ..." over: every reader of each thing the change moves or shares, found by a search and pasted in, and its one owner; every claim that something works "as on master", checked against the code (her 12-21: "sure"); the done command and whether this worker may run it (`tools/worker_allowlist.py "<command>"`); what breaks (tests and callers, from the readers); the fixture to copy from the scene library, or "if it doesn't reproduce in 2 runs, stop and report the shape you need"; when the
-     plan adds a mode, option or setting that starts off, how the worker runs the full existing suite once with it switched on before
-     reporting (her 12-15: T-6544's two-way loops passed their own tests, then failed the existing ones once they became the default); and when the change adds a step after an edit, each place that prices or charges that edit.
-     For each goal in the task's head tag, read her sentence in GOALS.md (section initial and list number) and the task's
-     Context. Answer "goal <id>: true after this plan" or "goal <id> still untrue: <what>; held by <T-x or nobody>".
-     Tasks can close independently. Ask Anita with the goal id and sentence before marking it achieved.
-     Record her explicit approval with `asks.py answer <ask> --yes <id> --note "<her words>"`.
+- For existing game checks the worker will run, run `standing.mjs run --only <names> --state <folder> --no-file` once on master. Record each result at the top of the plan, including any failures.
+- **The plan check** is a read-only review by Neon (`gemini_audit.py`) on a Claude plan or Opus (`claude_audit.py`) on a Gemini plan. Return findings to the planner before launch.
+  Give either script `--brief trainworld/docs/orchestrator/plan-check.md --out notes/T-x-check.md "<task and plan>"`.
 - **Three Helium reads of each simulation plan** (a trial on 20 plans, T-7323; her yes 12-20): beside the plan check, run
   `gemini_audit.py --model helium --effort xhigh --brief artifacts/trainworld/gemini/helium-read-<undo|saves|readers>.md --out notes/<id>-read-<kind>.md "<task and plan>"`,
   all three at once. The planner (or you, for a plan already checked) takes the findings that hold up against the code and ignores

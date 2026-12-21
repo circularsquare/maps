@@ -450,6 +450,15 @@ class SharedRules(Rooted):
             self.assertIsNotNone(wl.claude_refusal(cmd, deny, "mine"), cmd)
         self.assertIsNone(wl.claude_refusal(f"timeout 60 git apply -3 {patch}", deny, "mine"))
 
+    def test_delete_own_additions(self):
+        delete = "node trainworld/checks/agent-tree.mjs delete"
+        for prompt in (gemini_agent.PROMPT, claude_agent.PROMPT):
+            self.assertIn("git rm trainworld/<file>", prompt)
+            self.assertIn(delete + " {tree_name} trainworld/<file>", prompt)
+        self.assertEqual(wl.verdict(delete + " mine trainworld/a trainworld/b", "mine"), {"gemini": True, "claude": True})
+        for args in ("other trainworld/x", "mine", "mine trainworld/../x", "mine C:/trainworld/x"):
+            self.assertFalse(wl.verdict(f"{delete} {args}", "mine")["gemini"])
+
     def test_worker_hold_and_restore_across_runners(self):
         hold = 'powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Timeout 0'
         edit = 'node trainworld/tools/edit_bench.mjs --save nyc'

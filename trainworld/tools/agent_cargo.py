@@ -1288,9 +1288,7 @@ def note_refusal(entries, text):
     shown = ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
     n = len(sections) + 1
     out = [f"Not run: the last run (at {last.get('at')}) had {last['failed_n']} failing test(s): {shown}.",
-           "Fix your own code and keep going. You can adjust test setup to lay track the way the game does.",
-           "Ask only before changing an expected result, loosening or skipping a check, or changing a rule. "
-           'See trainworld/CLAUDE.md "A failing test".',
+           'Follow trainworld/CLAUDE.md "A failing test".',
            f"Before rerunning, add a short section to {note}:",
            f"## Before rerun {n}",
            "- what you think is wrong now (a guess is fine: it is your current reading, not a verdict)",

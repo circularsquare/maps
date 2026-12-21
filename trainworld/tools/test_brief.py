@@ -280,6 +280,7 @@ class FiledUnderTheId(unittest.TestCase):
 
     def test_edit_time_line_reads_the_plan_checks_question(self):
         line = brief.edit_time_line(ROOT, brief.KINDS["edit"])
+        self.assertIn("trainworld/docs/orchestrator/plan-check.md", line[0])
         self.assertEqual(len(line), 1)
         self.assertIn("a whole-world scan inside a loop over stops, pairs or lines; a cache or cheap gate skipped", line[0])
         self.assertEqual(brief.edit_time_line(ROOT, brief.KINDS["ui"]), [])

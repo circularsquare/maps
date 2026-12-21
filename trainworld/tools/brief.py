@@ -35,7 +35,7 @@ TEST_LINE = ("For sim/, run python trainworld/tools/agent_cargo.py test while yo
              "Run agent_cargo.py check once before reporting a sim/ change (the report is held until it passes). "
              "Run a tools/ test on its own root from testroot.make().")
 EDIT_TIME_ROWS = (KINDS["sim"], KINDS["edit"], KINDS["logic"])
-PLAN_CHECK_DOC = "docs/orchestrator/agents.md"
+PLAN_CHECK_DOC = "docs/orchestrator/plan-check.md"
 # the plan check's edit-time question in PLAN_CHECK_DOC, read so the wording has one copy
 EDIT_TIME_ASK = re.compile(r"no plan is approved that does\): (.*?)\? \"edit time ok\"")
 FILED_CAP = 5   # entries per collected list, newest first: the brief stays about 15-25 lines
@@ -368,7 +368,7 @@ def closing_lines(tree_dir, task):
         commands = " then ".join(row["worker"])
         note = " (only new diagnostics block landing)" if row["label"] == "ruff" else ""
         lines.append(f"  {row['label']} {condition}: {commands}{note}")
-    lines.append('Follow trainworld/CLAUDE.md "A failing test". Ask before changing an expected result, loosening or skipping a check, or changing a rule.')
+    lines.append('Follow trainworld/CLAUDE.md "A failing test".')
     return lines
 
 
