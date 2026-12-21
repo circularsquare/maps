@@ -108,7 +108,7 @@ Commands: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py check`, then 
 - **Beside T-7369:** both can run at once. Shared: one `mod` line each in `wasm.rs`, and docs/code-map.md; whoever lands second rebases. T-7369 owns `wasm/places.rs`; `places/mod.rs` is this task's.
 
 ## Production files
-- A: `trainworld/sim/src/track/places/mod.rs#*`, `trainworld/sim/src/track/places/near.rs#*`, `trainworld/sim/src/track/places/bundle.rs#strands#wander`, `trainworld/sim/src/track/wasm/bundles.rs#*`, `trainworld/sim/src/track/wasm/places_tests.rs#*` (all new), `trainworld/sim/src/track/mod.rs` (module list), `trainworld/sim/src/track/wasm.rs` (module list), `trainworld/docs/code-map.md`
+- A landed 12-21 (002002242), so its files are not listed here.
 - B: `trainworld/sim/src/track/places/near.rs`, `trainworld/sim/src/track/places/bundle.rs#*`, `trainworld/sim/src/track/wasm/bundles.rs`, `trainworld/sim/src/track/wasm/places_tests.rs`
 
 **What the player will see:** nothing. No text, no changelog item. **Not asked for:** nothing.
