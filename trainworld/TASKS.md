@@ -277,6 +277,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7173 [P2] {L:solve-speed} Fix the source of the bad crowding load twstats names
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
+- T-7355 [P2] {L:solve-speed} Measure what a few bus lines add to calculating time
+  - Context: Her 12-21: people complain that calculating time goes up a lot after adding a few bus lines. Only bus-heavy saves were ever profiled. Time New York with 0, 3 and 10 bus lines, split into searches, mode choice and crowding rounds, and check the note's four ideas against the code.
+  - Goal: Know which part grows and which fix is worth building, T-3993 included
+  - Other: notes/T-7355.md
 
 ## Interface
 - T-3744 [P3] {L:fares} Fare per stop made
@@ -525,9 +529,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
-- T-5899 [P2] {L:buses} Should buses pay rail's boarding minutes?
-  - Context: What's left of 'buses too strong' is rule A: buses pay trains' 2+2 boarding minutes. It would cut Bus 7 about 25-35% (a guess), short feeders most. First, from T-5954: one NYC and Belgrade before and after (base before T-5901, head after T-5950): bus and rail trips, lines that move most, fares, profit; probe artifacts/trainworld/scratch/t5910/probe.js, 4 cores.
-  - Goal: She picks rule A or leaves buses as they are, and the pick is built
 - T-3377 [P3] {L:open-source} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.

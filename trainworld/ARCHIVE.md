@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5899 [P2] {L:buses} Should buses pay rail's boarding minutes? (2026-12-21): closed without code: Anita 12-21: "no its fine to leave as is i think". Buses keep no boarding minutes; the before and after measurement from T-5954 is not needed either.
 - T-7341 [P3] {L:other-modes} The app's track kinds come from the simulation (2026-12-21): Prices, speeds, families and which kinds join come from one generated table instead of about 20 hand-kept places; train or tram track drawn over a busway passes across instead of being refused. Close check (Neon): done.
 - T-7349 [P1] {L:community} Drop the "taking a while" lines when opening a save (2026-12-21): Both 'This is taking a while' lines and their 15 second timer are gone; the spinner with Loading... stays until the save opens or says why it can't. Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7351 [P3] {L:track-rework} Set selected track to single or double (2026-12-21): closed without code: Her 12-21: "ok skip single/double buttons" (going to single needs several new rules; + and Delete's One track cover most of it)
