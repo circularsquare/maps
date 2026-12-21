@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-21 13:58
+Updated: 2026-12-21 17:10
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 12 (session 3de22df1; id in `list_sessions`). Its track landings come first: it writes
@@ -19,6 +19,8 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
    (scratch/reach-next/findings.md): add to T-7178.
 2. **Canada (T-6995): the full redraw is running** (job t6995-ca, her "lets do it"), 10 km. The replan, edits and retire are done; the builds (33 rows,
    then lth, mef, rdd) run since 13:54 on 6 cores with `-From build`, then the solve. The queue is at `cores 6` while she is away: back to 4 when she returns.
+   Moose Jaw (msj) parked on school_rate 0.0502 and has a `gate_relax`: village school trips under 500 m are left out since T-5980 (real; the other 32 gated;
+   working in scratch/msj-school). The gate's 0.06 floor predates that rule: a second such zone means the check should count pupils, not trips (goes to her).
    State: scratch/t6995prep/kit/canada.state, log artifacts/trainworld/t6995-run.log. Restart steps: notes/T-6995.md. To requeue it, `rebuildq.py pause` first
    (else Taiwan's solve starts in the gap), and start the runner only through start_hidden.ps1 (a shell's `run` dies with the session).
    After: look at the fit (far about 0.20 expected), docs task, changelog item, delete data/work/pre-refill (920 MB).
