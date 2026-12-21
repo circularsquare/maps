@@ -96,6 +96,7 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
     assert_eq!(a.set_line_cars(lb, 2), 0, "{}", a.issues());
     same(&mut a, "an edit after the load");
     kept_flags_match_join_and_one_track_getters();
+    t6837_end_stop_drop_meta_matches_phases_while_owed();
 }
 
 /// T-7056: incremental edge join and one-track station flags match the WASM getters (`join_edges`,
@@ -159,4 +160,68 @@ fn kept_flags_match_join_and_one_track_getters() {
     assert_eq!(a.redo(), 0);
     assert_eq!(a.station_one(st_double), 0);
     same(&mut a, "redone to both tracks");
+}
+
+/// T-6837: at every moment of an end stop drop (owed, during settle steps, and settled),
+/// `profile_meta()`'s phase counts sum to `phases().len() / 4`, and untouched lines' phase slices
+/// stay at their own keyframes.
+fn t6837_end_stop_drop_meta_matches_phases_while_owed() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let (l0, _s0) = rail(&mut a, 6, 2000.0, 0.0, true);
+    let (l1, _s1) = rail(&mut a, 4, 2000.0, 3000.0, true);
+    a.settle_owed();
+    assert!(!a.owes(), "setup starts settled");
+
+    let stride = 2 * SLOTS * crate::track::timing::PROFILE_VARS;
+    let slice_of = |meta: &[f32], phases: &[f32], l: u32| -> Vec<f32> {
+        let base = l as usize * stride;
+        let mut out = vec![];
+        for j in 0..stride {
+            let at = (base + j) * 4;
+            let first = meta[at] as usize * 4;
+            let count = meta[at + 1] as usize * 4;
+            assert!(first + count <= phases.len(), "line {l} profile {j}: [{first}..{}) exceeds phases len {}", first + count, phases.len());
+            out.extend_from_slice(&phases[first..first + count]);
+        }
+        out
+    };
+    let check_step = |a: &mut TrackApi, l1_before: &[f32], l1_stamp_before: f64, what: &str| {
+        let meta = a.profile_meta();
+        let phases = a.phases();
+        let counted: usize = meta.chunks_exact(4).map(|r| r[1] as usize).sum();
+        assert_eq!(phases.len() / 4, counted, "{what}: phases length ({}) != profile_meta count ({counted})", phases.len() / 4);
+        assert_eq!(slice_of(&meta, &phases, l1), l1_before, "{what}: untouched line {l1} phases shifted");
+        assert_eq!(a.line_phases(l1), l1_before, "{what}: untouched line {l1} line_phases moved");
+        assert_eq!(a.line_phase_stamp(l1), l1_stamp_before, "{what}: untouched line {l1} phase stamp moved");
+        same(a, what);
+    };
+
+    let meta0 = a.profile_meta();
+    let phases0 = a.phases();
+    let l1_before = slice_of(&meta0, &phases0, l1);
+    let l0_stamp_before = a.line_phase_stamp(l0);
+    let l1_stamp_before = a.line_phase_stamp(l1);
+    let empty_stamp = a.line_phase_stamp(u32::MAX);
+    assert!(!l1_before.is_empty(), "untouched line {l1} must have phases");
+    assert_ne!(l0_stamp_before, empty_stamp, "line {l0} must have a non-empty phase stamp before drop");
+    check_step(&mut a, &l1_before, l1_stamp_before, "before drop");
+
+    a.set_answer_first(true);
+    assert_eq!(a.drop_stop(l0, 0), 0, "{}", a.issues());
+    assert!(a.owes(), "end stop drop leaves service work owed");
+    assert!(a.svc_geom(l0).is_none(), "dropping end stop lays a crossover that makes old LineSvc stale while owed");
+    assert_eq!(a.line_phase_stamp(l0), empty_stamp, "stale line {l0} phase stamp must match empty phases while owed");
+    check_step(&mut a, &l1_before, l1_stamp_before, "while owed right after drop");
+
+    let mut step = 0;
+    while a.owes() {
+        step += 1;
+        a.settle_owed_step();
+        check_step(&mut a, &l1_before, l1_stamp_before, &format!("after settle_owed_step {step}"));
+        assert!(step < 64, "settle_owed_step did not finish");
+    }
+    assert!(a.svc_geom(l0).is_some(), "settled line {l0} regains service geometry");
+    assert_ne!(a.line_phase_stamp(l0), empty_stamp, "settled line {l0} must regain a non-empty phase stamp");
+    check_step(&mut a, &l1_before, l1_stamp_before, "settled after drop");
 }
