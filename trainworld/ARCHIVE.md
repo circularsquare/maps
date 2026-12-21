@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7290 [P2] {L:cleanup} Delete the straight-axis complex rule (2026-12-21): straightOffsets is deleted: platforms are one complex only when they come within 50 m as drawn, and old saves lose the joins only the old straight segment made. Close check (Neon): done.
 - T-6746 [P4] {L:track-simplify} Is the end-of-load Auto-link pass still needed? (2026-12-21): The Left/Right join model, its side rules and the end-of-load pass are deleted; old codes decode as Auto, with their side kept only while loading. One held line changes route, Line 1 in the Sao Paulo day 925 save, as Anita allowed. Close check (Neon): done.
 - T-7286 [P2] {L:track-simplify} Delete the old Auto and Left/Right join model (2026-12-21): The Left/Right join model, its side rules and the end-of-load pass are deleted; old codes decode as Auto, with their side kept only while loading. One held line changes route, Line 1 in the Sao Paulo day 925 save, as Anita allowed. Close check (Claude Opus): done.
 - T-7318 [P1] {L:edit-speed} A second click may lose a line's new train count (2026-12-21): A restarted run puts back what its own edits set, apart from the undo baseline; nothing in the live beta showed it. Close check (Claude Opus): done. (on the worker's report; tree unchanged).

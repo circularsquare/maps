@@ -109,7 +109,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7265 [P2] {L:loading} {goal:P2} On Auto the first load solves zones on one worker
   - Context: Lead from d7252 (notes/T-7252.md), not measured: on Auto, the first load never copies a zone (capped units count as unsized), so the biggest zone, New York's, is solved by one worker on the setting she plays. The bench always passes 3 demand workers, so it can't see this. Measure on Auto first.
   - Goal: On Auto, the first load shares the biggest zone across workers when that is faster
-- T-7305 [P1] {L:loading} {goal:P2} Opening a save no longer solves its own city twice (taking, 2026-12-21, agent t7305bench)
+- T-7305 [P1] {L:loading} {goal:P2} Opening a save no longer solves its own city twice
   - Context: Found in the 0.5.0.5 speed test, already in 0.5.0.4: while a save loads, a fourth demand worker solves the city in view beside the main workers, unseen (T-6594 deleted the early stop from T-2495). Up to 1 GB more peak memory (Belgrade 4.1 to 5.2 GB, Tokyo 2.5 to 3.1) and 170-770 s more CPU.
   - Goal: Opening a save starts no separate solve of a city the load is already solving; peak memory and CPU on Tokyo and Belgrade drop back
   - Other: notes/T-7305-diagnosis.md
@@ -213,7 +213,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7237 [P2] {L:edit-speed} {after:T-7192 and T-4485} {goal:P1} Train work after an edit reads only reached lines
   - Context: Landing 12c of notes/T-6567-plan.md: the owed follow-up still reads every line (before_edit, note_changes, line_rates_all, ahead, demand_view, capacity walks, cars_needed). A 60 min read-only Opus plan first, then about two Neon landings.
   - Goal: Train work after an edit grows with the lines it reached, not the save
-- T-7238 [P2] {L:edit-speed} {goal:P1} Copy line and Construct's ground wait at the click (taking, 2026-12-21, agent t7238)
+- T-7238 [P2] {L:edit-speed} {goal:P1} Copy line and Construct's ground wait at the click (taking, 2026-12-21, agent t7238bench)
   - Context: Landing 12d of notes/T-6567-plan.md: copy_line becomes one edit through run_answered, taking the badge and headways the worker sets after it; the worker's whole-save loops go (groundForBlueprint, tidyLineFares, copy name loop, next_line_name). Astra, about 60 min.
   - Goal: Copying a line and Construct's ground wait do not grow with the save
   - Other: Plan: notes/T-6567-plan.md
@@ -802,10 +802,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7290 [P2] {L:cleanup} Delete the straight-axis complex rule
-  - Context: Complexes were once joined along a straight axis; the drawn platform centre-line replaced it (T-1859). Old saves are not converted: the old rule is re-checked on every derive so old complexes don't split. About 25 lines remain in complexes.ts, complexBuilder.ts and links.ts.
-  - Goal: straightOffsets is deleted and old saves convert on load into complexes built on the drawn centre-line.
-  - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
 - T-7294 [P3] {L:cleanup} Track networks start in Mercator (taking, 2026-12-21, agent t7294)
   - Context: Landing L2 of notes/T-7289-plan.md: new and loaded networks are always Mercator; set_empty_frame and the Equirect branches go. Calls (orch 14, 12-20, reversible): realsave.rs builds real starts in Mercator (held-saves pins redone with the reason); bench.rs moves too, its perf figures start a new baseline. Neon, about 60-90 min. A test whose value moves beyond float noise is reported.
   - Goal: No live track network is ever in an old frame, and about 100 lines of frame code are gone
@@ -813,7 +809,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: First pass landed: 19 switches gone, and checks/lib.mjs opens the game again. Left: the second pass in notes/T-7309.md, 29 switches in the files T-7305 and T-7060 were changing, plus the demand cache key that leaves out split=0 and two identical arrays in demandPack.ts. Start after T-7305 lands. Helium, about 20 min.
   - Goal: Only switches a check or tool still uses remain; the game draws and calculates as before
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
-- T-7310 [P3] {L:cleanup} {after:T-7290} Station complexes are worked out in one place
+- T-7310 [P3] {L:cleanup} Station complexes are worked out in one place
   - Context: Item 3 of the 12-20 deletions survey: the app works out station complexes in TypeScript beside the same rule in the simulation, kept matching by hand. Have the simulation hand over its answer and delete the copy, about 800 lines. Needs a plan: edits away from stations must stay as fast.
   - Goal: The app reads complexes from the simulation and its own copy is deleted
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
@@ -927,7 +923,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
   - Context: Her yes 12-20. Three quick reads per simulation plan (undo, old saves, other readers): artifacts/trainworld/gemini/helium-read-*.md, tally in notes/T-7323.md. Keep them only if first reviews with a plan change fall from 30% to under 20%; else delete the step.
   - Goal: The step is kept or deleted on its numbers after 20 plans
-- T-7324 [P2] {L:checks} Simulation changes are tested and landed in groups
+- T-7324 [P2] {L:checks} Simulation changes are tested and landed in groups (taking, 2026-12-21, agent t7324)
   - Context: Second landing of T-7322's plan, split 12-20: ready simulation trees are stacked, tested once and moved to master in one step; a failed run finds the bad tree. Ready trees wait up to 30 minutes for others. Her yes 12-20; three days, then judge by the plan's numbers.
   - Goal: Under 0.6 full Rust runs per landed simulation change
   - Other: Plan: notes/T-7324-plan.md

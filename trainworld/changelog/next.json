@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c933",
+      "text": "Station complexes now follow the platforms as drawn on curves and at dead ends. If stations separate in an older save, you can reconnect them with a passage.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7290",
+      "by": "agent",
+      "at": "2026-12-21T06:45:39Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c932",
       "text": "The track reach eyedropper counts turning back, shunts and stub turns, as trains do",
       "edited": null,
