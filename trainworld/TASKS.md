@@ -546,6 +546,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1a, second half, in notes/T-7368-plan.md: which neighbours make one bundle, trams and planned track included, then the real timing stop. The stop may trip on New York; the plan lists three things to try first. Neon, about 90 min.
   - Goal: Rust finds the bundles on New York and Asia in at most half the time the drawing players have takes now
   - Other: Plan: notes/T-7368-plan.md, part B
+- T-7382 [P1] {L:track-drawing} Track draws in browsers with the smallest graphics limit
+  - Context: From T-7325. shader-varyings.mjs fails on master: T-7205 reads gl_FragCoord.z in the line shader, which counts as a ninth vector where only 8 are sure to work (Firefox with fingerprint protection, some phones). There the track shader may not compile. Fix before 0.5.1. Astra or Helium, about 30 min.
+  - Goal: shader-varyings.mjs passes with every shader at 8 vectors or fewer and the drawing unchanged
+  - Other: rendererShaders.ts; T-7369 edits the same shader
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -868,7 +872,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tool is in: simulation trees named in one finish call are stacked, tested once and landed in one step, and a failing tree is set aside by name. Left is the trial, 12-21 to 12-24: count full Rust runs per landed simulation change with artifacts/trainworld/scratch/t7324/count.py, then keep it or take it out.
   - Goal: Under 0.6 full Rust runs per landed simulation change over three days, or the group code is taken out
   - Other: Plan: notes/T-7324-plan.md
-- T-7325 [P2] {L:checks} The smoke check passes on master
+- T-7325 [P2] {L:checks} The smoke check passes on master (taking, 2026-12-21, agent t7325)
   - Context: One of 14 fails: its "dead space" in Kansas is inside two city packs now, so the line gets 0.0001 riders. Move the point to land no pack reaches (find one from the registry's boxes) and keep the exact 0. Also a run without a url stops at 'readdir is not defined' (missing import). notes/tokyo-riders-2026-12-21.md. Helium, about 25 min.
   - Goal: smoke.mjs passes on master with and without a url
 - T-7346 [P3] {L:checks} Repair or delete outdated game checks
@@ -884,6 +888,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
   - Goal: Nobody has to remember to restart a world run after a landing
   - Other: Plan: notes/T-7366-plan.md, landing B
+- T-7383 [P3] {L:checks} The picking check runs again
+  - Context: From T-7325. picking-stacking.mjs crashes on master: pick.ts reads net.lines.flags and the check's made up network leaves it out. Give the fixture the field. Helium, about 15 min.
+  - Goal: picking-stacking.mjs passes on master
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
