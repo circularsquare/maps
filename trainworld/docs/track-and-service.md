@@ -2310,7 +2310,7 @@ Greedy on
   moved as one are those timed together at the player's spacing (`timing::spaced_pairs`, cached per cluster in `Service::spaced`).
   At a pair under 90 s the train of the
   line that runs less often moves (the lower line id on a tie, the other where it can't), by the smallest shift that clears
-  every shared stop it leaves, within the range's first two rules; trains timed together move as one group; the player's moved
+  every shared stop it leaves, within the range's first two rules and its own local day (`moves::day_room`); trains timed together move as one group; the player's moved
   trains and their partners, a circle's trains and trains with no shared stop stay. Its moves are `MoveKind::Gap`, worked out
   again on every edit and never saved or held. Pairs no move clears are counted (`gap_pairs_left`, in diagnostics). A player's
   step is refused when it would leave a pair under 90 s that the other train can't move aside from (`Why::Gap`, naming the
@@ -2323,8 +2323,8 @@ Greedy on
   are not spaced across the day boundary.
 - **Auto-space** (T-4554; `gap_pass/auto.rs`, `Network::line_autospace`, `Op::AutoSpace`, the flag in `LMV1`): a per-line option,
   off by default. In each component's pass a flagged line's trains (line id order, time order, two sweeps) go to the place within
-  their auto-space range (`Model::auto_range`), 15 s steps: as far as each train stands at the ends and stays clear of its own
-  line's trains, the first two rules of a move, and at most 30 min (`SHIFT_MAX_S`), except any train whose gap on either side
+  their auto-space range (`Model::auto_range`), 15 s steps: as far as each train stands at the ends, stays clear of its own
+  line's trains (the first two rules of a move), stays on its own local day (`moves::day_room`), and moves at most 30 min (`SHIFT_MAX_S`), except any train whose gap on either side
   (on its own line or on a shared hop) is at or past the 5,400 s score cap (`GAP_CAP_S`: a service period's first and last
   trains, any train beside a pause of 90 min or more, and the day model's edge departures) has range zero so the service day
   never gets shorter or longer. The score is the least sum of squared gaps at the hops they leave, T-4514's wait over twice

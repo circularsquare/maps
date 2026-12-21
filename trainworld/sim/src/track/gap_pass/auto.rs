@@ -6,8 +6,8 @@
 //! is what keeps a line sharing two stops of twenty near its pattern: moving one of its trains uneven its own gaps at the
 //! eighteen others.
 
-use super::{near, Model, MIN_SHIFT_S};
-use crate::track::moves::{Move, MoveKind};
+use super::{near, Model};
+use crate::track::moves::{Move, MoveKind, MIN_MOVE_S};
 
 /// Shifts are tried in steps of this many seconds.
 const STEP_S: f64 = 15.0;
@@ -77,8 +77,8 @@ impl Model {
     /// The moves the model made, with the line each belongs to: where a train is further from home than a shift is,
     /// the gap moved it, otherwise auto-space did.
     pub(super) fn moves(&self) -> impl Iterator<Item = (u32, Move)> + '_ {
-        self.trs.iter().filter(|t| !t.fixed && t.s.abs() >= MIN_SHIFT_S).map(|t| {
-            let (kind, other_line, other_at) = if (t.s - t.home).abs() >= MIN_SHIFT_S {
+        self.trs.iter().filter(|t| !t.fixed && t.s.abs() >= MIN_MOVE_S).map(|t| {
+            let (kind, other_line, other_at) = if (t.s - t.home).abs() >= MIN_MOVE_S {
                 let (line, at) = t.cause.map_or((u32::MAX, 0.0), |(other, h)| {
                     let o = &self.trs[other as usize];
                     let dep = self.leaves(other, h).unwrap_or(o.draw + o.s);
@@ -93,10 +93,10 @@ impl Model {
     }
 
     /// Each auto line in id order has its trains moved in time order, twice over, each to the place within its auto-space
-    /// range (`Model::auto_range`: `Model::range` — its stands at the ends, its own line's order, at most `SHIFT_MAX_S` —
-    /// held at zero when any train in the group sits beside a gap of `GAP_CAP_S` or more) that scores best given the trains
-    /// as they stand; the player's moved trains stay put and another auto line's are scored where they are. A pure function
-    /// of the model, so every window agrees.
+    /// range (`Model::auto_range`: `Model::range` — its stands at the ends, its own line's order, its own local day, at most
+    /// `SHIFT_MAX_S` — held at zero when any train in the group sits beside a gap of `GAP_CAP_S` or more) that scores best
+    /// given the trains as they stand; the player's moved trains stay put and another auto line's are scored where they are.
+    /// A pure function of the model, so every window agrees.
     fn auto_space(&mut self) {
         let mut order: Vec<u32> = (0..self.trs.len() as u32).filter(|&i| self.trs[i as usize].auto && !self.trs[i as usize].fixed).collect();
         if order.is_empty() {
@@ -231,13 +231,13 @@ impl Model {
             let hint = m.trs[u as usize].pos[k.at as usize % 1024] as usize;
             (k.h, k.a + lo - 1e-6, k.b + hi + 1e-6, hint)
         };
-        // the places tried: where it is, then every whole step in the range (but the one where it is)
+        // the places tried: where it is, then every whole step in the range (clamped to `[lo, hi]` so the 1e-4 slack never crosses a bound)
         let first = ((lo - 1e-4) / STEP_S).ceil() * STEP_S;
         let steps = if first <= hi + 1e-4 { ((hi + 1e-4 - first) / STEP_S).floor() as usize + 1 } else { 0 };
         let cands = &mut scr.cands;
         cands.clear();
         cands.push(cur);
-        cands.extend((0..steps).map(|c| first + STEP_S * c as f64));
+        cands.extend((0..steps).map(|c| (first + STEP_S * c as f64).clamp(lo, hi)));
         let costs = &mut scr.costs;
         costs.clear();
         if lone {
@@ -446,7 +446,7 @@ impl crate::track::world::TrackWorld {
             }
             if row_has_room {
                 model.auto_space();
-                if model.trs.iter().any(|tr| tr.line == id && tr.home.abs() >= MIN_SHIFT_S) {
+                if model.trs.iter().any(|tr| tr.line == id && tr.home.abs() >= MIN_MOVE_S) {
                     return "";
                 }
             }

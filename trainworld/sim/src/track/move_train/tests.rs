@@ -486,7 +486,7 @@ fn a_train_stops_at_midnight() {
     let r = w.move_range(h as u32, last.run, last.dep).unwrap();
     assert_eq!(r.hi_why, Why::Midnight, "last={last:?} r={r:?} v2={v2:?}");
     assert_eq!(((r.base + r.hi + shift) / DAY).floor() as i64, 2, "r={r:?} day3={day3}");
-    assert!(r.base + r.hi < day3 && day3 - (r.base + r.hi) <= super::MIN_STEP_S + 1e-6, "r={r:?} day3={day3}");
+    assert!(r.base + r.hi < day3 && day3 - (r.base + r.hi) <= moves::MIN_MOVE_S + 1e-6, "r={r:?} day3={day3}");
 
     let r3 = w.move_range(h as u32, first.run, first.dep).unwrap();
     assert_eq!(r3.lo_why, Why::Midnight, "first={first:?} r3={r3:?} v3={v3:?}");

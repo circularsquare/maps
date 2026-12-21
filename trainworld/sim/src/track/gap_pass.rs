@@ -4,8 +4,8 @@
 //! smallest shift that clears every shared stop it leaves (notes/T-4511.md "The 90 s minimum gap"). The shifts are moves of kind
 //! `Gap` in `Service::moves`, worked out again on every `retime` from the player's moves alone and never stored or saved, so a
 //! load, an undo and every window agree. A train the player moved stays where it is (a player's step that would leave it under the gap from a train that can't move aside is refused, `gap_clash`), a train timed with another as the player spaced them moves with it (`held_pairs`), and no
-//! train enters or leaves service: a shift keeps its train's stand at each end (rule 1 of `move_range`) and the line's own
-//! trains `line_occ` apart (rule 2), counting the other trains' gap shifts.
+//! train enters or leaves service: a shift keeps its train's stand at each end (rule 1 of `move_range`), the line's own
+//! trains `line_occ` apart (rule 2), counting the other trains' gap shifts, and its own local day (rule 4).
 //!
 //! Worked out on one fixed weekday and one fixed weekend day (`timing::DAY_REF`, plain week, no eras or calendar), from the
 //! slot's own timetable (variant 0), a day at a time: trains near midnight are not spaced against the next day's.
@@ -36,8 +36,6 @@ const MIN_OWN_S: f64 = 60.0;
 /// Furthest the game's own shifts (`Gap`, `Auto`) move a train either way.
 const SHIFT_MAX_S: f64 = 1800.0;
 const DAY: f64 = 86400.0;
-/// A shift under this is none.
-const MIN_SHIFT_S: f64 = 0.5;
 /// Slack on the 90 s so a shift worked out to the boundary reads as clear.
 const EPS: f64 = 1e-6;
 
@@ -100,6 +98,8 @@ struct Tr {
     room: f64,
     /// fewest seconds from its line's neighbours
     own_gap: f64,
+    /// seconds it may shift and stay on the local day of its pattern departure (`moves::day_room`)
+    day: (f64, f64),
     /// the train it moves with by the same seconds (`held_pairs`, weekdays): one at most, so every shift moves both
     partner: Option<u32>,
     /// the index in the player's step being checked that put it here (`gap_clash`)
@@ -188,7 +188,7 @@ impl Model {
         let (mut lo, mut hi) = (-SHIFT_MAX_S, SHIFT_MAX_S);
         for &t in g {
             let tr = &self.trs[t as usize];
-            let (mut l, mut h) = (-SHIFT_MAX_S, SHIFT_MAX_S);
+            let (mut l, mut h) = ((-SHIFT_MAX_S).max(tr.day.0), SHIFT_MAX_S.min(tr.day.1));
             if let Some(n) = tr.next {
                 h = h.min(self.trs[n as usize].s + tr.room);
             }
@@ -742,6 +742,7 @@ impl TrackWorld {
                     prev: None,
                     room: 0.0,
                     own_gap: occ[r],
+                    day: moves::day_room(t.dep, lat.shift),
                     partner: None,
                     mine: h,
                     cause: None,
