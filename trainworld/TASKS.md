@@ -265,10 +265,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7355: an edit that changes service clears every period and runs crowding again from free flow, 2-3 rounds each. Starting from the loads before the edit could save up to 9 of 15 period rounds on Berlin and 11 of 17 on New York, on edits only, not on load. Figures may move a little; say by how much.
   - Goal: Calculating trips after an edit takes fewer crowding rounds
   - Other: notes/T-7355.md
-- T-7391 [P2] {L:solve-speed} Stops one line serves need no search of their own (taking, 2026-12-21, agent t7391-count)
-  - Context: T-7355 measured it: a stop served by one line, with no walk to change, can be reached only along that line, so its times follow from where the line is entered. Exact, no figures move. Cuts 19-31% of searches on Berlin, New York and Belgrade with 3-10 bus lines, 14% on bus-heavy Belgrade. T-2652 already skips such stops as origins.
-  - Goal: Calculating trips searches 20-30% less on a save with a few bus lines, with the same figures
-  - Other: notes/T-7355.md
 
 ## Interface
 - T-3744 [P3] {L:fares} Fare per stop made
@@ -507,7 +503,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1b: the order in each bundle, seven places a point, widths, and making again only what an edit touches. When bundles open while zooming: her bundling rule, yes 12-21 (goal L3, notes/line-bundles-2026-12-21.md). No loose ends at Woodside. Has a timing stop. Neon, about 160 min.
   - Goal: The whole layout takes no longer than the drawing players have now, and an edit moves only the bundles it reached
   - Other: Plan: notes/T-7370-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7371 [P1] {L:track-drawing} {goal:L3} Redraw 2a, joins, zoomed-out copies and posting
+- T-7371 [P1] {L:track-drawing} {goal:L3} Redraw 2a, joins, zoomed-out copies and posting (taking, 2026-12-21, agent t7371)
   - Context: Landing 2a of the build plan, in the app. Astra, about 80 min.
   - Goal: Joined segments, zoomed-out lines and edits sent to the map all read the stored places
   - Other: Plan: notes/T-7371-plan.md. Whole design: notes/T-7302-build-plan.md.

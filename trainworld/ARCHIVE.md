@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7391 [P2] {L:solve-speed} Stops one line serves need no search of their own (2026-12-21): closed without code: Counted before building: the exact part saves 16% of searches on New York, 12% on Berlin, 5% on Belgrade and 0.6% on Sao Paulo, so about 7-8% of calculating time at best and nearly nothing on big saves, for 150 or more lines in the search. Not worth it (notes/T-7391.md, T-7391-check.md). notes/T-7391.md.
 - T-7395 [P3] {L:code-health} Unused drawing switches and their second code paths go (2026-12-21): closed without code: Already done by T-7309 today: it deleted all ten switches finding 6 names (notes/T-7395-plan.md).
 - T-7394 [P3] {L:code-health} Trains held at crossings and single track use one rule (2026-12-21): closed without code: Not worth doing: by the plan's reading the two holds differ at every step, so one helper would be longer than two loops; the shared part is 6 lines (notes/T-7394-plan.md).
 - T-7393 [P2] {L:checks} Code reviews name hasty patches (2026-12-21): Added the hasty-patch question to the review brief close_check.py writes, with one test. Close check (Astra): done. (on the worker's report; tree unchanged).
