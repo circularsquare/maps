@@ -1,3 +1,5 @@
+**Call made mid-build, 12-20 21:03 (orchestrator, to t7290):** Anita's call 12-20 21:07, replacing the plan's conversion: old saves do NOT keep these joins as passages ('i don't think we should build free ordinary passages. they can just reconnect them'). Delete the whole load conversion: the migration flag, keep_straight_joins and anything only it uses, save level 106 (sim/save-levels/T-7290.level) and its tests (t7290_old_save_keeps_its_join and the like), and the doc lines about it. An old save simply loads with those pairs separate, by the one distance rule. Check that a passage or walk that relied on such a join loads cleanly, and count the pairs that part in the held saves for your report. A review of your diff is in C:/Users/anita/projects/maps/artifacts/trainworld/review/t7290-review.md if it exists: findings about the conversion fall away; fix the others that hold. Then run the closing steps and report. The Ask Anita is settled.
+
 Her decision, 12-20: "straight segment: delete". No concourse replacement; old saves keep the joins it made as saved links.
 
 # T-7290 plan: complexes read only the platform as drawn
