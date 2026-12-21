@@ -550,9 +550,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
   - Other: Plan: notes/T-7376-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7378 [P1] {L:track-drawing} A crowded spot never stops a game opening (taking, 2026-12-21, agent t7378)
-  - Context: Her 12-21: a New York sandbox with the real network 'could not be opened' on 8800. One spot needs 138 zoom steps and the drawing allows 127, so it gives up on the whole game. Players aren't affected. Allow 180 and join the two closest past that; smoke starts New York's real network. Diagnosis: notes/real-network-start-2026-12-21.md. Helium, about 35 min.
-  - Goal: The New York sandbox opens on 8800, and no network is too crowded to open
 - T-7379 [P1] {L:track-drawing} {after:T-7368} {goal:L3} Redraw 1a second half, bundles in Rust
   - Context: Landing 1a, second half, in notes/T-7368-plan.md: which neighbours make one bundle, trams and planned track included, then the real timing stop. The stop may trip on New York; the plan lists three things to try first. Neon, about 90 min.
   - Goal: Rust finds the bundles on New York and Asia in at most half the time the drawing players have takes now

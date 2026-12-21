@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7378 [P1] {L:track-drawing} A crowded spot never stops a game opening (2026-12-21): a point takes 180 zoom bends and joins the closest past that; smoke opens New York's real network. Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7364 [P2] {L:checks} One command starts a task (2026-12-21): brief.py <id> starts a planned task; an unplaced file is refused by name. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7348 [P3] {L:schematic-layout} Stations joined by a ferry port share one name (2026-12-21): Station names use the map's own complexes, so two stations a ferry port joins share a name, and removing the port gives each its own back; the second grouping is deleted. T-7353 covers the places a port can still name a complex. Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7334 [P2] {L:track-rework} Construct never sends a running line onto unbuilt track (2026-12-21): A running line routed again puts any fully built route before one over unbuilt track or an unbuilt station, through Construct, stop edits and removals; if only a blueprint way is left it waits. Its follow-up is T-7359. notes/T-7334.md. Close check (Astra): done. (on the worker's report; tree unchanged).

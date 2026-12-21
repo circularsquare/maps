@@ -1,1 +1,2 @@
 # Release findings: lower findings left for the release review, one line each (task id, the line, what breaks); cleared after each publish
+- 12-21, T-7345's review (artifacts/trainworld/review/t7345-opus-review.md, minor 1): track copied before 0.5.0.4 and pasted now has unmarked crossovers, so Add a track still widens and charges for them. wasm/copy.rs paste should mark them as wasm/saves.rs load does.
