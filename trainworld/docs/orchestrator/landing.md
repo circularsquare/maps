@@ -121,7 +121,8 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 - **What no gate catches**: a country rebuild updates `docs/data-register.md`.
 - Don't commit `notes/T-x.md` on master while a tree is open on T-x; it lands with the tree.
 - **The landing's NYC figure diff** (trainworld/CLAUDE.md budget table) and `perf_bench.mjs build` are yours:
-  `agent_cargo.py figures --zones nyc --save C:/Users/anita/projects/maps/artifacts/trainworld/scratch/fd5543/nyc.net --market "" --rounds 3 --lines <csv>`,
+  `agent_cargo.py figures --zones nyc --save C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7385/bus30.net --save-level 34 --market "," --rounds 3 --lines <csv>`
+  (extracted from `artifacts/trainworld/t3924/bus30.save`, 109 rail + 30 bus lines; take before and after on this same file),
   from Bash (pattern: `artifacts/trainworld/scratch/fdtrack/run5.sh`). Workers are refused `perf_bench.mjs build`: build both dists yourself
   and brief the bench worker with `compare <base dist> <tree dist>` only.
 - **Complexity**: note landings whose complexity line went up as one line in the day's summary.

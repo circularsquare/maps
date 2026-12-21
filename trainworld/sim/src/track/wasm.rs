@@ -722,9 +722,6 @@ impl TrackApi {
     pub(crate) fn issue_text(&self) -> String {
         self.issues()
     }
-    pub(crate) fn world_mut(&mut self) -> &mut TrackWorld {
-        &mut self.w
-    }
 }
 
 #[cfg(any(test, not(target_arch = "wasm32")))]
@@ -736,6 +733,9 @@ impl TrackApi {
         a.w = w;
         a.set_cash(1e9);
         a
+    }
+    pub fn world_mut(&mut self) -> &mut TrackWorld {
+        &mut self.w
     }
     pub fn into_world(self) -> TrackWorld {
         self.w
