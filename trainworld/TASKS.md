@@ -503,17 +503,53 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
-- T-7302 [P1] {L:track-drawing} {goal:L3} Lines stay on their track and bundle only where they would overlap
+- T-7302 [P1] {L:track-drawing} {after:T-7376} {goal:L3} Lines stay on their track and bundle only where they would overlap
   - Context: Her 12-20 ~20:05 (Warsaw day 382, Warszawa Zachodnia; review/warsaw-lone-green-{1,2}-2026-12-20.png), about the 8th time: 'no reason for this green line to thicken here and unthicken shortly after ... lines should only be thin when they are bundled and bundling should only happen when they would overlap.' Her 12-20 ~20:55: bundling starts too early, thickness and angles change too suddenly, and Traffic view still pulls lines off their track; keep the 8800 drawing. Mockup on her save first; she judges it before any code (T-7302-mockup.md).
   - Goal: In every view and zoom a line sits on its own track at full width unless strokes would overlap, and width and angle change gradually
   - Other: Folded in, for the build to cover: Onsu's nested pairs still share one band at medium zoom (T-6495: notes/T-6495.md "Remaining work for L3"); on Berlin a tram and a high-speed line thin when a line on other tracks comes within 20 m (T-6568: notes/line-width-changes-2026-12-14.md); two lines on blueprint track drawn as wide as on built track, from one code path (T-6725, her 12-16: 'they should look the same as normal lines').
-- T-7347 [P1] {L:track-drawing} {goal:L3} Lines thin gradually, and only near a real overlap (taking, 2026-12-21, agent t7347)
-  - Context: Her 12-21: thickness changing gradually and lines not bundling too early 'should not require an entire rework'. The small fix in today's drawing (8800's), split from T-7302, which keeps the full redraw. Also stops lines sliding sideways long before a bundle. Astra, about 100 min.
+- T-7347 [P3] {L:track-drawing} {goal:L3} Lines thin gradually, and only near a real overlap
+  - Context: Set aside 12-21 for the full redraw (T-7368 on), her call. Warsaw looked good and the code review passed, but the first load got 5 times slower. The work is kept in tree t7347. Pick it up only if the redraw stops at T-7370's timing.
   - Goal: On 8800 a line alone is full width and narrows evenly over about 250 m before an overlap; it slides sideways only as early as a gentle turn (about 8.5 degrees at zoom 15) needs
   - Other: Plan: notes/T-7347-plan.md
-- T-7362 [P1] {L:track-drawing} {after:T-7347} {goal:L3} 0.5.1 shows the new line drawing
-  - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. Bundled lines are on 8800 only: turn them on for players. Known cost: New York's drawing takes 7-9 s against 5; find what a player waits for and lower it first. The full redraw (T-7302) comes later.
+- T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
+  - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
+- T-7368 [P1] {L:track-drawing} {goal:L3} Redraw 1a, neighbours and bundles in Rust
+  - Context: Her 12-21: 'we should just start on the rust rebuilt for line drawing, and taht whole chain. lets try it.' Landing 1a: which lines run beside which and make one bundle, trams and planned track included. Behind a switch that is off. Has a timing stop. Neon, about 150 min.
+  - Goal: Rust finds the bundles on New York and Asia in at most half the time the drawing players have takes now
+  - Other: Plan: notes/T-7368-plan.md. Whole design: notes/T-7302-build-plan.md.
+- T-7369 [P1] {L:track-drawing} {goal:L3} Redraw S, one stored place reaches the drawn stroke
+  - Context: Landing S of the build plan: every stroke point of New York gets one constant place from Rust, read in the shader and on the CPU by the same rule. Behind a switch that is off. Astra, about 120 min.
+  - Goal: A place worked out in Rust is what the map draws, with nothing changed while the switch is off
+  - Other: Plan: notes/T-7369-plan.md. Whole design: notes/T-7302-build-plan.md.
+- T-7370 [P1] {L:track-drawing} {after:T-7368} {goal:L3} Redraw 1b, order, places, widths and edits in Rust
+  - Context: Landing 1b: the order in each bundle, seven places a point, widths, and making again only what an edit touches. When bundles open while zooming waits for Anita's bundling rule (notes/line-bundles-2026-12-21.md). No loose ends at Woodside. Has a timing stop. Neon, about 160 min.
+  - Goal: The whole layout takes no longer than the drawing players have now, and an edit moves only the bundles it reached
+  - Other: Plan: notes/T-7370-plan.md. Whole design: notes/T-7302-build-plan.md.
+- T-7371 [P1] {L:track-drawing} {after:T-7369} {goal:L3} Redraw 2a, joins, zoomed-out copies and posting
+  - Context: Landing 2a of the build plan, in the app. Astra, about 80 min.
+  - Goal: Joined segments, zoomed-out lines and edits sent to the map all read the stored places
+  - Other: Plan: notes/T-7371-plan.md. Whole design: notes/T-7302-build-plan.md.
+- T-7372 [P1] {L:track-drawing} {after:T-7371} {goal:L3} Redraw 2b, trains, clicks and arrows follow it
+  - Context: Landing 2b: trains, picking, hover, one-way marks, culling and edits shown ahead. Astra, about 120 min.
+  - Goal: A train, a click and an arrow at one spot are on the line as drawn
+  - Other: Plan: notes/T-7372-plan.md. Whole design: notes/T-7302-build-plan.md.
+- T-7373 [P1] {L:track-drawing} {after:T-7370 and T-7371} {goal:L3} Redraw 3, the game draws from the new places
+  - Context: Landing 3: the clock worker calls the layout in slices, and edits patch it. Pictures of the five places from the real game. Astra, about 130 min.
+  - Goal: With the switch on, New York and Warsaw draw the new way in the real game
+  - Other: Plan: notes/T-7373-plan.md. Whole design: notes/T-7302-build-plan.md.
+- T-7374 [P1] {L:track-drawing} {after:T-7373 and T-7372} {goal:L3} Redraw 4, Traffic view from the same places
+  - Context: Landing 4. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Astra, about 140 min.
+  - Goal: Traffic lines follow the same bundles and don't jump while trips are calculating
+  - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
+- T-7375 [P1] {L:track-drawing} {after:T-7373} {goal:L3} Redraw 5, the places that still look wrong
+  - Context: Landing 5: Herald Square, station boxes and nested pairs, from the plan's table of open pictures. Neon, about 80 min.
+  - Goal: Each open picture in the plan is fixed or shown to Anita
+  - Other: Plan: notes/T-7375-plan.md. Whole design: notes/T-7302-build-plan.md.
+- T-7376 [P1] {L:track-drawing} {after:T-7374 and T-7375} {goal:L3} Redraw 5b, every test passes with it on
+  - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
+  - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
+  - Other: Plan: notes/T-7376-plan.md. Whole design: notes/T-7302-build-plan.md.
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -857,6 +893,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7366 [P2] {L:checks} Commits and paused runs wait for a landing by themselves
   - Context: Her 12-21: 'depending on u to remember sending "landed" is kinda stupid. could that be automated?' T-7334's checks started over twice, for world data's borders.json and a .claude hook, and two sessions were asked by message to hold commits. Unrelated files stop counting; the rest is held and released by the landing itself, paused world runs too. Needs a plan.
   - Goal: No landing repeats its checks for an unrelated commit, and nothing held for a landing needs a message to start again
+- T-7367 [P2] {L:checks} Builders ask fewer questions; another model answers routine ones
+  - Context: Her 12-21: 'yes routine question can have neon or astra answer... though im a bit confused why these questions are necessary int he first palce'. First remove the causes the survey finds, then question.py asks the other model with the plan. Rule changes and changed expected results still reach the orchestrator. Survey: notes/worker-questions-2026-12-21.md. Needs a plan.
+  - Goal: Builders only stop for choices nobody has made, and routine questions don't reach the orchestrator
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

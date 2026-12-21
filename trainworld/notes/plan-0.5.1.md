@@ -4,8 +4,8 @@ Her calls 12-21: the new line drawing goes in; not tomorrow but in a few days, s
 
 | What | Task | Where |
 |---|---|---|
-| Lines thin gradually, and only near a real overlap | T-7347 | planned and checked, starts next; on 8800 only at first |
-| Lines stay on their track, one centre line per bundle (the full redraw) | T-7302 | build plan written; waits until she has seen T-7347 (asks a-2026-12-21-7 and -8) |
+| Lines thin gradually, and only near a real overlap | T-7347 | set aside 12-21: the first load got 5 times slower; the full redraw replaces it |
+| The full redraw of lines, in Rust | T-7368 to T-7376, then T-7302 | started 12-21 on her yes; about 13 h of agent time in a row. 0.5.1 does not wait for it: decide at T-7370, once its timing is known |
 | 0.4 saves where single track splits into double convert whole | T-7350 | probing her two saves, then a plan |
 | Stop list edits keep the line broken instead of refusing | T-7198 | on master |
 | No rider pays more than the fare limit | T-6532 | on master |
