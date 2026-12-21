@@ -153,9 +153,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From the pan-lag profile: with a build tool and Terrain on, terrainTint.ts redraw stalls 150-300 ms each time the camera stops, growing with window size. Only if still felt after T-6936.
   - Goal: The camera stopping with Terrain on causes no stall a player can feel.
   - Other: notes/pan-lag-world-size-2026-12-17.md
-- T-6946 [P2] {L:edit-speed} {goal:P1} Panning with no tool lags on big saves (taking, 2026-12-21, agent t6946trace)
-  - Context: Drawing frames are still 98-175 ms on her Asia save (bench1). Next: a traced Asia run naming what runs in them (pan-z10-clock first, for T-7011), then plan the biggest. The same bench checks three landed changes against before: no trip-figures frame over 50 ms on Asia, St Petersburg and Leeds (T-6963), none from figures landing (T-7009), fps_bench on asianita-day633.save (T-6891).
-  - Goal: Panning over empty ground on her Asia save feels as smooth as on a small save.
+- T-6946 [P2] {L:edit-speed} {goal:P1} The last stutters when panning a big save
+  - Context: Traced 12-21 on a built game, her Asia save: 95% of 5,568 frames within 18 ms, six over 50, worst 87. Causes: panels updating as a pan ends, the first pick under the pointer, figures redrawn on a clock tick, sound starting. The planned renderer work showed in none, so it isn't built. Next: she tries it, then a plan.
+  - Goal: No frame over 50 ms while panning her Asia save, apart from sound starting once
   - Other: Plan: notes/T-6946-plan2.md (its L1); notes/pan-lag-world-size-2026-12-17.md; folded in: notes/T-6891-plan.md, notes/T-6963-plan2.md, notes/pan-timings-2026-12-18.md, notes/T-7009-bench.md
 - T-6948 [P2] {L:edit-speed} {goal:P1} No anchor move while panning over empty ground
   - Context: Asia z10 pan timed 12-18 (notes/pan-timings-2026-12-18.md): 4 re-anchors to 0, worst frame 618 to 52 ms. Left: t2261 and the NYC part of t4170, owed until US packs return.
@@ -170,10 +170,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: A Rebuild quote on a 500-segment selection shows up in a few seconds.
   - Plan: notes/T-6959-plan2.md
   - Other: notes/T-6954-plan.md
-- T-7011 [P2] {L:edit-speed} {after:T-6946} Zone loads and outlines stall panning on big saves
-  - Context: The mousedown stall is gone (T-7019). The other two are still in the code (zonePlace.ts bumpLoaded, zonesOfLines), but were only traced on the dev server; built runs show no frame over 50 ms from either. T-6946's traced run includes the same pan: close this if neither shows there, else build the plan (25 min, Astra).
-  - Goal: No timer or mousedown frame over 50 ms on her Asia save while master shows one.
-  - Other: Plan: notes/T-7011-plan3.md; the old attempt: artifacts/trainworld/scratch/plan-t7011/t7011-tree.patch
 - T-7103 [P2] {L:edit-speed} {goal:P1} Prove a stop order unroutable without a capped search
   - Context: 6 of 9 capped searches on Seoul clicks without a hover are unroutable slots searched before any best exists (notes/T-7103.md). Bounding or reordering them changes picks (notes/T-7103-plan-L2.md: L14 Geumjeong gets a 28 min longer trip), so picks stay master's. The 12-19 build (report r-03caae37) disproved notes/T-7103-design.md: all three capped Seoul slots do route on existing track past the 200k cap, so a reachability pass skips none. Plan 2 (notes/T-7103-plan2.md) found no exact way to skip the follow-on searches; only the 200k cap decides those clicks. Waits on her cap answer (ask a-2026-12-19-55); close if she keeps the cap.
   - Goal: A Seoul stop click without a hover first runs at most one capped search
