@@ -674,8 +674,13 @@ class DirectMessages(unittest.TestCase):
                 mock.patch.object(rebuildq.freeze, "live_runs", return_value=["batch-a"]) as runs, \
                 mock.patch.object(rebuildq.shared_lock, "who", return_value={"what": "world_run a: the run job j1"}):
             self.assertIsNone(rebuildq.busy(["app/foo", "tools/a.py", "checks/a.mjs", "docs/a.md", "pipeline/a.md",
-                                             "pipeline/world_plan.json", r"trainworld\pipeline\borders.json"]))
-            for path in ("pipeline/x.py", r"trainworld\checks\pack_gate_fleet.json"):
+                                             "pipeline/world_plan.json", r"trainworld\pipeline\borders.json",
+                                             "checks/fixtures/x.save", r"trainworld\checks\fixtures\y.save",
+                                             "checks/walk-cameras.json", "checks/ceiling/t1056_ceiling.rs",
+                                             "sim/src/track/ways.rs"]))
+            for path in ("pipeline/x.py", r"trainworld\checks\pack_gate_fleet.json",
+                         "checks/pack_gate.py", r"trainworld\checks\t2213_packs_load.py",
+                         "app/src/game/countryIncome.json", r"trainworld\app\src\game\countryIncome.json"):
                 reason = rebuildq.busy([path])
                 self.assertIn("j1 started yesterday", reason)
                 self.assertIn("j1.log", reason)

@@ -369,8 +369,18 @@ def pid_alive(pid):
 
 def busy(files):
     paths_in_tree = (f.replace("\\", "/").removeprefix("trainworld/") for f in files)
-    if not any(p.startswith(("pipeline/", "checks/")) and not p.endswith((".mjs", ".md"))
-               and p not in run_commit.OUTPUTS for p in paths_in_tree):
+    if not any(
+        # Checked before OUTPUTS because freeze.GAME lists it, yet frozen sim/ compiles it in via junction.
+        p == "app/src/game/countryIncome.json"
+        or (
+            p not in run_commit.OUTPUTS
+            and (
+                (p.startswith("pipeline/") and not p.endswith(".md"))
+                or (p.startswith("checks/") and (p.endswith(".py") or p == "checks/pack_gate_fleet.json"))
+            )
+        )
+        for p in paths_in_tree
+    ):
         return None
     live = {jid: rec for jid, rec in load_state()["jobs"].items()
             if rec.get("status") == "running" and pid_alive(rec.get("pid"))}
