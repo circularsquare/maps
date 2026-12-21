@@ -95,7 +95,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6596 [P2] {L:loading} {goal:P2} Tokyo loads and edits within 20% of v0.4.7
   - Context: Landed 12-21: the first map reads each line's drawing once (0.47 s sooner on New York, 0.28 s on Tokyo, in the worker). Left: the first map of later loads against v0.4.7 on Tokyo and New York, and station removal on all three saves, measured in one paired session of both builds (steps: notes/T-6596-plan.md).
   - Goal: First map and station removal on NYC, Tokyo and Belgrade are each within 20% of v0.4.7
-- T-6926 [P3] {L:loading} A loading question can stay unanswered behind an older job
+- T-6926 [P3] {L:loading} A loading question can stay unanswered behind an older job (taking, 2026-12-21, agent t6926)
   - Context: From T-6924's planner, T-5698's unfiled edge case: a waiting question about a newer version is parked while any job is pending, so if that job is dropped the question is left behind. Fix: check the pending job is of the version asked. One line.
   - Goal: Every waiting demand question gets its answer once its version is solved.
   - Other: notes/T-6924-plan.md
@@ -158,7 +158,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: The camera stopping with Terrain on causes no stall a player can feel.
   - Other: notes/pan-lag-world-size-2026-12-17.md
 - T-6946 [P2] {L:edit-speed} {goal:P1} Panning with no tool lags on big saves
-  - Context: Drawing frames are still 98-175 ms on her Asia save (bench1). Next: a traced Asia run naming what runs in them, then plan the biggest. The same bench checks three landed changes against before: no trip-figures frame over 50 ms on Asia, St Petersburg and Leeds (T-6963), none from figures landing (T-7009), fps_bench on asianita-day633.save (T-6891).
+  - Context: Drawing frames are still 98-175 ms on her Asia save (bench1). Next: a traced Asia run naming what runs in them (pan-z10-clock first, for T-7011), then plan the biggest. The same bench checks three landed changes against before: no trip-figures frame over 50 ms on Asia, St Petersburg and Leeds (T-6963), none from figures landing (T-7009), fps_bench on asianita-day633.save (T-6891).
   - Goal: Panning over empty ground on her Asia save feels as smooth as on a small save.
   - Other: Plan: notes/T-6946-plan2.md (its L1); notes/pan-lag-world-size-2026-12-17.md; folded in: notes/T-6891-plan.md, notes/T-6963-plan2.md, notes/pan-timings-2026-12-18.md, notes/T-7009-bench.md
 - T-6948 [P2] {L:edit-speed} {goal:P1} No anchor move while panning over empty ground
@@ -174,10 +174,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: A Rebuild quote on a 500-segment selection shows up in a few seconds.
   - Plan: notes/T-6959-plan2.md
   - Other: notes/T-6954-plan.md
-- T-7011 [P2] {L:edit-speed} Zone loads and outlines stall panning on big saves
-  - Context: From its trace (notes/T-7011.md): the progress tick is cheap (worst 8.2 ms). Asia pan-z10-clock's long timer frames are zonePlace.ts bumpLoaded x6 (69-100 ms: incomeFor, netFigures, demandClient), coarseOutlines zonesOfLines (103 ms) and GroupPill flushPills on mousedown (163 ms). Plan those, biggest first.
+- T-7011 [P2] {L:edit-speed} {after:T-6946} Zone loads and outlines stall panning on big saves
+  - Context: The mousedown stall is gone (T-7019). The other two are still in the code (zonePlace.ts bumpLoaded, zonesOfLines), but were only traced on the dev server; built runs show no frame over 50 ms from either. T-6946's traced run includes the same pan: close this if neither shows there, else build the plan (25 min, Astra).
   - Goal: No timer or mousedown frame over 50 ms on her Asia save while master shows one.
-  - Other: notes/T-7011.md (the trace)
+  - Other: Plan: notes/T-7011-plan3.md; the old attempt: artifacts/trainworld/scratch/plan-t7011/t7011-tree.patch
 - T-7103 [P2] {L:edit-speed} {goal:P1} Prove a stop order unroutable without a capped search
   - Context: 6 of 9 capped searches on Seoul clicks without a hover are unroutable slots searched before any best exists (notes/T-7103.md). Bounding or reordering them changes picks (notes/T-7103-plan-L2.md: L14 Geumjeong gets a 28 min longer trip), so picks stay master's. The 12-19 build (report r-03caae37) disproved notes/T-7103-design.md: all three capped Seoul slots do route on existing track past the 200k cap, so a reachability pass skips none. Plan 2 (notes/T-7103-plan2.md) found no exact way to skip the follow-on searches; only the 200k cap decides those clicks. Waits on her cap answer (ask a-2026-12-19-55); close if she keeps the cap.
   - Goal: A Seoul stop click without a hover first runs at most one capped search
@@ -784,6 +784,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Item 3 of the 12-20 deletions survey: the app works out station complexes in TypeScript beside the same rule in the simulation, kept matching by hand. Have the simulation hand over its answer and delete the copy, about 800 lines. Needs a plan: edits away from stations must stay as fast.
   - Goal: The app reads complexes from the simulation and its own copy is deleted
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
+- T-7335 [P3] {L:cleanup} {after:T-7310} Removing a join and building members come from the simulation
+  - Context: Left by T-7310: the app still measures distances to remove a join (cutPairs in game/links.ts) and to find a building's members (game/buildings.ts). Both move to the simulation, and the app's copy of the distance test goes. Helium or Neon, about 40 min.
+  - Goal: The app never measures which stations belong together
+  - Other: notes/T-7310-plan.md
 - T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
   - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
   - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
@@ -888,7 +892,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7182 [P3] {L:checks} Held saves swept for drawing banners after each 8800 build
   - Context: Landing 2 of notes/T-7149-plan.md: the clock worker's drawn sweep as one function shared by workers and a Node runner, run hidden after each 8800 build on held saves and her saves; new places go to the inbox. 0 s at landing (the gate form costs 15-40% of an app landing). About 45-60 min, Astra.
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
-- T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range
+- T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range (taking, 2026-12-21, agent t7306rng)
   - Context: Her 12-20: 'is there a reasonable way we could get consistent estimates, or like at leats specify a reasonable range? ... uneasy at watching the cycle of panic / reocnfirmation each time.' The release bench compares one run with a record from another day: the same 0.5.0.4 build read 74% more CPU on 12-20 than on 12-19. She wants it run rarely (update deploys, or a change likely to matter) and documented: docs/orchestrator/publish.md 'The full speed test'. Left: measure the range, have the tool print the verdict, the publish skill's step 10.
   - Goal: A release's speed verdict comes from both builds run in turns, and says slower only outside a range measured on one build against itself
 - T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
