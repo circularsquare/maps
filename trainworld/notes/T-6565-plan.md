@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-20 23:55 (orchestrator, to t7227):** Heads-up, nothing to stop for: t7319 (the beta bug fix) also changes stubturn.rs, including its use lines, and lands before you. Keep your change there to stub_for_walk and the use lines it needs; at landing you'll be asked to rebase, keeping both sides' imports.
 
+**Call made mid-build, 12-21 12:44 (orchestrator, to t7227d):** T-7316 is finished and lands first, within about half an hour. It changes sim/src/track/world/history.rs, which you also changed: RunSnap and before_edit replace the per-line before tables. Keep your change there as small as you can and go on with the review fixes. When I tell you it is on master, run node trainworld/checks/agent-tree.mjs rebase t7227, and agent-tree.mjs continue t7227 after settling any conflict, then rerun the full suite once on the rebased tree.
+
 Written 12-20 against master ef134b8e2 by p6565 (Opus, read-only). Design: notes/edit-independent-of-save-size-2026-12-14.md section 2 "Planned cuts"; landing 9 as built: notes/T-6564-plan.md, notes/T-6703.md. Paths are under `trainworld/sim/src/track/`. No code changed or run.
 
 **Plan check** (Neon, notes/T-6565-check.md, PASS WITH FIXES): all four gaps were right and are folded into 10a below (capacity's scissors alignment, the four `chain` readers, the multi-hop walk, three text slips); none disputed.
