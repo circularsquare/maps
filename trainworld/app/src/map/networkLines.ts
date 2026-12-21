@@ -1,6 +1,7 @@
 // Worker-only line strokes, band points, train sample tables, and per-segment train speed
 // builders. Extracted from `network.ts`.
 
+import { isTram } from "../game/trackKinds";
 import { LANE_ONE } from "./networkTypes";
 import { vehicleCarCapacity } from "../game/boarding";
 import { backStretches, run0Stretch } from "../game/lineRuns";
@@ -1044,7 +1045,7 @@ export function buildLines(
   const builtEdge = { get: (id: number) => edgeEnds.get(id)?.built };
   const offEdge = { has: (id: number) => !!edgeEnds.get(id)?.off };
   const hsrEdge = { has: (id: number) => !!edgeEnds.get(id)?.hsr };
-  const tramEdge = { has: (id: number) => !!edgeEnds.get(id)?.kind };
+  const tramEdge = { has: (id: number) => isTram(edgeEnds.get(id) ?? {}) };
 
   const allLines: ClockLine[] = s.lines;
   const maxLine = allLines.reduce((m, l) => Math.max(m, l.id), -1);

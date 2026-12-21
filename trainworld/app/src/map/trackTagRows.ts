@@ -11,9 +11,11 @@ import { idleLines } from "../game/lineRunning";
 import { sortLines } from "../game/placeLineOrder";
 import { levelColour, rgb, speedColour, TRACK_TYPE_COLOURS } from "../game/palette";
 import { buildMode, type BuildKind } from "../game/buildMode";
-import { BASE_M_PER_KM, trackMult } from "../ui/trackPrice";
+import { priceSpec, trackMult } from "../ui/trackPrice";
+import { BASE_M_PER_KM } from "../game/trackSpecs";
+import type { TrackSpec } from "../game/trackKinds";
 import { TERRAIN_COLOURS, TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
-import { guideVerbose, highSpeed, trackType, type TrackType } from "../game/ui";
+import { guideVerbose, trackType, type TrackType } from "../game/ui";
 import { fifths, LEVEL_CAP, type Level, type LineInput } from "../game/types";
 import type { PreviewAnswer } from "../workers/clockClient";
 import { onScreen, placeAt } from "./screenPlace";
@@ -184,7 +186,9 @@ export function crossingCheapest(crossM: number, groundKm: number, ground: Array
   let m = 0, ms = 0;
   for (let k = 0; k < 4; k++) { m += ground[k] ?? 0; ms += (ground[k] ?? 0) * TERRAIN_SURCHARGES[k]; }
   const s = m > 0 ? ms / m : 0;
-  const up = trackMult(1, tt) - trackMult(0, tt), down = trackMult(-2, tt) - trackMult(0, tt) - s * trackMult(1, tt);
+  const spec = priceSpec(tt), base = trackMult(0, tt);
+  const up = trackMult(1, tt) - base;
+  const down = spec.lowestLevel <= -2 ? trackMult(-2, tt) - base - s * spec.terrain * spec.priceScale : Infinity;
   const extra = BASE_M_PER_KM * groundKm * Math.min(up, down);
   if (extra > 0 && crossM <= extra) return { best: "ground", share: crossM / extra };
   return { best: down < up ? "down" : "up", share: 1 };
@@ -277,17 +281,12 @@ export function factRow(...facts: (HTMLElement | SVGElement)[]): HTMLDivElement 
   return d;
 }
 
-/** The M1 train's top speed, km/h: straight track's limit (track-and-service.md 6.1). */
-const TOP_KMH = 160;
-/** High-speed track's straight limit, km/h (the sim's `V_HSR`, T-817). */
-const HSR_KMH = 320;
-
 /**
  * The track tool's tag (T-411, T-526): length, cost multiplier and price; then the track count (T-3714), the
  * elevation being placed and the route's lowest speed limit. The multiplier is on `costTint`'s colour. When the
  * segment could not be built ending here, why first.
  */
-export function placementTag(pv: PreviewAnswer, level: number, share: { terrain: number; water: number } = { terrain: 1, water: 1 }): HTMLDivElement[] {
+export function placementTag(pv: PreviewAnswer, level: number, share: TrackSpec): HTMLDivElement[] {
   const div = (...kids: (string | Node)[]) => {
     const d = document.createElement("div");
     d.append(...kids);
@@ -305,7 +304,7 @@ export function placementTag(pv: PreviewAnswer, level: number, share: { terrain:
   if (pv.speeds?.length) {
     for (const v of pv.speeds) if (v >= 0) top = Math.min(top, v);
   } else for (let i = 1; i < nv - 1; i++) if (pv.verts[i * 4 + 2] > 0) top = Math.min(top, pv.verts[i * 4 + 3]);
-  if (!Number.isFinite(top)) top = highSpeed.peek() ? HSR_KMH : TOP_KMH;
+  if (!Number.isFinite(top)) top = share.vCapKmh;
   if (pv.ok) {
     const tint = costTint(pv.mult);
     out.push(div(...kids(tRich("trackTagRows.lengthCost", { length: distance(pv.lengthM), mult: chip(`${pv.mult.toFixed(2)}x`, tint?.[0] ?? null, tint?.[1]) as unknown as ComponentChild, cost: moneyShort(pv.cost * 1e6) }))));

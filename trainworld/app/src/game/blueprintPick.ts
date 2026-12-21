@@ -3,6 +3,7 @@
 // Switching blueprint off or on, its elevation (T-815) and removing the lot (T-829). Main thread only, not saved; the off switch itself lives on the
 // pieces in the track model (`off`, saved with the game) and Construct and the quote skip what is off.
 
+import { isTram, specOf, TRACK_SPECS } from "./trackKinds";
 import { computed, effect, signal } from "@preact/signals";
 import { bigDistance, distance, levelLabel } from "./format";
 import { metresBetween } from "./frame";
@@ -459,7 +460,7 @@ export const pickedState = computed(() => {
     const l = e.levelMin === e.levelMax ? e.levelMin : null;
     level = level === undefined || level === l ? l : null;
     if (canBeHsr(e)) e.hsr ? hsr++ : regular++;
-    else if (e.kind && e.kind !== 4) tram++; // T-3378: a busway is never retyped
+    else if (isTram(e)) tram++;
   }
   for (const id of p.stations) if (stations.get(id)?.off) off++;
   return { edges: p.edges.length, stations: p.stations.length, off, built: !!p.built, level: level ?? null, hsr, regular, tram, places, placeM };
@@ -467,7 +468,7 @@ export const pickedState = computed(() => {
 
 /** T-1898: track that can be high-speed or regular (`TrackApi::set_edges_kind`, and T-3059's rebuild for built track): double, no crossover.
  * Tram track (`tram` in `pickedState`) can become either, and rail tram (T-3088, T-3108). */
-const canBeHsr = (e: TrackEdge) => !e.kind;
+const canBeHsr = (e: TrackEdge) => specOf(e).family === TRACK_SPECS.regular.family;
 
 /** Every blueprint piece switched off, for the Build tab. T-4284: the last world's counts moved by the pieces its diff
  * names, not a pass over every piece */

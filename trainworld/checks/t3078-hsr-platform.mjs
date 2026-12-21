@@ -24,6 +24,7 @@ try {
   await page.waitForTimeout(1000);
   const r = await page.evaluate(async ([rows]) => {
     const tw = window.tw, c = tw.client, ui = await import('/src/game/ui.ts');
+    const { TRACK_SPECS } = await import('/src/game/trackSpecs.ts');
     const pause = (ms) => new Promise((d) => setTimeout(d, ms));
     const xy = (p) => { const q = tw.lngLatToPack(p[0], p[1]); return [q.x, q.y]; };
     const out = {};
@@ -37,15 +38,18 @@ try {
       const edges = tw.world.value.edges.filter((e) => !before.has(e.id));
       out[name] = { ok: res?.ok, edges: edges.map((e) => ({ id: e.id, kind: e.kind ?? null, hsr: !!e.hsr })) };
     };
-    await build('hsr', rows[0], { hsr: true });
+    await build('hsr', rows[0], { track: TRACK_SPECS.highSpeed.id });
     await build('rail', rows[1], {});
-    await build('tram', rows[2], { tram: true });
+    await build('tram', rows[2], { track: TRACK_SPECS.tram.id });
     const t = tw.tools;
     const mid = (name) => out[name].edges[Math.floor(out[name].edges.length / 2)].id;
     ui.buildPlatform.value = 400;
     ui.buildTramPlatform.value = 40;
     await pause(100);
-    for (const name of ['hsr', 'rail', 'tram']) out[name].len = t.platFor({ kind: 'edge', edge: mid(name), lx: 0, ly: 0 });
+    for (const name of ['hsr', 'rail', 'tram']) {
+      ui.stationChoice.value = name === 'tram' ? 'tram' : 'rail';
+      out[name].len = t.platFor({ kind: 'edge', edge: mid(name), lx: 0, ly: 0 });
+    }
     // the sim's own answer for a station of a given length on each kind
     const place = async (name, platform) => {
       const e = tw.world.value.edges.find((x) => x.id === mid(name));

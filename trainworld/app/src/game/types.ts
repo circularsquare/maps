@@ -80,6 +80,7 @@ export interface StationInput {
   port?: [number, number];
   /** T-3378: a BRT station beside a road (no track), where only BRT lines stop */
   brt?: true;
+  kind?: number;
   /** a tram stop: tram track's own 20-80 m platform (T-2926) */
   tram?: true;
   /** T-3332: a one-track station: 1 on double track (`oneHeading` its trains' way, rad, counter-clockwise from east), 2 on single track, where trains cannot pass */
@@ -458,7 +459,7 @@ export interface MovePlanEdge {
   root: number;
   off: boolean;
   tracks: number;
-  /** raw TrackKind from sim (0 rail, 1 hsr, 2 tram, 3 street tram, 4 busway) */
+  /** raw TrackKind from the simulation */
   kind: number;
   /** pack metres, x, y, z triples */
   pts: Float64Array;

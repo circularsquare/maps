@@ -31,7 +31,7 @@ export type RouteEnd =
 export type StationAt = (
   | { kind: "node"; node: NodeId }
   | { kind: "edge"; edge: EdgeId; x: number; y: number }
-  | { kind: "free"; x0: number; y0: number; x1: number; y1: number; level: Level; /** the piece's tracks (2, or More's 3 or more, T-3968) */ tracks: number; hsr?: boolean; tram?: boolean }
+  | { kind: "free"; x0: number; y0: number; x1: number; y1: number; level: Level; /** the piece's tracks (2, or More's 3 or more, T-3968) */ tracks: number; track?: number }
 ) & {
   /** T-3332: a one-track station, its platform on the track nearer this point (sim x, y) */
   one?: { x: number; y: number };
@@ -66,12 +66,9 @@ export interface RouteAsk {
   tracks: number;
   through?: boolean;
   design?: number;
-  hsr?: boolean;
-  tram?: boolean;
-  /** T-3378: an off-road busway (kind 4) */
-  busway?: boolean;
-  /** T-2927: tram track that follows the streets (street tram track), along `streetLine` (lng, lat pairs, flat) */
-  street?: boolean;
+  /** TrackKind, regular when omitted. */
+  track?: number;
+  /** The street followed by street tram track, longitude and latitude pairs. */
   streetLine?: number[];
   ramp?: boolean;
   beside?: [number, number];

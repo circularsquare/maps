@@ -5,6 +5,7 @@
 // player hid). An edge with a new look: its network strokes not drawn (the per-edge texture) and redrawn from the same
 // segments with the look changed. Station boxes are drawn by the station shader from `standInStations`.
 
+import { trackLook, TRACK_SPECS } from "../game/trackKinds";
 import { BAND_STRIDE, BEND_FLOATS, copyBands } from "./bandConstants";
 import { levelsCode } from "./levelCode";
 import { movedTriples } from "./trackStrokes";
@@ -146,8 +147,8 @@ function withLook(out: Strokes, k: number, look: EdgeLook, line: boolean, at: nu
   // (a line over the edge takes a tram's look but not high speed's, which is the line's own setting)
   if (look.kind !== undefined) {
     f &= ~(F_HSR | F_TRAM | F_BUSWAY);
-    if (look.kind === 1 && !line) f |= F_HSR;
-    if (look.kind >= 2) f |= F_TRAM | (look.kind === 4 && !line ? F_BUSWAY : 0);
+    if (look.kind === TRACK_SPECS.highSpeed.id && !line) f |= F_HSR;
+    if (trackLook(look) === "tram") f |= F_TRAM | (look.kind === 4 && !line ? F_BUSWAY : 0);
   }
   out.flags[k] = f;
   if (look.level) {

@@ -41,7 +41,7 @@ try {
   await page.evaluate(async () => {
     const ui = await import('/src/game/ui.ts');
     ui.tool.value = 'track'; ui.buildLevel.value = 0; ui.keepPlacing.value = false; ui.quadTrack.value = false;
-    ui.singleTrack.value = true; ui.tramTrack.value = false; ui.highSpeed.value = false; ui.designSpeed.value = 60;
+    ui.setTrackType(2); ui.setSingleTrack(true); ui.designSpeed.value = 60;
   });
   const box = await (await page.$('#map')).boundingBox();
   const lanes = () => page.evaluate(async () => (({ gap, t, share }) => ({ gap, t, share }))((await import('/src/map/renderer.ts')).laneState(window.tw.map.getZoom())));

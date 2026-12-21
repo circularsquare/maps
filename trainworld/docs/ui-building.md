@@ -292,6 +292,12 @@ mouse moving again takes it back).
 
 Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The geometry is in [track-and-service.md](track-and-service.md) 6.1.
 
+- **Joining track** [T-7341]. The track tool snaps to pieces and ends in its join group. Train and tram
+  track can join each other. Drawing either over a busway crosses it, and a busway snaps only to another
+  busway. The station tool matches the station's track family. Drawing beside track can follow any kind.
+  The browser remembers one track type in `build.type`. The bar gets its choices from `TRACK_TYPES` in
+  `game/trackKinds.ts`. The simulation supplies the kinds, prices and join groups in `game/trackSpecs.ts`
+  (`agent_cargo.py test write_track_specs --ignored`). Previews and edits send the same `track` number.
 - **Drawing beside track** [T-1685, T-1721]: with the beside switch on and the track tool in hand, a
   faint blue band 40 px either side of all track, blueprint or built, marks where drawing snaps beside
   it. A start clicked in the band on open ground (further than the 8 px that joins track) goes on

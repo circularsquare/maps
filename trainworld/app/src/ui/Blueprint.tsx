@@ -24,22 +24,19 @@ import { usePieceLimit } from "./inspector/PieceLimit";
 import { withShown } from "../game/pieceAhead";
 import { pickTool, POINT_KEY, SWITCH_PICK_KEY } from "./toolKeys";
 import { TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
-import { kindLevelMult, stationLevelPart, TRACK_SPECS } from "../game/trackKinds";
-import { BASE_M_PER_KM, HSR_TRACK_COST, SINGLE_STATION_COST, SINGLE_TRACK_COST, STATION_FIXED_M, WATER_COST } from "./trackPrice";
+import { atLevel, stationLevelPart, TRACK_SPECS, type TrackSpec } from "../game/trackKinds";
+import { BASE_M_PER_KM, SINGLE_STATION_COST, SINGLE_TRACK_COST, STATION_FIXED_M, WATER_COST } from "../game/trackSpecs";
 
 // 6 T-1270's terrain, 7 T-1929's roads crossed at ground level, 8 and 9 T-1281's, 10 and 11 T-1464's
 // bus routes and buses
 const KINDS: MessageKey[] = ["blueprint.kindTrack", "blueprint.kindStations", "blueprint.kindJunctions", "blueprint.kindFlyovers", "blueprint.kindFlatCrossings", "blueprint.kindTrains", "blueprint.kindTerrain", "blueprint.kindRoadCrossings", "blueprint.kindStationUpgrades", "blueprint.kindPassages", "blueprint.kindBusRoutes", "blueprint.kindBuses"];
-/** a quote row's track count for high-speed track (sim `HSR_ROW`, T-817) */
-const HSR_ROW = 3;
-/** a single-track row of high-speed, tram or street tram is that kind's row plus this (sim `SINGLE_ROW_OFFSET`, T-3352) */
-const SINGLE_ROW_OFFSET = 3;
-/** and for tram track (sim `TRAM_ROW`, T-2926), priced by the tram table */
-const TRAM_ROW = 4;
-/** and for street tram track (sim `STREET_TRAM_ROW`, T-2927) */
-const STREET_TRAM_ROW = 5;
-/** and for a busway (sim `BUSWAY_ROW`, T-3378), always double */
-const BUSWAY_ROW = 9;
+const quoteRows = new Map<number, TrackSpec>();
+for (const spec of Object.values(TRACK_SPECS)) for (const row of spec.quoteRows) quoteRows.set(row, spec);
+function quoteSpec(row: number) {
+  const spec = quoteRows.get(row);
+  if (!spec) throw new Error(`Unknown track quote row ${row}`);
+  return spec;
+}
 /** the quote row of tram cars (sim `blueprint_cost_items`; 14 is a ferry route) */
 const TRAM_CARS = 15;
 /** T-3907: and of bus routes' BRT, road metres; T-3378: and of BRT stations, a count; T-4864: pending built moves */
@@ -64,10 +61,12 @@ function rowName(r: BlueprintItem) {
   if (r.kind === TRACK_MOVES) return t("blueprint.trackMoves", { count: r.quantity });
   if (r.kind === 9) return counted("passage", r.quantity);
   if (r.kind === 7) return counted("roadCrossing", r.quantity);
-  if (r.kind === 0 && (r.tracks === TRAM_ROW || r.tracks === TRAM_ROW + SINGLE_ROW_OFFSET)) return t("blueprint.lengthLevelTram", { distance: distance(r.quantity), level: levelWords(r) });
-  if (r.kind === 0 && (r.tracks === STREET_TRAM_ROW || r.tracks === STREET_TRAM_ROW + SINGLE_ROW_OFFSET)) return t("blueprint.lengthLevelStreetTram", { distance: distance(r.quantity), level: levelWords(r) });
-  if (r.kind === 0 && r.tracks === BUSWAY_ROW) return t("blueprint.lengthLevelBusway", { distance: distance(r.quantity), level: levelWords(r) });
-  if (r.kind === 0) return t("blueprint.lengthLevel", { distance: distance(r.quantity), level: levelWords(r) });
+  if (r.kind === 0) {
+    const spec = quoteSpec(r.tracks);
+    const key = spec === TRACK_SPECS.tram ? "blueprint.lengthLevelTram" : spec === TRACK_SPECS.streetTram ? "blueprint.lengthLevelStreetTram"
+      : spec === TRACK_SPECS.busway ? "blueprint.lengthLevelBusway" : "blueprint.lengthLevel";
+    return t(key, { distance: distance(r.quantity), level: levelWords(r) });
+  }
   return t("blueprint.withLevel", { what: counted(NOUN[r.kind] || "item", r.quantity), level: levelWords(r) });
 }
 
@@ -87,9 +86,8 @@ function rowTip(r: BlueprintItem) {
   let base: string;
   const water = r.wet ? WATER_COST : 1;
   const wet = () => { if (r.wet) factors.push([t("blueprint.overWater"), "", WATER_COST]); };
-  const one = r.kind === 0 && r.tracks >= SINGLE_ROW_OFFSET + HSR_ROW && r.tracks !== BUSWAY_ROW;
-  const row = one ? r.tracks - SINGLE_ROW_OFFSET : r.tracks;
-  const mult = (l: Level) => (r.kind === 0 && row === BUSWAY_ROW ? kindLevelMult("busway", l) : r.kind === 0 && row === TRAM_ROW ? kindLevelMult("tram", l) : r.kind === 0 && row === STREET_TRAM_ROW ? kindLevelMult("streetTram", l) : kindLevelMult("regular", l));
+  const spec = r.kind === 0 ? quoteSpec(r.tracks) : TRACK_SPECS.regular;
+  const mult = (l: Level) => atLevel(spec.levelMult, l);
   const lvl = (l: Level) => { if (mult(l) !== 1) factors.push([levelName(l), "", mult(l)]); };
   if (r.kind === 0) {
     const [shown] = lenKm(n / 1000);
@@ -99,15 +97,14 @@ function rowTip(r: BlueprintItem) {
     // "Cost factor × 3"
     // (tram track pays a share of each, T-2928, T-3004)
     const adds: [string, number][] = [];
-    const spec = row === BUSWAY_ROW ? TRACK_SPECS.busway : row === STREET_TRAM_ROW ? TRACK_SPECS.streetTram : row === TRAM_ROW ? TRACK_SPECS.tram : TRACK_SPECS.regular;
     if (r.ground > 0) adds.push([TERRAIN_NAMES[r.ground] ?? t("blueprint.roughGround"), (TERRAIN_SURCHARGES[r.ground] ?? 0) * spec.terrain]);
     if (r.wet) adds.push([t("blueprint.overWater"), WATER_SURCHARGE * spec.water]);
     if (adds.length) {
       factors.push([levelName(level), "=", mult(level)], ...adds.map(([a, m]): [string, string, number] => [a, "+", m]));
       factors.push([t("blueprint.costFactor"), "", adds.reduce((s, [, m]) => s + m, mult(level))]);
     } else lvl(level);
-    if (r.tracks === 1 || one) factors.push([t("blueprint.singleTrack"), "", SINGLE_TRACK_COST]);
-    if (row === HSR_ROW) factors.push([t("blueprint.hsrTrack"), "", HSR_TRACK_COST]);
+    if (r.tracks !== spec.quoteRows[0]) factors.push([t("blueprint.singleTrack"), "", SINGLE_TRACK_COST]);
+    if (spec.priceScale !== 1) factors.push([t("blueprint.hsrTrack"), "", spec.priceScale]);
   } else if (r.kind === 1) {
     const b = STATION_FIXED_M + stationLevelPart(level);
     base = t("blueprint.baseCostStation", { price: mil(b), level: lowerWord(levelName(level)) });
@@ -279,7 +276,7 @@ export function BlueprintBar() {
       label: o.label,
       icon: o.icon,
       colour: o.colour,
-      tip: o.kind === "hsr" ? `${o.label}\n${t("blueprint.hsrTip", { factor: HSR_TRACK_COST })}` : o.label,
+      tip: o.kind === "hsr" ? `${o.label}\n${t("blueprint.hsrTip", { factor: TRACK_SPECS.highSpeed.priceScale })}` : o.label,
     }));
   // T-2397: E acts on the pick with the Select tool only (map/blueprintBox.ts); Delete and Esc in both (T-3746)
   const keys = tool.value === "blueprint";

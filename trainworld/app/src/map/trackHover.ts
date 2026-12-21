@@ -7,6 +7,7 @@
 // tool's own tag. Trains, stations, platform crowds and station demand circles have tags of their
 // own (T-194, networkTips.ts).
 
+import { specOf, trackLook } from "../game/trackKinds";
 import { backLoadAt } from "../game/lineRuns";
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
@@ -257,24 +258,20 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
   return !w && lineOnEdge(n, hit.edge) ? [...facts, t("trackHover.lineRuns")] : [...money, ...facts];
 }
 
-function edgeFamily(kind?: number): number {
-  return kind === 4 ? 2 : kind === 2 || kind === 3 ? 1 : 0;
-}
-
 /** T-3727: the track count's icon in the track type's colour, for the front of the elevation row: the piece's count
  * (T-3968), or the sum of the bundle's tracks of the hovered piece's family at the pointer `at` where the shared pick
  * takes other slots with it (T-3950); none on a crossover or without the save. */
 function countIcon(w: WorldView | null, edge: number, at: [number, number] | null): SVGSVGElement | null {
   const e = w ? edgeOf(w, edge) : undefined;
   if (!e) return null;
-  const fam = edgeFamily(e.kind);
+  const fam = specOf(e).family;
   const count = e.bundle
     ? tracksAt(edge, at, "whole").reduce((sum, f) => {
         const fe = edgeOf(w!, f);
-        return sum + (fe && edgeFamily(fe.kind) === fam ? fe.tracks : 0);
+        return sum + (fe && specOf(fe).family === fam ? fe.tracks : 0);
       }, 0)
     : e.tracks;
-  return trackCountIcon(e.kind ? "tram" : e.hsr ? "hsr" : "rail", count);
+  return trackCountIcon(trackLook(e), count);
 }
 
 /** T-2420: the Profit view's rows for the track stretch under the pointer (CSS px in the map) on an edge: the share of

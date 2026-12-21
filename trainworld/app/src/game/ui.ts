@@ -12,7 +12,8 @@ import { mobileDevice } from "../workers/deviceMemory";
 import { DEFAULT_RAMP, LINE_PALETTE, setBubbleColours, setBubbleShade, type BubbleScheme } from "./palette";
 import type { PurposeFilter } from "./purposes";
 import { BASE_LEVELS, BASE_REACH, fifths, LEVEL_CAP, LEVEL_MAX, LEVELS, type BubbleEnd, type Level, type Selection, type LineVia } from "./types";
-import { TRACK_SPECS } from "./trackKinds";
+import { TRACK_SPECS, TRACK_TYPES, type TrackType } from "./trackKinds";
+export type { TrackType } from "./trackKinds";
 import { isLineShape, MODE_SHAPES, type LineShape } from "./lineShape";
 import type { GearMode } from "./modes";
 import type { Vehicle } from "./vehicle";
@@ -257,7 +258,7 @@ export interface DockLayout {
  * saved the old default with everything else, so that setting is dropped once and the new default applies; 9 since the ramp's ends are lighter (T-1138); 10 since the track display starts on Line (T-1244); 11 since the station circles start off (T-1585); 12 since lines side by side are on (T-2346); 13 since everyone starts on High map detail (T-2840); 14 since the currency starts from the browser's region (T-2860). */
 const VERSION = 16;
 
-function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; more: number; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; spacing: number; advanced: boolean; platform: number; tramPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode; deleteMode: TrackScope; selectScope: TrackScope; modes: Partial<Record<GearMode, boolean>> }>; guide: boolean; palette: string[] | null; v: number }> {
+function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; more: number; type: TrackType; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; spacing: number; advanced: boolean; platform: number; tramPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode; deleteMode: TrackScope; selectScope: TrackScope; modes: Partial<Record<GearMode, boolean>> }>; guide: boolean; palette: string[] | null; v: number }> {
   try {
     return JSON.parse(localStorage.getItem(STORE) || "{}");
   } catch {
@@ -532,8 +533,16 @@ export const stationKind = computed<StationKind | null>(() => (stationChoice.val
 export const stationOnTram = computed(() => stationKind.value === "tram");
 /** T-468: the track bar's settings below are remembered per browser with the rest of the
  * UI state; anything unreadable falls back to the defaults. */
+const choice = saved.build?.type;
+const savedType: TrackType = choice !== undefined && Object.hasOwn(TRACK_TYPES, choice) ? choice
+  : saved.build?.tram === true ? saved.build.busway === true ? "busway" : "tram" : saved.build?.hsr === true ? "hsr" : 2;
+const initial = TRACK_TYPES[savedType];
+export const trackType = signal<TrackType>(savedType);
+export const trackSettings = computed(() => TRACK_TYPES[trackType.value]);
+export const highSpeed = computed(() => trackSettings.value.look === "hsr");
+export const tramTrack = computed(() => trackSettings.value.look === "tram");
 const savedLevel = saved.build?.level;
-export const buildLevel = signal<Level>(saved.build?.tram === true ? 0 : typeof savedLevel === "number" && fifths(savedLevel) === savedLevel && Math.abs(savedLevel) <= LEVEL_CAP ? savedLevel : 1);
+export const buildLevel = signal<Level>(initial.look === "tram" ? 0 : typeof savedLevel === "number" && fifths(savedLevel) === savedLevel && Math.abs(savedLevel) <= LEVEL_CAP ? savedLevel : 1);
 const REACH: Record<TrackLevels, number> = { three: BASE_REACH, five: LEVEL_MAX, any: LEVEL_CAP };
 /** T-3691, T-4711: how far up or down the levels offered go, from Settings' Track levels (posted to the sim as its `level_reach`). */
 export const levelReach = computed(() => REACH[display.value.trackLevels]);
@@ -563,9 +572,11 @@ export const snapReal = signal(saved.build?.snap === true);
 /** T-3069: tram track snaps to the real network's tram and light rail; its own switch, so a browser's
  * rail snap leaves the street snap alone. Off by default; it and Snap to streets exclude each other. */
 export const snapRealTram = signal(saved.build?.tramSnap === true);
+// Older browsers saved Busway's forced-off switch in place of the player's tram preference.
+const legacyBusway = choice === undefined && savedType === "busway";
 /** T-2927: tram track drawn with the track tool follows the streets (street tram track); on unless
  * turned off, and flipped while Ctrl is held (tools.ts) */
-export const snapStreets = signal(saved.build?.streets !== false && saved.build?.tramSnap !== true && !(saved.build?.tram === true && saved.build?.tracks === 4));
+export const snapStreets = signal((legacyBusway || saved.build?.streets !== false) && saved.build?.tramSnap !== true && !(initial.snaps === "tram" && saved.build?.tracks === 4));
 /** T-3129: rail track drawn with the track tool follows the main roads; off by default, and off whenever the real
  * network or beside track is snapped to (the three exclude each other in the bar) */
 export const snapRoads = signal(saved.build?.roads === true && saved.build?.snap !== true && saved.build?.beside !== true);
@@ -578,7 +589,8 @@ export const DESIGN_SPEEDS = [20, 40, 60, 80, 100, 120, 140, 160, 200, 250, 320]
 export const DESIGN_MIN = 20, DESIGN_MAX = 320;
 export type DesignSpeed = number;
 export const clampDesign = (kmh: number): number => (Number.isFinite(kmh) ? Math.round(Math.max(DESIGN_MIN, Math.min(DESIGN_MAX, kmh)) * 1000) / 1000 : TRACK_SPECS.regular.vCapKmh);
-const defaultDesign = saved.build?.tram === true ? TRACK_SPECS.tram.vCapKmh : saved.build?.hsr === true ? TRACK_SPECS.highSpeed.vCapKmh : TRACK_SPECS.regular.vCapKmh;
+const designKind = (row: typeof initial) => row.plain ? TRACK_SPECS.tram : row.kind;
+const defaultDesign = designKind(initial).vCapKmh;
 export const designSpeed = signal<DesignSpeed>(typeof saved.build?.design === "number" ? clampDesign(saved.build.design) : defaultDesign);
 /** T-3169: the speed real flyovers' crossing legs are laid out for where they have the room, km/h
  * (`TrackApi::set_flyover_speed`; the sim's FLYOVER_KMH before one is set), stepped as the design speed. */
@@ -604,18 +616,9 @@ export function buildWaysFor(count: number): number[] | undefined {
 const resetBuildWays = () => { buildWays.value = []; previewSlotWays.value = []; };
 /** T-3169: the track bar's Advanced row (the two target speeds, track count, spacing) is open. */
 export const buildAdvanced = signal(saved.build?.advanced === true);
-/** T-817: the track tool lays high-speed track, else regular. Double or quad (T-3126), never single. */
-export const highSpeed = signal(saved.build?.hsr === true && saved.build?.tram !== true);
-/** T-2926: the track tool lays tram track (always double, ground level to start with), the third type beside
- * Regular and High speed. Drawn by hand it is the off-street kind (`TrackApi::set_route_kind(3)`). */
-export const tramTrack = signal(saved.build?.tram === true);
-/** T-3378 stage 4: the track tool lays an off-road busway (`TrackApi::set_route_kind(4)`), the fourth type. It is
- * drawn as off-street tram track is, so `tramTrack` is on with it; the street and real network snaps are off and the
- * track double while it is picked, and come back as they were when another type is. */
-export const buswayTrack = signal(saved.build?.tram === true && saved.build?.busway === true);
 /** T-2931: the track count's More is on: the track tool lays one piece of `moreTracks` tracks instead of double (T-4776; 4
  * from an old save's two pairs carries on as pairs); high-speed (T-3126) and tram (T-3166) too. */
-export const quadTrack = signal(saved.build?.tracks === 4 && saved.build?.busway !== true);
+export const quadTrack = signal(saved.build?.tracks === 4 && !initial.plain);
 /** T-3968: how many tracks More lays, 3 to `MAX_TRACKS`, 4 until the Advanced row's track count picks another;
  * remembered in the browser. */
 const savedMore = saved.build?.more;
@@ -629,12 +632,12 @@ export function setQuadTrack(on: boolean) {
   batch(() => {
     quadTrack.value = on;
     if (on) singleTrack.value = false;
-    if (on && tramTrack.peek()) snapStreets.value = false; // quad tram is off-street track (T-3166)
+    if (on && trackSettings.peek().snaps === "tram") snapStreets.value = false; // quad tram is off-street track (T-3166)
     resetBuildWays();
   });
 }
 /** T-3093: the track tool lays single track (0.6x the cost), beside double and quad; with any track type. */
-export const singleTrack = signal(saved.build?.tracks === 1 && saved.build?.busway !== true);
+export const singleTrack = signal(saved.build?.tracks === 1 && !initial.plain);
 /** T-3352: single track goes with every track type. */
 export function setSingleTrack(on: boolean): boolean {
   if (on === singleTrack.peek()) return true;
@@ -670,67 +673,38 @@ export function setTrackCount(n: number) {
 let designBeforeType: DesignSpeed | null = null;
 /** The level before Tram was picked, put back when another type is. */
 let levelBeforeTram: Level | null = null;
-export type TrackType = 2 | "hsr" | "tram" | "busway";
-export const trackType = computed<TrackType>(() => (buswayTrack.value ? "busway" : tramTrack.value ? "tram" : highSpeed.value ? "hsr" : 2));
-/** T-3378: the street snaps as they were before Busway was picked, put back when it is left. */
-let snapsBeforeBusway: { streets: boolean; real: boolean } | null = null;
-/** The track bar's Regular / High speed / Tram choice. High speed and Tram set the design speed to
- * their track limit (the player can step it); leaving them for Regular puts back the speed there was
- * before. One batch, so the track tool never sees the old type with the new speed (T-1001, T-5238). */
+/** Keep the player's regular speed and rail level across temporary tool overrides. */
 export function setTrackType(t: TrackType) {
-  const was = highSpeed.peek(), wasTram = tramTrack.peek(), wasBusway = buswayTrack.peek();
-  if ((t === "hsr" && was) || (t === "busway" && wasBusway) || (t === "tram" && wasTram && !wasBusway) || (t === 2 && !was && !wasTram)) return;
+  if (t === trackType.peek()) return;
+  const before = trackSettings.peek(), next = TRACK_TYPES[t];
   batch(() => {
-    if (wasBusway && t !== "busway") {
-      buswayTrack.value = false;
-      const s = snapsBeforeBusway ?? { streets: true, real: false };
-      snapStreets.value = s.streets && !s.real;
-      snapRealTram.value = s.real;
-      snapsBeforeBusway = null;
-      singleTrack.value = countPicked.peek() === 1;
-      quadTrack.value = countPicked.peek() === 4;
+    if (before.plain !== next.plain) {
+      singleTrack.value = !next.plain && countPicked.peek() === 1;
+      quadTrack.value = !next.plain && countPicked.peek() === 4;
       resetBuildWays();
-      if (t === "tram") return;
     }
-    if (t === "busway") {
-      snapsBeforeBusway = { streets: snapStreets.peek(), real: snapRealTram.peek() };
-      snapStreets.value = snapRealTram.value = false;
-      singleTrack.value = quadTrack.value = false;
-      buswayTrack.value = true;
-      resetBuildWays();
-      if (wasTram) return;
-      t = "tram";
-    }
-    if (!was && !wasTram) designBeforeType = designSpeed.peek();
-    if (t === "tram") {
-      if (quadTrack.peek()) snapStreets.value = false;
-      highSpeed.value = false;
+    if (next.snaps === "tram" && quadTrack.peek()) snapStreets.value = false;
+    if (before === TRACK_TYPES[2]) designBeforeType = designSpeed.peek();
+    if (before.look !== "tram" && next.look === "tram") {
       levelBeforeTram = buildLevel.peek();
-      tramTrack.value = true;
       buildLevel.value = 0;
-      designSpeed.value = TRACK_SPECS.tram.vCapKmh;
-      return;
-    }
-    if (wasTram) {
-      tramTrack.value = false;
+    } else if (before.look === "tram" && next.look !== "tram") {
       buildLevel.value = levelBeforeTram ?? 1;
-      levelBeforeTram = null;
     }
-    if (t === "hsr") {
-      highSpeed.value = true;
-      designSpeed.value = TRACK_SPECS.highSpeed.vCapKmh;
-    } else {
-      highSpeed.value = false;
-      designSpeed.value = designBeforeType ?? TRACK_SPECS.regular.vCapKmh;
-      designBeforeType = null;
+    if (designKind(before) !== designKind(next)) {
+      designSpeed.value = next === TRACK_TYPES[2] ? designBeforeType ?? next.kind.vCapKmh : designKind(next).vCapKmh;
     }
+    trackType.value = t;
   });
 }
 /** T-3049: Snap beside is moot while tram track follows the streets, so its switch is hidden and the stored choice kept;
  * T-3069: off too while tram track snaps to the real network (the rail bar's beside switch clears only the rail snap) */
-export const besideOn = computed(() => snapBeside.value && !(tramTrack.value && (snapStreets.value || snapRealTram.value)));
+export const besideOn = computed(() => snapBeside.value && !(trackSettings.value.snaps === "tram" && (snapStreets.value || snapRealTram.value)));
 /** the real network is being snapped to, by which track type: its switch on and the track tool in hand (T-3069) */
-export const snapMode = computed<SnapMode | null>(() => (tool.value !== "track" ? null : tramTrack.value ? (snapRealTram.value ? "tram" : null) : snapReal.value ? "rail" : null));
+export const snapMode = computed<SnapMode | null>(() => {
+  const real = trackSettings.value.real;
+  return tool.value === "track" && (real === "tram" ? snapRealTram.value : snapReal.value) ? real : null;
+});
 export const snapping = computed(() => snapMode.value !== null);
 
 /** The day every demand view shows (T-260, T-464): the setting, the average day by default. Away,
@@ -780,7 +754,7 @@ if (typeof window !== "undefined") {
 void loadNunito().then(() => document.dispatchEvent?.(new Event("tw-fontchange")));
 effect(() => {
   if (VIDEO) return; // T-2774
-  const s = { tab: tab.value, theme:theme.value, shade: shade.value, display: display.value, dock: dockLayout.value, build: { level: buildLevel.value, ramp: autoRamp.value, hsr: highSpeed.value, tram: tramTrack.value, busway: buswayTrack.value, tracks: countPicked.value, more: moreTracks.value, keep: keepPlacing.value, snap: snapReal.value, tramSnap: snapRealTram.value, streets: snapStreets.value, roads: snapRoads.value, beside: snapBeside.value, design: designSpeed.value, fly: flyoverSpeed.value, spacing: trackSpacing.value, advanced: buildAdvanced.value, platform: buildPlatform.value, tramPlatform: buildTramPlatform.value, template: stationTemplate.value, stationTracks: stationTracks.value, platforms: platformButtons.value, stationKind: stationChoice.value, selectMode: selectMode.value, deleteMode: deleteMode.value, selectScope: selectScope.value, modes: buildModes.value }, guide: guideFinished.value, palette: linePalette.value, v: VERSION };
+  const s = { tab: tab.value, theme:theme.value, shade: shade.value, display: display.value, dock: dockLayout.value, build: { level: buildLevel.value, ramp: autoRamp.value, type: trackType.value, tracks: countPicked.value, more: moreTracks.value, keep: keepPlacing.value, snap: snapReal.value, tramSnap: snapRealTram.value, streets: snapStreets.value, roads: snapRoads.value, beside: snapBeside.value, design: designSpeed.value, fly: flyoverSpeed.value, spacing: trackSpacing.value, advanced: buildAdvanced.value, platform: buildPlatform.value, tramPlatform: buildTramPlatform.value, template: stationTemplate.value, stationTracks: stationTracks.value, platforms: platformButtons.value, stationKind: stationChoice.value, selectMode: selectMode.value, deleteMode: deleteMode.value, selectScope: selectScope.value, modes: buildModes.value }, guide: guideFinished.value, palette: linePalette.value, v: VERSION };
   try {
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch {

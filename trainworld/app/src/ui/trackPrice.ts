@@ -4,28 +4,20 @@ import { distUnit, levelName, levelUpkeepLine, millions, perDistance } from "../
 import type { MoneyState } from "../workers/protocol";
 import { edgeUpkeep } from "../game/regionMoney";
 import type { Level } from "../game/types";
-import { kindLevelMult, TRACK_SPECS } from "../game/trackKinds";
+import { atLevel, drawingSpec, TRACK_SPECS } from "../game/trackKinds";
+import { BASE_M_PER_KM, SINGLE_TRACK_COST } from "../game/trackSpecs";
 import { tracksShare } from "../game/trackShare";
 import { snapRealTram, snapStreets, type TrackType } from "../game/ui";
 import { levelKeyName } from "./toolKeys";
 import { t, tNumber } from "../i18n";
 import { tipKeys } from "./tip";
 
-// SPEC 6.4. A display copy: the track model (sim/src/track/params.rs) owns the real price list;
-// cargo tests assert these match `params.rs`.
-export const BASE_M_PER_KM = 75;
-/** Single track's cost multiple (T-3093); its upkeep is the money state's `upkeepSingle`. */
-export const SINGLE_TRACK_COST = 0.6;
-export const STATION_FIXED_M = 50;
-export const SINGLE_STATION_COST = 0.7;
-export const HSR_TRACK_COST = 1.5;
-export const WATER_COST = 2;
+export const priceSpec = (t: TrackType) => drawingSpec(t, snapStreets.value && !snapRealTram.value);
 
-/** Count scales each kind's level price equally for every arrangement of directions. */
-export const trackMult = (l: Level, t: TrackType, tracks = 2) =>
-  kindLevelMult(t === "busway" ? "busway" : t === "tram" ? tramKind() : t === "hsr" ? "highSpeed" : "regular", l) * tracksShare(tracks, SINGLE_TRACK_COST);
-/** T-2927: the tram track the tool lays: on streets while the street snap is on */
-export const tramKind = () => (snapStreets.value && !snapRealTram.value ? "streetTram" : "tram") as "streetTram" | "tram";
+export function trackMult(l: Level, t: TrackType, tracks = 2) {
+  const spec = priceSpec(t);
+  return atLevel(spec.levelMult, l) * spec.priceScale * tracksShare(tracks, SINGLE_TRACK_COST);
+}
 /** "1.0x", "1.50x" for high-speed track */
 const multOf = (v: number, t: TrackType) => tNumber(v, { minimumFractionDigits: t === "hsr" ? 2 : 1, maximumFractionDigits: t === "hsr" ? 2 : 1 }) + "x";   // i18n-ignore
 export const multText = (l: Level, t: TrackType, tracks = 2) => multOf(trackMult(l, t, tracks), t);
@@ -36,9 +28,9 @@ export const unitPrice = (l: Level, t: TrackType, tracks = 2) => Math.round(perD
  * whose cost multiple is 1.0x too), high-speed track's included: 0.7x on the ground, 2.0x in cut and
  * cover, 2.6x in a bored tunnel at T-2619's rates. */
 export function upkeepMult(l: Level, t: TrackType, m: Parameters<typeof edgeUpkeep>[1], tracks = 2): number {
-  const at = (lev: Level, hsr: boolean, n = 2) => edgeUpkeep({ built: true, tracks: n, hsr, lengthM: 1000, levelMin: lev, levelMax: lev }, m);
-  const base = at(1, false);
-  return base > 0 ? (at(l, t === "hsr", tracks) / base) * (t === "busway" ? TRACK_SPECS.busway.upkeep : t === "tram" ? TRACK_SPECS[tramKind()].upkeep : 1) : 1;
+  const at = (lev: Level, kind: number, n = 2) => edgeUpkeep({ built: true, tracks: n, kind, lengthM: 1000, levelMin: lev, levelMax: lev }, m);
+  const base = at(1, TRACK_SPECS.regular.id);
+  return base > 0 ? at(l, priceSpec(t).id, tracks) / base : 1;
 }
 /** "0.7x upkeep" ("1.50x" for high-speed track, as the cost multiple), or "" before the money has come. */
 export function upkeepAt(l: Level, t: TrackType, m: MoneyState | null, tracks = 2): string {

@@ -25,7 +25,7 @@ import { clock, lineSeconds, startClock } from "./game/clock";
 import { getWorldFrame, HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
 import { packToLngLat, lngLatToPack } from "./game/coords";
-import { ask, buildLevel, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, tramTrack, viaTap, VIDEO } from "./game/ui";
+import { ask, buildLevel, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, trackSettings, viaTap, VIDEO } from "./game/ui";
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
 import { BAY_STRIDE } from "./map/terminalBays";
@@ -645,8 +645,8 @@ map.on("load", () => {
   effect(() => setHillshade(map, display.value.hillshade)); // T-1270
   effect(() => setBusRoadHint(map, tool.value === "bus", display.value.busOneWay)); // T-2883
   effect(() => (townVersion.value, townChanged(map))); // T-3913
-  effect(() => setTramRoadHint(map, tool.value === "track" && tramTrack.value && snapStreets.value && !snapRealTram.value)); // T-2998
-  effect(() => setRailRoadHint(map, tool.value === "track" && !tramTrack.value && snapRoads.value)); // T-3129
+  effect(() => setTramRoadHint(map, tool.value === "track" && trackSettings.value.snaps === "tram" && snapStreets.value && !snapRealTram.value)); // T-2998
+  effect(() => setRailRoadHint(map, tool.value === "track" && trackSettings.value.snaps === "rail" && snapRoads.value)); // T-3129
   startTerrainTint(map); // T-1270 stage 3
   startRealNetwork(map); // T-682
   startRealStations(map, overlay); // T-3570

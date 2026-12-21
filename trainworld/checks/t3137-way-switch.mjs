@@ -31,9 +31,11 @@ try {
     await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], tracks: 2 });
     await new Promise((d) => setTimeout(d, 600));
     const w0 = tw.world.value, y0 = P(0, 0).y, X = P(-900, 0).x;
-    const main = w0.edges.find((e) => { const a = w0.nodes.get(e.a), b = w0.nodes.get(e.b); return e.tracks === 2 && Math.abs(a.y - y0) < 1 && Math.abs(b.y - y0) < 1 && Math.min(a.x, b.x) < X && X < Math.max(a.x, b.x); })?.id;
-    const before = new Set(w0.edges.map((e) => e.id)), j = P(-900, 2);
-    const r = await cl.edit({ op: 'route', from: { kind: 'edge', edge: main, ...P(-900, 0) }, to: { kind: 'free', ...P(-600, 250), level: 0 }, pis: [], tracks: 1, design: 60, join: [j.x, j.y, null, null] });
+    const main = w0.edges.find((e) => { const a = w0.nodes.get(e.a), b = w0.nodes.get(e.b); return e.tracks === 2 && Math.abs(a.y - y0) < 1 && Math.abs(b.y - y0) < 1 && Math.min(a.x, b.x) < X && X < Math.max(a.x, b.x); });
+    const before = new Set(w0.edges.map((e) => e.id));
+    const ax = w0.nodes.get(main.a).x, bx = w0.nodes.get(main.b).x;
+    const pick = [{ piece: main.id, slot: ax < bx ? 0 : 1, s: main.lengthM * (X - ax) / (bx - ax) }, null];
+    const r = await cl.edit({ op: 'route', from: { kind: 'edge', edge: main.id, ...P(-900, 0) }, to: { kind: 'free', ...P(-600, 250), level: 0 }, pis: [], tracks: 1, design: 60, pick });
     await new Promise((d) => setTimeout(d, 800));
     const s = tw.world.value.edges.find((e) => e.tracks === 1 && !before.has(e.id));
     return { ok: r.ok, id: s?.id, a: s?.a };

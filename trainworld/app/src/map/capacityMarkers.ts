@@ -6,6 +6,7 @@
 // A junction's dot is a link to the junction's inspector, where a flyover can be built (T-080).
 // Hovering a dot says what it means (T-099). The dots sit under the demand views' canvas.
 
+import { isTram } from "../game/trackKinds";
 import { t, tNumber } from "../i18n";
 import { effect } from "@preact/signals";
 import { capacityKind } from "../game/capacityKinds";
@@ -159,7 +160,7 @@ export class CapacityMarkers {
       el.className = "cap-mark";
       el.innerHTML = capacityDot(m.rho, !!m.held);
       const node = nearestNode(w, m.x, m.y, "track");
-      const tip = capacityTip(m, level, node && (node.kind === 2 || node.kind === 3) ? "tram" : "train");
+      const tip = capacityTip(m, level, node && isTram(node) ? "tram" : "train");
       const junction = m.kind === 4 ? junctions[i] : null;
       if (junction !== null) el.classList.add("link");
       const point = (e: MouseEvent) => {
@@ -286,5 +287,5 @@ export function nearestJunction(w: WorldView, x: number, y: number): number | nu
 /** Whether a capacity spot is on tram track (T-3067): the nearest track node is a tram's. */
 export function tramSpot(w: WorldView, x: number, y: number): boolean {
   const n = nearestNode(w, x, y, "track");
-  return !!n && (n.kind === 2 || n.kind === 3);
+  return !!n && isTram(n);
 }

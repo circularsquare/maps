@@ -7,7 +7,8 @@ import { distance, money } from "../game/format";
 import { buildMode } from "../game/buildMode";
 import { metresBetween } from "../game/frame";
 import { describeIssues } from "../game/issues";
-import { autoRamp, buildWaysFor, buswayTrack, designSpeed, flyoverSpeed, highSpeed, keepPlacing, previewSlotWays, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, trackSpacing, tramTrack } from "../game/ui";
+import { autoRamp, buildWaysFor, trackSettings, trackType, designSpeed, flyoverSpeed, highSpeed, keepPlacing, previewSlotWays, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, trackSpacing, tramTrack } from "../game/ui";
+import { drawingSpec, TRACK_SPECS } from "../game/trackKinds";
 import { edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
 import { edit, say } from "../game/world";
@@ -272,13 +273,19 @@ export async function takeBackSegment(tk: Tools) {
   tk.place();
 }
 
+function routeSettings(streetLine?: number[]) {
+  const tracks = buildMode(true).count, ways = buildWaysFor(tracks);
+  const spec = drawingSpec(trackType.peek(), streetLine !== undefined);
+  const common = { tracks, through: true, design: designSpeed.peek(), ...(ways ? { ways } : {}), track: spec.id };
+  return spec === TRACK_SPECS.streetTram ? { ...common, streetLine, ramp: false }
+    : { ...common, flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), ramp: autoRamp.peek() && !trackSettings.peek().plain };
+}
+
 export function routeReq(tk: Tools, to: RouteEnd, by: { edge: number } | null = tk.hoverBeside, at: Snap | null = tk.hover) {
   // T-5437: a start placed beside track is on the line there whatever the end is
   const from = tk.start!.beside ?? 0xffffffff, end = by && to.kind === "free" ? by.edge : 0xffffffff;
   const beside: { beside?: [number, number] } = from !== 0xffffffff || end !== 0xffffffff ? { beside: [from, end] } : {};
-  const count = buildMode(true).count;
-  const ways = buildWaysFor(count);
-  return { from: tk.start!.end, to, pis: [], tracks: count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), ...(ways ? { ways } : {}), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...beside, ...joinReq(tk, at) };
+  return { from: tk.start!.end, to, pis: [], ...routeSettings(), ...beside, ...joinReq(tk, at) };
 }
 
 /** T-5172 (Slice 4): a route's `RouteAsk.pick`, from the start's and `at`'s `Snap.pick`; nothing when neither has one */
@@ -306,11 +313,7 @@ export function streetMove(tk: Tools, px: number, py: number) {
 export function streetReq(tk: Tools, r: StreetRoute, at: Snap | null = tk.hover) {
   const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: tk.freeLevel() });
   const to = at && at.kind !== "free" ? tk.endOf(at) : free(r.last);
-  // T-3129: rail on roads is an ordinary route through the fitted corners, as the real snap's
-  const count = buildMode(true).count;
-  const ways = buildWaysFor(count);
-  if (!tramTrack.peek()) return { from: tk.start!.end, to, pis: r.pis, tracks: count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), ...(ways ? { ways } : {}), hsr: highSpeed.peek(), tram: false, ramp: autoRamp.peek(), ...joinReq(tk, at) };
-  return { from: tk.start!.end, to, pis: r.pis, tracks: count, through: true, design: designSpeed.peek(), ...(ways ? { ways } : {}), hsr: false, tram: true, street: true, streetLine: r.line, ramp: false, ...joinReq(tk, at) };
+  return { from: tk.start!.end, to, pis: r.pis, ...routeSettings(r.line), ...joinReq(tk, at) };
 }
 
 /** A real route's request (T-727d): from the start, or on open ground from the route's first
@@ -318,9 +321,7 @@ export function streetReq(tk: Tools, r: StreetRoute, at: Snap | null = tk.hover)
 export function realReq(tk: Tools, r: RealRoute, at: Snap | null = tk.hover) {
   const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: tk.freeLevel() });
   const se = tk.start!.end;
-  const count = buildMode(true).count;
-  const ways = buildWaysFor(count);
-  return { from: se.kind === "free" ? free(r.first) : se, to: at && at.kind !== "free" ? tk.endOf(at) : free(r.last), pis: r.pis, tracks: count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), ...(ways ? { ways } : {}), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...joinReq(tk, at) };
+  return { from: se.kind === "free" ? free(r.first) : se, to: at && at.kind !== "free" ? tk.endOf(at) : free(r.last), pis: r.pis, ...routeSettings(), ...joinReq(tk, at) };
 }
 
 /** Ask for the ghost of a segment from the start to the pointer; true if asked. */
@@ -370,8 +371,8 @@ export function requestPreview(tk: Tools): boolean {
 
 /** T-4210, T-5443: the drawing tool's settings for a ghost laid on the page, as `routeReq` sends them */
 export function tangentSpec(tk: Tools): TangentSpec {
-  const busway = buswayTrack.peek(), tram = tramTrack.peek();
-  return { level: tk.freeLevel(), design: designSpeed.peek(), hsr: highSpeed.peek(), kind: busway ? 4 : tram ? 3 : 0, tracks: buildMode(true).count, spacing: busway ? 4 : trackSpacing.peek(), tram };
+  const { kind, plain } = trackSettings.peek();
+  return { level: tk.freeLevel(), design: designSpeed.peek(), kind: kind.id, tracks: buildMode(true).count, spacing: plain ? 4 : trackSpacing.peek() };
 }
 
 /** T-5443: whether the worker lays the segment to `h` as the tangent route from its start, which the page can lay too:
@@ -523,7 +524,8 @@ export function heightOf(tk: Tools, e: RouteEnd, lx: number, ly: number): number
 /** T-3260: Ctrl held while a segment is drawn on from track: the segment runs straight on from its start.
  * T-3608: only with the street snap switch off; with it on, Ctrl just pauses the snap and the end is free. */
 export function straightOn(tk: Tools): boolean {
-  const switchOn = tramTrack.peek() ? snapStreets.peek() && !snapRealTram.peek() : snapRoads.peek();
+  const snaps = trackSettings.peek().snaps;
+  const switchOn = snaps === "tram" ? snapStreets.peek() && !snapRealTram.peek() : snaps === "rail" && snapRoads.peek();
   return tk.noSnap && !!tk.start?.dir && !tk.real.active && !tk.street.isOn && !switchOn;
 }
 

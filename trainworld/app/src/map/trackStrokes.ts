@@ -3,6 +3,7 @@
 // `networkLines.ts`). Kept free of worker-only imports (`lineBands`, `corridors`, `terminalBays`,
 // `facilityPlace`, `buildingNet`) so main-thread callers never pull worker code into the UI bundle.
 
+import { trackLook } from "../game/trackKinds";
 import { LANE_ONE } from "./networkTypes";
 import type { PreviewAnswer } from "../workers/clockClient";
 import type { ClockEdge } from "../workers/protocol";
@@ -389,7 +390,7 @@ export function strokesFromRows(
 ): Strokes {
   const b = new StrokeBuilder(false, MIN_SEG_M);
   for (const { pts, row: e, drawn } of pieces) {
-    const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0);
+    const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (trackLook(e) === "tram" ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0);
     addDrawn(b, pts, e.id, flags, e.tracks, e.kind ?? 0, drawn);
   }
   return b.build();

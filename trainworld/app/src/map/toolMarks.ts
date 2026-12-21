@@ -7,7 +7,7 @@ import { distance, unitMetres } from "../game/format";
 import { heldLegs } from "./cellLegs";
 import { clickWaiting } from "./toolWait";
 import { metresBetween } from "../game/frame";
-import { buildLevel, besideOn, buswayTrack, singleTrack, stationKind, tool, tramTrack } from "../game/ui";
+import { buildLevel, besideOn, singleTrack, stationKind, tool, trackType } from "../game/ui";
 import { clickWorld } from "./clickMap";
 import { endNode } from "./trackDraw";
 import { pinned, reachOn } from "./trackReach";
@@ -26,7 +26,7 @@ import { circleOnScreen, drawTangent, endHeading } from "./curveCircle";
 import { keepKids, placeAt, shiftPlaced } from "./screenPlace";
 import { curveLabels, legCurveLabels, placeCurveLabels, placementTag, rampLabels, slowestFirst, wayArrow } from "./trackTagRows";
 import { MODE_ICON_COLOURS } from "../game/palette";
-import { TRACK_SPECS } from "../game/trackKinds";
+import { drawingSpec } from "../game/trackKinds";
 import { logShare } from "./modeBar";
 import { NEAR_BAR_LO, NEAR_BAR_HI, BESIDE_PX, type Snap, tooFarText, withName } from "./toolParts";
 import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtRoads, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords, roadCheck, boxSpot } from "./stationTool";
@@ -354,7 +354,7 @@ export function placeMarks(tk: Tools) {
   } else if (t === "track" && tk.ghostStart && h && !tk.snapped && tk.tooFar(h, tk.ghostStart)) {
     showTag(tk, tooFarText(), true, ...at!);
   } else if (t === "track" && tk.ghostStart && h && (pv || tk.waiting())) {
-    const rows: HTMLDivElement[] = pv ? placementTag(pv, buildLevel.peek(), !tramTrack.peek() ? TRACK_SPECS.regular : buswayTrack.peek() ? TRACK_SPECS.busway : tk.street.active ? TRACK_SPECS.streetTram : TRACK_SPECS.tram) : [document.createElement("div")];
+    const rows: HTMLDivElement[] = pv ? placementTag(pv, buildLevel.peek(), drawingSpec(trackType.peek(), tk.street.active)) : [document.createElement("div")];
     if (activeSlotConflict) {
       const warn = document.createElement("div");
       warn.className = "bad";

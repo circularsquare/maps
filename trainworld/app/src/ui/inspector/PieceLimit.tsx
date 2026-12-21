@@ -7,7 +7,7 @@ import { speed } from "../../game/format";
 import { t } from "../../i18n";
 import { edit } from "../../game/world";
 import { withShown } from "../../game/pieceAhead";
-import { TRACK_SPECS } from "../../game/trackKinds";
+import { specOf, TRACK_SPECS } from "../../game/trackKinds";
 import type { TrackEdge } from "../../game/types";
 import { Row } from "../widgets";
 import { buswaySpeeds } from "../../map/busSpeeds";
@@ -15,7 +15,10 @@ import { buswaySpeeds } from "../../map/busSpeeds";
 import { LIMIT_MIN as MIN, nextLimit } from "../../game/pieceLimit";
 
 /** The top speed of a piece's kind of track, km/h (the sim's `TrackKind::v_cap_on`): street tram track keeps 60 only at grade (T-4438), which is under half a level off the ground (`roads::off_ground`). */
-export const kindTop = (e: TrackEdge) => (e.kind === 2 && (e.levelMin >= 0.5 || e.levelMax <= -0.5) ? TRACK_SPECS.tram.vCapKmh : e.kind ? TRACK_SPECS[e.kind === 4 ? "busway" : e.kind === 2 ? "streetTram" : "tram"].vCapKmh : e.hsr ? 320 : 160);
+export const kindTop = (e: TrackEdge) => {
+  const spec = specOf(e);
+  return spec === TRACK_SPECS.streetTram && (e.levelMin >= 0.5 || e.levelMax <= -0.5) ? TRACK_SPECS.tram.vCapKmh : spec.vCapKmh;
+};
 
 /** What a piece keeps when `kmh` is asked (the sim's `piece_limit`): a limit at or over its top is none (T-3525). */
 const kept = (e: TrackEdge, kmh: number) => (kmh <= 0 || kmh >= kindTop(e) ? 0 : Math.max(MIN, kmh));

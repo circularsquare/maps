@@ -5,6 +5,7 @@
 // it as one undoable edit, Escape puts the square back. Constructed track cannot be reshaped (SPEC
 // 6.4).
 
+import { trackLook } from "../game/trackKinds";
 import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import { lngLatToPack, packToLngLat } from "../game/coords";
@@ -54,7 +55,7 @@ export function parseEdgePis(d: Float64Array): EdgePi[] {
 const toInput = (p: EdgePi): PiInput => ({ x: p.x, y: p.y, level: p.level as Level, radius: p.radius });
 
 function edgePreviewStrokes(a: PreviewAnswer, bad: boolean, d: TrackEdge | undefined) {
-  return strokesFromPreview(a.pts, bad, a.speeds, false, a.marks, a.lanes ?? (d?.tracks === 1 ? 0 : 255), !!d?.hsr, !!d?.kind, !!a.member);
+  return strokesFromPreview(a.pts, bad, a.speeds, false, a.marks, a.lanes ?? (d?.tracks === 1 ? 0 : 255), !!d?.hsr, trackLook(d ?? {}) === "tram", !!a.member);
 }
 
 export class EdgeEditor {

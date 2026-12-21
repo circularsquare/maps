@@ -1,7 +1,8 @@
 // Track snapping, join picking, beside-track snapping, and edge/node caches (T-5108, moved out of tools.ts).
 
 import { buildMode } from "../game/buildMode";
-import { besideOn, singleTrack, stationOnTram, tool, trackSpacing } from "../game/ui";
+import { besideOn, singleTrack, stationOnTram, trackSettings, tool, trackSpacing } from "../game/ui";
+import { isTram, joins, specOf, TRACK_SPECS } from "../game/trackKinds";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear, nodesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
@@ -42,7 +43,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   // T-1870: a station goes on the track at the pointer, never pulled to a node within the radius
   // (zoomed out that was a long stretch of track), nor moved along it where it does not fit (R43)
   nodes &&= !station;
-  // T-3889: tram track joins train track, so every track is a snap target whichever is picked
+  const drawing = trackSettings.peek().kind;
   const singleEndFan = !station && nodes && trackTool && singleTrack.peek();
   // (slot targets lie on the drawn track ends, pushed apart by up to a few SLOT_MIN_GAP_PX where tracks lie close)
   const nearNodes = at && nodes ? nodesNear(w, at[0], at[1], (TRACK_NODE_PX + (singleEndFan ? 3 * SLOT_MIN_GAP_PX : 0)) * at[2] + pad) : null;
@@ -51,6 +52,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   const startNodeId = tk.start ? endNode(tk.start.end) : undefined;
   for (const node of nodes ? nearNodes ?? w.nodes.values() : []) {
     if (node.bus || node.port || node.brtStation) continue; // a bus stop, a port (T-2194) or a BRT station (T-3378) is no track to build on (T-1464)
+    if (trackTool && !joins(drawing, specOf(node))) continue;
     if (nodeOff(node.id, node.builtPorts)) continue; // T-3560, T-4400, T-4407
     const [lx, ly] = toLocal(node.lng, node.lat);
     const [x, y] = tk.screen(lx, ly);
@@ -82,6 +84,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
     for (const [node, { edge, fromA }] of doubleEnds(tk, w).loose) {
       const pts = n.edgePts.get(edge), nd = w.nodes.get(node);
       if (!pts || !nd || pts.length < 6 || nodeOff(node, nd.builtPorts)) continue;
+      if (!joins(drawing, specOf(nd))) continue;
       const [lx, ly] = toLocal(nd.lng, nd.lat), [x, y] = tk.screen(lx, ly);
       const k = fromA ? 3 : pts.length - 6;
       const [x1, y1] = tk.screen(pts[k], pts[k + 1]);
@@ -109,15 +112,23 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   const offEdges = hidden.levels || hidden.modes || hidden.blueprints ? new Set(w.edges.filter(edgeOff).map((e) => e.id)) : null;
   // each edge's nearest point within reach, px (width counts across the track, not past its ends)
   const near: { d: number; raw: number; pastEnd: number; hit: Snap }[] = [];
-  const tramOnly = station && !tk.autoProbe ? stationOnTram.peek() : null, tramOf = station ? tramEdgeSet(tk, w) : null, buswayOf = station ? buswayEdgeSet(tk, w) : null;
-  const byId = !station ? edgeById(tk, w) : null;
+  const byId = edgeById(tk, w);
+  const family = station && !tk.autoProbe ? (stationOnTram.peek() ? TRACK_SPECS.tram.family : TRACK_SPECS.regular.family) : null;
+  const acceptsStation = (edge: number) => {
+    const e = byId.get(edge);
+    if (!e) return false;
+    const f = specOf(e).family;
+    return family === null ? f === TRACK_SPECS.regular.family || f === TRACK_SPECS.tram.family : f === family;
+  };
   const perPx = trackTool || station ? kAtY(fy) / tk.pxPerMetre(fx, fy) : 0;
   const drawTracks = trackTool ? buildMode(true).count : 0;
   for (const { edge, pts, ks } of nearEdges ?? [...n.edgePts].map(([edge, pts]) => ({ edge, pts, ks: null }))) {
     if (offEdges?.has(edge)) continue;
     if (trackTool) {
-      const e = byId!.get(edge), r = e ? railHit(pts, e, fx, fy, perPx, laneOff) : null;
-      if (!e || !r || r.px > edgePx) continue;
+      const e = byId.get(edge);
+      if (!e || !joins(drawing, specOf(e))) continue;
+      const r = railHit(pts, e, fx, fy, perPx, laneOff);
+      if (!r || r.px > edgePx) continue;
       const hit: Extract<Snap, { kind: "edge" }> = { kind: "edge", edge, lx: r.x, ly: r.y };
       if (!r.same) {
         hit.pick = { piece: edge, slot: r.slot, s: fractionAlong(pts, r.x, r.y) * e.lengthM };
@@ -125,10 +136,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
       near.push({ d: r.px, raw: r.px, pastEnd: 0, hit });
       continue;
     }
-    // T-4010: a train station goes on train track only and a tram stop on tram track only
-    if (tramOnly !== null && tramOf!.has(edge) !== tramOnly) continue;
-    // a busway holds no station: the pointer on one is a BRT station beside it (Auto picks the bus kind)
-    if (buswayOf?.has(edge)) continue;
+    if (station && !acceptsStation(edge)) continue;
     let eb = Infinity, pastEnd = 0, across = 0, hasSeg = false, eh: Extract<Snap, { kind: "edge" }> | null = null;
     for (let j = 0, k = ks ? ks[0] : 0; ks ? j < ks.length : k + 5 < pts.length; j++, k = ks ? ks[j] : k + 3) {
       const [x0, y0] = tk.screen(pts[k], pts[k + 1]);
@@ -160,7 +168,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   }
   if (!near.length) {
     if (station && !tk.noSnap) {
-      const end = danglingEndSnap(tk, w, n, fx, fy, offEdges, tramOnly, tramOf, buswayOf);
+      const end = danglingEndSnap(tk, w, n, fx, fy, offEdges, acceptsStation);
       if (end) return end;
     }
     return { kind: "free", lx: fx, ly: fy };
@@ -168,16 +176,16 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   // T-5121 / T-5201: when drawing track over a parallel bundle with an existing crossover, ignore the collinear
   // full-S crossover single (the sim refuses splitting it anyway, and it must never win or catch rejected bundle hits).
   const isXo = (hit: Snap) => {
-    if (!byId || hit.kind !== "edge") return false;
+    if (station || hit.kind !== "edge") return false;
     const e = byId.get(hit.edge);
     return !!e && e.tracks === 1 && !!e.offsets && isFullS(e.offsets);
   };
-  const hasMulti = byId ? near.some((c) => c.hit.kind === "edge" && (byId.get(c.hit.edge)?.tracks ?? 0) >= 2) : false;
+  const hasMulti = !station ? near.some((c) => c.hit.kind === "edge" && (byId.get(c.hit.edge)?.tracks ?? 0) >= 2) : false;
   const candidates = hasMulti ? near.filter((c) => !isXo(c.hit)) : near;
   if (!candidates.length) return { kind: "free", lx: fx, ly: fy };
   candidates.sort((a, b) => {
     const dd = a.d - b.d;
-    if (byId && Math.abs(dd) < 0.5) {
+    if (!station && Math.abs(dd) < 0.5) {
       const xa = isXo(a.hit) ? 1 : 0, xb = isXo(b.hit) ? 1 : 0;
       if (xa !== xb) return xa - xb;
     }
@@ -186,7 +194,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   if (!station) {
     for (const { hit } of candidates) {
       if (hit.kind !== "edge" || !trackTool) return hit;
-      const edge = byId!.get(hit.edge)!;
+      const edge = byId.get(hit.edge)!;
       if (edge.tracks < 2) return hit;
       if (singleTrackDraw && (hit.pick ? onStartTrack(startSlots, hit.pick) : startSlots !== null)) continue;
       if (drawTracks <= 1 || !hit.pick) return hit;
@@ -220,9 +228,7 @@ function danglingEndSnap(
   fx: number,
   fy: number,
   offEdges: Set<number> | null,
-  tramOnly: boolean | null,
-  tramOf: Set<number> | null,
-  buswayOf: Set<number> | null,
+  acceptsStation: (edge: number) => boolean,
 ): Spot | null {
   const k = kAtY(fy) || 1;
   const maxReach = Math.hypot(STATION_END_SNAP_M, edgePad(n) / k + STATION_END_SIDE_M) * k;
@@ -237,8 +243,7 @@ function danglingEndSnap(
     if (!edges || edges.length !== 1) continue;
     const edgeId = edges[0];
     if (offEdges?.has(edgeId)) continue;
-    if (tramOnly !== null && tramOf!.has(edgeId) !== tramOnly) continue;
-    if (buswayOf?.has(edgeId)) continue;
+    if (!acceptsStation(edgeId)) continue;
     const e = lay.byId.get(edgeId);
     const pts = n.edgePts.get(edgeId);
     if (!e || !pts || pts.length < 6) continue;
@@ -481,23 +486,13 @@ export function doubleEnds(tk: Tools, w: NonNullable<ReturnType<typeof world.pee
   return tk.doubleIndex;
 }
 
-/** the ids of the world's tram edges (T-2926), kept while its edges are the same */
-export function tramEdgeSet(tk: Tools, w: NonNullable<ReturnType<typeof world.peek>>): Set<number> {
-  if (tk.tramEdges?.edges !== w.edges) tk.tramEdges = { edges: w.edges, set: new Set(w.edges.filter((e) => e.kind === 2 || e.kind === 3).map((e) => e.id)) };
-  return tk.tramEdges.set;
-}
-
-export function buswayEdgeSet(tk: Tools, w: NonNullable<ReturnType<typeof world.peek>>): Set<number> {
-  if (tk.buswayEdges?.edges !== w.edges) tk.buswayEdges = { edges: w.edges, set: new Set(w.edges.filter((e) => e.kind === 4).map((e) => e.id)) };
-  return tk.buswayEdges.set;
-}
-
 /** whether a station spot is on tram track (T-2926) */
 export function tramSpot(tk: Tools, s: Snap | null | undefined): boolean {
   const w = clickWorld();
   if (!s || !w) return false;
   if (s.kind === "free") return false;
-  return s.kind === "node" ? [2, 3].includes(w.nodes.get(s.node)?.kind ?? 0) : tramEdgeSet(tk, w).has(s.edge);
+  const piece = s.kind === "node" ? w.nodes.get(s.node) : edgeById(tk, w).get(s.edge);
+  return !!piece && isTram(piece);
 }
 
 /** T-1685: with Snap beside on, open ground within BESIDE_PX of track: the nearest piece, and the pointer's spot

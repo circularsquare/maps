@@ -12,7 +12,7 @@ import { tracksLook } from "../workers/protocolState";
 import { ahead, shown, type Show } from "./pending";
 import { blueprintTotalNow, constructTotalNow } from "./quotes";
 import { LIMIT_MIN } from "./pieceLimit";
-import { TRACK_SPECS } from "./trackKinds";
+import { TRACK_SPECS, joins, kindOf, specOf } from "./trackKinds";
 import type { TrackEdge, WorldView } from "./types";
 import { linesByNum, stationsById, world } from "./world";
 import { WHOLE_PIECE } from "../workers/protocolEdits";
@@ -24,14 +24,13 @@ const wholeOf = (op: { edges: number[]; parts?: number[] }) => (op.parts ? op.ed
 const ST_BLUEPRINT = 2;
 
 /** an edit's track type (`edgesKind`: 1 regular, 2 high speed, 3 tram) as the track model numbers it */
-const KIND_OF_OP = { 1: 0, 2: 1, 3: 3 } as const;
-/** the track model's number for an edge's type */
-const kindOf = (e: TrackEdge): 0 | 1 | 2 | 3 | 4 => (e.hsr ? 1 : ((e.kind ?? 0) as 0 | 2 | 3 | 4));
+const KIND_OF_OP = { 1: TRACK_SPECS.regular, 2: TRACK_SPECS.highSpeed, 3: TRACK_SPECS.tram } as const;
 
 /** `kmh` as the piece keeps it (the sim's `piece_limit`): none at or over its top speed, never under the floor */
 function keptLimit(e: TrackEdge, kmh: number): number {
   // a street tram piece keeps a limit up to tram track's cap, as it may run raised (the sim's `piece_limit`, T-4438)
-  const top = e.kind ? TRACK_SPECS[e.kind === 4 ? "busway" : "tram"].vCapKmh : e.hsr ? 320 : 160;
+  const spec = specOf(e);
+  const top = spec === TRACK_SPECS.streetTram ? TRACK_SPECS.tram.vCapKmh : spec.vCapKmh;
   return kmh <= 0 || kmh >= top ? 0 : Math.max(LIMIT_MIN, kmh);
 }
 
@@ -107,8 +106,8 @@ export function pieceGuess(op: EditOp): Show | null {
       return edges.size || raw ? show : null;
     }
     case "edgesKind": {
-      const b = byId(), kind = KIND_OF_OP[op.kind], edges = new Map<number, EdgeLook>();
-      for (const id of op.edges) { const e = b.get(id); if (e && !e.built && e.tracks >= 1 && e.kind !== 4 && kindOf(e) !== kind) edges.set(id, { kind }); }
+      const b = byId(), spec = KIND_OF_OP[op.kind], edges = new Map<number, EdgeLook>();
+      for (const id of op.edges) { const e = b.get(id); if (e && !e.built && e.tracks >= 1 && joins(specOf(e), spec) && kindOf(e) !== spec.id) edges.set(id, { kind: spec.id }); }
       return edges.size ? { edges } : null;
     }
     case "edgesLevel": {

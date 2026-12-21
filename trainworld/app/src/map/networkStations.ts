@@ -1,6 +1,7 @@
 // Worker-only station platform shapes, station boxes, wedges, planned platform boxes,
 // station buildings, car parks/waiting rooms, and passages/bridges. Extracted from `network.ts`.
 
+import { isTram } from "../game/trackKinds";
 import { BOX_TOUCH_M, DEMAND_MERGE_M, offsetsReach, polylineGap } from "../game/complexes";
 import { packToLngLat } from "../game/coords";
 import { hasUpgrade, UPGRADE } from "../game/upgrades";
@@ -509,7 +510,7 @@ export function buildStations(
       outsideSeen.set(n.id, { side, ways: waysAt, c: base.line, rh: s.rightHand, v, edges: edgesRead, nodes: nodesRead });
       return v;
     };
-    const one = isOne ? oneBox(n, outside, !!(n.kind || n.brtStation), end) : null;
+    const one = isOne ? oneBox(n, outside, !!(isTram(n) || n.brtStation), end) : null;
     if (!outsideRead && stDirty) outsideSeen.delete(n.id);
     if (one) {
       const was = c.one;
@@ -525,7 +526,7 @@ export function buildStations(
     stationAxis[i * 2 + 1] = c.ay;
     stationShape.set(box.shape, i * 4);
     stationLine.set(box.line, i * 2 * PLATFORM_POINTS);
-    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | ((pe?.tracks === 2 && !one) || split ? 16 : 0) | (one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0) | spanFlags(boxSpans(c)[0]) | (n.kind || n.brtStation ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
+    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | ((pe?.tracks === 2 && !one) || split ? 16 : 0) | (one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0) | spanFlags(boxSpans(c)[0]) | (isTram(n) || n.brtStation ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
     return c !== prevC;
   };
   let stPatch: NetPatch["stations"];
@@ -722,7 +723,7 @@ export function buildStations(
     const end = n.anchor === undefined && pts?.length ? { first: way(n.id, ids[0]), pts, atA: pe0.a === n.id } : undefined;
     for (const span of stationSpans(n.slotOffs, n.plannedSlots, true, end, n.lineOffs, n.faces)) {
       const { sh, half } = spanBox(sh0, perM, span);
-      planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | spanFlags(span) | (n.kind || n.brtStation ? ST_TRAM : 0), sh, half });
+      planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | spanFlags(span) | (isTram(n) || n.brtStation ? ST_TRAM : 0), sh, half });
     }
   }
   const plannedStations = planBoxes.length ? (() => {

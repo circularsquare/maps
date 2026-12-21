@@ -1,5 +1,6 @@
 // Edits: `apply` and its helpers (T-2374).
 
+import { specOf, TRACK_SPECS } from "../game/trackKinds";
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { isCity } from "../game/cities";
 import { headwaysFor, NEW_LINE } from "../game/newLine";
@@ -32,7 +33,33 @@ function endArr(e: RouteEnd): number[] {
   if (e.kind === "endOf") throw new Error("T-4214: a run end not read as a node");
   return [2, e.edge, e.x, e.y, 0];
 }
-export function freeEnds(at: Extract<StationAt, { kind: "free" }>): Float64Array {
+type FreeStation = Extract<StationAt, { kind: "free" }>;
+const freeFields: Record<keyof FreeStation, true> = {
+  kind: true, x0: true, y0: true, x1: true, y1: true, level: true, tracks: true, track: true, one: true, pick: true,
+};
+const routeFields: Record<keyof RouteAsk, true> = {
+  from: true, to: true, pis: true, tracks: true, through: true, design: true, track: true, streetLine: true,
+  ramp: true, beside: true, pick: true, flyover: true, spacing: true, ways: true,
+};
+
+function setTrack(a: TrackApi, req: (RouteAsk & { op?: "route"; kind?: "preview" }) | FreeStation) {
+  const fields = req.kind === "free" ? freeFields : routeFields;
+  for (const key of Object.keys(req)) {
+    if (Object.hasOwn(fields, key)) continue;
+    if (req.kind === "preview" && (key === "kind" || key === "seq")) continue;
+    if (key === "op" && "op" in req && req.op === "route") continue;
+    throw new Error(`Unknown track request field ${key}`);
+  }
+  const id = req.track === undefined ? TRACK_SPECS.regular.id : req.track;
+  if (!Number.isInteger(id)) throw new Error(`Invalid track kind ${id}`);
+  const spec = specOf(id);
+  a.set_route_kind(spec.id);
+  a.set_route_hsr(spec === TRACK_SPECS.highSpeed);
+  return spec;
+}
+
+export function freeEnds(a: TrackApi, at: FreeStation): Float64Array {
+  setTrack(a, at);
   return new Float64Array([0, 0, at.x0, at.y0, at.level, 0, 0, at.x1, at.y1, at.level]);
 }
 export function pisArr(p: PiInput[]): Float64Array {
@@ -254,7 +281,7 @@ function applyInner(op: EditOp): Applied {
             ? a.add_station(1, op.at.node, 0, 0, op.platform, op.name)
             : op.at.kind === "edge"
               ? a.add_station(STATION_KIND, op.at.edge, op.at.x, op.at.y, op.platform, op.name)
-              : (a.set_route_kind(op.at.tram ? 3 : 0), a.set_route_hsr(!!op.at.hsr), a.add_free_station(freeEnds(op.at), op.at.tracks, op.platform, op.name));
+              : a.add_free_station(freeEnds(a, op.at), op.at.tracks, op.platform, op.name);
       return { r, stations: r === 0 ? [...a.last_stations()] : undefined };
     }
     case "addPort":
@@ -794,7 +821,7 @@ export function removalSpansAnswer(edges: number[], parts: number[], stations: n
 /** T-1685: the pieces a route beside track runs along, for `set_route_beside` (none: u32::MAX) */
 const besideOf = (r: { beside?: [number, number] }): [number, number] => r.beside ?? [0xffffffff, 0xffffffff];
 /** The design speed new track is laid for, km/h, where the request names none */
-export const designOf = (r: { design?: number }) => r.design ?? 160;
+export const designOf = (r: { design?: number }) => r.design ?? TRACK_SPECS.regular.vCapKmh;
 /** T-4701, T-4870: the target speed and the kind of track a reshape (a corner or node dragged) lays its corners for,
  * set alike for its preview while dragging and its edit at the drop */
 export function reshapeFor(a: TrackApi, r: { design?: number; hsr?: boolean }) {
@@ -805,19 +832,19 @@ export function reshapeFor(a: TrackApi, r: { design?: number; hsr?: boolean }) {
  * and `preview_route` take them. */
 export function routeArgs(a: TrackApi, r: RouteAsk): [Float64Array, Float64Array, number, boolean] {
   // an ask from outside the typed code (a check script, a stale caller) with no count would reach the model as 0 tracks and build nothing
-  if (!r.busway && !(Number.isInteger(r.tracks) && r.tracks >= 1 && r.tracks <= MAX_TRACKS)) throw new Error(`route ask: tracks must be a whole number from 1 to ${MAX_TRACKS}, got ${r.tracks}`);
+  const spec = setTrack(a, r);
+  const busway = spec === TRACK_SPECS.busway, street = spec === TRACK_SPECS.streetTram;
+  if (!busway && !(Number.isInteger(r.tracks) && r.tracks >= 1 && r.tracks <= MAX_TRACKS)) throw new Error(`route ask: tracks must be a whole number from 1 to ${MAX_TRACKS}, got ${r.tracks}`);
   a.set_route_tangent(!!r.through);
   a.set_design_speed(designOf(r));
   a.set_flyover_speed(r.flyover ?? 80);
-  a.set_track_spacing(r.busway || (r.tram && r.street) ? 4 : r.spacing ?? 4);
-  a.set_route_ways(new Uint8Array(r.busway ? [] : r.ways ?? []));
-  a.set_route_kind(r.busway ? 4 : r.tram ? (r.street ? 2 : 3) : 0);
-  a.set_route_street(new Float64Array(r.tram && r.street ? r.streetLine ?? [] : []));
-  a.set_route_hsr(!!r.hsr);
+  a.set_track_spacing(busway || street ? 4 : r.spacing ?? 4);
+  a.set_route_ways(new Uint8Array(busway ? [] : r.ways ?? []));
+  a.set_route_street(new Float64Array(street ? r.streetLine ?? [] : []));
   a.set_route_ramp(!!r.ramp);
   a.set_route_beside(...besideOf(r));
   const pk = (p?: RouteTrackPick | null): [number, number, number, number] => (p ? [p.piece, p.slot, p.s, p.slot2 ?? -1] : [-1, -1, NaN, -1]);
   a.set_route_pick(new Float64Array([...pk(r.pick?.[0]), ...pk(r.pick?.[1])]));
   // T-3092: with ramps on, new junctions on double track are laid as flyovers
-  return [new Float64Array([...endArr(r.from), ...endArr(r.to)]), pisArr(r.pis), r.busway ? 2 : r.tracks, !!r.ramp]; // (T-3378: a busway is always double)
+  return [new Float64Array([...endArr(r.from), ...endArr(r.to)]), pisArr(r.pis), busway ? 2 : r.tracks, !!r.ramp]; // (T-3378: a busway is always double)
 }

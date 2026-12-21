@@ -190,16 +190,17 @@ try {
   // 3: 320 km/h
   await page.evaluate(async () => { const ui = await import('/src/game/ui.ts'); ui.setTrackType('hsr'); ui.designSpeed.value = 320; });
   const hs = await page.evaluate(async (o) => {
+    const { TRACK_SPECS } = await import('/src/game/trackSpecs.ts');
     const tw = window.tw, c = tw.client;
     const ids = () => new Set(tw.world.value.edges.map((e) => e.id));
     const q0 = { x: o.x - 2000, y: o.y - 2500 }, q1 = { x: o.x + 1000, y: o.y - 2500 };
     let b = ids();
-    let a = await c.edit({ op: 'route', from: { kind: 'free', ...q0, level: 0 }, to: { kind: 'free', ...q1, level: 0 }, pis: [], tracks: 2, through: true, design: 320, hsr: true });
+    let a = await c.edit({ op: 'route', from: { kind: 'free', ...q0, level: 0 }, to: { kind: 'free', ...q1, level: 0 }, pis: [], tracks: 2, through: true, design: 320, track: TRACK_SPECS.highSpeed.id });
     if (!a.ok) return { err: 'straight ' + a.issues.join() };
     const straight = tw.world.value.edges.find((e) => !b.has(e.id)).id, joint = a.node;
     b = ids();
     const off = 15 * Math.PI / 180;
-    a = await c.edit({ op: 'route', from: { kind: 'node', node: joint }, to: { kind: 'free', x: q1.x + 5000 * Math.cos(off), y: q1.y - 5000 * Math.sin(off), level: 0 }, pis: [], tracks: 2, through: true, design: 320, hsr: true });
+    a = await c.edit({ op: 'route', from: { kind: 'node', node: joint }, to: { kind: 'free', x: q1.x + 5000 * Math.cos(off), y: q1.y - 5000 * Math.sin(off), level: 0 }, pis: [], tracks: 2, through: true, design: 320, track: TRACK_SPECS.highSpeed.id });
     if (!a.ok) return { err: 'curve ' + a.issues.join() };
     const curve = tw.world.value.edges.find((e) => !b.has(e.id)).id;
     return { straight, curve, joint };

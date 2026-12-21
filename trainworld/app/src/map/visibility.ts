@@ -3,6 +3,7 @@
 // T-4400). A view setting only: hidden lines still run, hidden track still carries them. What is hidden is not
 // drawn and is skipped by picks, snaps and the select tool (T-3560); a ramp fades out toward a hidden level.
 
+import { isTram } from "../game/trackKinds";
 import { LEVEL_MAX, type Level } from "../game/types";
 import { levelOfCode } from "./levelCode";
 import type { TransitMode } from "../game/transitModes";
@@ -83,7 +84,7 @@ export const modesHidden = (bits: number) => bits !== 0 && (bits & ~hidden.modes
 /** A track stroke's kind (its network.ts flags) as its `MODE_BIT`: a busway is the buses' */
 export const strokeMode = (flags: number) => ((flags & F_BUSWAY) !== 0 ? MODE_BIT.bus : (flags & F_TRAM) !== 0 ? MODE_BIT.tram : (flags & F_HSR) !== 0 ? MODE_BIT.hsr : MODE_BIT.train);
 /** A track edge's kind as its `MODE_BIT` (`TrackEdge.kind` 4 a busway, 2 and 3 tram track) */
-export const edgeMode = (e: { hsr?: boolean; kind?: number }) => (e.kind === 4 ? MODE_BIT.bus : e.kind ? MODE_BIT.tram : e.hsr ? MODE_BIT.hsr : MODE_BIT.train);
+export const edgeMode = (e: { hsr?: boolean; kind?: number }) => (e.kind === 4 ? MODE_BIT.bus : isTram(e) ? MODE_BIT.tram : e.hsr ? MODE_BIT.hsr : MODE_BIT.train);
 
 /** Whether station `id` is hidden: blueprint hidden, on a hidden level, or every kind of line and track at it hidden. */
 export function stationOff(id: string, built?: boolean): boolean {

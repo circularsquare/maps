@@ -492,7 +492,7 @@ async function dispatch(msg: ToClock) {
 };
 
 let maskedRoute = "";
-const routeKey = (r: RouteAsk) => `${cs.trackVersion}|${JSON.stringify([r.from, r.to, r.pis, r.tracks, !!r.through, designOf(r), r.flyover ?? null, r.spacing ?? null, r.ways ?? null, !!r.hsr, !!r.tram, !!r.street, r.street ? r.streetLine ?? null : null, !!r.ramp, r.beside ?? null, r.pick ?? null])}`;
+const routeKey = (r: RouteAsk) => `${cs.trackVersion}|${JSON.stringify([r.from, r.to, r.pis, r.tracks, !!r.through, designOf(r), r.flyover ?? null, r.spacing ?? null, r.ways ?? null, r.track ?? 0, r.streetLine ?? null, !!r.ramp, r.beside ?? null, r.pick ?? null])}`;
 
 /** An answer for a message the track model could not work out, so nothing waits on it for ever. */
 function failAnswer(msg: ToClock, issues: string[] = ["Internal"]) { // i18n-ignore
@@ -1123,7 +1123,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     }
     const r = at.kind === "node" ? (p ? a.preview_station_as(1, at.node, 0, 0, msg.platform, p.template, p.count, p.x, p.y) : a.preview_station(1, at.node, 0, 0, msg.platform))
       : at.kind === "edge" ? a.preview_station(STATION_KIND, at.edge, at.x, at.y, msg.platform)
-      : (a.set_route_kind(at.tram ? 3 : 0), a.set_route_hsr(!!at.hsr), a.preview_free_station(freeEnds(at), at.tracks, msg.platform));
+      : a.preview_free_station(freeEnds(a, at), at.tracks, msg.platform);
     const way = at.kind === "edge" ? platformWayLocal(a.preview_platform_way()) : undefined;
     let drawn: { rails: Float32Array[]; offs: Float64Array } | undefined;
     if (at.kind === "free" && r === 0) {

@@ -95,7 +95,8 @@ try {
   };
 
   // ---- A: a high-speed double with two stations and a line, made 3 tracks, then 4; the line kept
-  let r = await route([-1200, -1500], [1200, -1500], { hsr: true, design: 320 });
+  const specs = await page.evaluate(async () => (await import('/src/game/trackSpecs.ts')).TRACK_SPECS);
+  let r = await route([-1200, -1500], [1200, -1500], { track: specs.highSpeed.id, design: 320 });
   check(r.ok, 'A: a high-speed double is drawn', JSON.stringify(r));
   await wait(600);
   const a0 = await edges();
@@ -168,7 +169,8 @@ try {
   await page.mouse.move(ex, ey, { steps: 3 });
   const gq = await ghostCost();
   check(gq?.ok, 'B: the tram quad ghost is ok', JSON.stringify(gq));
-  check(/"tram":true/.test(gq?.req ?? '') && /"quad":true/.test(gq?.req ?? ''), 'B: the preview asks for tram and quad', gq?.req);
+  const req = JSON.parse(gq?.req || '{}');
+  check(req.track === specs.tram.id && req.tracks === 4, 'B: the preview asks for tram and quad', gq?.req);
   await ui(() => window.__m.setQuadTrack(false));
   await page.mouse.move(ex - 30, ey, { steps: 2 });
   await page.mouse.move(ex, ey, { steps: 3 });
@@ -187,7 +189,7 @@ try {
   check(made.length === 1 && made.every((e) => e.kind === 3 && e.tracks === 4), 'B: building it makes one four-track tram piece', JSON.stringify(made));
 
   // ---- C: an off-street tram double with two stations and a line, made 3 tracks; the line kept
-  r = await route([-1200, 1500], [1200, 1500], { tram: true });
+  r = await route([-1200, 1500], [1200, 1500], { track: specs.tram.id });
   check(r.ok, 'C: a tram double is drawn', JSON.stringify(r));
   await wait(600);
   const c0 = (await edges()).filter((e) => e.kind === 3 && !before.includes(e.id) && !made.some((m) => m.id === e.id));

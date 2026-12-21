@@ -76,7 +76,7 @@ try {
   await page.evaluate(async () => {
     const ui = await import('/src/game/ui.ts');
     ui.tool.value = 'track'; ui.buildLevel.value = 0; ui.keepPlacing.value = false; ui.quadTrack.value = false;
-    ui.singleTrack.value = true; ui.tramTrack.value = false; ui.highSpeed.value = false; ui.designSpeed.value = 60;
+    ui.setTrackType(2); ui.setSingleTrack(true); ui.designSpeed.value = 60;
   });
   const box = await (await page.$('#map')).boundingBox();
   const jump = async (p, zoom) => { await page.evaluate(([p, z]) => window.tw.map.jumpTo({ center: window.__j.ll(window.__j.P(p[0], p[1])), zoom: z }), [p, zoom]); await settle(); };
@@ -233,19 +233,22 @@ try {
   const F = await page.evaluate(async () => {
     const tw = window.tw, cl = tw.client, { P } = window.__j;
     const node = (p) => { let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } } return best; };
-    const mainAt = (x) => {
+    const mainAt = (x, upper) => {
       const w = tw.world.value, y0 = P(0, 0).y, X = P(x, 0).x;
-      return w.edges.find((e) => { const a = w.nodes.get(e.a), b = w.nodes.get(e.b); return e.tracks === 2 && Math.abs(a.y - y0) < 1 && Math.abs(b.y - y0) < 1 && Math.min(a.x, b.x) < X && X < Math.max(a.x, b.x); })?.id;
+      const e = w.edges.find((e) => { const a = w.nodes.get(e.a), b = w.nodes.get(e.b); return e.tracks === 2 && Math.abs(a.y - y0) < 1 && Math.abs(b.y - y0) < 1 && Math.min(a.x, b.x) < X && X < Math.max(a.x, b.x); });
+      const ax = w.nodes.get(e.a).x, bx = w.nodes.get(e.b).x;
+      const slot = (ax < bx) === upper ? 0 : 1;
+      const s = e.lengthM * (X - ax) / (bx - ax);
+      return { from: { kind: 'edge', edge: e.id, ...P(x, 0) }, pick: [{ piece: e.id, slot, s }, null] };
     };
     const pause = (ms) => new Promise((d) => setTimeout(d, ms));
     const res = [];
     res.push(await cl.edit({ op: 'route', from: { kind: 'free', ...P(3600, 400), level: 0 }, to: { kind: 'free', ...P(4400, 400), level: 0 }, pis: [], tracks: 2, design: 60 }));
     await pause(400);
     const Q = node(P(3600, 400)), before = new Set(tw.world.value.edges.map((e) => e.id));
-    const j1 = P(1700, 2), j2 = P(2000, -2);
-    res.push(await cl.edit({ op: 'route', from: { kind: 'edge', edge: mainAt(1700), ...P(1700, 0) }, to: { kind: 'node', node: Q }, pis: [{ ...P(2600, 600), radius: 0, level: 0 }], tracks: 1, through: true, design: 60, join: [j1.x, j1.y, null, null] }));
+    res.push(await cl.edit({ op: 'route', ...mainAt(1700, true), to: { kind: 'node', node: Q }, pis: [{ ...P(2600, 600), radius: 0, level: 0 }], tracks: 1, through: true, design: 60 }));
     await pause(400);
-    res.push(await cl.edit({ op: 'route', from: { kind: 'edge', edge: mainAt(2000), ...P(2000, 0) }, to: { kind: 'node', node: Q }, pis: [{ ...P(2400, -200), radius: 0, level: 0 }], tracks: 1, through: true, design: 60, ramp: true, join: [j2.x, j2.y, null, null] }));
+    res.push(await cl.edit({ op: 'route', ...mainAt(2000, false), to: { kind: 'node', node: Q }, pis: [{ ...P(2400, -200), radius: 0, level: 0 }], tracks: 1, through: true, design: 60, ramp: true }));
     await pause(800);
     const w = tw.world.value, legs = w.edges.filter((e) => e.tracks === 1 && !before.has(e.id));
     const junctions = [node(P(1700, 0)), node(P(2000, 0)), Q];

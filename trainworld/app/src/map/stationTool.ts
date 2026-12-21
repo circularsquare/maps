@@ -1,5 +1,6 @@
 // The station tool (T-023): the name, the trips near, the ghost and its verdict, and the click that places a station (T-2374, moved out of tools.ts).
 
+import { isTram } from "../game/trackKinds";
 import { t as tr, tNumber } from "../i18n";
 import { type MapMouseEvent } from "maplibre-gl";
 import { EARTH_R, M_PER_DEG, metresBetween } from "../game/frame";
@@ -716,7 +717,7 @@ export function placedBox(tk: Tools, p: Exclude<Snap,{kind:"free"}>): StationBox
   const ae=slotPiece!==undefined?w.edges.find((e)=>e.id===slotPiece):undefined;
   const slotPts=slotPiece!==undefined?tk.pickNet?.edgePts.get(slotPiece):undefined;
   const end=node.anchor===undefined&&ae&&slotPts?{first:b.ways[0],pts:slotPts,atA:ae.a===node.id}:undefined;
-  const tram=!!node.kind||!!node.brtStation;
+  const tram = isTram(node) || !!node.brtStation;
   const one=oneBox(node,()=>b.outside?.(sh)??0,tram,end);
   const spans=one?[one.span]:stationSpans(node.slotOffs,node.slots,false,end,node.lineOffs,node.faces);
   return {lx:x,ly:y,ways:b.ways,perM:b.perM,plat:node.platform,side:one?.side??0,tram,...(spans.length?{spans}:{}),...(way?{way}:{})};
