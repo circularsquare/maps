@@ -109,10 +109,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7265 [P2] {L:loading} {goal:P2} On Auto the first load solves zones on one worker
   - Context: Lead from d7252 (notes/T-7252.md), not measured: on Auto, the first load never copies a zone (capped units count as unsized), so the biggest zone, New York's, is solved by one worker on the setting she plays. The bench always passes 3 demand workers, so it can't see this. Measure on Auto first.
   - Goal: On Auto, the first load shares the biggest zone across workers when that is faster
-- T-7305 [P1] {L:loading} {goal:P2} Opening a save no longer solves its own city twice
-  - Context: Found in the 0.5.0.5 speed test, already in 0.5.0.4: while a save loads, a fourth demand worker solves the city in view beside the main workers, unseen (T-6594 deleted the early stop from T-2495). Up to 1 GB more peak memory (Belgrade 4.1 to 5.2 GB, Tokyo 2.5 to 3.1) and 170-770 s more CPU.
-  - Goal: Opening a save starts no separate solve of a city the load is already solving; peak memory and CPU on Tokyo and Belgrade drop back
-  - Other: notes/T-7305-diagnosis.md
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -213,7 +209,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7237 [P2] {L:edit-speed} {after:T-7192 and T-4485} {goal:P1} Train work after an edit reads only reached lines
   - Context: Landing 12c of notes/T-6567-plan.md: the owed follow-up still reads every line (before_edit, note_changes, line_rates_all, ahead, demand_view, capacity walks, cars_needed). A 60 min read-only Opus plan first, then about two Neon landings.
   - Goal: Train work after an edit grows with the lines it reached, not the save
-- T-7238 [P2] {L:edit-speed} {goal:P1} Copy line and Construct's ground wait at the click (taking, 2026-12-21, agent t7238bench)
+- T-7238 [P2] {L:edit-speed} {goal:P1} Copy line and Construct's ground wait at the click
   - Context: Landing 12d of notes/T-6567-plan.md: copy_line becomes one edit through run_answered, taking the badge and headways the worker sets after it; the worker's whole-save loops go (groundForBlueprint, tidyLineFares, copy name loop, next_line_name). Astra, about 60 min.
   - Goal: Copying a line and Construct's ground wait do not grow with the save
   - Other: Plan: notes/T-6567-plan.md
@@ -239,6 +235,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1 of notes/T-7227-plan.md: the code that turns trains walks from node to node, real or blueprint, instead of whole pieces of track. A running line is given built track only. No tool makes these crossovers yet. Neon, about 115 min.
   - Goal: A new line that ends at a Terminal turns over a crossover drawn there before Construct, so T-7227 can land with nothing getting worse
   - Other: Plan: notes/T-7227-plan.md
+- T-7329 [P2] {L:edit-speed} {after:T-7319} Lengthening a blueprint station leaves built crossovers until Construct
+  - Context: Lengthening a blueprint station over a built crossover moves the crossover and charges for it at the click, and a running line breaks if no new one fits. Placing one already changes nothing until Construct (R33). notes/T-7319-check.md shows how: keep the crossover and move it when the station is constructed. Neon, 50-80 min.
+  - Goal: Lengthening a blueprint station changes no running line and costs nothing until Construct
+  - Other: notes/T-7319-design.md, notes/T-7319-check.md
+- T-7330 [P1] {L:edit-speed} {goal:P1} The drawing preview answers slower than on 12-17
+  - Context: Edit bench, New York save, dev builds: the track preview answers in 28 ms (7 on 12-17), the first click of a quick run of stations in 411 ms (67), both on master before T-7238. The held cores were 69% busy, 58% then, so load is not ruled out. Time production builds side by side first: 0.5.0.5 and master.
+  - Goal: Preview and first click are as fast as on 12-17, or the slower reading is shown to be load
+  - Other: runs 302504d0@20261221065907-23740 and fd01caec@20261217083121-37288 in notes/edit-ledger.jsonl
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -662,7 +666,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Old node stations had no pinned position; anchor stations replaced them (T-3953, T-3961). Old saves mostly convert on load (merge_old_stations rolls back if a line breaks). About 100 lines remain in passing.rs, net/stations.rs and movePlan.ts.
   - Goal: The unpinned node-station paths are deleted and old saves convert on load into anchor stations, including those that roll back today.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7288 [P2] {L:track-simplify} Delete the edge through-point track model (taking, 2026-12-21, agent t7288)
+- T-7288 [P2] {L:track-simplify} Delete the edge through-point track model
   - Context: Edges used to bend through a stored through-point; PI-corner curves replaced that (T-079, T-092). Old saves do not convert: the old edge stays until the player reshapes it. About 60 lines remain in net.rs, net/edit.rs, wasm/edits.rs and edgeEdit.ts.
   - Goal: The through-point model is deleted and old saves convert on load into PI-corner curves.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
@@ -768,7 +772,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7242 [P3] {L:timetables} Move arrow hover says why a train can't go further
   - Context: Her 12-20 yes to idea 1 of a-2026-12-20-5: when a manual train move has no room left one way, the arrow's hover says why before the click (e.g. 'Its train has to leave X again at 08:12'), instead of only after the click knocks. From the T-7211 plan. Astra, about 40 min; needs a plan.
   - Goal: The move arrow's hover names what stops a train moving further
-- T-7243 [P2] {L:timetables} Automatic train shifts never move a train past midnight (taking, 2026-12-21, agent t7243)
+- T-7243 [P2] {L:timetables} Automatic train shifts never move a train past midnight
   - Context: Her 12-20 yes to idea 3 of a-2026-12-20-5 ('since this causes bugs'): Space trains evenly and the 90 s gap shift refuse to move a train past midnight, as a manual move does since T-7213. Needs a plan.
   - Goal: No automatic shift moves a train past midnight
 - T-7266 [P3] {L:timetables} Lone line keeps a stale passing split
@@ -802,10 +806,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7294 [P3] {L:cleanup} Track networks start in Mercator (taking, 2026-12-21, agent t7294)
+- T-7294 [P3] {L:cleanup} Track networks start in Mercator
   - Context: Landing L2 of notes/T-7289-plan.md: new and loaded networks are always Mercator; set_empty_frame and the Equirect branches go. Calls (orch 14, 12-20, reversible): realsave.rs builds real starts in Mercator (held-saves pins redone with the reason); bench.rs moves too, its perf figures start a new baseline. Neon, about 60-90 min. A test whose value moves beyond float noise is reported.
   - Goal: No live track network is ever in an old frame, and about 100 lines of frame code are gone
-- T-7309 [P3] {L:cleanup} Delete the last old speed comparison switches in the app
+- T-7309 [P3] {L:cleanup} Delete the last old speed comparison switches in the app (taking, 2026-12-21, agent t7309b)
   - Context: First pass landed: 19 switches gone, and checks/lib.mjs opens the game again. Left: the second pass in notes/T-7309.md, 29 switches in the files T-7305 and T-7060 were changing, plus the demand cache key that leaves out split=0 and two identical arrays in demandPack.ts. Start after T-7305 lands. Helium, about 20 min.
   - Goal: Only switches a check or tool still uses remain; the game draws and calculates as before
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md

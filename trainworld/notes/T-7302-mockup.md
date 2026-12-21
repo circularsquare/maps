@@ -165,3 +165,86 @@ Traffic at Times Square: not looked into; probably the easing at Herald Square, 
   shift themselves and would read the stored offset. Where a line shows once for two tracks, a click has to choose a track.
 
 Found on the way: `trainworld/checks/lib.mjs` calls `readdir` without importing it, so any check on a machine that finds Playwright in the npx cache fails; `PLAYWRIGHT_MODULE` gets around it.
+
+# Round G: two looks and one short swap (12-21)
+Sheets: `artifacts/trainworld/review/line-mockup-nyc-g.png` (now, F, G), `line-mockup-warsaw-g.png` (D, F, G), `line-mockup-g-zoom.png` (Woodside from 15.4 to 18, and the
+swap over 0.2, 0.4 and 0.7 zoom). Scripts: `artifacts/trainworld/scratch/line-mockup-g/` (`g.mjs` is the rule, on a changed copy of F's `f.mjs`; `g_all.sh`, `f_cells.sh`,
+`fa.sh`, then `sheets_g.py` remake everything). Anita, 12-21 about 00:12: "woodside looks great! / im wondering if the "coming aprt at middle zooms" is even avoidable.
+perhaps we should just shorten the interval over which we swap between the "zoomed in" and the "zoomed out" look?" So the brief's gradual opening became two looks.
+
+## The rule
+1. **Zoomed out:** F's bundle, laid out once at zoom 15 and only scaled from there.
+2. **Zoomed in:** every line on its own track, in the order the tracks lie on the ground. Where strokes would overlap they are pushed just far enough to lie side by side,
+   with the least total movement. Lines sharing one track lie side by side round it. Where tracks really cross, the lines cross there.
+3. **The swap:** a bundle goes from one to the other over 0.2 zoom. It is centred where a fifth of its neighbouring tracks have room for their lines at bundled width, and never
+   before 15.5 or after 17. Woodside's 17 lines: 16.2 to 16.4. Most others: about 15.5 to 15.9. Traffic at Times Square, with wide strokes: mostly 16.1 to 16.7.
+   A fifth is not "mostly": half would be 17.7 at Woodside, by which time the bundle holds lines 100 px off. By 16.5 it already holds 0.8 km of line off free track (0.1 km at 16).
+4. **A bundle swaps as one piece,** cut only where the two looks agree. Swapping place by place was tried: lines cross over between a swapped part and one that has not.
+5. **A line shows twice in a bundle** when its two tracks belong to two groups of lines (Prymasa), or go round others and then part for good (Warsaw East's green).
+6. **The order** is F's, but ground order over a long stretch (about 1.5 km at zoom 15 against one crossing) now outweighs a crossing. Woodside still has none, and pairs lying on the
+   wrong side of each other for their tracks fall from 48 to 26 in 100, so fewer lines change places in the swap.
+7. Lines in a bundle keep the normal bundled width, as one solid stroke. F's thin lines at 17 and 18 were partly a mistake in the mock-up, which drew each as two rails.
+
+## The jump
+0.1 zoom steps from 15 to 20, within 1 km. Swap: most a line moves against its own track in a step. Outside: movement that steady scaling of a fixed layout doesn't explain.
+
+| Place | Line: swap, outside | Traffic: swap, outside |
+|---|---|---|
+| Woodside | 45 px, 3.7 px | 47 px, 4.6 px |
+| Times Square | 18 px, 3.6 px | 56 px, 11.5 px |
+| Warsaw East | 6 px, 0.7 px | 7 px, 1.1 px |
+
+- So the movement is not gone: it is gathered into 0.2 zoom, about 90 px in all for the furthest line at Woodside. A fixed layout also scales against its track, up to 4 px a step in Line and
+  17 px in Traffic just before a swap. The 11.5 px is beside a swapping piece.
+- **0.2 is the recommendation.** Halfway through, lines slide over each other and some are covered. At 0.4 and 0.7 that lasts two and three times as long, with more chance of stopping in it.
+  The player sees a tidy ribbon, then a quick shuffle, then lines on their tracks. An animation by time once a zoom is passed would never stop halfway; not tried.
+- **Neighbours swapping at different zooms look fine** when they are separate streets (Woodside's subway at about 15.7, the railway at 16.3).
+
+## Numbers (within 1 km; F / G where both were measured the same way)
+gap, crossings, hidden and off as in F. free = km drawn over 2 px off its track though its place there is free, and the furthest. It should be about 0.
+
+| Place, view, zoom | gap px | crossings | hidden km | off px | free |
+|---|---|---|---|---|---|
+| Woodside line 14 | 0.2 / 0.1 | 0 / 0 | 0.53 / 0.46 | 58 / 52 | 0.10 / 0.07 km |
+| Woodside line 16 | 0.2 / 9.3 | 0 / 0 | 0.46 / 0.61 | 92 / 85 | 0.09 / 0.09 km |
+| Woodside line 16.5 | 6.6 / 5.9 | 1 / 0 | 1.31 / 2.53 | 54 / 53 | 0.41 / 0.33 km, 27 px |
+| Woodside line 17 | 6.5 / 0 | 1 / 0 | 0.94 / 1.84 | 62 / 52 | 0.18 / 0.16 km, 25 px |
+| Woodside line 18 | 6.8 / 0 | 1 / 0 | 0.45 / 1.00 | 53 / 49 | 0.12 / 0.11 km, 22 px |
+| Times Square line 14 | 0.1 / 0.1 | 0 / 0 | 5.85 / 5.17 | 28 / 31 | 0.60 / 0.33 km |
+| Times Square traffic 14 | 13.1 / 9.3 | 0 / 0 | 9.76 / 7.33 | 56 / 67 | 1.89 / 1.17 km, 67 px |
+| Times Square traffic 15 | 15 / 17.2 | 3 / 3 | 4.24 / 3.33 | 54 / 55 | 0.55 / 0.56 km |
+| Times Square traffic 16 | 12.1 / 19.6 | 0 / 8 | 2.61 / 2.18 | 78 / 81 | 0.70 / 2.15 km, 66 px |
+| Warsaw East line 15 | 0.1 / 0 | 0 / 0 | 0.15 / 0 | 21 / 13 | 2.46 / 2.28 km, 21 / 4 px |
+| Warsaw, all three, line 16 and 17 | 6.4 / 0 | 1 / 0 | 0.15 / 0.26 | 13 / 11 | 0.26 / 0.12 km |
+
+- Woodside's 9.3 px at 16 is the subway beside it, next to a piece that has swapped. More is hidden at 16.5 and in because lines now cross where tracks cross.
+- What is left of "free" at Woodside 17 and 18 was looked at in Line 17: all in the station's crossovers, where a line eases round hooks in its track.
+
+## The brief's other items
+- **Avenues, Traffic 14: still one band, because the strokes do overlap.** Near Times Square 16 lines need 256 px; the middles of 7th Avenue, Broadway and 6th are 27 and 46 px apart
+  and need 66 and 64. The furthest line is 67 px (242 m) off, worse than F's 56 (201 m). Only narrower Traffic strokes would separate them there.
+- **Herald Square:** Broadway crosses 6th in one place. In Line 14 and 15 the crossing is woven, line by line, as in F.
+- **Prymasa 14 and 15: fixed.** Red and yellow show twice, no crossing.
+- **Warsaw East: fixed.** Yellow, red, green at 14 and 15; at 16 yellow's second track joins it: yellow, red, yellow, green.
+- **An edit:** one line taken out at Woodside (155 km of line in the clip), redoing only the bundles it was in, against a whole pass. Line 61: 2.0 s against 12.9 s, pictures within 2 px of
+  each other. Line 47 (3 of 10 bundles): 2.2 s against 15.6 s, the same picture. The other lines close the gap, up to 9 px. Adding a line was not tried.
+- **Trams, planned track, station boxes:** not done; left for the next round.
+
+## Still wrong
+- Traffic at Times Square: 8 crossings at 16, and lines held up to 66 px off free track until the swap there.
+- Below 15, wide bundles meet their neighbours, so 14 and 13 need a layout of their own. How 15 passes into 14 was not swept.
+- Backgrounds between whole zooms are the one below, enlarged. "Now" at 16.5, and Traffic now at 17 and 18, is worked out, not a screenshot.
+- Results still depend on where the clip cuts lines.
+
+## If built (what G changes)
+- **Layouts:** yes, about two per bundle from zoom 15 in, plus one each for 14 and 13 where bundles meet, instead of 13 half zooms. The zoomed-out one is exact as slot (px) plus metres to the
+  centre line, the two numbers a stroke already carries. The zoomed-in one is that only while a line stays pushed or stays free: store it at about three zooms (16, 17, 18.5) and
+  go straight between, or push in the worker. Not tried. Each piece also needs its swap zoom. By count that is about 6 stored places per point against 13, per view.
+- **Time, plain JavaScript, one thread, busy machine, Woodside with 3.5 km round it:** 18.6 s for zoom 15 (both looks), 9 s for 14, 5.6 s for 13: about 33 s. F's ladder took 51 s for one pass of the
+  five whole zooms 13 to 17, and needs two passes, half zooms and 18 and 19 too. Drawing a zoom from the layout takes 0.2 to 0.6 s. An edit is about 2 s here, so it still wants Rust or a worker.
+- **After an edit:** redo the bundles the line was in, with every other bundle's order fixed. The second part of F's note (orders reaching across the city) is not needed.
+- **"Lines side by side" off** (from reading the code, not run): it saves almost none of the work today. The setting reaches only `renderer.lineBands` (`main.ts`), which `viewStrokeSetup`
+  (`rendererParts.ts`) turns into `bandOn` 0, so strokes are drawn unshifted. Nothing passes it to the worker or the layers. Still worked out with it off: `lineBands` with its corridors
+  (`networkLines.ts` calls it on every network build that redoes lines), then `ribbonSlots`, and in the Traffic view `trafficBands` (`demandLayers.ts`, main thread). A build must send
+  the setting to the worker and skip bundles, orders and both looks there, skip the Traffic layout, and work them out when it is switched on. In `networkLines.ts` only
+  `ribbonSlots` reads the result of `lineBands`; what reads the slots after that (picking, trains, arrows) was not checked with them absent.
