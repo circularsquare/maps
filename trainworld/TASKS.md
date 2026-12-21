@@ -220,7 +220,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Plan: notes/T-6807-plan.md
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6837 [P1] {L:edit-speed} Dropping an end stop never moves other lines' trains (taking, 2026-12-20, agent t6837)
+- T-6837 [P1] {L:edit-speed} Dropping an end stop never moves other lines' trains
   - Context: Diagnosed 12-20 (notes/T-6837-diagnosis.md): while the drop is still being worked out, the changed line's phases are left out but the table that says where each line's phases start is stale, so on NYC 108 of 109 lines read other lines' keyframes until it settles. Trains can be drawn in wrong places for a moment, and 106 speed tables are remade twice (40-49 ms).
   - Goal: After an end stop drop no other line's phases move at any moment, and only the changed line's speed table is remade.
 - T-6891 [P2] {L:edit-speed} Frame rate drops once the map draws everything
@@ -268,7 +268,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains
+- T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains (taking, 2026-12-20, agent t7227)
   - Context: Landing 10c of notes/T-6565-plan.md. The crossover tool cuts built track with blueprint nodes instead of splitting it, so drawing one owes no train work. Estimate 70 minutes, builder Neon.
   - Goal: Drawing a crossover on a running line no longer redoes the trains on that line, so later edits on a busy trunk stop waiting.
   - Other: Plan: notes/T-6565-plan.md
@@ -280,7 +280,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 10e of notes/T-6565-plan.md. Automatic turnback crossovers cut the host with blueprint nodes; middle-piece readers read the stretch, and finalizing makes the nodes real. Estimate 90 minutes, builder Neon.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
   - Other: Plan: notes/T-6565-plan.md
-- T-7231 [P2] {L:edit-speed} {goal:P1} An unbuilt station on built track leaves it uncut
+- T-7231 [P2] {L:edit-speed} {after:T-7312} {goal:P1} An unbuilt station on built track leaves it uncut
   - Context: Landing 11b of notes/T-6566-plan.md: an unbuilt station on built track stops cutting the track into the parts trains run on. A read-only Opus plan first (which stations, past 15 such stops on a piece without a refusal, old saves, a save level), then about 100 + 90 min of Neon.
   - Goal: A station placed on a busy trunk is as fast as one on empty track
 - T-7236 [P2] {L:edit-speed} {after:a-2026-12-20-23} {goal:P1} Construct and New line show up at the click
@@ -302,6 +302,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7249 [P3] {L:edit-speed} Held station changes draw their new curve over real track
   - Context: Her 12-20 yes to a-2026-12-20-14 and -15: a built station's change that waits for Construct (platform side, added platform) draws its new curve in blueprint blue, the built track still drawn as is; an unbuilt station on built track marks held platforms 'held until Construct'. Needs a plan after T-6566.
   - Goal: Every change waiting for Construct shows on the map and in the station picture
+- T-7311 [P2] {L:edit-speed} {after:T-7286} {goal:P1} Placing a station renumbers line paths in one step
+  - Context: Landing 11b1 of notes/T-7231-plan.md: placing or deleting a station renumbers the paths of passing lines in one operation, so those lines aren't edited. Nothing a player sees. Neon, about 75 min.
+  - Goal: Placing a station edits no passing line's record
+  - Other: notes/T-7231-plan.md
+- T-7312 [P2] {L:edit-speed} {after:T-7311} {goal:P1} Only built stations cut track into trains' parts
+  - Context: Landing 11b2 of notes/T-7231-plan.md: a running line's run joins back the two parts beside each unbuilt station. Starts with a 10 minute probe that no running line turns at an unbuilt station, and stops if one does. Neon, about 90 min.
+  - Goal: An unbuilt station changes no running line's parts
+  - Other: notes/T-7231-plan.md
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -1004,13 +1012,29 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track-sim and the app once ran in Equirect and Conic (lcc) frames; world Mercator replaced them (T-306). Old saves already convert on load (convert_save_frame in clockSaveOpen.ts). About 50 lines remain in store.rs, world_data.rs, cities.ts and frame.ts; demand packs and convert_frame keep theirs.
   - Goal: The runtime frames are deleted and old saves convert on load into world Mercator.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7290 [P2] {L:cleanup} Delete the straight-axis complex rule (taking, 2026-12-20, agent t7290)
+- T-7290 [P2] {L:cleanup} Delete the straight-axis complex rule
   - Context: Complexes were once joined along a straight axis; the drawn platform centre-line replaced it (T-1859). Old saves are not converted: the old rule is re-checked on every derive so old complexes don't split. About 25 lines remain in complexes.ts, complexBuilder.ts and links.ts.
   - Goal: straightOffsets is deleted and old saves convert on load into complexes built on the drawn centre-line.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
 - T-7294 [P3] {L:cleanup} {after:T-7289} Track networks start in Mercator
   - Context: Landing L2 of notes/T-7289-plan.md: new and loaded networks are always Mercator; set_empty_frame and the Equirect branches go. Calls (orch 14, 12-20, reversible): realsave.rs builds real starts in Mercator (held-saves pins redone with the reason); bench.rs moves too, its perf figures start a new baseline. Neon, about 60-90 min. A test whose value moves beyond float noise is reported.
   - Goal: No live track network is ever in an old frame, and about 100 lines of frame code are gone
+- T-7307 [P2] {L:cleanup} Delete the unused simulation speed programs and debug checkers (taking, 2026-12-20, agent t7307)
+  - Context: Item 1 and 5 of the 12-20 deletions survey: seven old speed programs and test harnesses in sim/ that run on made-up networks, and two debug-only comparison files. Nothing reads them. About 1,750 lines go, none added. Helium, about 40 min.
+  - Goal: Those files are gone and every Rust test still passes
+  - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
+- T-7308 [P2] {L:cleanup} Delete the 12 checks nobody has run since November (taking, 2026-12-20, agent t7308)
+  - Context: Item 2 of the 12-20 deletions survey: one-off checks with no runs since 11-19, not in the smoke, skipped by the nightly run or replaced since. About 1,130 lines. Helium, about 25 min.
+  - Goal: The 12 checks are gone and no other check or doc names them
+  - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
+- T-7309 [P3] {L:cleanup} {after:T-7055 and T-7057} Delete the old speed comparison switches in the app
+  - Context: Item 4 of the 12-20 deletions survey: about 44 of 53 ?perfOff= switches have no caller left and keep older slower code paths alive in drawing and trip calculation. About 380 lines. Touches many app files, so after the drawing clean-ups land.
+  - Goal: Only switches a check or tool still uses remain; the game draws and calculates as before
+  - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
+- T-7310 [P3] {L:cleanup} {after:T-7290} Station complexes are worked out in one place
+  - Context: Item 3 of the 12-20 deletions survey: the app works out station complexes in TypeScript beside the same rule in the simulation, kept matching by hand. Have the simulation hand over its answer and delete the copy, about 800 lines. Needs a plan: edits away from stations must stay as fast.
+  - Goal: The app reads complexes from the simulation and its own copy is deleted
+  - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
 - T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
   - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
   - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
@@ -1049,7 +1073,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
-- T-7055 [P3] {L:code-health} Train drawing and train clicking cannot drift apart (taking, 2026-12-20, agent t7055)
+- T-7055 [P3] {L:code-health} Train drawing and train clicking cannot drift apart
   - Context: networkEval.ts and terminalBays.ts repeat bay overhang, crossover, continuation and phase maths in TRAIN_VS without shared GLSL. PROBE_VS tests only trainDist and lineAt. arriveS exists twice. In sync today. About 60 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: The TS owners export the GLSL, arriveS has one copy, and parity tests cover bay overhangs and continuations.
   - Other: notes/code-health-sweep-2026-12-18.md finding 6
@@ -1057,7 +1081,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: TRAIN_VS repeats the crowding gauge from game/boarding.ts and recovers boat and bus capacity from lineCars with float thresholds. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: boarding.ts exports GAUGE_GLSL and each line passes its car-equivalent capacity, so live and forecast bars cannot disagree.
   - Other: notes/code-health-sweep-2026-12-18.md finding 8
-- T-7059 [P3] {L:code-health} Grade badges drawn and clicked by one rule (taking, 2026-12-20, agent t7059)
+- T-7059 [P3] {L:code-health} Grade badges drawn and clicked by one rule
   - Context: gradeMarks.ts writes the badge visibility rule in both VS and markAt, writes the level-hide shift inline, and decodes tram crossings with magic numbers instead of CROSS_TRAM in markData.ts. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: CROSS_TRAM and visibility.ts helpers are reused, with a test that markAt matches VS culling.
   - Other: notes/code-health-sweep-2026-12-18.md finding 10
@@ -1150,7 +1174,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7300 [P2] {L:checks} {after:T-7269} Old scratch, run and temp folders clear themselves
   - Context: Landing B of notes/T-7269-plan.md: scratch folders over 7 days go unless a tree, doc or open task names them; world_run batches over 7 days keep only reports; Temp tw-* folders, Vite caches and Playwright leftovers go after 2 days; staleTempProfiles goes; nightly_backup keeps 3 days of old/ on disk, 7 on Drive (her a-46). About 9 GB now. Astra, 45-55 min.
   - Goal: These stores stay bounded with no manual clearing
-- T-7301 [P2] {L:checks} A world run never holds back a sim landing
+- T-7301 [P2] {L:checks} A world run never holds back a sim landing (taking, 2026-12-20, agent t7301)
   - Context: 12-20: T-7253, the last 0.5.0.5 fix, was refused at 17:23 while world data's Indonesia run held the world lock; the cut and 13 finished trees waited about 2 h. Find what refused it and why; if the run can use its own copy of the solver, landings go ahead during runs.
   - Goal: A sim landing during a world run goes ahead, or the reason it can't is written down
 - T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range
