@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6741 [P2] {L:world-rebuild} Demand explorer's live dials (2026-12-21): closed without code: Anita 12-21: 'can drop'. Stage 1, the explorer, stays; the live dials (stage 3) are not built.
+- T-3519 [P3] {L:world-rebuild} Rural 4 km zones for the packs still without them (2026-12-21): closed without code: Anita 12-21: 'yes thats not alot, can drop' (1-2 MB a worker in the thinnest zones).
 - T-7322 [P2] {L:checks} A landing is tested whole before master moves (2026-12-21): Each landing builds its finished commit, runs the full checks on exactly that, then moves master there in one step; a refused rebase stops the landing instead of undoing others' work. Close check (Neon): done.
 - T-1738 [P4] {L:new-countries} Bhamo, Myanmar's last zone (2026-12-21): closed without code: Folded into T-4918 on her 12-21 comment (a rebuild thing, not a task); text kept in notes/zone-fixes-by-country.md.
 - T-3706 [P4] {L:new-countries} Venezuela's trips to Caracas look low (2026-12-21): closed without code: Folded into T-5548: Venezuela still has the cut, so its no-cut solve comes first; hers 12-21: probably fixed with that.

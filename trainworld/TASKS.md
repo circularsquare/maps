@@ -141,8 +141,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found by T-5828 (12-08): tools/edit_bench.mjs takes the ghost's end from showPreview, i.e. worker answers, so ghosts the page draws between answers are missed and lag figures can be wrong. Tooling freeze until 12-14.
   - Goal: The ghost-lag figure matches what the player sees on screen
 - T-6558 [P2] {L:edit-speed} {goal:P1} A guard that times one edit at three save sizes
-  - Context: Landing 3b of notes/edit-speed-guard-plan.md, after T-7239: a 15 min check that coverage counters can be read, then agent_cargo.py save-size counts the sim at three sizes and writes checks/reach-known.json, worst first. Neon, about 85 min. Then T-7240.
-  - Goal: One command times the same edit at three sizes and lists what still grows with the save, worst first
+  - Context: Landing 3b of notes/edit-speed-guard-plan.md: a 15 min check that coverage counters can be read, then agent_cargo.py save-size counts the sim at three sizes and writes checks/reach-known.json, worst first. Neon, about 85 min. Then its landing 3c (was T-7240): the same list adds the worker side. Neon, about 55 min.
+  - Goal: One command times the same edit at three sizes and lists what still grows with the save, in the sim and the worker, worst first
   - Other: Design: notes/edit-independent-of-save-size-2026-12-14.md, section 4. Plan: notes/edit-speed-guard-plan.md
 - T-6704 [P3] {L:edit-speed} Deleting a station sends broken lines' paths with removed pieces
   - Context: Found by T-6701's NYC check (12-15): deleting a station on real NYC breaks lines 5 and 6, and the page invariant line.path-edge-missing fires for pieces 1716 and 1718 during the delete and its undo. Master does the same: touched.rs hashes the changed paths and clockPatchLines.ts sends them unchanged. Should a broken line's posted path drop removed pieces?
@@ -157,7 +157,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Those panel rows on NYC within 20% of live 0.4.7.4
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
 - T-6807 [P2] {L:edit-speed} {goal:P2} Dropping an end stop is as quick as on live
-  - Context: Dropping an end stop on NYC is still about 560-860 ms built against live's 177-250: the new crossover's band geometry (b.steady), the shared apply gap every stop drop has (middle drop 276 vs 172 ms); speeds are T-6837.
+  - Context: Dropping an end stop on NYC is still about 560-860 ms built against live's 177-250: the new crossover's band geometry (b.steady) and the gap every stop drop has (middle drop 276 vs 172 ms). From T-6837: count the speed tables remade after dropStop(1, 0) on real NYC; 106 were remade twice (40-49 ms), now only the changed line's should be.
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Plan: notes/T-6807-plan.md
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
@@ -173,9 +173,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: The camera stopping with Terrain on causes no stall a player can feel.
   - Other: notes/pan-lag-world-size-2026-12-17.md
 - T-6946 [P2] {L:edit-speed} {goal:P1} Panning with no tool lags on big saves
-  - Context: Drawing frames (MapLibre rAF) are still 98-175 ms on her Asia save on master and tree alike after L1 (bench1, artifacts/trainworld/scratch/bmaster/). Next: a traced Asia run naming what runs inside those frames (the 183 ms frame had stroke work 30, trains 25-28, CJK glyphs 45), then plan the biggest.
+  - Context: Drawing frames are still 98-175 ms on her Asia save (bench1). Next: a traced Asia run naming what runs in them, then plan the biggest. The same bench checks three landed changes against before: no trip-figures frame over 50 ms on Asia, St Petersburg and Leeds (T-6963), none from figures landing (T-7009), fps_bench on asianita-day633.save (T-6891).
   - Goal: Panning over empty ground on her Asia save feels as smooth as on a small save.
-  - Other: Plan: notes/T-6946-plan2.md (its L1); notes/pan-lag-world-size-2026-12-17.md
+  - Other: Plan: notes/T-6946-plan2.md (its L1); notes/pan-lag-world-size-2026-12-17.md; folded in: notes/T-6891-plan.md, notes/T-6963-plan2.md, notes/pan-timings-2026-12-18.md, notes/T-7009-bench.md
 - T-6948 [P2] {L:edit-speed} {goal:P1} No anchor move while panning over empty ground
   - Context: Asia z10 pan timed 12-18 (notes/pan-timings-2026-12-18.md): 4 re-anchors to 0, worst frame 618 to 52 ms. Left: t2261 and the NYC part of t4170, owed until US packs return.
   - Goal: Panning across empty ground at city zoom no longer freezes for half a second.
@@ -221,8 +221,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 10e of notes/T-6565-plan.md. Automatic turnback crossovers cut the host with blueprint nodes; middle-piece readers read the stretch, and finalizing makes the nodes real. Estimate 90 minutes, builder Neon.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
   - Other: Plan: notes/T-6565-plan.md
-- T-7231 [P2] {L:edit-speed} {after:T-7320} {goal:P1} An unbuilt station on built track leaves it uncut
-  - Context: Landing 11b of notes/T-6566-plan.md: an unbuilt station on built track stops cutting the track into the parts trains run on. A read-only Opus plan first (which stations, past 15 such stops on a piece without a refusal, old saves, a save level), then about 100 + 90 min of Neon.
+- T-7231 [P2] {L:edit-speed} {after:T-7311 and T-7319} {goal:P1} An unbuilt station on built track leaves it uncut
+  - Context: Three landings of notes/T-7231-plan.md, in order: 11b2a (was T-7312), trains' parts exist beside path parts; 11b2b (was T-7320), running lines run on them, starting with its 10 minute probe; 11b3, an unbuilt station stops cutting built track, after T-7219, T-4484 and T-4485. Neon, about 75, 85 and 80 min.
   - Goal: A station placed on a busy trunk is as fast as one on empty track
 - T-7236 [P2] {L:edit-speed} {after:a-2026-12-20-23} {goal:P1} Construct and New line show up at the click
   - Context: Landing 12b of notes/T-6567-plan.md: Construct and New line take the answered path, one pricing helper shared with the whole path; trains bought after the answer. Neon, about 90 min.
@@ -252,9 +252,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 11b2a of notes/T-7231-plan.md: trains' parts of track are cut only by built stations, worked out beside the path parts. Nothing a player sees. Neon, about 75 min.
   - Goal: An unbuilt station changes no running line's parts
   - Other: Plan: notes/T-7231-plan.md
-- T-7313 [P2] {L:edit-speed} {after:T-7316} {goal:P1} Track capacity after an edit reads only its lines
-  - Context: Landing 2 of notes/T-7237-plan.md: capacity questions read only the asked lines' stretches of track instead of the whole save. Nothing a player sees but speed. Neon, about 75 min.
-  - Goal: Capacity work after an edit grows with the lines it reached
+- T-7313 [P2] {L:edit-speed} {after:T-7316 and T-7192} {goal:P1} Settling and timing after an edit cover only its lines
+  - Context: Four landings of notes/T-7237-plan.md, in order: 2, capacity questions read only the asked lines' track; 3 (was T-7314), train times settle over the edit's lines only, Opus review; 3b (was T-7317), the same for weekends, Opus review; 4 (was T-7315), timing and gaps skip groups the edit didn't touch. Neon, 85, 80, 70 and 90 min.
+  - Goal: Capacity, settling and timing after an edit grow with the lines and groups it reached, weekends included
   - Other: Plan: notes/T-7237-plan.md
 - T-7314 [P2] {L:edit-speed} {after:T-7313} {goal:P1} Settling after an edit covers only the lines it reached
   - Context: Landing 3 of notes/T-7237-plan.md: the loops that settle train times run over the edit's lines. One effect on figures: an edit no longer finishes leftover pacing on unrelated lines. Neon with an Opus review, about 90 min.
@@ -265,7 +265,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Timing work after an edit grows with the groups it reached
   - Other: Plan: notes/T-7237-plan.md
 - T-7316 [P2] {L:edit-speed} {after:T-7237} {goal:P1} The before reading after an edit covers changed lines only
-  - Context: Landing 1b of notes/T-7237-plan.md: the run reads old trains only for lines it changes, through the one call that keeps the old copy. Closes T-7267 with it. Neon, about 90 min.
+  - Context: Landing 1b of notes/T-7237-plan.md: the run reads old trains only for lines it changes, through the one call that keeps the old copy. Takes in T-7267 (the plan's section on it): the old rates get one owner and the line by line swap goes. Neon, about 90 min.
   - Goal: Reading the old trains grows with the lines an edit changed
   - Other: Plan: notes/T-7237-plan.md
 - T-7317 [P2] {L:edit-speed} {after:T-7314} {goal:P1} Weekend settling covers only the lines an edit reached
@@ -357,9 +357,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5765 [P2] {L:checks} Gemini workers run inside agy's sandbox
   - Context: T-5745 probe 12-07 (artifacts/trainworld/review/agy-sandbox-probe-2026-12-07.md): agy --sandbox works here; the OS refuses run-command writes outside the tree and granted paths. Needs grants for .tw-trees/_seed, the cores ledger, caches and temp, a probe of check, test, typecheck and play.mjs, and the wrong Windows 10 notes fixed.
   - Goal: Gemini workers' commands can't write outside their tree and named folders by accident.
-- T-5791 [P2] {L:checks} Real-save invariant test finds its Tallinn save
-  - Context: t5531_real_saves_hold_invariants defaults its Tallinn path above the repo, so it doesn't resolve unless T5531_TALLINN is set (the T-5667 figure diff helper set it to artifacts/trainworld/tallinn-repro-day77.save). Point the default at that file, and fail rather than skip when a named save is missing. Add boblovespi NYC (artifacts/trainworld/perfbench/saves/boblovespi-nyc-day489.save; loading and invariants, its legacy stations excepted), her 12-08, moved here from T-5863. Folded in T-5737 (12-10): the real NYC and Japan saves realnet.py builds move from data/work/realnet to data/built/realnet, rebuilt when a check next needs them.
-  - Goal: The real-save check always covers NYC, Tallinn and the interlined boblovespi save.
+- T-5791 [P2] {L:checks} Real-network test saves live in data/built
+  - Context: The test it named is gone; checks/held-saves.mjs replaced it and covers her Tallinn day 77 save and boblovespi's NYC. Left, from T-5737: the real NYC and Japan saves realnet.py builds still go to data/work/realnet. Move them to data/built/realnet and rebuild them when a check next needs them. See T-5933.
+  - Goal: A wipe of data/work can't lose the real-network saves the checks open
 - T-5804 [P2] {L:checks} One approved cleanup command for freeing disk
   - Context: Her 12-08, after the auto-mode check refused deleting a 58 GB helper worktree until she said yes: a preapproved list of cases where deleting is fine. Likely one tools/ops script that deletes only listed kinds (link-free scratch worktrees, dead trees' build folders, shipped raw downloads), checks links first, and is allowed in settings. Tooling freeze ends 12-14.
   - Goal: Freeing disk from known throwaway places never waits on a permission prompt or on her.
@@ -417,7 +417,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3985 [P4] {L:real-networks} One station per real station in starts
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
   - Goal: Every start loads settled; rides within 2%.
-  - Other: 2-3 h. stage 12c
+  - Other: 2-3 h. stage 12c. Before it, in order: 12a (was T-3983, 4-6 h, could start now, pipeline only): OSM platforms, stop areas, `railway:track_ref` and preferred direction from a trainworld-owned extract (or noritetsu's if it keeps them), one region first, its counts matching taginfo's. 12b (was T-3984, 4-6 h, also after stage 4f): island or side platforms and track order (AA/BB against side by side) for the sandbox starts and the 34 extract cities; the starts build, rides within 2%.
 - T-3255 [P4] {L:real-networks} Real network follow-ups from the Moscow and Saint Petersburg runs
   - Context: Moscow keeps 106 of 361 lines and Saint Petersburg loses 28; frequencies default where OSM has no interval; some pinyin and tram colours are wrong.
   - Goal: Terminal layout keeps the suburban lines, with the smaller gaps fixed or filed.
@@ -479,10 +479,6 @@ Anita's notes 2026-11-04 evening (verbatim in notes/todo-2026-11-04f.md; briefs 
   - Context: Tunnels should join land only at their two ends, not draw onto the water (T-2418 fix 2).
   - Goal: Tunnels fixed worldwide, with checks for Hong Kong Island, Haneda and Umihotaru.
   - Other: About 1h45 and 67 GB of re-read extracts. notes/T-2418.md
-- T-3519 [P3] {L:world-rebuild} Rural 4 km zones for the packs still without them
-  - Context: You decided 2026-10-21 (T-852) that existing countries take the 4 km rural blocks at their next routes rebuild, but thin packs such as Barrie, North Bay and Sol Plaatjie still have none (`world_run.py --coarse` is off by default). There, farm cells of under one person, alone in a 2 km zone, are 13-53% of cells; blocks would about halve them.
-  - Goal: Thin regions rebuilt with `--coarse 1000`, tiny cells about halved (Barrie 12.6% to about 7%), 1-2 MB less per demand worker in the thinnest packs.
-  - Other: notes/T-3505.md
 Anita's notes 2026-11-04 midday (verbatim in notes/todo-2026-11-04c.md; briefs quote it word for word):
 Anita's playtest with a friend, filed 2026-11-03 evening (verbatim, grouped, in notes/todo-2026-11-03h.md; briefs quote it word for word):
 - T-2292 [P4] {L:schematic-layout} {after:v0.6} Diagram bundle for lines that swap sides
@@ -510,15 +506,15 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your note 2026-11-03: "we could do maglev lol. can make it super expensive". A third track kind at 500 km/h, to compete with planes.
   - Goal: A very dear track kind for 500 km/h trains, so trips of 400-1,000 km can beat the plane; a design to you first.
   - Other: research/late-game-spending.md C.
-- T-4335 [P3] {L:other-modes} {after:a-2026-12-20-16} Monorail as a mode
-  - Context: Your pad, 11-25: a train that can't connect to train track, only at or above grade, a bit dearer at grade and a bit cheaper elevated, steeper slopes allowed, top speed about 80-100 km/h, maybe tighter curve limits. Players ask for it. Design answered 11-27; starts after solve speed and memory (nudging landed 11-27, T-3742).
-  - Goal: Players can build monorail: its own track from ground to +3, 80 km/h, curves down to 30 m, its own cars and stations; stages T-4483 to T-4490.
+- T-4335 [P3] {L:other-modes} {after:T-4485} Monorail as a mode
+  - Context: Left: stages M4 to M8 of notes/T-4334.md section 4: track and station tools (M4), mode lists, name, icon and color shown to you (M5), map drawing and snapping to real monorails (M6), docs, wiki, changelog and one game run (M7), real-network starts on monorail track (M8). M1 to M3 are T-4483 to T-4485. It crosses other track flat (your 12-20).
+  - Goal: Players can build monorail: its own track from ground to +3, 80 km/h, curves down to 30 m, its own cars and stations
   - Other: notes/T-4334.md
 - T-4336 [P3] {L:other-modes} {after:T-4335} Cable cars
-  - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail.
-  - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km; stages T-4491 to T-4498.
+  - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail. Stages C1 to C8 are in notes/T-4334.md section 4.
+  - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km
   - Other: notes/T-4334.md
-- T-4483 [P3] {L:other-modes} {after:T-4335} Monorail track kind in the sim
+- T-4483 [P3] {L:other-modes} Monorail track kind in the sim
   - Context: Stage M1 of T-4335: monorail track joins only monorail (the rule busways have alone today becomes theirs too), ground level to +3, priced per level as decided.
   - Goal: Rust tests pass for prices per level, the refusal below ground, and no join to rail, tram or busway.
   - Other: notes/T-4334.md
@@ -733,6 +729,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7302 [P1] {L:track-drawing} Lines stay on their track and bundle only where they would overlap
   - Context: Her 12-20 ~20:05 (Warsaw day 382, Warszawa Zachodnia; review/warsaw-lone-green-{1,2}-2026-12-20.png), about the 8th time: 'no reason for this green line to thicken here and unthicken shortly after ... lines should only be thin when they are bundled and bundling should only happen when they would overlap.' Her 12-20 ~20:55: bundling starts too early, thickness and angles change too suddenly, and Traffic view still pulls lines off their track; keep the 8800 drawing. Mockup on her save first; she judges it before any code (T-7302-mockup.md).
   - Goal: In every view and zoom a line sits on its own track at full width unless strokes would overlap, and width and angle change gradually
+  - Other: Folded in, for the build to cover: Onsu's nested pairs still share one band at medium zoom (T-6495: notes/T-6495.md "Remaining work for L3"); on Berlin a tram and a high-speed line thin when a line on other tracks comes within 20 m (T-6568: notes/line-width-changes-2026-12-14.md); two lines on blueprint track drawn as wide as on built track, from one code path (T-6725, her 12-16: 'they should look the same as normal lines').
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -748,7 +745,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
 - T-5899 [P2] {L:buses} Should buses pay rail's boarding minutes?
-  - Context: The inflated rider count is fixed (T-5901). What's left of "buses too strong" is rule A: buses pay the 2+2 boarding minutes trains pay. It would cut Bus 7 about 25-35% (a guess) and hit short feeders hardest. Options and numbers: notes/T-5899.md. Judge it on T-5954's figures.
+  - Context: What's left of 'buses too strong' is rule A: buses pay trains' 2+2 boarding minutes. It would cut Bus 7 about 25-35% (a guess), short feeders most. First, from T-5954: one NYC and Belgrade before and after (base before T-5901, head after T-5950): bus and rail trips, lines that move most, fares, profit; probe artifacts/trainworld/scratch/t5910/probe.js, 4 cores.
   - Goal: She picks rule A or leaves buses as they are, and the pick is built
 - T-5954 [P2] {L:buses} Bus figure shift on NYC and Belgrade after this round
   - Context: One before/after (base before T-5901, head after T-5950) covering T-5901, T-5910 and T-5950: total rail and bus trips, the lines that move most, fares and profit. t5910's probe.js is ready (4-core game needed). Sonnet board worker with the core hold.
@@ -1008,7 +1005,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
 - T-6598 [P2] {L:board} A new ask is checked against her answered ones
-  - Context: Her 11-28: 'ideally you should just be able to find the answer'; 12-15: 'no, you've asked me this like 5 times'. The loading card question, answered 11-20, was asked again 12-14. asks.py has no check; fixes so far were written rules.
+  - Context: The check is in: asks.py shows every earlier ask that matches and refuses until they are named. Left: her old board answers written into the docs. Her 11-28: 'ideally you should just be able to find the answer'; 12-15: 'no, you've asked me this like 5 times'.
   - Goal: She is never asked what she already answered: asks.py checks a new ask against answered ones, and old board answers are written into docs
 - T-6459 [P3] {L:checks} Weekly rule-file prune
   - Context: Read trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md and the takeover and handoff skills paragraph by paragraph: keep the judgement calls, delete what a tool already enforces, fix contradictions, list rules a check could enforce. The first: artifacts/trainworld/review/rules-prune-2026-12-07.md.
@@ -1192,10 +1189,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-6730 [P3] {L:world-rebuild} One long-trip factor per border, fitted to real figures
   - Context: Plan written (notes/T-6730-plan.md); preview viewer landed (twtrips tabs Before and after, Airports, Visitors). Left: her calls on the viewer, the visitors landing (T-6846), then the build with her 12-17 answers (notes/T-6730.md), and landing L4: airport catchments in the explorer, about 45 min, any time.
   - Goal: Trips abroad from each country near its real figure, one factor per border
-- T-6741 [P2] {L:world-rebuild} Demand explorer's live dials
-  - Context: Stage 1 landed 12-17 (twdemand on 8800, tools/demandview); her fixes T-6803 landed; disagreement colours went to T-6810 in her simpler form. Left: stage 3, live dials (notes/T-6741-plan.md).
-  - Goal: She can see the model and the real data side by side and spot where they disagree
-  - Other: notes/T-6741.md; Plan: notes/T-6741-plan.md
 - T-6742 [P3] {L:world-rebuild} Long trips by purpose, and fewer from isolated places
   - Context: Thinking stage (her 12-17: 'its not clear that this is a good idea to me and it needs a lot more thought'). Survey rows by purpose are in. Also hers (12-16): someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets the count today. notes/T-6742.md, notes/T-6754.md
   - Goal: A design she agrees with before any fit or build; isolated places then make a believable number of long trips
