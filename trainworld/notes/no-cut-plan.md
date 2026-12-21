@@ -116,7 +116,16 @@ to another zone per 100; with cut -> no cut):
 - Vietnam: 2.78 -> 2.54, 0.194 -> 0.146, 7.47 -> 4.49. Accepted.
 - Venezuela: 2.41 -> 2.30, 0.112 -> 0.087, 2.07 -> 1.22. **Held for Anita**: the share over 10 km is under the range, and
   commuting from the Valles del Tuy cities to Caracas falls, where a player already said it looks low (T-3706). The 5 km is
-  borrowed from Mexico, Brazil and Turkey. Trial at 7.5 and 10 km: artifacts/trainworld/scratch/t5548-ve-reach/.
+  borrowed from Mexico, Brazil and Turkey. Trial 12-21 (scratch only; artifacts/trainworld/scratch/t5548-ve-reach/results.json):
+
+  | | with cut | 5 km (live) | 7.5 km | 10 km |
+  |---|---|---|---|---|
+  | trips a person | 2.41 | 2.30 | 2.30 | 2.30 |
+  | share over 10 km | 0.112 | 0.087 | 0.098 | 0.106 |
+  | commuters to another zone per 100 | 2.07 | 1.22 | 1.71 | 2.11 |
+  | leaving Ocumare del Tuy (of them to Caracas) | 17,057 | 12,010 (2,184) | 17,029 (4,149) | 21,478 (6,338) |
+  | leaving Charallave | 14,959 | 12,752 (5,680) | 16,747 (7,451) | 20,070 (9,201) |
+  | leaving Guarenas | 31,179 | 21,045 (10,098) | 28,423 (13,670) | 34,767 (17,987) |
 
 ## Countries with held fixes (her 12-18: "we should have these prepared")
 

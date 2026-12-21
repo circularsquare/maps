@@ -1,27 +1,23 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-21 04:18
+Updated: 2026-12-21 04:52
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 3 (local_22a9d298-6ad7-45e1-ba50-e5aa16071463), which takes priority on cores. World stays at one
-4-core job (queue at `cores 4`) and no side trials until it messages. It said yes 12-21 04:15 to the Venezuela trial on 2 cores, but only once it messages (its
-New York timing run and 8800 rebuild go first).
+4-core job (queue at `cores 4`) and no side trials until it messages (the Venezuela trial it allowed is done).
 
 ## Next
 
 1. **T-5548 (no cut, solve-only on today's zones)**: Egypt and Vietnam solved and accepted 12-21, Venezuela solved but FIT HELD.
    Figures, and the 91 countries left: notes/no-cut-plan.md "Where the cut is left". Changelog c940. The queue has nothing to start.
-   - **Venezuela**: now 2.30, 0.087, 1.22. The player's Valles del Tuy complaint (T-3706, closed as fixed by this) gets worse: commuters
-     leaving Ocumare del Tuy's zone 17,057 to 12,030, Charallave's 14,959 to 12,757. Ocumare to Caracas is now 2,184, Charallave to
-     Caracas 5,680. Paused trial at 10 and 7.5 km (setup checked, no solve done): once the main orchestrator
-     frees cores, run `ve_reach.py --cores 2 10 7.5` detached in artifacts/trainworld/scratch/t5548-ve-reach/, then all three go to her. No published
-     commuter count exists; the Caracas-Cua railway's 100,000-140,000 rides a day (undated) suggest the real flow is several times ours. Don't run
-     `fit_board.py yes VE` before her answer. While it is held, freezes are not publishable (json still syncs to master);
-     the newest publishable one is 20261220-192931.
-     Old packs kept: artifacts/trainworld/scratch/t5548-ve-before/.
-   - Then reaches and fit measures for Bangladesh (farming 44%), Iran (13.6%) and Russia (5.1%, off the farm share), once Venezuela
-     shows whether borrowed 5 km reaches are sound. data/work/pre-T5548 (6.8 GB) goes once Venezuela is settled.
+   - **Venezuela waits on her reach pick** (ask "Venezuela's commute reach: 10 km?"; 5, 7.5 and 10 km side by side in notes/no-cut-plan.md; my
+     pick 10). On her pick: VE's reach in borders.json, then one solve like t5548-ve (about an hour; the farm share
+     is already in the packs and a second pass does nothing), then `fit_board.py yes VE` (expect it held again: share over 10 km 0.106 is under the range).
+     At 5 km: `fit_board.py yes VE` alone. Until then freezes are not publishable (json still syncs to master); the newest
+     publishable one is 20261220-192931. Old packs kept: artifacts/trainworld/scratch/t5548-ve-before/.
+   - Then reaches and fit measures for Bangladesh (farming 44%), Iran (13.6%) and Russia (5.1%, off the farm share), after her
+     Venezuela pick; if it is 10 km, look again at the 5 km Egypt and Vietnam took (both inside the range). data/work/pre-T5548 (6.8 GB) goes once Venezuela is settled.
 2. **Canada (T-6995) HELD until she has looked at the map**, http://localhost:8800/zonediff/#ca1221 (full redraw against
    today). Asked 12-21: the small version (today's zones, no cut, only Abbotsford + Chilliwack, Whistler to Vancouver, Okotoks
    to Lethbridge, Parkland County to Edmonton, Marathon to Thunder Bay; my pick, about 3 h) or the full redraw (5-8 h). Reach 10 km
