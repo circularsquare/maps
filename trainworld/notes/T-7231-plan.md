@@ -1,5 +1,7 @@
 # T-7231 plan: an unbuilt station on built track leaves it uncut for trains (landing 11b of 12)
 
+**Call made mid-build, 12-20 23:36 (orchestrator, to t7319):** Heads-up: quick reads of your plan raised points it may have missed (notes/T-7319-read-readers.md and T-7319-read-saves.md in the main tree). A planner is checking them now and you will get the settled version in about 15 minutes. Until then build the parts that don't depend on it: the failing tests for the three cases on master, stub_walk and merge_stub_parts, shunt_next and shunt_walk. Leave relay_station_ops, turn_point and far_turn_run until the message comes.
+
 Written 12-20 against master 394f88bcd by p7231 (Opus, read-only). Nothing built, run or measured. Design: notes/edit-independent-of-save-size-2026-12-14.md section 2.
 Paths are under `trainworld/sim/src/track/` unless they say otherwise.
 
