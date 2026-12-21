@@ -6,7 +6,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { commitWipAndFlattenMerges, ffMerge, notesOnly, preflight, settleText, stageResolved, trackRulesNotice, workerRefusal } from './agent-tree.mjs';
+import { commitWipAndFlattenMerges, ffMerge, preflight, settleText, stageResolved, trackRulesNotice, workerRefusal } from './agent-tree.mjs';
+import { restarts, worldTables } from './landing-checks.mjs';
+import { gitRaw } from './lib/tree-files.mjs';
+import { RUST_QUOTED } from './track-rules.mjs';
 import { changedFiles, ignoredByMaster } from './line-limit.mjs';
 import { appendLedger, dayLine, readLedger } from './landings.mjs';
 import { startCloseChecks, joinCloseChecks } from './lib/close-checks.mjs';
@@ -35,14 +38,87 @@ test('close checks accept early answers, record goal trades and refuse a crash d
   await assert.rejects(joinCloseChecks(third, tell), /T-3 refused: no close check result/);
 });
 
-test('landing checks survive only documentation and notes across the entire move', () => {
+const repo = fileURLToPath(new URL('../../', import.meta.url));
+const tables = worldTables(repo);
+
+test('the first relevant path depends on the landing and its gates', () => {
   const docs = ['trainworld/notes/asks.json', 'trainworld/docs/map.svg', 'trainworld/wiki/read/index.html',
-    'trainworld/TASKS.md', 'trainworld/GOALS.md', 'README.md'];
-  assert.ok(notesOnly(docs));
-  for (const file of ['trainworld/app/src/game/registry.json', 'trainworld/changelog/next.json',
-    'trainworld/checks/gates.mjs', 'trainworld/docs-old/map.svg', 'other/notes/data', 'README.md.js']) {
-    assert.equal(notesOnly([...docs, file, ...docs]), false, file);
+    'trainworld/TASKS.md', 'trainworld/GOALS.md', 'README.md', 'trainworld/changelog/next.json',
+    '.claude/x', '.agents/x', 'other/notes/data'];
+  const borders = 'trainworld/pipeline/borders.json', registry = 'trainworld/app/src/game/registry.json';
+  assert.ok(tables.has(borders) && tables.has(registry));
+  for (const area of ['sim/src', 'app/src', 'pipeline', 'tools', 'board']) {
+    const own = ['trainworld/' + area + '/new', 'trainworld/notes/shared.md'];
+    const source = area.endsWith('/src');
+    assert.equal(restarts(docs, own, tables), undefined);
+    function check(file, counts, deletes = false) {
+      assert.equal(restarts([...docs, file, ...docs], own, tables, deletes), counts ? file : undefined, area + ' ' + file);
+    }
+    for (const file of [...own, 'trainworld/app/src/game/countryIncome.json', 'trainworld/pipeline/readsave.py',
+      'trainworld/pipeline/other.json', 'trainworld/app/main.ts', 'trainworld/sim/README.md',
+      'trainworld/checks/gates.mjs', 'trainworld/docs-old/map.svg', 'trainworld/new', 'README.md.js',
+      'trainworld/tools/agent_cargo.py', 'trainworld/tools/progress.py', 'trainworld/tools/twpaths.py', 'trainworld/tools/win_pin.py'])
+      check(file, true);
+    check(borders, area === 'pipeline');
+    check(registry, area === 'app/src' || area === 'pipeline');
+    check('trainworld/docs/track-rules.md', source);
+    for (const file of ['tools/a.py', 'board/a.js', 'mcp/a.mjs', 'research/a.ts', 'pipeline/a.py']) {
+      check('trainworld/' + file, !source);
+      check('trainworld/' + file, true, true);
+    }
+    check('trainworld/pipeline/a.ps1', !source, true);
+    check('trainworld/notes/a.py', false, true);
+    check('trainworld/docs/a.css', true, true);
   }
+});
+
+function activeRust(text) {
+  // Braces in strings and comments must not end an ignored test early.
+  const code = text.replace(RUST_QUOTED, token => ' '.repeat(token.length));
+  let start = 0, active = '';
+  for (const match of code.matchAll(/#\s*\[\s*ignore\b[^\]]*\]/g)) {
+    const body = code.indexOf('{', match.index);
+    assert.ok(body >= 0);
+    active += text.slice(start, match.index);
+    let depth = 1;
+    start = body + 1;
+    while (depth && start < code.length) {
+      if (code[start] === '{') depth++;
+      if (code[start] === '}') depth--;
+      start++;
+    }
+    assert.equal(depth, 0);
+  }
+  return active + text.slice(start);
+}
+
+test('external source inputs restart checks except stamped Rust world tables', () => {
+  const tracked = new Set(gitRaw(repo, 'ls-files', '-z').split('\0'));
+  const seen = new Set();
+  for (const area of ['sim', 'app']) {
+    const base = 'trainworld/' + area + '/src';
+    for (const file of tracked) {
+      if (!file.startsWith(base + '/')) continue;
+      if (file.startsWith(base + '/i18n/') || !(area === 'sim' ? /\.rs$/ : /\.tsx?$/).test(file)) continue;
+      const source = fs.readFileSync(path.join(repo, file), 'utf8');
+      const text = area === 'sim' ? activeRust(source) : source;
+      const inputs = area === 'sim'
+        ? /"(?:\{root\}\/|(?:\/?(?:\.\.\/)+))([\w./-]+)"/g
+        : /(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.[^"']+)["']/g;
+      for (const [, input] of text.matchAll(inputs)) {
+        const target = area === 'sim' ? path.posix.join('trainworld', input)
+          : path.posix.join(path.posix.dirname(file), input);
+        if (target.startsWith(base + '/') && !tables.has(target)) continue;
+        if (!tracked.has(target)) continue;
+        seen.add(area + ' ' + target);
+        if (area === 'sim' && tables.has(target)) continue;
+        assert.equal(restarts([target], [file], tables), target, file + ' reads ' + target);
+      }
+    }
+  }
+  for (const input of ['sim trainworld/pipeline/readsave.py', 'sim trainworld/pipeline/borders.json',
+    'sim trainworld/app/src/game/countryIncome.json', 'app trainworld/pipeline/longhaul.json', 'app trainworld/app/src/game/registry.json'])
+    assert.ok(seen.has(input), input);
 });
 
 test('dry rounds never land and each non-simulation turn releases its lock', async (t) => {

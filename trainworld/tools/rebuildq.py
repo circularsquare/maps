@@ -3,6 +3,7 @@ started one at a time when the core ledger has room, so free compute does queued
 
     venv\Scripts\python.exe trainworld/tools/rebuildq.py status [--json]   every job and why it is or isn't starting
     venv\Scripts\python.exe trainworld/tools/rebuildq.py busy              refuse a landing while job code is in use (one path per stdin line)
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py tables            world outputs outside the compiled simulation
     venv\Scripts\python.exe trainworld/tools/rebuildq.py tick              start the top ready job if it may start now (hand tick does not reap spawn faults or .err files; use run)
     venv\Scripts\python.exe trainworld/tools/rebuildq.py run [--why W]     tick every minute until nothing is left to start
     venv\Scripts\python.exe trainworld/tools/rebuildq.py pause             the runner starts nothing more and ends (a job running finishes)
@@ -367,11 +368,14 @@ def pid_alive(pid):
     return bool(pid) and ledger.alive(int(pid))
 
 
+# Frozen sim/ compiles this game table in via junction.
+COMPILED_TABLE = "app/src/game/countryIncome.json"
+
+
 def busy(files):
     paths_in_tree = (f.replace("\\", "/").removeprefix("trainworld/") for f in files)
     if not any(
-        # Checked before OUTPUTS because freeze.GAME lists it, yet frozen sim/ compiles it in via junction.
-        p == "app/src/game/countryIncome.json"
+        p == COMPILED_TABLE
         or (
             p not in run_commit.OUTPUTS
             and (
@@ -1467,6 +1471,11 @@ def main(argv):
         return 0
     if cmd == "status":
         return status("--json" in argv)
+    if cmd == "tables":
+        for table in run_commit.OUTPUTS:
+            if table != COMPILED_TABLE:
+                print(table)
+        return 0
     if cmd == "busy":
         if reason := busy(sys.stdin.read().splitlines()):
             print(reason)

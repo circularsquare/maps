@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { buildLanding, commitWipAndFlattenMerges, ffMerge, notesOnly, wantsMainWasm } from './agent-tree.mjs';
+import { buildLanding, commitWipAndFlattenMerges, ffMerge, wantsMainWasm } from './agent-tree.mjs';
+import { worldTables } from './landing-checks.mjs';
 import { landing } from './lib/landing.mjs';
 import { progress } from './lib/progress.mjs';
 import { git } from './lib/tree-files.mjs';
@@ -33,7 +34,7 @@ function fixture(t) {
   git(main, 'config', 'core.excludesFile', path.join(root, 'ignore'));
   const advance = (file, text) => {
     write(main, file, text);
-    git(main, 'add', 'trainworld');
+    git(main, 'add', '.');
     git(main, 'commit', '-qm', 'other');
     return head(main);
   };
@@ -73,7 +74,7 @@ function fixture(t) {
       beforeMerge() {},
       jobRefusal() { assert.ok(ops.locked()); },
       locked: () => locked,
-      notesOnly, simAt, wantsMainWasm,
+      tables: options.tables ?? (() => new Set(['trainworld/pipeline/borders.json'])), simAt, wantsMainWasm,
       waitWasm() { assert.equal(ops.locked(), false); logs.push('wait'); ops.onWait?.(); },
       othersRebuilding: () => ops.rebuilding?.() ?? false,
       releaseLanding() { locked = false; },
@@ -114,6 +115,7 @@ for (const failure of ['failed suite', 'interruption after testing']) {
 
 for (const [file, locks] of [
   ['notes/other.md', [false]], ['notes/shared.md', [false, true]],
+  ['pipeline/borders.json', [false]], ['../.claude/x', [false]],
   ['app/main.ts', [false, true]], ['sim/other.rs', [false, false]],
 ]) {
   test('master advances before lock in ' + file, t => {
@@ -123,10 +125,19 @@ for (const [file, locks] of [
     const next = f.advance(file, f.note.replace('ten', 'master'));
     a.publish(f.turn, tested);
     assert.deepEqual(f.calls.map(c => c.locked), locks);
+    if (locks.length > 1) assert.ok(f.logs.some(line => line.includes('checks do not stand: master changed trainworld/' + file)));
     assert.equal(git(f.main, 'rev-parse', 'HEAD^'), next);
     assert.equal(simAt(f.main, 'HEAD'), f.calls.at(-1).sim);
   });
 }
+
+test('a failed tables command leaves world outputs counted', t => {
+  const f = fixture(t), a = f.tree('one', { tables: () => worldTables(f.main) });
+  const tested = a.testCommit();
+  f.advance('pipeline/borders.json');
+  a.publish(f.turn, tested);
+  assert.deepEqual(f.calls.map(c => c.locked), [false, true]);
+});
 
 test('an edit after testing is included in a new checked commit', t => {
   const f = fixture(t), a = f.tree();

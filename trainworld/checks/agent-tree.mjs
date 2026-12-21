@@ -37,7 +37,7 @@
 // (--and) lands sim/-free trees first, then up to four sim/ trees in one tested fast-forward, and rebuilds the main tree's WASM once, also when a later tree fails
 // (taking the modules a landing just built in its tree from that same sim/, T-5780). A
 // landing holds landing.lock only until its commit is in; the WASM rebuild after a sim/ change runs under a marker of its own, which
-// only the main tree's WASM readers wait for (T-4881). Unrelated notes and docs keep checks valid after rebase.
+// only the main tree's WASM readers wait for (T-4881). Unrelated commits keep checks valid after rebase.
 // A rebase conflict in ARCHIVE.md keeps both sides (master's first), one in changelog/next.json merges items 3-way (master's order and edits win, keeping branch additions and removals), and one in notes/ is settled where one side already
 // holds the other. Track rules merge by id. For conflicts left over, decide in the tree, continue <name> stages the resolutions, finish again. Merge commits on the
 // branch are squashed to its net diff first, since the rebase would drop them. new copies the main tree's uncommitted
@@ -56,8 +56,8 @@ import { changedFiles, ignoredByMaster, withMasterExcludes } from './line-limit.
 import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
 import { GATE_FLAGS, gateProblem } from './gates.mjs';
-import { mergeRuleRows, ruleChanges } from './track-rules.mjs';
-import { gateDeletes, landingChecks, ruffOwn, touchesSim } from './landing-checks.mjs';
+import { mergeRuleRows, ruleChanges, TRACK_RULES } from './track-rules.mjs';
+import { gateDeletes, landingChecks, ruffOwn, touchesSim, worldTables } from './landing-checks.mjs';
 import { alignBranch, benchName, freeBench, takeBench } from './lib/chain.mjs';
 import { landing } from './lib/landing.mjs';
 import { closedTrees, parkTrees, parkVerdict, targetUse } from './park.mjs';
@@ -962,7 +962,6 @@ function stageLanding(dir) {
   return pre.tw;
 }
 
-const TRACK_RULES = 'trainworld/docs/track-rules.md';
 export function trackRulesNotice(dir, base, tip, finish, main = maps) {
   const read = ref => git(dir, 'ls-tree', '--name-only', ref, '--', TRACK_RULES)
     ? gitRaw(dir, 'show', `${ref}:${TRACK_RULES}`) : '';
@@ -1004,9 +1003,6 @@ export function ffMerge(root, branch, base, { attempts = INDEX_LOCK_ATTEMPTS, wa
     return { ok: false, moved: false, locked, detail };
   }
   return { ok: false, moved: false, locked: true, detail: '' };
-}
-export function notesOnly(paths) {
-  return paths.every(p => p.endsWith('.md') || /^trainworld\/(notes|docs|wiki)\//.test(p));
 }
 function jobRefusal(files) {
   const r = spawnSync(pythonExe(), ['trainworld/tools/rebuildq.py', 'busy'], {
@@ -1092,7 +1088,7 @@ function treeLanding(s) {
       }
       fail(`master did not fast-forward to ${branch} (git refused for another reason; see the log): the commit waits on the branch; land again`);
     },
-    jobRefusal, notesOnly, simAt, wantsMainWasm, waitWasm, othersRebuilding, releaseLanding, tell,
+    jobRefusal, tables: () => worldTables(maps), simAt, wantsMainWasm, waitWasm, othersRebuilding, releaseLanding, tell,
   });
 }
 

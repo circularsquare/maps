@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { changedFiles, countLines, sourcePairs } from './line-limit.mjs';
 
 const DODGE = /^(?:old|legacy|compat)_|_(?:old|new|v2)$/i;
-const HIT_FILE = /\.(rs|ts|tsx|py|mjs|js|css)$/;
+export const deletionSource = file => file.startsWith('trainworld/') && !file.startsWith('trainworld/notes/') && /\.(rs|ts|tsx|py|mjs|js|css)$/.test(file);
 const list = (s) => s.split(',').map((x) => x.trim()).filter((x) => x && !/^\(.*\)$/.test(x));
 
 // The text after "## Deletes" up to the next heading, as { symbols, files, net: { op, n } | null }, or null without the block.
@@ -68,7 +68,7 @@ export function deletesIn(dir, files, into, specText) {
   const hits = (sym) => {
     let out = '';
     try { out = execFileSync('git', ['-C', dir, 'grep', '-n', '-w', '-F', '-I', '--untracked', '-e', sym, '--', 'trainworld'], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true }); } catch { /* exit 1: no hit */ }
-    return out.split('\n').filter((l) => l && HIT_FILE.test(l.split(':')[0]) && !l.startsWith('trainworld/notes/')).map((l) => l.split(':').slice(0, 2).join(':'));
+    return out.split('\n').filter(l => deletionSource(l.split(':')[0])).map(l => l.split(':').slice(0, 2).join(':'));
   };
   return deleteFailures(spec, { hits, exists: (f) => fs.existsSync(path.join(dir, f)), pairs: sourcePairs(dir, files, into) });
 }

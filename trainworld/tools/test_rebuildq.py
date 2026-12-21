@@ -664,6 +664,15 @@ class DirectMessages(unittest.TestCase):
             self._run_exec(job, "ok", 0, freeze_err="refused")
             prune.assert_not_called()
 
+    def test_tables_exclude_compiled_income(self):
+        import contextlib
+        import io
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(rebuildq.main(["tables"]), 0)
+        self.assertCountEqual(out.getvalue().splitlines(),
+                              set(rebuildq.run_commit.OUTPUTS) - {"app/src/game/countryIncome.json"})
+
     def test_busy_refuses_only_job_code_for_live_jobs(self):
         import contextlib
         import io

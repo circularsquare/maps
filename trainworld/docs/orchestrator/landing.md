@@ -57,7 +57,8 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
 
 - Each tree rebases, rebuilds the wiki when needed and makes its finished commit before running the applicable
   checks. An app tree waits for the main WASM before testing. Under `landing.lock`, checks stand if the tree
-  stayed clean at that commit and master moved only through unrelated notes or docs. Otherwise the checks run
+  stayed clean at that commit and none of the paths master touched could affect this landing's checks
+  (`restarts` in `checks/landing-checks.mjs`). Otherwise the checks run
   again. A changed simulation hash for a simulation landing releases the lock for another full run.
   The fast-forward targets the verified commit id. Use `--skip-checks` only for a known failure on master.
 - **Simulation grouping trial until 12-24, T-7324** (three days from landing). Hold the first ready simulation

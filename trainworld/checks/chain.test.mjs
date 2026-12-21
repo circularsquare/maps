@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { buildLanding, commitWipAndFlattenMerges, ffMerge, holders, notesOnly, pidAlive, stageResolved, targetUse, workerRefusal } from './agent-tree.mjs';
+import { buildLanding, commitWipAndFlattenMerges, ffMerge, holders, pidAlive, stageResolved, targetUse, workerRefusal } from './agent-tree.mjs';
 import { deletedReport, dropDeleted, git, unmergedIn } from './lib/tree-files.mjs';
 import { alignBranch, benchName, buildChain, freeBench, takeBench } from './lib/chain.mjs';
 import { landing } from './lib/landing.mjs';
@@ -218,7 +218,7 @@ function fixture(t, n = 2) {
     },
     aside(s) { s.aside = true; aside.push(s.name); },
     releaseLanding() { locked = false; },
-    tell: msg => logs.push(msg), simAt, notesOnly,
+    tell: msg => logs.push(msg), simAt, tables: () => new Set(),
   };
   const publish = tested => landing({ dir, members }, ops).publish(turn, tested);
   const check = () => landing({ dir, members }, ops).testCommit();

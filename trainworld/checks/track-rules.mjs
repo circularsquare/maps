@@ -4,7 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const TW = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const DOC = path.join(TW, 'docs', 'track-rules.md');
+export const TRACK_RULES = 'trainworld/docs/track-rules.md';
+export const checksTrackRules = files => files.some(f => f === TRACK_RULES || /^trainworld\/(sim|app)\/src\//.test(f));
+const DOC = path.resolve(TW, '..', TRACK_RULES);
 const MAX_WORDS = 30;
 export const MAX_TESTS = 5;
 export const wordCount = (text) => (text.match(/\S+/g) ?? []).length;

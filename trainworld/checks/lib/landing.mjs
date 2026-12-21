@@ -1,26 +1,25 @@
 import { approvals, buildChain, filesBetween, firstBad, requireSource, runOffset } from './chain.mjs';
 import path from 'node:path';
 import { git, gitRaw } from './tree-files.mjs';
-import { touchesSim } from '../landing-checks.mjs';
+import { restarts, touchesSim } from '../landing-checks.mjs';
 import { treeFiles } from '../overlap.mjs';
 
 const LAND_ATTEMPTS = 4;
 const short = id => id.slice(0, 9);
 
-function recordStands(dir, tested, base, notesOnly) {
+function recordStands(dir, tested, base, tables, deletes) {
   for (const entry of tested.entries ?? []) requireSource(entry);
   if (git(dir, 'rev-parse', 'HEAD') !== tested.commit) return { reason: 'tree edited' };
   if (base === tested.base) return { reuse: true, reason: 'same commit and base' };
   // A net diff hides reverts, and rename detection hides moves out of code.
   const paths = gitRaw(dir, 'log', '-m', '--format=', '--name-only', '-z', '--no-renames', `${tested.base}..${base}`).split('\0').filter(Boolean);
-  if (git(dir, 'merge-base', tested.base, base) !== tested.base || !notesOnly(paths) || touchesSim(paths))
-    return { reason: 'master changed outside notes and docs' };
-  if (paths.some(file => tested.tw.includes(file))) return { reason: 'master touched a file in this landing' };
-  return { reuse: true, reason: 'only unrelated notes or docs moved' };
+  if (git(dir, 'merge-base', tested.base, base) !== tested.base) return { reason: 'master history changed' };
+  const file = restarts(paths, tested.tw, tables(), deletes);
+  return file ? { reason: 'master changed ' + file } : { reuse: true, reason: 'only unrelated files moved' };
 }
 
-export function landing({ dir, branch, skipChecks, pins, members, name = path.basename(dir) }, {
-  stage, build, check, aside, probe, beforeMerge, merge, jobRefusal, notesOnly, simAt,
+export function landing({ dir, branch, skipChecks, pins, members, gate, name = path.basename(dir) }, {
+  stage, build, check, aside, probe, beforeMerge, merge, jobRefusal, tables, simAt,
   wantsMainWasm, waitWasm, othersRebuilding, releaseLanding, tell,
 }) {
   let searched = false;
@@ -105,7 +104,7 @@ export function landing({ dir, branch, skipChecks, pins, members, name = path.ba
       }
       const base = git(dir, 'rev-parse', 'master');
       tell(`${name}: landing.lock held, master at ${short(base)}`);
-      const { reuse, reason } = recordStands(dir, tested, base, notesOnly);
+      const { reuse, reason } = recordStands(dir, tested, base, tables, Boolean(gate?.deletes));
       tell(skipChecks ? `${name}: checks skipped (--skip-checks)` : `${name}: checks ${reuse ? 'stand' : 'do not stand'}: ${reason}`);
       if (!members && !reuse && !simOwed && wantsMainWasm(files, skipChecks) && othersRebuilding()) {
         releaseLanding();
