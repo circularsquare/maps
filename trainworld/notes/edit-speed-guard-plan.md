@@ -42,6 +42,8 @@
 
 **Call made mid-build, 12-20 18:54 (orchestrator, answering t6558's question 1):** Run agent_cargo.py save-size alone; that is enough, since the guard is now hand-run only and nothing lands through it. No edit-size.mjs run from me. Then gates.mjs --change tooling and report. Question: "The landing wiring is removed and agent-tree.mjs matches HEAD. The worker allowlist still has no edit-size.mjs. Please run node trainworld/checks/edit-size.mjs from t6558 now and tell me the log path when ready. That reruns the guard test and verifies the existing list without writing it. Alternatively I can run agent_cargo.py save-size alone if preferred."
 
+**Call made mid-build, 12-20 19:50 (orchestrator, to t6558):** Your landing's rebase stopped on conflicts with T-7291, which just landed (it shrank the copied NYC fixture and deleted net/copy.rs): trainworld/checks/INDEX.md and trainworld/sim/src/track/wasm/tests/save_size_tests.rs. Resolve them keeping T-7291's smaller fixture and your hand-run guard, then node trainworld/checks/agent-tree.mjs continue t6558. Run agent_cargo.py save-size and gates.mjs --change tooling, and report Fate: done. The guard's stored list is refreshed by hand only when she says the next release is planned; don't run edit-size.mjs --write.
+
 Revised 12-20 by p6558 (read-only) against master a99ec170e, after Neon's re-check (notes/T-6558-check2.md: six gaps, all
 right, each fixed below). Design: notes/edit-independent-of-save-size-2026-12-14.md section 4. Sim paths are under
 `trainworld/sim/src/track/`. Nothing here was run.
