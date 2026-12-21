@@ -1,5 +1,7 @@
 # T-4485 plan: monorail cars, fleet and lines (stage M3 of T-4335)
 
+**Call made mid-build, 12-20 19:29 (orchestrator, to t4485):** Review PASS (Opus, artifacts/trainworld/review/t4485-review.md): nothing to fix. Run your full tests (agent_cargo.py test --full), node trainworld/checks/held-saves.mjs (the save keeps the monorail fleet), gates.mjs --change feature, write your notes and changelog item, and report. Ask before changing any test's expected result, loosening a check or changing a rule.
+
 Written against master 577698307 plus the t4335 tree (T-4483 built: monorail kind 5, R109 joins) and the t4484 diff
 (on_sight, ramp fields). Paths are under `trainworld/sim/src/track/` unless they start with `app/`, `checks/` or
 `docs/`. Readers' line numbers are master's; params.rs rows move in those trees. Nothing here was run.
