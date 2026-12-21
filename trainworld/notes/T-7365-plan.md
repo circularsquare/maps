@@ -1,5 +1,7 @@
 # T-7365 plan: one command reviews a finished tree
 
+**Call made mid-build, 12-21 14:08 (orchestrator, to t7365):** One addition from the handoff, settled 12-21: sim work is refused its closing full suite until it has had its Code written review, because the third run of t7227 skipped that. Put it in the same place that already knows whether a review is due, not in a second check. Also bring .agents/skills/orchestrate-trainworld/SKILL.md lines 26 to 33 in line with the one command. Until now I used artifacts/trainworld/scratch/orchestrator/review.sh, which runs the diff, both Helium reads and the main review in one go: your command replaces it.
+
 **Smaller than the task's title.** It covers the report up to "ready to land". Landing stays `agent-tree.mjs finish`, which is already one command (close check, tests, landing, reports marked read, archive). Folding it in would save one short line and cost three things: the sentence, outcome and change kind still have to be written by someone who read the report; a pass would land before the screenshot and text reviews; and simulation trees are held to land in groups until 12-24 (T-7324). The task's Goal, one command per stage, still holds: this one, then `finish`.
 
 No track rules, no player-visible change, no goal touched.
