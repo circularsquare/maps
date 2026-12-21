@@ -3,6 +3,7 @@
 Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_close_check.py
 """
+import hashlib
 import json
 import os
 import subprocess
@@ -19,6 +20,7 @@ if str(TOOLS) not in sys.path:
 import testroot  # noqa: E402
 import asks  # noqa: E402
 import close_check  # noqa: E402
+import gemini_agent  # noqa: E402
 import reports  # noqa: E402
 import tasks  # noqa: E402
 
@@ -56,19 +58,22 @@ class CloseCheck(unittest.TestCase):
         game = self.tree / "trainworld" / "app" / "src" / "game"
         game.mkdir(parents=True)
         (self.tree / "trainworld" / "a.py").write_text("x = 1\n", encoding="utf-8")
-        (game / "registry.json").write_text("{}\n", encoding="utf-8")
+        (game / "registry.json").write_text("{}", encoding="utf-8")
         self.git("init", "-q", "-b", "master")
         self.git("add", ".")
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base")
         (self.tree / "trainworld" / "a.py").write_text("x = 2\n", encoding="utf-8")
         (self.tree / "trainworld" / "new.py").write_text("y = 1\n", encoding="utf-8")
         (game / "registry.json").write_text('{"copied": 1}\n', encoding="utf-8")
+        copies = {"trainworld/app/src/game/registry.json": hashlib.sha256((game / "registry.json").read_bytes()).hexdigest()}
+        (self.tree / ".git/tw-copied-game-json.json").write_text(json.dumps(copies))
         (self.tree / "trainworld" / "notes").mkdir()
         (self.tree / "trainworld" / "notes" / "T-7.md").write_text("# T-7\n", encoding="utf-8")
         self.log = []
 
     def git(self, *args, env=None):
-        subprocess.run(["git", "-C", str(self.tree), *args], check=True, capture_output=True, env=env)
+        subprocess.run(["git", "-C", str(self.tree), *args], check=True, capture_output=True, env=env,
+                       creationflags=close_check.CREATE_NO_WINDOW)
 
     def commit(self, msg, iso_time):
         env = dict(os.environ, GIT_AUTHOR_DATE=iso_time, GIT_COMMITTER_DATE=iso_time)
@@ -354,6 +359,179 @@ class CloseCheck(unittest.TestCase):
         self.assertEqual(builder, "gemini")
         self.assertTrue(rev)
         self.assertIsNone(patch)
+
+
+    def test_review_command_defaults_to_task_tree_and_holds(self):
+        rec = self.report()
+        with mock.patch.object(close_check.run_history, "busy_trees", return_value={}), \
+                mock.patch.object(close_check, "run_tool") as run, mock.patch("builtins.print") as printed:
+            def respond(script, args):
+                self.assertEqual(script, "codex_audit.py")
+                text = args[args.index("--brief") + 1].read_text(encoding="utf-8")
+                self.assertIn(str(self.tree), text)
+                self.assertIn("Check saves", text)
+                args[args.index("--out") + 1].write_text("VERDICT: PASS")
+
+            run.side_effect = respond
+            code = close_check.main(["T-7", "--review", "--ask", "Check saves", "--hold", "--reviewer", "astra"])
+            self.assertEqual(code, 0)
+            self.assertIn("Held", printed.call_args.args[0])
+            run.assert_called_once()
+        self.assertEqual(reports.Box(str(self.tw)).unread(), [rec])
+
+    def report(self, text="Code written", kind="codex", **fields):
+        box = reports.Box(str(self.tw))
+        n = len(box.all()) + 1
+        rec = {"id": f"r-{n}", "at": f"2026-12-08T10:00:{n:02d}Z", "task": "T-7", "name": "worker",
+               "kind": kind, "text": text, **fields}
+        box.write(rec)
+        return rec
+
+    def review(self, answer="VERDICT: PASS", resume_error=None, busy=None, **options):
+        def run(script, args):
+            self.log.append((script, args))
+            if script.endswith("_agent.py"):
+                return resume_error
+            dest = Path(args[args.index("--out") + 1])
+            if "helium" in args:
+                if "readers" in dest.name:
+                    return "quota"
+                dest.write_text("Finding")
+            elif answer is None:
+                return "no quota"
+            else:
+                dest.write_text(answer, encoding="utf-8")
+
+        self.log.clear()
+        with mock.patch.object(close_check.run_history, "busy_trees", return_value=busy or {}), \
+                mock.patch.object(close_check, "run_tool", side_effect=run):
+            return close_check.review(self.r, "T-7", self.tree, **options)
+
+    def test_refusals_before_review(self):
+        def refused(why, **options):
+            code, msg = self.review(**options)
+            self.assertEqual(code, 2)
+            self.assertTrue(msg.startswith("Not reviewed: "), msg)
+            self.assertIn(why, msg)
+            self.assertEqual(self.log, [])
+
+        self.assertEqual(close_check.review(self.r, "T-7", self.tree / "missing")[0], 2)
+        refused("wait", busy={"t7": "live"})
+        self.report(kind="handback", agent_type="tw-planner")
+        refused("no builder")
+        with mock.patch.object(reports, "file_asks"):
+            self.report("Done\nAsk Anita: Choose which one?")
+        refused("Ask Anita")
+        self.report("Done\nFate: left: still broken")
+        refused("left")
+        code, msg = self.review(ask="Inspect", hold=True)
+        self.assertEqual(code, 0)
+        self.assertNotIn("ready", msg)
+        self.report("Done\nFate: done")
+        (self.tree / "trainworld/notes/T-7.md").write_text("## Not done\nMore work")
+        refused("Not done")
+        self.report()
+        self.assertIn("no review due", self.review()[1])
+        self.assertFalse(self.log)
+
+    def test_reviewers_skip_bench_and_planner(self):
+        (self.tree / "trainworld/app/new.ts").write_text("export {}")
+        close_check.run_history.record_launch(str(self.tw), "measure", ["T-7"], "t7", bench_only="speed")
+        for model, kind, script in (("neon", "gemini", "claude"), ("helium", "gemini", "claude"),
+                                    ("astra", "codex", "gemini"), ("opus", "claude", "gemini"),
+                                    (None, "gemini", "claude"), (None, "codex", "gemini")):
+            self.report(kind=kind, model=model)
+            self.report(kind="gemini", name="measure")
+            self.report(kind="final-text", agent_type="tw-planner")
+            self.assertEqual(self.review(hold=True)[0], 0)
+            self.assertEqual([s for s, _ in self.log], [script + "_audit.py"])
+        self.review(hold=True, reviewer="astra")
+        self.assertEqual(self.log[0][0], "codex_audit.py")
+
+    def test_code_written_diff_and_suite_permission(self):
+        self.git("checkout", "-q", "-b", "tw/t7")
+        game = self.tree / "trainworld/app/src/game"
+        (game / "zone-names.json").write_text("{}")
+        self.commit("before review", "2026-12-08T09:00:00Z")
+        (game / "zone-names.json").write_text('{"edited": 2}')
+        sim = self.tree / "trainworld/sim"
+        sim.mkdir()
+        (sim / "new.rs").write_text("fn new() {}")
+        self.report(kind="gemini")
+        close_check.run_history.record_launch(str(self.tw), "worker", ["T-7"], "t7", diagnosis="retry after a wrong premise")
+
+        def pending():
+            return close_check.twpaths.WORKER_REVIEW in gemini_agent.worker_env(self.maps / "run", self.tree, task="T-7")
+
+        self.assertTrue(pending())
+        code, msg = self.review("1. Missed reader\nVERDICT: FIX 1\nEND OF ANSWER")
+        self.assertEqual(code, 0)
+        self.assertIn("Helium readers failed", msg)
+        self.assertIn("1. Missed reader", msg)
+        self.assertEqual([s for s, _ in self.log], ["gemini_audit.py"] * 2 + ["claude_audit.py", "gemini_agent.py"])
+        args = self.log[2][1]
+        patch = args[args.index("--diff") + 1]
+        diff = patch.read_text(encoding="utf-8")
+        self.assertIn("+x = 2", diff)
+        self.assertIn("edited", diff)
+        self.assertNotIn("registry.json", diff)
+        brief = args[args.index("--brief") + 1].read_text(encoding="utf-8")
+        for want in ("helium-leftovers.md", "new.rs", str(patch), "readers list"):
+            self.assertIn(want, brief)
+        self.assertEqual(close_check.code_written_info(self.r, "T-7", self.tree, self.maps), ("gemini", None, str(patch)))
+        self.assertFalse(pending())
+        self.assertEqual(reports.Box(str(self.tw)).unread(), [])
+        self.report("Fate: done")
+        self.assertIn("already reviewed", self.review()[1])
+        self.assertEqual(self.log, [])
+        self.assertIn("ready for finish", self.review(ask="Check saves")[1])
+        self.assertEqual(len(self.log), 1)
+        self.assertEqual(len(reports.Box(str(self.tw)).unread()), 1)
+        self.assertEqual(close_check.code_written_info(self.r, "T-7", self.tree, self.maps)[2], str(patch))
+        with mock.patch.object(close_check.run_history, "iso_epoch", return_value=10**10):
+            self.assertTrue(pending())
+
+    def test_any_finished_read_unlocks_testing_but_only_code_written_skips_final_review(self):
+        self.report("Fate: done")
+        self.review("No verdict", ask="Check")
+        self.assertTrue(close_check.review_pending(self.tw, "T-7", "t7", any_stage=True))
+        self.review("VERDICT: FIX 1 PLAN CHANGE: formula", ask="Check")
+        self.assertFalse(close_check.review_pending(self.tw, "T-7", "t7", any_stage=True))
+        self.assertTrue(close_check.review_pending(self.tw, "T-7", "t7"))
+
+    def test_unfinished_answers_and_plan_changes_never_send(self):
+        rec = self.report()
+        for answer, why in ((None, "quota"), ("PASS", "No final"), ("VERDICT: PASS\nunfinished", "No final"),
+                            ("VERDICT: FAIL - redo simpler", "No final"), ("VERDICT: FIX items", "No final"),
+                            ("**1. PLAN CHANGE:** switch rule\nVERDICT: FIX 1", "switch rule"),
+                            ("**PLAN CHANGE:** formula\nVERDICT: PASS", "formula"),
+                            ("VERDICT: FIX 1 PLAN CHANGE: refusal", "refusal")):
+            code, msg = self.review(answer, ask="Read it")
+            self.assertNotEqual(code, 0)
+            self.assertIn(why, msg)
+            self.assertEqual(len(self.log), 1)
+        self.assertEqual(self.review(ask="Check", resume_error="held")[0], 2)
+        self.assertEqual(reports.Box(str(self.tw)).unread(), [rec])
+        code, msg = self.review("No plan change: needed\n**PLAN CHANGE:** none\nVERDICT: PASS", ask="Check")
+        self.assertEqual(code, 0)
+        self.assertIn("finish", msg)
+        self.assertIn(msg.split("Review: ")[-1], self.log[-1][1][-1])
+        self.assertFalse(reports.Box(str(self.tw)).unread())
+
+    def test_final_fix_and_manual_builder(self):
+        self.report("Fate: done", kind="claude")
+        self.review("1. fix\n2. check\nVERDICT: FIX 1, 2", ask="Check")
+        self.assertEqual(self.log[-1][0], "claude_agent.py")
+        self.assertFalse(reports.Box(str(self.tw)).unread())
+        for kind in ("handback", "final-text"):
+            self.report(kind=kind, agent_type="tw-builder")
+            with mock.patch("brief.closing_lines", return_value=["Run tests"]):
+                code, msg = self.review(ask="Check")
+            self.assertEqual(code, 0)
+            self.assertIn("Send to the builder", msg)
+            self.assertIn("Run tests", msg)
+            self.assertEqual(len(self.log), 1)
+        self.assertEqual(len(reports.Box(str(self.tw)).unread()), 2)
 
 
 if __name__ == "__main__":

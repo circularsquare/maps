@@ -1705,6 +1705,8 @@ def _run(cmd, rest, diagnosis=False):
             force_demand, verbose, cargo_args, harness, test_env = parse_test_opts(opts)
             full = "--full" in rest
             changed = sim_changed_files()
+            if full and changed and os.environ.get(twpaths.WORKER_REVIEW):
+                raise ValueError('Full suite needs a review first. Report "Code written" and stop.')
             if not diagnosis:
                 key, harness, full = test_plan(full, cargo_args, harness, changed)
         except ValueError as e:

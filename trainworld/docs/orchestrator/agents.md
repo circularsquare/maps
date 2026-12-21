@@ -121,6 +121,9 @@ when you start it, `helpers.py end <name>` when it reports.
 
 ## Reports
 
+- On a builder report run `venv/Scripts/python.exe trainworld/tools/close_check.py T-123 --review` in the background.
+  See [Code reviews](landing.md#code-reviews) for holds, retries and what gets sent or marked read.
+
 - They land in `notes/agent-reports/` (`reports.py`; list and show print each ASK ANITA line). Put each new one to her and file it with
   `reports.py show <id> --file-asks --by <you>`; `reports.py read`, `tasks.py done` and `close` refuse until its Ask Anita lines are
   filed. One she answered in chat, or that an orchestrator settles from her recorded words or world data on a demand figure, is filed

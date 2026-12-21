@@ -504,8 +504,12 @@ def worker_env(run_dir, tree, base=None, task=None, pool=None, question=None, di
         env[twpaths.WORKER_DIAGNOSIS] = "1"
     else:
         env.pop(twpaths.WORKER_DIAGNOSIS, None)
+    env.pop(twpaths.WORKER_REVIEW, None)
     if task:
         env["TW_WORKER_TASK"] = task
+        import close_check
+        if not diagnosis and close_check.review_pending(twpaths.main(), task, Path(tree).name, any_stage=True):
+            env[twpaths.WORKER_REVIEW] = "1"
     p = task_pool(task, pool)
     if p:
         env["TW_CORE_POOL"] = p

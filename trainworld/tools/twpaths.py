@@ -32,6 +32,7 @@ WORKER_TREE = "TW_WORKER_TREE"   # the runners set it beside TW_WORKER_RUN: the 
 SANDBOXED_RUN = "TW_SANDBOXED_RUN"   # set by codex_agent.py so cores.py#Locked can name the fix on sandbox EACCES
 WORKER_QUESTION = "TW_WORKER_QUESTION"
 WORKER_DIAGNOSIS = "TW_WORKER_DIAGNOSIS"
+WORKER_REVIEW = "TW_WORKER_REVIEW_PENDING"
 WORKER_DELIVERED = "TW_WORKER_DELIVERED"
 WORKER_FLAGS = ("TW_WORKER_WARNED", WORKER_QUESTION, WORKER_DELIVERED)   # files the runner names for the worker's tools to write
 # Latched at import like _TESTING (T-5743): a worker's Python that clears the variables stays a worker run.

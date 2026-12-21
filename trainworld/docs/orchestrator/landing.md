@@ -15,20 +15,14 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
 - **Every finished App or Python code task** gets one adversarial review before landing. Exempt: UI/CSS-only changes, text-only changes
   (a Neon text pass instead), docs and notes, and agent tooling or checks outside world data (world-data tooling writes shared data and
   gets the review). Her must-haves: track and stations, the demand model and trip choice, saves, money and fares, pipeline data joins.
-- **Sim work** has its one full review at "Code written" (the worker stops once its change compiles), with no second full one before
-  landing as a routine step:
-  0. **Two Helium reads first** (a trial on 10 changes, T-7323; her yes 12-21): write the tree's diff to a file and run
-     `gemini_audit.py --model helium --effort xhigh --brief artifacts/trainworld/gemini/helium-code-<leftovers|readers>.md --out artifacts/trainworld/review/<t>-helium-<kind>.md "<diff file, tree, plan>"`,
-     both at once. The builder checks the findings against the code and fixes the real ones before step 1. Add the row to notes/T-7323.md.
-  1. Review that tree's diff at once (`claude_audit.py --tree <t>`; `gemini_audit.py` has no `--tree`, so write
-     `git -C .tw-trees/<t> diff <merge-base>` to a file and name it in the brief). The brief says: "Judge the code and any tests in the
-     change. Full test runs, notes, changelog items and DECISIONS entries come later; their absence is not a finding. If a finding's fix
-     would change a rule, formula or refusal the plan specifies, or add a fallback, start that finding with PLAN CHANGE: and repeat it
-     on the VERDICT line."
-  2. Settle each PLAN CHANGE first: a mid-build call at the top of the plan, a skip in the note, or a design round.
-  3. SendMessage the builder "review findings: <path>; fix them and report" with the output of
-     `venv/Scripts/python.exe trainworld/tools/brief.py <T> --closing --tree <t>`. For a worker, `resume <name> --note`
-     adds the closing steps automatically. At landing, the close check reads what was added after this review.
+- Run `venv/Scripts/python.exe trainworld/tools/close_check.py T-123 --review` in the background (add `--tree <name>` for a tree other than t123).
+  Sim workers report "Code written" before the closing full suite. The command runs both Helium reads together for that report
+  and gives them to the reviewer to judge. Add the row to notes/T-7323.md. At landing the close check reads what came after.
+- FIX sends the findings to the worker to verify. PASS resumes a "Code written" worker to finish or leaves a final report unread
+  for `agent-tree.mjs finish`. Send the printed message yourself for an Agent-tool builder. Settle PLAN CHANGE in the plan before
+  resuming by hand. A failed or incomplete review sends nothing. Choose `--reviewer opus|neon|astra` to retry a failed reviewer.
+- Use `--hold` for a fresh worker or a `--left` landing (review only), `--ask "<question>"` to force another look.
+  Screenshot and text reviews stay separate.
 - **The review checks the diff against the plan's readers list.** If a landed bug is ever traced to code an early review passed, tell her.
 - **Fix review findings when found**: a real finding gets a fix agent, batched by area; `notes/release-findings.md` holds only those not yet
   handed out. On an already-green multi-stage branch, land it and file the non-blocking findings as separate `[P1]` tasks instead of

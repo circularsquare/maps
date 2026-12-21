@@ -92,8 +92,8 @@ class WorkerLinesTest(unittest.TestCase):
     def test_twin_pids_and_dead_runner(self):
         procs = ["99 c:/maps/venv/scripts/python.exe trainworld/tools/gemini_agent.py run w1 --brief b",
                  "100 c:/python/python.exe trainworld/tools/gemini_agent.py run w1 --brief b",
-                 "300 c:/maps/venv/scripts/python.exe trainworld/tools/claude_audit.py --tree a",
-                 "301 c:/python/python.exe trainworld/tools/claude_audit.py --tree a"]
+                 "300 c:/maps/venv/scripts/python.exe trainworld/tools/claude_audit.py --diff a.patch",
+                 "301 c:/python/python.exe trainworld/tools/claude_audit.py --diff a.patch"]
         out = handoff.worker_lines(self.ROWS, procs, NOW)
         self.assertEqual(out[0], "  gemini w1 T-1 (tree w1) 10 min, pid 100/99")
         self.assertIn("pid 200 gone, state.json still says running", out[1])
