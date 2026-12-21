@@ -123,9 +123,8 @@ impl Rows {
     fn track(&mut self, net: &Network, e: u32, share: f64, extra: bool, sign: f64) {
         let i = e as usize;
         let kind = net.edge_kind[i];
-        let tracks = net.edge_tracks[i].min(2);
-        let row = if kind.is_hsr() { HSR_ROW } else if kind == TrackKind::Tram { TRAM_ROW } else if kind == TrackKind::StreetTram { STREET_TRAM_ROW } else if kind.is_busway() { BUSWAY_ROW } else { tracks };
-        let row = if tracks == 1 && row > 2 && row != BUSWAY_ROW { row + SINGLE_ROW_OFFSET } else { row };
+        let (double, single) = kind.spec().quote_rows;
+        let row = if net.edge_tracks[i] == 1 { single } else { double };
         cost::track_cost_parts_s(net.edge_len[i], net.edge_vert(e), net.edge_water(e), net.edge_terrain(e), share, kind, |level, wet, _, class, m, c| {
             let class = if level.blend(|l| cost::terrain_surcharge(l, class)) == 0.0 { 0 } else { class };
             // Adding tracks buys a share along the full length of the existing piece.

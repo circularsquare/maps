@@ -212,7 +212,7 @@ impl TrackApi {
         let Some(d) = self.w.take_owed_done() else { return false };
         let fleet = self.fleet;
         let need = cars_needed(&self.w);
-        let trains: f64 = (0..FLEETS).map(|k| need[k].saturating_sub(fleet[k]) as f64 * CAR_PRICES[k]).sum();
+        let trains: f64 = (0..FLEETS).map(|k| need[k].saturating_sub(fleet[k]) as f64 * FLEET_ROWS[k].price).sum();
         if trains > 0.0 {
             self.cash -= trains;
             self.trains_bought.extend(by_rise(&self.w, had.as_deref(), trains));
@@ -300,10 +300,8 @@ impl TrackApi {
     /// T-4272: what the cars bought for owed services since the last call were, for the notice's noun: 1 trains (ordinary
     /// or high-speed cars), 2 trams, 3 buses, 4 boats; 1 when of more than one of those, 0 when none were bought.
     pub fn take_bought_vehicle(&mut self) -> u32 {
-        // by fleet: ordinary cars, high-speed cars, buses, boats, trams, small boats, large boats, articulated buses
-        const VEHICLE: [u32; FLEETS] = [1, 1, 3, 4, 2, 4, 4, 3];
         let f = std::mem::take(&mut self.bought_fleets);
-        let mut v = (0..FLEETS).filter(|&k| f & 1 << k != 0).map(|k| VEHICLE[k]);
+        let mut v = (0..FLEETS).filter(|&k| f & 1 << k != 0).map(|k| FLEET_ROWS[k].vehicle);
         match v.next() {
             None => 0,
             Some(x) => if v.all(|y| y == x) { x } else { 1 },
@@ -1350,7 +1348,7 @@ impl TrackApi {
 /// T-4272: each line's weekday trains at their busiest level times its cars, priced (US$M; 0 for a line not running): what
 /// `by_rise` shares trains bought by.
 fn line_car_value(w: &TrackWorld) -> Vec<f64> {
-    w.svc.lines.iter().enumerate().map(|(l, s)| if s.running && l < w.net.line_count() { (s.trains.iter().copied().max().unwrap_or(0) * s.cars) as f64 * CAR_PRICES[fleet_kind(&w.net, l)] } else { 0.0 }).collect()
+    w.svc.lines.iter().enumerate().map(|(l, s)| if s.running && l < w.net.line_count() { (s.trains.iter().copied().max().unwrap_or(0) * s.cars) as f64 * FLEET_ROWS[fleet_kind(&w.net, l)].price } else { 0.0 }).collect()
 }
 
 /// T-4272: `trains` US$M bought for owed services, shared between the lines by how much their trains rose since `had`

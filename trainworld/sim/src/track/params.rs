@@ -186,6 +186,8 @@ pub const STREET_TRAM_ROW: u8 = 5;
 pub const SINGLE_ROW_OFFSET: u8 = 3;
 /// T-3378: and for a busway, always double (past the single rows of the three above)
 pub const BUSWAY_ROW: u8 = 9;
+/// T-4485: and for monorail (single-track is this plus `SINGLE_ROW_OFFSET`)
+pub const MONORAIL_ROW: u8 = 10;
 pub const WATER_COST: f64 = 2.0;
 /// 200 m station with two platform tracks: the part every station has wherever it is (platforms,
 /// halls, systems), plus its structure's part by level, -5 to +5 (`at_level`): 50 + 25 a level down,
@@ -243,6 +245,8 @@ pub const TRAM_CAR_PRICE: f64 = 2.0;
 pub const HS_CAR_PRICE: f64 = 3.75;
 pub const HS_RUN_COST_TRAIN_KM: f64 = 5.0;
 pub const HS_RUN_COST_CAR_KM: f64 = 3.0;
+/// A monorail car's price, US$M (T-4485; running costs match an ordinary train's).
+pub const MONORAIL_CAR_PRICE: f64 = 3.0;
 /// Upkeep a day, real US$ (US$35k, 50k, 100k, 130k, 50k and 200k a game day at `ECONOMY`), charged
 /// whether trains run or not (T-867, notes/T-867.md): per route-km of constructed double track,
 /// times `track_factor`, and per constructed station.
@@ -379,19 +383,18 @@ pub const TRAM_V_CAP_KMH: f64 = 75.0;
 /// T-3004: the share of the terrain surcharge tram track pays, street and off-street (Anita, 2026-11-10).
 pub const TRAM_TERRAIN: f64 = 0.25;
 
-/// One car of a kind: its price (US$M), running costs (real US$ a train-km and a car-km), the share
-/// of a rail car's riders it holds, and the fleet it is bought from.
+/// One car of a kind: the share of a rail car's riders it holds, and the fleet row it is bought from (`FLEET_ROWS`).
 pub struct CarSpec {
-    pub price: f64,
-    pub run_train_km: f64,
-    pub run_car_km: f64,
     pub riders_scale: f64,
     pub fleet: usize,
 }
 
+/// The track kind whose car each family's lines run (0 rail, 1 tram, 2 bus, 3 monorail).
+pub const FAMILY_CAR: [TrackKind; 4] = [TrackKind::Regular, TrackKind::Tram, TrackKind::Busway, TrackKind::Monorail];
+
 /// Everything that differs between kinds of track.
 pub struct TrackSpec {
-    /// Vehicles carried (0 rail, 1 tram, 2 bus, 3 monorail).
+    /// Vehicles carried (0 rail, 1 tram, 2 bus, 3 monorail). A line runs its stops' highest family's car (`FAMILY_CAR`).
     pub family: u8,
     /// R109 allows joins and retyping within a group.
     pub join_group: u8,
@@ -425,6 +428,8 @@ pub struct TrackSpec {
     pub dwell_s: f32,
     pub turnaround_s: f32,
     pub car: CarSpec,
+    /// Blueprint quote row codes for `(double, single)` track (`net::costs`).
+    pub quote_rows: (u8, u8),
 }
 
 /// Tram track's multipliers by level: rail's less 0.4 off the ground (T-2926), on streets 0.1 at ground (T-2927).
@@ -463,7 +468,8 @@ const REGULAR: TrackSpec = TrackSpec {
     station_upkeep: None,
     dwell_s: DEFAULT_DWELL_S,
     turnaround_s: DEFAULT_TURNAROUND_S,
-    car: CarSpec { price: CAR_PRICE, run_train_km: RUN_COST_TRAIN_KM, run_car_km: RUN_COST_CAR_KM, riders_scale: 1.0, fleet: 0 },
+    car: CarSpec { riders_scale: 1.0, fleet: 0 },
+    quote_rows: (2, 1),
 };
 
 pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
@@ -490,7 +496,8 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         station_upkeep: None,
         dwell_s: DEFAULT_DWELL_S,
         turnaround_s: DEFAULT_TURNAROUND_S,
-        car: CarSpec { price: HS_CAR_PRICE, run_train_km: HS_RUN_COST_TRAIN_KM, run_car_km: HS_RUN_COST_CAR_KM, riders_scale: 1.0, fleet: 1 },
+        car: CarSpec { riders_scale: 1.0, fleet: 1 },
+        quote_rows: (HSR_ROW, HSR_ROW + SINGLE_ROW_OFFSET),
     },
     TrackSpec {
         family: 1,
@@ -516,7 +523,8 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         // T-3921: a train's dwell
         dwell_s: DEFAULT_DWELL_S,
         turnaround_s: 120.0,
-        car: CarSpec { price: TRAM_CAR_PRICE, run_train_km: RUN_COST_TRAIN_KM, run_car_km: RUN_COST_CAR_KM, riders_scale: 0.75, fleet: 4 },
+        car: CarSpec { riders_scale: 0.75, fleet: 4 },
+        quote_rows: (STREET_TRAM_ROW, STREET_TRAM_ROW + SINGLE_ROW_OFFSET),
     },
     TrackSpec {
         family: 1,
@@ -540,7 +548,8 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         station_upkeep: Some(50.0),
         dwell_s: DEFAULT_DWELL_S,
         turnaround_s: 120.0,
-        car: CarSpec { price: TRAM_CAR_PRICE, run_train_km: RUN_COST_TRAIN_KM, run_car_km: RUN_COST_CAR_KM, riders_scale: 0.75, fleet: 4 },
+        car: CarSpec { riders_scale: 0.75, fleet: 4 },
+        quote_rows: (TRAM_ROW, TRAM_ROW + SINGLE_ROW_OFFSET),
     },
     // T-3378 stage 4: off-road tram track's prices times `BUSWAY_COST`, its terrain and water, its upkeep; no train
     // or tram runs on it and no station stands on it, so the rest is tram's and never read
@@ -566,7 +575,8 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         station_upkeep: Some(50.0),
         dwell_s: DEFAULT_DWELL_S,
         turnaround_s: 120.0,
-        car: CarSpec { price: TRAM_CAR_PRICE, run_train_km: RUN_COST_TRAIN_KM, run_car_km: RUN_COST_CAR_KM, riders_scale: 0.75, fleet: 4 },
+        car: CarSpec { riders_scale: 0.75, fleet: 4 },
+        quote_rows: (BUSWAY_ROW, BUSWAY_ROW),
     },
     TrackSpec {
         family: 3,
@@ -580,6 +590,8 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         ramp_aim: MONORAIL_RAMP_AIM_FLOOR,
         conflict_s: 150.0,
         platform: (40, 120),
+        car: CarSpec { riders_scale: 1.0, fleet: 8 },
+        quote_rows: (MONORAIL_ROW, MONORAIL_ROW + SINGLE_ROW_OFFSET),
         ..REGULAR
     },
 ];

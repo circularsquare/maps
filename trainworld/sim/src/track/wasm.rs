@@ -171,7 +171,7 @@ pub struct TrackApi {
     /// own trains rose, a weekend's need)
     trains_bought: Vec<(u32, f64)>,
     /// T-4272: the fleets `trains_bought` bought cars of, bit k for fleet k, since `take_bought_vehicle`
-    bought_fleets: u8,
+    bought_fleets: u16,
     /// T-4272: owed services that could move running lines' trains were worked out since `take_settled_running`
     settled_running: bool,
     /// T-4442: owed train work begun (`pay_owed_step`): the trains running then, each line's cars' value, the game time and
@@ -523,7 +523,7 @@ mod flyover;
 use draw::Ramp;
 use money::{
     bus_upkeep_with, cars_needed, edge_upkeep, fleet_kind,
-    port_upkeep, station_upkeep, trains_to_buy, upkept_port, upkept_station, CAR_PRICES, FLEETS,
+    port_upkeep, station_upkeep, trains_to_buy, upkept_port, upkept_station, FLEET_ROWS, FLEETS,
 };
 use route_search::*;
 #[cfg(test)]

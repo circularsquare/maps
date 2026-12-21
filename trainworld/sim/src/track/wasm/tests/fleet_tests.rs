@@ -333,6 +333,65 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     assert!(!a.save().windows(4).any(|w| w == b"LHS1"));
 }
 
+/// T-4485: monorail cars as a fleet of their own at US$3M, quote rows, speed, running cost and save.
+#[test]
+fn t4485_monorail_cars_are_a_fleet_of_their_own() {
+    let mut a = api();
+    a.set_cash(1e6);
+    a.set_route_kind(5);
+    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(30000.0, 0.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let nodes = a.nodes_info();
+    let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
+    let s0 = tool_station(&mut a, n0, 120, "West");
+    let s1 = tool_station(&mut a, n1, 120, "East");
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 4, 2, 30.0, 180.0, 0, 0xd7263d, "Monorail 1".into()), 0, "{}", a.issues());
+    assert!(!a.line_fast(id));
+    // before construction: quote has kind-5 row of monorail cars at 3.0 and track rows with code 10 (none 1 or 2)
+    let quote = a.blueprint_cost_items();
+    let rows: Vec<&[f64]> = quote.chunks_exact(7).collect();
+    let train_row = rows.iter().find(|r| r[0] == 5.0).expect("kind-5 train cars row");
+    assert!(train_row[5] > 0.0);
+    assert!((train_row[6] - train_row[5] * MONORAIL_CAR_PRICE).abs() < 1e-9, "{train_row:?}");
+    assert!((a.line_train_cost(id) - train_row[6]).abs() < 1e-9);
+    assert!(rows.iter().any(|r| r[0] == 0.0 && r[2] == MONORAIL_ROW as f64), "{rows:?}");
+    assert!(rows.iter().all(|r| !(r[0] == 0.0 && (r[2] == 1.0 || r[2] == 2.0))), "{rows:?}");
+    // constructing buys fleet 8 at 3.0 each and none of fleets 0 and 1
+    assert_eq!(a.construct_line(id), 0, "{}", a.issues());
+    let needed = a.fleet_needed();
+    let need = needed[8];
+    assert!(need > 0);
+    assert_eq!(needed[0], 0);
+    assert_eq!(needed[1], 0);
+    assert_eq!((a.fleet(), a.fleet_fast(), a.cars_needed(), a.cars_needed_fast()), (0, 0, 0, 0));
+    assert!((a.last_train_charge() - need as f64 * MONORAIL_CAR_PRICE).abs() < 1e-9, "paid {}", a.last_train_charge());
+    assert!((train_row[5] - need as f64).abs() < 1e-9);
+    // stretch speeds 80 with reason 0
+    let speeds = a.line_stretch_speeds(id);
+    assert!((speeds[0] - 80.0).abs() < 1e-6 && (speeds[1] - 80.0).abs() < 1e-6 && speeds[2] == 0.0, "{speeds:?}");
+    // running cost is 4 a train-km plus 2 a car-km
+    let info = a.lines_info();
+    let (len_km, tph, cars) = (info[9] / 1000.0, info[5], info[21]);
+    let tk = tph * 2.0 * len_km;
+    assert!((a.running_cost(0) - (4.0 * tk + 2.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
+    // high-speed option is refused and the line stays ordinary
+    assert_ne!(a.set_line_fast(id, true), 0);
+    assert!(!a.line_fast(id));
+    // line speed limit clamps to 80
+    assert_eq!(a.set_line_limit(id, 120), 0, "{}", a.issues());
+    assert_eq!(a.line_limit(id), 80);
+    // kept_check is empty
+    assert_eq!(a.kept_check(&[4.0, 12.0, 8.0]), "");
+    // saved and loaded copy needs the same fleet 8 and no fleet 0
+    let bytes = a.save();
+    let mut b = api();
+    assert!(b.load(&bytes));
+    let b_needed = b.fleet_needed();
+    assert_eq!(b_needed[8], need);
+    assert_eq!(b_needed[0], 0);
+}
+
 /// T-3655: on London's shared save (`data/work/realnet/lon_real.twt2`; skipped where it is not
 /// there), its busiest line, held on full track, takes its share at each new headway or count, up
 /// and down: the same share at the same fleet whichever way it came, no line beside it swinging,

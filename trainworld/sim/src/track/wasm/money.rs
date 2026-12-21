@@ -107,7 +107,7 @@ impl TrackApi {
     pub fn kind_defaults(kind: u8) -> Vec<f64> {
         let k = TrackKind::from_u8(kind).unwrap_or_default();
         let s = k.spec();
-        vec![s.dwell_s as f64, s.turnaround_s as f64, s.platform.0 as f64, s.platform.1 as f64, s.car.price, s.station_flat.is_some() as u8 as f64]
+        vec![s.dwell_s as f64, s.turnaround_s as f64, s.platform.0 as f64, s.platform.1 as f64, FLEET_ROWS[s.car.fleet].price, s.station_flat.is_some() as u8 as f64]
     }
     /// Tram sections owned (T-2926).
     pub fn fleet_tram(&self) -> u32 {
@@ -124,8 +124,7 @@ impl TrackApi {
     pub fn cars_needed(&self) -> u32 {
         cars_needed(&self.w)[0]
     }
-    /// T-4291: what the running lines need now of every fleet at once (`cars_needed`, `cars_needed_fast`, `buses_needed`,
-    /// `boats_needed`, `trams_needed`, `boats_needed_small`, `boats_needed_large`, `buses_needed_art`, in that order): one working out of
+    /// T-4291: what the running lines need now of every fleet at once, by fleet number (`FLEET_ROWS`): one working out of
     /// every line's weekends (a pass over the whole network's track limits) where each of those makes its own.
     pub fn fleet_needed(&mut self) -> Vec<u32> {
         self.kept_now();
@@ -344,13 +343,8 @@ pub(super) fn running_cost_with(world: &TrackWorld, run_factor: &[f64], row: usi
                 car_km[k] += tk * s.cars as f64;
             }
         }
-        let ordinary = train_km[0] * RUN_COST_TRAIN_KM + car_km[0] * RUN_COST_CAR_KM;
-        let fast = train_km[1] * HS_RUN_COST_TRAIN_KM + car_km[1] * HS_RUN_COST_CAR_KM;
-        let bus = train_km[2] * RUN_COST_BUS_KM + train_km[7] * ART_RUN_COST_BUS_KM;
-        let boats = train_km[3] * RUN_COST_BOAT_KM + train_km[5] * SMALL_RUN_COST_BOAT_KM + train_km[6] * LARGE_RUN_COST_BOAT_KM;
-        let tram = &TrackKind::Tram.spec().car;
-        let trams = train_km[4] * tram.run_train_km + car_km[4] * tram.run_car_km;
-        (ordinary + fast + bus + boats + trams) * ECONOMY / 1e6
+        let sum: f64 = FLEET_ROWS.iter().enumerate().map(|(k, r)| train_km[k] * r.run_train_km + car_km[k] * r.run_car_km).sum();
+        sum * ECONOMY / 1e6
     }
 }
 
@@ -570,23 +564,18 @@ impl TrackApi {
             return rows;
         };
         let mut rows = bill.finish(&self.w.net, &r);
-        let cost = buy[0] as f64 * CAR_PRICES[0] + buy[1] as f64 * CAR_PRICES[1];
-        if cost > 0.0 {
-            rows.extend([5.0, 0.0, 0.0, 0.0, 0.0, (buy[0] + buy[1]) as f64, cost]);
-        }
-        // T-1464: buses, kind 11, of every size (T-5565)
-        let buses: u32 = BUS_FLEETS.iter().map(|&k| buy[k]).sum();
-        if buses > 0 {
-            rows.extend([11.0, 0.0, 0.0, 0.0, 0.0, buses as f64, BUS_FLEETS.iter().map(|&k| buy[k] as f64 * CAR_PRICES[k]).sum()]);
-        }
-        // T-2926: tram sections, kind 15 (14 is the ferry routes' metres, net.rs)
-        if buy[4] > 0 {
-            rows.extend([15.0, 0.0, 0.0, 0.0, 0.0, buy[4] as f64, buy[4] as f64 * CAR_PRICES[4]]);
-        }
-        // T-2193: boats, kind 13 (ports are kind 12), of every size (T-3892)
-        let boats: u32 = BOAT_FLEETS.iter().map(|&k| buy[k]).sum();
-        if boats > 0 {
-            rows.extend([13.0, 0.0, 0.0, 0.0, 0.0, boats as f64, BOAT_FLEETS.iter().map(|&k| buy[k] as f64 * CAR_PRICES[k]).sum()]);
+        for (row_kind, vehicle) in [(5.0, 1), (11.0, 3), (15.0, 2), (13.0, 4)] {
+            let mut qty = 0u32;
+            let mut cost = 0.0;
+            for (k, r) in FLEET_ROWS.iter().enumerate() {
+                if r.vehicle == vehicle && buy[k] > 0 {
+                    qty += buy[k];
+                    cost += buy[k] as f64 * r.price;
+                }
+            }
+            if qty > 0 {
+                rows.extend([row_kind, 0.0, 0.0, 0.0, 0.0, qty as f64, cost]);
+            }
         }
         rows
     }
@@ -615,8 +604,7 @@ impl TrackApi {
     }
 }
 
-/// Cars the running lines need: each line's busiest schedule's trains times its cars (T-028).
-/// Ordinary cars, then high-speed ones (T-817), then buses (T-1464), then boats (T-2193), then trams (T-2926).
+/// Cars the running lines need, by fleet number (`FLEET_ROWS`): each line's busiest schedule's trains times its cars (T-028).
 pub(super) fn cars_needed(w: &TrackWorld) -> [u32; FLEETS] {
     let mut out = [0; FLEETS];
     // T-3521: a train runs on whichever kind of day needs the most at any level
@@ -640,22 +628,41 @@ pub(super) fn cars_needed(w: &TrackWorld) -> [u32; FLEETS] {
     out
 }
 
-/// The fleets: ordinary cars, high-speed cars, Standard buses, Medium boats, trams, Small boats, Large boats
-/// (T-3892, `ferry::Boat::fleet`), Articulated buses (T-5565, `bus::BusSize::fleet`).
-pub(super) const FLEETS: usize = 8;
-/// The boat fleets, Small, Medium and Large.
-pub(super) const BOAT_FLEETS: [usize; 3] = [5, 3, 6];
-/// The bus fleets, Standard and Articulated.
-pub(super) const BUS_FLEETS: [usize; 2] = [2, 7];
-
-/// Which fleet a line's trains come from: 0 ordinary cars, 1 high-speed cars, 2 Standard buses, 3 Medium boats,
-/// 4 trams, 5 Small boats, 6 Large boats, 7 Articulated buses.
-pub(super) fn fleet_kind(n: &Network, l: usize) -> usize {
-    if let Some(r) = n.line_bus[l].as_ref() { r.size.fleet() } else if let Some(r) = n.line_ferry[l].as_ref() { r.boat.fleet() } else if n.line_tram(l as u32) { 4 } else { n.line_fast[l] as usize }
+/// One fleet: price per car/vehicle (US$M), running cost per train-km and per car-km (real US$),
+/// and vehicle noun (1 trains, 2 trams, 3 buses, 4 boats).
+pub(super) struct FleetRow {
+    pub price: f64,
+    pub run_train_km: f64,
+    pub run_car_km: f64,
+    pub vehicle: u32,
 }
 
-/// Price of a car of each kind (a bus or a boat counting as one), US$M.
-pub(super) const CAR_PRICES: [f64; FLEETS] = [CAR_PRICE, HS_CAR_PRICE, BUS_PRICE, BOAT_PRICE, TRAM_CAR_PRICE, SMALL_BOAT_PRICE, LARGE_BOAT_PRICE, ART_BUS_PRICE];
+/// Every fleet, by fleet number: 0 ordinary cars, 1 high-speed cars, 2 Standard buses, 3 Medium boats,
+/// 4 trams, 5 Small boats, 6 Large boats, 7 Articulated buses, 8 monorail cars.
+pub(super) const FLEET_ROWS: [FleetRow; 9] = [
+    FleetRow { price: CAR_PRICE, run_train_km: RUN_COST_TRAIN_KM, run_car_km: RUN_COST_CAR_KM, vehicle: 1 },
+    FleetRow { price: HS_CAR_PRICE, run_train_km: HS_RUN_COST_TRAIN_KM, run_car_km: HS_RUN_COST_CAR_KM, vehicle: 1 },
+    FleetRow { price: BUS_PRICE, run_train_km: RUN_COST_BUS_KM, run_car_km: 0.0, vehicle: 3 },
+    FleetRow { price: BOAT_PRICE, run_train_km: RUN_COST_BOAT_KM, run_car_km: 0.0, vehicle: 4 },
+    FleetRow { price: TRAM_CAR_PRICE, run_train_km: RUN_COST_TRAIN_KM, run_car_km: RUN_COST_CAR_KM, vehicle: 2 },
+    FleetRow { price: SMALL_BOAT_PRICE, run_train_km: SMALL_RUN_COST_BOAT_KM, run_car_km: 0.0, vehicle: 4 },
+    FleetRow { price: LARGE_BOAT_PRICE, run_train_km: LARGE_RUN_COST_BOAT_KM, run_car_km: 0.0, vehicle: 4 },
+    FleetRow { price: ART_BUS_PRICE, run_train_km: ART_RUN_COST_BUS_KM, run_car_km: 0.0, vehicle: 3 },
+    FleetRow { price: MONORAIL_CAR_PRICE, run_train_km: RUN_COST_TRAIN_KM, run_car_km: RUN_COST_CAR_KM, vehicle: 1 },
+];
+
+pub(super) const FLEETS: usize = FLEET_ROWS.len();
+
+/// Which fleet number (`FLEET_ROWS`) a line's vehicles come from.
+pub(super) fn fleet_kind(n: &Network, l: usize) -> usize {
+    if let Some(r) = n.line_bus[l].as_ref() {
+        r.size.fleet()
+    } else if let Some(r) = n.line_ferry[l].as_ref() {
+        r.boat.fleet()
+    } else {
+        n.line_car(l as u32).spec().car.fleet
+    }
+}
 
 /// What buying the cars the running lines need beyond `fleet` costs, US$M.
 pub(super) fn trains_to_buy(w: &TrackWorld, fleet: [u32; FLEETS]) -> f64 {
@@ -666,8 +673,9 @@ fn fleet_shortfall(need: [u32; FLEETS], fleet: [u32; FLEETS]) -> [u32; FLEETS] {
     std::array::from_fn(|k| need[k].saturating_sub(fleet[k]))
 }
 
+/// Price of buying `buy` cars, by fleet number (`FLEET_ROWS`), US$M.
 fn fleet_price(buy: [u32; FLEETS]) -> f64 {
-    (0..FLEETS).map(|k| buy[k] as f64 * CAR_PRICES[k]).sum()
+    (0..FLEETS).map(|k| buy[k] as f64 * FLEET_ROWS[k].price).sum()
 }
 
 /// A constructed edge's upkeep a game day, US$M; None for blueprint.
