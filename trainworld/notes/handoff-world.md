@@ -8,8 +8,9 @@ trainworld orchestrator 0 (local_fb382839-9db2-4640-b99b-03f76e85c9a6), which ta
 
 ## Next
 
-1. **Overnight queue, T-5548 (no cut, solve-only on today's zones, no redraw)**: t5548-fit-before (running since 00:47),
-   then t5548-ve, -eg, -vn: 4 cores, 5 km, farm share 0.5. The runner (pid 22392, log data/work/rebuildq/runner-stdout.log)
+1. **Overnight queue, T-5548 (no cut, solve-only on today's zones, no redraw)**: the before measure is done (trips a person, share over 10 km,
+   commuters to another zone per 100: VE 2.41, 0.112, 2.07; EG 2.42, 0.168, 5.01; VN 2.78, 0.194, 7.47). t5548-ve, -eg, -vn wait
+   for 3 free cores: 4 cores, 5 km, farm share 0.5. The runner (pid 22392, log data/work/rebuildq/runner-stdout.log)
    starts nothing while a core claim waits. Check that each solve touches only its own country: the previews are running into
    C:\Users\anita\AppData\Local\Temp\claude\s\587397226060\scratchpad\dry2-{VE,EG,VN}.txt ("unit" lines); if one takes in
    another country, `rebuildq.py hold` it. After each: fit result, backup deleted, changelog, notes/no-cut-plan.md. Then reaches
@@ -37,13 +38,14 @@ trainworld orchestrator 0 (local_fb382839-9db2-4640-b99b-03f76e85c9a6), which ta
 - **Open with her**: flagship-park pull (an ack); the retry limit for review-fix relaunches.
 - **Uncommitted on purpose:** pipeline/world_plan.json, files runs write in app/src/game/. Stale and untracked: notes/T-2106/
   plan_edit_IDN_*.waves.json (auto mode refused deleting them).
+- **Judged, not filed (12-21)**: a kept solve stage isn't tied to the simulation build that made it (artifacts/trainworld/review/
+  t7301-review.md, 3). So a job that failed after its solve and is resumed after a sim landing gets its stage dropped first.
+- registry.json's top-level `legacyFrame` has no reader or writer left (T-7289): a worker drops it with the next registry change.
 - **Overpass**: light check by hand at wakeups (artifacts/trainworld/scratch/orchestrator/overpass_ping.py).
 
 ## From trainworld
 
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
-- 12-20 22:12 (21): no record says which simulation build made a run's data, and a resumed run can publish an older build's solve
-  (artifacts/trainworld/review/t7301-review.md, 2 and 3: store the hash in stage.json and the plan row). Yours to judge and file.
-- 12-20 17:10 (14): once T-7289 lands, the pipeline can stop writing registry.json's top-level `legacyFrame`.
 - 12-18 18:20 (17): every built dist logs a 404 for city pack "nig" at load (artifacts/trainworld/scratch/bmaster/b2/runs). A pack
   listed but not shipped? Yours if it is in the freeze or registry.
+  (12-21: Niigata; its files and registry row are there, and the cited runs folder doesn't mention it. Look again on a fresh dist.)
