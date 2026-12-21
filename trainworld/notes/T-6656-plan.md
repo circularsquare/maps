@@ -1,5 +1,7 @@
 # T-6656 plan: the seamless list, seams.py and seam_record deleted
 
+**Call made mid-build, 12-20 19:26 (orchestrator, to t6694):** Review PASS (Opus, artifacts/trainworld/review/t6694-review.md): nothing to fix. Run agent_cargo.py test --demand (both suites), gates.mjs --change delete with your notes' ## Deletes block in the checker's format (symbols: / files: / net lines:, see the top of checks/deletes.mjs), write your notes, and report Fate: done.
+
 Written 12-15 against master dc7d1fe4e by a read-only planner. Nothing was run. The task's Context cites
 notes/world-tooling-survey-2026-12-15.md "item 5"; the seamless item is **item 7** (item 5 is the queue runner's STOP).
 
