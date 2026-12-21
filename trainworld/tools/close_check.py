@@ -6,8 +6,8 @@ newest worker report, later agent reports, its notes and the tree's diff, and an
 
 agent-tree.mjs finish runs it per --task before landing (also in a dry run). It writes the tree's diff against its merge
 base with master (game json left out) to artifacts/trainworld/gemini/close-<tree>-<id>.patch and the brief beside it,
-asks Neon (gemini_audit.py) and, when Neon fails or its quota is out, Claude Opus (claude_audit.py) once — or the other
-model than the builder (Opus first for Gemini-built work) when the task had a "Code written" review, adding the question
+asks Neon (gemini_audit.py), or Astra (codex_audit.py) for Gemini-built work whose task had a "Code written" review, and
+Claude Opus (claude_audit.py) once when that one fails or its quota is out. After such a review it adds the question
 of whether anything added after that review is a new special case, a changed rule, or not in the plan. The answer is
 in artifacts/trainworld/review/close-check-<id>-<date>.md. Exit 0: the last line printed is the sentence for tasks.py
 done --close-check. Only --goal-ok with her answered ask accepts a regression. Other missing items refuse even
@@ -116,8 +116,8 @@ def code_written_info(r, tid, tree, maps):
 
 
 def reviewers_for(builder, has_cw):
-    """Opus reviews Neon builds. Neon reviews the rest."""
-    return list(reversed(REVIEWERS)) if has_cw and builder == "gemini" else list(REVIEWERS)
+    """A model never closes its own build: Astra checks Gemini's, Neon the rest. Opus steps in when that one fails."""
+    return list(REVIEWERS_OF_GEMINI if has_cw and builder == "gemini" else REVIEWERS)
 
 
 def task_lines(r, tid):
@@ -261,7 +261,12 @@ def opus(brief, patch, out):
     return run_tool("claude_audit.py", ["--model", "opus", "--brief", brief, "--diff", patch, "--out", out, "--timeout", TIMEOUT])
 
 
+def astra(brief, patch, out):
+    return run_tool("codex_audit.py", ["--brief", brief, "--out", out, "--cwd", str(twpaths.maps()), "--timeout", TIMEOUT])
+
+
 REVIEWERS = [("Neon", neon), ("Claude Opus", opus)]
+REVIEWERS_OF_GEMINI = [("Astra", astra), ("Claude Opus", opus)]
 
 
 def check(r, tid, tree, notes=None, rest=None, skip=None, reviewers=None, maps=None, today=None, goal_ok=None,

@@ -1,5 +1,7 @@
 # T-7302 build plan: one stored place per line, from round G
 
+**Her answer 12-21 (a-2026-12-21-9):** the map stays in Line view the first time Traffic is opened, until Traffic is ready: "yeah". Whether to build the drawing (a-2026-12-21-7) is still open: no drawing code before her yes.
+
 **Second check (notes/T-7302-check2.md, 12-21): PASS WITH FIXES.** Its three wiring items (two reader line ranges, protocolEdits.ts and clockClient.ts in landing 3, two helpers left dead after landing 6) and its scoping of the seven scans under "An edit" are part of this plan. No code before Anita's yes.
 
 Planned 12-21, corrected the same night after landing 0's measurements and two reviews (`T-7302-check.md`, `artifacts/trainworld/review/t7302-fable.md`). App paths are under

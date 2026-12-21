@@ -103,8 +103,8 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   `--rest T-y` (the archive line names it).
 - **The close check** starts for every open `--task` once finish validates the round. It runs alongside preparation.
   Only trees with passing answers can enter the landing. A refusal can leave a tree rebased and its changelog parked for retry.
-  `tools/close_check.py` asks Neon (Opus when Neon fails) to read the goal, newest worker report, later agent reports, notes and diff.
-  When the task had a "Code written" review, it runs on the other model than the builder (Opus for Neon work) and also checks what was
+  `tools/close_check.py` asks Neon (Opus when it fails) to read the goal, newest worker report, later agent reports, notes and diff.
+  When the task had a "Code written" review, it runs on the other model than the builder (Astra for Neon work, Opus when Astra fails) and also checks what was
   added after that review for new special cases, changed rules, or unplanned additions. `"not done: <item>"` blocks landing (`--rest T-y`
   adds T-y's Goal to the brief, as evidence for the reviewer, never bypassing a refusal), both reviewers failing refuses unless
   `--no-close-check "<why>"`, and the answer ends the archive line. A `--task`'s notes with a `## Deletes` block are the `--deletes` file

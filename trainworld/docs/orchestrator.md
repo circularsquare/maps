@@ -38,7 +38,9 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
     the files and the change, and whose result a test, typecheck or count proves: code-health folds, small tool changes, renames,
     translations, filing and counting surveys. Not track rules, routing, saves, demand or money, not a plan or a review, and not a task that has
     already failed once. Its builds get an Opus review; a second failed run moves the task to Neon. After its first five tasks,
-    compare its runs with Neon's (`tools/agent_tokens.py stats`) and tell her.
+    compare its runs with Neon's (`tools/agent_tokens.py stats`) and tell her. It also does what Sonnet did (her 12-21: "have helium do
+    whatever we currently use sonnet for, unless that introduces a lot of friction"): benchmark runs, sorting player reports, drafting a
+    batch of tasks. Sonnet only when Helium is out of usage or can't run it.
   - A change a player sees: an Opus visual review of its screenshots before landing; with new or changed player text, a Neon
     text review too.
   - Player text, changelog, translations: Neon (`gemini-4-neon-medium`).
@@ -47,7 +49,8 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
   - Plans and specs: an Opus planner; the plan check by the other model (Neon on an Opus plan, Opus on a Gemini one).
   - Major designs and plans before they go to her, and architecture questions she asks: Fable
     (`claude_audit.py --model claude-fable-5-2`); Carbon (`gemini_audit.py --model gemini-4-carbon-high --effort high`) when Fable wrote it.
-  - Code reviews and the close check: Neon on Astra and Opus builds, Opus on Neon builds (which changes get one: `landing.md`).
+  - Code reviews: Neon on Astra and Opus builds, Opus on Neon builds (which changes get one: `landing.md`). The close check: Neon on
+    Astra and Opus builds, Astra on Neon builds (her 12-21).
   - Fable building code (`claude_agent.py --model claude-fable-5-2`): only when she asks.
   - A run that spins: a diagnosis first; it moves to Opus only with that diagnosis, and she is told.
 - **Tooling freeze** (her 12-07, until 12-14): a tooling change only if it deletes more than it adds or closes a real data-loss
@@ -90,7 +93,8 @@ Aim for 2.5-5 hours of continuous work a session, strictly orchestrating and ans
    (git has it); the whole file stays within `HANDOFF_LINES` in `tools/tasks.py` (`tasks.py check` flags it). Its other sections
    (from the questions tab, from world data) stay. State only: lessons and rules go in these docs.
 10. **Write-ups for her come from the agent that made them** (an assessment, a sort, a survey): it writes the message, you check
-    and pass it on. More than about three tasks to file go to a Sonnet helper, which files them from a notes file and returns the ids.
+    and pass it on. More than about three tasks to file go to Helium (`gemini_audit.py --out`), which
+    drafts the `tasks.py add` lines from a notes file; you run them.
 11. **Don't read files inside a tree**: it loads that tree's CLAUDE.md files (about 10k tokens). Use a screenshot's copy in
     `artifacts/trainworld/review/`, and `git -C <tree> diff` or `show` for code.
 
@@ -177,7 +181,7 @@ its slot: stop that one, and it goes back to Up next.
   12-18 on R33: "i do want context. it's just that you presented it as a block when it should have been on more lines").
 - **In the same message as the act**: an ack you file, on its own line starting "Ack filed:", with what it acks in plain words;
   what you settled from her words (the question, what you settled, the words); each task you file, what it is and why; each agent
-  you start on a task, its model (Neon, Opus, Sonnet, Fable) and, when it isn't the default above, why.
+  you start on a task, its model (Neon, Helium, Astra, Opus, Fable) and, when it isn't the default above, why.
 - **World data stays out of your messages** (her 12-16: "dont messae me about world data stuff"): its asks, findings and
   status are its own orchestrator's to raise; leave them out of your messages and For you block, even when they show in `asks.py list`.
 - **What's next**: now and then, end a message with a few bullets of what you would start next; after a publish, always.

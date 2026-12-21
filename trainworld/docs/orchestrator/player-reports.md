@@ -6,7 +6,7 @@ orchestrator's only.
 ## Reports and requests
 
 - **The scan**: once a day, and when she pastes or asks for one, `board/requests.py fetch`, then `requests.py sort-brief` to a scratch file for a
-  Sonnet sorting agent (procedure, her Accept, Merge, Dismiss and Comment: notes/T-3391.md "Stage 3"). This is the only scan: never a date
+  Helium sorting agent (procedure, her Accept, Merge, Dismiss and Comment: notes/T-3391.md "Stage 3"). This is the only scan: never a date
   window of feedback.py, which sees no earlier sort, so each report is triaged once.
 - **Settled without her**: a report on one of her decisions goes to a dismissed group; groups clearly done or duplicates are closed (a new design
   decision still goes to her). Say which.

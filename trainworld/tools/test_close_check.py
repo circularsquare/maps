@@ -270,17 +270,13 @@ class CloseCheck(unittest.TestCase):
         (self.tree / "trainworld" / "a.py").write_text("x = 3\n", encoding="utf-8")
         reports.Box(str(self.tw)).write({"id": "r-1", "at": "2026-12-08T10:00:05Z", "name": "t7", "task": "T-7",
                                          "kind": "gemini", "text": "**Code written**\ncompiles"})
-        self.assertEqual([w for w, _ in close_check.reviewers_for("gemini", True)], ["Claude Opus", "Neon"])
+        self.assertEqual([w for w, _ in close_check.reviewers_for("gemini", True)], ["Astra", "Claude Opus"])
         self.assertEqual([w for w, _ in close_check.reviewers_for("claude", True)], ["Neon", "Claude Opus"])
         self.assertEqual([w for w, _ in close_check.reviewers_for("gemini", False)], ["Neon", "Claude Opus"])
 
-        orig = close_check.REVIEWERS
-        close_check.REVIEWERS = [("Neon", answering("done", self.log)), ("Claude Opus", answering("done", self.log))]
-        try:
+        with mock.patch.object(close_check, "REVIEWERS_OF_GEMINI", [("Astra", answering("done", self.log))]):
             code, msg = self.check()
-        finally:
-            close_check.REVIEWERS = orig
-        self.assertEqual((code, msg), (0, "Close check (Claude Opus): done."))
+        self.assertEqual((code, msg), (0, "Close check (Astra): done."))
         brief = Path(self.log[0][0]).read_text(encoding="utf-8")
         after = self.maps / "artifacts" / "trainworld" / "gemini" / "close-t7-T-7-after.patch"
         self.assertIn(str(after), brief)
@@ -299,10 +295,10 @@ class CloseCheck(unittest.TestCase):
         reports.Box(str(self.tw)).write({"id": "r-3", "at": "2026-12-08T10:02:00Z", "name": "later", "task": "T-7",
                                          "kind": "review", "text": "Later report"})
         self.log.clear()
-        reviewers = [("Neon", failing(self.log)), ("Claude Opus", answering("not done: new rule", self.log))]
-        with mock.patch.object(close_check, "REVIEWERS", reviewers):
+        reviewers = [("Astra", answering("not done: new rule", self.log)), ("Claude Opus", failing(self.log))]
+        with mock.patch.object(close_check, "REVIEWERS_OF_GEMINI", reviewers):
             self.assertEqual(self.check(draft=draft, builder="gemini"),
-                             (1, "T-7: the close check (Claude Opus) on the draft says not done: new rule"))
+                             (1, "T-7: the close check (Astra) on the draft says not done: new rule"))
         self.assertEqual(len(self.log), 1)
         for path in self.log[0]:
             self.assertTrue(Path(path).stem.endswith("-draft"), path)

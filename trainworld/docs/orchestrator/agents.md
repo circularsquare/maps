@@ -29,7 +29,7 @@ which model: `docs/orchestrator.md` "Current settings". Both orchestrators, exce
   3. Does it add anything worked out from other state that must be kept in sync after edits (a cache, a table, a copy with refresh or drop points), and why is storing or recomputing it not simpler? "derived state: none" or "derived state: <what, where it must be refreshed>".
   4. Does the player see anything her words didn't ask for? "visible: as asked" or "visible: <one sentence>": that part waits for her yes (docs/orchestrator.md "Unasked visible extras wait"); the rest of the plan builds.
   5. Does any stop rule use a fixed speed or memory number? It must compare with master's figure in the same run instead. Does the plan remove a penalty, rule or test limit? It names what that thing was holding up. A refusal removed or loosened: the table row with the layout it allowed (`wasm/edit_table_tests.rs`). "limits: ok" or "limits: ...".
-  6. "gaps: none" or "gaps: ..." over: every reader of each thing the change moves or shares, found by a search and pasted in, and its one owner; the done command and whether this worker may run it (`tools/worker_allowlist.py "<command>"`); what breaks (tests and callers, from the readers); the fixture to copy from the scene library, or "if it doesn't reproduce in 2 runs, stop and report the shape you need"; when the
+  6. "gaps: none" or "gaps: ..." over: every reader of each thing the change moves or shares, found by a search and pasted in, and its one owner; every claim that something works "as on master", checked against the code (her 12-21: "sure"); the done command and whether this worker may run it (`tools/worker_allowlist.py "<command>"`); what breaks (tests and callers, from the readers); the fixture to copy from the scene library, or "if it doesn't reproduce in 2 runs, stop and report the shape you need"; when the
      plan adds a mode, option or setting that starts off, how the worker runs the full existing suite once with it switched on before
      reporting (her 12-15: T-6544's two-way loops passed their own tests, then failed the existing ones once they became the default); and when the change adds a step after an edit, each place that prices or charges that edit.
      For each goal in the task's head tag, read her sentence in GOALS.md (section initial and list number) and the task's
@@ -65,8 +65,8 @@ have been going faster), and tell her which.
   the command that starts the worker, run only if the launch succeeded. `--files` comes from the plan's "Production files" block, and
   what was left out of it is listed above the line. A Claude builder's command prints an Agent call to make (a
   `tw-builder` subagent; `claude_agent.py start` is the fallback).
-- For a builder running only speed tests with no edits, use
-  `tasks.py launch <name> --task T-123 --tree <tree> --bench-only "Measure NYC edit time"` before `builder.py new`.
+- For a Helium worker running only speed tests with no edits, use
+  `tasks.py launch <name> --task T-123 --tree <tree> --bench-only "Measure NYC edit time"` before `gemini_agent.py start <name> --model helium`.
   Omit `--files`. The launch records the reason, claims no files, skips overlap and leaves the retry count unchanged.
 - A bench or measuring brief names only the commands the worker runs; never `reports.py show` (orchestrator-only, `tree_guard` refuses it and the worker stops on it).
 - A resume note after a run with more than 10 failures says so: agent_cargo.py's rerun-note check needs a NEW `## Before rerun N` section each time and reads its cause table only with leading pipes (`| cause | count | what to do |`).
