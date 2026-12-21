@@ -21,7 +21,7 @@ export function readLedger(file) {
   return rows;
 }
 
-export const appendLedger = (file, row) => fs.appendFileSync(file, `${JSON.stringify(row)}\n`);
+export const appendLedger = (file, ...rows) => fs.appendFileSync(file, rows.map(row => JSON.stringify(row) + '\n').join(''));
 
 // -> { added, removed }: gated source lines from one commit to another (a moved file counts as removed and added)
 export function grossLines(dir, from, to) {

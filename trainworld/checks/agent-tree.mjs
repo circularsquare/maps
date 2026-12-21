@@ -28,13 +28,13 @@
 //        (or the run folders can't be read) or it has changes not on master (game json copied at new that still match the main tree's are none)
 //
 // finish = land + archive: 1 the tree's changelog items parked, 2 land, 3 WASM when sim/ changed, 4 remove the tree,
-// 5 tasks.py done or left per task. It stops at the first failure and says what state things are in. A landing takes everything
+// 5 tasks.py done or left per task. A failed tree is set aside and reported last. A landing takes everything
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
 // in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
 // agent_cargo.py wasm, when app/ is to be typechecked), rebuilds the wiki and tests the finished commit before taking
 // landing.lock (--skip-checks only for a check already failing on master). Master fast-forwards to that commit.
 // The parked changelog items reach the main tree's next.json once master has the commit. A round
-// (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails
+// (--and) lands sim/-free trees first, then up to four sim/ trees in one tested fast-forward, and rebuilds the main tree's WASM once, also when a later tree fails
 // (taking the modules a landing just built in its tree from that same sim/, T-5780). A
 // landing holds landing.lock only until its commit is in; the WASM rebuild after a sim/ change runs under a marker of its own, which
 // only the main tree's WASM readers wait for (T-4881). Unrelated notes and docs keep checks valid after rebase.
@@ -57,7 +57,8 @@ import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copi
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
 import { GATE_FLAGS, gateProblem } from './gates.mjs';
 import { mergeRuleRows, ruleChanges } from './track-rules.mjs';
-import { gateDeletes, landingChecks, touchesSim } from './landing-checks.mjs';
+import { gateDeletes, landingChecks, ruffOwn, touchesSim } from './landing-checks.mjs';
+import { alignBranch, benchName, freeBench, takeBench } from './lib/chain.mjs';
 import { landing } from './lib/landing.mjs';
 import { closedTrees, parkTrees, parkVerdict, targetUse } from './park.mjs';
 import { maps as twMaps } from './twpaths.mjs';
@@ -99,7 +100,7 @@ function runToLog(cmd, args, opts) {
 
 function run(cmd, args, { live, ...opts } = {}) {
   if (!LOG) { execFileSync(cmd, args, { stdio: 'inherit', windowsHide: true, ...opts }); return ''; }
-  const r = live ? runToLog(cmd, args, opts) : spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 1 << 30, ...opts });
+  const r = live ? runToLog(cmd, args, opts) : spawnSync(cmd, args, { windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 30, ...opts });
   if (!live) fs.appendFileSync(LOG, `$ ${cmd} ${args.join(' ')}
 ${r.stdout ?? ''}${r.stderr ?? ''}`);
   if (r.error) throw r.error;
@@ -557,24 +558,29 @@ function cwdInside(dir) {
   const here = norm(process.cwd()), mine = norm(dir);
   return here === mine || here.startsWith(mine + '\\') ? `this shell's current directory is ${process.cwd()} (cd out of the tree first)` : null;
 }
-function holders(dir) {
+function windowsProcesses() {
+  const r = spawnSync('powershell', ['-NoProfile', '-Command',
+    'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true });
+  if (r.status !== 0) throw new Error(r.error?.message || r.stderr || `exit ${r.status}`);
+  return [JSON.parse(r.stdout)].flat();
+}
+export function holders(dir, hint = true, listProcesses = process.platform === 'win32' && windowsProcesses) {
   const norm = (p) => path.resolve(p).toLowerCase().replace(/\//g, '\\');
   const mine = norm(dir);
   const found = [];
   const c = cwdInside(dir);
   if (c) found.push(c);
-  if (process.platform === 'win32') {
-    const r = spawnSync('powershell', ['-NoProfile', '-Command',
-      'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true });
-    let list = [];
-    try { const j = JSON.parse(r.stdout); list = Array.isArray(j) ? j : [j]; } catch { /* no listing */ }
-    if (!list.length) found.push('(could not list processes)');
+  if (listProcesses) {
+    let list;
+    try { list = listProcesses(); }
+    catch (e) { return [...found, `process listing failed: ${e.message}`]; }
+    if (!list.length) found.push('process listing failed: empty list');
     for (const p of list) {
       if (p.ProcessId === process.pid || p.ProcessId === process.ppid || !p.CommandLine) continue;
       if (/Get-CimInstance Win32_Process/.test(p.CommandLine)) continue;
       if (norm(p.CommandLine.replace(/\//g, '\\')).includes(mine)) found.push(`pid ${p.ProcessId} ${p.Name}: ${p.CommandLine.slice(0, 160)}`);
     }
-    found.push('(a shell sitting in the tree has no command line to find: look at your open shells too)');
+    if (hint) found.push('(a shell sitting in the tree has no command line to find: look at your open shells too)');
   }
   return found;
 }
@@ -651,44 +657,14 @@ function removeTree(dir, branch, { force = false } = {}) {
   try { git(maps, 'branch', '-D', branch); } catch { /* already gone */ }
 }
 
-// Ruff judges only what the tree changed: the .py files it touched, and only the diagnostics those files did not already
-// have at the merge base (so an old tree is not stopped by errors master fixed since).
-function ruffOwn(dir, tw, ruff, into) {
-  const root = path.join(dir, 'trainworld');
-  const base = git(dir, 'merge-base', 'HEAD', into);
-  const rels = tw.map(f => f.slice('trainworld/'.length));
-  if (!rels.length) return { ok: true, out: '' };
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
-  const json = (r) => { try { return JSON.parse(r.stdout || '[]'); } catch { return null; } };
-  const r = spawnSync(ruff, ['check', '--output-format', 'json', '--no-cache', ...rels], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
-  if (r.error) return { ok: false, out: String(r.error.message) };
-  if (r.status === 0) return { ok: true, out: '' };
-  const now = json(r);
-  if (!now) return { ok: false, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-40).join('\n') };
-  const key = (d) => `${path.relative(root, d.filename).replace(/\\/g, '/')}|${d.code}`;
-  const had = new Map();
-  for (const rel of new Set(now.map((d) => key(d).split('|')[0]))) {
-    let text = null;
-    try { text = execFileSync('git', ['-C', dir, 'show', `${base}:trainworld/${rel}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* new file: nothing was there */ }
-    if (text === null) continue;
-    const b = spawnSync(ruff, ['check', '--output-format', 'json', '--no-cache', '--stdin-filename', rel, '-'], { cwd: root, input: text, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
-    for (const d of json(b) ?? []) { const k = `${rel}|${d.code}`; had.set(k, (had.get(k) ?? 0) + 1); }
-  }
-  // per file and rule, the first N diagnostics are the old ones; any beyond that the tree added
-  const seen = new Map();
-  const added = now.filter((d) => { const k = key(d); const n = (seen.get(k) ?? 0) + 1; seen.set(k, n); return n > (had.get(k) ?? 0); });
-  if (!added.length) return { ok: true, out: '' };
-  return { ok: false, out: added.slice(0, 40).map((d) => `${key(d).split('|')[0]}:${d.location?.row}:${d.location?.column}: ${d.code} ${d.message}`).join('\n') };
-}
-function heldSaves(dir, base, row, { pins = [], args = [path.basename(dir), '<same landing arguments>'] } = {}) {
+function heldSaves(dir, base, row, { search, pins = [], args = [path.basename(dir), '<same landing arguments>'] } = {}) {
   const reason = row.why;
   if (!reason && pins.length) throw new Error('Held save approvals need a change that triggers the held-saves check');
   if (!reason) return '';
   tell(`${path.basename(dir)}: checking held saves (${reason})`);
-  if (!treeWasmFresh(dir)) rebuildTreeWasm(dir);
   let publish;
   const review = output => { publish = preparePins(dir, pins, args, output, requireLanding, 'landing'); };
-  const [result] = runSteps([{ ...row, review }], dir, base);
+  const [result] = runSteps([{ ...row, review }], dir, base, search);
   if (pins.length && !publish) throw new Error('No held save changes to approve. Drop the approvals and their --why.');
   return { result, publish };
 }
@@ -701,45 +677,49 @@ function quickChecks(dir, rows, into = 'master') {
   return 'quick checks: ' + runSteps(steps, dir, into).join(', ');
 }
 
-function runSteps(steps, dir, into) {
-  const done = [];
-  for (const { label, cmd, args, cwd, review } of steps) {
-    const t0 = Date.now();
-    if (label === 'ruff') {
-      const o = ruffOwn(dir, args, cmd, into);
-      const secs = ((Date.now() - t0) / 1000).toFixed(1);
-      if (LOG) fs.appendFileSync(LOG, `quick check ruff (${secs} s, ${o.ok ? 'ok' : 'failed'})\n${o.out}\n`);
-      if (!o.ok) throw new Error(`the ruff check failed on what this tree changed, so nothing was landed or changed:\n${o.out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
-      done.push(`ruff ok ${secs} s`);
-      continue;
-    }
-    const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
-    const r = LOG && label !== 'gates' ? runToLog(cmd, args, { cwd, env }) : spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
+function runSteps(steps, dir, into, search = false) {
+  return steps.map(row => {
+    try {
+      if (into !== 'master' && ['typecheck', 'held saves'].includes(row.label) && !treeWasmFresh(dir)) rebuildTreeWasm(dir);
+      return runStep(row, dir, into, search ? 'chain search' : 'quick check');
+    } catch (e) { throw Object.assign(e, { row: row.label }); }
+  });
+}
+
+function runStep({ label, cmd, args, cwd, review }, dir, into, prefix) {
+  const t0 = Date.now();
+  if (label === 'ruff') {
+    const o = ruffOwn(dir, args, cmd, into);
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
-    if (LOG) say(`quick check ${label} (${secs} s, exit ${r.status})`);
-    if (r.error || r.status !== 0) {
-      let all = r.error ? [String(r.error.message)] : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n');
-      // the compile errors among the warnings, or the failing tests' panics and names (summarize_test_output keeps those)
-      if (label === 'rust tests') {
-        all = all.filter((l) => !l.startsWith(MARK));
-        all = [...all.filter((l) => /\berror\b|panicked|^ {4}\S+::\S+$/.test(l)).slice(0, 37), ...all.slice(-3)];
-      }
-      const out = all.slice(-40).join('\n');
-      if (!r.error && r.status === 1 && review) {
-        try { review(out); }
-        catch (e) { throw new Error(`the ${label} check failed:\n${out}\n${e.message}`); }
-        done.push(`${label} with approved line changes ${secs} s`);
-        continue;
-      }
-      throw new Error(`the ${label} check failed, so nothing was landed or changed:\n${out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
-    }
-    if (label === 'gates') {
-      const summary = r.stdout.split(/\r?\n/).find(line => line.startsWith('gates ok:'));
-      if (!summary) throw new Error('Missing gates ok: summary from the tree');
-      done.push(summary);
-    } else done.push(`${label} ok ${secs} s`);
+    if (LOG) fs.appendFileSync(LOG, `${prefix} ruff (${secs} s, ${o.ok ? 'ok' : 'failed'})\n${o.out}\n`);
+    if (!o.ok) throw new Error(`the ruff check failed on what this tree changed, so nothing was landed or changed:\n${o.out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
+    return `ruff ok ${secs} s`;
   }
-  return done;
+  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
+  const r = LOG && label !== 'gates' ? runToLog(cmd, args, { cwd, env }) : spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
+  const secs = ((Date.now() - t0) / 1000).toFixed(1);
+  if (LOG) say(`${prefix} ${label} (${secs} s, exit ${r.status})`);
+  if (r.error || r.status !== 0) {
+    let all = r.error ? [String(r.error.message)] : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n');
+    // the compile errors among the warnings, or the failing tests' panics and names (summarize_test_output keeps those)
+    if (label === 'rust tests') {
+      all = all.filter((l) => !l.startsWith(MARK));
+      all = [...all.filter((l) => /\berror\b|panicked|^ {4}\S+::\S+$/.test(l)).slice(0, 37), ...all.slice(-3)];
+    }
+    const out = all.slice(-40).join('\n');
+    if (!r.error && r.status === 1 && review) {
+      try { review(out); }
+      catch (e) { throw new Error(`the ${label} check failed:\n${out}\n${e.message}`); }
+      return `${label} with approved line changes ${secs} s`;
+    }
+    throw new Error(`the ${label} check failed, so nothing was landed or changed:\n${out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
+  }
+  if (label === 'gates') {
+    const summary = r.stdout.split(/\r?\n/).find(line => line.startsWith('gates ok:'));
+    if (!summary) throw new Error('Missing gates ok: summary from the tree');
+    return summary;
+  }
+  return `${label} ok ${secs} s`;
 }
 
 // T-4985: source files wiki_build.py reads from wiki/*.md (markers {{path:...}} and Exact rule:/In the code: paths), plus itself.
@@ -880,7 +860,13 @@ function rebuildTreeWasm(dir) {
   say("the tree's WASM bindings are older than the sim/ it now sits on: rebuilding them (agent_cargo.py wasm)");
   const t0 = Date.now();
   treeBuilds.set(dir, t0);
-  try { run(pythonExe(), [path.join(dir, 'trainworld', 'tools', 'agent_cargo.py'), 'wasm'], { cwd: dir, windowsHide: true, live: true }); } catch (e) {
+  const args = [path.join(dir, 'trainworld', 'tools', 'agent_cargo.py'), 'wasm'];
+  // A newer demand module on the bench may belong to a discarded tree or a later prefix.
+  if (dir === path.join(trees, benchName)) {
+    fs.rmSync(path.join(treeWasmDir(dir), WASM_STAMP), { force: true });
+    args.push('--all');
+  }
+  try { run(pythonExe(), args, { cwd: dir, windowsHide: true, live: true }); } catch (e) {
     throw new Error(`the tree's WASM rebuild (agent_cargo.py wasm) failed: ${e.message.split('\n').slice(0, 12).join('\n')}`);
   }
   if (!treeWasmFresh(dir)) throw new Error("the tree's WASM rebuild finished but the bindings carry no stamp for this sim/ (was sim/ edited while it ran?)");
@@ -1059,25 +1045,40 @@ export function buildLanding({ dir, message, coauthor = [], skipChecks }, base) 
 function treeLanding(s) {
   const { dir, branch, name: treeName } = s;
   return landing(s, {
-    stage: () => stageLanding(dir),
-    build: base => buildLanding(s, base),
-    check(base, files, simOwed, approvalsOnly) {
+    stage: item => stageLanding(s.members ? item.dir : dir),
+    build: s.members ? buildLanding : base => buildLanding(s, base),
+    aside: s.asideTree,
+    probe({ label, base, files, names, pins, args }) {
+      const row = landingChecks({ dir, base, files, compile: label === 'rust compile' }).find(r => r.label === label);
+      if (!row.why) return false;
+      if (names.length) row.args = [row.args[0], 'test', '--demand', '--force', ...names];
+      try {
+        if (label === 'held saves') heldSaves(dir, base, row, { pins, args, search: true });
+        else runSteps([row], dir, base, true);
+        return false;
+      } catch (e) { say(e.message); return true; }
+    },
+    check(base, files, simOwed, approvalsOnly, review) {
       const rows = landingChecks({ dir, files, base, deletes: s.gate?.deletes });
       let checks;
       if (!approvalsOnly) {
         say(`wasm before the checks: ${refreshWasm(dir, base, simOwed)}`);
         tell(`${treeName}: running landing checks`);
-        if (rows.some(row => row.label === 'typecheck' && row.why) && !treeWasmFresh(dir)) rebuildTreeWasm(dir);
         checks = quickChecks(dir, rows, base);
       }
-      const held = heldSaves(dir, base, rows.find(row => row.label === 'held saves'), s);
+      let held;
+      try { held = heldSaves(dir, base, rows.find(row => row.label === 'held saves'), s.members ? review : s); }
+      catch (e) { throw Object.assign(e, { row: 'held saves' }); }
       if (held && !approvalsOnly) checks += ', ' + held.result;
       if (checks) say(checks);
       return { checks, publish: held?.publish };
     },
     beforeMerge(tested) {
-      const busy = busyRefusal(treeName, liveTreeNames(STARTED));
-      if (busy) fail(`${treeName}: ${busy}; the commit waits on the branch, nothing of master was changed`);
+      const live = liveTreeNames(STARTED);
+      for (const item of s.members ? tested.entries.map(x => x.s) : [s]) {
+        const busy = busyRefusal(item.name, live);
+        if (busy) fail(`${item.name}: ${busy}; the commit waits on the branch, nothing of master was changed`);
+      }
       if (tested.publish) requireLanding();
     },
     merge(commit, base) {
@@ -1099,9 +1100,14 @@ function treeLanding(s) {
 }
 
 function landTree(s, turn) {
-  const { dir, name: treeName } = s;
   const result = treeLanding(s).publish(turn, s.tested);
-  const { tw, base, commit } = result;
+  if (!result) return null;
+  say(`master is now ${git(maps, 'log', '-1', '--format=%h %s', result.commit)}`);
+  return result;
+}
+
+function noticeRules(s, { tw, base, commit }) {
+  const { dir, name: treeName } = s;
   if (tw.includes(TRACK_RULES)) {
     try {
       tell(`${treeName}: ${trackRulesNotice(dir, base, commit, s)}`);
@@ -1109,8 +1115,6 @@ function landTree(s, turn) {
       tell(`${treeName}: Check row and word counts and compare docs/track-rules.md with the plan manually before reporting to Anita. ${e.message.split('\n')[0]}`);
     }
   }
-  say(`master is now ${git(maps, 'log', '-1', '--format=%h %s')}`);
-  return result;
 }
 
 // T-4571, T-4881: a landing holds this file ({pid, since}) from before its final rebase until its commit is on master and its changelog
@@ -1124,19 +1128,23 @@ const LOCK_STALE_MIN = 45;
 // T-5149: on Windows, process.kill(pid, 0) uses OpenProcess without checking GetExitCodeProcess, so an exited process
 // whose handle another process still holds reports alive and stalls locks. Fast-path self and ESRCH/EPERM, then ask
 // cores.alive(pid) (OpenProcess + GetExitCodeProcess == STILL_ACTIVE) with windowsHide so no console window flashes.
-function pidAlive(pid) {
+function pidAlive(pid, since, born) {
   const n = Number(pid);
   if (!Number.isInteger(n) || n <= 0) return false;
-  if (n === process.pid) return true;
+  const expired = since && Date.now() - since * 1000 >= LOCK_STALE_MIN * 60e3;
+  if (!born && expired) return false;
+  if (!since && n === process.pid) return true;
   try {
     process.kill(n, 0);
   } catch (e) {
-    return e?.code === 'EPERM';
+    if (e?.code !== 'EPERM') return false;
+    if (!since) return true;
   }
-  if (process.platform !== 'win32') return true;
+  if (!since && process.platform !== 'win32') return true;
   const r = spawnSync(
     pythonExe(),
-    ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import cores; print(1 if cores.alive(int(sys.argv[2])) else 0)', maps, String(n)],
+    ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import cores; print(int(cores.alive(int(sys.argv[2]), born=sys.argv[3] or None, since=sys.argv[4] or None)))',
+      maps, String(n), born || '', String(since ?? '')],
     { cwd: maps, encoding: 'utf8', windowsHide: true, timeout: 5000, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } },
   );
   if (!r.error && r.status === 0) {
@@ -1144,6 +1152,7 @@ function pidAlive(pid) {
     if (out === '1') return true;
     if (out === '0') return false;
   }
+  if (expired) return false;
   const t = spawnSync('tasklist', ['/FI', `PID eq ${n}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
   if (!t.error && t.status === 0) return new RegExp(`,"${n}",`).test(t.stdout ?? '');
   return true;
@@ -1231,18 +1240,13 @@ function endLanding(needsWasm = false) {
 //   2. Never wait on landing.lock while holding a wasm-rebuild marker.
 //   3. Once any tree in the round changes sim/, keep landing.lock held across remaining trees and hand off to
 //      wasm-rebuild/<pid>.json via endLanding(true) right before releasing landing.lock (zero stale-WASM window).
-function runLandingRound(items, { names, pollMs = 3000, prepare, onTree, dry = false }) {
-  // Once a sim tree lands we may already hold the lock for every remaining tree.
-  for (const item of items) {
-    if (prepare?.(item)?.stop) return false;
-  }
+function runLandingRound(items, { names, pollMs = 3000, onTree, dry = false }) {
   if (dry) return false;
   let roundSimChanged = false;
   try {
     for (const item of items) {
-      let res;
       try {
-        res = onTree(item, {
+        const res = onTree(item, {
           simOwed: roundSimChanged,
           acquireLanding: (needsMainWasm, label) => {
             if (!roundSimChanged && needsMainWasm) waitWasm(label, pollMs);
@@ -1253,7 +1257,6 @@ function runLandingRound(items, { names, pollMs = 3000, prepare, onTree, dry = f
       } finally {
         if (!roundSimChanged) releaseLanding();
       }
-      if (res?.stop) break;
     }
   } finally {
     endLanding(roundSimChanged);
@@ -1573,11 +1576,44 @@ function parseFinish(args) {
   return o;
 }
 
-// finish for one tree or a round (--and): every tree's arguments are checked before anything changes; the trees land in turn, each
-// under landing.lock until its commit is in, sim/-free ones first (their checks meet the main tree's bindings while those are
-// fresh); the WASM is rebuilt once after the last landing, also when a later tree failed; then each landed tree is removed and its
-// tasks archived.
-async function finishRound(specs) {
+function finishLanding(s, res, line, failAt) {
+  const entries = res.entries ?? [{ ...res, s }];
+  for (const item of entries) item.s.state.landed = true;
+  const each = (step, work) => {
+    for (const entry of entries) {
+      try { work(entry, entry.s); }
+      catch (e) { failAt(entry.s, step, e); }
+    }
+  };
+  if (res.publish) {
+    try {
+      res.publish();
+      tell(`${s.name}: updated the held reference on master for approved line changes`);
+    } catch (e) { for (const item of entries) failAt(item.s, 2, e); }
+  }
+  const rows = [];
+  each(2, ({ commit, base, tw }, item) => {
+    rows.push({ t: new Date().toISOString(), tree: item.name, task: item.tasks.join(','), tasks: item.tasks,
+      left: item.left.map(l => l.id), change: item.gate.change, commit: git(maps, 'rev-parse', '--short', commit), lines: grossLines(maps, base, commit) });
+    line(item, 2, `landed ${item.branch} on master: ${git(maps, 'log', '-1', '--format=%h %s', commit)} (${tw.length} trainworld file(s); ${res.checks})`);
+  });
+  try {
+    appendLedger(ledgerPath(maps), ...rows);
+    line(s, 2, dayLine(readLedger(ledgerPath(maps))));
+  } catch (e) { warn(`the landings ledger was not written: ${e.message.split('\n')[0]}`); }
+  if (res.entries) each(2, alignBranch);
+  each(1, (entry, item) => {
+    noticeRules(item, entry);
+    const { moved, dup } = moveChangelog(item.dir);
+    item.state.moved = moved;
+    if (moved.length || dup) {
+      line(item, 1, `changelog: ${moved.length} item(s) moved to the main tree${dup ? `, ${dup} already there` : ''}`);
+      for (const it of moved) console.log(`      ${it.finalId ? `${it.finalId} ` : ''}${it.fix ? 'fix ' : ''}${it.area ?? 'other'} ${it.task ?? '-'} ${it.by ?? '-'}: ${it.text}`);
+    }
+  });
+}
+
+async function finishRound(specs, listProcesses) {
   const dry = specs.some((s) => s.dry);
   const names = specs.map((s) => s.name);
   if (new Set(names).size !== names.length) { console.error('a tree is named twice in the round'); process.exit(2); }
@@ -1592,7 +1628,13 @@ async function finishRound(specs) {
     if (s.pins.length && !s.sim) { console.error('Held save approvals require a sim change'); process.exit(2); }
     s.state = { moved: [], landed: false, removed: false, doneTasks: [], leftDone: [] };
   }
-  const order = [...specs.filter((s) => !s.sim), ...specs.filter((s) => s.sim)];
+  const apps = specs.filter(s => !s.sim), sims = specs.filter(s => s.sim);
+  const order = [...apps, ...sims];
+  const grouped = sims.length > 1;
+  if (sims.length > 4 || (grouped && sims.some(s => s.skipChecks))) {
+    console.error('a round takes up to four simulation trees, and only a lone simulation tree can use --skip-checks');
+    process.exit(2);
+  }
   const logDir = fs.existsSync(path.join(maps, 'artifacts', 'trainworld')) ? path.join(maps, 'artifacts', 'trainworld') : os.tmpdir();
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
   const logOpt = specs.find((s) => s.log)?.log;
@@ -1600,9 +1642,14 @@ async function finishRound(specs) {
   if (!dry) fs.writeFileSync(LOG, `finish ${names.join(' ')} ${new Date().toISOString()}\n`);
   const tag = dry ? '(dry run) ' : '';
   const line = (s, n, text) => console.log(`[${specs.length > 1 ? `${s.name} ` : ''}${n}/5] ${tag}${text}`);
-  let failed = null;
+  const failures = [];
   const stepNames = ['quick checks', 'changelog', 'land', 'wasm', 'remove tree', 'tasks'];
-  const failAt = (s, step, e) => { failed = { s, step, e }; };
+  const failAt = (s, step, e) => { failures.push({ s, step, e }); };
+  const aside = (s, e, step = 2) => {
+    s.aside = true;
+    failAt(s, step, e);
+    tell(`${s.name}: set aside: ${e.message.split('\n')[0]}`);
+  };
 
   // 1-2 per tree: changelog parked, landed, items moved (lock-order and handoff handled by runLandingRound).
   await startCloseChecks(order, maps, pythonExe());
@@ -1613,7 +1660,7 @@ async function finishRound(specs) {
       const parked = readPending(s.dir).length;
       const fresh = cl.exists && cl.differs ? cl.items.length : 0;
       if (dry) {
-        console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, landingChecks({ dir: s.dir, deletes: s.gate.deletes }))} (on the tree as it is; the landing runs them again after the rebase)`);
+        console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, landingChecks({ dir: s.dir, deletes: s.gate.deletes, compile: grouped && s.sim }))} (on the tree as it is; the landing runs them again after the rebase)`);
         step = 1;
         line(s, 1, `changelog: ${fresh + parked} item(s) to move to the main tree after the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}`);
       } else {
@@ -1626,7 +1673,12 @@ async function finishRound(specs) {
       if (pre.error) throw new Error(pre.error);
       for (const w of overlaps(s.name, pre.tw, s.dir)) { console.log(`      WARNING overlap: ${w}; the other tree meets it when it lands`); warn(`overlap: ${w}`); }
       // --goal-ok includes the reviewer's answer in the commit message.
-      if (!dry && s === order[0] && !s['goal-ok']) s.tested = treeLanding(s).testCommit();
+      if (!dry && grouped && s.sim) {
+        stageLanding(s.dir);
+        const base = git(s.dir, 'rev-parse', 'master');
+        rebaseOnto(s.dir, base);
+        say(quickChecks(s.dir, landingChecks({ dir: s.dir, base, deletes: s.gate.deletes, compile: true }), base));
+      } else if (!dry && s === order[0] && !s['goal-ok']) s.tested = treeLanding(s).testCommit();
       await joinCloseChecks(s, tell);
       if (dry) {
         const refusal = jobRefusal(pre.tw);
@@ -1636,64 +1688,59 @@ async function finishRound(specs) {
         line(s, 2, `land ${s.branch}: ${pre.tw.length} trainworld file(s), ${git(s.dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work, rebased onto master and squashed into one commit "${s.message}"${s.gate.change ? ` (--change ${s.gate.change})` : ''}${wikiDry}`);
         line(s, 2, `so far ${dayLine(readLedger(ledgerPath(maps)))}`);
       }
-    } catch (e) { failAt(s, step, e); break; }
+    } catch (e) { aside(s, e, step); }
   }
-  if (failed) await Promise.all(order.flatMap(s => s.reviews.map(r => r.exited)));
-  else runLandingRound(order, {
-    names, dry,
-    onTree: (s, turn) => {
-      let step = 2;
-      let simChanged = false;
-      try {
-        const res = landTree(s, turn);
-        simChanged = res.simChanged;
-        const { tw, checks } = res;
-        s.state.landed = true;
-        if (res.publish) {
-          res.publish();
-          tell(`${s.name}: updated the held reference on master for approved line changes`);
-        }
-        line(s, 2, `landed ${s.branch} on master: ${git(maps, 'log', '-1', '--format=%h %s')} (${tw.length} trainworld file(s); ${checks})`);
+  await Promise.all(order.flatMap(s => s.reviews.map(r => r.exited)));
+  const members = sims.filter(s => !s.aside);
+  const bench = { name: benchName, dir: path.join(trees, benchName), branch: benchName, members, asideTree: aside };
+  const items = grouped && members.length ? [...apps, bench] : order;
+  let taken = false;
+  const wasm = { todo: false, done: false };
+  try {
+    runLandingRound(items.filter(s => !s.aside), {
+      names, dry,
+      onTree(s, turn) {
+        let res;
         try {
-          const commit = git(maps, 'rev-parse', '--short', 'master');
-          // `tasks` is only what the landing closed: run_history.py ends a task's run count there, and a --left task stays open
-          appendLedger(ledgerPath(maps), { t: new Date().toISOString(), tree: s.name, task: s.tasks.join(','), tasks: s.tasks, left: s.left.map((l) => l.id), change: s.gate.change, commit, lines: grossLines(maps, `${commit}~1`, commit) });
-          line(s, 2, dayLine(readLedger(ledgerPath(maps))));
-        } catch (e) { warn(`the landings ledger was not written: ${e.message.split('\n')[0]}`); }
-        step = 1;
-        const { moved, dup } = moveChangelog(s.dir);
-        s.state.moved = moved;
-        if (moved.length || dup) {
-          line(s, 1, `changelog: ${moved.length} item(s) moved to the main tree${dup ? `, ${dup} already there` : ''}`);
-          for (const it of moved) console.log(`      ${it.finalId ? `${it.finalId} ` : ''}${it.fix ? 'fix ' : ''}${it.area ?? 'other'} ${it.task ?? '-'} ${it.by ?? '-'}: ${it.text}`);
+          if (s === bench) {
+            takeBench(s.dir, {
+              alive: pidAlive, holders: dir => holders(dir, false, listProcesses), link: dir => linkTree(dir),
+              create: dir => addWorktree(dir, '--detach', dir, 'master'),
+              wait: pid => { tell(`waiting for ${benchName}, pid ${pid}`); sleepMs(3000); },
+            });
+            taken = true;
+          }
+          res = landTree(s, turn);
+          if (res) finishLanding(s, res, line, failAt);
+        } catch (e) {
+          if (s === bench) failAt(s, 2, e);
+          else aside(s, e);
         }
-        return { simChanged };
-      } catch (e) { failAt(s, step, e); return { simChanged, stop: true }; }
-    },
-  });
+        return { simChanged: res?.simChanged };
+      },
+    });
 
-  // 3: one WASM rebuild for the round, after any other process's owed before it (endLanding marked it owed right before releasing landing.lock)
-  const wasmTodo = !dry && !!owing;
-  let wasmDone = false;
-  if (dry) {
-    const sims = order.filter((s) => s.sim).map((s) => s.name);
-    const s0 = specs[0];
-    line(s0, 3, sims.length ? `wasm: sim/ changed (${sims.join(', ')}), the main tree's WASM would be rebuilt once` : 'wasm: sim/ unchanged, no rebuild');
-  } else if (wasmTodo) {
-    try {
-      const how = payWasm();
-      wasmDone = true;
-      line(specs[0], 3, `wasm: sim/ changed, main tree's WASM ${how}`);
-    } catch (e) { if (!failed) failAt(specs[0], 3, e); else warn(`the WASM rebuild failed too: ${e.message.split('\n')[0]}`); }
-  } else if (!failed) line(specs[0], 3, 'wasm: sim/ unchanged, no rebuild');
+    wasm.todo = !dry && !!owing;
+    if (dry) {
+      line(specs[0], 3, sims.length ? `wasm: sim/ changed (${sims.map(s => s.name).join(', ')}), the main tree's WASM would be rebuilt once` : 'wasm: sim/ unchanged, no rebuild');
+    } else if (wasm.todo) {
+      try {
+        const how = payWasm();
+        wasm.done = true;
+        line(specs[0], 3, `wasm: sim/ changed, main tree's WASM ${how}`);
+      } catch (e) { failAt(specs[0], 3, e); }
+    } else line(specs[0], 3, 'wasm: sim/ unchanged, no rebuild');
+  } finally { if (taken) freeBench(bench.dir); }
 
   // 4-5 per landed tree (in a dry run, per tree that passed)
   for (const s of order) {
-    if (failed && (failed.s === s || failed.step === 3)) break;
+    if (failures.some(f => f.s === s || f.step === 3)) continue;
     if (!dry && !s.state.landed) continue;
     let step = 4;
     try {
-      if (s.keep) line(s, 4, `tree kept: ${s.dir}`);
+      const edits = !dry && !s.keep && removeRefusal(s.name, s.dir);
+      if (edits) s.keep = true;
+      if (s.keep) line(s, 4, `tree kept: ${s.dir}${edits ? ' — ' + edits : ''}`);
       else {
         if (!dry) { removeTree(s.dir, s.branch); s.state.removed = true; }
         line(s, 4, `tree ${dry ? 'would be removed' : 'removed'}: ${s.name}`);
@@ -1722,19 +1769,17 @@ async function finishRound(specs) {
         run(pythonExe(), [path.join(maps, 'trainworld', 'tools', 'reports.py'), 'read', '--tree', s.name, '--by', 'agent-tree finish'], { cwd: maps });
         if (!s.keep) releaseBoard(s.name);
       }
-    } catch (e) { if (!failed) failAt(s, step, e); break; }
+    } catch (e) { failAt(s, step, e); }
   }
   if (!dry && specs.some((s) => s.state.landed)) afterLanding();
-  if (!failed) {
-    if (!dry && wasmTodo) maybeWarmSeed();
+  if (!failures.length) {
+    if (!dry && wasm.todo) maybeWarmSeed();
     if (!dry) console.log(`log: ${LOG}${warned ? ` (${warned} warning(s) in it)` : ''}`);
     else console.log(`dry run: nothing changed${warned ? `; ${warned} warning(s) above` : ''}`);
     return;
   }
-  const { s: fs0, step, e } = failed;
-  console.error(`FAILED at step ${step}/5 (${stepNames[step]})${specs.length > 1 ? ` for ${fs0.name}` : ''}:\n${e.message}`);
   const todo = [];
-  if (wasmTodo && !wasmDone) todo.push('node trainworld/checks/agent-tree.mjs wasm');
+  if (wasm.todo && !wasm.done) todo.push('node trainworld/checks/agent-tree.mjs wasm');
   for (const s of specs) {
     const st = s.state;
     const parts = [];
@@ -1751,6 +1796,8 @@ async function finishRound(specs) {
   }
   if (todo.length) console.error(`still to do by hand:\n  ${todo.join('\n  ')}`);
   if (!dry) console.error(`log: ${LOG}`);
+  for (const { s, step, e } of failures)
+    console.error(`FAILED at step ${step}/5 (${stepNames[step]}) for ${s.name}:\n${e.message}`);
   process.exit(1);
 }
 
@@ -1779,7 +1826,7 @@ export function workerRefusal(env, cmd, name, rest) {
     : 'agent-tree.mjs: a worker runs only rebase, continue or restore on its own tree';
 }
 
-function main() {
+export function main(listProcesses) {
 const [cmd, name, ...rest] = process.argv.slice(2);
 const refused = workerRefusal(process.env, cmd, name, rest);
 if (refused) { console.error(refused); process.exit(2); }
@@ -1855,7 +1902,9 @@ if (cmd === 'restore') {
   runLandingRound([name], {
     names: [name],
     onTree: (_n, turn) => {
-      const res = landTree({ name, dir, branch, message, skipChecks }, turn);
+      const spec = { name, dir, branch, message, skipChecks };
+      const res = landTree(spec, turn);
+      noticeRules(spec, res);
       console.log(res.checks);
       return { simChanged: res.simChanged };
     },
@@ -1881,7 +1930,7 @@ if (cmd === 'restore') {
   const parts = [[]];
   for (const a of [name, ...rest]) { if (a === '--and') parts.push([]); else parts[parts.length - 1].push(a); }
   if (parts.some((p) => !p.length || p[0] === undefined)) { console.error('finish <name> "<sentence>" ... [--and <name2> "<sentence>" ...]'); process.exit(2); }
-  return finishRound(parts.map(parseFinish));
+  return finishRound(parts.map(parseFinish), listProcesses);
 } else if (cmd === 'continue') {
   // T-4760: the tool path for what a stopped landing (or the tree's own merge of master) left: agents and the orchestrator never
   // need a git commit or rebase --continue of their own.

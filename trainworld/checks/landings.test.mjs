@@ -45,7 +45,7 @@ test('landing checks survive only documentation and notes across the entire move
   }
 });
 
-test('all trees prepare before the first lock, and a conflict stops the whole round', async (t) => {
+test('dry rounds never land and each non-simulation turn releases its lock', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-round-'));
   const previous = process.env.TW_TEST_ROOT;
   t.after(() => {
@@ -59,16 +59,12 @@ test('all trees prepare before the first lock, and a conflict stops the whole ro
   const { runLandingRound } = await import('./agent-tree.mjs?landing-round');
   const lock = path.join(root, 'trainworld/data/work/landing.lock');
   const names = ['app', 'sim1', 'sim2'];
-  const round = (dry, conflict) => {
+  const round = dry => {
     const events = [];
     runLandingRound(names, {
       names, dry,
-      prepare(name) {
-        assert.equal(fs.existsSync(lock), false);
-        events.push('prepare ' + name);
-        if (name === conflict) return { stop: true };
-      },
       onTree(name, { acquireLanding }) {
+        assert.equal(fs.existsSync(lock), false);
         acquireLanding(false, name);
         assert.equal(JSON.parse(fs.readFileSync(lock, 'utf8')).pid, process.pid);
         events.push('land ' + name);
@@ -77,10 +73,8 @@ test('all trees prepare before the first lock, and a conflict stops the whole ro
     assert.equal(fs.existsSync(lock), false);
     return events;
   };
-  const prepared = names.map((n) => 'prepare ' + n);
-  assert.deepEqual(round(false), [...prepared, ...names.map((n) => 'land ' + n)]);
-  assert.deepEqual(round(false, 'sim1'), prepared.slice(0, 2));
-  assert.deepEqual(round(true), prepared);
+  assert.deepEqual(round(false), names.map(n => 'land ' + n));
+  assert.deepEqual(round(true), []);
 });
 
 test('continue stages only resolved conflicts and checks the staged version on retry', (t) => {

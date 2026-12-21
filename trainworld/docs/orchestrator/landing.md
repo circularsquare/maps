@@ -60,10 +60,21 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   stayed clean at that commit and master moved only through unrelated notes or docs. Otherwise the checks run
   again. A changed simulation hash for a simulation landing releases the lock for another full run.
   The fast-forward targets the verified commit id. Use `--skip-checks` only for a known failure on master.
-- A round lands trees without simulation changes first. Each tree after the first tests at its turn, on top of
-  the earlier landings. A failure stops the round and leaves those earlier commits on master. From the first
-  simulation landing through the WASM handoff the lock stays held, including while later trees run their tests.
-  After an interruption before publication, retry with the same arguments. The tree may already hold its finished commit.
+- **Simulation grouping trial until 12-24, T-7324** (three days from landing). Hold the first ready simulation
+  tree for at most 30 minutes to collect others. Send up to four together with `--and`. App trees never wait
+  for a group. Land a fix Anita is waiting for immediately. To stop the trial, send one simulation tree per call.
+  Start with two and check the log for one full run, one `master is now`, and a commit and ledger row per tree.
+- During the trial, a round lands trees without simulation changes first, individually. A lone simulation tree
+  uses its own build. With two or more, each rebases and passes its own gates and compile check. No simulation
+  tree in a group can use `--skip-checks`. The detached `.tw-trees/round-bench` stacks the commits in order,
+  tests the top outside the lock and publishes the whole chain in one fast-forward. Send approvals with their trees.
+- A failed tree is set aside. Read the final failures even when other trees landed. A failing combined check
+  must fail again on the top before a search by halves and one retry of the remaining group. An inconclusive search or another failure
+  leaves the simulation group unlanded. Retry conflicts against the new master. Before publication a retry
+  can reuse the bench. After publication use the `publishing` line to recover missing ledger rows, check
+  parked changelogs and approvals, then finish any outstanding WASM, removal and task steps. A failed ledger write
+  warns and archiving continues. If a tree gains edits after publication, `finish` names the files, keeps the tree
+  and archives the landed task. Inspect those files before removing it.
 - Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing` on ten saves.
   Approvals always recheck the verdict under the lock because the reference lives outside Git.
   Release prep checks all 40. Dry runs print the trigger.
@@ -91,7 +102,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   starting "Not done") or the task's notes have a "not done" heading. Land with `--left T-x "<what is left>"`, or file the rest and add
   `--rest T-y` (the archive line names it).
 - **The close check** starts for every open `--task` once finish validates the round. It runs alongside preparation.
-  All answers must pass before the first lock. A refusal can leave a tree rebased and its changelog parked for retry.
+  Only trees with passing answers can enter the landing. A refusal can leave a tree rebased and its changelog parked for retry.
   `tools/close_check.py` asks Neon (Opus when Neon fails) to read the goal, newest worker report, later agent reports, notes and diff.
   When the task had a "Code written" review, it runs on the other model than the builder (Opus for Neon work) and also checks what was
   added after that review for new special cases, changed rules, or unplanned additions. `"not done: <item>"` blocks landing (`--rest T-y`
