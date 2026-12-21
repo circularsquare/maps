@@ -165,7 +165,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7265 [P2] {L:loading} {goal:P2} On Auto the first load solves zones on one worker
   - Context: Lead from d7252 (notes/T-7252.md), not measured: on Auto, the first load never copies a zone (capped units count as unsized), so the biggest zone, New York's, is solved by one worker on the setting she plays. The bench always passes 3 demand workers, so it can't see this. Measure on Auto first.
   - Goal: On Auto, the first load shares the biggest zone across workers when that is faster
-- T-7305 [P1] {L:loading} {goal:P2} Opening a save no longer solves its own city twice
+- T-7305 [P1] {L:loading} {goal:P2} Opening a save no longer solves its own city twice (taking, 2026-12-20, agent t7305)
   - Context: Found in the 0.5.0.5 speed test, already in 0.5.0.4: while a save loads, a fourth demand worker solves the city in view beside the main workers, unseen (T-6594 deleted the early stop from T-2495). Up to 1 GB more peak memory (Belgrade 4.1 to 5.2 GB, Tokyo 2.5 to 3.1) and 170-770 s more CPU.
   - Goal: Opening a save starts no separate solve of a city the load is already solving; peak memory and CPU on Tokyo and Belgrade drop back
   - Other: notes/T-7305-diagnosis.md
@@ -220,7 +220,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Dropping an end stop from the group panel on NYC within 20% of live 0.4.7.4
   - Plan: notes/T-6807-plan.md
   - Other: notes/T-6801-bench-live.md, notes/T-6801-bench-pass2.md
-- T-6837 [P1] {L:edit-speed} Dropping an end stop never moves other lines' trains
+- T-6837 [P1] {L:edit-speed} Dropping an end stop never moves other lines' trains (taking, 2026-12-20, agent t6837)
   - Context: Diagnosed 12-20 (notes/T-6837-diagnosis.md): while the drop is still being worked out, the changed line's phases are left out but the table that says where each line's phases start is stale, so on NYC 108 of 109 lines read other lines' keyframes until it settles. Trains can be drawn in wrong places for a moment, and 106 speed tables are remade twice (40-49 ms).
   - Goal: After an end stop drop no other line's phases move at any moment, and only the changed line's speed table is remade.
 - T-6891 [P2] {L:edit-speed} Frame rate drops once the map draws everything
@@ -1049,15 +1049,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
-- T-7055 [P3] {L:code-health} Train drawing and train clicking cannot drift apart
+- T-7055 [P3] {L:code-health} Train drawing and train clicking cannot drift apart (taking, 2026-12-20, agent t7055)
   - Context: networkEval.ts and terminalBays.ts repeat bay overhang, crossover, continuation and phase maths in TRAIN_VS without shared GLSL. PROBE_VS tests only trainDist and lineAt. arriveS exists twice. In sync today. About 60 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: The TS owners export the GLSL, arriveS has one copy, and parity tests cover bay overhangs and continuations.
   - Other: notes/code-health-sweep-2026-12-18.md finding 6
-- T-7057 [P3] {L:code-health} Train crowding bar cannot differ from forecast
+- T-7057 [P3] {L:code-health} Train crowding bar cannot differ from forecast (taking, 2026-12-20, agent t7057)
   - Context: TRAIN_VS repeats the crowding gauge from game/boarding.ts and recovers boat and bus capacity from lineCars with float thresholds. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: boarding.ts exports GAUGE_GLSL and each line passes its car-equivalent capacity, so live and forecast bars cannot disagree.
   - Other: notes/code-health-sweep-2026-12-18.md finding 8
-- T-7059 [P3] {L:code-health} Grade badges drawn and clicked by one rule
+- T-7059 [P3] {L:code-health} Grade badges drawn and clicked by one rule (taking, 2026-12-20, agent t7059)
   - Context: gradeMarks.ts writes the badge visibility rule in both VS and markAt, writes the level-hide shift inline, and decodes tram crossings with magic numbers instead of CROSS_TRAM in markData.ts. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: CROSS_TRAM and visibility.ts helpers are reused, with a test that markAt matches VS culling.
   - Other: notes/code-health-sweep-2026-12-18.md finding 10
@@ -1144,7 +1144,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7269 [P1] {L:checks} Disk stays at 120 GB free without manual clearing
   - Context: Her 12-20: 'the storage we've been using has been creeping up continuously. have someone find an actual solution. we should be able to have at least like 120gb free cuz thats what we had before.' C: is at 34.5 GB and world data's Brazil rerun is blocked (needs 44). notes/T-4088.md lists what can go by hand today.
   - Goal: C: holds 120 GB free in normal work, with each growing store kept in bounds automatically
-- T-7273 [P3] {L:checks} asks.py add stops when an earlier ask matches
+- T-7273 [P3] {L:checks} asks.py add stops when an earlier ask matches (taking, 2026-12-20, agent t7273)
   - Context: Her 12-20 yes. Today asks.py add filed with --new and printed matching earlier asks only after, so a settled question was asked again. It should print the matches and refuse; --new then passes only on a second call naming the ids it read.
   - Goal: An ask is never filed before its earlier matches have been shown
 - T-7300 [P2] {L:checks} {after:T-7269} Old scratch, run and temp folders clear themselves
