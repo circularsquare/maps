@@ -166,7 +166,8 @@ async function browserChecks(BASE) {
       await far.goto(`${BASE}${sep}debug=1&new=1&paused=1&v=${Date.now()}`, GAME_NAVIGATION);
       await far.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
       const got = [];
-      for (const [name, at] of [['dead space', [-98.0, 38.5]], ['Tokyo', [139.70, 35.69]]]) {
+      // Great Victoria Desert: ~975 km from the nearest registry box (per), so no pack or market reaches it
+      for (const [name, at] of [['dead space', [128.0, -28.0]], ['Tokyo', [139.70, 35.69]]]) {
         const t = Date.now();
         await far.evaluate((c) => void window.tw.map.jumpTo({ center: c, zoom: 12 }), at);
         if ((await acrossLine(far, at)) === null) throw new Error(`no line built in ${name}`);
