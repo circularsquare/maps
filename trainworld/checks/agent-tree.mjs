@@ -1299,7 +1299,7 @@ const wasmDir = path.join(workDir, 'wasm-rebuild');
 const wasmStamp = path.join(wasmDir, 'built.json');
 const myMarker = path.join(wasmDir, `${process.pid}.json`);
 // The live markers, oldest first: owner alive, refreshed within LOCK_STALE_MIN; one being written (unreadable, under 10 s old) counts.
-function wasmMarkers() {
+export function wasmMarkers() {
   let names;
   try { names = fs.readdirSync(wasmDir).filter((n) => /^\d+\.json$/.test(n)); } catch { return []; }
   const out = [];
@@ -1316,7 +1316,7 @@ function wasmMarkers() {
 }
 const othersRebuilding = () => wasmMarkers().some((m) => m.pid !== process.pid);
 const markerText = (ms) => ms.map((m) => `pid ${m.pid} since ${m.since}`).join(', ');
-const readStamp = () => { try { return JSON.parse(fs.readFileSync(wasmStamp, 'utf8')); } catch { return null; } };
+export const readStamp = () => { try { return JSON.parse(fs.readFileSync(wasmStamp, 'utf8')); } catch { return null; } };
 const tell = (m) => { console.log(m); if (LOG) fs.appendFileSync(LOG, `${m}\n`); };
 let owing = null, dropHooked = false;
 function oweWasm() {

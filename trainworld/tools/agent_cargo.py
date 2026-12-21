@@ -492,6 +492,8 @@ def worker_main_refusal(cmd, rest, tree=None):
     """Why a worker run may not run `agent_cargo.py [--tree] <cmd> <rest>`, or None: --tree names the worker's own tree
     only (TW_WORKER_TREE, else the one this file is in), no warm-seed (the seed every tree shares), and the cargo
     arguments `check` and `cargo` pass on by worker_refusal."""
+    if cmd == "sim-tree":
+        return None
     own = twpaths.worker_tree() or FILE_TREE
     if tree and os.path.normcase(os.path.realpath(tree)) != os.path.normcase(os.path.realpath(own)):
         return "a worker builds only its own tree (no --tree <other>)"
@@ -1647,7 +1649,7 @@ def main(argv=None):
     except ValueError as e:
         print(str(e), file=sys.stderr)
         sys.exit(2)
-    if not args or args[0] not in ("test", "check", "wasm", "cargo", "figures", "checked", "warm-seed", "save-size"):
+    if not args or args[0] not in ("test", "check", "wasm", "cargo", "figures", "checked", "warm-seed", "save-size", "sim-tree"):
         sys.exit(__doc__)
     if tree_name is not None:
         try:
@@ -1662,6 +1664,12 @@ def main(argv=None):
         if why:
             print(f"refused in a worker run: {why}", file=sys.stderr)
             sys.exit(2)
+    if cmd == "sim-tree":
+        h = sim_tree()
+        if not h:
+            sys.exit(1)
+        print(h)
+        sys.exit(0)
     if os.environ.get(twpaths.SANDBOXED_RUN):
         # A sandboxed command cannot seed or claim cores. Surface the ledger diagnostic before either step.
         with _cores().Locked():

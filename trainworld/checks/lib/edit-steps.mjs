@@ -1,0 +1,366 @@
+// Shared worker bundler and NYC edit sequence for edit-size.mjs and edit-work.mjs.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+export function readSaveFile(savePath) {
+  const buf = fs.readFileSync(savePath);
+  if (buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
+    const raw = gunzipSync(buf);
+    const n = raw.readUInt32LE(4);
+    const header = JSON.parse(raw.subarray(8, 8 + n).toString('utf8'));
+    return { saveBytes: raw.subarray(8 + n), loadLevel: header.level ?? 0 };
+  }
+  return { saveBytes: buf, loadLevel: undefined };
+}
+
+export async function bundleWorker(appDir = path.resolve(here, '../../app')) {
+  const { build } = await import(pathToFileURL(path.join(appDir, 'node_modules/vite/dist/node/index.js')).href);
+  const app = path.resolve(appDir).replace(/\\/g, '/');
+  const spec = [
+    `export { StateRows } from '${app}/src/workers/stateRows.ts';`,
+    `export { PlatformLines } from '${app}/src/workers/platformLines.ts';`,
+    `export { movedPaths, NEED_SETTLE } from '${app}/src/workers/clockPatchLines.ts';`,
+    `export { railsByPiece } from '${app}/src/workers/railPolylines.ts';`,
+    `export { drawnEdge, isApart } from '${app}/src/map/networkEdges.ts';`,
+    `export { EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } from '${app}/src/workers/infoRows.ts';`,
+  ].join('\n');
+  const bundle = await build({
+    configFile: false, logLevel: 'silent',
+    plugins: [{ name: 'worker-entry', resolveId(id) { if (id.endsWith('worker-entry')) return '\0worker-entry'; }, load(id) { if (id === '\0worker-entry') return spec; } }],
+    build: { write: false, minify: false, sourcemap: true, lib: { entry: 'worker-entry', formats: ['es'] } },
+  });
+  const out = (Array.isArray(bundle) ? bundle[0] : bundle).output;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-editsteps-'));
+  process.on('exit', () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
+  fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}');
+  for (const o of out) {
+    fs.mkdirSync(path.dirname(path.join(dir, o.fileName)), { recursive: true });
+    fs.writeFileSync(path.join(dir, o.fileName), o.type === 'chunk' ? o.code : o.source);
+  }
+  const entry = out.find(o => o.type === 'chunk' && o.isEntry);
+  const mapAsset = out.find(o => o.fileName === entry.fileName + '.map');
+  const map = entry.map ?? (mapAsset ? JSON.parse(String(mapAsset.source)) : null);
+  const url = pathToFileURL(path.join(dir, entry.fileName)).href;
+  const mod = await import(url);
+  return { mod, url, code: entry.code, map };
+}
+
+export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, wrapApi, onPost, busyStop = false, onStep }) {
+  const { StateRows, PlatformLines, movedPaths, NEED_SETTLE, railsByPiece, drawnEdge, isApart,
+    EDGE_COL, EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRIDE } = mod;
+
+  const rawApi = new TrackApi(-73.985, 40.758, true);
+  if (loadLevel !== undefined) rawApi.set_load_level(loadLevel);
+  if (!rawApi.load(saveBytes)) throw new Error('Failed to load save');
+  rawApi.set_cash(1e12);
+  rawApi.set_now(43200);
+
+  const api = wrapApi ? wrapApi(rawApi) : rawApi;
+
+  const rows = new StateRows();
+  const pl = new PlatformLines();
+  const env = {
+    lngLat: (x, y) => [x / 1000, y / 1000],
+    periodHours: new Float64Array([4, 6, 4, 4, 6]),
+    platformLine: (a, id, x, y, platform) => pl.of(a, id, x, y, platform, 1),
+    platformLineNow: (a, id, x, y, platform, changed) => pl.peekOf(a, id, x, y, platform, 1, changed),
+    busRow: (a, id, nodes) => {
+      const r = a.bus_route(id), st = a.bus_stops(id), stops = [];
+      for (let k = 0; k + 7 < st.length; k += 8) {
+        const x = { id: st[k], x: st[k + 1], y: st[k + 2], kind: st[k + 4], station: st[k + 5] };
+        stops.push(x);
+        if (x.station < 0 && !nodes.some(n => n.id === x.id)) nodes.push({ id: x.id, x: x.x, y: x.y, platform: 0, bus: true });
+      }
+      return { built: r[0] === 1, route: Array.from(r), stops, street: Array.from(a.bus_street(id)), roadM: a.bus_road_m(id) };
+    },
+  };
+  const postedEdges = new Map(), postedNodes = new Map(), postedLines = new Map();
+  let postedRead = undefined, lastPhases = null;
+  const FRAME = 'frame';
+
+  const syncState = (withPatch) => {
+    if (withPatch && postedRead !== undefined) {
+      const t = api.peek_touched();
+      if (t[0] !== 0xffffffff && t.length - 1 <= 2000) {
+        const ne = t[0], edgeIds = t.subarray(1, 1 + ne), nodeIds = t.subarray(1 + ne);
+        const newRow = (li, i) => rows.newLineRow(api, env, li, i);
+        let moved = movedPaths(api, postedLines, undefined, newRow);
+        if (moved === NEED_SETTLE) {
+          while (api.settle_owed_step()) {}
+          api.settle_owed();
+          moved = movedPaths(api, postedLines, undefined, newRow);
+        }
+        if (typeof moved !== 'string') {
+          const { edges, nodes } = rows.touchedRows(api, env, edgeIds, nodeIds);
+          const liveE = new Set(edges.map(e => e.id)), liveN = new Set(nodes.map(n => n.id));
+          const pts = edges.map(e => new Float32Array(api.edge_render(e.id)));
+          const rawRails = edges.length ? railsByPiece(api.rail_polylines_of(Uint32Array.from(liveE))) : undefined;
+          const draw = edges.map((e, i) => {
+            if (e.kind === 4) return null;
+            const r = rawRails?.get(e.id);
+            return r && r.tracks.length === e.tracks
+              ? drawnEdge(isApart(e), pts[i], r.tracks.map(p => new Float32Array(p)), r.order)
+              : null;
+          });
+          const patch = {
+            edges, nodes,
+            goneEdges: Array.from(edgeIds).filter(id => !liveE.has(id)),
+            goneNodes: Array.from(nodeIds).filter(id => !liveN.has(id)),
+            pts, draw,
+            ...(moved.lines.length ? { lines: moved.lines } : {}),
+            ...(moved.goneLines.length ? { goneLines: moved.goneLines } : {}),
+            ...(moved.newLines.length ? { newLines: moved.newLines } : {}),
+          };
+          if (onPost) onPost(patch);
+        }
+      }
+    }
+    while (api.settle_owed_step()) {}
+    api.settle_owed();
+    rows.bind(api, FRAME);
+    rows.begin(api);
+    const edges = rows.edges(api);
+    pl.sync(edges, rows.changes(0), (id) => rows.edgeNow(id));
+    const nodes = rows.nodes(api, env);
+    const lines = rows.lines(api, env, nodes);
+    pl.setLines(lines, rows.changes(2), (id) => rows.lineNow(id));
+    const phases = rows.phases(api, api.profile_meta());
+
+    const since = postedRead !== undefined && rows.lastRead !== undefined ? rows.log.since(postedRead) : null;
+    const diff = (list, map, ids, nowFn) => {
+      const changed = [], gone = [];
+      if (ids) {
+        for (const id of ids) {
+          const r = nowFn(id), was = map.get(id);
+          if (r) { if (r !== was) { changed.push(r); map.set(id, r); } }
+          else if (was) { map.delete(id); gone.push(id); }
+        }
+      } else {
+        const seen = new Set();
+        for (const r of list) {
+          seen.add(r.id);
+          if (map.get(r.id) !== r) { changed.push(r); map.set(r.id, r); }
+        }
+        for (const id of map.keys()) if (!seen.has(id)) { map.delete(id); gone.push(id); }
+      }
+      return { changed, gone };
+    };
+    const de = diff(edges, postedEdges, since?.ids[0], id => rows.edgeNow(id));
+    const dn = diff(nodes, postedNodes, since?.ids[1], id => rows.nodeNow(id));
+    const dl = diff(lines, postedLines, since?.ids[2], id => rows.lineNow(id));
+    postedRead = rows.lastRead !== undefined ? rows.lastRead + 1 : undefined;
+    const phasesChanged = phases !== lastPhases;
+    lastPhases = phases;
+    rows.phasesPosted();
+    if (onPost) {
+      onPost({
+        edges: de, nodes: dn, lines: dl,
+        ...(phasesChanged ? { phases } : {}),
+      });
+    }
+  };
+
+  const edit = (name, op) => measure(name, () => {
+    const r = op(api);
+    if (r !== 0) throw new Error(`${name}: ${rawApi.issues()}`);
+    syncState(true);
+    if (onStep) onStep(name, r, '');
+  });
+  const trial = (name, hover, op) => {
+    if (hover) measure(`${name}-hover`, () => {
+      const res = hover(api);
+      if (res !== undefined && onPost) onPost(res);
+      if (onStep) onStep(`${name}-hover`, 0, '');
+    });
+    edit(name, op);
+    edit(`${name}-undo`, a => a.undo());
+    edit(`${name}-redo`, a => a.redo());
+    if (rawApi.undo() !== 0) throw new Error(`${name} restore undo: ${rawApi.issues()}`);
+    syncState(false);
+  };
+
+  const live = () => {
+    const ei = rawApi.edges_info(), out = new Set();
+    for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) out.add(ei[i]);
+    return out;
+  };
+  const lay = (pts, n) => {
+    const before = live();
+    if (rawApi.add_route(Float64Array.from(pts), new Float64Array(), n, false) !== 0) {
+      throw new Error(`setup route: ${rawApi.issues()}`);
+    }
+    for (const e of live()) if (!before.has(e)) return e;
+    throw new Error('setup route added no edge');
+  };
+  const edgeB = (e) => rawApi.edges_info_of(Uint32Array.of(e))[EDGE_COL.b];
+  const free = (x, y) => [0, 0, x, y, 0];
+  const atNode = (n) => [1, n, 0, 0, 0];
+  const on = (e, x, y) => [2, e, x, y, 0];
+  const ends = (a, b) => [...a, ...b];
+
+  // Find busiest built regular edge, breaking ties towards the first copy.
+  const runningOn = new Map();
+  const li0 = rawApi.lines_info();
+  let busyLine = -1, busyLineTrains = -1, busyLineTph = -1, busyLineStops = null;
+  for (let i = 0; i < li0.length; i += LINE_INFO_STRIDE) {
+    if (li0[i + LINE_COL.running] !== 1) continue;
+    const id = li0[i];
+    const pathIds = rawApi.line_path(id);
+    const seen = new Set();
+    for (const p of pathIds) {
+      const e = p >> 1;
+      if (!seen.has(e)) { seen.add(e); runningOn.set(e, (runningOn.get(e) ?? 0) + 1); }
+    }
+    if (busyStop && li0[i + LINE_COL.ok] === 1 && pathIds.length > 0) {
+      const st = rawApi.line_stops(id);
+      if (st.length >= 3) {
+        const tr = li0[i + LINE_COL.trains];
+        const tph = li0[i + LINE_COL.tph];
+        if (
+          tr > busyLineTrains ||
+          (tr === busyLineTrains && (tph > busyLineTph || (tph === busyLineTph && (st.length > (busyLineStops?.length ?? 0) || (st.length === (busyLineStops?.length ?? 0) && id < busyLine)))))
+        ) {
+          busyLine = id; busyLineTrains = tr; busyLineTph = tph; busyLineStops = Array.from(st);
+        }
+      }
+    }
+  }
+  const ei0 = rawApi.edges_info();
+  let busy = -1, bestRun = -1, bestLen = -1;
+  for (let i = 0; i < ei0.length; i += EDGE_INFO_STRIDE) {
+    const e = ei0[i];
+    if (ei0[i + EDGE_COL.built] !== 1 || rawApi.edge_kind(e) !== 0) continue;
+    const rc = runningOn.get(e) ?? 0, len = Math.floor(ei0[i + EDGE_COL.length]);
+    if (rc > bestRun || (rc === bestRun && (len > bestLen || (len === bestLen && e < busy)))) {
+      busy = e; bestRun = rc; bestLen = len;
+    }
+  }
+  if (bestRun <= 0) throw new Error('No busy running regular edge');
+  const er = rawApi.edge_render(busy);
+  let totalLen = 0;
+  for (let k = 3; k < er.length; k += 3) totalLen += Math.hypot(er[k] - er[k - 3], er[k + 1] - er[k - 2]);
+  let acc = 0, bx = er[0], by = er[1], bh = 0;
+  for (let k = 3; k < er.length; k += 3) {
+    const dx = er[k] - er[k - 3], dy = er[k + 1] - er[k - 2], seg = Math.hypot(dx, dy);
+    if (acc + seg >= totalLen / 2) {
+      const t = seg > 0 ? (totalLen / 2 - acc) / seg : 0;
+      bx = er[k - 3] + dx * t; by = er[k - 2] + dy * t; bh = Math.atan2(dy, dx);
+      break;
+    }
+    acc += seg;
+  }
+
+  const ni0 = rawApi.nodes_info();
+  let minY = 0;
+  for (let i = 0; i < ni0.length; i += NODE_INFO_STRIDE) if (ni0[i + NODE_COL.y] < minY) minY = ni0[i + NODE_COL.y];
+  const y = minY - 15000;
+  const straight = (dy) => ends(free(-3000, y + dy), free(5000, y + dy));
+  const main = lay(straight(0), 2);
+  const end = edgeB(main);
+  const beside = lay(straight(30), 2);
+  const stationEdge = lay(straight(60), 2);
+  if (rawApi.add_station_as(2, stationEdge, 0, y + 60, 200, 'Near', 0, 2, 0, y + 60) !== 0) throw new Error(rawApi.issues());
+  const near = rawApi.last_stations()[0];
+  const host = lay(straight(3000), 2);
+  const joint = edgeB(host);
+  const tail = lay(ends(atNode(joint), free(7000, y + 3000)), 1);
+  const nodeY = new Map();
+  const ni1 = rawApi.nodes_info();
+  for (let i = 0; i < ni1.length; i += NODE_INFO_STRIDE) nodeY.set(ni1[i], ni1[i + NODE_COL.y]);
+  const built = [];
+  const ei1 = rawApi.edges_info();
+  for (let i = 0; i < ei1.length; i += EDGE_INFO_STRIDE) {
+    if (nodeY.get(ei1[i + EDGE_COL.a]) < y + 4000) built.push(ei1[i]);
+  }
+  if (rawApi.construct(Uint32Array.from(built), Uint32Array.of(near)) !== 0) throw new Error(`build: ${rawApi.issues()}`);
+  syncState(false);
+
+  const route = (name, pts, n, flying) => {
+    rawApi.set_route_ramp(flying);
+    const p = Float64Array.from(pts), empty = new Float64Array();
+    trial(name, a => a.preview_route(p, empty, n, flying), a => a.add_route(p, empty, n, flying));
+    rawApi.set_route_ramp(false);
+  };
+  const station = (name, e, sx, sy) => trial(
+    name,
+    a => a.preview_station_as(2, e, sx, sy, 200, 0, 2, sx, sy),
+    a => a.add_station_as(2, e, sx, sy, 200, name, 0, 2, sx, sy),
+  );
+
+  route('open', straight(5000), 2, false);
+  route('extend', ends(atNode(end), free(6000, y)), 2, false);
+  route('branch', ends(on(busy, bx, by), free(bx + 600 * Math.cos(bh + 0.4), by + 600 * Math.sin(bh + 0.4))), 2, false);
+  station('station', main, 0, y);
+  station('beside', beside, 0, y + 30);
+  route('crossing', ends(free(2000, y - 500), free(2000, y + 500)), 2, false);
+  const xo = Float64Array.from(ends(on(main, 1500, y + 2), on(main, 1700, y - 2)));
+  const pick = a => a.set_route_pick(Float64Array.of(main, 0, 4500, main, 1, 4700));
+  trial('crossover', a => { pick(a); return a.preview_route(xo, new Float64Array(), 1, false); },
+    a => { pick(a); return a.add_route(xo, new Float64Array(), 1, false); });
+  route('flyover', ends(on(main, 1000, y), free(3500, y - 1500)), 2, true);
+  route('merge', ends(atNode(joint), on(tail, 5500, y + 3000)), 1, false);
+  rawApi.set_route_kind(4);
+  route('busway', straight(5000), 2, false);
+  rawApi.set_route_kind(0);
+  trial('drag', a => a.preview_move_node(end, 5100, y), a => a.move_node(end, 5100, y));
+  trial('delete', a => a.removal_spans(Uint32Array.of(main), new Uint32Array(), new Uint32Array(), false), a => a.delete_edge(main));
+
+  const ly = y + 7000;
+  lay(straight(7000), 2);
+  const stops = [];
+  for (const sx of [-2000, 0, 2000]) {
+    const ni = rawApi.nodes_info(), nxy = new Map();
+    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) nxy.set(ni[i], [ni[i + NODE_COL.x], ni[i + NODE_COL.y]]);
+    const ei = rawApi.edges_info();
+    let hit = -1;
+    for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
+      const pa = nxy.get(ei[i + EDGE_COL.a]), pb = nxy.get(ei[i + EDGE_COL.b]);
+      if (Math.abs(pa[1] - ly) < 1 && Math.abs(pb[1] - ly) < 1 && Math.min(pa[0], pb[0]) - 1 <= sx && sx <= Math.max(pa[0], pb[0]) + 1) {
+        hit = ei[i]; break;
+      }
+    }
+    if (hit < 0) throw new Error(`no edge at (${sx}, ${ly})`);
+    if (rawApi.add_station_as(2, hit, sx, ly, 200, `Stop ${sx}`, 0, 2, sx, ly) !== 0) throw new Error(rawApi.issues());
+    stops.push(rawApi.last_stations()[0]);
+  }
+  syncState(false);
+  const line = rawApi.new_line_id();
+  const make = a => a.set_line_with_trains(line, Uint32Array.of(stops[0], stops[2]), 2, 2, 1, 20, 120, 4, 0xcc3333, 'Local');
+  trial('planned', null, make);
+  if (make(rawApi) !== 0) throw new Error(rawApi.issues());
+  syncState(false);
+  const hoverStop = a => a.click_path(line, stops[1]);
+  const toggleStop = a => a.toggle_stop(line, stops[1]);
+  trial('planned-stop', hoverStop, toggleStop);
+  const ni2 = rawApi.nodes_info(), ny2 = new Map();
+  for (let i = 0; i < ni2.length; i += NODE_INFO_STRIDE) ny2.set(ni2[i], ni2[i + NODE_COL.y]);
+  const pieces = [];
+  const ei2 = rawApi.edges_info();
+  for (let i = 0; i < ei2.length; i += EDGE_INFO_STRIDE) {
+    if (Math.abs(ny2.get(ei2[i + EDGE_COL.a]) - ly) < 1) pieces.push(ei2[i]);
+  }
+  edit('construct', a => a.construct(Uint32Array.from(pieces), Uint32Array.from(stops)));
+  trial('running-stop', hoverStop, toggleStop);
+  let next = 0xffffffff;
+  edit('new-line', a => {
+    next = a.new_line_id();
+    return a.set_line_with_trains(next, Uint32Array.from(stops), 2, 2, 1, 20, 120, 4, 0xcc3333, 'Express');
+  });
+  edit('delete-line', a => a.remove_line(next));
+  edit('copy-line', a => a.copy_line(line, a.new_line_id(), 'Copy', undefined, undefined, undefined));
+
+  if (busyStop) {
+    if (busyLine < 0 || !busyLineStops || busyLineStops.length < 3) {
+      throw new Error('No running rail line with at least 3 stops for busy-stop');
+    }
+    const midStop = busyLineStops[Math.floor(busyLineStops.length / 2)];
+    trial('busy-stop', a => a.click_path(busyLine, midStop), a => a.toggle_stop(busyLine, midStop));
+  }
+
+  rawApi.free();
+}
