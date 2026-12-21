@@ -529,7 +529,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
-- T-7357 [P2] {L:buses} Bus stop snapping reaches 40% less far
+- T-7357 [P2] {L:buses} Bus stop snapping reaches 40% less far (taking, 2026-12-21, agent t7357)
   - Context: Her 12-21: 'lower the bus stop snap radius by like 40% its quite aggressive currently'. Manual stop editing snaps within 200 m of a station and 100 m of another line's stop (busStopPick.ts): make them 120 and 60. A click outside that stays put, as a Ctrl click does today. Auto stops and riders' changes stay. Astra, 30 min.
   - Goal: A manual bus stop goes where the player clicks unless it is close to a station or stop
 - T-7358 [P2] {L:buses} {after:T-7357} Plain buses stop at BRT stations
@@ -668,7 +668,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Picking a crossover on its own and clicking + widens it like track, and charges for it. The second click can break a planned line. Found 12-21 by the standing check t3166, fault read in the code by Neon. Also bring that check's outdated counts up to date. Neon, about 50 min; needs a short plan.
   - Goal: Adding tracks to a stretch with a crossover never widens or charges for the crossover, and the line on it keeps its status
   - Other: notes/T-7345.md
-- T-7350 [P1] {L:track-rework} 0.4 saves where single track splits into double convert whole (taking, 2026-12-21, agent t7350)
+- T-7350 [P1] {L:track-rework} 0.4 saves where single track splits into double convert whole
   - Context: Her 12-21: "people say that when they have this it breaks on conversion". Every 0.4 player meets this at the merge. Neon is finding the cause and the reports first.
   - Goal: A 0.4 save with single track splitting into double opens with its lines still running
 - T-7352 [P2] {L:track-rework} {after:T-7334} Stop edits keep a running line on built track
@@ -677,6 +677,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7354 [P2] {L:track-rework} {after:T-7345} Add a track works on a box with a crossover
   - Context: Selecting double track with a box shows no + when a crossover is inside the box. Her 12-21: "yes it should show up and leave the crossover alone". Astra, about 30 min; needs a short plan.
   - Goal: + shows for box selected track with a crossover in it, and adds the track beside the crossover without changing it
+- T-7359 [P3] {L:track-rework} {after:T-7334} A planned line isn't given a slower route by mistake
+  - Context: From T-7334's report: two places work out whether a route relies on unbuilt track, and in the planned view they disagree. cycle.rs paths_past counts a pair of track pieces the search took as ordinary track, so a detour offer or reroute can accept a slower route. Likely one owner: the search's own answer, stored. About 45 min.
+  - Goal: Planned lines take the quickest route their track allows
+  - Other: trainworld/notes/T-7334.md
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
