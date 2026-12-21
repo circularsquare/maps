@@ -1724,7 +1724,3 @@ pub(in crate::track) use turn_end::TurnNeed;
 #[cfg(test)]
 pub(in crate::track) use turn_end::other_platform_slot;
 pub use move_plan::{MoveGroup, MovePlan};
-#[cfg(test)]
-mod copy;
-#[cfg(test)]
-pub(crate) use copy::copy_network;

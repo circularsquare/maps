@@ -91,9 +91,13 @@ come from the compiler (simulation) and from V8 (worker), so nobody places count
    llvm-tools), so a failure names its file and function.
 
 ## The fixture (landing 3a)
-- **A whole copy, made in Rust** (`test_util::copied_city`): from the loaded network, every table is copied with its ids
-  shifted and its places moved, then derived once. `TrackApi::clip` and `paste` leave out bus and ferry lines, broken lines,
-  buildings and kept stops.
+- **A whole copy, made in Rust** (`test_util::copied_city`): from the loaded network, each copy is written through the
+  network's record setters (`set_node`, `set_edge`, `set_conns`, `set_station`, `set_station_spread`,
+  `put_line_with_service`, `set_pair`, `set_keep`, plus buildings and the move plan) with its ids shifted and its places
+  moved, then derived once. Copies don't carry timetable state (phases, splits, paces, offsets, holds, moved trains,
+  daily schedules, auto-space, saved stop picks, ranks) or a station's `legacy` redraw offer — anything constant cancels
+  in the 1x/2x/4x growth rule. `TrackApi::clip` and `paste` leave out bus and ferry lines, broken lines, buildings and
+  kept stops.
 - **Enough of everything, laid with the player tools before copying:** NYC gets at least 20 each of broken lines, bus,
   busway and ferry lines, buildings, passages, kept stops, separated pairs, planned moves, stations with spread tracks,
   blueprint pieces, blueprint stations, and blueprint nodes on built track (a branch drawn off a built piece).

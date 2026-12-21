@@ -250,20 +250,13 @@ fn util_rs_path() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("track").join("wasm").join("tests").join("util.rs")
 }
 
-fn copy_rs_path() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("track").join("net").join("copy.rs")
-}
-
 fn copied_city_hash() -> String {
     let nyc = std::fs::read(nyc_save_path()).expect("read T-007-real-nyc.save");
     let util = std::fs::read(util_rs_path()).expect("read util.rs");
-    let copy = std::fs::read(copy_rs_path()).expect("read copy.rs");
     let mut h = 0xcbf29ce484222325u64;
     h = fnv1a_update(h, &nyc);
     h = fnv1a_update(h, &[0xff]);
     h = fnv1a_update(h, &util);
-    h = fnv1a_update(h, &[0xff]);
-    h = fnv1a_update(h, &copy);
     format!("{h:016x}")
 }
 
@@ -475,6 +468,241 @@ pub(crate) fn enriched_nyc() -> TrackApi {
     seed
 }
 
+struct Copy0 {
+    nodes: u32,
+    edges: u32,
+    lines: u32,
+    stations: u32,
+    keeps: u32,
+    buildings: usize,
+    ends: u32,
+    bundles: u32,
+    groups: u32,
+    links: Vec<[u32; 2]>,
+    apart: Vec<[u32; 2]>,
+    move_plan: crate::track::net::MovePlan,
+}
+
+impl Copy0 {
+    fn from_net(net: &Network) -> Self {
+        let groups = net
+            .line_group
+            .iter()
+            .copied()
+            .chain(net.line_group_outer.iter().flat_map(|v| v.iter().map(|g| g.group)))
+            .max()
+            .unwrap_or(0)
+            + 1;
+        Self {
+            nodes: net.node_count() as u32,
+            edges: net.edge_count() as u32,
+            lines: net.line_count() as u32,
+            stations: net.stations.len() as u32,
+            keeps: net.keeps.len() as u32,
+            buildings: net.buildings.len(),
+            ends: net.next_end.max(1),
+            bundles: net.next_bundle.max(1),
+            groups,
+            links: net.links.clone(),
+            apart: net.apart.clone(),
+            move_plan: net.move_plan.clone(),
+        }
+    }
+}
+
+fn copy_width(net: &Network) -> f64 {
+    let (mut min_x, mut max_x) = (f64::INFINITY, f64::NEG_INFINITY);
+    for n in 0..net.node_count() {
+        if net.node_alive[n] {
+            min_x = min_x.min(net.node_x[n]);
+            max_x = max_x.max(net.node_x[n]);
+        }
+    }
+    ((max_x - min_x + 20_000.0) / 1000.0).ceil() * 1000.0
+}
+
+/// Append copy `k` of copy 0's records through the network's setters, shifted east by `k * step`.
+fn append_copy(net: &mut Network, base: &Copy0, k: usize, step: f64) {
+    use crate::track::building::Building;
+    use crate::track::bus::keep::KeepLink;
+    use crate::track::geom::Pi;
+    use crate::track::net::{path_edge, with_piece, PlatformAt, Push, StationId};
+    use crate::track::tracks::BlueprintNode;
+
+    let ku = k as u32;
+    let dx = k as f64 * step;
+    let (n_off, e_off, l_off) = (ku * base.nodes, ku * base.edges, ku * base.lines);
+    let (s_off, k_off) = (ku * base.stations, ku * base.keeps);
+    let (end_off, b_off, g_off) = (ku * base.ends, ku * base.bundles, ku * base.groups);
+    let remap_end = |id: u32| if id == 0 { 0 } else { id + end_off };
+    let remap_group = |id: u32| if id == 0 { 0 } else { id + g_off };
+
+    for n in 0..base.nodes {
+        let Some(mut d) = net.node_data(n) else { continue };
+        d.x += dx;
+        net.set_node(n + n_off, Some(d)).expect("copy node");
+    }
+    for e in 0..base.edges {
+        let Some(mut d) = net.edge_data(e) else { continue };
+        d.a += n_off;
+        d.b += n_off;
+        for r in d.tracks.recs_mut() {
+            r.end = [remap_end(r.end[0]), remap_end(r.end[1])];
+        }
+        let bps: Vec<BlueprintNode> = d
+            .tracks
+            .blueprint_nodes()
+            .iter()
+            .map(|bp| BlueprintNode {
+                s: bp.s,
+                node: bp.node + n_off,
+                ends: bp.ends.iter().map(|&(key, [a, b])| (key, [remap_end(a), remap_end(b)])).collect(),
+            })
+            .collect();
+        if !bps.is_empty() {
+            d.tracks.set_blueprint_nodes(bps);
+        }
+        if d.bundle.is_some() {
+            d.bundle.id += b_off;
+        }
+        for p in d.pis.iter_mut().chain(&mut d.thru) {
+            p.x += dx;
+        }
+        net.set_edge(e + e_off, Some(d)).expect("copy edge");
+    }
+    for n in 0..base.nodes {
+        let cs = net.conns_at(n);
+        if !cs.is_empty() {
+            let shifted = cs.iter().map(|&(a, b)| (remap_end(a), remap_end(b))).collect();
+            net.set_conns(n + n_off, shifted);
+        }
+    }
+    for n in 0..base.nodes {
+        let Some(mut d) = net.station_data(n) else { continue };
+        let s = net.station_of(n).unwrap();
+        d.id = Some(StationId(s.0 + s_off));
+        d.at = d
+            .at
+            .iter()
+            .map(|&PlatformAt::On { piece, key, along, face }| PlatformAt::On { piece: piece + e_off, key, along, face })
+            .collect();
+        if let Some([x, y]) = d.berth {
+            d.berth = Some([x + dx, y]);
+        }
+        net.set_station(n + n_off, Some(d)).expect("copy station");
+    }
+    for s in 0..base.stations {
+        let Some(st) = net.stations.get(s as usize).and_then(Option::as_ref) else { continue };
+        if st.spread.is_empty() {
+            continue;
+        }
+        let Some(&n0) = st.nodes.first() else { continue };
+        let pushes: Vec<Push> = st.spread.iter().map(|&p| Push { piece: p.piece + e_off, ..p }).collect();
+        net.set_station_spread(n0 + n_off, pushes);
+    }
+    for l in 0..base.lines {
+        let Some(mut d) = net.line_data(l) else { continue };
+        for n in &mut d.stops {
+            *n += n_off;
+        }
+        for p in &mut d.path {
+            *p = with_piece(*p, path_edge(*p) + e_off);
+        }
+        for run in &mut d.runs {
+            for rs in run {
+                rs.node += n_off;
+                rs.serves += n_off;
+            }
+        }
+        for v in &mut d.vias {
+            v.piece += e_off;
+            v.hop = (v.hop.0 + n_off, v.hop.1 + n_off);
+        }
+        for (n, _) in &mut d.only {
+            *n += n_off;
+        }
+        if let Some(b) = &mut d.back {
+            for n in &mut b.stops {
+                *n += n_off;
+            }
+            for p in &mut b.path {
+                *p = with_piece(*p, path_edge(*p) + e_off);
+            }
+        }
+        d.group = remap_group(d.group);
+        for g in &mut d.outer {
+            g.group = remap_group(g.group);
+        }
+        if let Some(br) = &mut d.bus {
+            for p in &mut br.points {
+                p[0] += dx;
+            }
+            if let Some(h) = &mut br.hand {
+                for p in h {
+                    p[0] += dx;
+                }
+            }
+            for p in br.hand_kept.iter_mut().chain(&mut br.exact) {
+                p[0] += dx;
+            }
+            for (p, _) in &mut br.only {
+                p[0] += dx;
+            }
+        }
+        if let Some(fr) = &mut d.ferry {
+            for p in &mut fr.points {
+                p[0] += dx;
+            }
+        }
+        for p in &mut d.xo_drops {
+            p[0] += dx;
+        }
+        let running = !net.line_broken[l as usize];
+        net.put_line_with_service(l + l_off, Some(d), running).expect("copy line");
+    }
+    for &[a, b] in &base.links {
+        net.set_pair(false, [a + n_off, b + n_off], true);
+    }
+    for &[a, b] in &base.apart {
+        net.set_pair(true, [a + n_off, b + n_off], true);
+    }
+    for id in 0..base.keeps {
+        let Some(mut kp) = net.keep(id).cloned() else { continue };
+        kp.x += dx;
+        for lk in &mut kp.links {
+            match lk {
+                KeepLink::Station(n) => *n += n_off,
+                KeepLink::Keep(kid) => *kid += k_off,
+            }
+        }
+        net.set_keep(id + k_off, Some(kp)).expect("copy keep");
+    }
+    for i in 0..base.buildings {
+        let b = net.buildings[i].as_ref().map(|bldg| Building {
+            name: bldg.name.clone(),
+            corners: bldg.corners.iter().map(|&[x, y]| [x + dx, y]).collect(),
+        });
+        net.buildings.push(b);
+    }
+    for (&n, &(x, y, lv)) in &base.move_plan.nodes {
+        net.move_plan.nodes.insert(n + n_off, (x + dx, y, lv));
+    }
+    for (&e, (ep, kind)) in &base.move_plan.edges {
+        net.move_plan.edges.insert(e + e_off, (ep.iter().map(|&p| Pi { x: p.x + dx, ..p }).collect(), *kind));
+    }
+    for (&n, &mid) in &base.move_plan.anchors {
+        net.move_plan.anchors.insert(n + n_off, mid);
+    }
+    for &root in &base.move_plan.off {
+        let shifted = if root & 1 == 0 {
+            ((root >> 1) + n_off) << 1
+        } else {
+            (((root >> 1) + e_off) << 1) | 1
+        };
+        net.move_plan.off.insert(shifted);
+    }
+}
+
 /// Enriched NYC copied `copies` times side by side (water and terrain off), cached under
 /// `artifacts/trainworld/save-size/nyc-x{copies}-{hash}.save`.
 pub(crate) fn copied_city(copies: usize) -> TrackApi {
@@ -485,10 +713,23 @@ pub(crate) fn copied_city(copies: usize) -> TrackApi {
         assert!(api.load(&bytes), "cached fixture {} loads", path.display());
         return api;
     }
-    let seed = enriched_nyc();
-    let (copied, auto_xos) = crate::track::net::copy_network(&seed.w.net, &seed.auto_xos(), copies);
-    let raw = crate::track::save::encode_with_auto(&copied, &auto_xos);
-    let mut api = TrackApi::new(copied.origin_lon, copied.origin_lat, copied.right_hand);
+    let mut seed = enriched_nyc();
+    let seed_auto = seed.auto_xos();
+    let mut auto_xos = seed_auto.clone();
+    if copies > 1 {
+        let base = Copy0::from_net(&seed.w.net);
+        let step = copy_width(&seed.w.net);
+        for k in 1..copies {
+            append_copy(&mut seed.w.net, &base, k, step);
+            let e_off = k as u32 * base.edges;
+            auto_xos.extend(seed_auto.iter().map(|&e| e + e_off));
+        }
+        seed.w.net.touch_all();
+        let touch = seed.w.net.take_touch();
+        seed.w.net.derive(&touch);
+    }
+    let raw = crate::track::save::encode_with_auto(&seed.w.net, &auto_xos);
+    let mut api = TrackApi::new(seed.w.net.origin_lon, seed.w.net.origin_lat, seed.w.net.right_hand);
     assert!(api.load(&raw), "copied NYC x{copies} loads");
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
