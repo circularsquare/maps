@@ -49,4 +49,5 @@ export function saveDb(): string { return TRACK_BUILD ? "anitabuilder-track" : b
 /** Main-thread saves database name (static). */
 export const SAVE_DB = saveDb();
 /** The other channel's saves database for on-demand cloning: 0.4 in beta, beta in live (when present), none in track. */
-export const OTHER_SAVE_DB: string | null = TRACK_BUILD ? null : BETA_BUILD ? MAIN_SAVE_DB : BETA_SAVE_DB;
+export function otherSaveDb(): string | null { return TRACK_BUILD ? null : betaChannel ? MAIN_SAVE_DB : BETA_SAVE_DB; }
+export const OTHER_SAVE_DB = otherSaveDb();

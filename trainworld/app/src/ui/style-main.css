@@ -323,7 +323,8 @@ section + section > .changelog-head { margin-top: 16px; }
 .start-saves { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .start-save { display: flex; gap: 12px; width: 100%; padding: 8px; text-align: left; font: inherit; color: inherit;
   background: var(--bg); border: 1px solid var(--rule); cursor: pointer; }
-.start-save:hover, .start-save:focus-visible { border-color: var(--accent); background: var(--tint); }
+.start-save:enabled:hover, .start-save:focus-visible { border-color: var(--accent); background: var(--tint); }
+.start-save:disabled { cursor: default; }
 /* T-1612: the bin sits on the card's bottom right, where the saves panel's buttons are */
 .start-slot { position: relative; }
 .start-delete { position: absolute; right: 8px; bottom: 8px; }

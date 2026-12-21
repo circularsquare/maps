@@ -2341,7 +2341,6 @@
   "splitTip.train": "公共交通",
   "splitTip.tripCount": "移動数",
   "splitTip.walking": "徒歩",
-  "startMenu.backupDownloadFailed": "このバックアップをダウンロードできませんでした。",
   "startMenu.build": "ビルド{version}",
   "startMenu.changelog": "更新履歴",
   "startMenu.delete": "削除",

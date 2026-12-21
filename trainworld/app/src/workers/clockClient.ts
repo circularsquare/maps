@@ -63,15 +63,15 @@ import { clickNetClear, clickUpTo, clickWorld, redrawClickBase, setClickBase } f
 import { laidRows, nextWorld, sameObjects } from "./clockSnapshot";
 import {
   downloadSave, endOpening, gameStamp, openEnded, openingFrom, openingSlots, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost,
-  toStartMenu, type GameChoice, type LeaveRequest,
+  storageErrorText, toStartMenu, type GameChoice, type LeaveRequest,
 } from "./clockSaves";
 import { attachClockFeeds } from "../game/clockFeeds";
 import { attachDemandFeed } from "../game/demandFeed";
 import type { WorkedFigures } from "./protocolWorked";
 
 export {
-  backupChoice, calculateTrips, canReloadIntoGame, CHOICE_PARAMS, copyTo, downloadSave, exportForShare, exportGame,
-  exportSlot, fileChoice, gameStamp, importGame, leaveToMenu, leaveViewed, manageSaveSlot, newGame, openBackup, openView, pageWith,
+  backupPending, calculateTrips, canReloadIntoGame, CHOICE_PARAMS, copyTo, downloadSave, exportForShare, exportGame,
+  exportSlot, filePending, gameStamp, importGame, leaveToMenu, leaveViewed, manageSaveSlot, newGame, openView, pageWith,
   reloadIntoGame, reloadTarget, savedByHand, saveSlotsState, saveThen, stayInSlot, switchGame,
 } from "./clockSaves";
 export type { GameChoice } from "./clockSaves";
@@ -684,12 +684,13 @@ export class ClockClient {
     this.leaving = next;
     if (next.pending) {
       // The worker may not exist yet, or may already be saving for a different destination.
-      const written = await writePending(next.pending);
-      if (this.leaving !== next) return;
-      if (!written) {
+      try { await writePending(next.pending); }
+      catch (err) {
+        if (this.leaving !== next) return;
         if (next.save !== "preparing") this.post({ kind: "stay" });
-        return this.finishLeave(t("clockWorker.noStorage"));
+        return this.finishLeave(storageErrorText(err, false));
       }
+      if (this.leaving !== next) return;
       next.pending = undefined;
     }
     if (!this.running || next.save === "saved") return this.finishLeave();

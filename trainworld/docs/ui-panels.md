@@ -1152,6 +1152,13 @@ keeps what it had and earns no more.
 
 ### The panel and its cards
 
+- [T-7332] The panel stays open through the checks. Here, on the start menu and in Community,
+  `ui/saveRun.tsx` shows a spinner and “Loading...” under the choice after 150 ms, then the reason
+  if it fails. After 15 seconds it says the wait is long and keeps waiting. Closing the panel or
+  Community, or going Back in Community, cancels the choice. Only the newest choice
+  can begin a write or open a game. Writes queue, so a copy already being written can finish
+  without opening. Messages during play avoid advising a reload that could lose edits.
+
 - The floppy disk button left of the gear, or the top bar's Autosave off notice, opens a centred
   panel over a dimmed page, closed by Esc, its close button or a click outside.
 - **The head**: "Saved games", one icon, then Close [T-1395]. A door-and-arrow button at the right of the New game row while a game is open
@@ -1721,6 +1728,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   that, 10 s at most), and a game only on the account is a card with a cloud (hover "On your
   account"); a click downloads it into a new slot and opens it. A backup opened from the list waits
   as a file does (`pending-load`) and opens in a new slot.
+  If listing takes over three seconds, the menu shows a loading message until the cards arrive
+  or storage reports an error [T-7332]. It stays on the menu even if the list arrives empty.
   With no saved game and no game played here before (a first visit) it opens straight on the new
   game sheet [T-1441, T-1612]. When browser storage keeps failing to list the saved games (four tries
   over about two seconds, as a slot's read at startup), the menu opens on New game with the grey line

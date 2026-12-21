@@ -10,7 +10,8 @@ import { effect, signal } from "@preact/signals";
 import { accountConfig, accountState, api, ApiError, fetchBytes, gameForShare, loadBoardSetting, playingGameId, renameRefused, session, slotOfGame } from "./account";
 import { diagramForShare } from "../diagram/view";
 import { decodeShared, packShared, type DecodedShare, type SharedDrawing } from "../diagram/shared";
-import { calculateTrips, exportForShare, manageSaveSlot, openView, saveSlotsState } from "../workers/clockClient";
+import { prepareView } from "../workers/clockSaves";
+import { calculateTrips, exportForShare, manageSaveSlot, saveSlotsState } from "../workers/clockClient";
 import { copyFromShare, CopyRefused, forShare, MAX_SHARED_SAVE } from "./sharedSave";
 import { t, tDate } from "../i18n";
 import { accountList } from "./accountGames";
@@ -147,11 +148,7 @@ export async function calculateViewTrips(): Promise<string> {
   return why;
 }
 
-/** View a share's save as a game (T-3257): downloaded, checked (game/sharedSave.ts), then the page reloads into it,
- * kept nowhere until the player saves it, as `name`, its trips calculated or not as `viewTrips` says (T-3851).
- * Resolves with a reason to show, "" once the reload is under way, null when the player chose to stay on the network
- * they were viewing. */
-export async function openSharedView(row: ShareRow, name: string): Promise<string | null> {
+export async function openSharedView(row: ShareRow, name: string) {
   let bytes: Uint8Array;
   try {
     const gz = await fetchBytes(`trainworld/community/${encodeURIComponent(row.id)}/${row.rev}/save`, MAX_SHARED_SAVE); // i18n-ignore: URL or file path
@@ -170,12 +167,13 @@ export async function openSharedView(row: ShareRow, name: string): Promise<strin
     if (err.status === 429) return t("community.errBusy");
     return err.message;
   }
-  const before = viewedShare.peek();
-  viewedShare.value = { id: row.id, seen: false, name: "", slot: "" };
-  try { sessionStorage.setItem(VIEWED_KEY, row.id); } catch { /* the button then waits for a game opened without a reload */ }
-  const undo = () => { viewedShare.value = before; try { sessionStorage.removeItem(VIEWED_KEY); } catch { /* none */ } };
-  try { const why = await openView(bytes, name, viewTrips.peek()); if (why !== "") undo(); return why; }
-  catch { undo(); return t("community.errCopyBad"); }
+  const ready = await prepareView(bytes, name, viewTrips.peek());
+  if (!ready || typeof ready === "string") return ready;
+  return { ...ready, open: () => {
+    viewedShare.value = { id: row.id, seen: false, name: "", slot: "" };
+    try { sessionStorage.setItem(VIEWED_KEY, row.id); } catch { /* storage disabled */ }
+    ready.open();
+  } };
 }
 
 /** What went wrong, in plain words, for each of the server's codes. */

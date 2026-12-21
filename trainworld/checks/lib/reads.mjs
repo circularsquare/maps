@@ -266,7 +266,7 @@ export const STATE = {
     const tw = window.tw;
     const file = tw?.client?.lastLoad?.from === 'file';
     if (file && tw.world.value?.save.lines.length > 0 && tw.tools) return true;
-    const refused = (!post && document.querySelector('.start-menu .start-refused')?.textContent)
+    const refused = (!post && document.querySelector('.start-menu .start-refused, .save-refused')?.textContent)
       || ((!post || file) && tw?.noticeLog?.findLast(n => n.bad && n.at >= started)?.text);
     if (refused) throw new Error(`Save refused: ${refused}`);
     return false;

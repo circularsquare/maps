@@ -139,6 +139,12 @@
 .save-versions { margin-top: 6px; }
 .save-versions-line { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: none;
   color: var(--muted); font-family: inherit; cursor: pointer; }
+.save-status { margin-top: 6px; overflow-wrap: anywhere; }
+:is(.start-box, .cm-detail) > .save-status, .save-status > .memory-warn { margin: 0; }
+.start-saves li.has-versions > .save-status { margin: 0; padding: 6px 8px; border-inline: 1px solid var(--rule); background: var(--bg); }
+.save-refused.bad { color: var(--bad); }
+.save-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.save-loading .spin, .start-slow .spin { vertical-align: middle; }
 /* the saves panel's card foot: the versions line at the left, the card's buttons at the right on the same row */
 .save-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .save-foot .save-actions { margin: 0 0 0 auto; padding: 0; }

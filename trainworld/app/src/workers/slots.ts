@@ -5,7 +5,7 @@
 
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys, the page words them (docs/localization.md "Workers")
 import type { TrackApi } from "../wasm/track/sim";
-import { LEGACY_SAVE_CITY as city, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, readStored, listBackups, writeBackup, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, makeRoom, lastSync, deleteClipsOf, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, readStored, listBackups, writeBackup, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, withRoom, lastSync, deleteClipsOf, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
 import type { FromClock, ToClock } from "./protocol";
 import { claim, editedHere, editedThere, fetchGame, GAP_MS, lastListFailure, listGames, newGameId, onTokenGone, removeSlot, sendDeletes, settle as settleCloud, splitOff, tieNew, tiedTo, upload, writeFetched, type CloudContext } from "./cloud";
 import { editOf, slotOrigins, syncedEditOf } from "./versions";
@@ -487,7 +487,10 @@ async function leaveNow(msg: Extract<ToClock, { kind: "leave" }>, opening: boole
     // its model may hold an empty network between steps, so it is let go as it is in storage
     if (opening) saves.switching = true;
     else if (!saves.testPage) await flushBeforeSwitch();
-    if (msg.pending && !await writePending(msg.pending)) throw new Error("Browser storage is unavailable. Download this game as a file to keep it.");
+    if (msg.pending) {
+      try { await writePending(msg.pending); }
+      catch { throw new Error("Browser storage is unavailable. Download this game as a file to keep it."); }
+    }
     saves.activeLease?.release();
     saves.activeLease = null;
     send({ kind: "left" });
@@ -585,8 +588,8 @@ export function autosave(): Promise<boolean> {
         // is out of room, with the demand caches dropped
         // T-3611: the lease may have been taken while the save was built, and the message saying so may not have
         // arrived: the write itself refuses a slot another tab saved since this one read it
-        const write = () => { if (saves.activeLease !== lease) throw new SlotTakenError(); return writeSlot(key, record, lastName, saves.seenEdit, clipsIn); };
-        const fresh = await write().catch(async (err) => { if (err instanceof SlotTakenError || !await makeRoom(err)) throw err; return write(); });
+        const write = () => { if (saves.activeLease !== lease) throw new SlotTakenError(); return writeSlot(key, record, lastName, saves.seenEdit, { drop: clipsIn }); };
+        const fresh = await withRoom(write);
         return { bytes, at, day, summary, edit, name, fresh };
       }, force);
       // T-1829: a slot this game had written found gone (the browser's storage cleared under it):
@@ -695,7 +698,7 @@ export async function manageSlot(msg: Extract<ToClock, { kind: "saveSlot" }>) {
         await host.roomFor(async () => {
           const [bytes, summary] = await Promise.all([saveBytes(), slotSummary()]);
           // i18n-ignore: a stored name or a developer diagnostic
-          await writeSlot(key, { bytes, at: Date.now(), day: Math.floor(gameNow() / 86400), city, name: msg.name?.trim() || "Saved game", ...summary, origin: saves.gameOrigin, edit: saves.editAt || undefined }, undefined, undefined, clips.keys);
+          await writeSlot(key, { bytes, at: Date.now(), day: Math.floor(gameNow() / 86400), city, name: msg.name?.trim() || "Saved game", ...summary, origin: saves.gameOrigin, edit: saves.editAt || undefined }, undefined, undefined, { drop: clips.keys });
         }, true).catch((err) => { throw host.outOfRoom(err) ? new Error(NO_MEMORY_TO_SAVE) : err; });
         saves.seenEdit = saves.editAt;
         void cloudAfterWrite(key, false, true); // T-988: a new game on the account

@@ -5,11 +5,11 @@
 
 import { effect, signal } from "@preact/signals";
 import { accountOpen, accountState, cloudContext, deviceId, forgetScoreSlots, session, signOut } from "./account";
-import { answerMerge, changedHere, damagedGames, downloadGame, ELSEWHERE_MS, fetchBackup, fetchGame, fetchGameBytes, fetchPinned, gamePicture, isBetaAccountGame, isOtherChannelGame, listGames, onDamagedGame, owe, owedDeletes, removeSlot, sendDeletes, settle, stampAll, tiedTo, untied, type AccountBackup, type AccountGame, type AccountList, type Fetched } from "../workers/cloud";
-import { deleteSlot, leaseSlot, listOtherDbCloudIds, listSlots, readStored, readSync, removeOtherDbAccountSlots, type SaveSlot } from "../workers/saveFile";
+import { answerMerge, changedHere, damagedGames, writeFetched, ELSEWHERE_MS, fetchBackup, fetchGame, fetchGameBytes, fetchPinned, gamePicture, isBetaAccountGame, isOtherChannelGame, listGames, onDamagedGame, owe, owedDeletes, removeSlot, sendDeletes, settle, stampAll, tiedTo, untied, type AccountBackup, type AccountGame, type AccountList } from "../workers/cloud";
+import { deleteSlot, leaseSlot, listOtherDbCloudIds, listSlots, readStored, readSync, removeOtherDbAccountSlots, writeClonedSlot, type SaveSlot } from "../workers/saveFile";
 import type { Version } from "../workers/versions";
 import { t } from "../i18n";
-import { clockRunning, downloadSave, importGame, leaveToMenu, postAccount, saveSlotsState } from "../workers/clockClient";
+import { clockRunning, downloadSave, leaveToMenu, postAccount, saveSlotsState } from "../workers/clockClient";
 import { BETA_BUILD, OTHER_SAVE_DB, SAVE_DB } from "./trackBuild";
 
 /** The account's games and tombstones, as last listed; null signed out or unreachable. */
@@ -53,12 +53,6 @@ export function accountOtherOnly(otherSlots: SaveSlot[], otherIds?: ReadonlySet<
   const here = new Set(otherSlots.map((s) => s.cloud?.id).filter(Boolean));
   if (otherIds) for (const id of otherIds) here.add(id);
   return (accountList.value?.games ?? []).filter((g) => isOtherChannelGame(g) && !here.has(g.id));
-}
-
-/** Fetch an account game's bytes/metadata without writing a slot yet (so memory checks run before cloning). */
-export async function fetchAccountGame(g: AccountGame): Promise<Fetched | null> {
-  const ctx = cloudContext();
-  return ctx?.on ? fetchGame(ctx, g) : null;
 }
 
 /** When another device opened or saved slot's game in the last ten minutes: that time, else 0. */
@@ -154,16 +148,21 @@ async function settleNow(): Promise<void> {
   await pictures(list, await listSlots().catch(() => []));
 }
 
-/** An account game downloaded into a new slot; its key, or null with nothing done. */
-export async function downloadAccountGame(g: AccountGame): Promise<string | null> {
+export async function fetchAccountGame(g: AccountGame) {
   const ctx = cloudContext();
   if (!ctx?.on) return null;
-  if (!BETA_BUILD && isBetaAccountGame(g)) return null;
-  if (!BETA_BUILD && OTHER_SAVE_DB) {
-    const otherIds = await listOtherDbCloudIds(OTHER_SAVE_DB);
-    if (otherIds.has(g.id)) return null;
-  }
-  return downloadGame(ctx, g, accountList.peek());
+  const clone = isOtherChannelGame(g);
+  if (!clone && !BETA_BUILD && OTHER_SAVE_DB && (await listOtherDbCloudIds(OTHER_SAVE_DB)).has(g.id)) return null;
+  const got = await fetchGame(ctx, g);
+  return got && { ctx, got, clone, name: g.name };
+}
+
+export async function writeAccountGame({ ctx, got, clone, name }: NonNullable<Awaited<ReturnType<typeof fetchAccountGame>>>) {
+  if (clone) return writeClonedSlot(name, got.stored, ctx.acct);
+  const key = "slot-" + crypto.randomUUID();
+  await writeFetched(ctx, key, got);
+  await stampAll(accountList.peek());
+  return key;
 }
 
 /** T-2738: versions of a game deleted (a card's every version, or one), in this browser and on the
@@ -262,33 +261,10 @@ export async function pinnedFile(id: string, name: string): Promise<File | null>
   return bytes ? new File([bytes as BlobPart], `${name}.save`) : null;
 }
 
-/** T-4126: account game `g`'s current copy downloaded as a file, as stored (one that does not open too); false if it
- * could not be downloaded. */
-export async function exportAccountGame(g: AccountGame): Promise<boolean> {
+export async function exportAccountGame(g: AccountGame) {
   const ctx = cloudContext();
   const bytes = ctx?.on ? await fetchGameBytes(ctx, g.id).catch(() => null) : null;
-  if (!bytes) return false;
-  downloadSave([bytes], g.name, g.facts?.day ?? 0);
-  return true;
-}
-
-/** T-3395: the pinned copy opened as a new version of game `origin` (as an account backup is), saved
- * `savedAt` (unix seconds); the damaged copy stays as it is. False if it could not be downloaded. */
-export async function restorePinned(id: string, name: string, origin: string, savedAt: number): Promise<boolean> {
-  const file = await pinnedFile(id, name);
-  if (!file) return false;
-  await importGame(file, { origin, edit: savedAt * 1000 });
-  return true;
-}
-
-/** An account backup opened as a new version of game `origin` under its name (T-2037), the game in
- * hand saved first; it goes on the account as a game of its own. False if the backup could not be
- * downloaded. */
-export async function restoreAccountBackup(id: string, name: string, origin: string, b: AccountBackup): Promise<boolean> {
-  const file = await accountBackupFile(id, name, b);
-  if (!file) return false;
-  await importGame(file, { origin, edit: b.savedAt * 1000 });
-  return true;
+  return bytes && (() => downloadSave([bytes], g.name, g.facts?.day ?? 0));
 }
 
 // ---------------------------------------------------------------- signing out

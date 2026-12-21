@@ -2543,7 +2543,6 @@
   "splitTip.train": "Transit",
   "splitTip.tripCount": "Trip count",
   "splitTip.walking": "Walking",
-  "startMenu.backupDownloadFailed": "This backup could not be downloaded.",
   "startMenu.build": "build {version}",
   "startMenu.changelog": "Changelog",
   "startMenu.delete": "Delete",

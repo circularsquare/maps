@@ -300,8 +300,8 @@ try {
     const sf = await import('/src/workers/saveFile.ts'), cc = await import('/src/workers/clockClient.ts');
     const R = Uint8Array.from(real), D = Uint8Array.from(damaged), junk = new Uint8Array(500).map((_, i) => i * 7);
     const out = { checks: [await sf.checkSave(R), await sf.checkSave(D), await sf.checkSave(junk)] };
-    out.fileDamaged = await cc.fileChoice(new File([D], 'x.save'));
-    out.fileJunk = await cc.fileChoice(new File([junk], 'y.save'));
+    out.fileDamaged = await cc.filePending(new File([D], 'x.save'));
+    out.fileJunk = await cc.filePending(new File([junk], 'y.save'));
     await sf.writeStored('slot-u1', { bytes: D, at: 1000, day: 1 });
     await sf.backupBeforeReplace('slot-u1', { at: 2000, bytes: R });
     out.pullOfDamaged = !!await sf.readStored('backup:slot-u1:pull');
@@ -359,7 +359,7 @@ try {
     const R = Uint8Array.from(real);
     const out = { check: await sf.checkSave(R) };
     try { await sf.decodeSave(R); out.decode = 'ok'; } catch (e) { out.decode = String(e.message); }
-    out.file = await cc.fileChoice(new File([R], 'z.save'));
+    out.file = await cc.filePending(new File([R], 'z.save'), undefined, true);
     await sf.writeStored('slot-b1', { bytes: R, at: 1000, day: 3, name: 'Blocked' });
     out.slot = await sf.checkSlot('slot-b1');
     out.marked = !!(await sf.readStored('slot-b1'))?.damaged;

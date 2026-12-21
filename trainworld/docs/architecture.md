@@ -1063,9 +1063,11 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
 - **Storage full or cleared while open** [T-1829]: a connection the browser closes (site data
   cleared, the database deleted from another page: `close` and `versionchange`) is forgotten, and
   every call that fails to open a transaction drops the connection and tries once more, so the
-  database is opened again, made afresh if it went. A failed autosave write calls `makeRoom`
-  (drops the connection; on `QuotaExceededError` or `UnknownError` also every `demand:` and
-  `ahead:` key) and tries once more. A slot this page had written found gone at the next write is
+  database is opened again, made afresh if it went. Autosaves, copies, account downloads and pending
+  loads use `withRoom` [T-7332]. After a write fails it drops the connection and retries once,
+  except when another tab took the slot. For `QuotaExceededError` or `UnknownError` it first clears
+  only `demand:` and `ahead:` entries in both channels, which share a quota. A copy or download
+  writes its sync record in the slot transaction. A slot this page had written found gone at the next write is
   written whole under the name last listed (`writeSlot`'s `lastName`) and its sync record put back
   from the last one seen (`lastSync`), so it stays the same account game; backups and other slots
   in a cleared database are gone.
@@ -1219,7 +1221,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
     browser only.
   - **The account's backups** (up to three a game, made by the server) are listed among the card's
     other versions and opened as a new version of the game through Open a file's path, the origin
-    passed with it (`restoreAccountBackup`, the start menu's `fileChoice`); the route names a
+    passed with it (`filePending`); the route names a
     backup by place, so the page checks its `X-Rev`.
   - **Signing out with Remove** marks the account in sessionStorage (`trainworld.signout-remove`),
     goes to the start menu if a game is open, and there settles, deletes every slot of the account
