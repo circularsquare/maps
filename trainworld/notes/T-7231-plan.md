@@ -10,7 +10,7 @@ Paths are under `trainworld/sim/src/track/` unless they say otherwise.
 **At the top**
 - **A bug players can meet today, found by the check: placing a blueprint station can stop a running line at once, before Construct.** See 11b0. It can be fixed apart from the rest.
 - **R33's new wording is approved (Anita, 12-20 ~23:33: "blueprint station should ideally leave running lines alone yes."), so 11b0 (T-7319) can be built.** Before that: one rule's wording changes, R33, so 11b0 waited for her yes. Old and new are under 11b0. T-7311 doesn't depend on it; T-7312 onward does.
-- **Five landings:** 11b0 (new id, 90 min), 11b1 T-7311 (75), 11b2a T-7312 (75), 11b2b (new id, 85), 11b3 T-7231 (80). No save level, no old-save conversion, no limit on stations per piece, no new refusal.
+- **Five landings:** 11b0 (T-7319, 120 min), 11b1 T-7311 (75), 11b2a T-7312 (75), 11b2b (new id, 85), 11b3 T-7231 (80). No save level, no old-save conversion, no limit on stations per piece, no new refusal.
 - **Differs from T-6566-plan.md's sketch**, which made unbuilt stations windows of a piece like blueprint nodes. That needs wider path fields, a save level, converted planned lines and every "does this path pass station S" reader changed. This plan leaves stored paths as they are and changes what trains read.
 - No goal gets less true.
 
@@ -40,7 +40,31 @@ T-6559-plan.md has the only figures: on NYC a station on built track took 28 ms 
 
 ## Landings
 
-**11b0, new task: a blueprint station leaves running lines alone (90 min).** First, on its own; needs nothing below. A fix.
+**11b0, new task: a blueprint station leaves running lines alone (120 min).** First, on its own; needs nothing below. A fix.
+
+**Settled 12-20 after three quick reads (for t7319):** where this differs from the text below, this wins. Read from master cfd65184c; nothing built.
+
+1. **The blueprint crossover (real; the text below left it out).** `relay_broken` would move the running line onto it, and without that move `finalize_line_crossovers` (on leaving Edit stops and before some saves) would delete it. All in wasm/turns.rs unless named. Nothing new is stored.
+   - **Laid at the click, line untouched.** `relay_station_ops`: note `line_constructed(l)` for each candidate before sketching. Sketch `ops` with each new station's `StationData.built` set to true (in the sketch only; `ops` itself is committed as it is). Lines that weren't constructed go through `relay_broken`, unchanged. Constructed ones go through a new `lay_ahead(l, laid)`: `terminal_scissors`, then `lay_input(.., built false, MidRun::UntilClosed, refuse false, ..)`, and **no `write_cycle_runs`**. Keep what it laid if `line_cycle_closes(l)`, else `unlay_to` the mark. Don't lay with `relay_broken` and filter `Op::Line` out afterwards: joining track also writes `Op::Line` to rename paths, and those must stay. At the commit the line stays where it is: only a crossover the player draws can move a valid line (`manual_xo`, world/impact.rs `affected_lines`).
+   - **Kept until Construct: one rule, one owner.** New `unneeded_turnbacks(&mut self, xos) -> Vec<u32>`: the blueprint auto crossovers among `xos` that no line runs over (`is_crossover_used`) and that no running line is waiting for. Waiting is worked out when asked, by `waiting_crossovers`: take the constructed rail lines whose stored paths pass an unbuilt station; sketch those stations as built, in one sketch; for each of those lines where `runs_join` is now false, `write_cycle_runs(l, false, Some((&mut laid, &mut None)))` (with `None` it can't be unsketched); the crossovers those lines now use are the ones waited for; `unsketch_laid`. Return early, with no sketch, when every crossover in `xos` is used or none is an auto blueprint one.
+   - **Callers.** `sketch_cleanup_turnbacks` drops `unneeded_turnbacks(old_xos)`, asked once before the first drop. `finalize_line_crossovers` (wasm/crossovers.rs) takes its `stale` list from the same function and drops it with `drop_turnback_ops`, so its cleaned count stays right. Its step 2 needs no change: a waited-for crossover is on no line's path, so it isn't built or charged early.
+   - **Removed.** Undo of the placing: already right, station and crossover are one batch. Deleting the station: make `run_remove_line_turnbacks` (wasm/crossovers.rs) share its body as `run_and_clean(base_op, old_xos)` (sketch the op, clean up, commit both as one batch, fall back to the op alone). `apply_removal` (wasm/links.rs) calls it in place of `run_answered` with `waiting_crossovers()` read before the edit; `run_remove_line_turnbacks` adds the same list to the line's own crossovers. One undo brings back both. Anything else that ends the wait (the station moved, a second station needing another crossover) is swept by `finalize_line_crossovers`, as unused ones are today.
+   - **At Construct** the line is routed again, runs over the crossover, and so it counts as used from then on.
+   - **Cost:** no sketch at all unless an unused blueprint auto crossover exists. Then one sketch over the unbuilt stations that running lines pass.
+   - **Tests**, on `stub_turned_fixture`, in `t7231_a_blueprint_station_leaves_running_lines_alone` or beside it: (a) after the click the line's path is as before, it runs, there is one new blueprint crossover, the station is still unbuilt and cash hasn't changed; (b) `finalize_line_crossovers(l)` twice, then save and load, and the crossover is still there, unbuilt; (c) deleting the station removes it, one undo brings both back, and undoing the placing removes both; (d) deleting the line removes it; (e) Construct all: the line runs over it; (f) an unused blueprint auto crossover nobody waits for is still cleaned up. In t7002's test look for the crossover among the live blueprint ones, not in `line_crossovers(l)`.
+
+2. **`turnless` flips for a line ending at an unbuilt station on built track (saves 2, real; "Where a train may turn" below is wrong that the end is on the stop's own track).** net/validate.rs: move `turn_point`'s body today into `platform_turn(p)`. `turn_point(p)` = `platform_turn(p)`, except false where `unbuilt_ahead(p)` (the station at `p`'s end is unbuilt and `p`'s track is built) unless `turn_end`. **`turnless` asks `platform_turn`**, so its answer never changes. In `TurnState::reverse` the `platform_len(..) > 0` case also needs `!unbuilt_ahead(p)`. perdir.rs `match_lent`, net/cycle.rs and wasm/reach.rs keep asking `turn_point`. Test: a planned line ending at an unbuilt station on built double track: `turnless` is false before and after its Construct, the line isn't broken, and its round trip is the same.
+
+3. **A saved running line that turns at an unbuilt station it doesn't stop at (saves 1, real but rare): route it again on load.** The held saves don't show it: loaded with the newest pinned build, 32 of the 40 have no running line whose outward run passes an unbuilt station (return runs weren't listed). The 8 not read are united-korea, game-day-324, polska and the five boblovespi New York saves; `held-saves.mjs` covers their routes at the landing. In wasm/saves.rs `reroute_against_ways`, also take a line where a reversal that must fall on a stop (`stop_reversals`, both stored paths) has `platform_turn(p) && !turn_point(p)` at a station that isn't one of its stops. The rest of that repair already does the job: routes it on existing track, joins its runs, `undo_worse`. No save level: no line can be saved like that after this landing. If no route is found it shows as broken, which is honest: it was turning at a platform that isn't there. A stub or shunt reversal at such a node loses a free turnaround and gets the time it has without the station; that is intended. Test: write such a path straight into a net with a one-way single terminus, save, load: the line runs and turns somewhere else. If that scene takes more than two tries to make, stop and report it.
+
+4. **`ran_under_saved_rules` (saves 3, real, one word).** wasm/mend.rs: it describes the old rule, so it asks `platform_turn`, not `turn_point`. Without it an old save's stopped line could be missing from the load notice. No test of its own; `held-saves.mjs` covers the load.
+
+5. **`stub_at`'s `push_shunt_legs` (readers 2, real).** stubturn.rs: `seen` holds `(path_edge, path_part)`, and the next step is checked by the same pair. Otherwise the leg past the cut is missing, `shunt_back` answers None, and the shunt breaks anyway. Test: the shunt scene with one-way double track (facing and trailing), the station inside the shunt.
+
+6. **`far_turn_run`'s distance (readers 3, real).** shunt.rs: past the first leg `start` is where that part begins, not the piece's end: going forward the cut before it (else 0), going back the cut after it (else the piece length). `seen` goes by piece and part. Its callers need no change. Test: `far_turn_run` returns the same with and without an unbuilt station inside its reach, both directions.
+
+7. **Readers 1 is finding 1 above. Undo: nothing missed**, and undo and redo of the click need no code.
+
 - **What happens on master.** All three are read from the code; the first is also what existing tests expect.
   1. **Stub turn.** `stub_walk` (stubturn.rs:348) ends a wrong-way walk at any station, built or not. A line that turns by running against the track's way between a crossover and its end station loses that turn when a blueprint station goes between them. `t7002_no_room_leaves_the_line_broken` (wasm/tram_tests.rs:391, the assert at :402) places an unbuilt station on a constructed line and expects it broken. Where a crossover fits, `relay_station_ops` lays a blueprint one and moves the line onto it; `line_constructed` (net/paths.rs:174) then counts the line as planned.
   2. **Shunt.** `shunt_next` (shunt.rs:296) never goes past a cut. A line that reverses just past a switch is routed another way, or breaks, when a blueprint station stands within its shunt.
@@ -114,7 +138,7 @@ T-6559-plan.md has the only figures: on NYC a station on built track took 28 ms 
 - `d_of_piece` (capacity.rs:1769): follows trains' parts only.
 - `run.nodes` no longer names an unbuilt station a running train passes: capacity.rs:674, :1077; overtake.rs:146-258; service/eras.rs:44, :100-112; wasm/demand.rs:190; wasm/kept.rs:347; wasm/platpic.rs:505; wasm/related.rs:15, :100, :107; wasm/service.rs:315, :650-671; wasm/snapshot.rs:502. The worker checks platpic.rs:505 and service.rs:671 first: if either lists a passing line at an unbuilt station, it reads the line's path instead, so the player sees what she sees today.
 
-**Where a train may turn** (11b0): `turn_point`: net/cycle.rs:982, net/validate.rs `reverse`, `turnless`. `stub_walk`: stubturn.rs `stub_at`, `stub_walks_at`. `shunt_next`: shunt.rs `far_turn_run`, `shunt_walk`, `shunt_span`, stubturn.rs `stub_at`. `relay_station_ops`: wasm/stations.rs:834. `turnless` keeps its answer for a planned line's own unbuilt end, since that is on the stop's own track; the worker checks that case with the planned line in 11b0's test.
+**Where a train may turn** (11b0): `turn_point`: net/cycle.rs:982, net/validate.rs `reverse`, `turnless`. `stub_walk`: stubturn.rs `stub_at`, `stub_walks_at`. `shunt_next`: shunt.rs `far_turn_run`, `shunt_walk`, `shunt_span`, stubturn.rs `stub_at`. `relay_station_ops`: wasm/stations.rs:834. `turnless` keeps its answer because it asks `platform_turn` (11b0, settled point 2). Also `turn_point`: net/cycle.rs:959, perdir.rs:288, wasm/reach.rs:36; wasm/mend.rs:79 asks `platform_turn`.
 
 **What is touched:** `recut_only`: net/derive.rs:214, :272, :374; service/build.rs:1057; world/history.rs:1662; world/reroute.rs:655-663. `built_moved`: net/derive.rs:248, :258, :303; world/history.rs:1094; world/reroute.rs:669. `TrackRemap::anchor`/`Uncut` producers: wasm/stations.rs:1043, :1379-1380; wasm/links.rs:1334.
 
@@ -158,10 +182,14 @@ T-6559-plan.md has the only figures: on NYC a station on built track took 28 ms 
 
 ## Production files
 - **11b0:**
-  - trainworld/sim/src/track/stubturn.rs#stub_walk#merge_stub_parts
+  - trainworld/sim/src/track/stubturn.rs#stub_walk#merge_stub_parts#stub_at
   - trainworld/sim/src/track/shunt.rs#shunt_next#shunt_walk#far_turn_run
-  - trainworld/sim/src/track/net/validate.rs#turn_point#reverse
-  - trainworld/sim/src/track/wasm/turns.rs#relay_station_ops
+  - trainworld/sim/src/track/net/validate.rs#turn_point#reverse#turnless#platform_turn#unbuilt_ahead
+  - trainworld/sim/src/track/wasm/turns.rs#relay_station_ops#lay_ahead#waiting_crossovers#unneeded_turnbacks#sketch_cleanup_turnbacks
+  - trainworld/sim/src/track/wasm/crossovers.rs#finalize_line_crossovers#run_remove_line_turnbacks#run_and_clean
+  - trainworld/sim/src/track/wasm/links.rs#apply_removal
+  - trainworld/sim/src/track/wasm/saves.rs#reroute_against_ways
+  - trainworld/sim/src/track/wasm/mend.rs#ran_under_saved_rules
   - trainworld/sim/src/track/wasm/tram_tests.rs, trainworld/docs/track-rules.md (R33, R56), trainworld/docs/track-and-service.md ("Reversing partway")
 - **11b1 (T-7311):**
   - trainworld/sim/src/track/world.rs#Op
@@ -216,7 +244,7 @@ Fixture: `line_and_blueprint()` (wasm/tests/answer_tests.rs), a built double und
 - Budget row: "Trip figures, sim", plus that one bench. Figures on every save should be identical.
 
 ## Estimate and builder
-Gemini Neon. Scaled from T-6710 (94 min, +412/-127, the same part machinery), T-6702 (80 min, +557/-466) and T-6566 (about 95 min, +129/-58): 11b0 90, 11b1 75, 11b2a 75, 11b2b 85, 11b3 80. 11b2 was one 90-minute landing before the check; the stub turn lookups took it over, so it is two.
+Gemini Neon. Scaled from T-6710 (94 min, +412/-127, the same part machinery), T-6702 (80 min, +557/-466) and T-6566 (about 95 min, +129/-58): 11b0 120 (90 before the quick reads), 11b1 75, 11b2a 75, 11b2b 85, 11b3 80. 11b2 was one 90-minute landing before the check; the stub turn lookups took it over, so it is two.
 
 ## Riskiest assumption
 That after 11b0 the stub turn and shunt tables answer the same for a running line with and without an unbuilt station inside the turn. 11b0's test compares them directly, and 11b2b's assertion repeats it over the whole suite. If `stub_walk` can't offer both walks without changing a price elsewhere, stop and report: the fallback is to keep two walks' tables apart, about 40 minutes more.
