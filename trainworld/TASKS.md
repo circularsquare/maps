@@ -181,7 +181,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7227 [P2] {L:edit-speed} {goal:P1} Blueprint crossovers on running track stop reworking trains
+- T-7227 [P2] {L:edit-speed} {after:T-7326} {goal:P1} Blueprint crossovers on running track stop reworking trains
   - Context: Landing 10c of notes/T-6565-plan.md. The crossover tool cuts built track with blueprint nodes instead of splitting it, so drawing one owes no train work. Estimate 70 minutes, builder Neon.
   - Goal: Drawing a crossover on a running line no longer redoes the trains on that line, so later edits on a busy trunk stop waiting.
   - Other: Plan: notes/T-6565-plan.md
