@@ -220,7 +220,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1b of notes/T-7237-plan.md: the run reads old trains only for lines it changes, through the one call that keeps the old copy. Takes in T-7267 (the plan's section on it): the old rates get one owner and the line by line swap goes. Neon, about 90 min.
   - Goal: Reading the old trains grows with the lines an edit changed
   - Other: Plan: notes/T-7237-plan.md
-- T-7326 [P2] {L:edit-speed} {goal:P1} Turning trains see drawn blueprint crossovers
+- T-7326 [P2] {L:edit-speed} {goal:P1} Turning trains see drawn blueprint crossovers (taking, 2026-12-21, agent t7326)
   - Context: Landing 1 of notes/T-7227-plan.md: the code that turns trains walks from node to node, real or blueprint, instead of whole pieces of track. A running line is given built track only. No tool makes these crossovers yet. Neon, about 115 min.
   - Goal: A new line that ends at a Terminal turns over a crossover drawn there before Construct, so T-7227 can land with nothing getting worse
   - Other: Plan: notes/T-7227-plan.md
@@ -880,8 +880,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7182 [P3] {L:checks} Held saves swept for drawing banners after each 8800 build
   - Context: Landing 2 of notes/T-7149-plan.md: the clock worker's drawn sweep as one function shared by workers and a Node runner, run hidden after each 8800 build on held saves and her saves; new places go to the inbox. 0 s at landing (the gate form costs 15-40% of an app landing). About 45-60 min, Astra.
   - Goal: A drawing banner new on a held save after a build reaches the orchestrator within that build.
-- T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range (taking, 2026-12-21, agent t7306rng)
-  - Context: Her 12-20: 'is there a reasonable way we could get consistent estimates, or like at leats specify a reasonable range? ... uneasy at watching the cycle of panic / reocnfirmation each time.' The release bench compares one run with a record from another day: the same 0.5.0.4 build read 74% more CPU on 12-20 than on 12-19. She wants it run rarely (update deploys, or a change likely to matter) and documented: docs/orchestrator/publish.md 'The full speed test'. Left: measure the range, have the tool print the verdict, the publish skill's step 10.
+- T-7306 [P2] {L:checks} Speed tests compare two builds in turns, within normal range
+  - Context: Measured 12-21, 0.5.0.5 against itself on a busy night (notes/T-7306.md): one pair differs up to 62% (track), 44% (first map), 29% (trips), but only 10% (CPU), 5% (peak memory), 2% (settled memory). New York's trips swing because the same build solves twice or three times. Left: the tool prints the verdict from this range; publish skill step 10. Her 12-20: rarely run, and no more panic and reconfirmation.
   - Goal: A release's speed verdict comes from both builds run in turns, and says slower only outside a range measured on one build against itself
 - T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
   - Context: Her yes 12-20. Three quick reads per simulation plan (undo, old saves, other readers): artifacts/trainworld/gemini/helium-read-*.md, tally in notes/T-7323.md. Keep them only if first reviews with a plan change fall from 30% to under 20%; else delete the step.
