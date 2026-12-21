@@ -261,9 +261,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7173 [P2] {L:solve-speed} Fix the source of the bad crowding load twstats names
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
-- T-7355 [P2] {L:solve-speed} Measure what a few bus lines add to calculating time (taking, 2026-12-21, agent t7355-measure)
-  - Context: Her 12-21: people complain that calculating time goes up a lot after adding a few bus lines. Only bus-heavy saves were ever profiled. Time the old Belgrade save, converted, and New York, each with few and many bus lines, split into searches, mode choice and crowding rounds, and check the note's four ideas against the code.
-  - Goal: Know which part grows and which fix is worth building, T-3993 included
+- T-7392 [P3] {L:solve-speed} Crowding after an edit starts from the last loads
+  - Context: T-7355: an edit that changes service clears every period and runs crowding again from free flow, 2-3 rounds each. Starting from the loads before the edit could save up to 9 of 15 period rounds on Berlin and 11 of 17 on New York, on edits only, not on load. Figures may move a little; say by how much.
+  - Goal: Calculating trips after an edit takes fewer crowding rounds
+  - Other: notes/T-7355.md
+- T-7391 [P2] {L:solve-speed} Stops one line serves need no search of their own
+  - Context: T-7355 measured it: a stop served by one line, with no walk to change, can be reached only along that line, so its times follow from where the line is entered. Exact, no figures move. Cuts 19-31% of searches on Berlin, New York and Belgrade with 3-10 bus lines, 14% on bus-heavy Belgrade. T-2652 already skips such stops as origins.
+  - Goal: Calculating trips searches 20-30% less on a save with a few bus lines, with the same figures
   - Other: notes/T-7355.md
 
 ## Interface
@@ -865,10 +869,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
   - Goal: Nobody has to remember to restart a world run after a landing
   - Other: Plan: notes/T-7366-plan.md, landing B
-- T-7385 [P3] {L:checks} The rider comparison counts bus lines too
+- T-7385 [P3] {L:checks} The rider comparison counts bus lines too (taking, 2026-12-21, agent t7385)
   - Context: Found by T-7355's plan check: demand_mem --save, which the New York rider comparison runs on, skips every bus line, so a change that moves bus riders reads as no change. Pack bus lines as the game does: car size 7/24, street stops by their own positions, checked against the game's packing. Helium or Neon, about 45 min.
   - Goal: A change that moves bus riders shows up in the comparison run at each landing
   - Other: notes/T-7355-check.md
+- T-7393 [P2] {L:checks} Code reviews name hasty patches (taking, 2026-12-21, agent t7393)
+  - Context: Her 12-21: 'can we have the review process think about whether anything is a hasty patch in addition to whether its simplest?' T-7227 took 4 runs: three reviews each found one more place with the same cause, and the first fixes patched where it showed. close_check.py review(): one question in the brief, plus a test. Helium, 15 min.
+  - Goal: Every code review says which of the change's fixes treat a symptom instead of its cause
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

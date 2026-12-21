@@ -137,8 +137,11 @@ DECISIONS.md if someone might revisit it, and tell her after. Two kinds also get
   why in your report (her 12-10).
 - **A failing test** (her 12-14, replacing 12-10's): fix your own code and keep going. Changing a test's setup so it lays
   track the way the game does is fine too. Stop and ask only before you change a test's expected result, loosen or skip a
-  check, or change a rule (a Neon, Astra or Claude worker asks it with question.py and waits; a builder stops and reports), with the test, what it expected and
-  got, and your read of which is right.
+  check, or change a rule, that the plan does not already approve (a Neon, Astra or Claude worker asks it with question.py and waits; a builder stops and reports), with the test, what it expected and
+  got, and your read of which is right. List each changed expected result, old and new, in the report (her 12-21).
+  A run that stopped on your own typo or setup before it reached the code being tested may be repeated once. That is one
+  extra run per check, named in the report with what the slip was; any further run counts against the limit. A check that
+  fails the same way on master isn't yours: give master's result in the report and go on (her 12-21).
 - **Your own Vite** (your brief gives the port), restarted after app edits. 8800 is Anita's; no long sweeps against it.
 - **Git worktrees** only through `checks/agent-tree.mjs`: `git worktree remove --force` or deleting a tree folder deletes the shared
   `app/node_modules` and `data` for everyone. A rebase stopped on a conflict: decide the text, then `agent-tree.mjs continue <name>` (it stages resolved files).

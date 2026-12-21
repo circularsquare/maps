@@ -1,13 +1,5 @@
 [
   {
-    "id": "a-2026-12-21-34",
-    "title": "Final wording of the builders' run-limit rule?",
-    "text": "You said OK if it can't drift or allow significant deviation, so it now has a limit. It goes into the notes for agents under 'A failing test'. Shown to you before: 'A try or run limit, in the budget, a plan or a note, doesn't count a run that stopped on your own typo, setup or scratch probe: fix it and run it once more. A check that fails the same way on master isn't yours: say so in the report and go on.' Final: 'A run that stopped on your own typo or setup before it reached the code being tested may be repeated once. That is one extra run per check, named in the report with what the slip was; any further run counts against the limit. A check that fails the same way on master isn't yours: give master's result in the report and go on.'",
-    "since": "2026-12-21",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-21-35",
     "title": "Same cause found twice: go straight to a new design?",
     "text": "Blueprint crossovers (T-7227) took 4 runs and 6.5 hours, because three reviews in a row each found the same mistake in a new place and the first two were patched. Going to a design round one review earlier would have saved a round. Today: 'An approach that failed review, or a worker's stop on a settled part of the plan, becomes a design round, never another code run.' Added after it: 'When a second review finds another fault with the same cause as the first, the next step is a short design round, never another fix.' I'd say yes.",
