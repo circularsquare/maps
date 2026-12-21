@@ -4,7 +4,9 @@ Her calls 12-21: the new line drawing goes in; not tomorrow but in a few days, s
 
 | What | Task | Where |
 |---|---|---|
-| Lines stay on their track, one centre line per bundle | T-7302 | round G of the pictures; she judges, then build plan, build, her playtest. The longest piece |
+| Lines thin gradually, and only near a real overlap | T-7347 | planned and checked, starts next; on 8800 only at first |
+| Lines stay on their track, one centre line per bundle (the full redraw) | T-7302 | build plan written; waits until she has seen T-7347 (asks a-2026-12-21-7 and -8) |
+| 0.4 saves where single track splits into double convert whole | T-7350 | probing her two saves, then a plan |
 | Stop list edits keep the line broken instead of refusing | T-7198 | on master |
 | No rider pays more than the fare limit | T-6532 | on master |
 | Automatic crossovers keep clear of blueprint nodes | T-7226 | on master |
@@ -13,16 +15,16 @@ Her calls 12-21: the new line drawing goes in; not tomorrow but in a few days, s
 | Saves made mid-calculation load at full speed | T-7252 | on master |
 | Lines keep their width at swaps; no gap on Warsaw Line 1 | T-7254, T-7295 | on master |
 | Across edits leave no parted rails | T-7292 | on master |
-| Opening a save solves its city once | T-7305 | done; Tokyo and Belgrade comparison, then land |
-| A blueprint station never stops a running line | T-7319 | building |
-| Automatic train shifts stop at midnight | T-7243 | building |
-| Lines set by train count overtake in both directions | T-7192 | done, waits to land with a figure check |
-| Copy line and Construct wait only at the click | T-7238 | done; after T-7286, then its edit bench |
-| Complexes follow platforms as drawn | T-7290 | done, waits to land |
-| Converting a 0.4 save never loses the original | T-7333 | planned, being checked; must be in 0.5.1, lands before T-7332. Only players of 0.5.1 can meet it |
-| Clicking a save always opens it or says why | T-7332 | planned, after T-7333; every 0.4 player meets this path at the merge |
-| Old models deleted | T-7286 to T-7288, T-7294, T-7219 | done, wait to land |
-| Monorail groundwork, not visible to players | T-4483 to T-4485, T-7299 | done, wait to land |
+| Opening a save solves its city once | T-7305 | on master |
+| A blueprint station never stops a running line | T-7319 | on master |
+| Automatic train shifts stop at midnight | T-7243 | on master |
+| Lines set by train count overtake in both directions | T-7192 | on master |
+| Copy line and Construct wait only at the click | T-7238 | on master |
+| Complexes follow platforms as drawn | T-7290 | on master |
+| Converting a 0.4 save never loses the original | T-7333 | on master |
+| Clicking a save always opens it or says why | T-7332, T-7349 | on master |
+| Old models deleted | T-7286, T-7288, T-7294, T-7219 | on master. T-7287 stays open for old saves' last node stations |
+| Monorail groundwork, not visible to players | T-4483 to T-4485, T-7299 | on master except T-7299, which waits for T-7329 |
 
 **Beta exit conditions** (docs/orchestrator/track.md): real world networks run every line (T-6330, met 12-14); track tools work by tap (met 12-12);
 no line newly not running on the held community saves (check on the final build); first map, loads and edits within 20% of 0.4.7 on the three test saves

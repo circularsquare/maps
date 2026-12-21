@@ -395,10 +395,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-7299 [P3] {L:other-modes} Every fleet is one list in saves and recovery
   - Context: Split from notes/T-4485-plan.md (its second landing): WASM fleets()/set_fleets() replace the 8 per-fleet setters; a FLEET_FIELDS header table with fleetMonorail; crash recovery, load, new game, withAutoFast and debugCash use the list. Also fixes newGame zeroing only 5 of 8 fleets (read, not run). About 50-60 min, Neon.
   - Goal: No fleet can be left out of a save, recovery, load or a new game, so owned monorail trains survive a reload (from T-4485); a new empty game has no spare buses or boats
-- T-7341 [P3] {L:other-modes} The app's track kinds come from the simulation (taking, 2026-12-21, agent t7341)
-  - Context: First landing of notes/T-4486-plan.md, before monorail's tools: the app treats any kind it doesn't know as tram in about 15 places, so its table is written from the simulation's by a Rust test, with one stored track type and snapping by which kinds join. Astra, about 95 min.
-  - Goal: A new track kind can't be priced or drawn as another one; train or tram track drawn over a busway passes across instead of being refused
-  - Plan: notes/T-4486-plan.md
 Anita 2026-11-03 early afternoon (verbatim in notes/todo-2026-11-03g.md):
 Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -438,9 +434,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5520 [P3] {L:community} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
-- T-7349 [P1] {L:community} Drop the "taking a while" lines when opening a save (taking, 2026-12-21, agent t7349)
-  - Context: T-7332 shows "This is taking a while" after 15 s, once with advice to reload. Her 12-21: "do we really think reloading wouldhepl them?" For a big save it only starts the wait again. Loading... stays. Helium, about 15 min.
-  - Goal: Opening a slow save shows Loading... and no advice that restarts the wait
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
@@ -514,7 +507,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-20 ~20:05 (Warsaw day 382, Warszawa Zachodnia; review/warsaw-lone-green-{1,2}-2026-12-20.png), about the 8th time: 'no reason for this green line to thicken here and unthicken shortly after ... lines should only be thin when they are bundled and bundling should only happen when they would overlap.' Her 12-20 ~20:55: bundling starts too early, thickness and angles change too suddenly, and Traffic view still pulls lines off their track; keep the 8800 drawing. Mockup on her save first; she judges it before any code (T-7302-mockup.md).
   - Goal: In every view and zoom a line sits on its own track at full width unless strokes would overlap, and width and angle change gradually
   - Other: Folded in, for the build to cover: Onsu's nested pairs still share one band at medium zoom (T-6495: notes/T-6495.md "Remaining work for L3"); on Berlin a tram and a high-speed line thin when a line on other tracks comes within 20 m (T-6568: notes/line-width-changes-2026-12-14.md); two lines on blueprint track drawn as wide as on built track, from one code path (T-6725, her 12-16: 'they should look the same as normal lines').
-- T-7347 [P1] {L:track-drawing} {goal:L3} Lines thin gradually, and only near a real overlap
+- T-7347 [P1] {L:track-drawing} {goal:L3} Lines thin gradually, and only near a real overlap (taking, 2026-12-21, agent t7347)
   - Context: Her 12-21: thickness changing gradually and lines not bundling too early 'should not require an entire rework'. The small fix in today's drawing (8800's), split from T-7302, which keeps the full redraw. Also stops lines sliding sideways long before a bundle. Astra, about 100 min.
   - Goal: On 8800 a line alone is full width and narrows evenly over about 250 m before an overlap; it slides sideways only as early as a gentle turn (about 8.5 degrees at zoom 15) needs
   - Other: Plan: notes/T-7347-plan.md
@@ -549,7 +542,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-7348 [P3] {L:schematic-layout} Stations joined by a ferry port share one name
+- T-7348 [P3] {L:schematic-layout} Stations joined by a ferry port share one name (taking, 2026-12-21, agent t7348)
   - Context: A ferry port between two stations too far apart to join by themselves makes one complex, but they keep two names. Her 12-21: "do whatevers consistent". Neon, about 40 min; needs a short plan.
   - Goal: Every station complex has one name, however it was joined
 - T-7353 [P3] {L:schematic-layout} {after:T-7348} A station opened from its port shows the station's name
@@ -663,7 +656,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7344 [P2] {L:track-rework} {after:T-7329} The station panel shows the price beside Construct
   - Context: Constructing one station from its panel shows no price before the click, which can also build and charge a crossover a running line needs there. Her yes, 12-21: "price beside construct: sure" (a-2026-12-21-17). Price from the Build tab's quote, for that station alone. Astra, about 45 min; needs a short plan.
   - Goal: Before clicking Construct in the station panel, a player sees what the click will charge, any crossover included
-- T-7345 [P2] {L:track-rework} {after:T-7341} Add a track leaves crossovers alone
+- T-7345 [P2] {L:track-rework} Add a track leaves crossovers alone
   - Context: Picking a crossover on its own and clicking + widens it like track, and charges for it. The second click can break a planned line. Found 12-21 by the standing check t3166, fault read in the code by Neon. Also bring that check's outdated counts up to date. Neon, about 50 min; needs a short plan.
   - Goal: Adding tracks to a stretch with a crossover never widens or charges for the crossover, and the line on it keeps its status
   - Other: notes/T-7345.md
@@ -838,7 +831,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7325 [P3] {L:checks} Repair standing check smoke.mjs
   - Context: smoke.mjs failed on 722e972e04a802eb3ca748af3b4682e48fe7f8f2, last passed never. Log artifacts/trainworld/standing/2026-12-21T02-48-39-557Z/smoke.mjs.retry.log cores: 3 (4,5,15, mask 0x8030), from the ledger, demandWorkers 2 FAIL smoke check ran readdir is not defined SMOKE FAILED: 5 of 20 checks, 708 s
   - Goal: Each listed check passes on master or is deleted if nothing needs it.
-- T-7346 [P3] {L:checks} {after:T-7341} Repair or delete outdated game checks
+- T-7346 [P3] {L:checks} Repair or delete outdated game checks
   - Context: Run on master 12-21, t3137-single-join, t3162, t2232, t3007 and t2233 all fail: they read fields the game no longer has, or stop before their point. t3137-way-switch needs a look too. t3166 is in T-7345. Logs: artifacts/trainworld/scratch/orchestrator/*-on-master.log. Astra, about 60 min.
   - Goal: Each of the six passes on master, or is deleted because a Rust test or nothing needs it, so a failing check means a fault again
 

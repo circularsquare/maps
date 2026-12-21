@@ -79,7 +79,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - memory | Memory | Memory use of big games, sharing zone data between demand workers, phones and 32-bit browsers.
 - edit-speed | Edit speed | How long an edit takes on big networks like London, all of Japan and North America.
 - solve-speed | Demand solve speed | How fast the demand answer comes back after an edit or a click.
-- solve-consistency | Same answer every time | The demand answer should not depend on load order or history.
+- solve-consistency | Same answer every time | The demand answer should not depend on load order or history. | done:2026-12-21
 - loading | Loading and download size | Load times, download sizes and loading bars.
 - frame-rate | Smooth frames | Hitches while zooming and panning, and frames when little moves. | done:2026-12-01
 

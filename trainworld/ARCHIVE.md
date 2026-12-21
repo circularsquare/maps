@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7341 [P3] {L:other-modes} The app's track kinds come from the simulation (2026-12-21): Prices, speeds, families and which kinds join come from one generated table instead of about 20 hand-kept places; train or tram track drawn over a busway passes across instead of being refused. Close check (Neon): done.
+- T-7349 [P1] {L:community} Drop the "taking a while" lines when opening a save (2026-12-21): Both 'This is taking a while' lines and their 15 second timer are gone; the spinner with Loading... stays until the save opens or says why it can't. Close check (Astra): done. (on the worker's report; tree unchanged).
 - T-7351 [P3] {L:track-rework} Set selected track to single or double (2026-12-21): closed without code: Her 12-21: "ok skip single/double buttons" (going to single needs several new rules; + and Delete's One track cover most of it)
 - T-7327 [P2] {L:world-tooling} The no-code guard covers the world orchestrator too (2026-12-21): The code guard refuses the world data orchestrator's code edits too (2d31cb001); pipeline .json stays open. Rebuild scripts in scratch aren't guarded (her pick 12-21): docs/orchestrator-world.md makes them a worker's job. Anita chose to leave scratch unblocked, so the goal's rebuild scripts are held by the written rule.
 - T-2292 [P4] {L:schematic-layout} Diagram bundle for lines that swap sides (2026-12-21): closed without code: Dropped in the 12-21 task sweep; her answer: "i agree with all the keep/drop judgements".
