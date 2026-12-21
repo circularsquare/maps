@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-21 16:42 (orchestrator, to t7227):** The watch saw addtrack_tests fail three runs in a row, and your last change narrows scene 2 to pieces 1 and 6. Finish the run you are on, then stop and report before any further run: what the check of pieces 2 and 4 showed in both worlds (slot order, ways, platform tracks), which world breaks R55, R90, R21 or R24 by your reading, which tests still fail and why, and exactly what you changed in the tests since the diagnosis, old and new. Narrowing what a test compares counts as changing what it expects, so it needs that report first.
 
+**Call made mid-build, 12-21 16:45 (orchestrator, to t7227):** Accepted: the key swap was only numbering, since one world had been saved and loaded and the other not, so reloading both and leaving the branch piece 5 out of the pick is right, and nothing was narrowed. Go on: one run of t7227_a_cut_host_edits_as_its_split_twin with scene 3 on move_node (approved, setup only; the count starts again since the cause is known). If scene 3 fails on what it compares, stop and report both values. When it passes: the full suite, wasm, held-saves --landing, edit-work and gates, then report Code written with the Fate line.
+
 By reading only: nothing was built or run. Paths are under `trainworld/sim/src/track/` in tree t7227. The first review's finding 1 holds up. I found the same cause in three more places a player can reach, and one related fault for its own task (last section).
 
 ## 1. The model
