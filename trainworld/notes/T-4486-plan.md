@@ -1,5 +1,7 @@
 # T-4486 plan: monorail in the track and station tools (stage M4 of T-4335), with T-7341 before it
 
+**Call made mid-build, 12-21 08:19 (orchestrator, answering t7341's question 1):** Yes: --area track --fix. My mistake in the brief; there is no building area. Question: "T-7341 asks for area building, plan says build, but changelog.py AREAS only has track for this. Use --area track --fix? I would use track as the building area."
+
 Written 12-21 against master 85af5ee8a; revised the same day at af2e716c2 with the plan check (notes/T-4486-check.md and its three reads). By reading; nothing was run. In prose and tables, paths are under `trainworld/app/src/` unless they start with `sim/`, `docs/` or `checks/`. "The switch" is defined under "Hidden until the chain ends".
 
 **The ids:** landing A is T-7341. T-4486 is landing B; ARCHIVE.md has it as "closed without code: folded into T-4335 as stage M4" (T-4487 to T-4490 too), so reopen it or land it under T-4335.
