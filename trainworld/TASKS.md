@@ -673,6 +673,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7352 [P2] {L:track-rework} {after:T-7334} Stop edits keep a running line on built track
   - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, or switching the driving side, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 60 min; needs a short plan.
   - Goal: Editing a running line's stops never moves it onto track that isn't built while a built way exists
+- T-7354 [P2] {L:track-rework} {after:T-7345} Add a track works on a box with a crossover
+  - Context: Selecting double track with a box shows no + when a crossover is inside the box. Her 12-21: "yes it should show up and leave the crossover alone". Astra, about 30 min; needs a short plan.
+  - Goal: + shows for box selected track with a crossover in it, and adds the track beside the crossover without changing it
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

@@ -1,5 +1,7 @@
 # T-7345 plan: Add a track leaves crossovers alone
 
+**After the plan check and reads, 12-21 (orchestrator):** the four gaps in notes/T-7345-check.md and the findings in T-7345-read-readers.md and T-7345-read-saves.md are part of this plan: check each against the code, do the real ones, name the others in the report. A crossover picked alone is refused with the existing text.
+
 Written 12-21 by a read-only planner against master 75a773dc3. Nothing was run. Sim paths are under `trainworld/sim/src/track/`.
 
 **At the top**

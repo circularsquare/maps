@@ -1,5 +1,7 @@
 # T-7344 plan: the station panel shows the price beside Construct
 
+**After the plan check, 12-21 (orchestrator):** the price turns red when it can't be afforded, like the Build tab's total (`.bad` in Blueprint.tsx).
+
 Written 12-21 by a read-only planner, from master 75a773dc3 and tree t7329 (efe68f0e2, not on master yet). Nothing was run. Sim paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`.
 
 **At the top:** no goal less true, nothing new refused, nothing saved. Track rules: 0 rows added, removed or reworded. It does what she asked ("price beside construct: sure").

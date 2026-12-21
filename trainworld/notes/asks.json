@@ -14,13 +14,5 @@
     "since": "2026-12-21",
     "by": "orch1",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-21-24",
-    "title": "Offer + when a box selects double track with a crossover?",
-    "text": "Selecting double track with a box offers no + (Add a track) today if there is a crossover inside the box. Should it offer + and leave the crossover alone? I'd say yes, as a small task of its own after T-7345.",
-    "since": "2026-12-21",
-    "by": "orch8",
-    "role": "main"
   }
 ]
