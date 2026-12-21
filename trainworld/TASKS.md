@@ -514,7 +514,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7362 [P1] {L:track-drawing} {after:T-7302} {goal:L3} Players get the new line drawing
   - Context: Her 12-21, on T-7347's Warsaw picture: 'looks good. we can prob have this be the thing we show on 0.5.1 most liekly'. T-7347 was then set aside for the full redraw. Until the redraw is on, players keep the drawing they have now.
   - Goal: Players see lines that thin gradually and bundle only near a real overlap, without a longer load
-- T-7368 [P1] {L:track-drawing} {goal:L3} Redraw 1a first half, neighbours in Rust
+- T-7368 [P1] {L:track-drawing} {goal:L3} Redraw 1a first half, neighbours in Rust (taking, 2026-12-21, agent t7368)
   - Context: Her 12-21: 'we should just start on the rust rebuilt for line drawing, and taht whole chain. lets try it.' Landing 1a, first half: the tracks, places only where something changes, the neighbour search and a first timing stop. Behind a switch that is off. Neon, about 80 min.
   - Goal: Rust finds which lines run beside each other, and a count says whether the whole can fit in half of today's time
   - Other: Plan: notes/T-7368-plan.md. Whole design: notes/T-7302-build-plan.md.
@@ -891,10 +891,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7346 [P3] {L:checks} Repair or delete outdated game checks
   - Context: Run on master 12-21, t3137-single-join, t3162, t2232, t3007 and t2233 all fail: they read fields the game no longer has, or stop before their point. t3137-way-switch needs a look too. t3166 is in T-7345. Logs: artifacts/trainworld/scratch/orchestrator/*-on-master.log. Astra, about 60 min.
   - Goal: Each of the six passes on master, or is deleted because a Rust test or nothing needs it, so a failing check means a fault again
-- T-7364 [P2] {L:checks} One command starts a task (taking, 2026-12-21, agent t7364)
-  - Context: Her 12-21: 'automating / streamlining the task start and review and land processes might be significantly beneficial yeah'. brief.py prints a launch line that is fixed and run by hand, often with files missing when a plan's path lacks trainworld/. It writes the launch itself, with whole paths, and runs it. Astra, about 45 min.
-  - Goal: Starting a planned task is one command with a two-line answer, and no file is dropped without a refusal that names it
-- T-7365 [P2] {L:checks} {after:T-7364} One command reviews a finished tree and lands it
+- T-7365 [P2] {L:checks} One command reviews a finished tree and lands it
   - Context: Same words of hers as T-7364. A Code written report takes 3-5 steps by hand: save the diff, pick and start the right model's review, mark the report read, then send the fixes or the closing steps, and later run finish. One command does them, printing only findings on a fail. Astra, about 75 min.
   - Goal: Taking a tree from its report to landed is one command per stage, each answering in a few lines
 - T-7366 [P2] {L:checks} Unrelated commits don't make a landing start over
