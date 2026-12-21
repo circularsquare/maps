@@ -500,8 +500,8 @@ pub struct Station {
 }
 
 /// T-3959 (01-model "Platform"), T-5041: a platform edge of a station, on one track (`PlatformPlace::Track`), or by its
-/// node's axis (`PlatformPlace::Axis`) for unpinned legacy node stations, ports, BRT stations, and stations without
-/// track. Its id is its own (`PlatformId`), the node it stands at is `node`, and a station on 4 tracks has four of them.
+/// node's axis (`PlatformPlace::Axis`) where no track reaches its node (ports, BRT stations, and stations without
+/// track) or at an old junction station. Its id is its own (`PlatformId`), the node it stands at is `node`, and a station on 4 tracks has four of them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Platform {
     pub node: u32,
@@ -510,7 +510,8 @@ pub struct Platform {
 }
 
 /// T-5041: where a platform stands: on a named track (`Track`), or by its node's axis (`Axis(false)` along the axis,
-/// `Axis(true)` against it) for unpinned legacy node stations, ports, BRT stations, and stations whose track was removed.
+/// `Axis(true)` against it) where no track reaches its node (ports, BRT stations, and stations whose track was removed)
+/// or at an old junction station.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlatformPlace {
     Track(PlatformAt),

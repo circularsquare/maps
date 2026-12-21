@@ -391,16 +391,9 @@ impl TrackApi {
         across <= LEVEL_WITH_M && along <= net.platform_len(a).max(net.platform_len(b)) as f64 / 2.0
     }
 
-    /// The piece a station stands on and its chainage there: its `slot_place`, else its first piece end's.
+    /// The piece a station stands on and its chainage there (`slot_place`).
     fn station_place(&self, n: u32) -> Option<(u32, f64)> {
-        self.w.net.slot_place(n).or_else(|| self.node_place(n))
-    }
-
-    fn node_place(&self, n: u32) -> Option<(u32, f64)> {
-        let net = &self.w.net;
-        let c = *net.node_ports[n as usize].ends().first()?;
-        let e = c >> 1;
-        Some((e, if c & 1 == 0 { 0.0 } else { net.edge_len[e as usize] }))
+        self.w.net.slot_place(n)
     }
 
     /// Piece `e`'s tracks at chainage `s`, with their ways in the picture (trains heading `right` run right).
@@ -424,21 +417,6 @@ impl TrackApi {
             .collect()
     }
 
-    /// The heading of the trains that stop beside row `r` of by-axis node station `n` (of two or more tracks): its way,
-    /// or on a two-way track its side of the axis.
-    fn axis_heading(&self, n: u32, r: &Row, right: f64) -> f64 {
-        let net = &self.w.net;
-        match r.way {
-            1 => right,
-            2 => right + PI,
-            _ => {
-                let axis = net.node_heading[n as usize];
-                let left = axis.cos() * (r.y - net.node_y[n as usize]) - axis.sin() * (r.x - net.node_x[n as usize]) > 0.0;
-                if left != net.right_hand { axis } else { axis + PI }
-            }
-        }
-    }
-
     /// T-5444: station `n`'s platforms may move between its tracks, the one rule the picture's drag targets and
     /// `move_platform` share: its platforms name their tracks on a home piece.
     fn platforms_move(&self, n: u32) -> bool {
@@ -450,30 +428,25 @@ impl TrackApi {
         let net = &self.w.net;
         let Some((e, s)) = self.station_place(n) else { return vec![] };
         let mut rows = self.piece_rows(e, s, right, lat);
-        let [along_id, against_id] = if net.by_track(n) {
-            let mut it = net.node_platforms(n).map(|x| x.0 .0 as f64);
-            [it.next(), it.next()]
-        } else {
-            net.axis_platform_ids(n).map(|p| p.map(|p| p.0 as f64))
-        };
-        // the platform by the node's axis that trains heading `h` stop at (`StationData::one`'s fixed axis)
-        let by_axis = |h: f64| -> f64 {
-            if crate::track::net::one_for_travel(h) == 1 {
-                along_id.unwrap_or(-1.0)
-            } else if let Some(id) = against_id {
-                id
-            } else {
-                -1.0
-            }
-        };
-        let heading = |way: u8| if way == 1 { right } else { right + PI };
         // (an anchor on single track has both platforms on its one track: a passing loop as at a node)
         let looped = rows.len() == 1 && net.node_platforms(n).count() >= 2;
-        if net.by_track(n) && !looped {
+        if !looped {
             for r in &mut rows {
                 r.platform = net.platform_on(n, r.t).map_or(-1.0, |p| p.0 as f64);
             }
-        } else if looped {
+        } else {
+            let mut it = net.node_platforms(n).map(|x| x.0 .0 as f64);
+            let [along_id, against_id] = [it.next(), it.next()];
+            let by_axis = |h: f64| -> f64 {
+                if crate::track::net::one_for_travel(h) == 1 {
+                    along_id.unwrap_or(-1.0)
+                } else if let Some(id) = against_id {
+                    id
+                } else {
+                    -1.0
+                }
+            };
+            let heading = |way: u8| if way == 1 { right } else { right + PI };
             // the passing loop (drawn, not yet track): a row each way, trains keeping to the running side
             let r = rows.pop().unwrap();
             let k = net.k_at(r.y);
@@ -482,17 +455,9 @@ impl TrackApi {
                 let (x, y) = (r.x - right.sin() * side * 2.0 * k, r.y + right.cos() * side * 2.0 * k);
                 rows.push(Row { t: r.t, piece: r.piece, key: r.key, way, platform: by_axis(heading(way)), x, y, lat: lat(x, y), edges: 0, edge_price: 0.0, lines: vec![] });
             }
-        } else if rows.len() == 1 {
-            rows[0].platform = along_id.or(against_id).unwrap_or(-1.0);
-        } else {
-            for r in &mut rows {
-                r.platform = by_axis(self.axis_heading(n, r, right));
-            }
         }
         // the lines stopping here, each beside the platform it stops at (its stop point, found as `run_passes` finds
-        // it); in a passing loop, on the loop track its way takes; at a track end, on the track it arrives on or
-        // leaves by
-        let through = net.by_track(n) || net.port_count(n) == 2;
+        // it); in a passing loop, on the loop track its way takes
         for (l, ls) in self.w.svc.lines.iter().enumerate() {
             if !self.svc_live(l as u32, ls) || !net.line_ok(l as u32) {
                 continue;
@@ -519,10 +484,6 @@ impl TrackApi {
                         let travel = th + if x.dir() == 1 { PI } else { 0.0 };
                         let way = if (travel - right).cos() > 0.0 { 1 } else { 2 };
                         rows.iter_mut().find(|r| r.way == way)
-                    } else if !through {
-                        // a track end: one stop point for every train (`stop_point`), so the track it is on
-                        let t = net.d_track(x.edge());
-                        rows.iter_mut().find(|r| r.t == t)
                     } else {
                         let side = if net.d_inner_to(x) { Some(0) } else { side };
                         let sp = if i == 0 && !circle { net.first_stop_point(n, net.d_path_entry(x)) } else { side.and_then(|sd| net.stop_point(n, sd, net.d_track(x.edge()))) };

@@ -69,11 +69,7 @@ impl Network {
             return self.platform_on_as(station, tid, built_only).is_some();
         }
         let one = if built_only { self.station_one_built(station) } else { self.station_one(station) };
-        if one != 0 {
-            let slots = self.axis_platform_slots(station);
-            return slots[(one - 1) as usize].is_some() && self.axis_slot(station, tid) == slots[(one - 1) as usize];
-        }
-        true
+        one == 0
     }
 
     /// Whether a crossover between `slots` (or any track when `None`) touches a platform of `station` on `edge`

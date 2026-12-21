@@ -131,7 +131,7 @@ fn a_master_save_with_held_rows_opens_here() {
         let st = super::super::tests::old_station(200, format!("S{x}"), true, 1);
         super::super::tests::set_old_station(&mut w, x, st);
     }
-    w.reload();
+    w.reload_with(false, true);
     headway_line(&mut w, &n, [2.0, 2.0, 1.0]);
     let b = headway_line(&mut w, &n, [2.0, 2.0, 1.0]);
     nudge(&mut w, b, 0, -75.0);

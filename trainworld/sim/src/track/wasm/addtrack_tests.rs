@@ -359,7 +359,7 @@ fn t5591_split_turning_station_round_keeps_its_platforms() {
     let [_, _, m, _, _] = nodes;
     let st = StationData { platform: 200, name: "S".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
     crate::track::tests::set_old_station(&mut a.w, m, st);
-    a.w.reload();
+    a.w.reload_with(false, true);
     let l = line(&mut a, &[st_w, m, st_e]);
     assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
     let net = &a.w.net;

@@ -1,5 +1,5 @@
 use super::loops::{run_out, snap_window, LoopPlan};
-use super::net::{EdgeData, Issue, Network};
+use super::net::{EdgeData, Issue, Network, PlatformAt};
 use super::params::{TrackKind, SPREAD_CLEAR_M};
 use super::tracks::{Join, TrackRec, Tracks, MAX_TRACKS};
 use super::world::join::vertices_of;
@@ -344,8 +344,15 @@ impl Network {
     }
 
     pub(super) fn station_joint_pieces(&self, n: u32, news: Sides) -> Result<impl Iterator<Item = u32> + '_, Issue> {
-        let have = self.axis_platform_slots(n).iter().flatten().count();
-        if station_joint(news, self, n) && have >= self.node_tracks(n).min(2) as usize {
+        let mut keys: Vec<(u32, u8)> = vec![];
+        for (_, p) in self.node_platforms(n) {
+            if let Some(PlatformAt::On { piece, key, .. }) = p.at() {
+                if !keys.contains(&(piece, key)) {
+                    keys.push((piece, key));
+                }
+            }
+        }
+        if station_joint(news, self, n) && keys.len() >= self.node_tracks(n).min(2) as usize {
             Ok(self.node_ports[n as usize].ends().iter().map(|&c| c >> 1))
         } else {
             Err(Issue::PassingHere { node: n })

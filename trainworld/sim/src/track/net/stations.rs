@@ -262,24 +262,6 @@ impl Network {
             self.node_platforms[n as usize] = ids;
         }
     }
-    /// A one-track station's platform to the node's other track (T-3332: the running side flipped, so its track now
-    /// carries the other way). Only legacy by-axis platforms flip here; by-track platforms stay on their track.
-    pub(crate) fn flip_one(&mut self, n: u32) {
-        let ids = self.node_platforms[n as usize].clone();
-        for p in ids {
-            if let Some(x) = self.platforms[p as usize].as_mut() {
-                if let PlatformPlace::Axis(against) = &mut x.place {
-                    *against = !*against;
-                }
-            }
-        }
-        let platforms = &self.platforms;
-        self.node_platforms[n as usize].sort_by_key(|&p| match platforms[p as usize].as_ref().map(|x| x.place) {
-            Some(PlatformPlace::Axis(false)) => 0u8,
-            Some(PlatformPlace::Axis(true)) => 1,
-            _ => 2,
-        });
-    }
 
     pub fn station_data(&self, n: u32) -> Option<StationData> {
         let platform = if self.node_ok(n) { self.platform_len(n) } else { 0 };
@@ -646,8 +628,7 @@ impl Network {
         v.dedup_by_key(|a| a.0);
         v
     }
-    /// The slot of track `t` across node `n`, from the left looking along the node's axis;
-    /// for an anchor or home-piece station, its slot on its home piece. None where `t` has no end at `n`.
+    /// The slot of track `t` on station `n`'s home piece (anchor or home-piece station); None otherwise.
     pub fn axis_slot(&self, n: u32, t: TrackId) -> Option<u8> {
         let tr = self.track(t);
         let e = tr.piece;
@@ -659,7 +640,7 @@ impl Network {
         if let Some((h, Where::End(_))) = self.home_of(n) {
             return self.edge_recs.get(h as usize)?.slot_of(self.home_track(n, t)?);
         }
-        self.axis_swap(n, e, slot)
+        None
     }
     /// Slot `s` on piece `e` as node `n`'s axis slot, or axis slot `s` as one on `e` (the map is its own inverse); None
     /// where `e` has no end at `n` or `s` is off it.
@@ -756,42 +737,6 @@ impl Network {
                 if let Some(sp) = self.stop_point_as(n, side, t, true) {
                     add(sp.platform, w);
                 }
-            }
-        }
-        out
-    }
-    /// T-4024: the slot (across node `m`, looking along its axis) of the track each of the station's two platforms
-    /// serves by the axis today (`stop_point`), None for a platform it does not have.
-    pub(crate) fn axis_platform_slots(&self, m: u32) -> [Option<u8>; 2] {
-        let net = self;
-        let p = &net.ports_at(m);
-        let mut out = [None; 2];
-        for k in 0..p.n as usize {
-            let c = p.end[k];
-            // trains arrive at the node there on tracks running toward its end `c & 1`
-            let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
-            for t in net.piece_tracks(c >> 1) {
-                if net.track(t).way & inn == 0 {
-                    continue;
-                }
-                let Some(sp) = net.stop_point(m, p.side[k], t) else { continue };
-                let i = match net.platform(sp.platform).map(|p| p.place) {
-                    Some(PlatformPlace::Axis(false)) => 0,
-                    Some(PlatformPlace::Axis(true)) => 1,
-                    _ => continue,
-                };
-                if out[i].is_none() {
-                    out[i] = net.axis_slot(m, t);
-                }
-            }
-        }
-        // a platform no arriving track stops at (a terminus's second, where trains arrive one way only) takes a
-        // track the other does not
-        let have = net.station_data(m).map_or(0, |d| d.one);
-        for i in 0..2 {
-            if out[i].is_none() && (have == 0 || have as usize == i + 1) && p.n > 0 {
-                let c = p.end[0];
-                out[i] = net.piece_tracks(c >> 1).filter_map(|t| net.axis_slot(m, t)).find(|s| out[1 - i] != Some(*s));
             }
         }
         out

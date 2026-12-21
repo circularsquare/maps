@@ -416,57 +416,81 @@ impl TrackWorld {
     /// `legacy::MERGE_TOL_M`, becomes an anchor on the joined piece, with no undo and before the service is worked out:
     /// the station keeps its node's id, so everything keyed by it stays, and lines are written in parts. Rounds of
     /// merges that share no piece, each derived once, until no station is left to merge (neighbours share a piece, and
-    /// the next round reads the pieces the last one made). A line the merge left broken that ran before undoes it all,
-    /// and the network stays as it was. How many stations became anchors, in how many rounds.
+    /// the next round reads the pieces the last one made). A line the merge left broken that ran before keeps the
+    /// stations on it as nodes and tries the rest again; if no merged station was on a broken line, it undoes it all.
+    /// How many stations became anchors, in how many rounds.
     pub fn merge_old_stations(&mut self) -> (usize, usize) {
         let ran: Vec<bool> = (0..self.net.line_count() as u32).map(|l| self.net.line_ok(l) && self.net.check_line(l).is_ok()).collect();
         // a line written again in parts takes its rates from its rows (`set_line`), which loses a save's rates by slot
         // (`LPD1`, custom hours): they go back as they were, merged or undone
         let rates = self.net.line_tph.clone();
-        let (mut undo, mut merged, mut rounds) = (vec![], 0, 0);
-        // a station refused in one round is refused again unless a merge changed a piece it reads (it then ends the
-        // joined piece) or it lost only to a neighbour's merge: later rounds look at those alone, in id order
-        let mut look: Vec<u32> = (0..self.net.node_count() as u32).collect();
-        for _ in 0..MERGE_ROUNDS {
-            let pins = super::legacy::line_pins(&self.net);
-            let mut used = std::collections::HashSet::new();
-            let mut next = vec![];
-            let before = merged;
-            for &n in &look {
-                let Ok(m) = super::legacy::station_merge_within(&self.net, n, super::legacy::MERGE_TOL_M, &pins) else { continue };
-                if used.contains(&m.keep) || used.contains(&m.gone) {
-                    next.push(n);
-                    continue;
+        let mut kept: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        let mut rounds = 0;
+        loop {
+            let (mut undo, mut applied, mut merged) = (vec![], vec![], 0);
+            // a station refused in one round is refused again unless a merge changed a piece it reads (it then ends the
+            // joined piece) or it lost only to a neighbour's merge: later rounds look at those alone, in id order
+            let mut look: Vec<u32> = (0..self.net.node_count() as u32).collect();
+            for _ in 0..MERGE_ROUNDS {
+                let mut pins = super::legacy::line_pins(&self.net);
+                pins.extend(kept.iter().copied());
+                let mut used = std::collections::HashSet::new();
+                let mut next = vec![];
+                let before = merged;
+                for &n in &look {
+                    let Ok(m) = super::legacy::station_merge_within(&self.net, n, super::legacy::MERGE_TOL_M, &pins) else { continue };
+                    if used.contains(&m.keep) || used.contains(&m.gone) {
+                        next.push(n);
+                        continue;
+                    }
+                    used.extend([m.keep, m.gone]);
+                    next.extend([m.joined.a, m.joined.b]);
+                    let mut lines: Vec<u32> = self.net.lines_on_edge(m.keep).iter()
+                        .chain(self.net.lines_on_edge(m.gone).iter())
+                        .copied()
+                        .filter(|&l| self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l))
+                        .collect();
+                    lines.sort_unstable();
+                    lines.dedup();
+                    if let Ok(inv) = self.apply_raw(Op::Batch(super::legacy::merge_ops(&self.net, &m))) {
+                        undo.push(inv);
+                        applied.push((n, lines));
+                        merged += 1;
+                    }
                 }
-                used.extend([m.keep, m.gone]);
-                next.extend([m.joined.a, m.joined.b]);
-                if let Ok(inv) = self.apply_raw(Op::Batch(super::legacy::merge_ops(&self.net, &m))) {
-                    undo.push(inv);
-                    merged += 1;
+                let t = self.net.take_touch();
+                self.net.derive(&t);
+                if merged == before {
+                    break;
                 }
+                rounds += 1;
+                next.sort_unstable();
+                next.dedup();
+                look = next;
             }
-            let t = self.net.take_touch();
-            self.net.derive(&t);
-            if merged == before {
-                break;
+            let broken: std::collections::HashSet<u32> = (0..self.net.line_count() as u32)
+                .filter(|&l| ran[l as usize] && self.net.check_line(l).is_err())
+                .collect();
+            if broken.is_empty() {
+                self.net.line_tph = rates;
+                return (merged, rounds);
             }
-            rounds += 1;
-            next.sort_unstable();
-            next.dedup();
-            look = next;
-        }
-        let broke = (0..self.net.line_count() as u32).any(|l| ran[l as usize] && self.net.check_line(l).is_err());
-        if broke {
             for inv in undo.into_iter().rev() {
                 let _ = self.apply_raw(inv);
             }
             let t = self.net.take_touch();
             self.net.derive(&t);
-            self.net.line_tph = rates;
-            return (0, rounds);
+            let mut blamed = false;
+            for (n, lines) in applied {
+                if lines.iter().any(|l| broken.contains(l)) {
+                    blamed |= kept.insert(n);
+                }
+            }
+            if !blamed {
+                self.net.line_tph = rates;
+                return (0, rounds);
+            }
         }
-        self.net.line_tph = rates;
-        (merged, rounds)
     }
 
     /// T-3346 stage 2: each train's own timetable worked out again (`timing::retime`), once the
@@ -853,12 +877,6 @@ impl TrackWorld {
         for e in 0..self.net.edge_count() {
             if self.net.edge_ok(e as u32) && self.net.edge_recs[e].own_ways() {
                 self.net.edge_recs[e].mirror_ways();
-            }
-        }
-        // T-3332: a one-track station keeps its platform on its track, which now carries the other way
-        for n in 0..self.net.node_count() as u32 {
-            if self.net.one_side(n).is_some() {
-                self.net.flip_one(n);
             }
         }
         self.net.right_hand = !self.net.right_hand;
