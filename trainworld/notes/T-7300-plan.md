@@ -1,0 +1,4 @@
+# T-7300 plan
+
+**Call made mid-build, 12-20 20:21 (orchestrator, answering t7300's question 1):** Yes to both edits: the test expects the newest 3 stamps on disk, 7 on Drive and 7 logs; and change only the backup lines in docs/world-run.md. Fixture dry runs only; I'll run the real --prune --dry-run preview at landing. Question: "T-7300 test_eight_runs_keep_seven_old_folders_and_logs expects 7 stamped disk folders and docs/world-run.md lines 63-64 say keep 7 (t7282 also editing that file). Approve updating that expectation to newest 3 disk stamps with Drive and logs still 7, and editing only the backup lines in that doc, or leave doc to orchestrator? I recommend both edits to match a-46 and existing nightly stamp semantics. Plan includes real disk.py --prune --dry-run but ops entry points are excluded, so I propose fixture dry runs only and orchestrator real preview."
+
