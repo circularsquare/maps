@@ -159,8 +159,8 @@ export function query(msg: Query) {
     const { version, round } = msg;
     // T-402: a zone in a later group of the solve in hand waits for that group's round
     const g = version === state.current ? cityGroup(msg.city) ?? state.stageGroup : state.stageGroup;
-    // (a newer version waits only while a job is in hand or coming: one dropped before it was set up never arrives)
-    const behind = (version > state.current && (state.busy || !!state.pending)) || (version === state.current && state.busy && (g > state.stageGroup || (g === state.stageGroup && (state.stageRound < round || (state.stageRound === round && !state.units.every((q) => roundsHeld[q] === round))))));
+    // (a newer version waits only while a job is in hand or that version is pending: one dropped before it was set up never arrives)
+    const behind = (version > state.current && (state.busy || state.pending?.version === version)) || (version === state.current && state.busy && (g > state.stageGroup || (g === state.stageGroup && (state.stageRound < round || (state.stageRound === round && !state.units.every((q) => roundsHeld[q] === round))))));
     if (behind) return void waiting.push(msg);
   }
   // A city the network in hand was not set on (opened since, T-149) answers as if not opened.

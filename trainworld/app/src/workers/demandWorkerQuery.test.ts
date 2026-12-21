@@ -1,9 +1,9 @@
 // docs/demand-runtime.md "Warm-up and the worker pool" (T-6924). A local edit only displaces the touched city.
 import type { DemandApi, EverydayApi, IntercityApi } from "../wasm/demand/sim";
-import type { JobCluster, Query } from "./demandWorkerState";
+import type { JobCluster, Query, SolveJob } from "./demandWorkerState";
 
 (globalThis as { location?: unknown }).location ??= { search: "", hash: "" };
-const { query } = await import("./demandWorkerQuery");
+const { answerWaiting, query } = await import("./demandWorkerQuery");
 const { cities, everyday, held, holdFinal, state, versions } = await import("./demandWorkerState");
 const values = () => new Float32Array([1]);
 function pop() {
@@ -99,3 +99,30 @@ for (const split of [undefined, { market: true }]) {
   if (!missing.stale || missing.mask !== 0 || missing.packed !== null)
     throw new Error("A forgotten market part must leave the selection stale");
 }
+
+function capture(fn: () => void) {
+  const replies: Record<string, unknown>[] = [];
+  const post = globalThis.postMessage;
+  globalThis.postMessage = (reply: Record<string, unknown>) => { replies.push(reply); };
+  try { fn(); } finally { globalThis.postMessage = post; }
+  return replies;
+}
+state.current = 2;
+state.busy = true;
+state.pending = { version: 4 } as SolveJob;
+const askWait = (version: number) => ({ ...pick, version, kind: "station", station: 0, wait: true } as Query);
+if (capture(() => query(askWait(3))).length)
+  throw new Error("A waiting question must stay parked while the worker is busy");
+state.busy = false;
+const flushed = capture(() => answerWaiting());
+if (flushed.length !== 1 || !flushed[0].stale || flushed[0].version !== 3)
+  throw new Error("A dropped version must not stay parked behind a different pending job");
+const ahead = capture(() => query(askWait(5)));
+if (ahead.length !== 1 || !ahead[0].stale || ahead[0].version !== 5)
+  throw new Error("A question for a newer version not pending must answer stale at once");
+if (capture(() => query(askWait(4))).length)
+  throw new Error("A question for the pending version must wait for it");
+state.pending = null;
+const settled = capture(() => answerWaiting());
+if (settled.length !== 1 || !settled[0].stale || settled[0].version !== 4)
+  throw new Error("Clearing the pending job must release its waiting question");
