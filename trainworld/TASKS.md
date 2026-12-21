@@ -95,10 +95,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6596 [P2] {L:loading} {goal:P2} Tokyo loads and edits within 20% of v0.4.7
   - Context: Landed 12-21: the first map reads each line's drawing once (0.47 s sooner on New York, 0.28 s on Tokyo, in the worker). Left: the first map of later loads against v0.4.7 on Tokyo and New York, and station removal on all three saves, measured in one paired session of both builds (steps: notes/T-6596-plan.md).
   - Goal: First map and station removal on NYC, Tokyo and Belgrade are each within 20% of v0.4.7
-- T-6926 [P3] {L:loading} A loading question can stay unanswered behind an older job (taking, 2026-12-21, agent t6926)
-  - Context: From T-6924's planner, T-5698's unfiled edge case: a waiting question about a newer version is parked while any job is pending, so if that job is dropped the question is left behind. Fix: check the pending job is of the version asked. One line.
-  - Goal: Every waiting demand question gets its answer once its version is solved.
-  - Other: notes/T-6924-plan.md
 - T-7080 [P2] {L:loading} {goal:P3} A city with only an estimate gets the quick path
   - Context: The code is written (tree t7080, 12-20): a city's view is marked as an estimate, and an estimate gets the quick path. Never seen working: needs a save whose load fills a city with an estimate before the player pans there. It also takes out the `estimate` speed switch and its line in perfFlags.ts, which T-7309 left for this tree.
   - Goal: Panning to any city whose figures are only an estimate gets its own trips in seconds.
@@ -447,7 +443,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail. Stages C1 to C8 are in notes/T-4334.md section 4.
   - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km
   - Other: notes/T-4334.md
-- T-4485 [P3] {L:other-modes} Monorail cars, fleet and lines
+- T-4485 [P3] {L:other-modes} Monorail cars, fleet and lines (taking, 2026-12-21, agent t4485)
   - Context: Stage M3 of T-4335: monorail cars as a fleet of their own at US$3M, quote rows, monorail lines. The clock worker's crash recovery gets every fleet as one list, so no new fleet can be left out there.
   - Goal: Rust tests; a save keeps the monorail fleet.
   - Other: notes/T-4334.md
