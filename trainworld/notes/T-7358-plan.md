@@ -110,8 +110,8 @@ New, one test: a Manual plain line saved with stops near a BRT station, loaded o
 - trainworld/app/src/map/busStops.ts#BusStopMarkers
 - trainworld/app/src/map/busStops.test.ts#*
 - trainworld/app/src/ui/inspector/BusInspector.tsx#SkippedStations#BusInspector
-- trainworld/app/src/i18n/messages/en.json, trainworld/app/src/i18n/context.json, and the other languages' `messages/` and `sources/` (by `l10n.mjs drop` only)
-- trainworld/SPEC.md, trainworld/DECISIONS.md, trainworld/docs/track-and-service.md, trainworld/docs/ui-building.md, trainworld/wiki/brt.md, trainworld/wiki/full-trains.md, trainworld/wiki/read/ (generated), trainworld/changelog/next.json (by `changelog.py add`)
+- trainworld/app/src/i18n/messages/en.json, trainworld/app/src/i18n/context.json. The other languages' files change only through the drop command
+- trainworld/SPEC.md, trainworld/DECISIONS.md, trainworld/docs/track-and-service.md, trainworld/docs/ui-building.md, trainworld/wiki/brt.md, trainworld/wiki/full-trains.md, trainworld/wiki/read/ (generated), trainworld/changelog/next.json
 
 ## Estimate
 About 70 minutes for one Neon agent. T-7208, the same files, took 47 minutes from launch to landing (launches.jsonl, landings.jsonl); this adds the load step, the save level and its check.
