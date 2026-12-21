@@ -1,5 +1,7 @@
 # T-7202 plan: end waits stored once for headway and train count lines
 
+**Call made mid-build, 12-21 04:41 (orchestrator, to t7202):** T-7294 (track networks always in Mercator) and T-7331 landed on master just now; T-7294 changed world/load.rs, tests and save files you also touch. Before you go further, commit nothing by hand but run node trainworld/checks/agent-tree.mjs rebase t7202, settle any conflict by keeping both intents, then carry on with the plan.
+
 Written 12-21 by a read-only planner against master d5fc3cbca (T-7192 landed), revised the same day after the plan check and
 the three reads (notes/T-7202-check.md, T-7202-read-*.md). Nothing was built or run. Paths are under
 `trainworld/sim/src/track/` unless they start with `trainworld/`. "Gap" = the time between two trains of the line.
