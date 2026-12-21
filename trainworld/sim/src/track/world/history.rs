@@ -737,9 +737,13 @@ impl TrackWorld {
                     p.stale = true;
                 }
             }
-            None => self.owed = Some(Owed { t, der, from: OwedFrom::Click { first: self.undo.len() - 1 }, trains, later: 0, run, pre, part: None, stored_stops: vec![] }),
+            None => self.owed = Some(Owed { t, der, from: OwedFrom::Click { first: self.undo.len() - 1 }, trains, later: 0, run, pre, set_rates: vec![], part: None, stored_stops: vec![] }),
         }
-        self.owed.as_mut().unwrap().reset_stops();
+        let o = self.owed.as_mut().unwrap();
+        if sets {
+            collect_set_rates(&self.net, &self.undo.last().unwrap().step.0, &mut o.set_rates);
+        }
+        o.reset_stops();
         // (no cost sums: it charges nothing, and an answer's costs are read by no one, as `settle_owed`'s)
         Ok(Local::Answered(EditResult::unpriced(dirty)))
     }
@@ -801,7 +805,7 @@ impl TrackWorld {
             OwedFrom::Undo { at, back }
         };
         let dirty = Dirty { edges: der.edges.clone(), nodes: der.nodes.clone(), crossings: der.crossings.clone(), ..Default::default() };
-        self.owed = Some(Owed { t, der, from, trains: false, later: 0, run, pre: vec![], part: None, stored_stops: vec![] });
+        self.owed = Some(Owed { t, der, from, trains: false, later: 0, run, pre: vec![], set_rates: vec![], part: None, stored_stops: vec![] });
         self.owed.as_mut().unwrap().reset_stops();
         Some(Ok(Local::Answered(EditResult::unpriced(dirty))))
     }
@@ -911,11 +915,22 @@ impl TrackWorld {
     /// what the settle kept and departures as they were before the run (`before`), the weekends settled on their own or
     /// not as then (`solved`), and no weekend service if there was none (`rest_none`), so the work begun again starts
     /// where one piece for every click owed would. The lines put back, which the rebuild reschedules (as an undo's).
-    fn put_back_run(&mut self, before: &[Option<LineRates>], solved: bool, rest_none: bool) -> Vec<u32> {
+    fn put_back_run(&mut self, before: &[Option<LineRates>], set_rates: &[(u32, [f32; SLOTS], Option<[u32; 5]>)], solved: bool, rest_none: bool) -> Vec<u32> {
         let now = self.line_rates_all();
-        let set: Vec<(u32, LineRates)> = before.iter().enumerate()
-            .filter_map(|(l, b)| b.as_ref().filter(|b| now.get(l).and_then(|x| x.as_ref()) != Some(*b)).map(|b| (l as u32, b.clone())))
-            .collect();
+        let mut set = Vec::new();
+        for l in 0..self.net.line_count() {
+            let id = l as u32;
+            if !self.net.line_ok(id) {
+                continue;
+            }
+            let Some(mut want) = before.get(l).and_then(|b| b.as_ref()).cloned() else { continue };
+            if let Some(&(_, tph, trains)) = set_rates.iter().find(|e| e.0 == id) {
+                (want.tph, want.trains) = (tph, trains);
+            }
+            if now.get(l).and_then(|x| x.as_ref()) != Some(&want) {
+                set.push((id, want));
+            }
+        }
         let lines = self.put_rates(&set);
         self.put_phases(&set);
         self.net.rest_solved = solved;
@@ -973,7 +988,7 @@ impl TrackWorld {
                 let (before, solved, rest_none, ahead, prev) = match p {
                     Some(mut p) => {
                         if p.stage >= RATES_SET {
-                            let put = self.put_back_run(&p.before, p.solved, p.rest_none);
+                            let put = self.put_back_run(&p.before, &o.set_rates, p.solved, p.rest_none);
                             p.begun.put.extend(put);
                             p.begun.put.sort_unstable();
                             p.begun.put.dedup();

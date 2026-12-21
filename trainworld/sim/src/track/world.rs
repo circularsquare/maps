@@ -35,7 +35,7 @@ pub(crate) use ops::{cluster_spread_ops, edge_set_in, merge_dirty};
 pub(crate) use ops::last_line_mut;
 pub use remap::JoinPart;
 pub(crate) use remap::{carry_lines, home_saved, TrackRemap};
-use ops::{merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
+use ops::{collect_set_rates, merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
 use reroute::{merge_derived, same_issue};
 pub use settle::{auto_trains, fleet_for, SETTLE_UPDATES};
 pub(crate) use settle::AUTO_SLACK;
@@ -250,6 +250,8 @@ struct Owed {
     run: u64,
     /// T-6567: per line set by an answered edit in this run, its rates and `Ahead` row before its first apply (first write wins)
     pre: Vec<(u32, PreLine)>,
+    /// T-7318: per alive line whose service an answered edit in this run set, the `(tph, trains)` its last apply left (for `put_back_run`)
+    set_rates: Vec<(u32, [f32; SLOTS], Option<[u32; 5]>)>,
     /// T-4442: the train work begun a piece at a time (`settle_owed_step`)
     part: Option<Part>,
 }

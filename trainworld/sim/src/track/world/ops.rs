@@ -134,17 +134,35 @@ pub(crate) fn merge_dirty(d: &mut Dirty, n: Dirty) {
 /// `Ahead` row in `Owed::pre` (T-6567), while keeping their undo/redo and `take_back_local` on the whole path so `Rates`
 /// restores them exactly (`Rates::local`, `step_local`, `take_back_local`). A line moved through a new station or around
 /// a split keeps its service unchanged (`same_service`).
+pub(super) fn line_service_changed(net: &Network, id: u32, was: &Option<LineData>) -> bool {
+    match (was, net.line_data(id)) {
+        (Some(w), Some(n)) => !w.same_service(&n),
+        (None, None) => false,
+        _ => true,
+    }
+}
+
 pub(super) fn sets_rates(net: &Network, inv: &Op) -> bool {
     match inv {
         Op::Batch(v) => v.iter().any(|o| sets_rates(net, o)),
-        Op::Line { id, data } | Op::RestoreLine { id, data } => {
-            match (data, net.line_data(*id)) {
-                (Some(was), Some(now)) => !was.same_service(&now),
-                (None, None) => false,
-                _ => true,
+        Op::Line { id, data } | Op::RestoreLine { id, data } => line_service_changed(net, *id, data),
+        _ => false,
+    }
+}
+
+/// T-7318: for each line whose service `inv` changed, record the post-apply `(tph, trains)` (or drop it if deleted)
+/// so `put_back_run` restores the edit's own rates instead of the pre-run ones.
+pub(super) fn collect_set_rates(net: &Network, inv: &Op, out: &mut Vec<(u32, [f32; SLOTS], Option<[u32; 5]>)>) {
+    match inv {
+        Op::Batch(v) => v.iter().for_each(|o| collect_set_rates(net, o, out)),
+        Op::Line { id, data } | Op::RestoreLine { id, data } if line_service_changed(net, *id, data) => {
+            out.retain(|e| e.0 != *id);
+            if net.line_ok(*id) {
+                let i = *id as usize;
+                out.push((*id, net.line_tph[i], net.trains_of(i)));
             }
         }
-        _ => false,
+        _ => {}
     }
 }
 

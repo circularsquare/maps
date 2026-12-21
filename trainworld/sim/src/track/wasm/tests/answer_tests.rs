@@ -511,6 +511,58 @@ fn t6567_line_delete_and_new_are_answered() {
     assert_eq!(a.save(), b.save());
     assert_eq!(a.cash(), b.cash());
     assert_eq!(a.fleet(), b.fleet());
+
+    // 4. T-7318: Click 1 changes an existing line's trains (`set_line_with_trains` -> `run_answered`); once the settle
+    //    piece (`RATES_SET`) has run, Click 2 arrives and restarts the run (`put_back_run`).
+    let (mut a1, blue) = line_and_blueprint();
+    let (mut b1, blue_b) = line_and_blueprint();
+    assert_eq!(blue, blue_b);
+    b1.set_answer_first(false);
+
+    let stops = a1.w.net.line_stops(0).to_vec();
+    assert_eq!(a1.w.net.line_trains[0], Some([4, 2, 2]));
+    assert_eq!(a1.set_line_with_trains(0, &stops, 6, 4, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a1.issues());
+    assert!(a1.owes(), "existing line stop+trains edit is answered");
+    while a1.owed_piece() < 4 {
+        assert!(a1.settle_owed_step(), "expected settle piece before timing");
+    }
+    assert_eq!(a1.w.net.line_trains[0], Some([6, 4, 2]), "new count set before second click");
+    assert_eq!(a1.add_station(1, blue, 3000.0, 3000.0, 200, "Mid".into()), 0, "{}", a1.issues());
+    a1.settle_owed();
+
+    assert_eq!(b1.set_line_with_trains(0, &stops, 6, 4, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", b1.issues());
+    assert_eq!(b1.add_station(1, blue_b, 3000.0, 3000.0, 200, "Mid".into()), 0, "{}", b1.issues());
+
+    assert_eq!(a1.w.net.line_trains[0], Some([6, 4, 2]), "second click after settle must keep first click's new train count");
+    assert_eq!(a1.save(), b1.save());
+    assert_eq!(a1.fleet(), b1.fleet());
+    assert_eq!(a1.cash(), b1.cash());
+
+    // Undoing both clicks restores the original train count and matches the whole-path twin.
+    assert_eq!(a1.undo(), 0, "{}", a1.issues());
+    assert_eq!(a1.undo(), 0, "{}", a1.issues());
+    assert_eq!(b1.undo(), 0, "{}", b1.issues());
+    assert_eq!(b1.undo(), 0, "{}", b1.issues());
+    assert_eq!(a1.w.net.line_trains[0], Some([4, 2, 2]));
+    assert_eq!(a1.save(), b1.save());
+    assert_eq!(a1.cash(), b1.cash());
+
+    // 5. T-7318 reverse order: Click 1 is a station click; after its settle piece, Click 2 changes an existing line's trains.
+    let (mut c, blue_c) = line_and_blueprint();
+    let (mut d, blue_d) = line_and_blueprint();
+    d.set_answer_first(false);
+    let stops_c = c.w.net.line_stops(0).to_vec();
+    assert_eq!(c.add_station(1, blue_c, 3000.0, 3000.0, 200, "Mid".into()), 0, "{}", c.issues());
+    while c.owed_piece() < 4 {
+        assert!(c.settle_owed_step(), "expected settle piece before timing");
+    }
+    assert_eq!(c.set_line_with_trains(0, &stops_c, 6, 4, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", c.issues());
+    c.settle_owed();
+
+    assert_eq!(d.add_station(1, blue_d, 3000.0, 3000.0, 200, "Mid".into()), 0, "{}", d.issues());
+    assert_eq!(d.set_line_with_trains(0, &stops_c, 6, 4, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", d.issues());
+    assert_eq!(c.w.net.line_trains[0], Some([6, 4, 2]), "second click changing trains after settle must keep its new count");
+    assert_eq!(c.save(), d.save());
 }
 
 #[test]
