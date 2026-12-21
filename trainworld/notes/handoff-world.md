@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-21 10:29
+Updated: 2026-12-21 11:17
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 8 (local_5de4780d-9a97-43c8-8c8d-c20bdae7aa6e, since 08:40). Its track landings come first: it writes
@@ -12,16 +12,14 @@ T-6694 landed 12-21: joint_gravity no longer takes `--no-seamless`, so copy t554
 ## Next
 
 **Anita is away about 24 h from 11:30 on 12-21** (her: "is there stuff we can work on in that time?"). World data may take 6 cores then. Order: 1, 2, then the rest of 1.
-1. **T-5548 (no cut, solve-only on today's zones)**: Egypt and Vietnam accepted 12-21. **Venezuela solved at 7 km** (her "lets do 7"; job t5548-ve7,
-   freezing at 10:28): 2.30 trips, 0.096 over 10 km, 1.61 between per 100; to Caracas from Ocumare 3,721, Charallave 7,101, Guarenas 12,929. As the trial
-   said, so once the job ends: `fit_board.py yes VE`, widen changelog c940 to Venezuela, no-cut-plan.md "Where the cut is left", delete
-   data/work/pre-T5548 (6.8 GB) and scratch/t5548-ve-before/. Until the yes the newest publishable freeze is 20261220-192931.
-   - Next, back to back after Canada: Taiwan, Malaysia, Bangladesh, North Korea, then the rest. Helper reach-next is setting their reaches (scratch/reach-next/).
-   - Ask a-2026-12-21-26: may world data accept a country whose only miss is a share over 10 km of 0.09 or more. Without a yes, or on a stranger miss, put the
-     country back to its before copy so nothing blocks a publish, and show her when she is back.
-2. **Canada (T-6995): the full redraw** (her 12-21: "this full redraw looks pretty good lets do it"), 10 km. Kit ready and matches the approved map; Neon is
-   reviewing it (scratch/t6995prep/review-neon.md). On a PASS: `rebuildq.py add` scratch/t6995prep/t6995-ca-job.json, starting at 4 cores while she is up
-   (orchestrator 8: 6 once she is gone; her track landings pause it), about 8 h on 6. Restart steps: notes/T-6995.md. Delete data/work/pre-refill (920 MB) after.
+1. **T-5548 (no cut, solve-only on today's zones)**: Egypt, Vietnam (5 km) and Venezuela (7 km, her pick) accepted; newest publishable freeze
+   20261221-103004. Next, back to back after Canada: Taiwan, Malaysia, Bangladesh, North Korea, then the rest (90 countries). Helper reach-next is
+   setting their reaches (scratch/reach-next/findings.md). Each job like t5548-ve7 (scratch/t5548-ve-reach/t5548-ve7-job.json); farm share in borders.json
+   `vulnerable_at_home` where farming is 7%+ of jobs. Accepting without her: docs/orchestrator-world.md "Before a region's run".
+2. **Canada (T-6995): the full redraw is running** (job t6995-ca, since 11:14 on 4 cores; her "lets do it"), 10 km, about 8 h on 6 cores. State:
+   scratch/t6995prep/kit/canada.state, log artifacts/trainworld/t6995-run.log. Backup, replan, edits and retire use one core; when the builds start and she is
+   gone (from 11:30), stop it (`world_run.py stop t6995-ca`), set `cores` 6 and `-From build` in its cmd, `rebuildq.py again`, `run`.
+   Restart steps: notes/T-6995.md. After: look at the fit (far about 0.20 expected), docs task, changelog item, delete data/work/pre-refill (920 MB).
    Seen on the way: indonesia.ps1 and brazil.ps1 end a failed build with exit 4, which the queue reads as "stopped", and backup.py leaves out .places.json.
 3. **Queue leftovers** t4722-spikes and t4722-outlines name closed T-4722: decide whether the 115 spiky outlines still need
    recutting (ride along with each country's next rebuild, or drop).
