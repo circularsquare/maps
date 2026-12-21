@@ -1,5 +1,7 @@
 # T-7353 plan: a station complex never takes its port's name
 
+**From the check (12-21, T-7353-check.md, passed with these fixes; they win over the steps below):** the standing check incremental-state-rows.mjs passes on master as of 12-21, so a failure in the tree is yours. The changelog item's area is `schematic`, with `--fix`.
+
 Written 12-21 by a read-only planner against master (T-7348 in, 367dca383). Nothing was run. App paths are under `trainworld/app/src/`. Follows her 12-21 "do whatevers consistent". No goal less true, nothing refused, nothing saved. Track rules: 0 rows added, removed or reworded.
 
 ## What is wrong

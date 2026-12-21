@@ -874,6 +874,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
   - Goal: Nobody has to remember to restart a world run after a landing
   - Other: Plan: notes/T-7366-plan.md, landing B
+- T-7384 [P3] {L:checks} The local steps check runs again
+  - Context: From the first full smoke on master, 12-21: 31 of 32 pass. demand-local-steps.mjs runs app code straight in Node, which can't follow lineRuns.ts's import without its ending. Bundle the app code first, as incremental-state-rows.mjs does. Helium, about 20 min.
+  - Goal: demand-local-steps.mjs passes on master
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

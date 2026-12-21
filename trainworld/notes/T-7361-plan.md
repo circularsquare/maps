@@ -1,5 +1,7 @@
 # T-7361 plan: BRT stations are called bus stations
 
+**From the checks (12-21, T-7361-check.md passed; review/text-t7361.md; this wins over the list below):** string 8 becomes "Train and tram stations can't go on busways. Bus stations go beside them.": with the new name, a bare "Stations" beside "bus station" contradicts itself. The new glossary term needs an array for each of the 15 languages, or i18n.mjs fails.
+
 Written 12-21 by a read-only planner against master (T-7358 in, 219187df9). Nothing was run. Her words, 12-21: "we should just call them bus stations rather than brt stations". No goal less true, nothing refused that wasn't, nothing saved. Track rules: 0 rows added, removed or reworded.
 
 **One line differs from a plain swap:** `issues.brtStop` would become "Bus stations are for bus lines.", which says nothing. Proposed instead: "Trains and trams can't stop at bus stations.", the same shape as the shipped "Trains and trams can't run on busways."

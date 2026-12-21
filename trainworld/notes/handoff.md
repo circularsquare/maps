@@ -28,7 +28,7 @@ Updated: 2026-12-21 14:25
 **Paused:** T-6838, T-6275 (NYC packs).
 **Trees kept, no agent:** t7347 (set aside), t7299 (until T-7299 lands), t7299b (for T-7299), t7350 (only an old plan: remove or reuse), t7363 (one note to land). t6366 paused (hers). t5900 holds the 0.4.7.4 backport (goes when 0.5.1 replaces it). t6846 world data's. Empty tree folders holding only artifacts/trainworld/check-cores.json keep coming back after a removal: find what writes them (told her).
 **Never kill:** serve.py (8800), rebuildq.py run. **Uncommitted on purpose:** TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, notes/orch-messages.jsonl, notes/agent-rounds.json, changelog/roadmap.json, .claude/settings.json, app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json, pipeline/{world_plan,borders}.json, notes/T-4214.md.
-**Standbys:** C to H, used in order (they have read nothing yet). Core cap: her yes 12-21 to 16 while she is away; set at 11:41, back to 14 when she returns. **Task ids:** next free after T-7383 (world data shares the range).
+**Standbys:** C to H, used in order (they have read nothing yet). Core cap: her yes 12-21 to 16 while she is away; set at 11:41, back to 14 when she returns. **Task ids:** next free after T-7384 (world data shares the range).
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
