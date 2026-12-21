@@ -4,7 +4,7 @@
 // one copy for agent-tree.mjs and for a worker's run in its own tree before it reports.
 // In a worker's tree, the CLI also lists non-doc files changed outside its launch's --files (T-6087; informs only, never blocks).
 // Reads only. --change only labels the landing's ledger row.
-// Run: node trainworld/checks/gates.mjs [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
+// Run: node trainworld/checks/gates.mjs [--into <ref>] [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -259,18 +259,19 @@ export function unplannedLines(dir) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const gate = {};
+  const gate = { into: 'master' };
+  const flags = { ...GATE_FLAGS, '--into': 'into' };
   const usage = (m) => { console.error(m); process.exit(2); };
   for (let i = 0; i < args.length; i += 2) {
-    if (!GATE_FLAGS[args[i]] || args[i + 1] === undefined) usage(`usage: gates.mjs [--change <kind>] [--deletes <file>] (at "${args[i]}")`);
-    gate[GATE_FLAGS[args[i]]] = args[i + 1];
+    if (!flags[args[i]] || args[i + 1] === undefined) usage(`usage: gates.mjs [--into <ref>] [--change <kind>] [--deletes <file>] (at "${args[i]}")`);
+    gate[flags[args[i]]] = args[i + 1];
   }
   const problem = gateProblem(gate);
   if (problem) usage(problem);
   const dir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
   for (const line of unplannedLines(dir)) console.log(line);
   try {
-    console.log(`gates ok: ${sourceGates(dir, changedFiles(dir), 'master', gate)}`);
+    console.log(`gates ok: ${sourceGates(dir, changedFiles(dir, gate.into), gate.into, gate)}`);
   } catch (e) {
     console.error(`${e.message}\nFix it before you report; if it can't be fixed, say why in your report (only the orchestrator overrides a gate).`);
     process.exit(1);

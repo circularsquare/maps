@@ -213,6 +213,9 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
 class ResumeTests(unittest.TestCase):
     def setUp(self):
         self.root = testroot.make(self)
+        closing = mock.patch.object(gemini_agent.brief, "closing_lines", return_value=["Run the checks"])
+        closing.start()
+        self.addCleanup(closing.stop)
         rounds = mock.patch.object(wm, "ASK_ROUNDS", 0)
         rounds.start()
         self.addCleanup(rounds.stop)

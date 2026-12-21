@@ -1,4 +1,4 @@
-"""Tests for brief.py's line-limit warning (T-5552), gates line (T-5701) and what it collects by task id (T-5845).
+"""Tests for brief.py's line-limit warning (T-5552), closing steps and what it collects by task id (T-5845).
 
 Run from the maps root:
     venv\Scripts\python.exe -m unittest trainworld/tools/test_brief.py
@@ -18,27 +18,13 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import brief  # noqa: E402
+import gemini_agent  # noqa: E402
 import tasks  # noqa: E402
 import testroot  # noqa: E402
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 ROOT = os.path.dirname(HERE)
-
-
-class GateLine(unittest.TestCase):
-    def test_changes_are_the_gates_own(self):
-        with open(os.path.join(ROOT, "checks", "gates.mjs"), encoding="utf-8") as f:
-            listed = re.search(r"export const CHANGES = \[(.*?)\];", f.read()).group(1)
-        self.assertEqual(brief.CHANGES, tuple(re.findall(r"\w+", listed)))
-
-    def line(self, kind, change=None):
-        return brief.gate_line(argparse.Namespace(change=change), kind)
-
-    def test_names_the_change_when_known(self):
-        self.assertTrue(self.line("Tooling").endswith("gates.mjs --change tooling"))
-        self.assertTrue(self.line("App logic", "feature").endswith("--change feature"))
-        self.assertIn("--change <kind> <kind> is what the work is: fix,", self.line("App logic"))
 
 
 class FiledUnderTheId(unittest.TestCase):
@@ -58,11 +44,27 @@ class FiledUnderTheId(unittest.TestCase):
 
     def brief(self, kind="tooling", her_words=None):
         a = argparse.Namespace(task="T-100", kind=kind, model="m", tree="t100", port=6100, ids="none", decisions=None,
-                               her_words=her_words, invariant=False, todo=None, change=None)
+                               her_words=her_words, invariant=False, todo=None)
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             out = brief.build(a, str(self.root))
         return out, err.getvalue()
+
+    def test_resume_and_brief_share_the_closing_steps(self):
+        rows = [{"label": "gates", "when": "always", "why": "every landing", "worker": ["node gates"]},
+                {"label": "rust tests", "when": "sim changed", "why": "", "worker": ["python test"]}]
+        a = SimpleNamespace(tree="t100", task="T-100", note="continue", timeout=30)
+        with mock.patch.object(brief, "subprocess") as child:
+            child.run.return_value = subprocess.CompletedProcess([], 0, json.dumps(rows))
+            out, _ = self.brief()
+            resume = gemini_agent.resume_prompt(a, "", {})
+            diagnosis = gemini_agent.resume_prompt(a, "", {"diagnosis": {}})
+        closing = resume[resume.index("Before you report,"):]
+        self.assertIn(closing, out)
+        self.assertIn("now (every landing): node gates", closing)
+        self.assertIn("if sim changed: python test", closing)
+        self.assertNotIn("--change", out)
+        self.assertNotIn(closing, diagnosis)
 
     def test_server_work_requires_a_separate_task(self):
         self.write("notes/T-100-plan.md", "## Production files\ntrainworld/board/board.js\n"
@@ -126,7 +128,7 @@ class FiledUnderTheId(unittest.TestCase):
     def test_vite_line_only_for_claude_builders(self):
         for model, expect in (("opus", True), ("sonnet", True), ("gpt-6.3-astra", False), ("gemini-4-neon-medium", False)):
             a = argparse.Namespace(task="T-100", kind="tooling", model=model, tree="t100", port=6100, ids="none",
-                                   decisions=None, her_words=None, invariant=False, todo=None, change=None)
+                                   decisions=None, her_words=None, invariant=False, todo=None)
             out = brief.build(a, str(self.root))
             if expect:
                 self.assertIn("Vite port 6100: node trainworld/checks/dev-nowatch.mjs 6100.", out, model)
@@ -321,7 +323,7 @@ class CommittedPlan(unittest.TestCase):
 
     def build_brief(self, tid="T-100"):
         a = argparse.Namespace(task=tid, kind="tooling", model="m", tree="t100", port=6100, ids="none", decisions=None,
-                               invariant=False, todo=None, change=None)
+                               invariant=False, todo=None)
         with contextlib.redirect_stderr(io.StringIO()):
             return brief.build(a, str(self.root))
 

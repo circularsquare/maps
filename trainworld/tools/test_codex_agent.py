@@ -221,7 +221,8 @@ class CodexAgentTests(unittest.TestCase):
         self.assertIn('sandbox_mode="read-only"', wrapup)
         self.assertNotIn('default_permissions="astra"', wrapup)
 
-    def test_resumed_worker_delivers_a_late_message_in_the_same_thread(self):
+    @mock.patch.object(gemini_agent.brief, "closing_lines", return_value=["Run the checks"])
+    def test_resumed_worker_delivers_a_late_message_in_the_same_thread(self, closing):
         _make_fake_tree(self.maps, "demo")
         run = codex_agent.runs_dir() / "demo-1"
         run.mkdir(parents=True)

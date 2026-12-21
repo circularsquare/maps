@@ -1,7 +1,7 @@
 """The orchestrator's brief for a code agent, about 20 lines, from where the facts already live (T-4421). Run from the maps root:
   venv\Scripts\python.exe trainworld/tools/brief.py <task id> --kind <row> --model <m> --tree <name> --port <n> --ids <ids>
-      [--decisions "..."] [--her-words "..."] [--todo "<text in the TODO.md short-term item>"] [--change <c>] [--out <file>]
---change: what you will land with, for the brief's gates line (--kind tooling implies --change tooling).
+      [--decisions "..."] [--her-words "..."] [--todo "<text in the TODO.md short-term item>"] [--out <file>]
+  venv/Scripts/python.exe trainworld/tools/brief.py <task id> --closing --tree <name>
 --kind: a row of the measuring budget table in trainworld/CLAUDE.md (ui, logic, edit, sim, loading, or any part of the row's
 name), quoted exactly; "tooling" for work with no game runs, "translate" for the release translation sweep. --ids: task ids the agent may file ("none"). --decisions and
 --her-words may repeat (--her-words replaces the handoff.md scrape). --todo copies the matching short-term item of TODO.md word for word, its indented lines too.
@@ -29,7 +29,6 @@ from reports import REPORT_LINES  # noqa: E402
 from tasks import (AFTER_TAG, HEAD, LTAG, PLAN_VERDICT, PlanError, Root, plan_check, plan_files, plan_path,  # noqa: E402
                    files_for_plan, production_blocks, task_block as read_task_block, uncommitted_plan_error)
 from worker_allowlist import L10N_BATCH, scratch_dir  # noqa: E402
-CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/gates.mjs's; test_brief.py holds them equal
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
 # her 12-07: a check compiles in seconds where a test build takes minutes (T-5738)
 TEST_LINE = ("For sim/, run python trainworld/tools/agent_cargo.py test while you work (it checks what it builds first). "
@@ -350,12 +349,27 @@ def edit_time_line(root, kind):
     return [f"Edit time (her 12-08, the plan check's question 2 in trainworld/{PLAN_CHECK_DOC}): add none of these: {m.group(1)}."]
 
 
-def gate_line(a, kind):
-    """The landing's source gates as the worker's own command, with the --change the orchestrator will land with when known."""
-    change = a.change or {"Tooling": "tooling", "Translate": "docs"}.get(kind)
-    cmd = f"node trainworld/checks/gates.mjs --change {change or '<kind>'}"
-    which = "" if change else f" <kind> is what the work is: {', '.join(CHANGES[:-1])} or {CHANGES[-1]}."
-    return f"Before you report, run the landing's source gates and fix what they refuse: {cmd}{which}"
+def closing_lines(tree_dir, task):
+    script = os.path.join(HERE, "..", "checks", "landing-checks.mjs")
+    cmd = ["node", script, str(tree_dir)]
+    if task:
+        cmd.extend(["--task", task])
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if result.returncode:
+            sys.exit(result.stderr or f"landing-checks.mjs exited {result.returncode}")
+        rows = json.loads(result.stdout)
+    except (OSError, ValueError) as e:
+        sys.exit(f"landing-checks.mjs failed: {e}")
+    lines = ["Before you report, run what the landing runs on your tree, from the tree root, and fix what fails."]
+    for row in rows:
+        condition = f"now ({row['why']})" if row["why"] else f"if {row['when']}"
+        commands = " then ".join(row["worker"])
+        note = " (only new diagnostics block landing)" if row["label"] == "ruff" else ""
+        lines.append(f"  {row['label']} {condition}: {commands}{note}")
+    lines.append('Follow trainworld/CLAUDE.md "A failing test". Ask before changing an expected result, loosening or skipping a check, or changing a rule.')
+    return lines
 
 
 def translation_job(a, root):
@@ -386,7 +400,7 @@ def build(a, root):
     live = str(twpaths.main())   # where TASKS.md, TODO.md and the board are current
     title, notes = task_info(live, a.task, root)
     kind, row = budget_row(root, a.kind)
-    tree_path = f"C:/Users/anita/projects/maps/.tw-trees/{a.tree}"
+    tree_path = twpaths.maps() / ".tw-trees" / a.tree
     block = task_block(live, a.task)
     L = [f"Task {a.task}: {title}. Grep trainworld/TASKS.md for {a.task}; notes: {notes}."]
     L += purpose_lines(live, a.task, block) + her_word_lines(live, a.task, getattr(a, "her_words", None))
@@ -422,13 +436,12 @@ def build(a, root):
                  "diff at once and resumes you with the findings; then fix them. Ask before writing a new guard, early return "
                  "or fallback on a shape the plan accepts, or a different formula, shape, constant or refusal than the plan "
                  "specifies, even when a review finding suggests it, unless the top of the plan already records that call "
-                 "(a Neon worker asks its question; others stop and report). Then run agent_cargo.py test (the tests of the modules "
-                 "you changed; the landing runs them all) and the gates, and report. An old test that a planned rule change "
+                 "(a Neon worker asks its question; others stop and report). An old test that a planned rule change "
                  "breaks: change only its setup and keep every assert; if the assert checks the very rule being removed, "
-                 "delete the test and say so. List each one in your notes with why. Run failing tests one at a time, and the "
-                 "full suite once at the end.")
-    L.append(gate_line(a, kind))
-    L.append(f"Work only in the worktree {tree_path} (run everything from it).")
+                 "delete the test and say so. List each one in your notes with why. Run failing tests one at a time, "
+                 "then run the closing steps and report.")
+    L.extend(closing_lines(tree_path, a.task))
+    L.append(f"Work only in the worktree {tree_path.as_posix()} (run everything from it).")
     o = others(live, a.tree)
     L.append("Other agents are working at the same time; leave their trees and files alone: " + ("; ".join(o) if o else "none") + ".")
     own_vite = kind != "Translate" and worker_models.is_builder(a.model)
@@ -498,19 +511,25 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("task")
-    ap.add_argument("--kind", required=True)
-    ap.add_argument("--model", required=True)
+    ap.add_argument("--kind")
+    ap.add_argument("--model")
     ap.add_argument("--tree", required=True)
-    ap.add_argument("--port", required=True, type=int)
-    ap.add_argument("--ids", required=True)
+    ap.add_argument("--port", type=int)
+    ap.add_argument("--ids")
     ap.add_argument("--decisions", action="append")
     ap.add_argument("--her-words", action="append")
     ap.add_argument("--invariant", action="store_true")
     ap.add_argument("--todo")
-    ap.add_argument("--change", choices=CHANGES)
+    ap.add_argument("--closing", action="store_true")
     ap.add_argument("--out")
     ap.add_argument("--root", default=os.path.dirname(HERE))
     a = ap.parse_args()
+    if a.closing:
+        print(*closing_lines(twpaths.maps() / ".tw-trees" / a.tree, a.task), sep="\n")
+        return
+    for field in ("kind", "model", "port", "ids"):
+        if getattr(a, field) is None:
+            ap.error(f"--{field} is required without --closing")
     brief = build(a, a.root)
     # the orchestrator's line, not the agent's: it puts the agent on the board, marks its task and, if that worked, starts it
     launch, start, notes = launch_lines(str(twpaths.main()), a)

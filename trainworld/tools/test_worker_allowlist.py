@@ -616,11 +616,25 @@ class SharedRules(Rooted):
 
 
 class BriefCommands(Rooted):
+    def test_closing_commands(self):
+        (twpaths.main() / "notes/T-1.md").write_text("## Deletes\n", encoding="utf-8")
+        result = subprocess.run(["node", str(TW / "checks/landing-checks.mjs"), str(twpaths.maps() / ".tw-trees/t1"),
+                                 "--task", "T-1"], capture_output=True, text=True, check=True, **gemini_agent.hidden())
+        rows = json.loads(result.stdout)
+        self.assertTrue(all(not row["why"] for row in rows))
+        self.assertIn("--deletes trainworld/notes/T-1.md", rows[0]["worker"][0])
+        rules = wl.codex_rules("t1")
+        for row in rows:
+            for cmd in row["worker"]:
+                self.assertEqual(wl.verdict(cmd, "t1"), {"gemini": True, "claude": True}, cmd)
+                words = cmd.split()
+                self.assertTrue(any(wl._codex_rule(words[:i], "allow") in rules for i in range(1, len(words) + 1)), cmd)
+
     def build(self, ids="none", kind="tooling"):
         root = twpaths.main()
         Path(root, "TASKS.md").write_text("- T-1 [ ] Do a thing\n", encoding="utf-8")
         a = argparse.Namespace(task="T-1", kind=kind, model="opus", tree="t1", port=6123, ids=ids,
-                               decisions=None, invariant=False, todo=None, change=None)
+                               decisions=None, invariant=False, todo=None)
         return brief.build(a, str(root))
 
     def test_release_translation_commands(self):
@@ -628,7 +642,8 @@ class BriefCommands(Rooted):
         dest = twpaths.maps() / ".tw-trees/t1/trainworld" / source
         dest.parent.mkdir(parents=True)
         shutil.copyfile(TW / source, dest)
-        text = self.build(kind="translate")
+        with mock.patch.object(brief, "closing_lines", return_value=brief.closing_lines(twpaths.maps() / "missing", "T-1")):
+            text = self.build(kind="translate")
         langs = re.search(r"in all \d+ languages \((.*?)\)", text)[1].split(", ")
         self.assertEqual(len(langs), 15)
         self.assertNotIn("en", langs)
@@ -637,7 +652,7 @@ class BriefCommands(Rooted):
         self.assertIn(wl.scratch_dir("t1") + "/<lang>-tr.json", text)
         self.assertNotIn("dev-nowatch", text)
         commands = re.findall(r"`((?:node|npm) [^`]+)`", text)
-        commands.append(re.search(r"node trainworld/checks/gates\.mjs --change \w+", text)[0])
+        commands.append(re.search(r"node trainworld/checks/gates\.mjs", text)[0])
         self.assertEqual(len(commands), 5)
         g = gemini_agent.settings("t1")["permissions"]
         for lang in langs:

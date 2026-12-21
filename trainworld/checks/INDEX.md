@@ -41,6 +41,8 @@ l10n-shots.mjs | tool | - | 6 | 2026-12-14 | screenshots of panels in each langu
 l10n-write.mjs | tool | - | 0 | 2026-12-07 | The one writer of the flat message files, one entry to a line (l10n.mjs merge and drop)
 l10n-write.test.mjs | tool | - | 6 | 2026-12-07 | node --test trainworld/checks/l10n-write.test.mjs
 l10n.mjs | tool | - | 521 | 2026-12-07 | the translate-and-review workflow's tools (the runbook is docs/localization.md "Translating")
+landing-checks.mjs | tool | - | 0 |  | Landing checks and the corresponding worker commands for a tree
+landing-checks.test.mjs | tool | - | 0 |  | Worker and landing checks on changes to sim, save loading and Python tools
 landings.mjs | tool | - | 2 | 2026-12-07 | the landings ledger
 landings.test.mjs | tool | - | 6 | 2026-12-19 | node --test trainworld/checks/landings.test.mjs
 ledger-changes.test.mjs | tool | - | 2 |  | Run from maps: node trainworld/checks/ledger-changes.test.mjs Keyed money ledger changes...

@@ -23,8 +23,9 @@ Which model reviews: `docs/orchestrator.md` "Current settings".
      would change a rule, formula or refusal the plan specifies, or add a fallback, start that finding with PLAN CHANGE: and repeat it
      on the VERDICT line."
   2. Settle each PLAN CHANGE first: a mid-build call at the top of the plan, a skip in the note, or a design round.
-  3. SendMessage the builder (a Gemini one: `gemini_agent.py resume <name> --note`) "review findings: <path>; fix them, run your full tests
-     and report". At landing, the close check reads what was added after this review.
+  3. SendMessage the builder "review findings: <path>; fix them and report" with the output of
+     `venv/Scripts/python.exe trainworld/tools/brief.py <T> --closing --tree <t>`. For a worker, `resume <name> --note`
+     adds the closing steps automatically. At landing, the close check reads what was added after this review.
 - **The review checks the diff against the plan's readers list.** If a landed bug is ever traced to code an early review passed, tell her.
 - **Fix review findings when found**: a real finding gets a fix agent, batched by area; `notes/release-findings.md` holds only those not yet
   handed out. On an already-green multi-stage branch, land it and file the non-blocking findings as separate `[P1]` tasks instead of

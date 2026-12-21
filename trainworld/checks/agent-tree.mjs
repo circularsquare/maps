@@ -31,8 +31,8 @@
 // 5 tasks.py done or left per task. It stops at the first failure and says what state things are in. A landing takes everything
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
 // in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
-// agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, ruff for pipeline/ and tools/ .py
-// files, the pipeline's unit tests for pipeline/, eight held saves for load changes, for sim/ the compile check and the full Rust tests (T-4996, T-5781: agent_cargo.py test --full, in the tree's own target folder); --skip-checks only for a check already failing on master), rebuilds trainworld/wiki/read/ via wiki_build.py when the landing touched trainworld/wiki/ or a file wiki_build.py reads (T-4985), squashes it into one
+// agent_cargo.py wasm, when app/ is to be typechecked), runs landing-checks.mjs's checks in the rebased tree
+// (--skip-checks only for a check already failing on master), rebuilds trainworld/wiki/read/ via wiki_build.py when the landing touched trainworld/wiki/ or a file wiki_build.py reads (T-4985), squashes it into one
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
 // (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails
 // (taking the modules a landing just built in its tree from that same sim/, T-5780). A
@@ -50,14 +50,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinSelf } from './cores.mjs';
 import { MARK } from './lib/progress.mjs';
-import { LANDING, parseApproval, preparePins, saveLoadReason } from './held-saves.mjs';
+import { parseApproval, preparePins } from './held-saves.mjs';
 import { startCloseChecks, joinCloseChecks } from './lib/close-checks.mjs';
 import { changedFiles, ignoredByMaster, withMasterExcludes } from './line-limit.mjs';
 import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedAsMain, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
-import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
+import { GATE_FLAGS, gateProblem } from './gates.mjs';
 import { mergeRuleRows, ruleChanges } from './track-rules.mjs';
-import { parseDeletes } from './deletes.mjs';
+import { gateDeletes, landingChecks, touchesSim } from './landing-checks.mjs';
 import { parkTrees, parkVerdict, targetUse } from './park.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
@@ -645,15 +645,12 @@ function removeTree(dir, branch, { force = false } = {}) {
   try { git(maps, 'branch', '-D', branch); } catch { /* already gone */ }
 }
 
-// T-4648: the quick checks for the folders a landing touches, run in the tree on the rebased work before master moves. Typecheck when app/
-// changed, ruff when a .py under pipeline/ or tools/ did (the rule set is trainworld/ruff.toml), the pipeline's unit tests when
-// a .py under pipeline/ did. Returns a summary line; a failure throws with the tail of the output. First, always, the source gates (gates.mjs).
 // Ruff judges only what the tree changed: the .py files it touched, and only the diagnostics those files did not already
 // have at the merge base (so an old tree is not stopped by errors master fixed since).
 function ruffOwn(dir, tw, ruff, into) {
   const root = path.join(dir, 'trainworld');
   const base = git(dir, 'merge-base', 'HEAD', into);
-  const rels = tw.filter((f) => /^trainworld\/(pipeline|tools)\/.*\.py$/.test(f) && fs.existsSync(path.join(dir, f))).map((f) => f.slice('trainworld/'.length));
+  const rels = tw.map(f => f.slice('trainworld/'.length));
   if (!rels.length) return { ok: true, out: '' };
   const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
   const json = (r) => { try { return JSON.parse(r.stdout || '[]'); } catch { return null; } };
@@ -677,50 +674,33 @@ function ruffOwn(dir, tw, ruff, into) {
   if (!added.length) return { ok: true, out: '' };
   return { ok: false, out: added.slice(0, 40).map((d) => `${key(d).split('|')[0]}:${d.location?.row}:${d.location?.column}: ${d.code} ${d.message}`).join('\n') };
 }
-const touchesSim = (files) => files.some((f) => f.startsWith('trainworld/sim/'));
-// --force lifts worker rerun limits. Only agent_cargo knows whether the full suite passed on this exact sim/.
-const rustStep = (root) => ['rust tests', pythonExe(), [path.join(root, 'tools', 'agent_cargo.py'), 'test', '--full', '--force'], root];
-function previewHeldSaves(dir) {
-  const reason = saveLoadReason(dir, git(dir, 'merge-base', 'master', 'HEAD'));
-  if (reason) console.log(`would run the held-saves check on its ${LANDING.length} landing saves: ${reason}`);
-}
-
-function heldSaves(dir, base, { pins = [], args = [path.basename(dir), '<same landing arguments>'] } = {}) {
-  const reason = saveLoadReason(dir, base);
+function heldSaves(dir, base, row, { pins = [], args = [path.basename(dir), '<same landing arguments>'] } = {}) {
+  const reason = row.why;
   if (!reason && pins.length) throw new Error('Held save approvals need a change that triggers the held-saves check');
   if (!reason) return '';
   tell(`${path.basename(dir)}: checking held saves (${reason})`);
   if (!treeWasmFresh(dir)) rebuildTreeWasm(dir);
-  const root = path.join(dir, 'trainworld');
   let publish;
   const review = output => { publish = preparePins(dir, pins, args, output, requireLanding, 'landing'); };
-  const [result] = runSteps([['held saves', process.execPath, [path.join(root, 'checks', 'held-saves.mjs'), '--landing'], root, review]], dir, [], base);
+  const [result] = runSteps([{ ...row, review }], dir, base);
   if (pins.length && !publish) throw new Error('No held save changes to approve. Drop the approvals and their --why.');
   return { result, publish };
 }
 
-function quickChecks(dir, into = 'master', gate = null) {
-  const { tw } = changes(dir, into);
-  const simple = sourceGates(dir, tw, into, gate);
-  const touched =(folder, ext) => tw.some((f) => f.startsWith(`trainworld/${folder}/`) && (!ext || f.endsWith(ext)));
-  const root = path.join(dir, 'trainworld');
-  const steps = [];
-  // Two trees that compile separately may break master together, even within one --and round.
-  if (touchesSim(tw)) steps.push(rustStep(root));
-  if (touched('app')) steps.push(['typecheck', process.execPath, [path.join(root, 'app', 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit'], path.join(root, 'app')]);
-  if (touched('pipeline', '.py') || touched('tools', '.py')) steps.push(['ruff', null, null, root]);
-  if (touched('pipeline', '.py')) steps.push(['pipeline tests', pythonExe(), ['-m', 'unittest', 'discover', '-s', 'pipeline', '-p', 'test_*.py'], root]);
-  if (!steps.length) return `quick checks: ${simple}, nothing else to run for the folders changed`;
-  const done = [simple, ...runSteps(steps, dir, tw, into)];
-  return `quick checks: ${done.join(', ')}`;
+function quickChecks(dir, rows, into = 'master') {
+  const steps = rows.filter(row => row.why && row.label !== 'held saves');
+  if (into === 'master') {
+    for (const row of rows) if (row.why) console.log(`would run ${row.label}: ${row.why}`);
+  }
+  return 'quick checks: ' + runSteps(steps, dir, into).join(', ');
 }
 
-function runSteps(steps, dir, tw, into) {
+function runSteps(steps, dir, into) {
   const done = [];
-  for (const [label, cmd, args, cwd, review] of steps) {
+  for (const { label, cmd, args, cwd, review } of steps) {
     const t0 = Date.now();
     if (label === 'ruff') {
-      const o = ruffOwn(dir, tw, path.join(maps, 'venv', 'Scripts', 'ruff.exe'), into);
+      const o = ruffOwn(dir, args, cmd, into);
       const secs = ((Date.now() - t0) / 1000).toFixed(1);
       if (LOG) fs.appendFileSync(LOG, `quick check ruff (${secs} s, ${o.ok ? 'ok' : 'failed'})\n${o.out}\n`);
       if (!o.ok) throw new Error(`the ruff check failed on what this tree changed, so nothing was landed or changed:\n${o.out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
@@ -728,7 +708,7 @@ function runSteps(steps, dir, tw, into) {
       continue;
     }
     const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
-    const r = LOG ? runToLog(cmd, args, { cwd, env }) : spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
+    const r = LOG && label !== 'gates' ? runToLog(cmd, args, { cwd, env }) : spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
     if (LOG) say(`quick check ${label} (${secs} s, exit ${r.status})`);
     if (r.error || r.status !== 0) {
@@ -747,7 +727,11 @@ function runSteps(steps, dir, tw, into) {
       }
       throw new Error(`the ${label} check failed, so nothing was landed or changed:\n${out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
     }
-    done.push(`${label} ok ${secs} s`);
+    if (label === 'gates') {
+      const summary = r.stdout.split(/\r?\n/).find(line => line.startsWith('gates ok:'));
+      if (!summary) throw new Error('Missing gates ok: summary from the tree');
+      done.push(summary);
+    } else done.push(`${label} ok ${secs} s`);
   }
   return done;
 }
@@ -993,14 +977,17 @@ function testBeforeLock(dir, files, skipChecks, finish) {
   if (skipChecks || !touchesSim(files)) return;
   const name = path.basename(dir);
   tell(`${name}: rebasing onto master before landing.lock`);
-  const tw = stageLanding(dir);
+  stageLanding(dir);
   const base = git(maps, 'rev-parse', 'master');
   rebaseOnto(dir, base);
-  tell(`${name}: compile check and full Rust tests before landing.lock (${base.slice(0, 9)})`);
   try {
-    const [result] = runSteps([rustStep(path.join(dir, 'trainworld'))], dir, tw, base);
-    tell(`${name}: ${result}`);
-    const held = heldSaves(dir, base, finish);
+    const rows = landingChecks({ dir, files: changes(dir, base).tw, base });
+    const rust = rows.find(row => row.label === 'rust tests');
+    if (rust.why) {
+      tell(`${name}: compile check and full Rust tests before landing.lock (${base.slice(0, 9)})`);
+      tell(`${name}: ${runSteps([rust], dir, base)[0]}`);
+    }
+    const held = heldSaves(dir, base, rows.find(row => row.label === 'held saves'), finish);
     if (held) tell(`${name}: ${held.result}`);
   } catch (e) {
     gitLoud(dir, 'reset', '-q', base);
@@ -1100,10 +1087,11 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, mi
     let wiki;
     try {
       if (!skipChecks && !reuse) {
-        tell(`${treeName}: running landing checks${touchesSim(tw) ? ' (full Rust tests if sim/ has no matching pass)' : ''}`);
-        if (tw.some((f) => f.startsWith('trainworld/app/')) && !treeWasmFresh(dir)) rebuildTreeWasm(dir);
-        checks = quickChecks(dir, base, gate);
-        held = touchesSim(tw) && heldSaves(dir, base, finish);
+        const rows = landingChecks({ dir, files: changes(dir, base).tw, base, deletes: gate?.deletes });
+        tell(`${treeName}: running landing checks`);
+        if (rows.some(row => row.label === 'typecheck' && row.why) && !treeWasmFresh(dir)) rebuildTreeWasm(dir);
+        checks = quickChecks(dir, rows, base);
+        held = heldSaves(dir, base, rows.find(row => row.label === 'held saves'), finish);
         if (held) checks += ', ' + held.result;
       }
       wiki = rebuildWiki(dir, base, skipChecks);
@@ -1602,10 +1590,9 @@ function parseFinish(args) {
     const r = spawnSync(pythonExe(), leftArgs(l, true), { cwd: maps, encoding: 'utf8', windowsHide: true });   // open task, word limits
     if (r.status !== 0) bad(`${who} --left ${l.id} refused: ${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim()}`);
   }
+  if (gate.deletes && !fs.existsSync(path.resolve(dir, gate.deletes))) gate.deletes = path.resolve(gate.deletes);
+  gate.deletes ||= gateDeletes(dir, o.tasks);
   for (const t of o.tasks) {
-    // the tree's notes are the ones landing; main's when the tree has none
-    const notes = [dir, maps].map((d) => path.join(d, 'trainworld', 'notes', `${t}.md`)).find((f) => fs.existsSync(f));
-    if (!gate.deletes && notes && parseDeletes(fs.readFileSync(notes, 'utf8'))) gate.deletes = notes;
     if (isArchived(t)) continue;
     const r = spawnSync(pythonExe(), doneArgs(o, t, dir), { cwd: maps, encoding: 'utf8', windowsHide: true });   // not-done guard, --rest
     if (r.status !== 0) bad(`${who} --task ${t} refused: ${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim()}`);
@@ -1654,8 +1641,7 @@ async function finishRound(specs) {
       const parked = readPending(s.dir).length;
       const fresh = cl.exists && cl.differs ? cl.items.length : 0;
       if (dry) {
-        if (!s.skipChecks && s.sim) previewHeldSaves(s.dir);
-        console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, 'master', s.gate)} (on the tree as it is; the landing runs them again after the rebase)`);
+        console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, landingChecks({ dir: s.dir, deletes: s.gate.deletes }))} (on the tree as it is; the landing runs them again after the rebase)`);
         step = 1;
         line(s, 1, `changelog: ${fresh + parked} item(s) to move to the main tree after the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}`);
       } else {
@@ -1880,8 +1866,7 @@ if (cmd === 'restore') {
     if (pre.error) fail(pre.error);
     if (!skipChecks) {
       try {
-        if (touchesSim(pre.tw)) previewHeldSaves(dir);
-        console.log(`${quickChecks(dir)} (on the tree as it is; the landing runs them again after the rebase)`);
+        console.log(`${quickChecks(dir, landingChecks({ dir }))} (on the tree as it is; the landing runs them again after the rebase)`);
       } catch (e) { fail(e.message); }
     }
     const nm = mergesOnBranch(dir);

@@ -93,10 +93,8 @@ have been going faster), and tell her which.
   `codex_agent.py say <name> "<text>"` for Astra, or `claude_agent.py say <name> "<text>"` for Claude.
   The worker gets the message when its current tool call ends or when it finishes its turn.
   If the worker is waiting on `question.py`, the message answers it. Once the run ends, use `resume <name> --note "..."`.
+  Name only what changed. The tool prints the closing steps for the current tree and appends them to the worker's prompt.
   Every `say` and `resume --note` goes at the top of each task's plan on master, oldest first.
-- **A resume note that ends in a full test run** repeats the general rule (trainworld/CLAUDE.md "A failing test"): ask before an
-  expected result, a loosened check or a rule changes; everything else the worker fixes and carries on. A note that names only one
-  test reads as leave to rewrite the others (T-6551, 12-14: 39 failures hidden by test rewrites over three runs).
 - **A fresh worker, not another resume,** for a task whose worker has run about 2 hours or more and now meets a rebase or a full test
   run: start one on the same tree with a short summary of where it stands (T-6551, 12-14: over 800 steps in one conversation).
 - **Test groundwork lands first**: when a change will trip many old tests for one shared reason (a fixture shortcut, a helper the
@@ -106,8 +104,8 @@ have been going faster), and tell her which.
 - **A worker's question** reaches you at once as `[question, automatic]`. The worker waits up to 15 minutes,
   then reports with the question.
 - **Stopped on a refused command**: clear the block (the permission below, or run the step and leave its output where the worker can read
-  it), then SendMessage the builder what changed, or `resume <name> [--note "what changed"]` a `claude_agent.py` or `gemini_agent.py`
-  worker: same session and tree, no new try.
+  it), then SendMessage the builder what changed with the closing steps from `brief.py <T> --closing --tree <t>`,
+  or use `resume <name> [--note "what changed"]` for Claude, Astra or Gemini in the same session and tree.
 - **Worker permissions**: when you think a worker should be allowed a command, give it to them (`tools/worker_allowlist.py` and the worker
   settings); don't route around it with helpers or stall the task. The only condition: someone else checks the new permission
   before it goes in (a Neon or Opus review of the rule: what it allows, what it could write or delete). Tell her afterwards in one

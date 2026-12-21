@@ -313,7 +313,7 @@ def run(a):
         for root in worker_allowlist.sandbox_roots(tree, run_dir):
             root.mkdir(parents=True, exist_ok=True)
         if a.resume:
-            prompt = gemini_agent.resume_prompt(a, game_text)
+            prompt = gemini_agent.resume_prompt(a, game_text, state)
         else:
             prompt = worker_prompt(a.name, tree, a.tree, a.task, brief, game_text)
         say("%s codex exec (model=%s, timeout=%dm)" % ("resuming" if a.resume else "starting", a.model, a.timeout))

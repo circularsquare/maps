@@ -90,6 +90,7 @@ HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 import agent_cargo  # noqa: E402
 import agent_tokens  # noqa: E402
+import brief  # noqa: E402
 import agy_session  # noqa: E402
 import git_rm_guard  # noqa: E402
 import inbox  # noqa: E402
@@ -538,9 +539,14 @@ Your cores.py claim ended with the last session; claim again before heavy work.
 When you're done, reply with your report: {report_lines}, covering the whole task, and end it with the line {mark}."""
 
 
-def resume_prompt(a, game_text):
-    return RESUME_PROMPT.format(changed="What changed: %s" % a.note if a.note else "Try the refused step again.",
-                                timeout=a.timeout, game=game_text, report_lines=reports.REPORT_LINES, mark=MARK)
+def resume_closing(a, state):
+    return [] if "diagnosis" in state else brief.closing_lines(trees_dir() / a.tree, a.task)
+
+
+def resume_prompt(a, game_text, state):
+    prompt = RESUME_PROMPT.format(changed="What changed: %s" % a.note if a.note else "Try the refused step again.",
+                                  timeout=a.timeout, game=game_text, report_lines=reports.REPORT_LINES, mark=MARK)
+    return "\n".join([prompt, *resume_closing(a, state)])
 
 
 def continued(state, note, at):
@@ -809,7 +815,7 @@ def run(a):
         save_json(settings_path, settings(a.tree, diagnosis="diagnosis" in state))
         agy_session.ensure_agent(AGENT, "Code agent for trainworld/tools/gemini_agent.py (files, search, commands)",
                                  TOOLS, AGENT_BODY)
-        prompt = resume_prompt(a, game_text) if a.resume else PROMPT.format(
+        prompt = resume_prompt(a, game_text, state) if a.resume else PROMPT.format(
             name=a.name, tree=tree, tree_name=a.tree, mark=MARK, brief=brief, game=game_text,
             py_commands="\n".join("    " + l for l in worker_allowlist.prompt_lines(a.tree)),
             note=(a.task + ".md") if a.task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
@@ -1073,6 +1079,8 @@ def resume_run(a, runs_dir, script, label, key, extra=lambda r: [], held=lambda 
                                model=r["model"], effort=r.get("effort"), game=r.get("game_arg"),
                                banner_task=r.get("banner_task"), pool=r.get("pool"),
                                new_tree=False, timeout=a.timeout or r.get("timeout") or worker_clock.LIMIT_MIN)
+    for line in resume_closing(again, r):
+        print(line, flush=True)
     # The child moves question.json aside as soon as it resumes.
     asked = worker_messages.question_for_answer(r, resume=True) if a.note else None
     spawn_detached(run_dir, run_args(script, again, run_dir) + extra(r) + ["--resume"] +
