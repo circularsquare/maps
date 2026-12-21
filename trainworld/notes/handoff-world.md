@@ -1,21 +1,23 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session fa9f4049-42a4-482f-8746-c84437ceb86a, name world data orch 0, account 1, since 2026-12-21 00:52
-Updated: 2026-12-21 00:52
+Updated: 2026-12-21 01:56
 
 State only; rules in docs/orchestrator-world.md. Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 0 (local_fb382839-9db2-4640-b99b-03f76e85c9a6), which takes priority on cores.
 
 ## Next
 
-1. **Overnight queue, T-5548 (no cut, solve-only on today's zones, no redraw)**: the before measure is done (trips a person, share over 10 km,
-   commuters to another zone per 100: VE 2.41, 0.112, 2.07; EG 2.42, 0.168, 5.01; VN 2.78, 0.194, 7.47). t5548-ve, -eg, -vn wait
-   for 3 free cores: 4 cores, 5 km, farm share 0.5. The runner (pid 22392, log data/work/rebuildq/runner-stdout.log)
-   starts nothing while a core claim waits. Check that each solve touches only its own country: the previews are running into
-   C:\Users\anita\AppData\Local\Temp\claude\s\587397226060\scratchpad\dry2-{VE,EG,VN}.txt ("unit" lines); if one takes in
-   another country, `rebuildq.py hold` it. After each: fit result, backup deleted, changelog, notes/no-cut-plan.md. Then reaches
-   and fit measures for Bangladesh, Iran, Russia (default 10 km, farming 5.1%, so off the farm share) and the rest of that
-   file's "Where the cut is left" (94 countries).
+1. **Overnight queue, T-5548 (no cut, solve-only on today's zones)**: Venezuela solved 01:54, FIT HELD, not accepted. t5548-eg runs
+   from 01:55, then t5548-vn (4 cores each, about an hour; previews showed one unit each, own country only). With cut, before
+   (trips a person, share over 10 km, commuters to another zone per 100): VE 2.41, 0.112, 2.07; EG 2.42, 0.168, 5.01; VN 2.78, 0.194, 7.47.
+   - **Venezuela**: now 2.30, 0.087, 1.22. The player's Valles del Tuy complaint (T-3706, closed as fixed by this) gets worse: commuters
+     leaving Ocumare del Tuy's zone 17,057 to 12,030, Charallave's 14,959 to 12,757. Ocumare to Caracas is now 2,184, Charallave to
+     Caracas 5,680. Next: a scratch solve at 10 km reach once the queue is done, then both sets of figures go to her. Don't run
+     `fit_board.py yes VE` before her answer. While it is held, no freeze passes, so Egypt's and Vietnam's json don't sync either.
+     Old packs kept: artifacts/trainworld/scratch/t5548-ve-before/.
+   - After each: fit result, backup deleted, changelog, notes/no-cut-plan.md. Then reaches and fit measures for Bangladesh (farming
+     44%), Iran (13.6%), Russia (5.1%, off the farm share) and that file's "Where the cut is left" (94 countries).
 2. **Canada (T-6995) HELD until she has looked at the map**, http://localhost:8800/zonediff/#ca1221 (full redraw against
    today). Asked 12-21: the small version (today's zones, no cut, only Abbotsford + Chilliwack, Whistler to Vancouver, Okotoks
    to Lethbridge, Parkland County to Edmonton, Marathon to Thunder Bay; my pick, about 3 h) or the full redraw (5-8 h). Reach 10 km
