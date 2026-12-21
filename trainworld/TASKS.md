@@ -209,10 +209,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7237 [P2] {L:edit-speed} {after:T-7192 and T-4485} {goal:P1} Train work after an edit reads only reached lines
   - Context: Landing 12c of notes/T-6567-plan.md: the owed follow-up still reads every line (before_edit, note_changes, line_rates_all, ahead, demand_view, capacity walks, cars_needed). A 60 min read-only Opus plan first, then about two Neon landings.
   - Goal: Train work after an edit grows with the lines it reached, not the save
-- T-7238 [P2] {L:edit-speed} {goal:P1} Copy line and Construct's ground wait at the click
-  - Context: Landing 12d of notes/T-6567-plan.md: copy_line becomes one edit through run_answered, taking the badge and headways the worker sets after it; the worker's whole-save loops go (groundForBlueprint, tidyLineFares, copy name loop, next_line_name). Astra, about 60 min.
-  - Goal: Copying a line and Construct's ground wait do not grow with the save
-  - Other: Plan: notes/T-6567-plan.md
 - T-7244 [P3] {L:edit-speed} {after:T-7229} Passing loops and planned track wait for Construct
   - Context: Her 12-20 yes to a-2026-12-20-13 ('if it simplifies / makes things more consistent'): a passing loop or planned track added on part of a running stretch stops cutting the built piece and reworking trains until Construct, the way T-6565's chain does for blueprint crossovers and merges. Needs a plan after T-7229.
   - Goal: Adding a passing loop or planned track on running track leaves trains alone until Construct
@@ -458,7 +454,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail. Stages C1 to C8 are in notes/T-4334.md section 4.
   - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km
   - Other: notes/T-4334.md
-- T-4484 [P3] {L:other-modes} Monorail at crossings and ramps (taking, 2026-12-21, agent t4484)
+- T-4484 [P3] {L:other-modes} Monorail at crossings and ramps
   - Context: Stage M2 of T-4335: monorail crosses other track flat like any track (her 12-20 call), or ramps over it with the ramp switch on, never under. Three facts become track-kind values: trams and busways give way at flat crossings and monorail doesn't, monorail ramps aim for 135 m, and street lead-ins are for trams and busways only.
   - Goal: Rust tests for each rule.
   - Other: notes/T-4334.md
@@ -482,7 +478,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7192 [P2] {L:passing-tracks} Lines set by train count overtake in both directions (taking, 2026-12-21, agent t7192b)
+- T-7192 [P2] {L:passing-tracks} Lines set by train count overtake in both directions
   - Context: Her 12-20 yes to whole gaps at the ends (a-2026-12-20-1); tree t7192 kept. From the passing-track sweep (notes/passing-tracks-sweep-2026-12-19.md, notes/T-4369.md): on lines set by number of trains, or with moved trains, the overtake wait is kept in one direction only, so expresses pass locals one way and not the other. Steady player complaint; after T-7185.
   - Goal: On a line set by train count, an express passes a waiting local at a passing station in both directions.
   - Other: Plan: notes/T-7192-plan.md (the 12-20 rewrite to stored end waits; T-7192-design.md is older)
@@ -662,10 +658,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Old node stations had no pinned position; anchor stations replaced them (T-3953, T-3961). Old saves mostly convert on load (merge_old_stations rolls back if a line breaks). About 100 lines remain in passing.rs, net/stations.rs and movePlan.ts.
   - Goal: The unpinned node-station paths are deleted and old saves convert on load into anchor stations, including those that roll back today.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7288 [P2] {L:track-simplify} Delete the edge through-point track model
-  - Context: Edges used to bend through a stored through-point; PI-corner curves replaced that (T-079, T-092). Old saves do not convert: the old edge stays until the player reshapes it. About 60 lines remain in net.rs, net/edit.rs, wasm/edits.rs and edgeEdit.ts.
-  - Goal: The through-point model is deleted and old saves convert on load into PI-corner curves.
-  - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -728,7 +720,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7168 [P3] {L:track-rework} Doubling a single main line beside a double platform
   - Context: Report 1797591059-b06e3a0e (12-18, Chinese, picture): the platform is double and the main line single; after the main line is doubled, a bottleneck is left where they meet. Reach: few. Picture not looked at yet.
   - Goal: Doubling a main line beside a double platform joins both tracks through, with no single gap.
-- T-7219 [P3] {L:track-rework} Single track ways read the stored branch marks (taking, 2026-12-21, agent t7219)
+- T-7219 [P3] {L:track-rework} Single track ways read the stored branch marks
   - Context: Stage 2 of T-7128 (notes/T-7128-plan.md, stage 2 and its plan check fixes): ways read the branch marks stage 1 stores, and run_group, group_ways and single_junction are deleted. Read marks only at all-single nodes (old-save marking handles only those; notes/T-7128-review.md point 3). R55's new wording approved 12-20 (a-2026-12-20-4). About 90 min, Neon.
   - Goal: Laying or deleting a branch, siding or crossover off a single changes no other track's way; a way the player set is never changed automatically.
   - Other: notes/T-7128-plan.md
@@ -738,7 +730,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7319 [P1] {L:track-rework} {after:a-2026-12-20-54} A blueprint station never stops a running line (taking, 2026-12-20, agent t7319)
+- T-7319 [P1] {L:track-rework} {after:a-2026-12-20-54} A blueprint station never stops a running line (taking, 2026-12-21, agent t7319diag)
   - Context: Landing 11b0 of notes/T-7231-plan.md: placing a blueprint station inside a running line's turnback stretch breaks that line at the click, before Construct (in the code since 12-18, not tried in the beta). Running lines keep their route until Construct. Changes rule R33, asked in a-2026-12-20-54. Neon, about 90 min.
   - Goal: Placing a blueprint station changes no running line before Construct
   - Other: Plan: notes/T-7231-plan.md
@@ -806,7 +798,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Item 3 of the 12-20 deletions survey: the app works out station complexes in TypeScript beside the same rule in the simulation, kept matching by hand. Have the simulation hand over its answer and delete the copy, about 800 lines. Needs a plan: edits away from stations must stay as fast.
   - Goal: The app reads complexes from the simulation and its own copy is deleted
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
-- T-7331 [P3] {L:cleanup} Demand setup loses two settings nothing turns off
+- T-7331 [P3] {L:cleanup} Demand setup loses two settings nothing turns off (taking, 2026-12-21, agent t7331)
   - Context: Left by T-7309: the app only ever passes true to set_chunked and set_sampled in sim/src/demand/api/setup.rs, and a comment there names a deleted switch. Delete both settings and their off sides. Helium, about 20 min; the demand tests prove it.
   - Goal: One path for grouping and sampling pairs; no figure moves
   - Other: notes/T-7309.md
@@ -920,9 +912,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7323 [P3] {L:checks} Judge the Helium reads of 20 simulation plans
   - Context: Her yes 12-20. Three quick reads per simulation plan (undo, old saves, other readers): artifacts/trainworld/gemini/helium-read-*.md, tally in notes/T-7323.md. Keep them only if first reviews with a plan change fall from 30% to under 20%; else delete the step.
   - Goal: The step is kept or deleted on its numbers after 20 plans
-- T-7324 [P2] {L:checks} Simulation changes are tested and landed in groups (taking, 2026-12-21, agent t7324)
-  - Context: Second landing of T-7322's plan, split 12-20: ready simulation trees are stacked, tested once and moved to master in one step; a failed run finds the bad tree. Ready trees wait up to 30 minutes for others. Her yes 12-20; three days, then judge by the plan's numbers.
-  - Goal: Under 0.6 full Rust runs per landed simulation change
+- T-7324 [P2] {L:checks} Judge the three-day trial of landing groups
+  - Context: The tool is in: simulation trees named in one finish call are stacked, tested once and landed in one step, and a failing tree is set aside by name. Left is the trial, 12-21 to 12-24: count full Rust runs per landed simulation change with artifacts/trainworld/scratch/t7324/count.py, then keep it or take it out.
+  - Goal: Under 0.6 full Rust runs per landed simulation change over three days, or the group code is taken out
   - Other: Plan: notes/T-7324-plan.md
 - T-7325 [P3] {L:checks} Repair standing check smoke.mjs
   - Context: smoke.mjs failed on 722e972e04a802eb3ca748af3b4682e48fe7f8f2, last passed never. Log artifacts/trainworld/standing/2026-12-21T02-48-39-557Z/smoke.mjs.retry.log cores: 3 (4,5,15, mask 0x8030), from the ledger, demandWorkers 2 FAIL smoke check ran readdir is not defined SMOKE FAILED: 5 of 20 checks, 708 s

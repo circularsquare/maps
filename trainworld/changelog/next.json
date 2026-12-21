@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c936",
+      "text": "Copied lines show up before the game finishes calculating their trains.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7238",
+      "by": "t7238",
+      "at": "2026-12-21T07:55:14Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false
+    },
+    {
       "id": "c935",
       "text": "The 90 second gap and Space trains evenly no longer move a train past midnight",
       "edited": null,
