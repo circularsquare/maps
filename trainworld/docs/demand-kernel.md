@@ -316,7 +316,7 @@ levels:
    platform walks nothing, platforms 80 m apart cost 2.0 perceived minutes, 120 m 3.0 and a linked
    pair 1 km apart 25, each with the fixed 2. **In a station building** (T-2220, T-2276) the fixed
    minutes count `upgrades::BUILDING_CHANGE` (0.5): the clock worker sets `upgrades::IN_BUILDING` in
-   the snapshot upgrades of each building's members (game/buildings.ts, never saved), and a boarding
+   the snapshot upgrades of each building's members (`building::members`, never saved), and a boarding
    at such a station pays 1 fixed minute (`Graph::change_f`; the first boarding's take-back alike;
    any transfer fare whole), and its waits count as in a waiting room (`wait_factor`, 0.8). Walks
    are whole: cut too, they made a building's effect hang on which platforms its outline took in.

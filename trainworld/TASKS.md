@@ -704,7 +704,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7339 [P2] {L:track-rework} {after:T-7329 and T-7334} Construct brings only the crossovers a line needs
   - Context: Second landing of T-7334's plan. With a blueprint bypass drawn, the crossover a running line needs isn't built at Construct, so the line stops; and a crossover it doesn't need can be built and charged. By reading only. About 75 min, Neon.
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
-  - Other: notes/T-7334-plan.md section 5
+  - Other: notes/T-7334-plan.md section 5. Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
+- T-7342 [P3] {L:track-rework} {after:T-7329} The switched-off price counts replacement crossovers
+  - Context: After T-7329: with part of a blueprint switched off, and a switched-on blueprint station covering a built crossover, the Build tab's price of what is off is too low by the crossover laid again (about US$20M each), or missing. The Construct price and the charge are right. Neon, about 35 min.
+  - Goal: The Build tab's switched-off price is right when Construct has to lay a crossover again
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -883,9 +886,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7325 [P3] {L:checks} Repair standing check smoke.mjs
   - Context: smoke.mjs failed on 722e972e04a802eb3ca748af3b4682e48fe7f8f2, last passed never. Log artifacts/trainworld/standing/2026-12-21T02-48-39-557Z/smoke.mjs.retry.log cores: 3 (4,5,15, mask 0x8030), from the ledger, demandWorkers 2 FAIL smoke check ran readdir is not defined SMOKE FAILED: 5 of 20 checks, 708 s
   - Goal: Each listed check passes on master or is deleted if nothing needs it.
-- T-7340 [P3] {L:checks} The load check says what its page errors are (taking, 2026-12-21, agent t7340)
-  - Context: Every load check since 12-19 counts 1-2 page errors on New York and Tokyo and prints only the number. Print each error's text once, find what they are, and say whether a player meets them. Helium, about 20 min.
-  - Goal: A page error in the load check can be read in its output, and today's one or two are explained or fixed
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
