@@ -6,13 +6,5 @@
     "since": "2026-12-21",
     "by": "orch1",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-21-8",
-    "title": "Should 0.5.1 wait for the new line drawing?",
-    "text": "You said you'd prefer it in 0.5.1. Measured since: about 20 hours of agent work, at least 13 of them one after another, and loading Asia fast enough is still a guess until the first two pieces are timed. I'd let 0.5.1 go without it: the merge is risky enough, and a new look on the same day would mix two kinds of complaints. The small fix for the lone green line that thins for no reason could go into 0.5.1 instead.",
-    "since": "2026-12-21",
-    "by": "orch1",
-    "role": "main"
   }
 ]

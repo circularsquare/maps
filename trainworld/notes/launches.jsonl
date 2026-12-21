@@ -1952,3 +1952,40 @@
 {"t": "2026-12-21T08:22:18Z", "name": "t7310", "tasks": ["T-7310"], "tree": "t7310"}
 {"t": "2026-12-21T08:29:54Z", "name": "t7265", "tasks": ["T-7265"], "tree": "t7265"}
 {"t": "2026-12-21T08:30:01Z", "name": "t6596", "tasks": ["T-6596"], "tree": "t6596"}
+{"t": "2026-12-21T09:06:07Z", "name": "t7332", "tasks": ["T-7332"], "tree": "t7332"}
+{"t": "2026-12-21T09:09:30Z", "name": "t7265cmp", "tasks": ["T-7265"], "tree": "t7265", "readonly": "bench", "bench_only": "Compare New York's first load on Auto, master against the tree"}
+{"t": "2026-12-21T09:35:46Z", "name": "t7202", "tasks": ["T-7202"], "tree": "t7202"}
+{"t": "2026-12-21T09:57:49Z", "name": "t7306rng", "tasks": ["T-7306"], "tree": "t7306rng", "readonly": "bench", "bench_only": "0.5.0.5 against itself for the normal range"}
+{"t": "2026-12-21T10:16:50Z", "name": "t6926", "tasks": ["T-6926"], "tree": "t6926", "trivial": "one-line condition and its test, spelled out in notes/T-6924-plan.md; Helium trial task 2"}
+{"t": "2026-12-21T10:29:16Z", "name": "t4485", "tasks": ["T-4485"], "tree": "t4485"}
+{"t": "2026-12-21T10:59:03Z", "name": "t7326", "tasks": ["T-7326"], "tree": "t7326"}
+{"t": "2026-12-21T11:00:41Z", "name": "t7310bench", "tasks": [], "tree": "t7306rng", "readonly": "bench", "no_task": "T-7310 landed; its edit bench follows", "bench_only": "New York edit bench of master with T-7310"}
+{"t": "2026-12-21T11:06:17Z", "name": "t7336", "tasks": ["T-7336"], "tree": "t7336", "trivial": "one-line condition named in review/nyc-solves-2-or-3.md; Helium trial task 3"}
+{"t": "2026-12-21T11:07:58Z", "name": "t7329", "tasks": ["T-7329"], "tree": "t7329"}
+{"t": "2026-12-21T11:08:04Z", "name": "t6260", "tasks": ["T-6260"], "tree": "t6260"}
+{"t": "2026-12-21T11:11:36Z", "name": "t6946trace", "tasks": ["T-6946"], "tree": "t7306rng", "readonly": "bench", "bench_only": "one traced pan run on Anita's Asia save, build m-1221e; also decides T-7011"}
+{"t": "2026-12-21T11:24:04Z", "name": "t7237", "tasks": ["T-7237"], "tree": "t7237"}
+{"t": "2026-12-21T11:33:43Z", "name": "t7080", "tasks": ["T-7080"], "tree": "t7080"}
+{"t": "2026-12-21T12:13:05Z", "name": "t6260bench", "tasks": ["T-6260"], "tree": "t6260", "readonly": "bench", "bench_only": "landing comparison of master and the T-6260 tree"}
+{"t": "2026-12-21T12:33:48Z", "name": "t7335", "tasks": ["T-7335"], "tree": "t7335", "trivial": "the second landing of notes/T-7310-plan.md, whose check passed"}
+{"t": "2026-12-21T12:39:10Z", "name": "t7316", "tasks": ["T-7316"], "tree": "t7316"}
+{"t": "2026-12-21T12:42:11Z", "name": "t7340", "tasks": ["T-7340"], "tree": "t7340", "trivial": "print error texts a check already collects, then read what they are"}
+{"t": "2026-12-21T13:13:16Z", "name": "t7341", "tasks": ["T-7341"], "tree": "t7341"}
+{"t": "2026-12-21T13:25:49Z", "name": "t7334", "tasks": ["T-7334"], "tree": "t7334"}
+{"t": "2026-12-21T13:26:08Z", "name": "t6959", "tasks": ["T-6959"], "tree": "t6959", "diagnosis": "The two earlier runs did finish: they built and landed the first part (a try no longer runs a full trial, 28.2 to 5.9 s on 500 pieces of the Asia save). This is the plan's second landing, not a retry: it changes what every derive recomputes, which those runs did not touch."}
+{"t": "2026-12-21T13:39:06Z", "name": "t6959bench", "tasks": ["T-6959"], "tree": "t6959", "diagnosis": "The plan's stop rule ended the last run before any edit: line checks, not stub turns, are now the largest part of a quote. This is not a further build: it times the quote in the game, which decides whether a third landing is worth planning at all.", "trivial": "one measurement of code already on master"}
+{"t": "2026-12-21T14:07:01Z", "name": "t6558c", "tasks": ["T-6558"], "tree": "t6558c"}
+{"t": "2026-12-21T14:25:07Z", "name": "t7349", "tasks": ["T-7349"], "tree": "t7349", "trivial": "removes two strings and their stage"}
+{"t": "2026-12-21T14:26:02Z", "name": "t7316bench", "tasks": ["T-7316"], "tree": "t7316", "readonly": "bench", "bench_only": "New York and Asia edit speed, master against T-7316"}
+{"t": "2026-12-21T14:29:56Z", "name": "t7350", "tasks": ["T-7350"], "tree": "t7350", "readonly": "design"}
+{"t": "2026-12-21T14:53:46Z", "name": "t7347", "tasks": ["T-7347"], "tree": "t7347"}
+{"t": "2026-12-21T14:53:54Z", "name": "t7348", "tasks": ["T-7348"], "tree": "t7348"}
+{"t": "2026-12-21T15:17:47Z", "name": "t7299b", "tasks": ["T-7299"], "tree": "t7299b", "trivial": "second landing of notes/T-4485-plan.md"}
+{"t": "2026-12-21T15:18:03Z", "name": "t7227", "tasks": ["T-7227"], "tree": "t7227", "diagnosis": "The failed runs assumed a reader that misses a blueprint crossover only costs something in rare places; Terminal turning walks whole pieces and most crossovers are drawn in front of a platform, so tests at Terminals failed. Turning now walks node to node (T-7326, on master); this brief builds only landing 2 on top of it."}
+{"t": "2026-12-21T15:19:35Z", "name": "t7347", "tasks": ["T-7347"], "tree": "t7347"}
+{"t": "2026-12-21T15:46:30Z", "name": "t7357", "tasks": ["T-7357"], "tree": "t7357", "trivial": "two snap distances, a 30 minute change she asked for with the figures"}
+{"t": "2026-12-21T15:53:21Z", "name": "t7345", "tasks": ["T-7345"], "tree": "t7345"}
+{"t": "2026-12-21T16:07:20Z", "name": "t7363", "tasks": ["T-7363"], "tree": "t7363", "readonly": "bench", "bench_only": "Convert every 0.4 save held and list what breaks"}
+{"t": "2026-12-21T16:25:24Z", "name": "t7357", "tasks": ["T-7357"], "tree": "t7357", "diagnosis": "The premise was that pinning a click can stand in for a shorter reach. The review and Neon's diagnosis show it breaks skipped bus stations, the removed first stop and later stations, because the sim still pulls stops at 200 m. This run gives the sim the 120 m reach and takes the pinning out."}
+{"t": "2026-12-21T16:40:50Z", "name": "t7360", "tasks": ["T-7360"], "tree": "t7360"}
+{"t": "2026-12-21T16:41:03Z", "name": "t7364", "tasks": ["T-7364"], "tree": "t7364"}

@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c947",
+      "text": "Stations joined by a ferry port share one name",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7348",
+      "by": "t7348",
+      "at": "2026-12-21T16:39:41Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
+      "id": "c946",
+      "text": "constructing a station no longer sends a running line onto blueprint track when it can still run on built track",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7334",
+      "by": "t7334",
+      "at": "2026-12-21T16:39:40Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c945",
       "text": "Lengthening a blueprint station over a built crossover leaves the crossover in place and charges nothing until Construct",
       "edited": null,

@@ -552,10 +552,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-7348 [P3] {L:schematic-layout} Stations joined by a ferry port share one name (taking, 2026-12-21, agent t7348)
-  - Context: A ferry port between two stations too far apart to join by themselves makes one complex, but they keep two names. Her 12-21: "do whatevers consistent". Neon, about 40 min; needs a short plan.
-  - Goal: Every station complex has one name, however it was joined
-- T-7353 [P3] {L:schematic-layout} {after:T-7348} A station complex never takes its port's name
+- T-7353 [P3] {L:schematic-layout} A station complex never takes its port's name
   - Context: A complex opened from its ferry port shows the port's name instead of the complex's one name. A port can also name the complex in the Stations tab, the far-out map label and the diagram (artifacts/trainworld/review/t7348-opus-review.md, finding 1). Follows her 12-21 "do whatevers consistent". Astra, about 30 min.
   - Goal: A station complex shows the same name everywhere, whichever part it is opened from
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
@@ -646,11 +643,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7256 [P3] {L:track-rework} Shift-click makes a stop one way on loop lines too
   - Context: Her 12-20 yes to a-2026-12-20-25: 'shift click should be consistent and i dont see a reason why it shouldn't work here. not high prio'. On a line that runs in a loop, shift-clicking a stop does nothing today and the hover shows no hint; after T-7181 the marks are kept, so the click can work. Needs a plan.
   - Goal: Shift-click makes a stop one way on any line, loops included
-- T-7334 [P2] {L:track-rework} Construct never sends a running line onto unbuilt track (taking, 2026-12-21, agent t7334)
-  - Context: From T-7319's third review: constructing a station or line that breaks a running line's route reroutes it over unbuilt track when that is quicker, so the line stops, and a crossover on that route is built and charged. Older behavior. The reroute should use built track, plus what is being constructed. About 60 min.
-  - Goal: A running line keeps running through any Construct that leaves it a built route
-  - Other: artifacts/trainworld/review/t7319-opus-review3.md item 3; also t7319-opus-review4.md item 4 (an end with no room for a crossover cancels the one waiting at the other end)
-- T-7337 [P2] {L:track-rework} {goal:T2} {after:T-7227 and T-7334} Drawing a crossover leaves a running line alone
+- T-7337 [P2] {L:track-rework} {goal:T2} {after:T-7227} Drawing a crossover leaves a running line alone
   - Context: Found while planning T-7334, by reading only: a blueprint crossover (or added track) that saves a running line a second or more moves the line onto it as it is drawn, so the line stops until Construct. T-7227's plan noted it too. About 60 min, needs a short plan.
   - Goal: A running line keeps running when a crossover is drawn on its track, and takes it once it is constructed
   - Other: notes/T-7334-plan.md section 10
@@ -658,7 +651,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7319's fourth review: with blueprint stations near both ends of a running line and no room for a crossover at one end, the one laid for the other end isn't kept, so constructing the station there stops the line. Rare. About 75 min.
   - Goal: Constructing a station keeps a running line running wherever the crossover at that end fits
   - Other: notes/T-7334-plan.md section 10
-- T-7339 [P2] {L:track-rework} {after:T-7334} Construct brings only the crossovers a line needs
+- T-7339 [P2] {L:track-rework} Construct brings only the crossovers a line needs
   - Context: Second landing of T-7334's plan. With a blueprint bypass drawn, the crossover a running line needs isn't built at Construct, so the line stops; and a crossover it doesn't need can be built and charged. By reading only. About 75 min, Neon.
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
   - Plan: notes/T-7334-plan.md
@@ -676,17 +669,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7350 [P1] {L:track-rework} {after:T-7360} 0.4 saves where single track splits into double convert whole
   - Context: Her 12-21: "people say that when they have this it breaks on conversion". Every 0.4 player meets this at the merge. Neon is finding the cause and the reports first.
   - Goal: A 0.4 save with single track splitting into double opens with its lines still running
-- T-7352 [P2] {L:track-rework} {after:T-7334} Stop edits keep a running line on built track
+- T-7352 [P2] {L:track-rework} Stop edits keep a running line on built track
   - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, or switching the driving side, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 60 min; needs a short plan.
   - Goal: Editing a running line's stops never moves it onto track that isn't built while a built way exists
 - T-7354 [P2] {L:track-rework} {after:T-7345} Add a track works on a box with a crossover
   - Context: Selecting double track with a box shows no + when a crossover is inside the box. Her 12-21: "yes it should show up and leave the crossover alone". Astra, about 30 min; needs a short plan.
   - Goal: + shows for box selected track with a crossover in it, and adds the track beside the crossover without changing it
-- T-7359 [P3] {L:track-rework} {after:T-7334} A planned line isn't given a slower route by mistake
+- T-7359 [P3] {L:track-rework} A planned line isn't given a slower route by mistake
   - Context: From T-7334's report: two places work out whether a route relies on unbuilt track, and in the planned view they disagree. cycle.rs paths_past counts a pair of track pieces the search took as ordinary track, so a detour offer or reroute can accept a slower route. Likely one owner: the search's own answer, stored. About 45 min.
   - Goal: Planned lines take the quickest route their track allows
   - Other: trainworld/notes/T-7334.md
-- T-7360 [P1] {L:track-rework} 0.4 lines keep running where single tracks join a double
+- T-7360 [P1] {L:track-rework} 0.4 lines keep running where single tracks join a double (taking, 2026-12-21, agent t7360)
   - Context: Second half of T-7350. On master (T-7286, landed 12-21, not in a release) split single tracks from 0.4 saves load as two-way, so lines L87, L102 and L169 of the Singapore save probably stop: read from the code, not yet run. First a 15 minute probe, then the fix it points to. Neon, about 100 min.
   - Goal: A 0.4 save's lines run after converting, wherever single and double track meet
   - Other: Plan: notes/T-7360-plan.md
@@ -855,15 +848,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7346 [P3] {L:checks} Repair or delete outdated game checks
   - Context: Run on master 12-21, t3137-single-join, t3162, t2232, t3007 and t2233 all fail: they read fields the game no longer has, or stop before their point. t3137-way-switch needs a look too. t3166 is in T-7345. Logs: artifacts/trainworld/scratch/orchestrator/*-on-master.log. Astra, about 60 min.
   - Goal: Each of the six passes on master, or is deleted because a Rust test or nothing needs it, so a failing check means a fault again
-- T-7364 [P2] {L:checks} One command starts a task
+- T-7364 [P2] {L:checks} One command starts a task (taking, 2026-12-21, agent t7364)
   - Context: Her 12-21: 'automating / streamlining the task start and review and land processes might be significantly beneficial yeah'. brief.py prints a launch line that is fixed and run by hand, often with files missing when a plan's path lacks trainworld/. It writes the launch itself, with whole paths, and runs it. Astra, about 45 min.
   - Goal: Starting a planned task is one command with a two-line answer, and no file is dropped without a refusal that names it
 - T-7365 [P2] {L:checks} {after:T-7364} One command reviews a finished tree and lands it
   - Context: Same words of hers as T-7364. A Code written report takes 3-5 steps by hand: save the diff, pick and start the right model's review, mark the report read, then send the fixes or the closing steps, and later run finish. One command does them, printing only findings on a fail. Astra, about 75 min.
   - Goal: Taking a tree from its report to landed is one command per stage, each answering in a few lines
-- T-7366 [P3] {L:checks} Unrelated commits don't make a landing start its checks over
-  - Context: 12-21: T-7334's landing repeated its checks twice, for commits to pipeline/borders.json and a .claude hook. notesOnly in agent-tree.mjs passes only .md files and trainworld's notes, docs and wiki. Let it also pass files the checks never read: most of maps outside trainworld, and world data files when the landing has none. Helium, 30 min.
-  - Goal: A landing repeats its checks only when master changed something those checks read
+- T-7366 [P2] {L:checks} Commits and paused runs wait for a landing by themselves
+  - Context: Her 12-21: 'depending on u to remember sending "landed" is kinda stupid. could that be automated?' T-7334's checks started over twice, for world data's borders.json and a .claude hook, and two sessions were asked by message to hold commits. Unrelated files stop counting; the rest is held and released by the landing itself, paused world runs too. Needs a plan.
+  - Goal: No landing repeats its checks for an unrelated commit, and nothing held for a landing needs a message to start again
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

@@ -312,3 +312,7 @@ Stalled: session 2a913c65-41fe-4746-8c9a-e0c3d3a0b4ec, name gemini-orch, unanswe
 - 2026-12-08 20:15 maps-e4: advisor at takeover (claims, T-5827 on Opus, T-5681 filing, background timeouts). Changed: background helper calls now carry a $-level timeout; T-5681 design goes to her as a whole before T-5685 builds (its PASS line is the designer's, Fable's file is FAIL on the first version); stalled world asks go in the message; 16 px question filed as an ask.
 
 Stalled: session beb01bcf-9fe9-4cae-88d7-e7e9016d1f92, name world, quiet for 250 minutes with 1 agents listed, seen 2026-12-14 13:24 UTC by the watchdog
+
+Stalled: session c25b79bf-b928-4220-bf01-7cacc4b7c236, name trainworld, hit its usage limit on account 1, seen 2026-12-20 12:24 UTC by the watchdog
+
+Stalled: session ff571e64-be24-4ab7-8b2f-0c3b636b9d04, name world, hit its usage limit on account 1, seen 2026-12-20 13:24 UTC by the watchdog
