@@ -1,5 +1,7 @@
 # T-7366 plan: a landing starts over only for something its checks read, and holds nobody's commits
 
+**Call made mid-build, 12-21 12:13 (orchestrator, to t7366):** T-7356 lands first, in about 10 minutes. In checks/agent-tree.mjs it only exports wasmMarkers and readStamp. Before you report, rebase with agent-tree.mjs rebase t7366 and keep both changes. If its commit is not on master yet when you are done, report anyway; I will ask for the rebase then.
+
 **Calls after Neon's check, 12-21 (orchestrator); they win over the tables below:**
 - `tools/agent_cargo.py`, `tools/twpaths.py`, `tools/progress.py` and `tools/win_pin.py` always restart the checks: every sim/ landing runs them.
 - `restarts` also takes whether the landing has `--deletes`. With it, every code file under trainworld/ outside notes/ counts.
