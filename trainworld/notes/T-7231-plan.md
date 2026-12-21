@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-20 23:36 (orchestrator, to t7319):** Heads-up: quick reads of your plan raised points it may have missed (notes/T-7319-read-readers.md and T-7319-read-saves.md in the main tree). A planner is checking them now and you will get the settled version in about 15 minutes. Until then build the parts that don't depend on it: the failing tests for the three cases on master, stub_walk and merge_stub_parts, shunt_next and shunt_walk. Leave relay_station_ops, turn_point and far_turn_run until the message comes.
 
+**Call made mid-build, 12-20 23:47 (orchestrator, to t7319):** The plan is settled: read the section "Settled 12-20 after three quick reads (for t7319)" at the top of landing 11b0 in C:\Users\anita\projects\maps\trainworld\notes\T-7231-plan.md (the main tree's copy; your tree's is older). Build relay_station_ops, turn_point and far_turn_run as it says, with its tests. In short: a new lay_ahead lays the blueprint crossover for running lines without writing the line; unneeded_turnbacks is the one owner of whether a crossover is still wanted; turnless and the old-save check ask platform_turn; push_shunt_legs and far_turn_run go by piece and part. Nothing new is stored. You may change the extra functions it names. If the work passes about 120 minutes, first leave out the reroute on load (its point 3) and say so in your report. R33's wording stays exactly as approved.
+
 Written 12-20 against master 394f88bcd by p7231 (Opus, read-only). Nothing built, run or measured. Design: notes/edit-independent-of-save-size-2026-12-14.md section 2.
 Paths are under `trainworld/sim/src/track/` unless they say otherwise.
 
