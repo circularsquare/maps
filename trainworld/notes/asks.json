@@ -14,5 +14,13 @@
     "since": "2026-12-21",
     "by": "orch11",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-30",
+    "title": "New goal wording for bundled lines, and this look?",
+    "text": "Picture: C:/Users/anita/projects/maps/artifacts/trainworld/review/woodside-bundle/woodside-warsaw-new-rule.png (left 12-19, middle today on 8800, right the new rule, a mock-up). Goal now: 'Lines get as close to covering their own track as they can, spreading out only where they would overlap.' New: 'A line leaves its track only to run beside lines it would otherwise overlap. They run as one bundle, in one steady order, until it can't cover all their tracks.' Woodside stays one bundle until about zoom 16.7. I'd say yes to both. T-7370 waits for this.",
+    "since": "2026-12-21",
+    "by": "orch11",
+    "role": "main"
   }
 ]
