@@ -57,6 +57,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `net/service.rs`: service rows, train slots, hours
 - `net/spread.rs`: station platform spread and S-curve caps
 - `net/stations.rs`: station/platform records and checks
+- `net/steps.rs`: shared built-track train step composition and cache (`Network::train_steps`, `StepCache`)
 - `net/store.rs`: storage, stable ids, edge/line/bus/ferry reads
 - `net/validate.rs`: geometry validation and turn checks
 - `nudge.rs`: departure phase nudges (weekday/weekend)

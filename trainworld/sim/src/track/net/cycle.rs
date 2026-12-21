@@ -524,15 +524,11 @@ impl Ord for Heap {
 }
 
 type Part<T> = Option<Box<[T]>>;
-type Exit = (PathEntry, f64);
+use super::steps::Exit;
 
 #[derive(Default)]
 struct Successors {
-    moves: Part<(Exit, bool)>,
-    turns: Part<Exit>,
-    ways_out: Part<Exit>,
-    stubs: Part<(Exit, f64, bool, bool)>,
-    shunts: [Part<(Exit, f64)>; 2],
+    steps: StepCache,
     candidates: [Part<(PathEntry, f64, Candidate, Option<f64>)>; 2],
 }
 
@@ -812,29 +808,24 @@ impl<'a> Pass<'a> {
     /// through move at a planned junction (`shunt_out`) cost 0 extra.
     #[allow(clippy::type_complexity)]
     fn next(&self, parts: &mut Successors, st: PathEntry, turn_s: Option<f64>, with: Option<(bool, &Candidates)>, shunt: Option<(usize, f64)>, from_shunt: bool) -> Vec<(Exit, f64, Option<Candidate>, bool, bool)> {
-        let net = self.net;
-        let exit = |q| (!self.barred(q) && net.entry_d(q).is_some()).then(|| (q, net.entry_time(q)));
-        let moves = parts.moves.get_or_insert_with(|| {
-            net.moves_from_bent(st).filter_map(|(q, _, bent)| Some((exit(q)?, bent))).collect()
+        let rules = StepRules {
+            may_turn: turn_s.is_some(),
+            shunt: shunt.map(|(slot, _)| ShuntRule { slot, shunt_m: self.shunt_m, stops: self.c.runs[slot] }),
+            from_shunt,
+            far: self.far_turn(),
+        };
+        let mut out = Vec::new();
+        let mut shunts = Vec::new();
+        self.net.train_steps(&mut parts.steps, st, rules, |s| {
+            let q = (s.q, s.time_s);
+            match s.kind {
+                StepKind::Move { bent } => out.push((q, if bent { BEND_TIE_S } else { 0.0 }, None, false, false)),
+                StepKind::Turn => out.push((q, turn_s.unwrap(), None, true, false)),
+                StepKind::ShuntOut => out.push((q, 0.0, None, false, false)),
+                StepKind::Stub { rev, slow_s } => out.push((q, if rev { turn_s.unwrap() } else { slow_s }, None, rev, false)),
+                StepKind::Shunt { secs, .. } => shunts.push((q, shunt.unwrap().1 + secs - s.time_s, None, true, true)),
+            }
         });
-        let mut out: Vec<_> = moves.iter().map(|&(q, bent)| (q, if bent { BEND_TIE_S } else { 0.0 }, None, false, false)).collect();
-        if let Some(tc) = turn_s {
-            let turns = parts.turns.get_or_insert_with(|| net.turns_from(st).filter_map(|(q, _)| exit(q)).collect());
-            out.extend(turns.iter().map(|&q| (q, tc, None, true, false)));
-        }
-        if from_shunt {
-            let ways = parts.ways_out.get_or_insert_with(|| net.shunt_out(st).filter_map(exit).collect());
-            out.extend(ways.iter().map(|&q| (q, 0.0, None, false, false)));
-        }
-        // Include reversals even if the first state here cannot turn. Their price belongs to the state.
-        let stubs = parts.stubs.get_or_insert_with(|| {
-            net.stub_steps(st, Some(0.0)).filter_map(|(q, _, slow)| {
-                Some((exit(q)?, slow, net.turns_back(st, q), net.stub_shunt_out_ok(st, q)))
-            }).collect()
-        });
-        out.extend(stubs.iter().filter(|x| !(from_shunt && x.3)).filter_map(|&(q, slow, rev, _)| {
-            Some((q, if rev { turn_s? } else { slow }, None, rev, false))
-        }));
         if let (Some((free, off)), Some(tc)) = (with, turn_s) {
             // The far turn reverses beyond the crossover, clear of the platform.
             out.extend(self.cands(parts, st, true, off).filter_map(|(q, s, mut cand, time)| {
@@ -849,21 +840,7 @@ impl<'a> Pass<'a> {
                 Some(((q, time), rev_s + s, Some(cand), true, false))
             }));
         }
-        if let Some((run, tc)) = shunt {
-            let e = self.shunt_m;
-            let shunts = parts.shunts[run].get_or_insert_with(|| net.shunts_from(st).filter_map(|h0| {
-                let (legs, rem) = net.shunt_walk(h0, e, self.c.runs[run], |p| self.barred(p))?;
-                let back0 = net.shunt_back(h0)?;
-                let last = *legs.last()?;
-                let back_last = net.shunt_back(last)?;
-                let mut total = net.shunt_time(last, rem) + net.shunt_time(back_last, rem);
-                for &h in &legs[..legs.len() - 1] {
-                    total += net.entry_time(h) + net.entry_time(net.shunt_back(h)?);
-                }
-                Some((exit(back0)?, total))
-            }).collect());
-            out.extend(shunts.iter().map(|&(q, total)| (q, tc + total - q.1, None, true, true)));
-        }
+        out.extend(shunts);
         out
     }
 

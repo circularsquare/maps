@@ -129,8 +129,8 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   Reach hides the ordinary track hover tag. While reach colors are shown, no Track display button is lit.
   Leaving restores the saved choice. Where rail strokes overlap, the nearest center wins.
   The search follows one-way track and joins, including
-  blueprints, and allows turns at served platforms and track ends where the routing tables permit them.
-  It excludes shunts and stub turns. Unreachable track is grey. The ramp runs linearly from pink at
+  blueprints, and turns back, shunts and makes stub turns wherever a train with a stop there could, by the router's own steps.
+  Unreachable track is grey. The ramp runs linearly from pink at
   zero to yellow at 300 m, then logarithmically through orange at 1 km, red at 3 km, dark red at 10 km, purple at 30 km and blue
   at 100 km to green from 300 km.
   The second row: coloured mode icons (`ModeIcons` over `trackTypeIcons()`) for **Regular**, **High speed**, **Tram** or **Busway** track [T-255, T-817, T-2926, T-3378, T-7067: Busway hides the snaps but beside, the count buttons and the ramp switch, and gives the snaps and count back when another type is picked; on a phone the type button shows the picked type's icon in its colour and opens the icon group above the bar], then three icon buttons, **Single track** (one line), **Double track** (two lines)
