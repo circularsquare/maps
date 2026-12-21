@@ -3,14 +3,15 @@
 Read when a standby is used or missing, when you hand over, and before starting a successor. Both orchestrators, except the last
 section. When to hand over and how to wind down: the `handoff` skill.
 
-## Two standbys always
+## Standbys: one for trainworld, two for world data
 
-The app refuses a session start from a turn an automatic event began, so two standbys wait for each role.
+The app refuses a session start from a turn an automatic event began, so standbys wait for each role: one for trainworld since its
+orchestrator compacts instead of handing over (trial, 12-21; `docs/orchestrator.md` "Your own cycling"), two for world data.
 
 - **What one is**: a session titled `standby: trainworld A` / `B` or `standby: world data A` / `B` (`set_session_title`). There is no list file:
   `list_sessions` shows them and their ids.
-- **When one is used**, start its replacement on your next turn that she began, only if `list_sessions` then shows fewer than two for the
-  role: `next_orchestrator.py trainworld --standby` prints the call (`--role world` too for the world role). Its prompt has it detach
+- **When one is used**, start its replacement on your next turn that she began, only if `list_sessions` then shows fewer than the
+  role's number: `next_orchestrator.py trainworld --standby` prints the call (`--role world` too for the world role). Its prompt has it detach
   itself to the top level, take the free A/B name and read the orchestrator docs at once, so nothing waits on your next turn
   and a takeover starts without reading time (her 12-18). Start it yourself:
   never a proposal card for it, never an ask to her to start or click one (her 12-16, a repeat).

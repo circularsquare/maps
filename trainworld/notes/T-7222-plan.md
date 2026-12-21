@@ -1,121 +1,120 @@
-# T-7222 plan: draw refusals goal Track 4 doesn't list
+# T-7222 plan: a branch past a platform may start at the junction already there
 
-**Her calls, 12-20 09:35 (a-2026-12-20-20, -21, -22):** the 30 km open-water limit stays and is now on Track 4's list (GOALS.md; T-7233 closed). A branch whose junction would sit beside another station's platform stays refused ("keep the refusal"). A branch clicked in the middle of a ramp stays refused too ("keep the refusal. it's fine as is"): drop the plan's move-to-the-ramp-end change. No ghost tag, no crossover-on-ramp task ("no, no"). Build only what is left of the plan.
+Written against tw/t7227 (rebased on master 766e6ae1d). None of the files this plan edits differ on master except draw.rs, route.rs and net.rs, which T-7227 shifts. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing was built or run.
 
-**Call made mid-build, 12-20 08:48 (orchestrator, to t7232):** Heads-up: tree t6565 (T-6565) also changes sim/src/track/wasm/route.rs bundle_ends and declared it at launch. Only touch bundle_ends if deleting the dead outer-parting code really needs it, and then keep that change as small as you can. You are the shorter task, so you will likely land first and t6565 rebases on you; name the bundle_ends change in your report.
+## What is left
+**Little, but not nothing: one small code change (about 45-55 min) and one line for GOALS.md.** The task doesn't need splitting.
 
-Read only, against master 78925cad2. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`. Nothing was built or run. Advisor not called.
+| Refusal | State |
+|---|---|
+| `StrokeTooShort` | Gone (T-7232) |
+| `WaterTooLong` | Stays, already on Track 4's list. Her words: "keep it, this is intentional. add it to list" |
+| `SplitRamp` | Stays, no code change. Her words: "keep the refusal. it's fine as is." Track 4 doesn't list it yet (question below) |
+| `BranchNoRoom`, another station's platform in the way | Stays. Her words: "keep the refusal." The ask she answered counted it as Track 4's "it intersects with a platform", with the message "A platform blocks this track." |
+| `BranchNoRoom`, a **junction** in the way | **Not covered by her answers and not on Track 4's list. This plan removes it** |
 
-## Plan check (Neon, notes/T-7222-check.md)
-Both gaps are right and are folded in below; its line numbers are refreshed in Readers.
-- **The walk's spot must be one `split_plan` accepts.** `split_plan_in` first snaps a cut to a piece boundary within 2 m, then refuses it within 1 m of a ramp, so 1.1 m past a ramp could snap back onto it. The snap and ramp test move into one helper both use (Changes), and a ramp reaching the node ahead puts the spot on that node.
-- **A slide off a ramp with no station has no station to name or blame.** It returns no reference point, so `route_op_as` doesn't count that end as at a station (`at_station`, read by `short_end` for bridge refusals), and its 16-piece guard names the clicked piece.
+If the junction case is judged too rare to build, the task shrinks to the GOALS.md line, but goal Track 4 then stays untrue for it.
 
 ## For Anita first
-- **Question (goal Track 4).** Track 4: "A track you draw is refused only in these cases: ... curve too tight, slope too steep, ground track over water, not enough money." Your 11-02 call (T-1930, DECISIONS.md) refuses viaducts and cut and cover over more than 30 km of open water ("Dover Strait and Tsugaru stay refused"), and Track 4 doesn't list it. Remove the 30 km limit (bridges of any length, priced per km as now; bored tunnels already have none), or keep it and add it to Track 4's list? I'd remove it. Filed as a-2026-12-20-20; T-7233 waits for it.
-- **Question (reading of Track 4).** Track 4 lists "it intersects with a platform". A branch whose junction would sit beside another station's platform (inside its length plus 5 m on a platform's own track, plus 1 m on the others) stays refused. I count that as this case and give it that case's message, "A platform blocks this track." The other choice is to move the branch on past that whole station. I'd keep the refusal. Filed as a-2026-12-20-21.
-- **Differs from "built where you click".** A branch clicked on a ramp starts where the ramp ends, in the way you draw, up to the ramp's length away (about 200 m a level, 400 m on high-speed track). A junction can't sit on a slope in the game. The ghost shows the moved start before you click. In a-2026-12-20-21 as a Track 5 question.
-
-## The four refusals
-| Refusal | Raised in | Verdict |
-|---|---|---|
-| `BranchNoRoom` | wasm/draw.rs `branch_end`, after the slide past a platform (`locate_or_stop` stops at a junction, at a station's node, or in another station's clearance) | Junction part goes: the branch starts at that junction, as a click on it does. The rest is Track 4's platform case, raised as `TrackPlatformBlock`. This landing |
-| `SplitRamp` | wasm/draw.rs `on_ramp_end` (route ends), wasm/route.rs `drawn_tail_merge`, wasm/draw.rs `part_route` | Goes: the junction moves along the clicked track to where the ramp ends. This landing |
-| `StrokeTooShort` | wasm/draw.rs `part_route` only | No player meets it: `part_route` runs only for outer-pair parting, off since T-5255 (`route_outer_parting` false at wasm.rs:470; `set_route_outer_parting`, draw.rs:477, has no caller in app/ or any test, and with it off every pick is side by side). Goes with that dead path: T-7232 |
-| `WaterTooLong` | net/validate.rs `check_edge` | Can go (the bridge is laid and priced as now), but it reverses your 11-02 call: T-7233, after a-2026-12-20-20 |
-
-## Landings
-1. **T-7222 (this plan):** where a branch's junction goes. 85-95 min, Gemini Neon.
-2. **T-7232, {after:T-7222}, "Delete the unreachable outer-pair parting":** `part_route`, `PendingSplit`/`pending_splits`, `plan_flying_split` and `LinkJoin::Split` (wasm/flyover.rs), the side-by-side-false branches of wasm/route.rs `bundle_ends` and `end_target_offs` (its `parted` flag), `route_outer_parting` and its setter, the `allow_outer_parting`/`outer_parting` parameters and `paired_outer` (net/conns.rs), `Issue::StrokeTooShort` with its arms and `issues.strokeTooShort`, and the parting paragraph of docs/track-and-service.md. A refactor, nothing visible. About 40 min, Neon. Same files as landing 1, so after it.
-3. **T-7233, waits on a-2026-12-20-20:** delete `WaterTooLong`, `bridged_water`, `bridged_water_through`, `bridged_water_beyond` (their only reader is the check), `WATER_SPAN_MAX`, the arms in world/history.rs `recheck_issues`, wasm/rebuild.rs `culprits`, wasm/copy.rs `named`, `issues.waterTooLong`, the "Long water" bullet of docs/track-and-service.md, the wiki water page's line and the DECISIONS.md 11-02 entry (rewritten as replaced). About 25 min. If she keeps it, no code: Track 4's list gains the case (her edit).
+- **Question (goal Track 4).** Track 4 says "A track you draw is refused only in these cases", and a branch on a ramp isn't one of them, though you kept that refusal on 12-20. Add this line to the list? "it would branch off a ramp". The build doesn't wait for this, but Track 4 can't be marked achieved without it.
+- **No goal gets less true.** The plan adds no refusal and removes one.
+- **Nothing here differs from what she asked.** The earlier plan's move to the end of a ramp, the ghost tag and the crossover-on-ramp task are all dropped.
 
 ## Simplest model and invariant
-- **Invariant:** `branch_end` puts a branch's junction at the first spot along the clicked track, from the click in the way the branch leaves, where a junction can stand: off any ramp, 5 m from a node, clear of every platform. A node met on the way is such a spot. A draw from track is then refused only where a platform covers every spot before the next station.
-- **One owner.** The walk that already slides a branch past a platform (`locate_or_stop`) also steps off ramps and stops at junctions. `on_ramp_end`'s refusal becomes a second pass through that same walk. Nothing is stored, so nothing needs repair.
+- **Invariant:** a branch that slides clear of a platform starts at the first place on the clicked track where a click would be accepted. A junction already there is such a place. Only a platform stops the slide.
+- **When a player meets the refusal today:** only when the click names no single track.
+  - One case is clicking the marker of a station in the middle of a piece. `joinPoint` looks only at pieces that end at the node, so it finds none.
+  - The other is double or wider track zoomed out until its rails are under 1 px apart (`railHit`'s `same`).
+  - With a track named, `locate_or_stop` already accepts the junction or follows that track through it.
+- **The change makes both kinds of click agree.** One walk (`locate_or_stop`) stays the only owner, with no new stage and nothing stored.
 - **Why nothing simpler works:**
-  - A junction on the ramp itself: a node has one height (in fifths of a level), and each half of a cut piece fits its height again from its corners. Cutting a ramp would re-lay its heights and move placed rails (goal Track 1). Storing each track's height profile, as its sideways offsets are stored, would allow it, but that's a save-format change of its own.
-  - Keeping the junction refusal: it isn't a Track 4 case, and the junction is on the clicked track and already takes a branch when clicked directly.
-  - Sliding past the next station: the branch would start beyond a whole other station.
-- **Track rules: 0 rows added, 0 removed, 0 rule texts rewritten.** The move along the clicked track is the only sane reading of Track 4 and Track 5 once a junction is a node, and the platform slide it extends has no row either. R5's "clicked end" is about sideways position (its tests t6114, t6417, t6433). **R11**'s check column names the new ramp test (the gate wants a row for each new track test); its rule text stays.
+  - Rewording the message leaves a refusal Track 4 doesn't list.
+  - Sending a track from the app for station clicks would invent a pick the player didn't make, and the zoomed-out case would remain.
+- **Track rules: 0 rows added, 0 removed, 0 reworded.** Starting at a junction is the plain reading of rows already there. The test goes into `branch_off_a_station`, which R91 already cites.
 
 ## Changes
-- **net/paths.rs `split_plan_in`:** its boundary snap and ramp test become one helper, `split_spot` (the chainage a cut at `s` really lands on, or `SplitPoint`), which `split_plan_in` calls unchanged in effect.
-- **wasm/stroke.rs `locate_or_stop`**
-  - A spot it would return as a split goes through `split_spot`; one on a ramp, or snapped onto one, moves on in the slide's way past the ramp's end (and past any piece boundary within the snap that would pull it back), and is tested again. Where the ramp reaches the node ahead, the spot is that node (`over` 0, so `Loc::Node`), never a step past it.
-  - Without a pick, a node with other than two ports and no platform is the spot (`Loc::Node`), no longer an `Err`. Station nodes and bare ends behave as today. Doc comment updated.
-- **wasm/draw.rs `branch_end`**
-  - End::Edge arm: a click on a ramp that no station's clearance reaches slides too (the click is the target, no station excluded), so the walk and the clearance checks after it apply. That slide returns no reference point: the end is not at a station, and the branch leaves forward because the slide's way already comes from the stroke.
-  - The refusal after the walk becomes `TrackPlatformBlock` naming the station in the way: the reach `hit_on_edge` found, or the station node the walk stopped at. The 16-piece guard names the clicked station, or with none `SplitPoint` on the clicked piece (a ramp-only slide stops at the first node, so no player meets it). `n` only fed the old refusal.
-- **wasm/draw.rs `on_ramp_end`** goes. Where it ran (wasm/route.rs `route_op_as`, both ends) and at the end of `resolve_plain_ends`, an End::Edge still on a ramp after `back_on_bare`/`split_room` goes through `branch_end` again, and its returned pick and reference point are used as the first pass's are.
-- **wasm/route.rs `drawn_tail_merge`:** its ramp refusal goes; `resolve_plain_ends` no longer returns a ramp spot.
-- **wasm/draw.rs `part_route`:** its `SplitRamp` becomes `SplitPoint` (what `split_plan` returns there; T-7232 deletes the function).
-- **net.rs `Issue`:** `SplitRamp` and `BranchNoRoom` go, with their arms in wasm/copy.rs `named` and wasm/rebuild.rs `culprits`.
-- **app/src/game/issues.ts `TEXT`:** both entries go. Keys: `node trainworld/checks/l10n.mjs drop issues.splitRamp issues.branchNoRoom`.
-- **docs/track-and-service.md** "Branching from a station": the refusal and ramp sentences become the invariant, naming `TrackPlatformBlock`. The parting paragraph's `SplitRamp` mention becomes `SplitPoint`. **docs/track-rules.md** R11 check column. **DECISIONS.md**, track: a branch clicked on a ramp starts where the ramp ends, because a junction is a node with one height.
-- **Changelog:** one item, track area (`tools/changelog.py add`).
+- **wasm/stroke.rs `locate_or_stop`**, for a walk with no named track, at a node without a platform:
+  - Three or more ports: the answer is that node (`Loc::Node`), even if the clearance reaches a little past it. No step beyond it, because there the way on is ambiguous.
+  - One port: `Loc::Loose`, as the named-track walk already answers.
+  - Two ports: walks on, as now.
+  - `Err` is then only a station's node or the 16-piece guard. Update its doc comment.
+- **wasm/draw.rs `branch_end`**, the match after the walk:
+  - The arm that turns an `Err` at a bare end into a node goes, since `Loc::Loose` covers it.
+  - The remaining refusals become `TrackPlatformBlock`, naming the station in the way: the one `hit_on_edge` returns, or the station node the walk stopped at. The 16-piece guard names the clicked station and never passes `u32::MAX` on.
+- **net.rs `Issue`:** `BranchNoRoom` goes, with its arms in wasm/copy.rs `named` and wasm/rebuild.rs `culprits`.
+- **app/src/game/issues.ts `TEXT`:** the `BranchNoRoom` entry goes, and its key through `l10n.mjs drop`.
+- **docs/track-and-service.md**, "Branching from a station": the "Refused where a junction..." sentence says instead that the branch starts at a junction it meets, and is refused only where another station's platform is in the way (`TrackPlatformBlock`) or on a ramp.
+- **Changelog:** one item, track area, `--fix`.
 
-## Readers (grep, file:line), with the owner
-- `locate_or_stop` (owner wasm/stroke.rs:560): wasm/draw.rs:1523.
-- `branch_end` (owner wasm/draw.rs:1298): wasm/route.rs:1118, :1125; wasm/draw.rs:1213 (`resolve_plain_ends`), :1320, :1520; wasm/spread_tests.rs:1787.
-- Its reference point (`from_a`/`from_b`): wasm/route.rs:1138 (`at_station`), read at :1344 (`short_end`); `leave_away`.
-- `split_plan_in` (owner net/paths.rs:568): through `split_plan`/`split_plan_at`, every split; the helper changes no result.
-- `on_ramp_end` (owner wasm/draw.rs:1630): wasm/route.rs:7 (use), :1120, :1133.
-- `resolve_plain_ends` (owner wasm/draw.rs:1199): wasm/route.rs:697; wasm/crossings.rs:490 (wants two node ends, unaffected).
-- `Issue::SplitRamp` (owner net.rs:1006): wasm/draw.rs:606, :1637; wasm/route.rs:770; wasm/rebuild.rs:940; wasm/copy.rs:85; app/src/game/issues.ts:65; key `issues.splitRamp` (en.json, every language, context.json).
-- `Issue::BranchNoRoom` (owner net.rs:1038): wasm/draw.rs:1522; wasm/rebuild.rs:960; wasm/copy.rs:91; app/src/game/issues.ts:109; key `issues.branchNoRoom`.
-- `Issue::TrackPlatformBlock` (owner net.rs:953, gains a raiser): net/validate.rs:189, :196; world/reroute.rs:687; world/history.rs:496; wasm/rebuild.rs:957; wasm/copy.rs:91; app/src/game/issues.ts:47; wasm/tests/platform_tests.rs:312, :314, :325. None reads it as "crossing only".
-- No app code, check or test names `SplitRamp` or `BranchNoRoom` besides those (grep of app/src, checks, sim tests).
+## The old check's findings
+- **2 m snap near a ramp's end:** no longer applies, because nothing moves off ramps.
+- **A slide with no station to name:** no longer applies, because every slide now starts from a station. Its warning about `u32::MAX` still does, and is in Changes.
+- **Line numbers:** refreshed below.
+
+## Readers (grep on tw/t7227), with the owner
+- `locate_or_stop` (owner wasm/stroke.rs:560): wasm/draw.rs:1489 only.
+- `branch_end` (owner wasm/draw.rs:1264): wasm/draw.rs:1179, :1286, :1486; wasm/route.rs:1100, :1107; wasm/spread_tests.rs:1986. `net/edit.rs:430` is an unrelated function of the same name.
+- `resolve_plain_ends` (owner wasm/draw.rs:1165) drops any refusal with `.ok()`: wasm/route.rs:679; wasm/crossings.rs:496. The second returns early unless both ends name a track (:490), so it can't meet the change. The first can now get a junction node where it got nothing.
+- `Issue::BranchNoRoom` (owner net.rs:1060): wasm/draw.rs:1488; wasm/copy.rs:91; wasm/rebuild.rs:955; app/src/game/issues.ts:108; docs/track-and-service.md:722; key `issues.branchNoRoom` in en.json, context.json and every language's messages and sources. No check or test names it.
+- `Issue::TrackPlatformBlock` (owner net.rs:974, gains a raiser): net/validate.rs:189, :196; world/history.rs:495; world/reroute.rs:699; wasm/copy.rs:91; wasm/rebuild.rs:952; app/src/game/issues.ts:45; docs/track-and-service.md:1139; wasm/tests/platform_tests.rs:312, :314, :325. All read it as "this station is in the way", which stays true.
+- `Issue::SplitRamp`: untouched (wasm/draw.rs:1603, wasm/route.rs:752).
 
 ## Deletes
-- wasm/draw.rs `on_ramp_end` and its import in wasm/route.rs.
-- `Issue::SplitRamp`, `Issue::BranchNoRoom` and their arms (wasm/copy.rs `named`, wasm/rebuild.rs `culprits`).
-- issues.ts entries `SplitRamp`, `BranchNoRoom`; keys `issues.splitRamp`, `issues.branchNoRoom` everywhere (`l10n.mjs drop`).
-- The ramp refusal in wasm/route.rs `drawn_tail_merge`.
+- `Issue::BranchNoRoom` and its arms in wasm/copy.rs `named` and wasm/rebuild.rs `culprits`.
+- The bare-end `Err` arm in wasm/draw.rs `branch_end`.
+- The issues.ts entry `BranchNoRoom` and the key `issues.branchNoRoom` in every language.
+- No old model is kept, and saves aren't involved.
 
 ## What the player will see
-A branch drawn from the middle of a ramp is now built: it starts where the ramp ends, in the way you are drawing, and the ghost shows that start before the click. A branch drawn from a platform where a junction sits just past it now starts at that junction. Both were refused before. A branch whose start would sit beside another station's platform is still refused, now with "A platform blocks this track." No other track moves.
+Click a station and draw a branch where a junction sits just past the platform: the branch now starts at that junction, as it does if you click the junction itself. Before, it was refused. A branch that would start beside another station's platform is still refused, with different words. A branch on a ramp is refused exactly as before. No placed track moves.
 
-Player text (reused or retired, nothing new):
-- "Can't branch off a ramp. Use a flat stretch of track." -> gone
-- "Track cannot branch off just past this platform, because a junction or another station is too close." (and its tram form) -> "A platform blocks this track." (reused, T-6945's)
+Player text (nothing new):
+- "Track cannot branch off just past this platform, because a junction or another station is too close." -> "A platform blocks this track." (reused)
+- "Track cannot branch off just past this stop, because a junction or another stop is too close." -> "A platform blocks this track." (reused)
 
 ## Not asked for
-- Should a tag on the ghost say why its start moved ("Starts where the ramp ends")? I'd leave it out: the ghost already shows the start.
-- A drawn crossover clicked on a ramp is still refused ("Too close to the end of a piece of track, or on a ramp."), the same fault in another tool and not one of the four. Move its ends off the ramp the same way, as its own task? I'd say yes.
-- Idea: junctions on ramps where you click, by storing each track's height profile on the track as its offsets are. Bigger, a save-format change; then no ramp slide at all.
-- Idea (consistency, no visible change): a test that lists each refusal a track draw can return beside the Track 4 case it is, so a new one with no case fails. Close checks found these by name four times (T-6534, T-6576, T-6779, T-6492).
+- **A branch near a planned junction.** Built track now keeps planned junctions as marks on the piece instead of cutting it. From reading, a branch that lands under 5 m from such a mark, but not exactly on it, is refused with "Too close to the end of a piece of track, or on a ramp." (`cut_at`, wasm/draw.rs:113). Near a built junction the start slides clear instead. Should this become its own task, so planned and built junctions act the same? I'd say yes, starting with one failing test. It touches both the walk and direct clicks, so it doesn't belong in this landing.
 
 ## Edit time and derived state
-- **Edit time ok.** The walk stays local: at most 16 pieces, one ramp check per spot, once per stroke end per preview, as today. No whole-world scan, no skipped cache, no whole-save work.
+- **Edit time ok.** The walk stays at 16 pieces at most, once per stroke end, and now stops sooner at a junction. No world scan, skipped cache or whole-save work.
 - **Derived state: none.**
 
 ## Production files
-- trainworld/sim/src/track/net/paths.rs#split_plan_in#split_spot
 - trainworld/sim/src/track/wasm/stroke.rs#locate_or_stop
-- trainworld/sim/src/track/wasm/draw.rs#branch_end#on_ramp_end#resolve_plain_ends#part_route
-- trainworld/sim/src/track/wasm/route.rs#route_op_as#drawn_tail_merge
+- trainworld/sim/src/track/wasm/draw.rs#branch_end
 - trainworld/sim/src/track/net.rs#Issue
 - trainworld/sim/src/track/wasm/copy.rs#named
 - trainworld/sim/src/track/wasm/rebuild.rs#culprits
-- trainworld/app/src/game/issues.ts#TEXT
-- trainworld/app/src/i18n/ messages, sources and context.json (only through `l10n.mjs drop`)
-- trainworld/sim/src/track/wasm/ramp_tests.rs#t7222_a_branch_off_a_ramp_starts_where_the_ramp_ends
 - trainworld/sim/src/track/wasm/edit_table_tests.rs#Edit#branch_off_a_station
-- trainworld/docs/track-and-service.md, trainworld/docs/track-rules.md (R11 check column), trainworld/DECISIONS.md
+- trainworld/app/src/game/issues.ts#TEXT
+- trainworld/app/src/i18n/context.json
+- trainworld/app/src/i18n/messages/en.json (this and the other languages' messages and sources only through `l10n.mjs drop`)
+- trainworld/docs/track-and-service.md
 
-## Tests, fixtures, done
-- **New, wasm/ramp_tests.rs `t7222_a_branch_off_a_ramp_starts_where_the_ramp_ends`** (cited in R11): a single drawn from a free end at level 0 to one at level 1, so it has one ramp (`geom::profile_ramps` finds it, as wasm/t4112_tests.rs `t6145_a_point_on_a_ramped_curve_moves_no_rail` does). A branch clicked at the ramp's middle, no pick, heading off to one side: laid; its junction is on the clicked track at least 1 m past the ramp's end in the drawing direction, or at the ramp's end node; rails before and after match (`snapshot_rails` / `assert_rails_kept`, wasm/offset_tests.rs). The same with the ramp click as the stroke's far end.
-- **wasm/edit_table_tests.rs `branch_off_a_station`:** a new edit, a branch clicked on the station's platform track with no pick, heading as `Branch` does. New rows on `Shape` layouts (2 and 4 tracks, each template, `Past::Joint(30)`): that edit twice (the second must start at the first one's junction), then `Undo` twice; and twice, then `RemoveStation`. All `Laid`; the table's own rail, I5 and line checks run on them.
-- **Stop rules:** an existing test that expects a refusal and now gets a laid track, or a rail-kept assert that fails, means stop and report (trainworld/CLAUDE.md, a failing test). If the second branch in the table doesn't land on the first's junction in 2 runs, stop and report the layout.
+**Overlap:** start after T-7227 lands. Tree t5900 also changes net.rs. T-7228 will change the tail merge in route.rs, which this plan leaves alone.
+
+## Tests, fixture, done
+- **Fixture:** wasm/edit_table_tests.rs `Shape`, outer template, 2 and 4 tracks, `Past::Fork(8)`. The platform ends 8 m before a built fork, so its 5 m clearance ends 3 m short of the fork, inside the 8 m within which the walk takes a node.
+- **New rows in `branch_off_a_station`**, using a new `Edit` that clicks the station with no track named and heads past the fork to the free west side, the mirror of `fork`'s own branch at (350, -700):
+  - The branch is laid and one of its ends is the fork's node. Then `Undo`, and in another row `RemoveStation`.
+  - The same stroke drawn the other way, ending on the station.
+  - The table's own checks cover placed rails, gaps and line breaks.
+- **First run, before the fix:** the new rows must be refused with `BranchNoRoom`, and the same stroke clicked on the fork itself must be laid. If either doesn't hold in 2 runs, stop and report the shape needed.
+- **Platform refusal:** no new test. The check stays and only its name changes. The worker confirms by reading that both remaining refusals name a real station.
+- **Stop rule:** an existing test that expected a refusal and now gets track, or any rail-kept failure, means stop and report.
 - **Done:**
   - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`
+  - `node trainworld/checks/l10n.mjs drop issues.branchNoRoom`, then `node trainworld/checks/i18n.mjs`
   - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, then `npm run check --prefix trainworld/app`
-  - `node trainworld/checks/l10n.mjs drop issues.splitRamp issues.branchNoRoom`, then `node trainworld/checks/i18n.mjs`
   - `node trainworld/checks/gates.mjs --change fix`
-- **Budget:** "Trip figures, sim" without `--full`; no NYC figure diff (draws only, no route or service change). The orchestrator may look at a ramp branch on 8800 after landing.
+- **Budget:** "Trip figures, sim" without `--full`. No New York figure diff, because no route or service code changes. No game run, so no master result is needed for one.
+
+## Closing the task
+- Goal Track 4 after this: the four refusals the task names are gone, listed, or (the ramp) waiting on the question above.
+- Don't ask her to mark Track 4 achieved yet. `SplitPoint` ("Too close to the end of a piece of track...") can still refuse a branch on a very short piece or near a planned junction, and no task holds that unless she says yes above.
 
 ## Estimate
-- **Similar finished work (launches.jsonl to landings.jsonl):** T-6170, a branch slid past a station's curve, 96 min (+206/-92); T-6779, a refusal deleted, 104 min (+110/-69); T-6534, 35 min (+2/-7).
-- **T-7222:** about +150/-60 lines with the tests: **90-100 min, Gemini Neon** (the check's two fixes add about 5-10). T-7232 about 40 min, T-7233 about 25 min, both Neon.
+- **Similar tasks, launch to landing:** T-6534 35 min (+2/-7), T-7232 44 min (+78/-332, an issue and its string deleted), T-7261 75 min (+41/-13).
+- **T-7222:** about +45/-25 lines by hand, plus the dropped strings: **45-55 min, Claude Opus.**
 
 VERDICT: simplest

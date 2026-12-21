@@ -268,9 +268,16 @@ The world-data orchestrator skips this section.
 
 ### Your own cycling
 
-Only when the hook's note says context passed 500k (the `handoff` skill), or when she asks for a handover; never on your own estimate
-of context (her 12-17: "can you stop handing off before 500k? theres a hook that tells u when to hand off"). Then read `docs/orchestrator/handover.md`, message a
-`standby: trainworld A` (else B) by its session id, pass on everything she said this session, and check on the successor an hour in.
+One session keeps going through its compactions (about 370k tokens in the app) instead of handing over (a trial from 12-21 on this
+orchestrator only, her "ok lets do that"; world data keeps its own rule until the trial is judged):
+
+- **Before a compaction**: at about 300k tokens (a hook's note, target: the settings changer; until it is in, the app's `get_usage` "self")
+  bring notes/handoff.md up to date and commit it. Her words go in `scratch/orchestrator/her-words-<orchestrator>-<date>.md`
+  as they come, verbatim.
+- **After one**: read notes/handoff.md, this doc, today's her-words file and `handoff.py status` before acting. Where the handoff and the summary
+  disagree, check the logs. Note in `notes/handoff-log.md` anything that got lost or was done twice: that is what the trial is judged on.
+- **A fresh session** (`docs/orchestrator/handover.md`) only when she asks, when this one breaks or gets muddled, or about once a day at a
+  quiet moment, nothing mid-landing.
 
 ### World data
 
