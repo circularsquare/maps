@@ -589,6 +589,8 @@ mod vias;
 mod reach;
 #[cfg(test)] mod reach_tests;
 mod polylines;
+mod bundles;
+#[cfg(test)] mod places_tests;
 
 fn issue_kind(net: &Network, i: &Issue) -> String {
     match i {

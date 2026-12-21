@@ -83,6 +83,7 @@ mod pair_walk;
 pub mod passing;
 pub mod params;
 pub mod perdir;
+pub mod places;
 pub mod platgoal;
 pub mod profile;
 pub mod related;
