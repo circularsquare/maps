@@ -75,14 +75,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 
 ## Demand
 
-- T-4153 [P3] {L:edit-speed} Time the built look after an edit, then close
-  - Context: Her OK 12-06 for one last run (17th): edit_bench on her Asia save and NYC, Traffic view off and on; then close. File a new task only if Traffic-on edits or undo on Asia are clearly slower (notes/T-4153-ceiling.md, split). Waits for the rebuild queue to free cores. Launch with --anita-ok 'yeah fine for one more run'.
-  - Goal: Timed on Asia and NYC; task closed, with at most two follow-ups filed where the timing shows a gap a player would notice.
-  - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
-- T-4168 [P4] {L:solve-speed} Does the bus stop merge shift riders one way
-  - Context: You, 11-24: "if merging directionally biases things, would it make sense to undo that bias?", then "if its mostly not one directional its fine ... p4". T-4158 saw lines move both ways (Belgrade 704 +34%, 66 -29%) but Auto bus lines lose 1.2% overall.
-  - Goal: Net shift by kind of line and trip length on Detroit and Belgrade; a simple correction proposed to you only where it is clearly one way.
-  - Other: notes/T-4158.md
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
@@ -209,15 +201,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-7316 keeps the old trains by copying each per-line list of the network by name, and forgot five of them, which review caught. The compiler then refuses a build that forgets one, and ten hand-copied rules get one owner. Neon, about 75 min.
   - Goal: A new per-line list can't be left out when an edit keeps or restores the old trains
   - Other: Plan: notes/T-7343-plan.md
-- T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
-  - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
-  - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
-  - Other: Scripts are in ../artifacts/trainworld/t2830/scripts/. notes/T-2830.md "Not measured"
-- T-2872 [P4] {L:small-fixes} Timeline of what was built
-  - Context: A player asked for playback of what was built. The build days are recorded already (T-2871), with no UI.
-  - Goal: Build it only when you ask.
-- T-3866 [P4] {L:small-fixes} What stationsworld is
-  - Context: Your TODO.md, 11-20, from player suggestions: "stationsworld ??" Not understood; find out what is meant (a mod, a game, a feature) and report to you.
 - T-5644 [P3] {L:small-fixes} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
@@ -297,16 +280,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7173 [P2] {L:solve-speed} Fix the source of the bad crowding load twstats names
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
-- T-1633 [P3] {L:solve-consistency} Tiny figure drift on China load
-  - Context: No cause found in code (walk cache, skims, sum order ruled out); the measurement predates T-1354. After T-1634, run 26 all-China loads: all match, close; else compare the odd run. notes/T-1633.md
-  - Goal: After T-1634, 26 all-China loads: all signatures equal closes it; else compare the odd run's opens.
-  - Other: notes/T-1605.md
 
 ## Interface
-- T-4328 [P3] {L:map-look} OpenFreeMap through our own address as a last route
-  - Context: You, 11-25: "lets just wait to see whether it still leaves players blocked yeah, i think that plus the alert should be sufficient". Draft done (Worker, cost, an email to OpenFreeMap first); used only when both addresses fail. A possible case: on 11-25 afternoon one player (0.4.6, software graphics) saw a plain brown Map mode with satellite fine (tw-feedback 1795642752).
-  - Goal: A blocked player's roads and water load through data.anita.garden/ofm; nobody else uses it.
-  - Other: notes/T-4328.md
 - T-3744 [P3] {L:fares} Fare per stop made
   - Context: Anita signed off 12-01 on design in notes/T-3744.md (signed Fare per stop, step ~0.01, default 0, intermediate stops across modes/zones, base floor before transfers, under Transfer fare); held post-0.5.
   - Goal: Build signed Fare per stop in the advanced fares panel per notes/T-3744.md.
@@ -321,9 +296,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: 11-25: no approval to wait for; her itch account exists (shonei); a first paid page may wait a few days for itch's Search and Browse review.
 - T-3853 [P3] {L:steam} Offline version with chosen cities
   - Context: Your TODO.md, 11-20: "when we build standalone, allow offline version, choose which cities you wanna have downloaded i guess (say how much storage each one will take up)". Also from the suggestions: "make downloadable (doesnt have to be offline, but just not on web, i guess)", which T-3729's standalone build covers. Design for you first.
-- T-3696 [P4] {L:money} Lines' money and ridership changes as a list
-  - Context: Your old TODO: "someone requested notifications for like money going up/down and ridership going up/down as a list... i guess as like a list of all individual lines separately. i guess we can add this as a setting". Per-line money history exists (T-2787). You, 2026-11-18: "idk exactly what ridership change list means, but can file to think about it".
-  - Goal: Worked out what players want from it (the Discord ask), then a proposal to you.
 - T-5692 [P3] {L:money} Rebuild after a crash skips that stretch's money
   - Context: Found in T-5630's reviews (artifacts/trainworld/gemini/t5630/, notes/T-5630.md Left): a panic rebuild resets the money position to the rebuilt clock, skipping fares and costs for that stretch (predates T-5630); since T-5630 a driving-side flip also skips up to 250 ms (about 25 game minutes at 100x). A fix keeps fares and costs together.
   - Goal: Money for a rebuild's stretch is paid once, fares and costs alike.
@@ -364,10 +336,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Your TODO.md, 11-20: "better errand modelling, rather than assigning people to an errands nearby?" Design for you first, since it changes a demand rule.
 - T-3857 [P4] {L:demand-ideas} Sandbox demand scaling control
   - Context: Your TODO.md, 11-20, from player suggestions: "sandbox demand scaling, sandbox border damping controls". Border multipliers are already set in a sandbox's country view (T-4617, 11-28); overall demand scaling is what's left. Design for you first.
-- T-3861 [P4] {L:demand-ideas} Service suspended in severe weather
-  - Context: Your TODO.md, 11-20, from player suggestions: "mechanics like “service suspended during random severe weather”? in outback or snowy places lol". Design for you first.
-- T-5650 [P3] {L:demand-ideas} Trip circles view around a point
-  - Context: Report 1796640375 (kaz_lightnovel): show where trips go in 1-2 km and 5 km circles around a point. Info display only; fits the demand view.
 - T-6818 [P3] {L:demand-ideas} Far trips taken from real flights, spread over catchments
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
@@ -391,10 +359,6 @@ Anita's notes 2026-11-04 evening (verbatim in notes/todo-2026-11-04f.md; briefs 
   - Other: About 1h45 and 67 GB of re-read extracts. notes/T-2418.md
 Anita's notes 2026-11-04 midday (verbatim in notes/todo-2026-11-04c.md; briefs quote it word for word):
 Anita's playtest with a friend, filed 2026-11-03 evening (verbatim, grouped, in notes/todo-2026-11-03h.md; briefs quote it word for word):
-- T-2292 [P4] {L:schematic-layout} {after:v0.6} Diagram bundle for lines that swap sides
-  - Context: Idea: lines that run close and swap sides on the ground drawn as one parallel bundle with a fixed order.
-  - Goal: Build it only if a real save shows the problem.
-  - Other: Follow-up to T-2290.
 Her notes from testing the 11-02 landings (verbatim in notes/todo-2026-11-02c.md):
 Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "feels nice", Traffic view "looks pretty good", related lines "looks great", adding local games to the account worked.
 - T-1876 [P3] {L:jobs-places} Australian jobs from the 2016 census
@@ -464,8 +428,6 @@ Anita's TODO.md short term, filed 2026-10-28 (afternoon).
 Anita's TODO.md short term, filed 2026-10-27 (night).
 - T-1444 [P4] {L:real-networks} Real network as a rival game mode
   - Context: Design doc in notes/T-1444.md. Your 12-01 call: defer to P4 (long-term feature, like freight and player-built airports).
-- T-3862 [P4] {L:real-networks} Make a custom fake city
-  - Context: Your TODO.md, 11-20, from player suggestions: "make custom fake city". Design for you first.
 Anita's playtest of buses along roads, 2026-10-26 (night), Shenzhen, Bus 13.
 Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3413 [P3] {L:community} Save lineage, original author and copies
@@ -473,10 +435,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Track save lineage discreetly in tooltips so a save traces back to its original.
 - T-3850 [P3] {L:community} Friend requests and messages
   - Context: Design approved 12-01 but held until after v0.5: keep friends opt-in (off by default), allow searching by display name when enabled, and keep reporting quietly implemented. notes/T-3850.md
-- T-3852 [P3] {L:community} Leaderboard map view
-  - Context: Your TODO.md, 11-20: "leaderboard map view". Design for you first.
-- T-3864 [P4] {L:community} Multiplayer hosting and compute
-  - Context: Your TODO.md, 11-20: "for multiplayer, fredericrohrer said he'd sponsor compute / someone suggested private server hosted by people / someone suggested web socketsss". Design for you first.
 - T-5138 [P3] {L:community} {after:T-3850} Shared-edit saves with friends
   - Context: Your 12-01 call alongside friends: non-live shared edit access where owner stays main owner, concurrent edits are rejected or owner wins with a kick prompt, and non-owners are warned.
   - Goal: Owner shares edit access to a save with friends under an owner-wins lock.
@@ -489,8 +447,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
-- T-3858 [P4] {L:map-look} Station logo or paint
-  - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
@@ -530,10 +486,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4345 [P4] {L:fares} A fee to use a station's park and ride
-  - Context: Design ready in notes/T-4345.md (network default + station override, Parking ledger row, daily per-car fee, home-end regional revenue); Anita 12-01 deferred to P4.
-  - Goal: Build parking fee per notes/T-4345.md when prioritized.
-  - Other: notes/T-4345.md
 - T-6101 [P3] {L:fares} Scale track and station upkeep with traffic
   - Context: Flat upkeep makes busy urban subways 2-4x cheaper than reality while making quiet rural intercity lines 1.5-3x dearer. You asked 2026-12-10 to think through scaling track upkeep with train traffic and station upkeep with riders later.
   - Goal: Design first for you: a simple rule scaling track upkeep with train traffic and station upkeep with riders so rural lines stay viable and busy trunks pay more.
@@ -548,9 +500,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first. Also the refusal within 5 degrees of a pole (her 12-15: 'not a deliberate thing'). P4 by her 12-15.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
-- T-3692 [P3] {L:track-drawing} Bezier track as a setting
-  - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
-  - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
 - T-6172 [P3] {L:track-drawing} Construct button for the selected blueprints
   - Context: Her 12-11, for later: with several blueprints selected, show a Construct button that builds just the selected ones. Takes in T-248 (constructing a whole stretch at once).
   - Goal: With blueprints selected, one button builds only those
@@ -615,9 +564,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
-- T-5489 [P4] {L:track-simplify} Move off bundled centerlines to single-rail track primitives
-  - Context: Sized 12-10 (notes/T-5489-sizing.md): about 50 landings, 1-2 weeks, freezes all track work. Her 12-10 on that sizing: "lets not do this until we have access to ASI lol" (someday).
-  - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
 - T-6615 [P3] {L:track-simplify} Four station refusals say why
   - Context: NotAtPort, PortBerth, NotAtBrtStation and Alongside all say 'That cannot be placed here.' A player can't tell what to move or change.
   - Goal: Each of the four refusals gives its own reason in plain words. Wording goes to Anita first.
@@ -721,7 +667,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Selecting track that includes a crossover and clicking Add a track widens the crossover too, and charges for it. The second click can break a planned line. Found 12-21 by the standing check t3166, fault read in the code by Neon. Also bring that check's outdated counts up to date. Neon, about 50 min; needs a short plan.
   - Goal: Adding tracks to a stretch with a crossover never widens or charges for the crossover, and the line on it keeps its status
   - Other: notes/T-7345.md
-- T-7350 [P1] {L:track-rework} 0.4 saves where single track splits into double convert whole
+- T-7350 [P1] {L:track-rework} 0.4 saves where single track splits into double convert whole (taking, 2026-12-21, agent t7350)
   - Context: Her 12-21: "people say that when they have this it breaks on conversion". Every 0.4 player meets this at the merge. Neon is finding the cause and the reports first.
   - Goal: A 0.4 save with single track splitting into double opens with its lines still running
 - T-7351 [P3] {L:track-rework} Set selected track to single or double
@@ -741,24 +687,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7131 [P3] {L:timetables} A pair of timed lines averages on weekends only
   - Context: From the 0.5.0.4 release findings (T-4510): when one of two timed lines is released alone, or a pair is timed later, the pair's averaged offset shows on weekends only. Saves are fine. Reach: few.
   - Goal: A pair of timed lines averages the same on weekdays and weekends however it was timed.
-- T-7140 [P3] {L:timetables} A lasso line runs the trams its headway needs
-  - Context: Her 12-19: build only if it adds no complexity ('if we can do it cleanly and in a way that doesn't add any complexity, its fine. but otherwise i think fine to leave'); the plan check judges, else close. From T-7137: a lasso counts as a two-way loop, so its trams come in pairs: 6 at 11 min where 5 would do (Adapazari Line 5).
-  - Goal: A lasso line's tram count is the headway's own need, not rounded up to a pair
 - T-7171 [P3] {L:timetables} Trains vanish when a timetable is set
   - Context: Report 1797626721-14486a66 (12-18, Japanese, picture): unexplained long stops, and trains disappear when the player tries to set a timetable. Reach: few. Ask for a save; may share a cause with T-7125.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says.
-- T-7220 [P3] {L:timetables} A train move stops before meeting a new express
-  - Context: Left from T-7214 (gap 1 in notes/T-7214-design.md): a one-minute arrow step can bring a slow train to a different express at an earlier passing station; its waits no longer fit, so it drops to average waits. Needs a trial retime per step (edit time to weigh). Unsure it's worth it: ask her first.
-  - Goal: A manually moved slow train never drops to average waits because a step met a new express.
 - T-7242 [P3] {L:timetables} Move arrow hover says why a train can't go further
   - Context: Her 12-20 yes to idea 1 of a-2026-12-20-5: when a manual train move has no room left one way, the arrow's hover says why before the click (e.g. 'Its train has to leave X again at 08:12'), instead of only after the click knocks. From the T-7211 plan. Astra, about 40 min; needs a plan.
   - Goal: The move arrow's hover names what stops a train moving further
 - T-7266 [P3] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
-- T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
-  - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
-  - Other: notes/T-3265.md.
 - T-5640 [P2] {L:real-networks} Small data gaps in Helsinki, Seoul line 6, Dublin airport
   - Context: Three data gaps. Report 1796233497 (12-02): Helsinki bridges missing from the road network. Report 1796189996 (12-02): Seoul line 6 Eungam loop missing in the real world network. Report 1796048534 (11-30): Dublin airport is only an errand and work place.
 
@@ -818,9 +755,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
-- T-6259 [P3] {L:board} The board watch knows release trees and parked trees
-  - Context: Her 12-12: the watch's lines repeat every release and beta step. Tonight it flagged t5900 (the 0.4.x release tree, never lands on master) in clash and land-together lines, t6243 (not landing) and parked t6244/t6239 as quiet, and Up next asking for T-6198. A tree marked release or parked once should drop out of those lines.
-  - Goal: During a release, the watch sends only lines the orchestrator can act on
 - T-6312 [P3] {L:board} The board rebuilds faster
   - Context: Her 12-12: 'minor twboard request: it takes a while to rebuild. could we look into making this faster?' First time where the rebuild goes (data.json, archive.json, track-layout.json writes) before changing anything.
   - Goal: The board shows a change within a few seconds of it
@@ -1089,10 +1023,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Japan's jobs total and public service are off.
   - Goal: Both fixed.
   - Other: notes/someday.md
-- T-454 [P4] {L:demand-ideas} Destinations that respond to the network
-  - Context: Destinations are fixed. Parked by you.
-  - Goal: Destinations shift as the network grows.
-  - Other: Notes: notes/someday.md
 - T-298 [P4] {L:demand-ideas} Inspectors mix commutes into longer trips
   - Context: Inspectors blend commutes between zones into longer trips.
   - Goal: Inspectors keep commutes separate.
@@ -1101,22 +1031,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Drives across rivers and into dense centres lack tolls.
   - Goal: Those drives cost more.
   - Other: Notes: notes/someday.md
-- T-059 [P4] {L:demand-ideas} Trips home chosen from the work end
-  - Context: Homes are not chosen from the work end.
-  - Goal: Trips home are chosen from the work end.
-  - Other: Notes: notes/someday.md
-- T-265 [P4] {L:demand-ideas} Signals simulated by clumps of shared track
-  - Context: Signals are not simulated per shared-track clump.
-  - Goal: Signals follow clumps of shared track.
-  - Other: Notes: notes/someday.md
-- T-187 [P4] {L:demand-ideas} Trip chains of work, leisure, home
-  - Context: Trips are not chained. Not a priority, you said.
-  - Goal: Trips chain work, leisure and home.
-  - Other: Notes: notes/someday.md
-- T-1240 [P4] {L:solve-speed} Leaner sample index for coarse zones
-  - Context: Someday: a smaller per-cell sample index for coarse zones.
-  - Goal: Coarse zones use a leaner index.
-  - Other: notes/someday.md
 - T-1241 [P4] {L:demand-ideas} Everyday station noise in thin zones
   - Context: Thin zones show noisy everyday trips between draws.
   - Goal: Everyday trips are steady between draws.
@@ -1134,41 +1048,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Goal: Big yearly pilgrimages and festivals bring their real crowds to the places they happen.
 
 ### Performance
-- T-1173 [P4] {L:loading} Clock worker loads for 5.7 s on China
-  - Context: The clock worker takes 5.7 s to load on the China save.
-  - Goal: The clock worker loads the China save faster.
-- T-898 [P4] {L:loading} City pack opening is slow for big loads
-  - Context: Opening a city pack is the floor of a big load, 7 s a worker for Japan.
-  - Goal: Pack opening takes much less than 7 s a worker on Japan.
-  - Other: notes/someday.md
-- T-875 [P4] {L:solve-speed} Evening period from midday choices
-  - Context: Someday: derive the evening period from midday choices.
-  - Goal: Evening is solved from midday choices.
-  - Other: notes/someday.md
-- T-876 [P4] {L:solve-speed} Fold tiny far-zone station rows
-  - Context: Someday: fold tiny far-zone station rows into a remainder.
-  - Goal: Tiny rows are folded into one remainder.
-  - Other: notes/someday.md
-- T-877 [P4] {L:solve-speed} Market air lists once per airport
-  - Context: Someday: store the market rows air lists once per airport.
-  - Goal: Air lists are stored once per airport.
-  - Other: notes/someday.md
-- T-777 [P4] {L:solve-speed} Market rows per country
-  - Context: Someday: load market rows per country instead of the whole file.
-  - Goal: Market rows load per country.
-  - Other: notes/someday.md
-- T-281 [P4] {L:loading} Big saves search every station's walk
-  - Context: Opening a big save searches every station's walk round water.
-  - Goal: A big save opens without searching every station.
-  - Other: notes/someday.md
-- T-168 [P4] {L:solve-speed} Add a viewed city without a whole re-solve
-  - Context: Someday: adding a newly viewed city re-solves the whole network.
-  - Goal: A new city is added without re-solving everything.
-  - Other: notes/someday.md
-- T-361 [P4] {L:memory} One demand engine per city
-  - Context: There are two demand engines per city. T-3373 now covers sharing zone data between workers.
-  - Goal: One demand engine per city.
-  - Other: notes/T-361.md
 - T-344 [P4] {L:loading} Zone loading bar sticks near 99%
   - Context: Rare, and not reproduced on a Tokyo save 2026-11-16. Likely cause: a zone opened but never solved when the view jumps to dead space first.
   - Goal: The bar finishes when loading does.
