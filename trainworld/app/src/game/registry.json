@@ -46590,6 +46590,154 @@
       {
         "name": "Kutai Timur",
         "regionName": "Kutai Timur region"
+      },
+      {
+        "name": "Vancouver",
+        "regionName": "Vancouver region"
+      },
+      {
+        "name": "Victoria",
+        "regionName": "Victoria region"
+      },
+      {
+        "name": "Kelowna",
+        "regionName": "Kelowna region"
+      },
+      {
+        "name": "Abbotsford",
+        "regionName": "Abbotsford region"
+      },
+      {
+        "name": "Prince George",
+        "regionName": "Prince George region"
+      },
+      {
+        "name": "Calgary",
+        "regionName": "Calgary region"
+      },
+      {
+        "name": "Edmonton",
+        "regionName": "Edmonton region"
+      },
+      {
+        "name": "Grande Prairie",
+        "regionName": "Grande Prairie region"
+      },
+      {
+        "name": "Lloydminster (Part)",
+        "regionName": "Lloydminster (Part) region"
+      },
+      {
+        "name": "Lac Ste. Anne County",
+        "regionName": "Lac Ste. Anne County region"
+      },
+      {
+        "name": "Québec",
+        "regionName": "Québec region"
+      },
+      {
+        "name": "Sherbrooke",
+        "regionName": "Sherbrooke region"
+      },
+      {
+        "name": "Saint John",
+        "regionName": "Saint John region"
+      },
+      {
+        "name": "Moncton",
+        "regionName": "Moncton region"
+      },
+      {
+        "name": "Rimouski",
+        "regionName": "Rimouski region"
+      },
+      {
+        "name": "Miramichi",
+        "regionName": "Miramichi region"
+      },
+      {
+        "name": "Winnipeg",
+        "regionName": "Winnipeg region"
+      },
+      {
+        "name": "Brandon",
+        "regionName": "Brandon region"
+      },
+      {
+        "name": "Kitchener",
+        "regionName": "Kitchener region"
+      },
+      {
+        "name": "Barrie",
+        "regionName": "Barrie region"
+      },
+      {
+        "name": "London",
+        "regionName": "London region"
+      },
+      {
+        "name": "Kingston",
+        "regionName": "Kingston region"
+      },
+      {
+        "name": "Windsor",
+        "regionName": "Windsor region"
+      },
+      {
+        "name": "Sudbury",
+        "regionName": "Sudbury region"
+      },
+      {
+        "name": "Sault Ste. Marie",
+        "regionName": "Sault Ste. Marie region"
+      },
+      {
+        "name": "Thunder Bay",
+        "regionName": "Thunder Bay region"
+      },
+      {
+        "name": "Kenora",
+        "regionName": "Kenora region"
+      },
+      {
+        "name": "Halifax",
+        "regionName": "Halifax region"
+      },
+      {
+        "name": "Saskatoon",
+        "regionName": "Saskatoon region"
+      },
+      {
+        "name": "Regina",
+        "regionName": "Regina region"
+      },
+      {
+        "name": "Moose Jaw",
+        "regionName": "Moose Jaw region"
+      },
+      {
+        "name": "St. John's",
+        "regionName": "St. John's region"
+      },
+      {
+        "name": "Grand Falls-Windsor",
+        "regionName": "Grand Falls-Windsor region"
+      },
+      {
+        "name": "Moose Jaw",
+        "regionName": "Moose Jaw region"
+      },
+      {
+        "name": "Red Deer",
+        "regionName": "Red Deer region"
+      },
+      {
+        "name": "Lethbridge",
+        "regionName": "Lethbridge region"
+      },
+      {
+        "name": "Medicine Hat",
+        "regionName": "Medicine Hat region"
       }
     ],
     "rule": {
@@ -46972,7 +47120,7 @@
       "zoom": 11.2,
       "utcOffset": -5,
       "market": -1,
-      "localTrips": 18925006.0,
+      "localTrips": 18893990.0,
       "box": [
         -80.274,
         43.032,
@@ -56904,7 +57052,7 @@
       ],
       "place": 3676,
       "country": "CA",
-      "localTrips": 12566500.0,
+      "localTrips": 12545289.0,
       "realm": "canada"
     },
     {
@@ -56930,137 +57078,7 @@
       ],
       "place": 3677,
       "country": "CA",
-      "localTrips": 3894071.0,
-      "realm": "canada"
-    },
-    {
-      "id": "wip",
-      "name": "Winnipeg",
-      "kind": "zone",
-      "origin": {
-        "lon": -97.1605,
-        "lat": 49.8953
-      },
-      "center": [
-        -97.1605,
-        49.8953
-      ],
-      "zoom": 10.5,
-      "utcOffset": -6,
-      "market": -1,
-      "box": [
-        -99.389,
-        48.496,
-        -93.278,
-        51.904
-      ],
-      "place": 3678,
-      "country": "CA",
-      "localTrips": 3109537.0,
-      "realm": "canada"
-    },
-    {
-      "id": "que",
-      "name": "Québec",
-      "kind": "zone",
-      "origin": {
-        "lon": -71.2303,
-        "lat": 46.8106
-      },
-      "center": [
-        -71.2303,
-        46.8106
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -72.779,
-        45.76,
-        -70.131,
-        47.97
-      ],
-      "place": 3680,
-      "country": "CA",
-      "localTrips": 2926787.0,
-      "realm": "canada"
-    },
-    {
-      "id": "kit",
-      "name": "Kitchener",
-      "kind": "zone",
-      "origin": {
-        "lon": -80.4439,
-        "lat": 43.4248
-      },
-      "center": [
-        -80.4439,
-        43.4248
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -81.557,
-        42.759,
-        -79.41,
-        44.023
-      ],
-      "place": 3682,
-      "country": "CA",
-      "localTrips": 2369410.0,
-      "realm": "canada"
-    },
-    {
-      "id": "lnn",
-      "name": "London",
-      "kind": "zone",
-      "origin": {
-        "lon": -81.2375,
-        "lat": 42.9328
-      },
-      "center": [
-        -81.2375,
-        42.9328
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -81.861,
-        42.513,
-        -80.008,
-        44.074
-      ],
-      "place": 3683,
-      "country": "CA",
-      "localTrips": 2310622.0,
-      "realm": "canada"
-    },
-    {
-      "id": "wid",
-      "name": "Windsor",
-      "kind": "zone",
-      "origin": {
-        "lon": -83.0331,
-        "lat": 42.3152
-      },
-      "center": [
-        -83.0331,
-        42.3152
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -83.174,
-        41.658,
-        -81.473,
-        43.338
-      ],
-      "place": 3684,
-      "country": "CA",
-      "localTrips": 1825944.0,
+      "localTrips": 3816698.0,
       "realm": "canada"
     },
     {
@@ -57086,7 +57104,7 @@
       ],
       "place": 3685,
       "country": "CA",
-      "localTrips": 1286642.0,
+      "localTrips": 1283406.0,
       "realm": "canada"
     },
     {
@@ -57112,7 +57130,7 @@
       ],
       "place": 3686,
       "country": "CA",
-      "localTrips": 1011414.0,
+      "localTrips": 992506.0,
       "realm": "canada"
     },
     {
@@ -57138,33 +57156,7 @@
       ],
       "place": 3687,
       "country": "CA",
-      "localTrips": 856241.0,
-      "realm": "canada"
-    },
-    {
-      "id": "kio",
-      "name": "Kingston",
-      "kind": "zone",
-      "origin": {
-        "lon": -76.4941,
-        "lat": 44.2391
-      },
-      "center": [
-        -76.4941,
-        44.2391
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -78.205,
-        43.779,
-        -75.826,
-        45.254
-      ],
-      "place": 3688,
-      "country": "CA",
-      "localTrips": 1085382.0,
+      "localTrips": 792258.0,
       "realm": "canada"
     },
     {
@@ -57190,7 +57182,7 @@
       ],
       "place": 3689,
       "country": "CA",
-      "localTrips": 964829.0,
+      "localTrips": 959848.0,
       "realm": "canada"
     },
     {
@@ -57216,111 +57208,7 @@
       ],
       "place": 3690,
       "country": "CA",
-      "localTrips": 885963.0,
-      "realm": "canada"
-    },
-    {
-      "id": "grt",
-      "name": "Greater Sudbury",
-      "kind": "zone",
-      "origin": {
-        "lon": -80.9992,
-        "lat": 46.5031
-      },
-      "center": [
-        -80.9992,
-        46.5031
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -84.751,
-        45.32,
-        -80.244,
-        48.47
-      ],
-      "place": 3691,
-      "country": "CA",
-      "localTrips": 818062.0,
-      "realm": "canada"
-    },
-    {
-      "id": "riu",
-      "name": "Rimouski",
-      "kind": "zone",
-      "origin": {
-        "lon": -68.5339,
-        "lat": 48.4434
-      },
-      "center": [
-        -68.5339,
-        48.4434
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -69.001,
-        47.617,
-        -64.363,
-        49.275
-      ],
-      "place": 3693,
-      "country": "CA",
-      "localTrips": 460647.0,
-      "realm": "canada"
-    },
-    {
-      "id": "sij",
-      "name": "Saint-Jean-sur-Richelieu",
-      "kind": "zone",
-      "origin": {
-        "lon": -73.2732,
-        "lat": 45.3346
-      },
-      "center": [
-        -73.2732,
-        45.3346
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -74.663,
-        44.973,
-        -72.665,
-        45.458
-      ],
-      "place": 3694,
-      "country": "CA",
-      "localTrips": 407952.0,
-      "realm": "canada"
-    },
-    {
-      "id": "bnd",
-      "name": "Brandon",
-      "kind": "zone",
-      "origin": {
-        "lon": -99.9748,
-        "lat": 49.8285
-      },
-      "center": [
-        -99.9748,
-        49.8285
-      ],
-      "zoom": 10.5,
-      "utcOffset": -6,
-      "market": -1,
-      "box": [
-        -101.599,
-        48.981,
-        -98.492,
-        51.64
-      ],
-      "place": 3695,
-      "country": "CA",
-      "localTrips": 385827.0,
+      "localTrips": 868966.0,
       "realm": "canada"
     },
     {
@@ -57346,394 +57234,7 @@
       ],
       "place": 3696,
       "country": "CA",
-      "localTrips": 368085.0,
-      "realm": "canada"
-    },
-    {
-      "id": "thu",
-      "name": "Thunder Bay",
-      "kind": "zone",
-      "origin": {
-        "lon": -89.2835,
-        "lat": 48.3962
-      },
-      "center": [
-        -89.2835,
-        48.3962
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -89.799,
-        47.956,
-        -88.402,
-        48.885
-      ],
-      "place": 3698,
-      "country": "CA",
-      "localTrips": 341175.0,
-      "realm": "canada"
-    },
-    {
-      "id": "van",
-      "name": "Vancouver",
-      "origin": {
-        "lon": -123.1253,
-        "lat": 49.2765
-      },
-      "center": [
-        -123.1253,
-        49.2765
-      ],
-      "zoom": 11.2,
-      "utcOffset": -8,
-      "market": -1,
-      "box": [
-        -123.684,
-        48.983,
-        -122.38,
-        50.434
-      ],
-      "place": 3699,
-      "country": "CA",
-      "localTrips": 7685548.0,
-      "realm": "canada"
-    },
-    {
-      "id": "prc",
-      "name": "Prince George",
-      "kind": "zone",
-      "origin": {
-        "lon": -122.782,
-        "lat": 53.9191
-      },
-      "center": [
-        -122.782,
-        53.9191
-      ],
-      "zoom": 10.5,
-      "utcOffset": -8,
-      "market": -1,
-      "box": [
-        -126.984,
-        52.13,
-        -118.162,
-        56.359
-      ],
-      "place": 3700,
-      "country": "CA",
-      "localTrips": 488317.0,
-      "realm": "canada"
-    },
-    {
-      "id": "abb",
-      "name": "Abbotsford",
-      "kind": "zone",
-      "origin": {
-        "lon": -122.368,
-        "lat": 49.0583
-      },
-      "center": [
-        -122.368,
-        49.0583
-      ],
-      "zoom": 10.5,
-      "utcOffset": -8,
-      "market": -1,
-      "box": [
-        -122.491,
-        48.979,
-        -121.241,
-        49.226
-      ],
-      "place": 3702,
-      "country": "CA",
-      "localTrips": 412339.0,
-      "realm": "canada"
-    },
-    {
-      "id": "cag",
-      "name": "Calgary",
-      "origin": {
-        "lon": -114.0744,
-        "lat": 51.0357
-      },
-      "center": [
-        -114.0744,
-        51.0357
-      ],
-      "zoom": 11.2,
-      "utcOffset": -7,
-      "market": -1,
-      "box": [
-        -115.146,
-        50.676,
-        -112.208,
-        51.959
-      ],
-      "place": 3703,
-      "country": "CA",
-      "localTrips": 4511755.0,
-      "realm": "canada"
-    },
-    {
-      "id": "edm",
-      "name": "Edmonton",
-      "origin": {
-        "lon": -113.5255,
-        "lat": 53.545
-      },
-      "center": [
-        -113.5255,
-        53.545
-      ],
-      "zoom": 11.2,
-      "utcOffset": -7,
-      "market": -1,
-      "box": [
-        -114.593,
-        52.912,
-        -111.376,
-        54.607
-      ],
-      "place": 3704,
-      "country": "CA",
-      "localTrips": 3982178.0,
-      "realm": "canada"
-    },
-    {
-      "id": "rex",
-      "name": "Regina",
-      "kind": "zone",
-      "origin": {
-        "lon": -104.6065,
-        "lat": 50.4403
-      },
-      "center": [
-        -104.6065,
-        50.4403
-      ],
-      "zoom": 10.5,
-      "utcOffset": -6,
-      "market": -1,
-      "box": [
-        -109.69,
-        48.98,
-        -101.333,
-        52.337
-      ],
-      "place": 3705,
-      "country": "CA",
-      "localTrips": 1311866.0,
-      "realm": "canada"
-    },
-    {
-      "id": "sak",
-      "name": "Saskatoon",
-      "kind": "zone",
-      "origin": {
-        "lon": -106.6225,
-        "lat": 52.1672
-      },
-      "center": [
-        -106.6225,
-        52.1672
-      ],
-      "zoom": 10.5,
-      "utcOffset": -6,
-      "market": -1,
-      "box": [
-        -110.036,
-        51.077,
-        -102.696,
-        54.694
-      ],
-      "place": 3706,
-      "country": "CA",
-      "localTrips": 1326821.0,
-      "realm": "canada"
-    },
-    {
-      "id": "rer",
-      "name": "Red Deer",
-      "kind": "zone",
-      "origin": {
-        "lon": -113.7674,
-        "lat": 52.2644
-      },
-      "center": [
-        -113.7674,
-        52.2644
-      ],
-      "zoom": 10.5,
-      "utcOffset": -7,
-      "market": -1,
-      "box": [
-        -117.119,
-        51.601,
-        -109.975,
-        53.313
-      ],
-      "place": 3707,
-      "country": "CA",
-      "localTrips": 938826.0,
-      "realm": "canada"
-    },
-    {
-      "id": "leb",
-      "name": "Lethbridge",
-      "kind": "zone",
-      "origin": {
-        "lon": -112.8952,
-        "lat": 49.6855
-      },
-      "center": [
-        -112.8952,
-        49.6855
-      ],
-      "zoom": 10.5,
-      "utcOffset": -7,
-      "market": -1,
-      "box": [
-        -117.346,
-        48.978,
-        -111.313,
-        52.29
-      ],
-      "place": 3708,
-      "country": "CA",
-      "localTrips": 626588.0,
-      "realm": "canada"
-    },
-    {
-      "id": "mdc",
-      "name": "Medicine Hat",
-      "kind": "zone",
-      "origin": {
-        "lon": -110.6392,
-        "lat": 50.0098
-      },
-      "center": [
-        -110.6392,
-        50.0098
-      ],
-      "zoom": 10.5,
-      "utcOffset": -7,
-      "market": -1,
-      "box": [
-        -113.766,
-        48.978,
-        -107.981,
-        52.001
-      ],
-      "place": 3709,
-      "country": "CA",
-      "localTrips": 497950.0,
-      "realm": "canada"
-    },
-    {
-      "id": "llo",
-      "name": "Lloydminster (Part)",
-      "kind": "zone",
-      "origin": {
-        "lon": -110.0187,
-        "lat": 53.2603
-      },
-      "center": [
-        -110.0187,
-        53.2603
-      ],
-      "zoom": 10.5,
-      "utcOffset": -7,
-      "market": -1,
-      "box": [
-        -117.007,
-        52.837,
-        -109.974,
-        56.091
-      ],
-      "place": 3710,
-      "country": "CA",
-      "localTrips": 370354.0,
-      "realm": "canada"
-    },
-    {
-      "id": "pak",
-      "name": "Parkland County",
-      "kind": "zone",
-      "origin": {
-        "lon": -114.96,
-        "lat": 53.2211
-      },
-      "center": [
-        -114.96,
-        53.2211
-      ],
-      "zoom": 10.5,
-      "utcOffset": -7,
-      "market": -1,
-      "box": [
-        -120.032,
-        52.632,
-        -113.614,
-        55.7
-      ],
-      "place": 3711,
-      "country": "CA",
-      "localTrips": 339061.0,
-      "realm": "canada"
-    },
-    {
-      "id": "grp",
-      "name": "Grande Prairie",
-      "kind": "zone",
-      "origin": {
-        "lon": -118.7713,
-        "lat": 55.1686
-      },
-      "center": [
-        -118.7713,
-        55.1686
-      ],
-      "zoom": 10.5,
-      "utcOffset": -7,
-      "market": -1,
-      "box": [
-        -120.033,
-        54.708,
-        -117.299,
-        56.337
-      ],
-      "place": 3712,
-      "country": "CA",
-      "localTrips": 303550.0,
-      "realm": "canada"
-    },
-    {
-      "id": "nrt",
-      "name": "North Battleford",
-      "kind": "zone",
-      "origin": {
-        "lon": -108.2912,
-        "lat": 52.7808
-      },
-      "center": [
-        -108.2912,
-        52.7808
-      ],
-      "zoom": 10.5,
-      "utcOffset": -6,
-      "market": -1,
-      "box": [
-        -110.036,
-        51.339,
-        -105.773,
-        54.083
-      ],
-      "place": 3713,
-      "country": "CA",
-      "localTrips": 191046.0,
+      "localTrips": 368421.0,
       "realm": "canada"
     },
     {
@@ -57759,33 +57260,7 @@
       ],
       "place": 3714,
       "country": "CA",
-      "localTrips": 243897.0,
-      "realm": "canada"
-    },
-    {
-      "id": "hli",
-      "name": "Halifax",
-      "kind": "zone",
-      "origin": {
-        "lon": -63.5753,
-        "lat": 44.6341
-      },
-      "center": [
-        -63.5753,
-        44.6341
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -66.421,
-        43.516,
-        -61.62,
-        45.418
-      ],
-      "place": 3715,
-      "country": "CA",
-      "localTrips": 1722243.0,
+      "localTrips": 242451.0,
       "realm": "canada"
     },
     {
@@ -57811,85 +57286,7 @@
       ],
       "place": 3716,
       "country": "CA",
-      "localTrips": 810145.0,
-      "realm": "canada"
-    },
-    {
-      "id": "sit",
-      "name": "Saint John",
-      "kind": "zone",
-      "origin": {
-        "lon": -66.0558,
-        "lat": 45.2699
-      },
-      "center": [
-        -66.0558,
-        45.2699
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -69.08,
-        44.579,
-        -65.463,
-        48.019
-      ],
-      "place": 3717,
-      "country": "CA",
-      "localTrips": 916515.0,
-      "realm": "canada"
-    },
-    {
-      "id": "moc",
-      "name": "Moncton",
-      "kind": "zone",
-      "origin": {
-        "lon": -64.7902,
-        "lat": 46.094
-      },
-      "center": [
-        -64.7902,
-        46.094
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -66.19,
-        45.175,
-        -63.745,
-        47.586
-      ],
-      "place": 3718,
-      "country": "CA",
-      "localTrips": 823962.0,
-      "realm": "canada"
-    },
-    {
-      "id": "sjo",
-      "name": "St. John's",
-      "kind": "zone",
-      "origin": {
-        "lon": -52.7206,
-        "lat": 47.5683
-      },
-      "center": [
-        -52.7206,
-        47.5683
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -58.19,
-        46.592,
-        -52.592,
-        49.724
-      ],
-      "place": 3720,
-      "country": "CA",
-      "localTrips": 978073.0,
+      "localTrips": 804702.0,
       "realm": "canada"
     },
     {
@@ -57915,59 +57312,7 @@
       ],
       "place": 3721,
       "country": "CA",
-      "localTrips": 392638.0,
-      "realm": "canada"
-    },
-    {
-      "id": "chw",
-      "name": "Chilliwack",
-      "kind": "zone",
-      "origin": {
-        "lon": -121.9468,
-        "lat": 49.1721
-      },
-      "center": [
-        -121.9468,
-        49.1721
-      ],
-      "zoom": 10.5,
-      "utcOffset": -8,
-      "market": -1,
-      "box": [
-        -124.038,
-        48.982,
-        -120.782,
-        50.86
-      ],
-      "place": 3722,
-      "country": "CA",
-      "localTrips": 455217.0,
-      "realm": "canada"
-    },
-    {
-      "id": "kel",
-      "name": "Kelowna",
-      "kind": "zone",
-      "origin": {
-        "lon": -119.4779,
-        "lat": 49.8857
-      },
-      "center": [
-        -119.4779,
-        49.8857
-      ],
-      "zoom": 10.5,
-      "utcOffset": -8,
-      "market": -1,
-      "box": [
-        -124.029,
-        48.981,
-        -118.107,
-        52.527
-      ],
-      "place": 3724,
-      "country": "CA",
-      "localTrips": 1714608.0,
+      "localTrips": 391385.0,
       "realm": "canada"
     },
     {
@@ -57993,85 +57338,7 @@
       ],
       "place": 3725,
       "country": "CA",
-      "localTrips": 412328.0,
-      "realm": "canada"
-    },
-    {
-      "id": "six",
-      "name": "Saanich",
-      "kind": "zone",
-      "origin": {
-        "lon": -123.3579,
-        "lat": 48.4245
-      },
-      "center": [
-        -123.3579,
-        48.4245
-      ],
-      "zoom": 10.5,
-      "utcOffset": -8,
-      "market": -1,
-      "box": [
-        -128.461,
-        48.29,
-        -123.017,
-        51.346
-      ],
-      "place": 3730,
-      "country": "CA",
-      "localTrips": 2410222.0,
-      "realm": "canada"
-    },
-    {
-      "id": "shb",
-      "name": "Sherbrooke",
-      "kind": "zone",
-      "origin": {
-        "lon": -71.8935,
-        "lat": 45.3808
-      },
-      "center": [
-        -71.8935,
-        45.3808
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -73.984,
-        44.985,
-        -70.358,
-        47.515
-      ],
-      "place": 3928,
-      "country": "CA",
-      "localTrips": 2849041.0,
-      "realm": "canada"
-    },
-    {
-      "id": "rii",
-      "name": "Rivière-du-Loup",
-      "kind": "zone",
-      "origin": {
-        "lon": -69.5177,
-        "lat": 47.8312
-      },
-      "center": [
-        -69.5177,
-        47.8312
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -70.978,
-        46.34,
-        -68.355,
-        48.291
-      ],
-      "place": 3929,
-      "country": "CA",
-      "localTrips": 331296.0,
+      "localTrips": 407912.0,
       "realm": "canada"
     },
     {
@@ -58099,84 +57366,6 @@
       "country": "GR",
       "localTrips": 414881.0,
       "realm": "gr-cy"
-    },
-    {
-      "id": "brr",
-      "name": "Barrie",
-      "kind": "zone",
-      "origin": {
-        "lon": -79.6453,
-        "lat": 44.3493
-      },
-      "center": [
-        -79.6453,
-        44.3493
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -81.82,
-        43.88,
-        -77.187,
-        45.968
-      ],
-      "place": 3932,
-      "country": "CA",
-      "localTrips": 2651071.0,
-      "realm": "canada"
-    },
-    {
-      "id": "nob",
-      "name": "North Bay",
-      "kind": "zone",
-      "origin": {
-        "lon": -79.456,
-        "lat": 46.317
-      },
-      "center": [
-        -79.456,
-        46.317
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -81.884,
-        45.396,
-        -77.471,
-        48.817
-      ],
-      "place": 3933,
-      "country": "CA",
-      "localTrips": 500465.0,
-      "realm": "canada"
-    },
-    {
-      "id": "tad",
-      "name": "Tracadie",
-      "kind": "zone",
-      "origin": {
-        "lon": -64.918,
-        "lat": 47.5121
-      },
-      "center": [
-        -64.918,
-        47.5121
-      ],
-      "zoom": 10.5,
-      "utcOffset": -4,
-      "market": -1,
-      "box": [
-        -67.376,
-        47.071,
-        -64.441,
-        48.091
-      ],
-      "place": 3935,
-      "country": "CA",
-      "localTrips": 290479.0,
-      "realm": "canada"
     },
     {
       "id": "les",
@@ -100875,58 +100064,6 @@
       "country": "LT",
       "localTrips": 297018.0,
       "realm": "baltic"
-    },
-    {
-      "id": "dry",
-      "name": "Dryden",
-      "kind": "zone",
-      "origin": {
-        "lon": -92.8353,
-        "lat": 49.7713
-      },
-      "center": [
-        -92.8353,
-        49.7713
-      ],
-      "zoom": 10.5,
-      "utcOffset": -6,
-      "market": -1,
-      "box": [
-        -95.182,
-        47.916,
-        -85.301,
-        50.251
-      ],
-      "place": 7419,
-      "country": "CA",
-      "localTrips": 63317.0,
-      "realm": "canada"
-    },
-    {
-      "id": "ago",
-      "name": "Algoma, Unorganized, North Pa",
-      "kind": "zone",
-      "origin": {
-        "lon": -86.38,
-        "lat": 48.72
-      },
-      "center": [
-        -86.38,
-        48.72
-      ],
-      "zoom": 10.5,
-      "utcOffset": -5,
-      "market": -1,
-      "box": [
-        -88.461,
-        46.213,
-        -81.917,
-        49.058
-      ],
-      "place": 7420,
-      "country": "CA",
-      "localTrips": 40348.0,
-      "realm": "canada"
     },
     {
       "id": "sin",
@@ -174566,6 +173703,939 @@
       "country": "ID",
       "localTrips": 1505038.0,
       "realm": "borneo"
+    },
+    {
+      "id": "van",
+      "name": "Vancouver",
+      "origin": {
+        "lon": -123.1253,
+        "lat": 49.2765
+      },
+      "center": [
+        -123.1253,
+        49.2765
+      ],
+      "zoom": 11.2,
+      "utcOffset": -8,
+      "market": -1,
+      "box": [
+        -124.038,
+        48.983,
+        -122.23,
+        50.86
+      ],
+      "place": 11643,
+      "country": "CA",
+      "localTrips": 7732215.0,
+      "realm": "canada"
+    },
+    {
+      "id": "vct",
+      "name": "Victoria",
+      "kind": "zone",
+      "origin": {
+        "lon": -123.3626,
+        "lat": 48.4528
+      },
+      "center": [
+        -123.3626,
+        48.4528
+      ],
+      "zoom": 10.5,
+      "utcOffset": -8,
+      "market": -1,
+      "box": [
+        -128.461,
+        48.29,
+        -123.016,
+        51.419
+      ],
+      "place": 11644,
+      "country": "CA",
+      "localTrips": 2466983.0,
+      "realm": "canada"
+    },
+    {
+      "id": "kew",
+      "name": "Kelowna",
+      "kind": "zone",
+      "origin": {
+        "lon": -119.4779,
+        "lat": 49.8857
+      },
+      "center": [
+        -119.4779,
+        49.8857
+      ],
+      "zoom": 10.5,
+      "utcOffset": -8,
+      "market": -1,
+      "box": [
+        -122.706,
+        48.981,
+        -117.201,
+        52.292
+      ],
+      "place": 11645,
+      "country": "CA",
+      "localTrips": 1705556.0,
+      "realm": "canada"
+    },
+    {
+      "id": "abf",
+      "name": "Abbotsford",
+      "kind": "zone",
+      "origin": {
+        "lon": -122.368,
+        "lat": 49.0583
+      },
+      "center": [
+        -122.368,
+        49.0583
+      ],
+      "zoom": 10.5,
+      "utcOffset": -8,
+      "market": -1,
+      "box": [
+        -123.036,
+        48.979,
+        -120.782,
+        50.167
+      ],
+      "place": 11646,
+      "country": "CA",
+      "localTrips": 871394.0,
+      "realm": "canada"
+    },
+    {
+      "id": "pce",
+      "name": "Prince George",
+      "kind": "zone",
+      "origin": {
+        "lon": -122.782,
+        "lat": 53.9191
+      },
+      "center": [
+        -122.782,
+        53.9191
+      ],
+      "zoom": 10.5,
+      "utcOffset": -8,
+      "market": -1,
+      "box": [
+        -126.984,
+        51.016,
+        -118.162,
+        56.359
+      ],
+      "place": 11647,
+      "country": "CA",
+      "localTrips": 535865.0,
+      "realm": "canada"
+    },
+    {
+      "id": "cag",
+      "name": "Calgary",
+      "origin": {
+        "lon": -114.0744,
+        "lat": 51.0357
+      },
+      "center": [
+        -114.0744,
+        51.0357
+      ],
+      "zoom": 11.2,
+      "utcOffset": -7,
+      "market": -1,
+      "box": [
+        -115.146,
+        50.776,
+        -112.208,
+        51.959
+      ],
+      "place": 11648,
+      "country": "CA",
+      "localTrips": 4394498.0,
+      "realm": "canada"
+    },
+    {
+      "id": "edm",
+      "name": "Edmonton",
+      "origin": {
+        "lon": -113.5255,
+        "lat": 53.545
+      },
+      "center": [
+        -113.5255,
+        53.545
+      ],
+      "zoom": 11.2,
+      "utcOffset": -7,
+      "market": -1,
+      "box": [
+        -115.148,
+        52.912,
+        -111.376,
+        54.607
+      ],
+      "place": 11649,
+      "country": "CA",
+      "localTrips": 4110001.0,
+      "realm": "canada"
+    },
+    {
+      "id": "gnp",
+      "name": "Grande Prairie",
+      "kind": "zone",
+      "origin": {
+        "lon": -118.7713,
+        "lat": 55.1686
+      },
+      "center": [
+        -118.7713,
+        55.1686
+      ],
+      "zoom": 10.5,
+      "utcOffset": -7,
+      "market": -1,
+      "box": [
+        -120.034,
+        54.482,
+        -115.036,
+        57.399
+      ],
+      "place": 11650,
+      "country": "CA",
+      "localTrips": 380376.0,
+      "realm": "canada"
+    },
+    {
+      "id": "lly",
+      "name": "Lloydminster (Part)",
+      "kind": "zone",
+      "origin": {
+        "lon": -110.0187,
+        "lat": 53.2603
+      },
+      "center": [
+        -110.0187,
+        53.2603
+      ],
+      "zoom": 10.5,
+      "utcOffset": -7,
+      "market": -1,
+      "box": [
+        -115.276,
+        52.837,
+        -109.974,
+        55.829
+      ],
+      "place": 11651,
+      "country": "CA",
+      "localTrips": 334044.0,
+      "realm": "canada"
+    },
+    {
+      "id": "pkl",
+      "name": "Lac Ste. Anne County",
+      "kind": "zone",
+      "origin": {
+        "lon": -114.3555,
+        "lat": 53.6827
+      },
+      "center": [
+        -114.3555,
+        53.6827
+      ],
+      "zoom": 10.5,
+      "utcOffset": -7,
+      "market": -1,
+      "box": [
+        -120.033,
+        52.632,
+        -113.995,
+        55.7
+      ],
+      "place": 11652,
+      "country": "CA",
+      "localTrips": 264173.0,
+      "realm": "canada"
+    },
+    {
+      "id": "qeb",
+      "name": "Québec",
+      "kind": "zone",
+      "origin": {
+        "lon": -71.2303,
+        "lat": 46.8106
+      },
+      "center": [
+        -71.2303,
+        46.8106
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -72.779,
+        45.21,
+        -68.355,
+        48.291
+      ],
+      "place": 11653,
+      "country": "CA",
+      "localTrips": 3505959.0,
+      "realm": "canada"
+    },
+    {
+      "id": "skf",
+      "name": "Sherbrooke",
+      "kind": "zone",
+      "origin": {
+        "lon": -71.8935,
+        "lat": 45.3808
+      },
+      "center": [
+        -71.8935,
+        45.3808
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -74.694,
+        44.973,
+        -71.105,
+        47.515
+      ],
+      "place": 11654,
+      "country": "CA",
+      "localTrips": 3034521.0,
+      "realm": "canada"
+    },
+    {
+      "id": "skl",
+      "name": "Saint John",
+      "kind": "zone",
+      "origin": {
+        "lon": -66.0558,
+        "lat": 45.2699
+      },
+      "center": [
+        -66.0558,
+        45.2699
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -69.08,
+        44.579,
+        -65.068,
+        48.019
+      ],
+      "place": 11655,
+      "country": "CA",
+      "localTrips": 1094273.0,
+      "realm": "canada"
+    },
+    {
+      "id": "mdz",
+      "name": "Moncton",
+      "kind": "zone",
+      "origin": {
+        "lon": -64.7902,
+        "lat": 46.094
+      },
+      "center": [
+        -64.7902,
+        46.094
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -65.874,
+        45.506,
+        -63.745,
+        47.104
+      ],
+      "place": 11656,
+      "country": "CA",
+      "localTrips": 594090.0,
+      "realm": "canada"
+    },
+    {
+      "id": "ris",
+      "name": "Rimouski",
+      "kind": "zone",
+      "origin": {
+        "lon": -68.5339,
+        "lat": 48.4434
+      },
+      "center": [
+        -68.5339,
+        48.4434
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -69.001,
+        47.617,
+        -64.131,
+        49.275
+      ],
+      "place": 11657,
+      "country": "CA",
+      "localTrips": 518132.0,
+      "realm": "canada"
+    },
+    {
+      "id": "mmc",
+      "name": "Miramichi",
+      "kind": "zone",
+      "origin": {
+        "lon": -65.5733,
+        "lat": 46.9973
+      },
+      "center": [
+        -65.5733,
+        46.9973
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -67.376,
+        46.276,
+        -64.441,
+        48.209
+      ],
+      "place": 11658,
+      "country": "CA",
+      "localTrips": 403168.0,
+      "realm": "canada"
+    },
+    {
+      "id": "wnn",
+      "name": "Winnipeg",
+      "kind": "zone",
+      "origin": {
+        "lon": -97.1605,
+        "lat": 49.8953
+      },
+      "center": [
+        -97.1605,
+        49.8953
+      ],
+      "zoom": 10.5,
+      "utcOffset": -6,
+      "market": -1,
+      "box": [
+        -101.606,
+        48.98,
+        -94.921,
+        51.988
+      ],
+      "place": 11659,
+      "country": "CA",
+      "localTrips": 3092639.0,
+      "realm": "canada"
+    },
+    {
+      "id": "bfa",
+      "name": "Brandon",
+      "kind": "zone",
+      "origin": {
+        "lon": -99.9748,
+        "lat": 49.8285
+      },
+      "center": [
+        -99.9748,
+        49.8285
+      ],
+      "zoom": 10.5,
+      "utcOffset": -6,
+      "market": -1,
+      "box": [
+        -101.568,
+        48.981,
+        -98.492,
+        51.144
+      ],
+      "place": 11660,
+      "country": "CA",
+      "localTrips": 315036.0,
+      "realm": "canada"
+    },
+    {
+      "id": "kte",
+      "name": "Kitchener",
+      "kind": "zone",
+      "origin": {
+        "lon": -80.4439,
+        "lat": 43.4248
+      },
+      "center": [
+        -80.4439,
+        43.4248
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -81.557,
+        42.283,
+        -79.254,
+        44.023
+      ],
+      "place": 11661,
+      "country": "CA",
+      "localTrips": 2755302.0,
+      "realm": "canada"
+    },
+    {
+      "id": "bew",
+      "name": "Barrie",
+      "kind": "zone",
+      "origin": {
+        "lon": -79.6453,
+        "lat": 44.3493
+      },
+      "center": [
+        -79.6453,
+        44.3493
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -82.359,
+        43.933,
+        -77.187,
+        45.968
+      ],
+      "place": 11662,
+      "country": "CA",
+      "localTrips": 1838354.0,
+      "realm": "canada"
+    },
+    {
+      "id": "ldo",
+      "name": "London",
+      "kind": "zone",
+      "origin": {
+        "lon": -81.2375,
+        "lat": 42.9328
+      },
+      "center": [
+        -81.2375,
+        42.9328
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -82.275,
+        42.223,
+        -80.661,
+        44.177
+      ],
+      "place": 11663,
+      "country": "CA",
+      "localTrips": 1921451.0,
+      "realm": "canada"
+    },
+    {
+      "id": "kgo",
+      "name": "Kingston",
+      "kind": "zone",
+      "origin": {
+        "lon": -76.4941,
+        "lat": 44.2391
+      },
+      "center": [
+        -76.4941,
+        44.2391
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -79.234,
+        43.611,
+        -75.826,
+        45.254
+      ],
+      "place": 11664,
+      "country": "CA",
+      "localTrips": 1864341.0,
+      "realm": "canada"
+    },
+    {
+      "id": "wir",
+      "name": "Windsor",
+      "kind": "zone",
+      "origin": {
+        "lon": -83.0331,
+        "lat": 42.3152
+      },
+      "center": [
+        -83.0331,
+        42.3152
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -83.174,
+        41.658,
+        -81.054,
+        43.558
+      ],
+      "place": 11665,
+      "country": "CA",
+      "localTrips": 1830644.0,
+      "realm": "canada"
+    },
+    {
+      "id": "ged",
+      "name": "Sudbury",
+      "kind": "zone",
+      "origin": {
+        "lon": -80.9992,
+        "lat": 46.5031
+      },
+      "center": [
+        -80.9992,
+        46.5031
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -84.043,
+        45.396,
+        -77.471,
+        48.817
+      ],
+      "place": 11666,
+      "country": "CA",
+      "localTrips": 976948.0,
+      "realm": "canada"
+    },
+    {
+      "id": "ssm",
+      "name": "Sault Ste. Marie",
+      "kind": "zone",
+      "origin": {
+        "lon": -84.2697,
+        "lat": 46.5124
+      },
+      "center": [
+        -84.2697,
+        46.5124
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -85.361,
+        44.961,
+        -80.968,
+        48.924
+      ],
+      "place": 11667,
+      "country": "CA",
+      "localTrips": 362924.0,
+      "realm": "canada"
+    },
+    {
+      "id": "tde",
+      "name": "Thunder Bay",
+      "kind": "zone",
+      "origin": {
+        "lon": -89.2835,
+        "lat": 48.3962
+      },
+      "center": [
+        -89.2835,
+        48.3962
+      ],
+      "zoom": 10.5,
+      "utcOffset": -5,
+      "market": -1,
+      "box": [
+        -90.994,
+        47.723,
+        -85.143,
+        49.516
+      ],
+      "place": 11668,
+      "country": "CA",
+      "localTrips": 376206.0,
+      "realm": "canada"
+    },
+    {
+      "id": "kcf",
+      "name": "Kenora",
+      "kind": "zone",
+      "origin": {
+        "lon": -94.4724,
+        "lat": 49.7808
+      },
+      "center": [
+        -94.4724,
+        49.7808
+      ],
+      "zoom": 10.5,
+      "utcOffset": -6,
+      "market": -1,
+      "box": [
+        -95.197,
+        48.025,
+        -90.933,
+        50.251
+      ],
+      "place": 11669,
+      "country": "CA",
+      "localTrips": 144383.0,
+      "realm": "canada"
+    },
+    {
+      "id": "hlf",
+      "name": "Halifax",
+      "kind": "zone",
+      "origin": {
+        "lon": -63.5753,
+        "lat": 44.6341
+      },
+      "center": [
+        -63.5753,
+        44.6341
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -66.421,
+        43.371,
+        -61.62,
+        45.418
+      ],
+      "place": 11670,
+      "country": "CA",
+      "localTrips": 1759924.0,
+      "realm": "canada"
+    },
+    {
+      "id": "skj",
+      "name": "Saskatoon",
+      "kind": "zone",
+      "origin": {
+        "lon": -106.6225,
+        "lat": 52.1672
+      },
+      "center": [
+        -106.6225,
+        52.1672
+      ],
+      "zoom": 10.5,
+      "utcOffset": -6,
+      "market": -1,
+      "box": [
+        -110.036,
+        51.077,
+        -102.696,
+        54.694
+      ],
+      "place": 11671,
+      "country": "CA",
+      "localTrips": 1517856.0,
+      "realm": "canada"
+    },
+    {
+      "id": "rgn",
+      "name": "Regina",
+      "kind": "zone",
+      "origin": {
+        "lon": -104.6065,
+        "lat": 50.4403
+      },
+      "center": [
+        -104.6065,
+        50.4403
+      ],
+      "zoom": 10.5,
+      "utcOffset": -6,
+      "market": -1,
+      "box": [
+        -105.833,
+        48.98,
+        -101.333,
+        52.337
+      ],
+      "place": 11672,
+      "country": "CA",
+      "localTrips": 1106067.0,
+      "realm": "canada"
+    },
+    {
+      "id": "skq",
+      "name": "St. John's",
+      "kind": "zone",
+      "origin": {
+        "lon": -52.7206,
+        "lat": 47.5683
+      },
+      "center": [
+        -52.7206,
+        47.5683
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -58.19,
+        46.593,
+        -52.592,
+        48.558
+      ],
+      "place": 11674,
+      "country": "CA",
+      "localTrips": 769485.0,
+      "realm": "canada"
+    },
+    {
+      "id": "grw",
+      "name": "Grand Falls-Windsor",
+      "kind": "zone",
+      "origin": {
+        "lon": -55.6652,
+        "lat": 48.954
+      },
+      "center": [
+        -55.6652,
+        48.954
+      ],
+      "zoom": 10.5,
+      "utcOffset": -4,
+      "market": -1,
+      "box": [
+        -57.999,
+        47.874,
+        -52.967,
+        50.14
+      ],
+      "place": 11675,
+      "country": "CA",
+      "localTrips": 268013.0,
+      "realm": "canada"
+    },
+    {
+      "id": "msj",
+      "name": "Moose Jaw",
+      "kind": "zone",
+      "origin": {
+        "lon": -105.5708,
+        "lat": 50.402
+      },
+      "center": [
+        -105.5708,
+        50.402
+      ],
+      "zoom": 10.5,
+      "utcOffset": -6,
+      "market": -1,
+      "box": [
+        -110.035,
+        48.98,
+        -103.981,
+        52.427
+      ],
+      "place": 11676,
+      "country": "CA",
+      "localTrips": 241162.0,
+      "realm": "canada"
+    },
+    {
+      "id": "rdd",
+      "name": "Red Deer",
+      "kind": "zone",
+      "origin": {
+        "lon": -113.7674,
+        "lat": 52.2644
+      },
+      "center": [
+        -113.7674,
+        52.2644
+      ],
+      "zoom": 10.5,
+      "utcOffset": -7,
+      "market": -1,
+      "box": [
+        -117.119,
+        51.601,
+        -109.975,
+        53.313
+      ],
+      "place": 11677,
+      "country": "CA",
+      "localTrips": 943386.0,
+      "realm": "canada"
+    },
+    {
+      "id": "lth",
+      "name": "Lethbridge",
+      "kind": "zone",
+      "origin": {
+        "lon": -112.8952,
+        "lat": 49.6855
+      },
+      "center": [
+        -112.8952,
+        49.6855
+      ],
+      "zoom": 10.5,
+      "utcOffset": -7,
+      "market": -1,
+      "box": [
+        -117.346,
+        48.978,
+        -111.309,
+        52.29
+      ],
+      "place": 11678,
+      "country": "CA",
+      "localTrips": 734722.0,
+      "realm": "canada"
+    },
+    {
+      "id": "mef",
+      "name": "Medicine Hat",
+      "kind": "zone",
+      "origin": {
+        "lon": -110.6392,
+        "lat": 50.0098
+      },
+      "center": [
+        -110.6392,
+        50.0098
+      ],
+      "zoom": 10.5,
+      "utcOffset": -7,
+      "market": -1,
+      "box": [
+        -113.766,
+        48.978,
+        -109.976,
+        52.001
+      ],
+      "place": 11679,
+      "country": "CA",
+      "localTrips": 459754.0,
+      "realm": "canada"
     }
   ]
 }
