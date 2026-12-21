@@ -3,6 +3,22 @@
 Read this before giving Anita a publish estimate (her 12-13: "deploying updates takes longer than your estimates").
 Estimate from these rows, not from each step's ideal time; add a row after every publish.
 
+## Beta 0.5.0.5 (12-20, orchestrators 18 to 21)
+
+**From the cut (about 20:00) to live (21:27): about 1 h 30**, with her yes at about 20:45. The bench rerun and its diagnosis ran inside that time.
+
+| Step | Took | Note |
+|---|---|---|
+| Held saves, full Rust tests | done by 20:04 | started at the cut, side by side |
+| Release reviews (three areas), changelog passes | done by 20:38 | |
+| Two reach tool fixes from the review, with their own review | about 20 min | on the release branch (T-7303) |
+| Translations, 15 languages | about 15 min | T-7304, committed 20:59 |
+| Bench on three saves, then 0.5.0.4 again | 20:39 to 21:10 | it read slower than another day's record; the old build rerun the same night read the same (T-7306) |
+| freeze.py build, deploy dry run | done by 21:04 | |
+| deploy.py pack and upload | about 20 min, done 21:24 | new data prefix 2026-12-20 |
+| Website push, Pages | 21:25 to 21:27 | |
+| Merge back, open-source sync | 10 min | next.json was the only conflict: keep master's trimmed copy |
+
 ## Beta 0.5.0.4 (12-19, orchestrator 8)
 
 **From her deploy yes (about 09:05) to live (about 09:40): about 35 min**, with the changelog and translations after the yes.

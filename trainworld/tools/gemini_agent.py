@@ -1,7 +1,7 @@
 """Run a Gemini code agent (Antigravity CLI, agy) on a brief in its own worktree, the way a Claude subagent works (T-4252).
 
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py start <name> --brief <file> [--task T-1234] [--tree <tree>]
-        [--new-tree] [--timeout MIN] [--model neon|carbon|hydrogen] [--effort low|medium|high] [--trial]
+        [--new-tree] [--timeout MIN] [--model neon|carbon|hydrogen|helium] [--effort low|medium|high] [--trial]
         [--game <city|file.save>] [--diagnosis]
     --diagnosis allows temporary prints and named reruns in a failed build's tree, with a source comparison at report.
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py resume <name> [--note "what changed"] [--timeout MIN]

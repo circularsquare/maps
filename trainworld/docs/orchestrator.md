@@ -33,6 +33,12 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
     more tasks to neon"); app, UI and tooling, and a task that changes both `sim/` and app code, go to Astra (`codex_agent.py`, same
     forms), whose usage needs no rationing. Either takes the other's work when that one is out of usage
     or can't run it; Opus (`builder.py new --model opus`) only when neither can.
+  - **Helium** (`--model helium`, which is xhigh effort; a trial, her 12-20: "we can use helium xhigh effort on simple routine well scoped
+    tasks. and maybe other stuff thats very well defined"): a task of about 45 minutes or less whose plan or finding already names
+    the files and the change, and whose result a test, typecheck or count proves: code-health folds, small tool changes, renames,
+    translations, filing and counting surveys. Not track rules, routing, saves, demand or money, not a plan or a review, and not a task that has
+    already failed once. Its builds get an Opus review; a second failed run moves the task to Neon. After its first five tasks,
+    compare its runs with Neon's (`tools/agent_tokens.py stats`) and tell her.
   - A change a player sees: an Opus visual review of its screenshots before landing; with new or changed player text, a Neon
     text review too.
   - Player text, changelog, translations: Neon (`gemini-4-neon-medium`).

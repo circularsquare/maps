@@ -6,6 +6,7 @@ MODELS = {
         "neon": "gemini-4-neon-medium",
         "carbon": "gemini-4-carbon-medium",
         "hydrogen": "gemini-4-hydrogen-medium",
+        "helium": "gemini-helium-xhigh",
     },
     "claude": {"opus": "opus", "sonnet": "sonnet", "fable": "claude-fable-5-2"},
 }
