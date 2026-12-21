@@ -1,5 +1,9 @@
 # T-6596 plan, first-map half: a load builds each line's drawn rows once
 
+## Fixes from the plan check (orchestrator 2, 12-21; notes/T-6596-check.md; they win over the text below)
+- `polylines.rs` counts nothing today: add the test-only `scans::count` where it builds the lines' rows, so test 1 can show they are built once.
+- The fallback for missing rows stays, but for another reason than the text gives: an earlier focused whole read, the row log rolling over, and bus, ferry and broken lines.
+
 Written 12-21 against master d6fa9bcba, read only (nothing built, run or timed). App paths are under `trainworld/app/src/`, Rust under
 `trainworld/sim/src/track/wasm/`. Every figure is marked **measured** (with its source) or **guess**.
 

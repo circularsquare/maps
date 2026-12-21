@@ -1,5 +1,10 @@
 # T-7332 plan: clicking a save always opens it or says why
 
+## Last fixes from the recheck (orchestrator 2, 12-21; notes/T-7332-check2.md item 5; they win over the text below)
+- Community's Open from the start menu: writing the pending game is `runSave`'s write step and the page change its open step. `openView` stays as it is for a running game and t3734-load-gap.
+- `endSaveRun()` also runs on the Saves panel's beta return link and when the new game sheet opens.
+- A failed write never blocks the writes queued after it.
+
 ## Wording, settled (orchestrator 2, 12-21, after Neon's text review; it wins over the strings below)
 Review: artifacts/trainworld/review/t7332-text.md.
 - `savesPanel.slow`: "This is taking a while. If it doesn't finish, reload the page to try again."

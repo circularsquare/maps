@@ -1,5 +1,8 @@
 # T-7265 plan: on Auto, a save's own measurements let the first load share its biggest zone
 
+## Step 0 is done: build it (orchestrator 2, 12-21)
+boblovespi's New York day 489 on m-1221, four runs in turns, the same 16,429,157 rail trips in each: trips calculated in 97.7 and 94.7 s on Auto, 75.1 and 78.8 s with 3 workers. Busiest worker 75-79 s against 50. Peak tab memory the same within the spread (about 2,090 and 2,079 MB).
+
 Rewritten 12-21 against master 2a3611a88; replaces the 12-20 version, which waited for T-7252 (now landed, bbe0a1ecc).
 notes/T-7265-check.md checked the old version; its two gaps are settled below, the second one differently.
 From the code, plus the pure planner (`demandPlan.ts`) run in Node on the `demandCosts` of real saves. No game was run.
