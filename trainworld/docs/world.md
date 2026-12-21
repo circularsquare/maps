@@ -112,8 +112,8 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   not move; quotes and run times do. Anita decided to convert on load, correcting anything that
   moves substantially where that is easy. The clock worker converts any save whose network is not
   in the Mercator frame (`isMercTrack` in `saveFile.ts`, TWT6 or TWT7 with frame 2; `TrackApi.convert_save_frame`) once, as it loads from the
-  autosave or a slot, or imports from a file, then writes the slot again (as TWT7 since T-3953); the old bytes are
-  kept under the hidden key `old-frame-<slot>`. Money, fleet, fares and the ledger are copied. No
+  autosave or a slot, or imports from a file. A slot's original is kept when the slot is rewritten as TWT7
+  (see [The old track model](architecture.md#format-and-compatibility)). Money, fleet, fares and the ledger are copied. No
   curve is newly refused: a set radius, which `fit_in` reads as ground metres, behaves as before.
 
 ### Demand packs and the market

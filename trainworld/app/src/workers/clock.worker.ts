@@ -27,7 +27,7 @@ import { isBorderPair, isNewerError, SAVE_LEVEL, readStored, failReads, StorageR
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { loadFailKey } from "../game/loadText";
-import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saveConverted, saves } from "./slots";
+import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saves } from "./slots";
 import { setBetaChannel } from "../game/trackBuild";
 import { setPublished } from "../game/localExtras";
 import { rowsFirst } from "./clockWordLines";
@@ -380,7 +380,7 @@ async function dispatch(msg: ToClock) {
       if (stored) {
         try {
           const converted = await loadGame(stored.bytes, "autosave");
-          if (converted && saves.activeLease) await saveConverted(saves.activeSlot, stored, converted);
+          if (converted && saves.activeLease) { saves.dirty = true; await autosave(); }
           return;
         } catch (err) {
           // T-2820: first, so a panic's stopped model is out of the way of everything below

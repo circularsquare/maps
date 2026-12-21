@@ -20,7 +20,7 @@ import registry from "../game/registry.json";
 import successors from "../game/zone-successors.json";
 import { zoneName } from "../game/zoneNames";
 import { compressGzip, decompressGzip } from "./gzip";
-import { compressGzipParts, GZIP_DAMAGED } from "./gzipCore";
+import { compressGzipParts, decompressGzip as decompressSync, GZIP_DAMAGED } from "./gzipCore";
 import { editOf, slotOrigins } from "./versions";
 import type { LineShape } from "../game/lineShape";
 import { MAIN_SAVE_DB, saveDb, TRACK_BUILD } from "../game/trackBuild";
@@ -617,6 +617,10 @@ export async function decodeSave(file: Uint8Array): Promise<{ header: SaveHeader
     if (!(file.length >= 2 && file[0] === 0x1f && file[1] === 0x8b)) throw new Error(NOT_SAVE);
     throw new Error(errorText(err).includes(GZIP_DAMAGED) ? SAVE_DAMAGED : `${SAVE_UNCHECKED}: ${errorText(err)}`);
   }
+  return decodeRaw(raw);
+}
+
+function decodeRaw(raw: Uint8Array) {
   if (raw.length < 8 || new TextDecoder().decode(raw.subarray(0, 4)) !== SAVE_MAGIC) throw new Error(NOT_SAVE);
   const n = new DataView(raw.buffer, raw.byteOffset).getUint32(4, true);
   if (8 + n > raw.length) throw new Error(SAVE_DAMAGED);
@@ -1135,6 +1139,17 @@ function slotOf(key: string, s: StoredSave, cloud: SyncRecord | undefined): Save
 /** T-3611: a write refused because another tab saved the slot since this one last read it. */
 export class SlotTakenError extends Error { constructor() { super("The slot was saved by another tab."); } } // i18n-ignore: internal, never shown
 
+function replacesOldSave(old: StoredSave, v: StoredSave): boolean {
+  if (!v.release || old.release || old.damaged) return false;
+  // Waiting for the gzip worker would let the slot transaction close.
+  try {
+    return isOldTrackModel(decodeRaw(decompressSync(old.bytes)).track);
+  } catch (err) {
+    if (errorText(err) === GZIP_DAMAGED || errorText(err) === NOT_SAVE || isDamagedError(err)) return false;
+    throw err;
+  }
+}
+
 /** Save while preserving a slot's latest name (it may have been renamed elsewhere; `lastName`, the
  * name last seen, where the slot has gone, T-1829) and its origin and latest change when `v` has none
  * (T-2037); true if the slot was not there before. With `seenEdit`, a slot whose latest change is newer
@@ -1146,8 +1161,15 @@ export async function writeSlot(key: string, v: StoredSave, lastName?: string, s
   const old = await req<StoredSave | undefined>(s.get(key));
   // T-3611: the slot holds a change this tab never read (another tab saved it): nothing is written
   if (seenEdit !== undefined && old && editOf(old) > seenEdit) throw new SlotTakenError();
-  await req(s.put({ ...v, name: v.name ?? old?.name ?? lastName ?? slotName(key), origin: v.origin ?? old?.origin, edit: v.edit ?? old?.edit }, key));
-  for (const k of drop) s.delete(k);
+  if (old && replacesOldSave(old, v)) await req(s.put(old, OLD_MODEL_PREFIX + key));
+  try {
+    await req(s.put({ ...v, name: v.name ?? old?.name ?? lastName ?? slotName(key), origin: v.origin ?? old?.origin, edit: v.edit ?? old?.edit }, key));
+    for (const k of drop) s.delete(k);
+  } catch (err) {
+    // A synchronous refusal creates no failed request to roll back the original's put.
+    try { s.transaction.abort(); } catch { /* already aborted */ }
+    throw err;
+  }
   await done;
   return !old;
 }
@@ -1311,14 +1333,9 @@ export async function deleteClipsOf(origin: string): Promise<void> {
 // T-1827 kept deleted slots 30 days under `deleted:<ms>-<id>` (backups `backup:deleted:...`); Anita
 // removed it the same day (a deleted game should be gone for good). Anything it left is swept at start.
 const DELETED_PREFIX = "deleted:", DELETED_BACKUP = "backup:deleted:";
-/** `old-frame-<slot>`: the slot's save as it was before a load converted it (one per slot, replaced by the next
- * conversion); it goes with its slot (`deleteSlot`, and `sweepDeleted` for any left behind) */
+/** Older builds kept frame conversions separately, so deletion must still clear both keys. */
 export const OLD_FRAME_PREFIX = "old-frame-";
-/** T-3953: `old-model-<slot>`, the same for a save in the track model from before the rework (TWT4 to TWT6, already
- * in the world frame) that a load wrote again as TWT7 (07-saves "How old saves load") */
 export const OLD_MODEL_PREFIX = "old-model-";
-/** What a load converted: the frame (and with it the model), the track model alone, or nothing. */
-export type LoadConverted = "frame" | "model" | false;
 export async function sweepDeleted(): Promise<void> {
   try {
     const s = await store("readwrite");

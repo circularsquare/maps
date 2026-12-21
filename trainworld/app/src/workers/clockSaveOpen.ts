@@ -11,7 +11,7 @@ import { SHADES } from "../game/shadeTable";
 import { shiftAt } from "../game/localTime";
 import { canvasReadsTrue } from "../map/canvasRead";
 import { saveNetKey } from "./demandCache";
-import { LEGACY_SAVE_CITY as city, cleanLineage, currentZones, decodeSave, encodeSave, savedBorders, encodeSaveParts, isThisWorld, isRetiredTrackFormat, isOldTrackModel, newGameId, SAVE_NEWER, isMercTrack, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, listSlots, NO_CITIES, newGameName, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, type LoadConverted, cleanNewHeadways } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, cleanLineage, currentZones, decodeSave, encodeSave, savedBorders, encodeSaveParts, isThisWorld, isRetiredTrackFormat, isOldTrackModel, newGameId, SAVE_NEWER, isMercTrack, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, listSlots, NO_CITIES, newGameName, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, cleanNewHeadways } from "./saveFile";
 import type { ToClock } from "./protocol";
 import { isMemoryFailure } from "../game/loadText";
 import { intoNewSlot, newClipBox, NO_MEMORY_TO_SAVE, saves } from "./slots";
@@ -292,7 +292,7 @@ async function drawSummary(): Promise<SlotSummary> {
  * format. Money, fares and the ledger load as saved, but for anything settled after the clock
  * (`unsettleAfter`). With `fresh`, the save is a real network a new game starts from (T-731): only
  * its network and fleet are kept, the rest is a new game's (fares too, T-1906). */
-export async function loadGame(bytes: Uint8Array, from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<LoadConverted> {
+export async function loadGame(bytes: Uint8Array, from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<boolean> {
   panicState.lastEdit = "";
   newClipBox(); // T-1447: pastes into the game before, never saved, stay waiting for it
   cs.midLoad = true;
@@ -318,7 +318,7 @@ function busiestAnchorCell(st: Float64Array): [number, number] | null {
   return best ? [best.lng, best.lat] : null;
 }
 
-async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<LoadConverted> {
+async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<boolean> {
   todayState.todayGen++;
   todayState.todayLast = null;
   cs.rowsSent = ""; // a load's service starts with no line calendars (`TrackApi.set_line_rows`)
@@ -334,11 +334,11 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   // any conversion or write, which would keep only what this build read
   if (TrackApi.save_unread(track) > 0) throw new Error(SAVE_NEWER);
   // T-3953: a network in the model from before the track rework loads converted, so its slot is written again as TWT7
-  let net = track, converted: LoadConverted = isOldTrackModel(track) && !fresh ? "model" : false;
+  let net = track, converted = isOldTrackModel(track) && !fresh;
   if (!isMercTrack(track)) {
     const c = TrackApi.convert_save_frame(track, MERC_FRAME_KIND);
     // an unreadable network converts to nothing: let the load below say so
-    if (c.length) { net = c; converted = "frame"; }
+    if (c.length) { net = c; converted = true; }
   }
   // T-889: the demand pool opens the zones the built stations reach while the network is worked out
   const st = TrackApi.save_stations(net);
@@ -400,7 +400,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   setMode(h.mode === "sandbox" ? "sandbox" : "normal");
   cs.loan = mode === "sandbox" ? null : loanFromSave(h);
   cs.opened = h.opened;
-  mainState.convertedOnLoad = !!converted;
+  mainState.convertedOnLoad = converted;
   restart(h.clock, from, !fresh && (decoded.header.level ?? 0) <= LEGACY_04_LEVEL ? "v0.4" : undefined);
   return converted;
 }

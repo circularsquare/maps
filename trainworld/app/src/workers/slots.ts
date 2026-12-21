@@ -5,7 +5,7 @@
 
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys, the page words them (docs/localization.md "Workers")
 import type { TrackApi } from "../wasm/track/sim";
-import { LEGACY_SAVE_CITY as city, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, OLD_FRAME_PREFIX, OLD_MODEL_PREFIX, readStored, writeStored, listBackups, writeBackup, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, makeRoom, lastSync, deleteClipsOf, type LoadConverted, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, readStored, listBackups, writeBackup, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, makeRoom, lastSync, deleteClipsOf, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
 import type { FromClock, ToClock } from "./protocol";
 import { claim, editedHere, editedThere, fetchGame, GAP_MS, lastListFailure, listGames, newGameId, onTokenGone, removeSlot, sendDeletes, settle as settleCloud, splitOff, tieNew, tiedTo, upload, writeFetched, type CloudContext } from "./cloud";
 import { editOf, slotOrigins, syncedEditOf } from "./versions";
@@ -26,7 +26,7 @@ export interface SlotHost {
   roomFor<T>(make: () => Promise<T>, always: boolean): Promise<T>;
   /** T-3869: a failure for want of memory */
   outOfRoom(err: unknown): boolean;
-  loadGame(bytes: Uint8Array, from: "autosave" | "file" | "new"): Promise<LoadConverted>;
+  loadGame(bytes: Uint8Array, from: "autosave" | "file" | "new"): Promise<boolean>;
   /** `f` run in the game's own message queue, after the messages queued before it */
   inQueue(f: () => Promise<void>): Promise<void>;
   isPanic(err: unknown): boolean;
@@ -728,9 +728,9 @@ export async function manageSlot(msg: Extract<ToClock, { kind: "saveSlot" }>) {
         saves.viewing = saves.viewCard = null;
         heldFrom(stored);
         saves.saveFailure = undefined;
-        saves.dirty = saves.loadLowered;
+        saves.dirty = converted || saves.loadLowered;
         saves.savedAt = stored.at;
-        if (converted) await saveConverted(key, stored, converted);
+        if (converted) await autosave();
       } catch (err) { lease?.release(); throw err; }
     } else {
       const key = msg.key;
@@ -750,14 +750,4 @@ export async function manageSlot(msg: Extract<ToClock, { kind: "saveSlot" }>) {
     await publishSlots();
     slotChanges?.postMessage({ key: saves.activeSlot });
   } catch (err) { await publishSlots((err as Error).message); }
-}
-
-/** After a slot's save was converted on load: keep the old-format copy under a key the saves list
- * does not show, then write the slot in the new format. T-3953: the first copy from before the track rework stays
- * (a converter fixed later redoes it from the original). */
-export async function saveConverted(key: string, old: StoredSave, what: LoadConverted) {
-  if (what === "frame") await writeStored(OLD_FRAME_PREFIX + key, old);
-  else if (what === "model" && !(await readStored(OLD_MODEL_PREFIX + key).catch(() => null))) await writeStored(OLD_MODEL_PREFIX + key, old);
-  saves.dirty = true;
-  await autosave();
 }

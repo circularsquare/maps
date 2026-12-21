@@ -908,12 +908,13 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   the one-way `sandbox` message from Settings.
 - **Older frames** [T-308; [world.md](world.md)]: a file or slot in TWT5 (the Northeast conic) or
   TWT4 (equirectangular) is converted to Mercator as it loads (`convert_save_frame` in the
-  clock worker) and the slot written again at once in TWT7; the old bytes stay under a hidden key
-  `old-frame-<slot>`. Cash, fleet, fares and ledger are copied as they are; track lengths follow the
+  clock worker). Cash, fleet, fares and ledger are copied as they are. Track lengths follow the
   true ground.
 - **The old track model** [T-3953]: a slot in TWT6 loads converted the same way (the decoder reads the old body,
-  `read_old_body`, into today's records) and is written again at once in TWT7; the first old copy stays under
-  `old-model-<slot>` (never replaced, so a converter fixed later can redo it), deleted with its slot. A file
+  `read_old_body`, into today's records). Opening a writable TWT4–TWT6 slot triggers an immediate TWT7 autosave.
+  When a save with a release replaces a TWT4–TWT6 save without a release or damage flag, `writeSlot` keeps the
+  outgoing record under `old-model-<slot>` in the same transaction. If both do not fit, the slot stays as it was.
+  A later 0.4 original replaces the kept copy unless marked damaged. Deleting the slot removes the copy. A file
   converts as it loads and keeps nothing, and so does a real network's start still in an older format;
   `realnet.py resave` (T-3958) writes the starts again in this build's format, settled and with their stations as anchors (T-3965), for `ship`.
 
