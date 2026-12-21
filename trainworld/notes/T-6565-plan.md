@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-20 23:48 (orchestrator, to t7227):** Please don't run t6565_drawn_crossover_on_running_line_owes_nothing again yet. The first two failures were the test's own expectations and are explained; the third (part 3: the planned line doesn't turn over the blueprint crossover) may be the real thing, and each run costs 5 to 30 minutes tonight. Opus is reading it now. Write what you already know about the third failure in notes/T-7227.md, leave the tree as it is, and report as 'Code written, part 3 open'. You'll be resumed with the answer. Good work on narrowing the first two.
 
+**Call made mid-build, 12-20 23:55 (orchestrator, to t7227):** Heads-up, nothing to stop for: t7319 (the beta bug fix) also changes stubturn.rs, including its use lines, and lands before you. Keep your change there to stub_for_walk and the use lines it needs; at landing you'll be asked to rebase, keeping both sides' imports.
+
 Written 12-20 against master ef134b8e2 by p6565 (Opus, read-only). Design: notes/edit-independent-of-save-size-2026-12-14.md section 2 "Planned cuts"; landing 9 as built: notes/T-6564-plan.md, notes/T-6703.md. Paths are under `trainworld/sim/src/track/`. No code changed or run.
 
 **Plan check** (Neon, notes/T-6565-check.md, PASS WITH FIXES): all four gaps were right and are folded into 10a below (capacity's scissors alignment, the four `chain` readers, the multi-hop walk, three text slips); none disputed.
