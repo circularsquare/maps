@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c950",
+      "text": "Add a track also works when the selection has a crossover in it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7354",
+      "by": "t7354",
+      "at": "2026-12-21T18:24:00Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c949",
       "text": "Manual bus stops now snap within 120 m of a station and 60 m of another bus line's stop, down from 200 m and 100 m.",
       "edited": null,

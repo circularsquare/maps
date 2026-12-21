@@ -697,9 +697,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7352 [P2] {L:track-rework} {after:T-7339} Stop edits keep a running line on built track
   - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 105 min, after T-7339. Driving side: T-7380.
   - Goal: Editing a running line's stops never moves it onto track that isn't built while a built way exists
-- T-7354 [P2] {L:track-rework} Add a track works on a box with a crossover (taking, 2026-12-21, agent t7354)
-  - Context: Selecting double track with a box shows no + when a crossover is inside the box. Her 12-21: "yes it should show up and leave the crossover alone". Astra, about 30 min; needs a short plan.
-  - Goal: + shows for box selected track with a crossover in it, and adds the track beside the crossover without changing it
 - T-7359 [P3] {L:track-rework} A planned line isn't given a slower route by mistake
   - Context: From T-7334's report: two places work out whether a route relies on unbuilt track, and in the planned view they disagree. cycle.rs paths_past counts a pair of track pieces the search took as ordinary track, so a detour offer or reroute can accept a slower route. Likely one owner: the search's own answer, stored. About 45 min.
   - Goal: Planned lines take the quickest route their track allows
