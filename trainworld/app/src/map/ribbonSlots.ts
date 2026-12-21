@@ -5,15 +5,16 @@
 // three or more of a line's stroke ends meet (an anchor), each starts from its slot in the widest ribbon there. Every
 // reader takes a line's place from its stroke's knots (`LineSlots.prof`), the Traffic view from their ribbons too.
 
-import { BAND_M_UNIT, BAND_RAMP_M, BAND_SHARE, FAR_PITCH, FIT_UNITS, MAX_PITCH, SOLO_CONTACT, bendRun, pitchUnits, profileWithBends, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, readSlotTable, ribbonMember, sectionKnots, slotShift, type BandEdge, type BandProfile, type Bend, type BendSource } from "./bandConstants";
+import { BAND_M_UNIT, BAND_RAMP_M, BAND_SHARE, FAR_PITCH, FIT_UNITS, MAX_PITCH, SOLO_CONTACT, bendRun, pitchUnits, profileWithBends, KNOT, RECIPE, SMOOTH_KNOTS, SMOOTH_M, SMOOTH_MAX_M, SMOOTH_PER_LINE_M, readSlotTable, ribbonMember, sectionKnots, slotShift, type BandProfile, type Bend, type BendSource } from "./bandConstants";
 import { PAIR_COVER_M } from "./trackStrokes";
 import { LINE_SCALE_MIN } from "./strokeWidth";
 import { sampleCount, type EdgeSamples } from "./corridors";
 import { railFractions, railOffAt, railProfile, type SlotRails } from "./networkEdges";
 import { sameBytes, sameNumbers } from "../same";
 import { kAtY, WORLD_ANCHOR, type PointsById, type Pts } from "./geo";
+import { ShapeGrid } from "./shapeGrid";
 
-/** stroke ends of one line this close along one piece (m) are one joint (the sim places them exactly) */
+/** stroke ends of one line this close anywhere (m) are one joint (the sim places them exactly) */
 const JOINT_M = 0.5;
 /** an ease ends where the track has turned this far from its heading at the change, taken over HEAD_M (T-2058's
  * visible kink) */
@@ -107,7 +108,7 @@ const sameStrokes = (a: readonly SlotStroke[], b: readonly SlotStroke[], nums: b
  * Every line's slots (`lines`: per line id, its drawn strokes in the order they are drawn). `lenOf`: a piece's length,
  * m. With `check` (`?patch=check`) every line is also worked out from scratch and compared.
  */
-export function ribbonSlots(lines: ReadonlyMap<number, readonly SlotStroke[]>, read: RibbonRead, pts: PointsById, ends: ReadonlyMap<number, BandEdge>, lenOf: (e: number) => number, st: SlotState, check = false): { lines: Map<number, LineSlots>; table: Float32Array } {
+export function ribbonSlots(lines: ReadonlyMap<number, readonly SlotStroke[]>, read: RibbonRead, pts: PointsById, lenOf: (e: number) => number, st: SlotState, check = false): { lines: Map<number, LineSlots>; table: Float32Array } {
   // (the ribbons no line uses any more pile up: past twice those in use they are numbered again from scratch)
   const bloated = st.ribs.length > 2 * st.live + 4096;
   if (bloated) (st.ribId = new Map()), (st.ribs = []);
@@ -165,7 +166,7 @@ export function ribbonSlots(lines: ReadonlyMap<number, readonly SlotStroke[]>, r
     }
     for (const e of near) for (const id of st.cov.get(e)?.keys() ?? []) redo.add(id);
   }
-  const ctx = context(read, pts, ends, lenOf, st);
+  const ctx = context(read, pts, lenOf, st);
   const out = new Map<number, LineSlots>();
   for (const [id, s] of lines) {
     const k = st.lines.get(id);
@@ -179,7 +180,7 @@ export function ribbonSlots(lines: ReadonlyMap<number, readonly SlotStroke[]>, r
   for (const id of moved) if (!lines.has(id)) st.lines.delete(id);
   if (any || whole) st.table = tableOf(out, lines, st);
   if (check) {
-    const fresh = newSlotState(), ctx2 = context(read, pts, ends, lenOf, fresh), bad: number[] = [];
+    const fresh = newSlotState(), ctx2 = context(read, pts, lenOf, fresh), bad: number[] = [];
     for (const id of lines.keys()) for (const x of lines.get(id)!) coverOne(fresh, id, x);
     for (const [id, s] of lines) if (lineText(out.get(id)!, st.ribs) !== lineText(lineSlots(id, s, ctx2), fresh.ribs)) bad.push(id);
     if (bad.length) console.error(`T-6077 check: line slots kept for an edit differ from a whole pass: lines ${bad.slice(0, 8).join(", ")}`);
@@ -278,7 +279,7 @@ function segmentAt(metres: ArrayLike<number>, m: number): number {
   return lo;
 }
 
-function context(read: RibbonRead, pts: PointsById, ends: ReadonlyMap<number, BandEdge>, lenOf: (e: number) => number, st: SlotState) {
+function context(read: RibbonRead, pts: PointsById, lenOf: (e: number) => number, st: SlotState) {
   const places = new Map<number, Place>();
   const ribOf = (mem: number[], ss: number[][]) => {
     const key = mem.map((id, j) => `${id}:${ss[j].join(",")}`).join("|");
@@ -532,7 +533,7 @@ function context(read: RibbonRead, pts: PointsById, ends: ReadonlyMap<number, Ba
     }
     return i >= a.length && j >= b.length;
   };
-  return { read, ends, lenOf, valAt, pointAt, cumOf, cov: st.cov, ribOf, sameLines };
+  return { read, lenOf, valAt, pointAt, cumOf, cov: st.cov, ribOf, sameLines };
 }
 
 interface Sample { at: number; value: Val }
@@ -601,20 +602,21 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     }
     return out;
   });
-  // ---- joints: where its strokes' ends meet (a node, or one place on a piece)
+  // ---- joints: where its strokes' ends meet (within JOINT_M anywhere)
   const fracAt = (k: number, end: number) => ((end === 0) === !strokes[k].rev ? strokes[k].w0 : strokes[k].w1);
   const fixed = c.read.pack ? [] : strokes.map((s) => {
     const ec = c.read.rails?.get(s.e);
     if (!ec) return;
     return s.drawn ? railProfile(ec.pts, s.drawn, s.w0, s.w1) : railProfile(ec.pts, ec.rails[s.tracks?.[0] ?? -1]);
   });
-  const candidates = new Map<string, number[]>();
+  const liveEnds: number[] = [];
   const points: [number, number][][] = [];
   const origins: [number, number][] = [];
+  const boxes: [number, number, number, number][] = [];
+  let maxK = 1;
   for (let k = 0; k < n; k++) if (live[k]) for (const end of [0, 1]) {
-    const s = strokes[k], w = fracAt(k, end), ed = c.ends.get(s.e), x = k * 2 + end;
-    const key = ed && w <= 1e-6 ? `n${ed.a}` : ed && w >= 1 - 1e-6 ? `n${ed.b}` : `p${s.e}:${Math.round((w * len[k]) / JOINT_M)}`;
-    (candidates.get(key) ?? candidates.set(key, []).get(key)!).push(x);
+    const s = strokes[k], w = fracAt(k, end), x = k * 2 + end;
+    liveEnds.push(x);
     const ec = c.read.rails?.get(s.e);
     const point = (p?: Pts): [number, number] => {
       if (!p) return c.pointAt(s.e, w);
@@ -634,15 +636,30 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
       [a[0] + p[0] / rails.length, a[1] + p[1] / rails.length], [0, 0]);
     origins[x] = origin;
     const extra = c.read.pack ? s.rowEnds?.[w === s.w0 ? 0 : 1] : undefined;
-    points[x] = rails.length > 1 || extra?.length ? [...rails, ...(extra ?? []), origin] : [origin];
+    const ptsX = rails.length > 1 || extra?.length ? [...rails, ...(extra ?? []), origin] : [origin];
+    points[x] = ptsX;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of ptsX) {
+      if (p[0] < x0) x0 = p[0];
+      if (p[0] > x1) x1 = p[0];
+      if (p[1] < y0) y0 = p[1];
+      if (p[1] > y1) y1 = p[1];
+      const ky = kAtY(p[1], WORLD_ANCHOR);
+      if (ky > maxK) maxK = ky;
+    }
+    boxes[x] = [x0, y0, x1, y1];
   }
-  // A pair can connect two otherwise disjoint groups at the same node.
+  const radius = JOINT_M * maxK;
+  const grid = new ShapeGrid<number>(radius * 4);
+  // A pair can connect two otherwise disjoint groups at the same place.
   const joints = new Map<number, number[]>(), jointAt: number[] = [];
   const near = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= JOINT_M * kAtY(a[1], WORLD_ANCHOR);
-  for (const group of candidates.values()) for (const x of group) {
+  for (const x of liveEnds) {
+    const [x0, y0, x1, y1] = boxes[x];
+    const cand = grid.box(x0 - radius, y0 - radius, x1 + radius, y1 + radius);
+    cand.sort((a, b) => a - b);
     const joined: number[] = [];
-    for (const y of group) {
-      if (x === y) break;
+    for (const y of cand) {
       const j = jointAt[y];
       if (j === x || !points[x].some((a) => points[y].some((b) => near(a, b)))) continue;
       for (const z of joints.get(j)!) joined.push(z), jointAt[z] = x;
@@ -651,6 +668,7 @@ function lineSlots(id: number, strokes: readonly SlotStroke[], c: Ctx): LineSlot
     joined.push(x);
     joints.set(x, joined);
     jointAt[x] = x;
+    grid.add(x, x0, y0, x1, y1);
   }
   const keyAt = (k: number, end: number) => jointAt[2 * k + end];
   // ---- anchors: each end there reads the widest ribbon's slot, turned to its own way off the node

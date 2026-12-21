@@ -1241,7 +1241,7 @@ export function buildLines(
   const plans = new Map<number, SlotStroke[]>();
   for (const l of allLines) if (l.ok) plans.set(l.id, (lineKept(l) ? cache.plans.get(l.id) : undefined) ?? planOf(l, railsOf(l)));
   lap("lines.plans");
-  const slotsOut = ribbonSlots(plans, bands.ribbon, edgePts, edgeEnds, (e) => edgeEnds.get(e)?.lengthM ?? 0, cache.slots, bandChecking());
+  const slotsOut = ribbonSlots(plans, bands.ribbon, edgePts, (e) => edgeEnds.get(e)?.lengthM ?? 0, cache.slots, bandChecking());
   lap("lines.slots");
   /** T-5854: line `l`'s strokes from its drawn rows (`lr`: the sim's two spines in full, faded where no train runs yet, and
    * the branches its trains take off them), each in its own slots (`plan`, `sl`): a routed row the sim draws by itself, and

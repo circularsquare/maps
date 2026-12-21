@@ -327,8 +327,8 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   and moves only enough to leave one band pitch between neighbours. When groups touch, any repeated line slides
   into one slot as pitch doubles, finishing sooner if the group meets another. The tightest place on a stretch
   of the same lines and tracks sets each line's width for the whole stretch, even where the tracks spread apart.
-  A line meeting only itself keeps its full width. Empty tracks take no space. A shared
-  node joins strokes only where their rails meet within 0.5 m. A pair can meet either rail. At a branch
+  A line meeting only itself keeps its full width. Empty tracks take no space. Strokes
+  join where their rails meet within 0.5 m. A pair can meet either rail. At a branch
   each stroke measures the same anchor from its own rail (T-6495). The stored bends cover the full
   line width slider range from 0.5 to 2. A lone line narrows gradually from the pitch where
   the full widths touch to the pitch where the bands meet. Each line's knots hold its position as a function of
@@ -355,8 +355,8 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   come from strokes drawn on that track or one beside it. With packing on, changes in the ordered list of
   places ease along the line. With packing off, each line takes one slot in network order. A
   ribbon of one line is a line alone, which keeps its full width; a line alone on its track narrows to a band only
-  where its track is beside others' (T-6066). A line's strokes joined end to end (at a node, or at one place on a
-  piece) make chains (a circle line's chain has no ends: it eases across every joint alike); where three or more of its stroke ends meet (a split, as at Bastioni) each starts from its slot
+  where its track is beside others' (T-6066). A line's strokes joined end to end (where their rails meet within
+  0.5 m) make chains (a circle line's chain has no ends: it eases across every joint alike); where three or more of its stroke ends meet (a split, as at Bastioni) each starts from its slot
   in the widest ribbon there (ties: the longer piece, then the lower piece number), turned to its own way off the
   node, so every branch starts where the line is. Without a shared ribbon, each approach meets
   its own rail of the paired stroke. **A change of walk eases over a long S-curve** (T-2058,
