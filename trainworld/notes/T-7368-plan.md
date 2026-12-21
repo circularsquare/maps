@@ -1,96 +1,108 @@
-# T-7368 plan: redraw 1a, neighbours and bundles in Rust
+# T-7368 and T-7379 plan: redraw 1a, neighbours and bundles in Rust
 
-Planned 12-21 against master b7ad42684, from reading only; nothing here was run. Design: notes/T-7302-build-plan.md ("Speed", "The model", landing 1a). Anita 12-21: "we should just start on the rust rebuilt for line drawing, and taht whole chain. lets try it."
+Planned 12-21 against master b7ad42684, rewritten the same day after Neon's check (notes/T-7368-check.md); from reading only, nothing here was run. Design: notes/T-7302-build-plan.md ("Speed", "The model", landing 1a). Anita 12-21: "we should just start on the rust rebuilt for line drawing, and taht whole chain. lets try it."
 Rust paths are under `trainworld/sim/src/track/`. The mock-up to port is `artifacts/trainworld/scratch/t7302-landing0/` (called L0 below): `fast/f.mjs`, `fast/rule.mjs`, `rust/near.rs`.
 
-**Two landings, one after the other.** 150 minutes is over one worker run. Builder of both: Gemini Neon.
+**Two landings, one after the other**, since both together are over one worker run. Builder of both: Gemini Neon.
 | | Holds | Minutes (guess) |
 |---|---|---|
-| **A** (T-7368) | tracks from the sim's rows, places by need, the neighbour search, the timing script, a first stop | 80 |
-| **B** (new task, after A, before T-7370) | strands, bundles, strays, the full test list, the real timing stop | 90 |
+| **A** (T-7368) | tracks from the sim's rows, the search, which of a line's two tracks count apart, the timing script, a forecast for the whole | 80 |
+| **B** (T-7379, after A, before T-7370) | places by need, bundles, strays, the timing stop | 95 |
 
-A's goal: Rust finds what runs beside each place of every line, inside half the time of today's drawing. B takes T-7368's goal as it stands.
+T-7368's goal becomes: Rust finds which lines run beside each other, and a count says whether the whole can fit in half of today's time. T-7379 keeps its goal.
 
 ## Model
 **Invariant: for one zoom, every place on a line's track is in one bundle or none, and that follows only from the tracks, their widths and the zoom.** Nothing simpler works: today's drawing decides it pair by pair along pieces, and repairs it afterwards.
-- **Input is the sim's own rows.** `wasm/polylines.rs#line_polylines_in` for all lines, read in its packed form (its strides are `pub(super)` constants there). Used: rows with `drawn_by` -1, and the stroke rows. A crossover folded into a pair (a routed row with `drawn_by` set) is not a track, as the mock-up's `skip`. No edit to polylines.rs.
-- **Work in the sim's plane.** One plane unit is the same number of px everywhere at a zoom (512 x 2^zoom px round the world), so px need no latitude. Thresholds in metres go through `net.k_at(y)`. "Zoom" is the map's own zoom.
-- **Points come a to b or b to a:** rows are in travel order, and both runs of a line may use one track. Nothing may depend on it.
+**Each question about what lies beside a place is asked once:**
+- **Once per save, in metres:** chains (`chainsOf`), which track leads (`wander`), and which of a line's two tracks count apart (`strands`, which looks only 45 m either way). All their limits are ground distances, so the answer is the same at every zoom. The mock-up worked them out again at each zoom.
+- **Once per zoom, only along the tracks that lead a bundle:** who is in it. No pass over all tracks first.
 
-## Inputs, all arguments of one function, none read from anywhere else
-- Zooms: 15, 14, 13 (key 12 is dropped). The bundles at 15 serve every closer key.
-- Per zoom: the line's px width and the gap in px. Per line: its width as a share (rail 1.24, tram 0.93: `app/src/map/strokeWidth.ts` `LINE_K`, `TRAM_WIDTH`), and in a bundle at most 0.8 of a line (`bandConstants.ts` `BAND_SHARE`). The caller passes them; Rust holds no second copy.
-  - So in Line view a tram takes the same place in a bundle as a train line. Its own width starts to matter for Traffic (landing 4) and alone (1b).
-- Planned track is a row like any other, same width (`LINE_BLUEPRINT` is not looked at).
+**Input: rows and numbers, no network.** One function takes `line_polylines` as the sim packs it (strides: `wasm/polylines.rs`), the zooms, and per zoom the line's px width and the gap. So it can be tested on rows alone.
+- Used: rows with `drawn_by` -1, and stroke rows. A crossover folded into a pair (a routed row with `drawn_by` set) is not a track, as the mock-up's `skip`. No edit to polylines.rs. Rows are in travel order; nothing may depend on that.
+- **Work in the sim's plane.** One plane unit is the same px everywhere at a zoom (512 x 2^zoom px round the world). Limits in metres go through the network's `k_at` rule (a function of y alone). "Zoom" is the map's own zoom.
+- Zooms 15, 14, 13. The bundles at 15 serve every closer key.
+- Widths, passed in by the caller: rail 1.24, tram 0.93 of a line (`app/src/map/strokeWidth.ts` `LINE_K`, `TRAM_WIDTH`), at most 0.8 in a bundle (`bandConstants.ts` `BAND_SHARE`). So in Line view a tram takes the same room in a bundle as a train line; its own width matters in Traffic (landing 4) and alone (1b). Planned track is a row like any other.
 - Constants kept from `f.mjs` `P`: `reach` 200, `cos` 0.85, `spine` 45, `spineM` 45, `fill` 90, `short` 70, `ONE_M` 40.
-- **Anita's coming rule about when bundles open changes nothing here.** Its numbers are the swap's length (0.2), the "fifth", and 15.5 to 17, all first used in 1b. Don't add them, or a guess at them, in A or B.
+- **The rule for when bundles open** (notes/line-bundles-2026-12-21.md) changes nothing here: its test and numbers are 1b's.
 
 ## Landing A
-1. **Tracks** (`near.rs`): rows into strokes, strokes that go on into each other into one chain. Port `rule.mjs` `joints` (ends within 3 m, going on in line) and `f.mjs` `chainsOf` with its loose ends (`tie`). A single that meets a double eases to the double's middle first, as `rule.mjs` `build` does under `DD`.
-2. **Neighbour search** (`near.rs`): `L0/rust/near.rs` `Grid` and `crossing`, with the chain in each answer. A place's segment is never longer than a grid square (60 px), or the search misses it.
-3. **Who belongs together at a place** (`bundle.rs`): `cluster` and `slotW`.
-4. **Places by need** (`near.rs`): first one place every 100 m; then every 10 m in each stretch, and within 200 m of it, where the two ends differ in who belongs together, or a member moved over 1.5 m sideways; also 200 m round a chain's ends and joints. This is `L0/need.mjs`'s rule, decided before bundles exist.
-   - Between far places a curve is read from the track's own points plus the distance from it, never as a straight line across 100 m (that alone strays over 1 px on a 500 m curve).
-   - Smoothing weighs by length along the track, since steps are uneven.
-5. **Export for timing only** (`wasm/bundles.rs`): one call that does it all for the zooms given and returns counts: km, chains, places, questions asked, hits. Landing 3 replaces it.
-6. **The timing script**, below, and the first stop.
+1. **Tracks** (`places/near.rs`): rows into strokes, strokes into chains. Port `rule.mjs` `joints` (ends within 3 m, going on in line) and `f.mjs` `chainsOf` with its loose ends (`tie`). A single that meets a double eases to the double's middle first (`rule.mjs` `build`, the `DD` part).
+2. **The search** (`places/near.rs`), in place of `L0/rust/near.rs`, which looks in 14 x 9 = 126 squares for every wide question:
+   - The grid holds pieces of track in every square they cross, not only the one their middle is in. A piece is the track's own points, passing over points nearer than the zoom's fine step.
+   - A question walks square by square along the line straight across the place, both ways out to `reach`: about 8 to 14 squares. The answer is the same as before, nearest crossing per stroke.
+   - **It always goes the whole way out.** Neon's "near first, stop early" is turned down: 1b's order reads tracks leaving a bundle out to 200 px (`R.far` in `f.mjs` `orders`), and a wide group beyond a gap can still reach back into the bundle, so stopping early would change answers and make 1b ask again.
+3. **`strands` and `wander`** (`places/bundle.rs`), once per save.
+4. **Export for timing** (`wasm/bundles.rs`): takes the packed rows, returns counts (km, chains, questions, squares looked in, hits). Landing 3 replaces it. Keep the function that answers one question a call of its own, not folded into the loop: a new WASM starts in a slow form and swaps per call, and L0's first reading was 2.97 s against 1.75 s for that reason.
+5. **The timing script and the forecast** (below).
 
 ## Landing B
-1. `strands` (which of a line's two tracks count apart) and `wander` (the steadiest track leads). `strands` reads the answers A already has at each place; it doesn't ask again.
-2. `curveOf`, `smooth`, `bundles`, `addRun`, `strays`. Take the mock-up's `PURE` way: what lies beside a bundle is read whichever other bundle holds it.
-3. `bundles` leaves out `bridges` (1b's joint rule replaces it), order, places, widths and edits (all 1b). Keep whole-save loops as functions over a list of chains, so 1b can hand them only the ones an edit touched.
-4. The export also returns bundles, km of bundle, and lines per bundle.
-5. The timing stop.
+1. **Places by need** (`places/bundle.rs`), along each leading track, spaced by px so every zoom does the same work for the same picture:
+   | | 15 | 14 | 13 |
+   |---|---|---|---|
+   | Fine step | 10 m | 20 m | 40 m (5.5 px at each) |
+   | Far step | 100 m | 200 m | 400 m (55 px at each) |
+   - Ask at the far places. Where two in a row differ in who is in the bundle, or a member moved sideways by over 1.5, 3 or 6 m, or a chain ends or joins there, ask at the fine step between them and for 200 m either side. A far place's answer is used again, not asked again.
+   - What fits between two far places is under 55 px, less than the bundle rules skip over anyway (`short` 70, `fill` 90).
+   - Between far places the middle is read from the track's own points plus the distance from it, never as a straight line. Smoothing weighs by length along the track, since steps are uneven.
+2. `cluster`, `slotW`, `curveOf`, `smooth`, `bundles`, `addRun`, `strays`. Take the mock-up's `PURE` way: what lies beside a bundle is read whichever other bundle holds it.
+3. Left out: `bridges` (1b's joint rule replaces it), order, places, widths, edits (all 1b). Write whole-save loops as functions over a list of chains, so 1b can hand them only what an edit touched. `strays` looks only along the bundle just made.
+4. The export also returns bundles, km of bundle and lines per bundle. Then the timing stop.
 
-## Timing (both landings)
-Seconds on their own are not judged (Anita 12-21). This is a ratio of two things in one process on the same held cores.
-- **Build at full strength first.** `agent_cargo.py wasm` compiles at level 1 and must never be timed. Use:
-  `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Timeout 3600 -Run "node trainworld/tools/perf_bench.mjs build . --label t7368"`
-  It leaves the full build in the tree's `app/src/wasm` (`full.json` beside it). Any later `agent_cargo.py wasm` undoes that.
-- **Script:** `artifacts/trainworld/scratch/t7368/time.mjs`, from `L0/game.mjs`, which already runs today's `lines.bands` and `lines.slots` in Node. Change: load the app and the WASM from this tree, not the main one; set `globalThis.location.port` to something other than 8800 before loading (that is "packing off", what players have; `app/src/game/localExtras.ts`); refuse to run if `full.json` is missing; a progress line per round.
-  `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Timeout 3600 -Run "node C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7368/time.mjs nyc"` (then `asia`).
-- **Rounds:** one thrown away, then 3, each today's drawing and Rust one after the other, the order swapped every round. Each round gives one ratio: Rust's ms over (`lines.bands` + `lines.slots`). About 50 s for New York, 100 s for Asia, since each round of today's drawing drags the rest of the network build along (9 s and 21 s).
-- **Answer:** all three ratios on one side of a half: that is the answer. Split: 4 more rounds, and the middle one of the 7 decides. If today's own readings differ by over a quarter within a run, run it again.
-- Also write the counts for both saves; they don't vary, and later landings compare with them.
+## What it should take (from L0's figures; the parts marked guess are guesses)
+| | New York | Asia day 568 |
+|---|---|---|
+| Half of today's drawing, packing off | 2.35 s | 3.85 s |
+| Wide questions at 15, 14, 13 | about 350,000 (mock-up: about 720,000) | about 370,000 |
+| Those, at the old 3 us each | 1.05 s | 1.1 s |
+| Those, walking the grid (guess: twice as fast) | 0.5 s | 0.55 s |
+| `strands`, once instead of three times | 0.2 s | 0.25 s |
+| Everything else: 4 s in JavaScript at every place, half the places, 4 times faster (guess) | 0.5 s | 0.8 s |
+| **Together** | **1.2 to 1.8 s** | **1.6 to 2.2 s** |
 
-**The stop:** Rust over half of today's packing-off time, on either save. Landing A holds its smaller part to the same line. Reference (measured in L0): today 4.7 s New York, 7.7 s Asia.
-**It may well trip.** The mock-up asked 861,000 questions at zoom 15 in New York, 1.75 s in Rust. By need, A should be 1.4 to 1.6 s against 2.35 allowed. B asks again along each leading track, so it could land either side.
+## Timing
+Seconds alone are not judged (Anita 12-21). This is Rust's ms over today's ms, in one process, on the same held cores.
+- `<tree>` below is the tree's own name: `t7368` for A, `t7379` for B. The allowlist refuses another tree's label or scratch folder; B copies A's script into its own.
+- **Build at full strength first.** `agent_cargo.py wasm` compiles at level 1 and must never be timed; run after this, it undoes it.
+  `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Timeout 3600 -Run "node trainworld/tools/perf_bench.mjs build . --label <tree>"`
+- **Script** `artifacts/trainworld/scratch/<tree>/time.mjs`, from `L0/game.mjs`, which runs today's `lines.bands` and `lines.slots` in Node:
+  `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Timeout 3600 -Run "node C:/Users/anita/projects/maps/artifacts/trainworld/scratch/<tree>/time.mjs nyc"` (then `asia`).
+  - Loads the app and WASM from this tree. Sets `location.port` to something other than 8800 before loading: that is packing off, what players have (`app/src/game/localExtras.ts`). Stops if `app/src/wasm/full.json` is missing.
+  - **Every round is a new process**, started one after another by the script. `forget(true)`, which `game.mjs` calls, doesn't clear `netCache` (`clockMain.ts:833`), where today's drawing keeps its work, so a second round in one process may be too fast. It also gives both sides the cold start a load has.
+  - **`line_polylines` is read before the clock starts.** Today's 4.7 s leaves it out too (it is `sLineRails`, 0.76 s in New York and 2.2 s in Asia), and landing 3 reads it once for both. Copying the rows into Rust is counted.
+  - Rust is called twice; the first call counts, the second is printed.
+- **Rounds:** 3, the order of the two swapped each time. About 1 minute for New York, 2 for Asia. All three ratios on one side of a half: that is the answer. Split: 4 more, and the middle of the 7 decides.
+- Write the counts for both saves too. They don't vary, and later landings compare with them.
 
-**If it trips**, try these once each, only where the bundles come out identical, then time again:
-- `strands` or `bundles` still asking a question A answered: read A's answer.
-- Search a narrow window first and widen it only while the cluster reaches its edge (the widest Line bundle measured is 117 px; `reach` looks 200 px both ways).
-- Arrays grown inside loops: reuse them.
-Still over: stop. Change no constant, drop no zoom, loosen no test. Leave the tree as it is, write the ratios, the counts and the ms per step in notes/T-7368.md, and report. The orchestrator decides with Anita whether T-7370's stop (the whole layout) is still worth reaching; T-7347 is the fallback.
+**A's forecast, in place of a stop.** A alone can't pass or fail against the whole. A's script asks the wide question at the fine step on every track at 15, 14 and 13, takes the ms per question, and works out: `strands` as measured, plus 350,000 (New York) or 370,000 (Asia) questions at that price. If that alone is over half of today's time on either save, B can't fit: write it in notes/T-7368.md and report before B starts. Else A lands.
+**B's stop:** Rust over half of today's time, on either save. First, once each, only where the bundles come out identical: a question asked twice (print questions against places); arrays grown inside loops. Still over: stop. Change no constant, drop no zoom, loosen no test. Write the ratios, counts and ms per step in notes/T-7379.md and report. The orchestrator decides with Anita whether T-7370's stop (the whole layout) is still worth reaching; T-7347 is the fallback.
 
 ## Tests
-New, in `wasm/places_tests.rs`. Lay track the game's way (`wasm/tests/util.rs`, `wasm/polylines_tests.rs` helpers), or copy a shape from a real save. What each must show:
-- A: the chains of a line are the same whichever way its rows run. The grid gives the same answers as comparing every pair, on one small network. Places by need agree with a place every 10 m on who belongs together, at 15, 14 and 13.
-- B: tracks too close to fit are one bundle, and the same tracks at a wider zoom are not. A hook or a gap inside a bundle stays in it. A line crossing at a right angle never joins. A tram beside a train line, and planned beside built, bundle like two built lines. The bundle's middle by need is under 1 px from every 10 m, on a curve too. Prymasa (Warsaw): the two pairs give two groups. The order of lines in the input changes nothing.
-- B, real save, `#[ignore]`: loads `trainworld/T-007-real-nyc.save` through `mend_tests.rs#load_real` and checks that every place is in at most one bundle.
-- **Against the mock-up, once, in the scratch folder:** New York has 4,494 km of drawn line, and 186, 119 and 122 bundles at 15, 14 and 13 (`L0/out/sp-nyc-10m.log`). Km within 1%. Print both bundle counts and explain any gap; the mock-up's were made without `PURE`.
+In `wasm/places_tests.rs`. Lay track the game's way (`wasm/tests/util.rs`, `wasm/polylines_tests.rs` helpers) or copy a shape from a real save. What each must show:
+- A: a line's chains are the same whichever way its rows run. The search gives the same answers as comparing with every piece of track, on one small network with a piece longer than a square and one on a square's edge. `strands`: two pairs side by side count apart, a line round the outside of others counts once.
+- B: tracks too close to fit are one bundle, and the same tracks at a closer zoom are not. A hook or gap inside a bundle stays in it. A line crossing at a right angle never joins. A tram beside a train line, and planned beside built, bundle like two built lines. Prymasa (Warsaw): the two pairs give two groups. The order of lines in the input changes nothing.
+- **B, wider steps move nothing by over a pixel:** on a small network with a curve, a split and a merge, lay out 14 and 13 at their own steps and at 10 m everywhere. At each fine place inside a bundle in both, the members are the same and the middle is under 1 px away. A line's place is the middle plus its slot, so the line moves by the same. At a bundle's ends, the end may slide along the track by up to one fine step.
+- **B, the same on New York** (`#[ignore]`, `trainworld/T-007-real-nyc.save` through `mend_tests.rs#load_real`): the yardstick is 10 m against 10 m started half a step along, which shows how far the method differs from itself. At 14 and 13 the px steps may have no more places over 1 px, or with other members, than that. If they have, halve that zoom's fine step and time again. Print the worst ten places. 1b repeats this on the drawn places.
+- B, same save: every place is in at most one bundle.
+- **Against the mock-up, once, in the scratch folder:** New York is 4,494 km of line, within 1%. With px steps the mock-up had 187, 113 and 113 bundles at 15, 14 and 13 (`L0/out/sp-nyc.log`), without `PURE`. Print ours and explain a gap.
 
-**Existing tests that change: none.** Nothing existing is edited but two module lists. If one fails, the new code is wrong.
+**Existing tests that change: none.** If one fails, the new code is wrong.
 
 Commands: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py check`, then `... agent_cargo.py test places`, and for the real save `... agent_cargo.py test <name> --save trainworld/T-007-real-nyc.save --ignored --nocapture`. Last: `node trainworld/checks/gates.mjs --change feature`.
 
 ## Fixtures
-- New York: `C:/Users/anita/projects/maps/artifacts/trainworld/perfbench/saves/T-007-real-nyc-converted.save`. Asia day 568: `asianita-day568-converted.save` in the same folder.
+- New York and Asia, timed: `T-007-real-nyc-converted.save` and `asianita-day568-converted.save` in `C:/Users/anita/projects/maps/artifacts/trainworld/perfbench/saves/`.
 - Warsaw (Prymasa): `C:/Users/anita/Downloads/trainsworld-trainsworld-warsaw-day-356-day-382.save`.
 
 ## Readers, deletes, state
-- **Readers:** none in the game. `places/` is called only by `wasm/bundles.rs`, and that only by the timing script, so no `?places=1` check is needed here. Its next readers are 1b, then landing 3 (table in the build plan).
-- **Deletes:** none here; landing 6 deletes the old drawing. The timing script stays in the scratch folder for 1b.
-- **Edit time:** nothing runs on an edit or a load. **Derived state:** none kept between calls.
+- **Readers:** none in the game; `wasm/bundles.rs` is called only by the timing script. Next: 1b, then landing 3 (table in the build plan).
+- **Deletes:** none here; landing 6 deletes the old drawing. **Edit time:** nothing runs on an edit or a load. **Derived state:** none kept between calls.
 - **Track rules:** none added or removed. **Goals:** none made less true. Lines 3 is being reworded by Anita and is not a stop.
-
-## Running beside T-7369
-Yes, both can run at once. Shared: one `mod` line each in `wasm.rs` (and a line in docs/code-map.md). Whoever lands second rebases. T-7369 owns `wasm/places.rs`; don't create or edit it here. `places/mod.rs` is this task's.
+- **Beside T-7369:** both can run at once. Shared: one `mod` line each in `wasm.rs`, and docs/code-map.md; whoever lands second rebases. T-7369 owns `wasm/places.rs`; `places/mod.rs` is this task's.
 
 ## Production files
-- A: `trainworld/sim/src/track/places/mod.rs#*`, `trainworld/sim/src/track/places/near.rs#*`, `trainworld/sim/src/track/places/bundle.rs#cluster#slot_width`, `trainworld/sim/src/track/wasm/bundles.rs#*`, `trainworld/sim/src/track/wasm/places_tests.rs#*` (all new), `trainworld/sim/src/track/mod.rs` (module list), `trainworld/sim/src/track/wasm.rs` (module list), `trainworld/docs/code-map.md`
+- A: `trainworld/sim/src/track/places/mod.rs#*`, `trainworld/sim/src/track/places/near.rs#*`, `trainworld/sim/src/track/places/bundle.rs#strands#wander`, `trainworld/sim/src/track/wasm/bundles.rs#*`, `trainworld/sim/src/track/wasm/places_tests.rs#*` (all new), `trainworld/sim/src/track/mod.rs` (module list), `trainworld/sim/src/track/wasm.rs` (module list), `trainworld/docs/code-map.md`
 - B: `trainworld/sim/src/track/places/near.rs`, `trainworld/sim/src/track/places/bundle.rs#*`, `trainworld/sim/src/track/wasm/bundles.rs`, `trainworld/sim/src/track/wasm/places_tests.rs`
 
-## What the player will see
-Nothing. No text, no changelog item. **Not asked for:** nothing.
+**What the player will see:** nothing. No text, no changelog item. **Not asked for:** nothing.
 
 VERDICT: simplest
