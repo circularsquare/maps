@@ -6,5 +6,13 @@
     "since": "2026-12-21",
     "by": "orch11",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-21-29",
+    "title": "Turn off unused app skills in the maps folder?",
+    "text": "The list of skills is one of the largest things every session in the maps folder loads at the start, about 64,000 characters (perhaps 16,000 of about 85,000 tokens, a guess). Many are the app's own and unrelated to maps: Word and PowerPoint files, Google Docs, phone widgets, morning brief, memory import, setup. Turn those off in the maps folder only, and keep PDF, Excel, code review, publish, handoff and takeover. It can be undone. I'd do it, measured on one new session first.",
+    "since": "2026-12-21",
+    "by": "orch11",
+    "role": "main"
   }
 ]
