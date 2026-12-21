@@ -308,7 +308,7 @@ pub fn place_border_slices(
             .filter(|&pi| inp.pack_countries[pi] == row.from_country && !hub_pis.contains(&pi))
             .collect();
         // Record the row on every solved hub and every solved feeder-country pack that loaded it,
-        // even when workers == 0 or no feeders/flows remain, so seam_record never leaves them stale.
+        // even when workers == 0 or no feeders/flows remain.
         let key = row_key(row);
         for &pi in hub_pis.iter().chain(feeder_pis.iter()) {
             if !inp.pack_fixed[pi] {

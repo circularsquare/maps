@@ -5,7 +5,6 @@
 //!       [--dump factors.json] [--anderson 12] [--max-iters 500]
 //!       [--admin1 F]  (F in place of borders.json's domestic line factor, for fitting it)
 //!       [--taper-km L]  (near-line domestic commute taper decay length in km, 0 disables; US off)
-//!       [--no-seamless]  (borders.json's `seamless` pairs take the ordinary factor, for comparing)
 //!       [--fixed c,d [--init F] [--hold-report F [--new a,b]]]
 //!
 //! `--packs` (T-463) names the packs to solve (a group: Japan's, the Northeast's, ...), and
@@ -32,8 +31,7 @@
 //! - A pair across packs uses the straight-line distance between the two zones' squares in the
 //!   world frame (a conformal conic, true to 0.4% within 5 degrees of latitude of New York), the home
 //!   pack's curve, cut at `--cut-km`, and a border factor per region pair (`pipeline/borders.json`):
-//!   a hand-listed pair of the two regions' packs (`pipeline/border_pairs.json`, T-2984), else the factor of the pack holding both regions, else a `seamless` pair's (a line through one
-//!   continuous city, T-1192), else the country's line factor, and a national factor across a
+//!   a hand-listed pair of the two regions' packs (`pipeline/border_pairs.json`, T-2984), else the factor of the pack holding both regions, else the country's line factor, and a national factor across a
 //!   national border.
 //!
 //! Writes each pack's gravity (new balancing factors, `zone_home` and `zone_work`: the trips each
