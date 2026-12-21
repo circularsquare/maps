@@ -158,7 +158,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: the guard still costs about 1.1 ms a frame on dense ground (single-track candidates allocate per frame, whole-buffer remap, line checks); the goal is about 1 ms less, this landing took 0.44 ms
   - Goal: Panning on a big save costs about 1 ms less per frame.
   - Other: notes/T-6946.md
-- T-6959 [P2] {L:edit-speed} {goal:P1} The Rebuild quote on a big selection takes a minute (taking, 2026-12-21, agent t6959)
+- T-6959 [P2] {L:edit-speed} {goal:P1} The Rebuild quote on a big selection takes a minute (taking, 2026-12-21, agent t6959bench)
   - Context: Landing 2b (Neon, sim: stub-turn footprints and changed-node line views) and the first Asia bench figure for the 500-piece Rebuild quote.
   - Goal: A Rebuild quote on a 500-segment selection shows up in a few seconds.
   - Plan: notes/T-6959-plan2.md
@@ -703,7 +703,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7339 [P2] {L:track-rework} {after:T-7329 and T-7334} Construct brings only the crossovers a line needs
   - Context: Second landing of T-7334's plan. With a blueprint bypass drawn, the crossover a running line needs isn't built at Construct, so the line stops; and a crossover it doesn't need can be built and charged. By reading only. About 75 min, Neon.
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
-  - Other: notes/T-7334-plan.md section 5. Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
+  - Plan: notes/T-7334-plan.md
+  - Other: section 5 of the plan. Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
 - T-7342 [P3] {L:track-rework} {after:T-7329} The switched-off price counts replacement crossovers
   - Context: After T-7329: with part of a blueprint switched off, and a switched-on blueprint station covering a built crossover, the Build tab's price of what is off is too low by the crossover laid again (about US$20M each), or missing. The Construct price and the charge are right. Neon, about 35 min.
   - Goal: The Build tab's switched-off price is right when Construct has to lay a crossover again
