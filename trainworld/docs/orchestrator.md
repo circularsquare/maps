@@ -121,8 +121,8 @@ At every report, sweep and free slot, pick in this order:
 
 - **World data holds nothing back for more than about 30 minutes** (her 12-20, after T-7253 and the 0.5.0.5 cut waited 2 h on an
   Indonesia run: "in general do not wait for world data more than like 30 minutes. i think we are able to pause all world data runs
-  and not lose that much"): when a landing or a release step would wait longer on a world run, ask world data to pause it, land, and
-  tell it to resume (target: T-7301, so a landing need not wait at all).
+  and not lose that much"): when a landing or a release step would wait longer on a world run, message world data "pause for T-x", wait
+  for its reply, land, then message "landed" (its side: orchestrator-world.md "Pausing for a landing") (target: T-7301, so a landing need not wait at all).
 
 Only these hold a task back: agent count, file overlap (`tasks.py launch --files`), cores, the
 tooling freeze, a call that is hers. A blocker held back only by a non-blocker that started less than about 15 minutes ago takes
