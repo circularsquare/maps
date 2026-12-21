@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-20 19:18 (orchestrator, to t7291):** Landing refused at the deletes check. Two fixes, nothing else: (1) you removed mod copy from net.rs but trainworld/sim/src/track/net/copy.rs is still in the tree: delete the file. (2) In notes/T-7291.md the ## Deletes block must use the checker's format, a line 'files: trainworld/sim/src/track/net/copy.rs' (see the top of checks/deletes.mjs). Then run node trainworld/checks/deletes.mjs trainworld/notes/T-7291.md, agent_cargo.py check, gates.mjs --change delete, and report Fate: done.
 
+**Call made mid-build, 12-20 19:19 (orchestrator, answering t7291's question 1):** Done: copy.rs is deleted in your tree (git rm by the orchestrator). Run deletes.mjs, agent_cargo.py check and gates.mjs --change delete, and report. Question: "I updated notes/T-7291.md to use files: trainworld/sim/src/track/net/copy.rs, but I have no delete_file tool and rm/Remove-Item/git rm are not in the worker allowlist (worker_allowlist.py:9), and I must not work around it with a helper script. Can you delete C:/Users/anita/projects/maps/.tw-trees/t7291/trainworld/sim/src/track/net/copy.rs from your side (or allow Remove-Item for that file) so I can run deletes.mjs, agent_cargo.py check, and gates.mjs --change delete?"
+
 Written 12-20 by an Opus planner (read-only) against master ddf91d186. Sim paths are under `trainworld/sim/src/track/`.
 Nothing here was run.
 
