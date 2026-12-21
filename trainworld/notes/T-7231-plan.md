@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-20 23:47 (orchestrator, to t7319):** The plan is settled: read the section "Settled 12-20 after three quick reads (for t7319)" at the top of landing 11b0 in C:\Users\anita\projects\maps\trainworld\notes\T-7231-plan.md (the main tree's copy; your tree's is older). Build relay_station_ops, turn_point and far_turn_run as it says, with its tests. In short: a new lay_ahead lays the blueprint crossover for running lines without writing the line; unneeded_turnbacks is the one owner of whether a crossover is still wanted; turnless and the old-save check ask platform_turn; push_shunt_legs and far_turn_run go by piece and part. Nothing new is stored. You may change the extra functions it names. If the work passes about 120 minutes, first leave out the reroute on load (its point 3) and say so in your report. R33's wording stays exactly as approved.
 
+**Call made mid-build, 12-20 23:55 (orchestrator, to t7319):** Heads-up, nothing to do: t7227 also changes stub_for_walk and the use lines in stubturn.rs. You land first and it rebases onto you, so carry on as planned and leave stub_for_walk to it unless your plan needs it; if it does, say so in your report.
+
 Written 12-20 against master 394f88bcd by p7231 (Opus, read-only). Nothing built, run or measured. Design: notes/edit-independent-of-save-size-2026-12-14.md section 2.
 Paths are under `trainworld/sim/src/track/` unless they say otherwise.
 
