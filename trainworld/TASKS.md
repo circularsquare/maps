@@ -1087,7 +1087,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6848 [P2] {L:code-health} Briefs point workers at master's plan, not a stale copy
   - Context: 12-17: T-6807's builder in an older tree read the tree's notes/T-6807-plan.md (rewrite 4) instead of master's rewrite 6 and reviewed old code as done. A plan written on master after a tree was made is stale inside it. Fix in brief.py: name plans by the main tree's absolute path, or refresh the tree's notes at launch.
   - Goal: A worker always reads the current plan for its task.
-- T-7060 [P3] {L:code-health} Every view difference is listed in VIEW_DIFFERENCES
+- T-7060 [P3] {L:code-health} Every view difference is listed in VIEW_DIFFERENCES (taking, 2026-12-20, agent t7060)
   - Context: The strokeWidth.test.ts source check skips renderer.ts (pickBand, bandReach, fullTraffic). Paint overlay branches sit outside VIEW_DIFFERENCES, and rendererDraw.ts has separate linesApart and apart rules. In sync today. About 25 lines. Not covered by T-6456. Neon fold (spare Gemini usage, her 12-18).
   - Goal: The check covers renderer.ts, one apart rule is shared, and the remaining view branches are registered.
   - Other: notes/code-health-sweep-2026-12-18.md finding 11
