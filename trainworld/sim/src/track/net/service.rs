@@ -114,6 +114,7 @@ impl Network {
         fix(&mut self.line_offset, &new, &gone, None);
         fix(&mut self.line_offset_rest, &new, &gone, None);
         fix(&mut self.line_hold_rest, &new, &gone, 0.0);
+        fix(&mut self.line_end_k, &new, &gone, None);
         for kept in [&mut self.settle_kept, &mut self.settle_kept_rest] {
             kept.retain(|k| !gone.contains(&k.1));
             let add: Vec<_> = kept.iter().flat_map(|k| new.iter().filter(move |n| n.1 == k.1).map(move |n| (k.0, n.0, k.2, k.3, k.4))).collect();
@@ -378,6 +379,10 @@ impl Network {
     /// T-1925: a line's departure phase per level, seconds (`line_phase`; 0 where none is set).
     pub fn line_phase_of(&self, l: u32) -> [f32; SLOTS] {
         self.line_phase.get(l as usize).copied().unwrap_or([0.0; SLOTS])
+    }
+    /// T-7192: a count line's stored whole-headway end stand per slot (`line_end_k`; `None` past the end).
+    pub fn end_k_of(&self, l: usize) -> [Option<[u32; 2]>; SLOTS] {
+        self.line_end_k.get(l).copied().unwrap_or([None; SLOTS])
     }
     /// T-3742: the offset line `l`'s departures in slot `s` are held at (`line_offset`), None where the spacing places them.
     pub fn offset_at(&self, l: u32, s: usize) -> Option<f32> {

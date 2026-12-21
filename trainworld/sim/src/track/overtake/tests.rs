@@ -89,7 +89,7 @@ fn same_as_global(w: &TrackWorld, what: &str) {
         y.end_wait = x.end_wait;
         let stand = y.close_stands(&w.net, l as u32);
         for lev in w.net.slots() {
-            y.round_trip[lev] = y.round_trip_at(lev, y.runs[0].prof[lev].duration, y.runs[1].prof[lev].duration, stand);
+            y.round_trip[lev] = y.round_trip_at(&w.net, l, lev, y.runs[0].prof[lev].duration, y.runs[1].prof[lev].duration, stand);
         }
         assert_eq!((x.round_trip, x.delay), (y.round_trip, y.delay), "{what}: line {l}");
     }

@@ -27,6 +27,7 @@ struct SavedFleet {
     auto: Vec<Option<[u32; 3]>>,
     phase: [Vec<[f32; SLOTS]>; 2],
     split: [Vec<[f32; SLOTS]>; 2],
+    end_k: Vec<[Option<[u32; 2]>; SLOTS]>,
 }
 
 impl SavedFleet {
@@ -37,14 +38,18 @@ impl SavedFleet {
             trains: n.line_trains.clone(),
             auto: n.line_auto.clone(),
             phase: [n.line_phase.clone(), n.line_phase_rest.clone()],
-            split: [n.line_split.clone(), n.line_split_rest.clone()],        }
+            split: [n.line_split.clone(), n.line_split_rest.clone()],
+            end_k: n.line_end_k.clone(),
+        }
     }
 
     fn restore(self, n: &mut Network) {
         let [phase, phase_rest] = self.phase;
         let [split, split_rest] = self.split;
         (n.line_tph, n.line_tph_rest, n.line_trains, n.line_auto) = (self.tph, self.tph_rest, self.trains, self.auto);
-        (n.line_phase, n.line_phase_rest, n.line_split, n.line_split_rest) = (phase, phase_rest, split, split_rest);    }
+        (n.line_phase, n.line_phase_rest, n.line_split, n.line_split_rest) = (phase, phase_rest, split, split_rest);
+        n.line_end_k = self.end_k;
+    }
 }
 
 /// A line's data and kept return as they stood, and whether it passed the strict check then.

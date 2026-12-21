@@ -21,7 +21,7 @@ impl TrackWorld {
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
-        let mut w = TrackWorld { load_routed: vec![], load_no_passing: vec![], #[cfg(feature = "track-api")] order_table: None, #[cfg(feature = "track-api")] stop_memo: Default::default(), net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, lowered: vec![], settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, svc_week: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, impact: vec![], manual_xo: false, #[cfg(test)] invariants: true };
+        let mut w = TrackWorld { load_routed: vec![], load_no_passing: vec![], #[cfg(feature = "track-api")] order_table: None, #[cfg(feature = "track-api")] stop_memo: Default::default(), net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, lowered: vec![], settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, svc_week: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, impact: vec![], manual_xo: false, end_k_owed: vec![], #[cfg(test)] invariants: true };
         w.reload_with(merge, true);
         w
     }
@@ -270,6 +270,9 @@ impl TrackWorld {
         } else if !moved.is_empty() {
             self.place_weekend(&moved);
         }
+        if std::mem::take(&mut self.net.end_k_old) {
+            self.end_k_owed = (0..self.net.line_count() as u32).collect();
+        }
         self.retime();
     }
 
@@ -493,22 +496,65 @@ impl TrackWorld {
         }
     }
 
+    /// T-7192: owe a count-line `line_end_k` search to every line changed or nudged by an edit,
+    /// plus every line sharing a passing station or merge with one of them before (`was`) or after.
+    pub(super) fn owe_end_k(&mut self, changed: &[u32], nudged: &[u32], was: Vec<u32>) {
+        let mut owed: Vec<u32> = changed.iter().chain(nudged).copied().collect();
+        owed.sort_unstable();
+        owed.dedup();
+        if owed.is_empty() && was.is_empty() {
+            return;
+        }
+        for r in self.svc.cap.resources_of_lines(owed.iter().copied(), true) {
+            let r = r as usize;
+            if self.svc.cap.wait_point(r).is_some() || self.svc.cap.wire_kind(r) == 12 {
+                owed.extend(self.svc.cap.users_of(r).iter().map(|u| u.line));
+            }
+        }
+        owed.extend(was);
+        owed.sort_unstable();
+        owed.dedup();
+        self.end_k_owed = owed;
+    }
+
     /// T-3346 stage 2: each train's own timetable worked out again (`timing::retime`), once the
     /// service has settled and the departures are placed.
     pub fn retime(&mut self) {
-        self.gap_and_time();
-        // T-3931: where the trains' own timetables moved a headway line's round trip
-        // (`timing::own_ends`), its counts follow it as the settle sizes them, and the trains are
-        // timed again (a whole headway more at an end moves no departure, so this is one round
-        // unless a full track keeps the train out). Not the pacing or the weekends: their rates
-        // read no headway line's count while it has the trains its headway needs. T-4785: only the
-        // moved lines and those sharing track with them, in turn, are settled (`sharing_closure`):
-        // no other line's round trip moved.
-        for _ in 0..OWN_END_ROUNDS {
+        let found = self.gap_and_time();
+        let mut k_moved = vec![];
+        for (l, k) in found {
+            let i = l as usize;
+            if i >= self.net.line_count() || self.net.end_k_of(i) == k {
+                continue;
+            }
+            if k.iter().any(Option::is_some) {
+                if self.net.line_end_k.len() <= i {
+                    self.net.line_end_k.resize(i + 1, [None; SLOTS]);
+                }
+                self.net.line_end_k[i] = k;
+            } else if i < self.net.line_end_k.len() {
+                self.net.line_end_k[i] = k;
+            }
+            self.svc.lines[i].resolve(&self.net, i);
+            k_moved.push(l);
+        }
+        // T-3931/T-7192: where the trains' own timetables moved a headway line's round trip
+        // (`timing::own_ends`) or an edit's search moved a count line's `line_end_k`, its counts or
+        // rate follow it as the settle sizes them, and the trains are timed again (without another
+        // count-line search). When `line_end_k` moves and weekends are settled on their own, the
+        // weekend service re-solves and settles those lines too so edit and reload agree.
+        // T-4785: only the moved lines and those sharing track with them (`sharing_closure`) settle.
+        for round in 0..OWN_END_ROUNDS {
             if self.svc.timing_held.is_some() {
                 break;
             }
-            let moved = super::timing::own_ends(&self.net, &mut self.svc);
+            let mut moved = super::timing::own_ends(&self.net, &mut self.svc);
+            let k_rest = if round == 0 { std::mem::take(&mut k_moved) } else { vec![] };
+            if !k_rest.is_empty() {
+                moved.extend_from_slice(&k_rest);
+                moved.sort_unstable();
+                moved.dedup();
+            }
             if moved.is_empty() {
                 break;
             }
@@ -519,6 +565,12 @@ impl TrackWorld {
             let outer = self.settle_scope.replace(self.sharing_closure(&moved));
             self.settle_unpaced(false);
             self.settle_scope = outer;
+            if !k_rest.is_empty() && self.net.rest_solved {
+                let w_moved = self.settle_weekend_for(&k_rest);
+                if !w_moved.is_empty() {
+                    self.place_weekend(&w_moved);
+                }
+            }
             self.svc.note_changed(&moved);
             #[cfg(test)]
             crate::track::scans::lap(&mut to, "rt.own_end_settle");
@@ -529,7 +581,7 @@ impl TrackWorld {
     /// The gap pass, then the trains' own timetables worked out from its moves. The pass reads the pairs timed at the
     /// player's spacing (`timing::spaced_pairs`) and each slot's own timetable (`line_trips_plain`), so nothing it moves
     /// feeds back into it and one round is enough.
-    fn gap_and_time(&mut self) {
+    fn gap_and_time(&mut self) -> Vec<(u32, [Option<[u32; 2]>; SLOTS])> {
         #[cfg(test)]
         crate::track::scans::count("rt.gap_rounds", 1);
         #[cfg(test)]
@@ -538,9 +590,11 @@ impl TrackWorld {
         self.gap_left = self.gap_moves();
         #[cfg(test)]
         crate::track::scans::lap(&mut tg, "rt.gap_moves");
-        super::timing::retime(&self.net, &mut self.svc);
+        let owed = std::mem::take(&mut self.end_k_owed);
+        let found = super::timing::retime(&self.net, &mut self.svc, &owed);
         #[cfg(test)]
         crate::track::scans::lap(&mut tg, "rt.timing_retime");
+        found
     }
 
     /// T-3542: after an edit split or joined the slots (`Network::refresh_slots`, from `old`): the

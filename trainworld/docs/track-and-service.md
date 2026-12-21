@@ -1518,22 +1518,28 @@ and its number in it (`Run::pattern`, into `Trip::var`; the renderer, boarding, 
 the train's stops read the trip's). Weekends of a line's own run the slot's timetable (the versions
 were worked out against weekday trains). A train whose own version runs longer than the slot's stands
 less at its last stop, down to 60 s (`timing::TURN_MIN_S`), so it still takes its next departure.
-**Round trips on the trains' own waits** (T-3931, Anita 2026-11-21): on a headway line, where some
+**Round trips on the trains' own waits** (T-3931, Anita 2026-11-21; count lines T-7192, Anita 2026-12-20): on a headway
+line or an eligible count line (sharing no merge with another line, not on a daily timetable, not mixed across period
+counts, and with enough trains for the whole headways needed, `k0 + k1 < N`), where some
 train's own version still reaches an end too late for the departure the slot's train takes there (at
 10/30 one local in three waits about 6 min for its express, more than any split of the spare time
 covers), every train of that run and slot stands whole headways more at that end, as many as the latest
-train misses by (`LineSvc::end_wait`, `timing::own_ends`, over the reference weekday; a departure whose
+train misses by (`LineSvc::end_wait`, `timing::own_ends` on headway lines; `Network::line_end_k` solved into
+`LineSvc::end_wait` by `LineSvc::solve_round_trip` on count lines, over the reference weekday; a departure whose
 next is in another stretch of the day is left out, as the fleet changes there anyway, and so is a moved
 train, which fits its move into its own stand or runs the slot's timetable (the floor below), so moving one never changes
 the line's stand, round trip or fleet, T-5536; a run and slot whose every departure is moved has none to size it on and
 stands none, and its moved trains go through the per-train floor below). A whole headway
-moves no departure, so the waits stand; the round trip grows by it, and the settle buys the trains
-(at 10/30, 11 trains to 12; at an express phase where both directions miss, a headway at each end). Count
-lines keep their round trips: a longer one would lower their rate and move every departure. Derived after
-each retime (`TrackWorld::retime`, at most two rounds), never saved; an existing stand that is already long enough,
+moves no departure, so the waits stand: on a headway line the round trip grows by it, and the settle buys the trains
+(at 10/30, 11 trains to 12; at an express phase where both directions miss, a headway at each end); on an eligible count
+line the fleet is fixed, so the round trip is solved once as `base * N / (N - k)` (`LineSvc::round_trip_at`) and the
+rate falls. On headway lines `end_wait` is derived after each retime (`TrackWorld::retime`, at most two rounds), never
+saved; an existing stand that is already long enough,
 under a headway over what is wanted, and within 5% of it rests across edits (and survives a rebuild whose ends did not
-change, T-4442) so small headway drifts do not re-settle every line, while a real headway change still moves it. **The floor**: on a line set by train
-count, a run whose trains on their own versions would on average stand less than that at their last
+change, T-4442) so small headway drifts do not re-settle every line, while a real headway change still moves it. On
+count lines `line_end_k` is part of the timetable: searched once from `[0, 0]` upward (`timing::search_end_k`) when an
+edit touches the line or a line sharing its passing stations or a merge, saved in `LEK1`, restored on undo/redo/rollback
+(`LineRates::end_k`), and read unchanged on load (an older save without `LEK1` searches once on its first load). **The floor**: on a count line sharing a merge, on a daily timetable, mixed across period counts, or with too few trains for the whole headways needed, a run whose trains on their own versions would on average stand less than that at their last
 stop (the round trip is sized on the averages, and the trains run at another phase than the plan's
 best, as the two directions of a pair can) keeps the slot's timetable for that slot, as before; so
 does a pair of lines only one of which runs its own weekends. On any line, a moved train, or one whose next departure is

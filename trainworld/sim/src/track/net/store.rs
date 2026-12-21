@@ -167,6 +167,8 @@ impl Network {
             line_daily: vec![],
             placing_rest: false,
             phases_placed: false,
+            line_end_k: vec![],
+            end_k_old: false,
             period_slot: PERIOD_SLOT_3,
             slot_list: slot_list(PERIOD_SLOT_3),
             rows_default: ROWS_MIN as u8,

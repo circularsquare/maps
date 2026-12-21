@@ -914,7 +914,11 @@ impl Service {
             let same_ends = now.ok && old_ok && now.running && old_run
                 && now.kind == old_kind && now.one_way == old_one_way && now.carries_on == old_carries
                 && (now.stops.first().copied(), now.stops.last().copied()) == old_ends;
-            now.end_wait = if same_ends { old_end_wait } else { [[0.0; 2]; SLOTS] };
+            now.end_wait = if same_ends {
+                std::array::from_fn(|lev| if net.auto_at(l as usize, lev).is_some_and(|a| a > 0) { old_end_wait[lev] } else { [0.0; 2] })
+            } else {
+                [[0.0; 2]; SLOTS]
+            };
             if now.ok != old_ok || now.running != old_run || now.stops != old_stops || now.only != old_only || now.carries_on != old_carries {
                 demand.push(l);
             }
@@ -1010,8 +1014,8 @@ impl Service {
                 let stand = ls.close_stands(net, l as u32);
                 for lev in net.slots() {
                     let (a, b) = (&ls.runs[0].prof[lev], &ls.runs[1].prof[lev]);
-                    ls.round_trip[lev] = ls.round_trip_at(lev, a.duration, b.duration, stand);
                     ls.delay[lev] = a.hold + if ls.one_way { 0.0 } else { b.hold };
+                    ls.solve_round_trip(net, l, lev, a.duration, b.duration, stand);
                     ls.trains[lev] = ls.fleet(ls.round_trip[lev], net.line_tph[l][lev] as f64);
                 }
             }
@@ -1139,7 +1143,7 @@ impl Service {
                     let (h, sh) = &holds[l as usize][r][lev];
                     run.prof[lev].duration + total(h, sh) - total(&run.holds[lev], &run.stop_holds[lev])
                 });
-                ls.round_trip_at(lev, a, b, stand)
+                ls.round_trip_at(net, l as usize, lev, a, b, stand)
             })
         }).collect()
     }

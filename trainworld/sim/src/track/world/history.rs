@@ -1162,6 +1162,7 @@ impl TrackWorld {
             trains: n.trains_of(i),
             phases: [(&n.line_phase, z), (&n.line_split, SPLIT_NONE), (&n.line_phase_rest, z), (&n.line_split_rest, SPLIT_NONE)].map(|(v, d)| v.get(i).copied().unwrap_or(d)),
             kept: [range(&n.settle_kept), range(&n.settle_kept_rest)],
+            end_k: n.end_k_of(i),
         })
     }
 
@@ -1181,6 +1182,7 @@ impl TrackWorld {
             put_at(&mut n.line_tph_rest, i, r.tph_rest, [0.0; SLOTS]);
             put_at(&mut n.line_pace, i, r.pace, [0.0; SLOTS]);
             put_at(&mut n.line_pace_rest, i, r.pace_rest, [0.0; SLOTS]);
+            put_at(&mut n.line_end_k, i, r.end_k, [None; SLOTS]);
             put_at(&mut self.pace_in, i, r.pace_in, [PaceIn::default(); SLOTS]);
             put_at(&mut self.pace_in_rest, i, r.pace_in_rest, [PaceIn::default(); SLOTS]);
             match r.trains {
@@ -1651,12 +1653,16 @@ impl TrackWorld {
         changed.dedup();
         // (T-4442: for lines changed before the clicks owed since, as `prev` read it before rebuilding them)
         let mut was_sharing = prev.as_ref().map_or(vec![], |p| p.was_sharing.clone());
+        let mut was_end_k = prev.as_ref().map_or(vec![], |p| p.was_end_k.clone());
         let fresh: Vec<u32> = changed.iter().copied().filter(|l| prev.as_ref().map_or(true, |p| p.changed.binary_search(l).is_err())).collect();
         if !fresh.is_empty() {
             for r in 0..self.svc.cap.res.len() {
                 let us = self.svc.cap.users_of(r);
                 if us.iter().any(|u| fresh.binary_search(&u.line).is_ok()) {
                     was_sharing.extend(us.iter().map(|u| u.line));
+                    if self.svc.cap.wait_point(r).is_some() || self.svc.cap.wire_kind(r) == 12 {
+                        was_end_k.extend(us.iter().map(|u| u.line));
+                    }
                 }
             }
         }
@@ -1687,7 +1693,7 @@ impl TrackWorld {
                 v.dedup();
             }
         }
-        Ok(Begun { lines, changed, was_sharing, schedules, cap_dirty, cap_nodes, settles, before, restored, svc, put, mixed: moved })
+        Ok(Begun { lines, changed, was_sharing, was_end_k, schedules, cap_dirty, cap_nodes, settles, before, restored, svc, put, mixed: moved })
     }
 
     /// `services_after`'s weekend copy of what `services_begin` rebuilt (`mirror_weekend`), which sets no rate either.
@@ -1812,6 +1818,9 @@ impl TrackWorld {
         direct.extend_from_slice(&t.schedules);
         direct.sort_unstable();
         direct.dedup();
+        if self.svc.timing_held.is_none() && b.restored.is_none() {
+            self.owe_end_k(&b.changed, &a.nudged, b.was_end_k);
+        }
         let svc = b.svc;
         self.retime();
         #[cfg(test)]

@@ -62,6 +62,17 @@ impl Capacity {
         self.lim.borrow().by_line.get(l as usize).cloned().unwrap_or_default()
     }
 
+    /// Whether line `l` shares any merge resource (`wire_kind == 12`) with another line.
+    pub fn shares_merge(&self, net: &Network, l: u32) -> bool {
+        self.ensure_index(net.line_count());
+        let ix = self.lim.borrow();
+        let Some(rs) = ix.by_line.get(l as usize) else { return false };
+        rs.iter().any(|&r| {
+            let r = r as usize;
+            self.wire_kind(r) == 12 && self.users_of(r).iter().any(|u| u.line != l)
+        })
+    }
+
     pub(crate) fn ensure_index(&self, n: usize) {
         let mut ix = self.lim.borrow_mut();
         if ix.built && ix.by_line.len() == n {

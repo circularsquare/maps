@@ -232,10 +232,11 @@ pub struct LineSvc {
     /// both laps traverse in the same direction, used to space lap 1 half a headway after lap 0
     /// there. `None` for circles (no shared same-direction track) and open/one-way lines.
     pub loop_meet: Option<[f64; 2]>,
-    /// T-3931: per slot and run, whole headways more its trains stand at the end of that run, so
-    /// the one whose own timetable runs longest still makes its next departure there (headway lines,
-    /// `timing::own_ends`). In the round trip and each trip's length, never in the departure
-    /// pattern (a whole headway moves no departure). Derived, never saved.
+    /// T-3931/T-7192: per slot and run, whole headways more its trains stand at the end of that
+    /// run (s), so the one whose own timetable runs longest still makes its next departure there.
+    /// Headway slots: written by `timing::own_ends`. Count slots: a solve output written only by
+    /// `solve_round_trip` from `Network::line_end_k` (`k * hw`). In the round trip and each trip's
+    /// length, never in the departure pattern (a whole headway moves no departure). Derived, never saved.
     pub end_wait: [[f64; 2]; SLOTS],
     pub trains: [u32; SLOTS],
     /// Per slot: capacity delay over the round trip.
@@ -497,6 +498,19 @@ impl LineSvc {
         let p = &self.runs[run].prof[level];
         (0..p.arr.len()).map(|i| if i == 0 { 0.0 } else { p.arr[i] - p.dep[i - 1] }).collect()
     }
+    /// T-7192: whether slot `lev` of line `l` is an eligible count-line own-end slot (judged only
+    /// by `timing::search_end_k`): unpaced, non-daily, non-mixed, sharing no merge with another
+    /// line, with at least 2 trains.
+    pub(crate) fn count_own_end_slot(&self, net: &Network, cap: &super::capacity::Capacity, l: usize, lev: usize) -> bool {
+        self.running && !self.is_loop() && !self.one_way && l < net.line_count()
+            && !net.auto_at(l, lev).is_some_and(|a| a > 0)
+            && net.line_trains[l].is_some()
+            && net.daily_of(l).is_none()
+            && net.line_pace_of(l as u32)[lev] <= 0.0
+            && net.mixed(l, lev).is_none()
+            && net.trains_at(l, lev) > 1
+            && !cap.shares_merge(net, l as u32)
+    }
     /// Seconds a trip of this direction is drawn: run, then the closing stand.
     pub fn trip_len(&self, net: &Network, line: u32, run: usize, level: usize) -> f64 {
         self.runs[run].prof[level].duration + self.close_stand(net, line, run)
@@ -521,7 +535,7 @@ impl LineSvc {
     /// never pushes a `var == 0` train past its next departure when `split == 0`).
     pub fn trip_len_var(&self, net: &Network, line: u32, run: usize, level: usize, var: u8) -> f64 {
         let mut ew = self.end_wait[level][run];
-        if ew > 0.0 {
+        if ew > 0.0 && net.auto_at(line as usize, level).is_some_and(|a| a > 0) {
             let tph = net.line_tph.get(line as usize).map_or(0.0, |t| t[level] as f64);
             if tph > 0.0 {
                 let hw = 3600.0 / tph;
@@ -540,9 +554,52 @@ impl LineSvc {
     pub fn stand_left(&self, t: &Trip) -> Option<f64> {
         Some(t.next? - t.draw - self.prof_of(t.run as usize, t.level as usize, t.var).duration)
     }
-    /// `round_trip_of` at slot `lev`, with its ends' `end_wait`.
-    pub fn round_trip_at(&self, lev: usize, a: f64, b: f64, stand: [f64; 2]) -> f64 {
-        self.round_trip_of(a, b, stand) + self.end_wait[lev][0] + self.end_wait[lev][1]
+    /// `round_trip_of` at slot `lev`, with its ends' stand: on a count slot with stored
+    /// `Network::line_end_k` whole headways `k < N`, solved once as `base * N / (N - k)`; on a
+    /// headway slot, `base + end_wait[0] + end_wait[1]`.
+    pub fn round_trip_at(&self, net: &Network, l: usize, lev: usize, a: f64, b: f64, stand: [f64; 2]) -> f64 {
+        let base = self.round_trip_of(a, b, stand);
+        if !net.auto_at(l, lev).is_some_and(|a| a > 0) {
+            if let Some([k0, k1]) = net.end_k_of(l)[lev] {
+                let k = k0 as f64 + k1 as f64;
+                let n = net.trains_at(l, lev) as f64;
+                if k > 0.0 && k < n {
+                    return base * n / (n - k);
+                }
+            }
+            return base;
+        }
+        base + self.end_wait[lev][0] + self.end_wait[lev][1]
+    }
+    /// Sets `round_trip[lev]` from `round_trip_at`, and on a count slot writes `end_wait[lev]`
+    /// as the solve output `k * base / (N - k)`.
+    pub fn solve_round_trip(&mut self, net: &Network, l: usize, lev: usize, a: f64, b: f64, stand: [f64; 2]) {
+        let base = self.round_trip_of(a, b, stand);
+        if !net.auto_at(l, lev).is_some_and(|a| a > 0) {
+            // Solve output for count lines (T-7192): the sole writer of `end_wait` on count slots.
+            if let Some([k0, k1]) = net.end_k_of(l)[lev] {
+                let k = k0 as f64 + k1 as f64;
+                let n = net.trains_at(l, lev) as f64;
+                if k > 0.0 && k < n {
+                    let hw = base / (n - k);
+                    self.end_wait[lev] = [k0 as f64 * hw, k1 as f64 * hw];
+                    self.round_trip[lev] = base * n / (n - k);
+                    return;
+                }
+            }
+            self.end_wait[lev] = [0.0, 0.0];
+            self.round_trip[lev] = base;
+        } else {
+            self.round_trip[lev] = base + self.end_wait[lev][0] + self.end_wait[lev][1];
+        }
+    }
+    /// Re-solve `round_trip` (and count-slot `end_wait`) for every worked slot from current profiles.
+    pub fn resolve(&mut self, net: &Network, l: usize) {
+        let stand = self.close_stands(net, l as u32);
+        for lev in net.slots() {
+            let (a, b) = (self.runs[0].prof[lev].duration, self.runs[1].prof[lev].duration);
+            self.solve_round_trip(net, l, lev, a, b, stand);
+        }
     }
     pub fn after(&self, r: usize) -> usize {
         if self.is_loop() { r } else { 1 - r }
@@ -613,7 +670,7 @@ impl LineSvc {
     }
     /// The round trip from each run's duration: a one-way loop's lap, twice a two-way loop's
     /// longer lap, or both runs and their turnarounds.
-    fn round_trip_of(&self, a: f64, b: f64, stand: [f64; 2]) -> f64 {
+    pub(crate) fn round_trip_of(&self, a: f64, b: f64, stand: [f64; 2]) -> f64 {
         if self.one_way { a + stand[0] } else if self.is_loop() { 2.0 * (a + stand[0]).max(b + stand[1]) } else { a + b + (stand[0] + stand[1]) }
     }
     /// Trains a round trip needs at `tph` each way; a two-way loop's count is even, the same each way.

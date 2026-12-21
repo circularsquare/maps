@@ -596,6 +596,9 @@ impl Network {
                 self.line_weekend[i] = Weekend::default();
                 self.set_autospace(i, false);
                 self.set_daily(i, None);
+                if i < self.line_end_k.len() {
+                    self.line_end_k[i] = [None; SLOTS];
+                }
                 self.line_rows[i] = 0;
                 self.line_x[i] = Extra::default();
                 self.line_bus[i] = None;

@@ -811,7 +811,7 @@ impl TrackWorld {
 
     pub(super) fn settle_weekend_for(&mut self, lines: &[u32]) -> Vec<u32> {
         let outer = self.settle_scope.replace(self.sharing_closure(lines));
-        let moved = self.settle_weekend(false);
+        let moved = self.settle_weekend_with(false, lines);
         self.settle_scope = outer;
         moved
     }
@@ -823,6 +823,10 @@ impl TrackWorld {
     /// to the bit: the rest of the game (demand, round trips, holds, capacity) reads those. With no
     /// line other on weekends this costs nothing.
     pub(super) fn settle_weekend(&mut self, full: bool) -> Vec<u32> {
+        self.settle_weekend_with(full, &[])
+    }
+
+    fn settle_weekend_with(&mut self, full: bool, resolve: &[u32]) -> Vec<u32> {
         let n = self.net.line_count();
         let own = self.weekend_own();
         let daily_rest: Vec<usize> = (0..n)
@@ -862,6 +866,12 @@ impl TrackWorld {
                 for l in 0..n { self.net.line_tph[l] = self.net.line_tph_rest[l]; }
             }
             let week = self.swap_in_weekend(&own);
+            for &l in resolve {
+                let i = l as usize;
+                if self.net.line_ok(l) && self.svc.lines.get(i).is_some_and(|s| s.ok) {
+                    self.svc.lines[i].resolve(&self.net, i);
+                }
+            }
             // T-5116: every exact daily line sets its weekend slot rates directly (`deps_on(WEEKEND)`
             // falls back to weekdays when "Same as weekdays" is selected, overwriting any stale `line_tph_rest`)
             let ps = self.net.period_slot();

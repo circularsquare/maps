@@ -184,6 +184,8 @@ struct LineRates {
     phases: [[f32; SLOTS]; 4],
     /// its `settle_kept` and `settle_kept_rest` entries
     kept: [Vec<(u32, usize, u32, u64, u32)>; 2],
+    /// T-7192: count-line whole-headway end stands (`Network::line_end_k`)
+    end_k: [Option<[u32; 2]>; SLOTS],
 }
 
 /// T-3646: an edit's effect on the settled state, to undo exactly: per line it moved, its state
@@ -279,6 +281,8 @@ struct Begun {
     lines: Vec<u32>,
     changed: Vec<u32>,
     was_sharing: Vec<u32>,
+    /// T-7192: lines sharing a passing station or merge with `changed` before the edit
+    was_end_k: Vec<u32>,
     schedules: Vec<u32>,
     cap_dirty: bool,
     cap_nodes: Vec<u32>,
@@ -492,6 +496,8 @@ pub struct TrackWorld {
     pub(crate) impact: Vec<LineImpact>,
     /// T-5417: one-shot flag set around `add_route` when the route is a player-drawn crossover.
     pub(crate) manual_xo: bool,
+    /// T-7192: lines owed a count-line `line_end_k` search in the next `retime` (set by `services_time` or old-save load).
+    pub(crate) end_k_owed: Vec<u32>,
     /// Tests: whether edits and drop assert the rule checks (`invariants_tests.rs`; off for a test that breaks them on purpose).
     #[cfg(test)]
     pub(crate) invariants: bool,
