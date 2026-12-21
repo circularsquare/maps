@@ -553,9 +553,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
-- T-7361 [P2] {L:buses} BRT stations are called bus stations (taking, 2026-12-21, agent t7361)
-  - Context: Her 12-21: 'we should just call them bus stations rather than brt stations'. Every text a player reads: the Station tool, panels, refusals, cost rows, wiki and unpublished changelog items, and the translations. BRT stays for lanes and lines. Old changelog entries stay as published. Astra for the English, Neon for the translations, about 45 min.
-  - Goal: The game says bus station everywhere
 - T-3377 [P3] {L:open-source} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
@@ -570,9 +567,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-7353 [P3] {L:schematic-layout} A station complex never takes its port's name (taking, 2026-12-21, agent t7353)
-  - Context: A complex opened from its ferry port shows the port's name instead of the complex's one name. A port can also name the complex in the Stations tab, the far-out map label and the diagram (artifacts/trainworld/review/t7348-opus-review.md, finding 1). Follows her 12-21 "do whatevers consistent". Astra, about 30 min.
-  - Goal: A station complex shows the same name everywhere, whichever part it is opened from
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
@@ -867,6 +861,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing B of notes/T-7366-plan.md. A world run paused for a landing waits for somebody to write 'landed'. Tie the pause to the landing's process, so the job is ready again when it finishes, fails or dies. Starts after T-7324's verdict on 12-24, since both edit the same code. Astra, about 75 min, and an Opus review.
   - Goal: Nobody has to remember to restart a world run after a landing
   - Other: Plan: notes/T-7366-plan.md, landing B
+- T-7385 [P3] {L:checks} The rider comparison counts bus lines too
+  - Context: Found by T-7355's plan check: demand_mem --save, which the New York rider comparison runs on, skips every bus line, so a change that moves bus riders reads as no change. Pack bus lines as the game does: car size 7/24, street stops by their own positions, checked against the game's packing. Helium or Neon, about 45 min.
+  - Goal: A change that moves bus riders shows up in the comparison run at each landing
+  - Other: notes/T-7355-check.md
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe

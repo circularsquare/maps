@@ -1,0 +1,90 @@
+# T-7346 plan: Delete six outdated game checks (and confirm T-7325 smoke log)
+
+Written against master (`12-21`). One landing, one worker run.
+
+## Simplest model and invariant
+- **Delete all six outdated checks rather than repairing dead UI/field references in slow browser scripts.** Every rule they guarded is already covered by faster Rust tests, TypeScript unit tests, or standing checks, and none of the six has been run since 2026-11-21 (`checks/INDEX.md`).
+- **Invariant:** every surviving check in `trainworld/checks/` tests a live rule not already covered by a faster suite, and `checks/INDEX.md`, `standing.mjs` and `docs/` name no deleted check.
+- **Why nothing simpler works:** repairing them would keep ~1,090 lines of slow Chrome scripts duplicating fast Rust/TS tests (and for `t3137-way-switch.mjs`, testing buttons removed from `.blueprint-bar` and a rule reversed in T-6487).
+- **Track rules:** adds 0 rows, removes 0 rows (`docs/track-rules.md` untouched).
+- **Goals (`trainworld/GOALS.md`):** none touched, none further away.
+
+## Decision per check (all six: delete)
+1. **`trainworld/checks/t3137-single-join.mjs` — DELETE.**
+   - *Master failure (`artifacts/trainworld/scratch/orchestrator/t3137-single-join-on-master.log`, 20 fails):* reads removed `Snap.join`, `RouteAsk.join` and `PreviewAnswer.joins` (replaced in T-5172 by `Snap.pick` in `app/src/map/toolParts.ts`, `RouteAsk.pick` in `app/src/workers/protocolEdits.ts` and `PreviewAnswer.dots` in `app/src/workers/protocolState.ts`), expects `lastNodes.crosses` on single-track branches, and fails setup F.
+   - *Covered by:* `app/src/map/railHit.test.ts` (one-stroke vs parted double-track hit), `app/src/map/trackEndPick.test.ts` (end picking), `sim/src/track/wasm/clicked_tests.rs` (`t6476_nisu`, `t6476_separate_pieces`, `t6481_slide_through_joint`), `sim/src/track/wasm/conns_tests.rs`, `sim/src/track/wasm/oneway_tests.rs` (`t7128_branch_off_middle_is_marked_at_junction_only`, `t7128_join_and_reverse_preserve_branch_marks`), `sim/src/track/wasm/lane_preview_tests.rs`, and browser checks `checks/t3161-single-lead.mjs`, `checks/t3117-flyover.mjs`, `checks/t3169-flyover-speed.mjs`.
+2. **`trainworld/checks/t3137-way-switch.mjs` — DELETE.**
+   - *Why outdated:* clicks removed `.blueprint-bar` text buttons (`Run trains one way`, `Use automatic way`, `Reverse direction`; `trackInspector.oneWay` / `trackInspector.autoWay` have no callers in `app/src/ui/`) and asserts the obsolete rule that reversing moves the end join to the other track (reversed in T-6487).
+   - *Covered by:* `sim/src/track/wasm/lanes_tests.rs` (`t6487_setting_a_way_keeps_the_link`, covering all four `set_edge_oneway` states, link preservation, unusable-junction marking, and undo) and `sim/src/track/wasm/oneway_tests.rs` (`t7117_set_way_carries_past_a_crossover_end`, `t7117_set_way_stops_at_a_fork`).
+3. **`trainworld/checks/t3162-branch-hit.mjs` — DELETE.**
+   - *Master failure (`artifacts/trainworld/scratch/orchestrator/t3162-branch-hit-on-master.log`, 29 fails):* reads removed `Snap.join` (`h.join`), while every non-`h.join` assertion in the same run (19 px branch dot, loose-end dot offsets at zooms 15/17/20.5, built opposite ways from up/down tracks) passed on master.
+   - *Covered by:* `app/src/map/railHit.test.ts` (T-5836: plain double one-stroke vs parted, spread double, end vertex), `app/src/map/trackEndPick.test.ts`, `sim/src/track/wasm/clicked_tests.rs`, and `sim/src/track/wasm/conns_tests.rs`.
+4. **`trainworld/checks/t2232-passing-panels.mjs` — DELETE.**
+   - *Master failure (`artifacts/trainworld/scratch/orchestrator/t2232-passing-panels-on-master.log`, 9 fails + timeout):* `xy.map(near)` picks plain track nodes `0..6` instead of the anchor station nodes returned by `addStation`, so `addLine`, `stationUpgrade` and `select` all target non-station nodes.
+   - *Covered by:* `sim/src/track/overtake/tests.rs` (`passing_tracks_let_the_express_by`, `passing_tracks_on_headway_lines`, `passing_tracks_price`, `t4858_shared_stop_at_passing_station_separates_local_to_outer`), `app/src/game/upgradeEligibility.test.ts` (Passing tracks button state/eligibility), and `checks/t3768-panel-gaps.mjs`.
+5. **`trainworld/checks/t2233-passing-map.mjs` — DELETE.**
+   - *Master failure (`artifacts/trainworld/scratch/orchestrator/t2233-passing-map-on-master.log`):* throws `ReferenceError: STEP_KM is not defined` inside `page.evaluate`, and has the same `xy.map(near)` track-node bug.
+   - *Covered by:* `sim/src/track/overtake/tests.rs` (`passing_tracks_let_the_express_by`, `passing_tracks_on_headway_lines`, `t4858_passing_station_with_branch_at_joint_still_passes`), `sim/src/track/timing/tests.rs` (`headway_locals_make_their_next_departure`, testing the exact 10/10, 30/10 and 10/30 headways), and standing checks `checks/t1965-follow.mjs` and `checks/t3264-overlaps.mjs`.
+6. **`trainworld/checks/t3007-passed-shared.mjs` — DELETE.**
+   - *Master failure (`artifacts/trainworld/scratch/orchestrator/t3007-passed-shared-on-master.log`):* same `xy.map(near)` track-node bug leaves `addLine` without station stops, failing stop count and timing out on `Edit stops`.
+   - *Covered by:* `app/src/ui/inspector/LineInspector.tsx` passes `st.passed` directly with no other-line filter, and `TrackApi::passed_stations` / `stop_passed` are covered by `sim/src/track/wasm/quad_edit_tests.rs` (`drop_stop_end_line_and_stop_passed_keep_the_path`), `sim/src/track/wasm/stop_order_tests.rs` (`passed_stations_and_stop_passed_allow_stopping_twice`), and `sim/src/track/wasm/exact_tests.rs` (`t7152_exact_toggle_unrouted_and_stop_passed`).
+
+## Changes
+1. Delete the six check files listed under `## Deletes`.
+2. Regenerate `trainworld/checks/INDEX.md` by running `venv/Scripts/python.exe trainworld/tools/checks_index.py` so the six rows and file count update cleanly.
+3. In `trainworld/docs/code-tour.md` ("Odd things", item 3), replace the example filename `t3137-single-join.mjs` with an existing task-named check (`t1811-track-tool.mjs`), per "Keeping this page right".
+4. **Last step (T-7325 check):** read `artifacts/trainworld/scratch/orchestrator/smoke-nourl2.out` and report in the worker summary whether `smoke.mjs` passes on master without a url (confirming its `SMOKE PASSED` line and that it launched its own server).
+
+## Deletes
+- `trainworld/checks/t2232-passing-panels.mjs`
+- `trainworld/checks/t2233-passing-map.mjs`
+- `trainworld/checks/t3007-passed-shared.mjs`
+- `trainworld/checks/t3137-single-join.mjs`
+- `trainworld/checks/t3137-way-switch.mjs`
+- `trainworld/checks/t3162-branch-hit.mjs`
+
+No old copy or fallback remains.
+
+## Readers, from a search
+- **Generated index** (owner: `trainworld/tools/checks_index.py`):
+  - `trainworld/checks/INDEX.md:150` (`t2232-passing-panels.mjs`)
+  - `trainworld/checks/INDEX.md:151` (`t2233-passing-map.mjs`)
+  - `trainworld/checks/INDEX.md:184` (`t3007-passed-shared.mjs`)
+  - `trainworld/checks/INDEX.md:197` (`t3137-single-join.mjs`)
+  - `trainworld/checks/INDEX.md:198` (`t3137-way-switch.mjs`)
+  - `trainworld/checks/INDEX.md:205` (`t3162-branch-hit.mjs`)
+- **Nightly standing runner** (owner: `trainworld/checks/standing.mjs:57`): discovers checks dynamically via `checks_index.py --json`. None of the six appear in `standing.mjs` `EXCEPTIONS`, `standing.test.mjs`, or `smoke.mjs`.
+- **Docs** (owner: `trainworld/docs/code-tour.md`): `trainworld/docs/code-tour.md:140` names `t3137-single-join.mjs` (updated here).
+- **Historical comments/notes left untouched:** `trainworld/sim/src/track/timing.rs:856` and `trainworld/sim/src/track/timing/tests.rs:497` (doc comments explaining the 30/10 headway case), plus `ARCHIVE.md`, `TASKS.md`, and `notes/`.
+
+## What the player will see
+Nothing. No player text changes, no changelog item, and no unasked visible extras.
+
+## Edit time and derived state
+- **Edit time:** ok (no sim or app code changes).
+- **Derived state:** none (`checks/INDEX.md` is regenerated from `checks/`, and `standing.mjs` reads `checks_index.py --json`).
+
+## Production files
+- trainworld/checks/t2232-passing-panels.mjs
+- trainworld/checks/t2233-passing-map.mjs
+- trainworld/checks/t3007-passed-shared.mjs
+- trainworld/checks/t3137-single-join.mjs
+- trainworld/checks/t3137-way-switch.mjs
+- trainworld/checks/t3162-branch-hit.mjs
+- trainworld/checks/INDEX.md
+- trainworld/docs/code-tour.md
+
+## Done command, fixture, budget
+- **Commands** (all allowed in `tools/worker_allowlist.py`):
+  - `venv/Scripts/python.exe trainworld/tools/checks_index.py`
+  - `node --test trainworld/checks/standing.test.mjs`
+  - `node trainworld/checks/standing.mjs plan` (confirm none of the six deleted checks are listed)
+  - `node trainworld/checks/gates.mjs --change delete`
+- **Tests / fixture / budget:** deletion and tooling only; no browser runs, no fixtures, no WASM or Rust build. Stop rule: `standing.test.mjs` and `gates.mjs --change delete` exit 0, `standing.mjs plan` lists none of the six, and `smoke-nourl2.out` is confirmed in the report.
+
+## Estimate and builder
+- **Similar work:** `T-5516` (`checks-prune-t1964`, `notes/landings.jsonl:35`) and `T-7349` (`notes/landings.jsonl:1400`, small delete).
+- **Estimate:** **15-25 min** (deleting 6 files, regenerating `INDEX.md`, updating one doc line, running gates, reading `smoke-nourl2.out`).
+- **Builder:** **Astra** (per `TASKS.md:864`; tooling/check deletion, no track rework).
+
+VERDICT: simplest
