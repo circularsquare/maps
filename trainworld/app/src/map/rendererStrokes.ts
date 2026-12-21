@@ -78,7 +78,7 @@ export function keepTexture(rnd: NetworkRenderer, k: KeptTex | null, data: Array
   const need = Math.max(1, Math.ceil(Math.max(1, Math.ceil(len / comps)) / width));
   const [ifmt, fmt, type] = GL_FORMAT[kind];
   let spans: readonly number[];
-  if (k && k.kind === kind && k.width === width && need <= k.rows && rnd.keepGl) {
+  if (k && k.kind === kind && k.width === width && need <= k.rows) {
     if (data === k.data && !rows) return k;
     // (a row of an rgba8 texture is `width` words, of a float one `width * comps`)
     spans = rows ?? changedRows(k.data, data, kind === "rgba8" ? width : width * comps);
@@ -156,11 +156,10 @@ export function attrib(rnd: NetworkRenderer, prog: WebGLProgram, name: string, b
  * old buffers' `a_full` holds these values on the runs kept; `room` (a network's set, T-4262): its segments laid
  * out in slots with room between them (strokeSlots.ts; a number: that share of room, else `slotShare.room`), an edit's
  * written into the set's own buffers where it changed them, the set returned (new buffers only when the set outgrows
- * them). Without `room`, or with
- * `?perfOff=keepGl`: new buffers, the unchanged runs copied on the GPU from the old ones and only the new segments
+ * them). Without `room`: new buffers, the unchanged runs copied on the GPU from the old ones and only the new segments
  * uploaded. */
 export function strokes(rnd: NetworkRenderer, s: Strokes, list = rnd.res, from?: { old: StrokeVao; runs: Int32Array } | null, more?: { wmul?: Float32Array | null; full?: Float32Array | "later"; fullKept?: boolean; room?: boolean | number }): StrokeVao {
-  if (more?.room && rnd.keepGl && more.full !== "later") return slotted(rnd, s, list, from ?? null, more);
+  if (more?.room && more.full !== "later") return slotted(rnd, s, list, from ?? null, more);
   const gl = rnd.gl;
   const n = s.count;
   const patch = from && n && from.old.attribs?.length === STROKE_ATTRIBS.length && !from.old.layout ? from : null;
@@ -472,11 +471,11 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
   if (!s || !s.count) return null;
   let st = rnd.lodOf.get(s);
   if (!st) rnd.lodOf.set(s, (st = { boxes: null, speed: undefined, sig: null, sigAt: 0, working: false, bands: new Map(), making: null }));
-  if (rnd.strokeCull && !st.boxes && !st.boxesWorking) workBoxes(rnd, s, st, src);
-  if (!lines && rnd.strokeCull && rnd.strokeGather && !st.trackFull && !st.trackFullWorking) workTrackFull(rnd, s, st, src);
+  if (!st.boxes && !st.boxesWorking) workBoxes(rnd, s, st, src);
+  if (!lines && !st.trackFull && !st.trackFullWorking) workTrackFull(rnd, s, st, src);
   let vao = s, boxes = st.boxes, used: StrokeBand | null = null;
   const bz = Math.ceil(zoom + Math.log2(dpr) - 1e-6);
-  if (rnd.strokeLod && grow === 0 && bz < LOD_TOP_ZOOM && (st.sig && st.sigAt >= src.count || workLod(rnd, s, st, src))) {
+  if (grow === 0 && bz < LOD_TOP_ZOOM && (st.sig && st.sigAt >= src.count || workLod(rnd, s, st, src))) {
     // the full set is drawn until the band is made (T-2403)
     const band = st.bands.get(bz) ?? workBand(rnd, s, st, src, bz, lines);
     if (band && band.vao.count < s.count) {
@@ -488,7 +487,7 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
       used = band;
     }
   }
-  if (!rnd.strokeCull || zoom < CULL_ZOOM || !boxes) return { vao, ranges: null };
+  if (zoom < CULL_ZOOM || !boxes) return { vao, ranges: null };
   const cull = (margin: number) => visibleRanges(boxes, vao.count, project, w, h, margin, cullLevel(zoom));
   const ranges = cull(CULL_MARGIN_PX);
   if (!ranges) return { vao, ranges: null };
@@ -496,7 +495,7 @@ export function pickStrokes(rnd: NetworkRenderer, s: StrokeVao | null, src: Stro
   if (!total) return { vao, ranges };
   const full = lines ? (used ? used.fu : rnd.linesFull) : (used ? used.fu : st.trackFull ?? null);
   // (the full set's segments as the slots they are in, T-4262; the gathered instances are read from the arrays)
-  if (!rnd.strokeGather || total > GATHER_MAX || (!lines && !full)) return { vao, ranges: mergeRanges(vao.layout ? slotRanges(vao.layout, ranges) : ranges, RANGE_GAP) };
+  if (total > GATHER_MAX || (!lines && !full)) return { vao, ranges: mergeRanges(vao.layout ? slotRanges(vao.layout, ranges) : ranges, RANGE_GAP) };
   let g = rnd.gathers.get(s);
   if (!g) rnd.gathers.set(s, (g = new StrokeGather(rnd.gl, (name) => rnd.strokeLoc[name])));
   const b = used?.strokes ?? src;
@@ -664,64 +663,30 @@ function strokesLater(rnd: NetworkRenderer, s: Strokes, list: { del: () => void 
   const gl = rnd.gl, n = s.count, valuesOf = valuesFor(s, more);
   const bufs: WebGLBuffer[] = [];
   let bufIdx = 0;
-  if (rnd.keepGl) {
-    const layout = wholeLayout(n, n + Math.max(Math.floor(n * more.room), slotShare.min));
-    const items = wholeItems(layout);
-    let g0 = 0, q0 = 0;
-    return (deadline: number) => {
-      while (bufIdx <= FULL) {
-        if (bufIdx >= bufs.length) {
-          const buf = gl.createBuffer()!;
-          list.push({ del: () => gl.deleteBuffer(buf) });
-          gl.bindBuffer(gl.COPY_WRITE_BUFFER, buf);
-          gl.bufferData(gl.COPY_WRITE_BUFFER, Math.max(1, layout.cap) * BYTES[bufIdx], gl.STATIC_DRAW);
-          bufs.push(buf);
-          g0 = 0;
-          q0 = 0;
-        } else gl.bindBuffer(gl.COPY_WRITE_BUFFER, bufs[bufIdx]);
-        const get = valuesOf[bufIdx][0];
-        while (g0 < layout.cap) {
-          let q = q0;
-          const limit = g0 + BAND_SLICE;
-          while (q < items.length && items[q] < limit) q += 3;
-          const g1 = q < items.length ? items[q] : layout.cap;
-          gl.bufferSubData(gl.COPY_WRITE_BUFFER, g0 * BYTES[bufIdx], staged(bufIdx, get, g0, g1, items, q0, q));
-          g0 = g1;
-          q0 = q;
-          if (g0 < layout.cap && performance.now() > deadline) {
-            gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
-            return null;
-          }
-        }
-        bufIdx++;
-        if (bufIdx <= FULL && performance.now() > deadline) {
-          gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
-          return null;
-        }
-      }
-      gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
-      rnd.slotLayouts++;
-      return { ...vaoOf(rnd, bufs, list), count: n, drawn: layout.end, layout, wmulPlain: !more.wmul, wmulHeld: null };
-    };
-  }
-  let at = 0;
+  const layout = wholeLayout(n, n + Math.max(Math.floor(n * more.room), slotShare.min));
+  const items = wholeItems(layout);
+  let g0 = 0, q0 = 0;
   return (deadline: number) => {
     while (bufIdx <= FULL) {
       if (bufIdx >= bufs.length) {
         const buf = gl.createBuffer()!;
         list.push({ del: () => gl.deleteBuffer(buf) });
         gl.bindBuffer(gl.COPY_WRITE_BUFFER, buf);
-        if (!n) gl.bufferData(gl.COPY_WRITE_BUFFER, EMPTY[bufIdx](), gl.STATIC_DRAW);
-        else gl.bufferData(gl.COPY_WRITE_BUFFER, n * BYTES[bufIdx], gl.STATIC_DRAW);
+        gl.bufferData(gl.COPY_WRITE_BUFFER, Math.max(1, layout.cap) * BYTES[bufIdx], gl.STATIC_DRAW);
         bufs.push(buf);
-        at = 0;
+        g0 = 0;
+        q0 = 0;
       } else gl.bindBuffer(gl.COPY_WRITE_BUFFER, bufs[bufIdx]);
       const get = valuesOf[bufIdx][0];
-      while (at < n) {
-        const c = Math.min(BAND_SLICE, n - at);
-        gl.bufferSubData(gl.COPY_WRITE_BUFFER, at * BYTES[bufIdx], get(at, c));
-        at += c;
-        if (at < n && performance.now() > deadline) {
+      while (g0 < layout.cap) {
+        let q = q0;
+        const limit = g0 + BAND_SLICE;
+        while (q < items.length && items[q] < limit) q += 3;
+        const g1 = q < items.length ? items[q] : layout.cap;
+        gl.bufferSubData(gl.COPY_WRITE_BUFFER, g0 * BYTES[bufIdx], staged(bufIdx, get, g0, g1, items, q0, q));
+        g0 = g1;
+        q0 = q;
+        if (g0 < layout.cap && performance.now() > deadline) {
           gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
           return null;
         }
@@ -733,7 +698,8 @@ function strokesLater(rnd: NetworkRenderer, s: Strokes, list: { del: () => void 
       }
     }
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
-    return { ...vaoOf(rnd, bufs, list), count: n, wmulPlain: !more.wmul, wmulHeld: null };
+    rnd.slotLayouts++;
+    return { ...vaoOf(rnd, bufs, list), count: n, drawn: layout.end, layout, wmulPlain: !more.wmul, wmulHeld: null };
   };
 }
 

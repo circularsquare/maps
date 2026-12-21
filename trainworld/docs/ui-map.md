@@ -130,8 +130,7 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the curr
   draws the lines on it selected, and mixes the other track's colour halfway to the casing's too): solid, 45% of
   its width inside its usual casing, its colour mixed halfway to the casing's (Anita: "thin and
   faded"; solid, so overlapping muted lines do not build up), and their trains at 55% (30%
-  while stops are edited or the pointer is on a column of the group view; `?perfOff=muteThin` draws
-  the lines at those strengths instead, as before T-2058), all of a selected
+  while stops are edited or the pointer is on a column of the group view), all of a selected
   group's lines drawn selected together (`selLines`, at most 16; bus lines take the one line only). A stroke (or a line's white centre or tram wire) thinner than a device pixel is drawn a pixel wide and that much fainter, never hidden by a minimum-width cut-off. Line and
   track ends, and the joints between a stroke's segments, are round, casing included [T-673].
 - **Double track as its two tracks, close in** [T-658, `laneState` in `map/renderer.ts`, design
@@ -820,7 +819,7 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   keeps it drawn at the platform. If a hold would hide it or move it back at least 1 m and more
   than 0.01 game seconds, it stays at its last drawn position.
   Clicks, hover tags, the train panel and following a selected train use the drawn
-  place. `?perfOff=follow` or `renderer.follow` turns it off.
+  place. `renderer.follow` turns it off.
 - **Places at a line's end** [T-2980, T-2986, `map/terminalBays.ts`]: none where the sim says its trains carry on round into the other run (a loop terminal, `runRows.runsOn`, T-4811); on 2+ tracks, trains use both platforms where the sim spreads the turn (`runRows.spreads`: scissors or a branch at a Terminal, T-1281, T-7007, track-and-service.md 6.2), at dead ends and through stations alike. Nothing is drawn past a line's last station (T-3053): a
   train stands whole on its platform, its middle at a dead end's platform middle or at a through
   station's stop, over the line's end by up to half its length less half the platform (`endClear`;

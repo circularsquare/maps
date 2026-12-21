@@ -29,7 +29,6 @@ export interface JobCtx {
   n: DemandNetwork;
   /** the network's route nodes (2 x its stops): the whole network's sums are this long */
   nodes: number;
-  exactMarket?: boolean;
   /** set_network's ms since a result last carried them */
   setupMs: number;
   /** periods solved, for `done` */
@@ -77,7 +76,7 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
     p.set_upgrades(m.ups ?? new Uint8Array(0));
     // T-2926, before set_network. Unguarded so a population type without the setter fails the typecheck (T-3909, T-3919)
     p.set_tram_lines(m.tram ?? new Uint8Array(0));
-    p.set_stairs(m.pierLines ?? new Uint8Array(0), m.streetStops ?? new Uint8Array(0)); // T-3888, before set_network
+    p.set_stairs(m.ferry ?? new Uint8Array(0), m.streetStops ?? new Uint8Array(0)); // T-3888, before set_network
     p.set_passages(m.passages ?? new Uint32Array(0));
     p.set_apart(m.apart ?? new Uint32Array(0)); // T-4048
     p.set_span(m.span ?? new Float32Array(0));
@@ -103,7 +102,7 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
       }
       p.set_fare_weight(marketFareWeight(m.fare.scales) / own.rate);
       p.set_fare_factors(JSON.stringify(fareFactors(m.fare.scales, own.rate)));
-      p.set_sampled(!ctx.exactMarket);
+      p.set_sampled(true);
       // T-377: the market takes stations as longitude and latitude, each zone in its own frame
       const ll = new Float64Array(m.stXY.length);
       for (let k = 0; k < ll.length; k += 2) [ll[k], ll[k + 1]] = worldToLonLat(m.stXY[k], m.stXY[k + 1]);
@@ -113,7 +112,7 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
       p.set_bus_ll(m.catchN ?? new Uint32Array(0), cll);
       ctx.setupMs += beside && p === beside.sub ? p.set_network_ll_beside(beside.part, ll, m.lineN, m.stops, m.times, m.tph, m.cars) : p.set_network_ll(ll, m.lineN, m.stops, m.times, m.tph, m.cars);
     } else {
-      if (p instanceof DemandApi) p.set_chunked(!ctx.exactMarket);
+      if (p instanceof DemandApi) p.set_chunked(true);
       const city = c.cities.find((id) => cities.get(id) === p || everyday.get(id) === p)!;
       const country = cityById(city).country;
       p.set_fare_weight(fareWeight(country));

@@ -397,7 +397,7 @@ levels:
    start fixed by the zone and block, each pair drawn carrying its draws' trips and the rest
    skipped. Each block's trips stay exact and the deal depends on trips alone, never on rail's
    costs, so crowding rounds and timetable changes deal the same pairs and an edit re-deals only
-   the blocks whose zones' trips it changed. `?perfOff=chunks` solves every pair. The pair bound
+   the blocks whose zones' trips it changed. The pair bound
    keeps the pair count near what a 2.5 km walk edge gave (counts: notes/T-090.md). What a pair
    reads about its destination is packed in visiting order, its egress list padded to 6 with
    weight-0 entries. An origin first lists its pairs within the bound, zone by zone, then takes

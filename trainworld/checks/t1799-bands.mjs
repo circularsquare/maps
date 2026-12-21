@@ -8,7 +8,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { GAME_NAVIGATION, ARTIFACTS, REAL_SAVE, launchChrome, importSave, collectErrors, GL } from './lib.mjs';
 
 const URL = process.argv[2] ?? 'http://localhost:6197/';
-/** more of the page's query, e.g. `perfOff=bandGap` */
+/** more of the page's query, e.g. `demandWorkers=2` */
 const MORE = process.argv[3] ? `&${process.argv[3]}` : '';
 const SAVES = [['shared', `${ARTIFACTS}t1305-shared/nyc_real.save`], ['real', REAL_SAVE]];
 const out = {};

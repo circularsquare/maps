@@ -214,7 +214,7 @@ for (let i = 90; i <= 200; i++) {
   }
 }
 // The transparent centre replaces the painted white continuously as the two tracks separate.
-for (const kind of kinds) for (const mute of [1, MUTE![0]]) for (const cap of [0, 4]) for (const lane of [1, 2.5]) {
+for (const kind of kinds) for (const mute of [1, MUTE[0]]) for (const cap of [0, 4]) for (const lane of [1, 2.5]) {
   let last: { expectedWhite: number; expectedInk: number; white: number; ink: number } | undefined;
   for (let i = 180; i <= 400; i++) {
     const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
@@ -264,7 +264,7 @@ for (const blueprint of [false, true]) {
   ];
   for (const tv of trafficCases) for (const lane of [0, 1, 2.5]) for (const ribbon of [0, 2, 3]) for (const cap of [0, 4]) {
     if (blueprint && (cap > 0 || ribbon > 0)) continue;
-    for (const mute of [1, MUTE![0]]) for (const sel of [false, true]) {
+    for (const mute of [1, MUTE[0]]) for (const sel of [false, true]) {
       const look = blueprint ? "band" : "line";
       let lastSingle: { white: number; expected: number } | undefined;
       for (let i = 180; i <= 400; i++) {
@@ -366,7 +366,7 @@ for (const traffic of [0, 1]) {
   assert(pair.offset > 0 && near(pair.offset, middle(1, 1).offset) && pair.midT === 1, "double must be fully pale with full centre line a quarter into parting");
 }
 let midCases = 0;
-for (const lane of [1, 2.5]) for (const mute of [1, MUTE![0]]) for (const ribbon of [0, 2]) {
+for (const lane of [1, 2.5]) for (const mute of [1, MUTE[0]]) for (const ribbon of [0, 2]) {
   let last: { w: number; expected: number } | undefined;
   for (let i = 180; i <= 400; i++) {
     const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
@@ -430,7 +430,7 @@ const tramTrafficCases = [
   { traffic: 1, wmul: 2.5, crowd: 1.5 },
 ];
 for (const tv of tramTrafficCases) for (const lane of [0, 1, 2.5]) for (const ribbon of [0, 2, 3]) for (const cap of [0, 4]) {
-  for (const mute of [1, MUTE![0]]) for (const sel of [false, true]) {
+  for (const mute of [1, MUTE[0]]) for (const sel of [false, true]) {
     const look = "line";
     let last: { off: number; expected: number } | undefined;
     for (let i = 180; i <= 400; i++) {
@@ -485,7 +485,7 @@ for (const tv of tramTrafficCases) for (const lane of [0, 1, 2.5]) for (const ri
 assert(tramCrowdedCases > 0, "crowded Traffic tram ribbon must be exercised");
 // Planned tram lines stay unchanged: no wires while t == 0, centred wire on each parted track once t > 0.
 let tramBpCases = 0;
-for (const lane of [0, 1, 2.5]) for (const mute of [1, MUTE![0]]) for (const sel of [false, true]) {
+for (const lane of [0, 1, 2.5]) for (const mute of [1, MUTE[0]]) for (const sel of [false, true]) {
   for (let i = 180; i <= 400; i++) {
     const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
     const ramp = lineRampPx(zoom, 1, 1), apart = lanes.t > 0, bp = bpRailsPx(ramp, 1);
@@ -512,7 +512,7 @@ console.log(`strokeWidth: ${tramCases} tram wire (${tramCrowdedCases} crowded ri
 // at true width with no cut-off (drawn fainter below 1 px), and Traffic view matches rail.
 for (let i = 180; i <= 400; i++) {
   const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes, ramp = lineRampPx(zoom, 1, 1);
-  for (const mute of [1, MUTE![0]]) {
+  for (const mute of [1, MUTE[0]]) {
     const rail = drawnOf({ ...env({ kind: 1, traffic: 0, z, flags: 0, lane: 0, mode: 0, t, lt: share * G, G, width: ramp }), u_mute: { x: mute } })!;
     const tram = drawnOf({ ...env({ kind: 1, traffic: 0, z, flags: 0, lane: 0, mode: 0, t, lt: share * G, G, width: ramp, tram: true }), u_mute: { x: mute } })!;
     assert(near(tram.lineWidth, rail.lineWidth * TRAM_WIDTH), `Line view z=${zoom} mute=${mute}: tram ${tram.lineWidth} != ${TRAM_WIDTH} * rail ${rail.lineWidth}`);
@@ -769,7 +769,7 @@ const spreadViews = [
   { name: "Traffic mid", traffic: 1, wmul: 1 },
   { name: "Traffic busy", traffic: 1, wmul: 2.5 },
 ];
-for (const kind of kinds) for (const sv of spreadViews) for (const mute of [1, MUTE![0]]) for (const cap of [0, 4]) for (const lane of [1, 2.5]) {
+for (const kind of kinds) for (const sv of spreadViews) for (const mute of [1, MUTE[0]]) for (const cap of [0, 4]) for (const lane of [1, 2.5]) {
   let last: { w: number; expected: number } | undefined;
   for (let i = 180; i <= 400; i++) {
     const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;
@@ -809,7 +809,7 @@ console.log(`strokeWidth: ${spreadCases} double-track spread invariant cases; ok
 // A planned single fills the blueprint middle. Neither the high-speed fill nor a second parted track draws a single.
 const usedChanges = new Set<string>();
 let widthCases = 0;
-for (const kind of kinds) for (const planned of [false, true]) for (const mute of [1, MUTE![0]]) for (const sel of [false, true]) {
+for (const kind of kinds) for (const planned of [false, true]) for (const mute of [1, MUTE[0]]) for (const sel of [false, true]) {
   for (let i = 180; i <= 400; i++) {
     const zoom = i / 20, { gap: G, t, grow: z, share } = laneState(zoom);
     const width = lineRampPx(zoom, 1, 1), bp = bpRailsPx(width, 1), apart = t > 0;
@@ -836,7 +836,7 @@ for (const change of WIDTH_CHANGES) assert(usedChanges.has(change.key), `Unused 
 console.log(`strokeWidth: one width along a line's way in ${widthCases} drawn cases, ${usedChanges.size} named exceptions; ok`);
 
 // T-6998 L2: CPU and GLSL lineWidthEased twins agree.
-for (const baseW of [2, 8.58, 25]) for (const lt of [1, 6]) for (const muteW of [1, MUTE![0]]) for (const extra of [0, 2]) for (const t of [0, 0.5, 1]) for (const cap of [0, 4]) {
+for (const baseW of [2, 8.58, 25]) for (const lt of [1, 6]) for (const muteW of [1, MUTE[0]]) for (const extra of [0, 2]) for (const t of [0, 0.5, 1]) for (const cap of [0, 4]) {
   assert(near(lineWidthEased(baseW, lt, muteW, extra, t, cap), glsl.lineWidthEased(baseW, lt, muteW, extra, t, cap)),
     `lineWidthEased CPU vs GLSL differ for (${baseW}, ${lt}, ${muteW}, ${extra}, ${t}, ${cap})`);
 }
@@ -861,7 +861,7 @@ let parityCases = 0;
 for (const kind of parityKinds) for (const ls of laneShapes) for (const ribbon of [0, 2, 3] as const) {
   for (const blueprint of [false, true]) {
     if (blueprint && (ribbon > 0 || ls.l0 !== ls.l1)) continue;
-    for (const mute of [1, MUTE![0]]) for (const sel of [false, true]) for (const cap of [0, 4]) {
+    for (const mute of [1, MUTE[0]]) for (const sel of [false, true]) for (const cap of [0, 4]) {
       if (blueprint && cap > 0) continue;
       for (let i = 180; i <= 400; i++) {
         const zoom = i / 20, lanes = laneState(zoom), { gap: G, t, grow: z, share } = lanes;

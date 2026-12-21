@@ -71,13 +71,11 @@ export const LANE_NARROW = 0.2, LANE_NARROW_PX = 16;
  * through these CSS px zoomed out (about zoom 9.5 to 10) */
 export const BAND_FOLD_PX = [1.25, 1.75] as const;
 /** T-2058: with a line picked, the others' width share and how far their colour is mixed towards the
- * casing's, drawn solid (Anita: "thin and faded"); `?perfOff=muteThin`: at `dimOthers` opacity instead */
-export const MUTE: readonly [number, number] | null = perfOff("muteThin") ? null : [0.45, 0.5];
+ * casing's, drawn solid (Anita: "thin and faded") */
+export const MUTE = [0.45, 0.5] as const;
 /** T-5748: a piece of the selected track picked in part (one track of it, or between stations): the picked track and the
  * rest of the piece, each as polylines (local x, y, z triples), which the stroke shader tells apart by the nearer */
 export interface PickShape { on: Float32Array[]; off: Float32Array[] }
-/** T-2126: bands side by side with a pixel between (`?perfOff=bandGap`: touching, as before) */
-export const BAND_GAP = !perfOff("bandGap");
 /** T-2980: trains take a place at their line's ends (`?perfOff=bays`: all at the end of the arrival track, as before) */
 export const BAYS = !perfOff("bays");
 export const smoothstep = (a: number, b: number, x: number) => {

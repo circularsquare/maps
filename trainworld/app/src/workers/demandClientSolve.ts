@@ -289,12 +289,12 @@ export class DemandClientSolve {
     // (8-9 s a worker on the New York save)
     const base = this.h.log.find((x) => x.version === demandView.peek()?.version);
     const had = base && new Map(base.layout.map((l) => [l.id, l.stops.join(",")]));
-    const noPreview = !barrier && !!had && !perfOff("preview") && layout.every((l) => had.get(l.id) === l.stops.join(","));
+    const noPreview = !barrier && !!had && layout.every((l) => had.get(l.id) === l.stops.join(","));
     // T-2459: the focus pool solves the zone in view to its last round, so the city view's zone's
     // cluster goes ahead of it
     const focused = barrier && next.length > 0 && this.h.asides.focusSolves(svc, activeCity.peek());
     if (focused) this.h.cur.focused = true;
-    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(perfOff("clusters") ? { whole: true } : {}), ...(perfOff("oneMarket") ? { oneMarket: true } : {}), ...(perfOff("reach") ? { wide: true } : {}), ...(perfOff("chunks") ? { exactMarket: true } : {}), ...(perfOff("periods") ? { fresh: true } : {}), ...(perfOff("estimate") ? { exact0: true } : {}), ...(perfOff("noise") ? { exactKeep: true } : {}), ...(perfOff("steps") ? { oneSend: true } : {}), ...(perfOff("wholeSteps") ? { roundFirst: true } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}) };
+    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(perfOff("estimate") ? { exact0: true } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}) };
     if (!barrier && this.snapOn()) msg.snap = this.h.cur.snap = true;
     this.postSolve(msg);
     if (barrier) this.h.pub.askTurn();
@@ -337,9 +337,9 @@ export class DemandClientSolve {
   }
 
   /** T-4220: a whole solve sends what is on screen where an edit could be solved aside: a focus pool could run here
-   * and memory is not short (`?perfOff=editAside`: never) */
+   * and memory is not short */
   private snapOn(): boolean {
-    return !this.h.holding && !perfOff("editAside") && !perfOff("focus") && !smallDevice() && !addressLimited() && !this.h.memCtrl.memShort();
+    return !this.h.holding && !perfOff("focus") && !smallDevice() && !addressLimited() && !this.h.memCtrl.memShort();
   }
 
   /** A question's answer (from either pool): true if `msg` is one. */
@@ -600,7 +600,7 @@ export class DemandClientSolve {
         if (all.some((v) => !v)) this.h.pub.wholeGo(s, true);
         else {
           // T-2188: a city edit in every worker: the local results end the solve
-          if (s.ends.slice(0, n).every(Boolean) && !perfOff("localEnd")) this.h.pub.endLocal(s);
+          if (s.ends.slice(0, n).every(Boolean)) this.h.pub.endLocal(s);
           if (s === this.h.cur && !s.barrier) {
             demandStep.value = { done: 0, of: 2 };
             demandScope.value = 0;

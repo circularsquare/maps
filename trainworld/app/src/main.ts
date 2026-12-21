@@ -111,7 +111,6 @@ import { openings, startOpeningDay } from "./game/openingDay";
 import { startLineFigures } from "./game/lineFigures";
 import { startEditNote } from "./game/editNote";
 import { startBorderMults } from "./game/borderMults";
-import { perfOff } from "./perfFlags";
 import { fifths, type Selection } from "./game/types";
 import { anchor, kAtY, toLngLat, toLocal } from "./map/geo";
 import { Debug, perfText } from "./ui/Debug";
@@ -1005,7 +1004,6 @@ onTrackAhead((net) => {
 onStationsAhead((xy, fine, built, home, costs) => {
   stationsAhead(xy, fine, built, costs ?? null);
   // T-1539: the camera on the loading save's network now, so its cached figures can show before it is worked out
-  if (perfOff("cacheAhead")) return;
   if (client.fitPending) fitAhead(xy, home);
   realmsAhead(xy);
 });

@@ -5,7 +5,7 @@ import { DEMAND_DAYS } from "../game/days";
 import { marketOff } from "../game/ui";
 import { demandUpdating, heldRows, INTERCITY_PLACES, seedRows, type CorridorBook, type Corridors } from "../game/demand";
 import { gameLoadArmed, gameLoadSeq } from "../game/loading";
-import { perfOff } from "../perfFlags";
+import { SPLIT } from "./exactSum";
 import { loadFootprints } from "./cityReach";
 import { flushZonesIn } from "../game/zonePlace";
 import { LOD_COARSE } from "./demandLod";
@@ -33,7 +33,6 @@ import {
   keptModes,
   noStandIn,
   sha256,
-  standsIn,
   standsInNeed,
   storedSize,
   toStored,
@@ -133,7 +132,9 @@ export class DemandClientCache {
     return { ...this.keyBase(), packs: Object.fromEntries(ids.map((id, i) => [id, c.has(id) ? `${hashes[i]}:coarse` : hashes[i]])) };
   }
   private keyBase(): Omit<CacheKey, "packs"> {
-    return { format: CACHE_FORMAT, demand: DEMAND_KEY, workers: this.h.memCtrl.poolN, flags: new URLSearchParams(location.search).get("perfOff") ?? "" };
+    const off = new URLSearchParams(location.search).get("perfOff") ?? "";
+    const flags = SPLIT === "plan" ? off : `${off}${off ? ";" : ""}split=${SPLIT}`;
+    return { format: CACHE_FORMAT, demand: DEMAND_KEY, workers: this.h.memCtrl.poolN, flags };
   }
 
   /** A whole game's network arrived: show its cached result if there is one for exactly this network and nothing of
@@ -168,22 +169,18 @@ export class DemandClientCache {
       const kept = Object.keys(stored.packs ?? {}).filter((k) => !isMarket(k));
       // T-4202, T-4586, T-5453: after an update, a data run or other zones reached, the kept result of this network
       // stands in while this build solves it, for the zones of it this solve covers
-      const stand = !perfOff("standIn");
-      if (!need || (!stand && (need.size !== kept.length || kept.some((id) => !need.has(id))))) return void (log.miss = "zones");
+      if (!need) return void (log.miss = "zones");
       const cities = kept.filter((id) => need.has(id));
       const markets = this.h.packs.wantsMarket(svc);
-      // (T-2574: what can be checked before the packs are in)
-      const had = Object.keys(stored.packs ?? {}).filter(isMarket).map(marketZone);
-      if (!stand && (had.length !== markets.length || markets.some((id) => !had.includes(id)))) return void (log.miss = "markets");
       const base = { ...this.keyBase(), packs: stored.packs ?? {} };
-      const pre = stand ? noStandIn(stored, base) : standsIn(stored, base);
+      const pre = noStandIn(stored, base);
       if (pre) return void (log.miss = pre);
       // (T-1223: the levels the solve will have; before the fine set is made, the save's list's)
       const saved = !this.h.levels.lodZones && this.h.levels.lod === "auto" ? this.h.levels.savedFine : null;
       const coarse = cities.filter((id) => (saved ? !saved.includes(id) : this.h.levels.levelFor(id) === LOD_COARSE));
       const key = await this.keyFor(cities, markets, coarse);
       const differs = standsInNeed(stored, key, cities.length, need.size);
-      const why = differs && (stand ? noStandIn(stored, key) : differs);
+      const why = differs && noStandIn(stored, key);
       if (why) return void (log.miss = why);
       if (differs) log.standIn = differs;
       // (T-1533: a rough solve's estimate gives way to it)
@@ -400,7 +397,7 @@ export class DemandClientCache {
   netAhead(key: string) {
     this.loadKey = { key };
     this.early = null;
-    if (!this.cacheOn || perfOff("cacheAhead") || this.h.failed) return;
+    if (!this.cacheOn || this.h.failed) return;
     void (async () => {
       const stored = await readDemandAhead<StoredDemand>(key);
       if (!stored) this.cacheLogs.push({ at: performance.now(), ahead: true, miss: "none", hash: key });

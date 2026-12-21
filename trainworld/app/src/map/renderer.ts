@@ -28,7 +28,6 @@ import { StrokeCache } from "./strokeCache";
 import { StrokeGather } from "./strokeGather";
 import { TrainGather, TrainIndex } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather, StationIndex } from "./stationCull";
-import { perfOff } from "../perfFlags";
 import { ParkingLots } from "./parkingLots";
 import { BuildingFloors } from "./buildingFloors";
 import { TrainGuard } from "./trainGuard";
@@ -105,10 +104,9 @@ export class NetworkRenderer {
   lagDirty = false;
   /** T-1763: `guard.lag` changed since `lagBuf` was last uploaded (deferred while `trainGather` is used) */
   lagBufStale = false;
-  /** T-1965: trains on the same track drawn one behind the other, never through each other; off
-   * with `?perfOff=follow` or live */
+  /** T-1965: trains on the same track drawn one behind the other, never through each other (checks toggle live) */
   guard = new TrainGuard();
-  follow = !perfOff("follow");
+  follow = true;
   /** game seconds trip `i` of the buffer is drawn behind its timetable (T-1965) */
   tripLag(i: number): number { return tripLag(this, i); }
   /** the hour's loads (T-164), replaced with the trips; kept apart from `res`, like the trips */
@@ -308,8 +306,6 @@ export class NetworkRenderer {
   /** called with each new epoch the clock enters (the worker sends its trips) */
   onEpoch: (epoch: number) => void = () => {};
 
-  /** T-1638: the strokes kept in a texture between changes (`?perfOff=strokeCache` starts it off) */
-  strokeCache = !perfOff("strokeCache");
   /** the map's cache and the complex map snapshot's (overlay.ts) */
   mainCache: StrokeCache | null = null;
   snapCache: StrokeCache | null = null;
@@ -324,23 +320,11 @@ export class NetworkRenderer {
   lodCarried: { worked: number; of: number; wrote: number; bands: number; ms: number } | null = null;
   /** T-4262 stage 2: stroke sets laid out whole (a network posted whole, or room run out near an edit) */
   slotLayouts = 0;
-  /** T-4262: a network takes the GL objects of the one before and writes only what differs (`?perfOff=keepGl`: each
-   * network's textures and stroke buffers made anew, its traffic marks and lanes worked out whole, as before) */
-  keepGl = !perfOff("keepGl");
-  /** T-1639: off with `?perfOff=strokeCull` and `?perfOff=strokeLod` */
-  strokeCull = !perfOff("strokeCull");
-  strokeLod = !perfOff("strokeLod");
   lodOf = new Map<StrokeVao, StrokeLodState>();
-  /** T-1644: off with `?perfOff=strokeGather` */
-  strokeGather = !perfOff("strokeGather");
-  /** T-1763: off with `?perfOff=trainCull` */
-  trainCull = !perfOff("trainCull");
   trainIndex = new TrainIndex();
   trainGather: TrainGather | null = null;
   /** train instances the last train pass drew (checks read it) */
   trainInstances = 0;
-  /** T-1763 Stage 2: off with `?perfOff=stationCull` */
-  stationCull = !perfOff("stationCull");
   stationIndex = new StationIndex();
   stationGather: StationGather | null = null;
   selStationGather: StationGather | null = null;
@@ -604,7 +588,7 @@ export class NetworkRenderer {
     let wm: Float32Array | null = null;
     let ts = import.meta.env.DEV ? performance.now() : 0;
     // (T-4284: plain widths are known plain without a pass over them)
-    if (ok && !(l.plain && !tb && this.keepGl)) {
+    if (ok && !(l.plain && !tb)) {
       wm = new Float32Array(lines.count * 3);
       for (let i = 0; i < lines.count; i++) {
         wm[i * 3] = l.lineWidth[i];
@@ -613,9 +597,9 @@ export class NetworkRenderer {
     }
     // T-4262: widths all plain (the Line view's: every width 1, no band shift) are drawn as the plain widths, and
     // only the rows that differ from what the buffer holds are written
-    if (wm && this.keepGl && isPlainWmul(wm)) wm = null;
+    if (wm && isPlainWmul(wm)) wm = null;
     ts = stepSince("layers.set.wm", ts);
-    const wmulChanged = lines.count > 0 && (!this.keepGl || !!wm || !lines.wmulPlain) && writeWmul(this, lines, wm);
+    const wmulChanged = lines.count > 0 && (!!wm || !lines.wmulPlain) && writeWmul(this, lines, wm);
     ts = stepSince("layers.set.write", ts);
     lines.wmulPlain = !wm;
     lines.wmulHeld = wm;
@@ -630,14 +614,14 @@ export class NetworkRenderer {
       putLane(this, n);
     }
     ts = stepSince("layers.set.lane", ts);
-    if (wmulChanged || !this.keepGl) this.perSegV++;
+    if (wmulChanged) this.perSegV++;
     // T-4284, T-4314: only the rows whose fill changed are written, when the last fill put is the one they changed from
     const fc = l?.fillChanged, named = fc && this.fillSrc === fc.from ? { keys: fc.keys, from: [], fromRowMap: fc.from } : null;
     this.fillSrc = l ? l.fill : null;
     putTrain(this, "fill", n, named);
     stepSince("layers.set.fill", ts);
     this.fillStale = false;
-    if (this.checkPatch && this.keepGl) checkTrains(this, ["fill", "lane"], n);
+    if (this.checkPatch) checkTrains(this, ["fill", "lane"], n);
     this.layersMs = performance.now() - t0;
   }
 
@@ -751,7 +735,7 @@ export class NetworkRenderer {
     // they are made from is as it was
     const { keys, key } = this.fullInputs();
     const oldFull = this.linesFull;
-    const fullRuns = this.keepGl && patch && oldLines && oldFull && this.fullKey === key && oldFull.length === Math.max(1, oldLines.count) * 2 ? patch.lines : null;
+    const fullRuns = patch && oldLines && oldFull && this.fullKey === key && oldFull.length === Math.max(1, oldLines.count) * 2 ? patch.lines : null;
     const full = this.fullValues(n, keys, fullRuns, oldFull);
     // T-4262: each set's segments in slots in its own buffers, an edit's written where it changed them (strokeSlots.ts)
     this.track = strokes(this, n.track, [], patch && oldTrack ? { old: oldTrack, runs: patch.track } : null, { room: true });
@@ -766,7 +750,7 @@ export class NetworkRenderer {
     for (const [old, now, runs, src, isLines, was] of [[oldTrack, this.track, patch?.track, n.track, false, patch?.oldTrack], [oldLines, this.lines, lineRuns, n.lines, true, patch?.oldLines]] as const) {
       if (!old) continue;
       if (old !== now || !runs || !unchangedRuns(runs, now.count, was ?? -1)) {
-        now.boxesFrom = this.keepGl ? keptBoxes(old, this.lodOf.get(old)?.boxes, runs) : undefined;
+        now.boxesFrom = keptBoxes(old, this.lodOf.get(old)?.boxes, runs);
         lod.push([old, now, runs, src, isLines]);
       }
       if (old !== now) for (const r of old.res ?? []) r.del();
@@ -785,7 +769,7 @@ export class NetworkRenderer {
     const carried: StrokeBand[] = [];
     this.lodCarried = null;
     for (const [old, now, runs, src, isLines] of lod) {
-      const c = this.keepGl && this.strokeLod && runs ? carryLod(this, old, now, src, runs, isLines) : null;
+      const c = runs ? carryLod(this, old, now, src, runs, isLines) : null;
       if (c) carried.push(...c);
       else dropLodOf(this, old);
     }
@@ -1057,7 +1041,7 @@ export class NetworkRenderer {
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     if (!aheadEmpty(this.ahead) || this.aheadDrawn) this.buildAhead();
-    if (this.checkPatch && this.keepGl) {
+    if (this.checkPatch) {
       this.texturesRead = checkTextures(this);
       checkTrains(this, ["samples", "bendAt", "bends", "phases", "stretch", "lane", "curve"], n);
       if (!phasesFromFirst(n.meta, phaseRows(n.meta))) console.error("T-4274 check: a line's phases do not start at its first profile's first phase");
@@ -1174,14 +1158,6 @@ export class NetworkRenderer {
     for (const r of this.texRes[name] ?? []) r.del();
     this.texRes[name] = [];
     const k = this.keptTex[name] ?? null;
-    if (!this.keepGl) {
-      if (k) this.gl.deleteTexture(k.tex);
-      delete this.keptTex[name];
-      const list: { del: () => void }[] = [];
-      this.tex[name] = texture(this, data, kind, width, list);
-      this.texRes[name] = list;
-      return;
-    }
     const u0 = this.gpuBytes.up;
     const next = keepTexture(this, k, data, kind, width, rows);
     this.texSent[name] = (this.texSent[name] ?? 0) + this.gpuBytes.up - u0;
@@ -1502,7 +1478,7 @@ const WMUL_ROW = 1024;
  * it holds demand widths and `wm` is some; whole otherwise. Whether anything was written. */
 function writeWmul(rnd: NetworkRenderer, v: StrokeVao, wm: Float32Array | null): boolean {
   const held = v.wmulPlain ? null : v.wmulHeld;
-  if (!rnd.keepGl || !held || !wm || held.length !== wm.length) {
+  if (!held || !wm || held.length !== wm.length) {
     writeSegs(rnd, v, v.wmulBuf, wm ?? plainWmul(v.count), 3);
     return true;
   }

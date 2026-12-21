@@ -39,11 +39,11 @@ export function setupAuxCity(id: CityId, version: number): boolean {
   const n = job.net;
   if (!boxes.has(id)) boxes.set(id, cellBox(a.cell_xy()));
   const box = boxes.get(id) ?? null;
-  const c = splitClusters(n, [{ id, box }], null, job.rounds, job.whole, job.oneMarket).find((x) => x.cities.includes(id));
+  const c = splitClusters(n, [{ id, box }], null, job.rounds, job.oneMarket).find((x) => x.cities.includes(id));
   if (!c) return false;
   const jc: JobCluster = { ...c, part: null, pops: [a], solveOrder: [a], reuse: 0, views: new Map() };
-  jc.views.set(a, job.wide || job.whole ? clusterView(c) : reachView(n, c, cityReach(n, id, box)));
-  const ctx: JobCtx = { version: job.version, rounds: job.rounds, n, nodes: 2 * n.stops.length, exactMarket: job.exactMarket, setupMs: 0, periodsSolved: 0, exactLayout: true };
+  jc.views.set(a, reachView(n, c, cityReach(n, id, box)));
+  const ctx: JobCtx = { version: job.version, rounds: job.rounds, n, nodes: 2 * n.stops.length, setupMs: 0, periodsSolved: 0, exactLayout: true };
   jobTools(ctx).setUpPops(jc, [a]);
   held.delete(a);
   return true;
@@ -59,7 +59,7 @@ export async function prepareJob(rawJob: SolveJob) {
   const n = job.net;
   remapKept(job.ids ? { lines: job.ids.lines, stations: job.ids.stations, lineN: n.lineN, stops: n.stops, tph: n.tph, times: n.times } : null);
   // (T-4220: what this job's set-up, readers and local solve take of it, `jobTools`)
-  const ctx: JobCtx = { version: job.version, rounds: job.rounds, n, nodes: 2 * n.stops.length, exactMarket: job.exactMarket, setupMs: 0, periodsSolved: 0 };
+  const ctx: JobCtx = { version: job.version, rounds: job.rounds, n, nodes: 2 * n.stops.length, setupMs: 0, periodsSolved: 0 };
   // the cities open now: a pack opened during this job waits for the next one (T-149)
   // in the registry's order, not the order the packs happened to open in: the figures are added
   // up in it, so the same network gives the same figures to the bit however the packs arrived
@@ -115,7 +115,7 @@ export async function prepareJob(rawJob: SolveJob) {
     zones = z.length ? z : null;
   }
   const clusterCities = sp ? sp.cities.map((c) => ({ id: c.id, box: (cities.has(c.id) ? boxes.get(c.id) : c.box) ?? null })) : jobLocal.map(([id]) => ({ id, box: boxes.get(id) ?? null }));
-  const split = splitClusters(n, clusterCities, zones, job.rounds, job.whole, job.oneMarket);
+  const split = splitClusters(n, clusterCities, zones, job.rounds, job.oneMarket);
   const keepSpare = !job.barrier && !job.fresh && !newBorders && !job.refresh && !only;
   const prevByKey = regional ? assignParts(regional, split, keepSpare) : new Map<string, IntercityApi>();
   const partOf = (c: Cluster) => (c.market && regional ? [marketParts.get(c.marketKey)!] : []);
@@ -133,13 +133,12 @@ export async function prepareJob(rawJob: SolveJob) {
   ], reuse: 0, views: new Map<Population, PopView>() }));
   state.jobClusters = jClusters;
   const prevOf = new Map<JobCluster, IntercityApi>();
-  // T-756: a city's layers solve on the stations within its reach (`?perfOff=reach`: on its
-  // whole cluster); the market's longer trips on the whole cluster
+  // T-756: a city's layers solve on the stations within its reach; the market's longer trips on the whole cluster
   for (const c of jClusters) {
     const whole = clusterView(c);
     for (const id of c.cities) {
       if (!jc.has(id)) continue;
-      const v = job.wide || job.whole ? whole : reachView(n, c, cityReach(n, id, boxes.get(id) ?? null));
+      const v = reachView(n, c, cityReach(n, id, boxes.get(id) ?? null));
       c.views.set(cities.get(id)!, v);
       const e = everyday.get(id);
       if (e && c.pops.includes(e)) c.views.set(e, v);
@@ -514,7 +513,7 @@ export async function planJob(r: Prep) {
   // T-2188: each edited cluster's periods the local solve kept (`keptOf` as it started)
   const localKeep = new Map<JobCluster, number>();
   // (T-2045: not in a solve of `only` zones, whose clusters are all the zone in view's)
-  const ahead = !!(job.barrier && !job.whole && !only && dirty.length > 1 && rank(dirty[0]) < firsts.length);
+  const ahead = !!(job.barrier && !only && dirty.length > 1 && rank(dirty[0]) < firsts.length);
   // T-2045: the lines a solve of `only` zones gives figures, so the page puts in only those
   const onlyLines = only ? () => ({ onlyLines: Uint32Array.from(new Set(state.jobClusters.flatMap((c) => [...c.lines]))) }) : () => ({});
   const groups = !job.barrier ? [] : ahead ? [[dirty[0]], dirty.slice(1)] : [dirty];

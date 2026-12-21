@@ -7,7 +7,6 @@ import { marketOff, selection, tool } from "../game/ui";
 import { cityDemandViews, demandAskTurn, demandView, marketComing } from "../game/demand";
 import { refusedWhy } from "../game/loadText";
 import { demandIdle, gameLoadArmed, markAlive, markStep, startup, zoneFailures } from "../game/loading";
-import { perfOff } from "../perfFlags";
 import { marketZonesNear } from "./demandClusters";
 import { citiesReached, footprintOf, loadFootprints, REACH_M, servedShare, zonesNearStations, type Footprint } from "./cityReach";
 import { COARSE_SHARE, GB_PER_MTRIPS, LOD_COARSE } from "./demandLod";
@@ -531,11 +530,11 @@ export class DemandClientPacks {
   }
 
   /** Close the packs no longer needed (CLOSE_MS, KEEP_SPARE), and bare copies the solves have made
-   * redundant. Not before startup has finished nor while a game is loading (`inGameLoad`); `?perfOff=close` never. */
+   * redundant. Not before startup has finished nor while a game is loading (`inGameLoad`). */
   sweep() {
     clearTimeout(this.closeTimer);
     this.closeTimer = 0;
-    if (perfOff("close") || this.h.failed || startup.peek() === "failed") return;
+    if (this.h.failed || startup.peek() === "failed") return;
     // (T-1366: tried again after, as nothing else may ask: a still view in a paused game, an earlier game's markets)
     // (T-1634, T-4202: not while a save is loading ahead of its network or held, when `knownReach` is still the last game's)
     if (!this.h.memCtrl.allReady() || this.held || startup.peek() !== "ready" || this.inGameLoad()) return void (this.closeTimer = setTimeout(() => this.sweep(), MEM_RETRY_MS) as unknown as number);
@@ -1048,10 +1047,10 @@ export class DemandClientPacks {
    * (`solvedShown`), with no bare copy open: one opens again in the aux worker (`isBare`), as for a zone no station
    * reaches, until they are.
    * Its figures kept from a closed bare copy (`bareKept`) show meanwhile; its bubbles otherwise wait for that solve (after
-   * a restarted edit its final: minutes on a big save on one solving worker). `?perfOff=bubblesBare` off.
+   * a restarted edit its final: minutes on a big save on one solving worker).
    */
   private bubblesBare(id: CityId): boolean {
-    if (perfOff("bubblesBare") || !this.bareAfterFinal() || this.bareOpen.has(id) || this.fetchingBare.has(id) || this.broken.has(id)) return false;
+    if (!this.bareAfterFinal() || this.bareOpen.has(id) || this.fetchingBare.has(id) || this.broken.has(id)) return false;
     if ((this.bareMiss.get(id)?.until ?? 0) > performance.now()) return false;
     return this.drawnZones().includes(id) && !this.solvedShown(id);
   }

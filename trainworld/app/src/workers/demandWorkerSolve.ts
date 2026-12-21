@@ -376,7 +376,7 @@ function sendShown(r: RunState, cs: JobCluster[], again: boolean): boolean {
   const { job, jobLocal, zones } = r;
   const t0 = performance.now(), s = snapPops(cs), mz = !again && !s.over && zones ? zones.slice() : null;
   const snap: Snapshot = { pops: s.pops, periods: state.mine.slice(), bytes: s.bytes, ms: 0, ...(s.over ? { over: true } : {}), ...(again ? { again } : {
-    zones: jobLocal.map(([id, a]) => ({ id, box: boxes.get(id) ?? null, level: a.level(), day: everyday.has(id) })), marketZones: mz, flags: { whole: !!job.whole, oneMarket: !!job.oneMarket, wide: !!job.wide },
+    zones: jobLocal.map(([id, a]) => ({ id, box: boxes.get(id) ?? null, level: a.level(), day: everyday.has(id) })), marketZones: mz, flags: { oneMarket: !!job.oneMarket },
   }) };
   snap.ms = performance.now() - t0;
   sendMessage({ kind: "shown", version: job.version, snap }, mz ? [...s.transfer, mz.buffer as ArrayBuffer] : s.transfer);
@@ -499,9 +499,9 @@ async function runEditLocal(r: RunState) {
       }
       // T-2624: each period's result as it ends, but the last, which goes after the zones' bubbles below
       // T-2879: two crowding rounds first as an early result, then refined to three
-      const lo = job.oneSend ? null : localOrder(c.lines, netBefore, lastNet);
+      const lo = localOrder(c.lines, netBefore, lastNet);
       const early = hasEarly ? { round: EARLY_ROUND, done: (q: number) => send(q, EARLY_ROUND) } : undefined;
-      const ok = lo ? await localSolve(c, e.fresh, { ratioSig: e.sig, shared, win, stage: 0, early, done: (q, last) => { if (!last && !lo.quiet.has(q)) send(q); }, periods: lo.periods, books, hl }) : await localSolve(c, e.fresh, { ratioSig: e.sig, shared, win, stage: 0, early, books, hl });
+      const ok = await localSolve(c, e.fresh, { ratioSig: e.sig, shared, win, stage: 0, early, done: (q, last) => { if (!last && !lo.quiet.has(q)) send(q); }, periods: lo.periods, books, hl });
       if (ok === null) {
         if (import.meta.env.DEV) console.info(`T3512 v${job.version} local solve stopped for the whole solve after ${Math.round(performance.now() - t0)} ms`); // i18n-ignore
         break;
@@ -637,7 +637,7 @@ async function runEarly(r: RunState) {
     // T-2624: the zone in view's cluster after an edit goes period after period, each period's final sent as it
     // lands (periods share no rider, so its figures are the same as round after round)
     const ahead = state.mine.filter((q) => !(c.reuse & (1 << q)) && sideOf(c, q) !== null);
-    const byPeriod = !job.roundFirst && c === early[0] && job.rounds > 0 && ahead.length > 1;
+    const byPeriod = c === early[0] && job.rounds > 0 && ahead.length > 1;
     // T-2879: show two crowding rounds early on an edit's whole solve when no local result already showed it
     const earlyRound = job.rounds > EARLY_ROUND && !job.refresh && (!editOf.has(c) || state.wholeEarly >= job.version) ? EARLY_ROUND : -1;
     const sendEarly = (qs: number[]) => {

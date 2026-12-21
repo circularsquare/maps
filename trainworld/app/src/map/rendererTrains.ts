@@ -102,7 +102,7 @@ export function setService(rnd: NetworkRenderer, phases: Float32Array, meta: Flo
   n.meta = meta;
   rnd.phaseSlots = planPhases(rnd, meta);
   putTrain(rnd, "phases", n, named);
-  if (rnd.checkPatch && rnd.keepGl) checkTrains(rnd, ["phases"], n);
+  if (rnd.checkPatch) checkTrains(rnd, ["phases"], n);
   rnd.putTexture("meta", slottedMeta(meta.length ? meta : new Float32Array(4), rnd.phaseSlots), "rgba32f", TEX_W);
 }
 
@@ -117,13 +117,13 @@ export function uploadTrainTables(
   put: (name: TexName, field: string | string[] | null, make: () => [ArrayBufferView, TexKind, number]) => void,
 ) {
   const tt = performance.now();
-  const keep = rnd.keepGl, was0 = rnd.sampleSlots, bendsWere = rnd.bendSlots, base = backBaseOf(n.lineTable, n.meta);
+  const was0 = rnd.sampleSlots, bendsWere = rnd.bendSlots, base = backBaseOf(n.lineTable, n.meta);
   const rows = sampleRows(n.lineTable, base);
-  rnd.sampleSlots = planSlots(keep ? was0 : null, rows, TEX_W);
-  if (!(keep && rnd.bendSlots && rnd.sampleSlots === was0 && same.has("sampleBend") && same.has("bends")))
-    rnd.bendSlots = planSlots(keep ? rnd.bendSlots : null, n.sampleBend ? bendRows(n.sampleBend, rows) : [], TEX_W, BEND_LIMIT);
+  rnd.sampleSlots = planSlots(was0, rows, TEX_W);
+  if (!(rnd.bendSlots && rnd.sampleSlots === was0 && same.has("sampleBend") && same.has("bends")))
+    rnd.bendSlots = planSlots(rnd.bendSlots, n.sampleBend ? bendRows(n.sampleBend, rows) : [], TEX_W, BEND_LIMIT);
   const phasesWere = rnd.phaseSlots;
-  if (!(keep && phasesWere && same.has("meta"))) rnd.phaseSlots = planPhases(rnd, n.meta);
+  if (!(phasesWere && same.has("meta"))) rnd.phaseSlots = planPhases(rnd, n.meta);
   // T-4280: each table written where the worker names a line changed since the network before (or its slot moved)
   const names = patch && was && touched && !touched.all ? trainNames(was, n, touched, patch, bendsWere, rnd.bendSlots!) : null;
   rnd.trainNamed = names ? { paths: touched!.paths.length, phases: touched!.phases.length, stretches: patch!.stretches.length, lanes: patch!.lanes.length } : null;
@@ -140,7 +140,7 @@ export function uploadTrainTables(
 }
 
 export function planPhases(rnd: NetworkRenderer, meta: Float32Array): SlotLayout {
-  return planSlots(rnd.keepGl ? rnd.phaseSlots : null, phaseRows(meta), TEX_W, Infinity, PHASE_ROOM);
+  return planSlots(rnd.phaseSlots, phaseRows(meta), TEX_W, Infinity, PHASE_ROOM);
 }
 
 /** Two texels per sample in the same slots, then the posted bends. Keeping both in
@@ -280,7 +280,7 @@ export function freshFill(rnd: NetworkRenderer) {
   rnd.fillStale = false;
   // T-4274: blank where the last network's fill is not this one's (a line written or moved since the fill was), else blank whole
   const k = rnd.slotTex.fill, w = rnd.trainsWrote;
-  if (!k || !rnd.keepGl || w === "all" || k.layout.base !== S.base || k.rows < Math.ceil(S.cap / TEX_W)) {
+  if (!k || w === "all" || k.layout.base !== S.base || k.rows < Math.ceil(S.cap / TEX_W)) {
     rnd.fillSrc = null;
     putTrain(rnd, "fill", rnd.net);
     return;

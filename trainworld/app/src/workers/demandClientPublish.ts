@@ -30,7 +30,6 @@ import {
 } from "../game/demand";
 import { clock } from "../game/clock";
 import { PERIODS } from "../game/periods";
-import { perfOff } from "../perfFlags";
 import { reportDemandCosts } from "../game/openedZones";
 import { gameLoadArmed } from "../game/loading";
 import { linesSettled } from "../game/lineFigures";
@@ -482,7 +481,7 @@ export class DemandClientPublish {
   /** Any solve sent clears the timer. A refine or cached local result can be newer than the last edit. */
   private refreshSoon() {
     clearTimeout(this.refreshTimer);
-    if (!this.localEdits || perfOff("refresh")) return;
+    if (!this.localEdits) return;
     const idleFrom = Math.max(this.editAt, this.localAt);
     this.refreshTimer = setTimeout(() => this.refreshNow(), Math.max(0, idleFrom + REFRESH_IDLE_MS - performance.now()));
   }
@@ -560,7 +559,6 @@ export class DemandClientPublish {
     if (s !== this.h.cur || s.barrier !== false || s.rough || s.refresh || e.published >= round) return;
     const local = !!c.local, n = this.h.computeN;
     const off = () => (local ? s.wholeSent : s.localShownAt !== undefined);
-    if (local ? perfOff("steps") : perfOff("wholeSteps")) return;
     if (off() || (local && !Array.from({ length: n }, (_, k) => s.localPlans?.[k]).every((v) => v !== undefined && v > 0))) return;
     const got = res.find((r): r is Result => !!r);
     if (!got) return;

@@ -172,8 +172,7 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   destination zone, served or not, so a newly served destination zone adds pairs without dealing the
   others again; a far place pair's run depends on the served origin zones before it. Mode and station choice within a pair are unchanged. A
   selection's rail with a place is its sampled pairs' rail spread over the place's zones it could
-  ride to, by their trips; a station's far-zone rows stay the sampled pairs'. `?perfOff=chunks`
-  solves every pair.
+  ride to, by their trips; a station's far-zone rows stay the sampled pairs'.
 - **Elsewhere**: a place's or a 6 km zone's departures less its trips with every place are its
   trips with places that have no zone; shown, never solved, their modes not modelled.
 

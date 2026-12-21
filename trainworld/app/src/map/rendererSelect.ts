@@ -124,44 +124,24 @@ export function stationAt(rnd: NetworkRenderer, px: number, py: number, project:
   const perLoc = reach ? 1.01 * Math.max(Math.hypot(a, c), Math.hypot(b, e)) : 0;
   const extra = reach ? stationReachPx(rnd.stationStyle, reach.halfWidth, perLoc) + padding + 2 : 0;
   let best = -1, bestD = Infinity;
-  if (rnd.stationCull) {
-    // T-1763 Stage 3: test StationIndex spatial candidates for unselected stations
-    // (O(log N + K) on both flat and globe cameras, preserving exact descending order).
-    const margin = stationMarginPx(rnd.stationStyle, padding);
-    const { idx, count } = rnd.stationIndex.queryPoint(n, px, py, project, margin, flat ? [ox, oy, a, b, c, e] : null);
-    for (let k = 0; k < count; k++) {
-      const i = idx[k];
-      if (drawnSelected(rnd, i) || rnd.stationHidden(i)) continue;
-      if (reach) {
-        const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
-        const x = n.stations[i * 3], y = n.stations[i * 3 + 1], r = reach.r[i] * perLoc + extra * (annexed ? 3 : 1);
-        const sx = ox + a * x + b * y, sy = oy + c * x + e * y;
-        if (Math.abs(sx - px) > r || Math.abs(sy - py) > r) continue;
-      }
-      const s = stationHit(rnd, n, i, px, py, project, padding, dots);
-      if (!s) continue;
-      if (!dots) return i;
-      const d = Math.hypot(px - s.x, py - s.y);
-      if (d < bestD) [best, bestD] = [i, d];
+  // T-1763 Stage 3: test StationIndex spatial candidates for unselected stations
+  // (O(log N + K) on both flat and globe cameras, preserving exact descending order).
+  const margin = stationMarginPx(rnd.stationStyle, padding);
+  const { idx, count } = rnd.stationIndex.queryPoint(n, px, py, project, margin, flat ? [ox, oy, a, b, c, e] : null);
+  for (let k = 0; k < count; k++) {
+    const i = idx[k];
+    if (drawnSelected(rnd, i) || rnd.stationHidden(i)) continue;
+    if (reach) {
+      const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
+      const x = n.stations[i * 3], y = n.stations[i * 3 + 1], r = reach.r[i] * perLoc + extra * (annexed ? 3 : 1);
+      const sx = ox + a * x + b * y, sy = oy + c * x + e * y;
+      if (Math.abs(sx - px) > r || Math.abs(sy - py) > r) continue;
     }
-  } else {
-    // T-724: on a flat camera, a station whose node is further from the pointer than its platform
-    // and shape reach is skipped before its shape is worked out (same answers)
-    for (let i = n.stationCount - 1; i >= 0; i--) {
-      if (drawnSelected(rnd, i) || rnd.stationHidden(i)) continue;
-      if (reach) {
-        // an annex reaches about two box widths past the box (T-1416)
-        const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
-        const x = n.stations[i * 3], y = n.stations[i * 3 + 1], r = reach.r[i] * perLoc + extra * (annexed ? 3 : 1);
-        const sx = ox + a * x + b * y, sy = oy + c * x + e * y;
-        if (Math.abs(sx - px) > r || Math.abs(sy - py) > r) continue;
-      }
-      const s = stationHit(rnd, n, i, px, py, project, padding, dots);
-      if (!s) continue;
-      if (!dots) return i;
-      const d = Math.hypot(px - s.x, py - s.y);
-      if (d < bestD) [best, bestD] = [i, d];
-    }
+    const s = stationHit(rnd, n, i, px, py, project, padding, dots);
+    if (!s) continue;
+    if (!dots) return i;
+    const d = Math.hypot(px - s.x, py - s.y);
+    if (d < bestD) [best, bestD] = [i, d];
   }
   if (best >= 0) return best;
   const ef = extrasAt(rnd, n, false, px, py, project, padding, dots);

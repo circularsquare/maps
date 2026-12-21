@@ -452,8 +452,7 @@ Web first, so it can be shared as a link.
   selected line and edge, the hovered line and edge, the colour view (height, speed), line width,
   dimming, crossing marks, the shade, the bus lines, and any GL upload or deletion made outside the
   per-frame passes (counted on the context: a network, highlight, demand view or traffic view change;
-  not the ghost's). The complex map's snapshot has a cache of its own. `?perfOff=strokeCache` (or
-  `renderer.strokeCache = false`) draws the strokes every frame.
+  not the ghost's). The complex map's snapshot has a cache of its own.
 - **Fewer stroke instances** [T-1639; `map/strokeLod.ts`, notes/T-1618.md]: below zoom 15 (plus log2
   of the pixel ratio) the network's track and line strokes are drawn from a simplified copy per
   whole zoom band: each run of joined segments of one line or track, edge, level, flags, stretch
@@ -470,8 +469,7 @@ Web first, so it can be shared as a link.
   (`map/strokeGather.ts`, from the arrays the strokes were made from) and each pass is one draw;
   drawing them range by range rebinds ten attribute buffers per range per pass, hundreds of ranges
   at zoom 15, which cost more than the strokes. More are drawn by ranges, gaps under 512 instances
-  drawn through. `?perfOff=strokeLod`, `strokeCull` and `strokeGather` (or `renderer.strokeLod`,
-  `strokeCull` and `strokeGather`) switch them off.
+  drawn through.
 - **Culled stations, bridges and trains** [T-1763; `map/stationCull.ts`, `map/trainCull.ts`, notes/T-1763.md]:
   stations keep their canonical buffers and are indexed in 16-bit Hilbert order into 16-station `ChunkBoxes`
   (reusing `strokeLod.ts`'s `visibleRanges`, stopping at 128-station boxes below zoom 11). Up to 4,096 visible
@@ -481,7 +479,7 @@ Web first, so it can be shared as a link.
   and `stationAt()` queries the same index on both flat and globe cameras. Trains are culled in two levels: line
   AABBs (cached while the camera is still) and per-trip active time plus 16-sample `LineBlocks` for multi-block
   lines; up to 2,048 active visible trips (75% cap) are packed into `TrainGather` with a per-frame `visMaxCars`
-  vertex count and a 1-instance selected-train VAO. `?perfOff=stationCull` and `?perfOff=trainCull` switch them off.
+  vertex count and a 1-instance selected-train VAO.
 - **While the camera moves** [T-1207; `map/moving.ts`]: work done for each MapLibre frame that need
   not be runs at most every 100 ms (`MOVING_PLACE_MS`) and in full on the frame after the move ends:
   the DOM placers (station names, capacity tags, attraction marks), whose marks
@@ -739,7 +737,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   the start, to the most solving workers that fit 95% of both limits, each counted at the most any of them holds
   or needs, and never within 2 minutes of its last change (doubled by each cut after a growth, so zones opening
   and closing near the line cannot start and stop workers in turn). A new worker opens what the pool holds as a
-  replacement does and the network is solved once more. `?perfOff=cap` turns the shrinking off, `grow` the growing,
+  replacement does and the network is solved once more.
   `?demandWorkers=N` sets the pool and keeps it (`auto`: the page's own rule, for a check whose core plan would
   add one); check `t1205-memory.mjs`.
 
@@ -1117,7 +1115,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   when they were on show, T-1904), not worker state; lines and stations by their place in the network, since a load
   renumbers ids. Its key is a SHA-256 of the network demand reads, of every pack the solve covered
   (the packs open as it was sent, one closed while it ran included, T-2579) and of the market, the demand code's
-  version, the worker count and the perfOff flags; the zones must be the
+  version, the worker count, the split mode (when not default) and the perfOff flags; the zones must be the
   ones the new solve covers. **A stand-in** (T-4202, Anita 2026-11-24; T-4586, Anita 2026-11-28): a result whose key
   differs only in the demand code's version, the worker count or the market (an update or a country run: which
   zones' market packs are open, their bytes and the routed drives their hashes carry; the same network, zones, city
@@ -1127,7 +1125,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   renumbered (the pipeline appends them), so a kept corridor book names this build's places; places added since
   read none, and a changed market's workers have no rows for the kept book, so only the rows kept with it show
   until the fresh final. City packs that differ, a changed network form (`canonical`) or `CACHE_FORMAT` mean no
-  stand-in: a full load. `?perfOff=standIn` turns it off. The demand code's version (T-3926, `vite.config.ts` `demandKey`) is a SHA-256, made
+  stand-in: a full load. The demand code's version (T-3926, `vite.config.ts` `demandKey`) is a SHA-256, made
   at build time, of the source of every module in the bundler's graph from `demandClient.ts` (static and dynamic
   imports, and every file loaded by `new URL`: the demand, sums and cache-write workers' whole graphs, the demand
   WASM, market-rows.json), so every build of the same demand code has the same one and a release that changes none
@@ -1163,8 +1161,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   load starts (`netAhead`), before it works the network out (17-42 s on the China save), and the
   page shows the result through the same key checks, on the stored network; the network that
   arrives is compared with it: the same one takes its place with no second look, a different one
-  takes the result down and is looked up as on any load (`?perfOff=cacheAhead` waits for the
-  network as before).
+  takes the result down and is looked up as on any load.
 - **Old saves are a nicety** (Anita, 2026-10-12): only Anita has saves, so no real effort goes into
   migrations.
 - **Games on the account** [T-988; `workers/cloud.ts`, `game/accountGames.ts`; the server's routes

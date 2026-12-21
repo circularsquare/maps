@@ -9,7 +9,7 @@
 //
 // The key: a SHA-256 of the network demand reads (the canonical form below), the SHA-256 of every
 // pack the solve covered and the market's, the demand code's version (DEMAND_KEY, T-3926), the worker
-// count (sums are added in worker order) and the perfOff flags. Any other difference means no cache, never a
+// count (sums are added in worker order), the split mode (when not default) and the perfOff flags. Any other difference means no cache, never a
 // wrong one. T-4202, T-4586, T-5453: a result of the same network whose key differs otherwise than in its layout or
 // flags (an update, a country run, a city pack rebuilt, other zones or levels) stands in while this build solves:
 // shown as the cache is, without bubbles whose pack changed, its figures replaced by the fresh final (`noStandIn`).
