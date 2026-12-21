@@ -1,5 +1,7 @@
 # T-7354 plan: Add a track works on a box with a crossover
 
+**Call made mid-build, 12-21 12:54 (orchestrator, to t7354):** Review passed with no findings: artifacts/trainworld/review/t7354-neon-review-1249.md. Finish the task: full Rust suite, WASM, typecheck, the one game run from the plan with its screenshot of the + on a boxed pick with a crossover in it, notes, gates. The cores are busy, so expect waits. Then report.
+
 **From the check (12-21, T-7354-check.md, passed with these fixes; they win over the steps below):** `edgeSame` compares the crossover mark as a boolean on both sides, so a missing mark and false never rebuild a row. T-7345 is on master; its helper `t7345_crossovers_left_alone` runs from the test that calls it, so it needs no `#[test]` of its own.
 
 Written 12-21 by a read-only planner against master e41f93a0b plus T-7345's finished tree (907ae29e7, landing now). Read from the code; nothing was run. Paths are from `trainworld/`.
