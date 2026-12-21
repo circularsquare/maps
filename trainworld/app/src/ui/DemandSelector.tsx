@@ -4,7 +4,7 @@ import { zoomedOut } from "../map/intercityView";
 import { loadProgress, tripsOff } from "../game/loading";
 import { asFilter, FILTER_PURPOSES, purposeColour } from "../game/purposes";
 import { useState } from "preact/hooks";
-import { display, purposeFilter, setDisplay, type MapRow } from "../game/ui";
+import { display, inClickOrder, purposeFilter, setDisplay, type MapRow } from "../game/ui";
 import { guideFolding, guideOpened } from "../game/guide";
 import type { JSX } from "preact";
 import { StatusTag } from "./StatusTag";
@@ -17,7 +17,7 @@ import { PassingNote } from "./PassingNote";
 import { diagramShown } from "../diagram/view";
 import { DiagramTopLeft } from "./DiagramButton";
 import { live, mapBearing } from "../map/live";
-import { answer as reach } from "../map/trackReach";
+import { reachOn, toggleReach } from "../map/trackReach";
 import { DEMAND_KEY } from "./toolKeys";
 import { t, tNumber, type MessageKey } from "../i18n";
 import { tipKeys } from "./tip";
@@ -161,12 +161,15 @@ function StationRidership() {
 /** The track display (T-703, T-6069): the six ways the network is coloured, switched often, so on the map
  * under the demand buttons. No key for the height, speed, profit and direction colours (T-1499, T-2420): the track's hover says. */
 function TrackDisplay() {
-  const mode = reach.value ? null : display.value.trackColour;
+  const mode = reachOn.value ? null : display.value.trackColour;
   return <div class="demand-selector" role="group" aria-label={t("demandSelector.trackGroup")}>
     <FoldCell row="track" />
     {!folded("track") && TRACK_OPTIONS.map(([value, label, tip]) =>
       <button type="button" class={`btn${mode === value ? " on" : ""}`} aria-pressed={mode === value} data-tip={t(tip)} data-guide={value === "traffic" ? "traffic" : undefined}
-        onClick={() => setDisplay("trackColour", value)}>{t(label)}</button>)}
+        onClick={() => inClickOrder(() => {
+          if (reachOn.peek()) toggleReach();
+          setDisplay("trackColour", value);
+        })}>{t(label)}</button>)}
   </div>;
 }
 

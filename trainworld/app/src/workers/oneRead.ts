@@ -6,6 +6,9 @@ import { POLL_LOST_MS } from "./clockClient";
  * stamp, "asked" mark) inside `start`, when the read is actually posted rather than when asked.
  */
 export class OneRead {
+  private readonly onIdle?: () => void;
+  constructor(onIdle?: () => void) { this.onIdle = onIdle; }
+
   private busy = false;
   private gen = 0;
   private next: { start: () => Promise<unknown> | void; owner?: string } | null = null;
@@ -19,8 +22,8 @@ export class OneRead {
     if (!owner || this.next?.owner === owner) this.next = null;
   }
 
-  private run(start: () => Promise<unknown> | void) {
-    let cur: (() => Promise<unknown> | void) | null = start;
+  private run(start: (() => Promise<unknown> | void) | null) {
+    let cur = start;
     while (cur) {
       this.busy = true;
       let p: Promise<unknown> | void;
@@ -30,7 +33,10 @@ export class OneRead {
         this.busy = false;
         cur = this.next?.start ?? null;
         this.next = null;
-        if (!cur) throw err;
+        if (!cur) {
+          this.onIdle?.();
+          throw err;
+        }
         queueMicrotask(() => { throw err; });
         continue;
       }
@@ -48,6 +54,7 @@ export class OneRead {
       cur = this.next?.start ?? null;
       this.next = null;
     }
+    this.onIdle?.();
   }
 
   private done(gen: number) {
@@ -55,7 +62,7 @@ export class OneRead {
     this.busy = false;
     const next = this.next;
     this.next = null;
-    if (next) this.run(next.start);
+    this.run(next?.start ?? null);
   }
 }
 
