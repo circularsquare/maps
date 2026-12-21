@@ -289,9 +289,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7237 [P2] {L:edit-speed} {goal:P1} Train work after an edit reads only reached lines
   - Context: Landing 12c of notes/T-6567-plan.md: the owed follow-up still reads every line (before_edit, note_changes, line_rates_all, ahead, demand_view, capacity walks, cars_needed). A 60 min read-only Opus plan first, then about two Neon landings.
   - Goal: Train work after an edit grows with the lines it reached, not the save
-- T-7238 [P2] {L:edit-speed} {goal:P1} Copy line and Construct's ground wait at the click
+- T-7238 [P2] {L:edit-speed} {goal:P1} Copy line and Construct's ground wait at the click (taking, 2026-12-20, agent t7238)
   - Context: Landing 12d of notes/T-6567-plan.md: copy_line becomes one edit through run_answered, taking the badge and headways the worker sets after it; the worker's whole-save loops go (groundForBlueprint, tidyLineFares, copy name loop, next_line_name). Astra, about 60 min.
   - Goal: Copying a line and Construct's ground wait do not grow with the save
+  - Other: Plan: notes/T-6567-plan.md
 - T-7240 [P2] {L:edit-speed} {after:T-6558} {goal:P1} The save-size guard counts the worker too
   - Context: Landing 3c of notes/edit-speed-guard-plan.md: the guard's list (checks/reach-known.json) adds the worker side. Neon, about 55 min.
   - Goal: The guard lists what still grows with the save in the worker as well as the sim
@@ -1077,7 +1078,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: networkEval.ts and terminalBays.ts repeat bay overhang, crossover, continuation and phase maths in TRAIN_VS without shared GLSL. PROBE_VS tests only trainDist and lineAt. arriveS exists twice. In sync today. About 60 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: The TS owners export the GLSL, arriveS has one copy, and parity tests cover bay overhangs and continuations.
   - Other: notes/code-health-sweep-2026-12-18.md finding 6
-- T-7057 [P3] {L:code-health} Train crowding bar cannot differ from forecast (taking, 2026-12-20, agent t7057)
+- T-7057 [P3] {L:code-health} Train crowding bar cannot differ from forecast
   - Context: TRAIN_VS repeats the crowding gauge from game/boarding.ts and recovers boat and bus capacity from lineCars with float thresholds. In sync today. About 25 lines. Neon fold (spare Gemini usage, her 12-18).
   - Goal: boarding.ts exports GAUGE_GLSL and each line passes its car-equivalent capacity, so live and forecast bars cannot disagree.
   - Other: notes/code-health-sweep-2026-12-18.md finding 8
