@@ -3,9 +3,11 @@
 // proportion at their level and every other line keeps its shown figures for the unsolved periods; steps start
 // from the views shown before the first, so they never compound; the view's version, final flag, zones and
 // purposes stay as shown (a step is never shown as final).
-//   node --experimental-strip-types trainworld/checks/demand-local-steps.mjs
+//   node trainworld/checks/demand-local-steps.mjs
 import assert from 'node:assert/strict';
-import { localStep } from '../app/src/workers/demandSteps.ts';
+import { loadApp } from './lib.mjs';
+
+const { localStep } = await loadApp('src/workers/demandSteps.ts');
 
 const P = 5, levels = ['high', 'high', 'high', 'medium', 'low'];
 const stops = ['a', 'b', 'c'], n = stops.length;
@@ -86,7 +88,8 @@ for (const s of stops) close(onTop.view.stations.get(s).boardings, two.view.stat
 // new stops (a station added on L): the unsolved periods on the new stops, sized to the shown riders times the change
 const stops2 = ['a', 'x', 'b', 'c'];
 const n2 = stops2.length;
-const L2 = { ...now.L, stops: stops2, board: now.L.board.map((b) => Float32Array.from({ length: 2 * n2 }, (_, k) => b[k % (2 * n)])), alight: now.L.alight.map((b) => Float32Array.from({ length: 2 * n2 }, (_, k) => b[k % (2 * n)])), loads: now.L.loads.map(() => new Float32Array(2 * (n2 - 1)).fill(5)) };
+const board2 = now.L.board.map((b) => Float32Array.from({ length: 2 * n2 }, (_, k) => b[k % (2 * n)]));
+const L2 = { ...now.L, stops: stops2, boardings: stops2.map(() => 0), board: board2, arrive: board2, alight: now.L.alight.map((b) => Float32Array.from({ length: 2 * n2 }, (_, k) => b[k % (2 * n)])), loads: now.L.loads.map(() => new Float32Array(2 * (n2 - 1)).fill(5)) };
 const est2 = day({ L: L2, M: now.M }, 4, false);
 est2.view.stations.set('x', { boardings: 1, alightings: 1 });
 const lay2 = new Map([['L', { stops: stops2 }], ['M', { stops }]]);

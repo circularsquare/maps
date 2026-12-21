@@ -312,7 +312,7 @@ try {
   const only = process.env.SMOKE_ONLY === 'phone';
   const served = only || /:8800\b/.test(given ?? '');
   if (served && !only) console.log('      Node checks skipped: they read the working tree, not the build on 8800');
-  for (const f of served ? [] : ['picking-stacking.mjs', 'station-geometry.mjs', 'preview-strokes.mjs', 'station-complexes.mjs', 'removed-zone-ids.mjs', 'incremental-labels.mjs', 'incremental-strokes.mjs', 'incremental-state-rows.mjs', 'recent-builds-lod.mjs', 'fare-multiplier.mjs', ['loan-schedule.mjs', '--experimental-strip-types'], ['load-bar-model.mjs', '--experimental-strip-types'], ['demand-local-steps.mjs', '--experimental-strip-types'], ['i18n.mjs', '--experimental-strip-types'], 'shader-varyings.mjs', 't5495-clock-msg-table.mjs']) {
+  for (const f of served ? [] : ['picking-stacking.mjs', 'station-geometry.mjs', 'preview-strokes.mjs', 'station-complexes.mjs', 'removed-zone-ids.mjs', 'incremental-labels.mjs', 'incremental-strokes.mjs', 'incremental-state-rows.mjs', 'recent-builds-lod.mjs', 'fare-multiplier.mjs', ['loan-schedule.mjs', '--experimental-strip-types'], ['load-bar-model.mjs', '--experimental-strip-types'], 'demand-local-steps.mjs', ['i18n.mjs', '--experimental-strip-types'], 'shader-varyings.mjs', 't5495-clock-msg-table.mjs']) {
     const [file, ...flags] = [f].flat();
     const r = await runChild(file, process.execPath, [...flags, join(HERE, file)], { cwd: MAPS });
     report(file.replace('.mjs', ''), r.code === 0, r.code === 0 ? '' : tail(r.out));
