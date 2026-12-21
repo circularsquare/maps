@@ -1223,12 +1223,13 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 - T-7111 [P3] {L:borders} India's no-cut docs
   - Context: India solved with no cut at 5 km on 12-19 (T-6992, freeze 20261219-082641), half its farm and family workers off the commute: trips 2.47 to 2.25, far 0.190 to 0.148, between 5.79 to 2.93. Its country doc and data register row still say the old reach.
   - Goal: India's docs say it runs with no cut at 5 km and the farm and family worker share, and why.
-- T-7178 [P3] {L:borders} Pakistan's, Saudi Arabia's, Haiti's and Brazil's no-cut docs
-  - Context: Solved with no cut: Pakistan at 5 km with half its farm and family workers off the commute (between 4.20 to 2.28), Saudi Arabia at 10 km (1.41 to 1.34), Haiti at 5 km with the share (3.84 to 1.87), all 12-19; Brazil at 5 km with the share on 12-20 (2.56 to 1.20; reach from census 2010, notes/T-6293.md).
-  - Goal: The four countries' docs and data register rows say their reach, the farm and family share where used, and its source.
-- T-7235 [P2] {L:borders} Indonesia no-cut fit prepared, its held fixes riding along
-  - Context: Indonesia's packs still carry the pack-line cut; its reach is 5 km in borders.json (Sakernas, T-6293). Held fixes to fold in: T-5275 (islands near Jakarta), T-5059's Indonesia plan edit, any Indonesian job found in notes. Status: notes/no-cut-plan.md, Countries with held fixes (her 12-18).
-  - Goal: Indonesia solves with no cut at its fitted reach, with its held fixes in the same queue job.
+- T-7178 [P3] {L:borders} No-cut docs for Pakistan, Saudi Arabia, Haiti, Brazil, Indonesia
+  - Context: Solved with no cut: Pakistan at 5 km with half its farm and family workers off the commute (between 4.20 to 2.28), Saudi Arabia at 10 km (1.41 to 1.34), Haiti at 5 km with the share (3.84 to 1.87), all 12-19; Brazil (2.56 to 1.20) and Indonesia (3.24 to 2.29) at 5 km with the share, 12-20.
+  - Goal: The five countries' docs and data register rows say their reach, the farm and family share where used, and its source.
+- T-7282 [P2] {L:borders} Plan-state countries keep an old gap fill (taking, 2026-12-20, agent t7282)
+  - Context: The stored unit state of the 48 plan_units countries was gap-filled on 12-08 by the old rule (whole uncovered pieces to the longest border), so Cardston got Canada's strip along the 49th parallel and single units got Lakes Ontario, Huron, Erie, Superior, Titicaca. Fix: refill with today's nearest-unit rule; plan notes/T-7282-plan.md, about 95 min, Opus.
+  - Goal: Every plan_units country's units carry today's gap fill, and a state filled under an older rule is refused, so Canada's no-cut rebuild can run.
+  - Other: notes/T-6995.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
@@ -1257,10 +1258,6 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
 - T-5582 [P2] {L:region-redraws} Vietnam's zones may be too small
   - Context: Her 12-06: players say Vietnam's regions are too small, especially the smaller ones south of Ho Chi Minh City (Mekong Delta). Compare them with our standard zone criteria and with similar countries before changing anything.
   - Goal: A comparison of Vietnam's zones with our criteria and peers, and a plan to merge any that fall short.
-- T-7282 [P2] {L:borders} Cardston County's outline runs along the whole US border
-  - Context: geoBoundaries' Cardston County (Alberta) has a strip along the US border from -122.8 to -95.2 (5,283 km2, real about 3,400). After the Okotoks edit, Lethbridge's zone would span 27 degrees and pull in the Manitoba, Saskatchewan and US extracts; Canada's kit refuses it. Fix the shape at its source. About 45 min of one agent.
-  - Goal: Lethbridge's zone covers only its real counties, so Canada's no-cut rebuild can run.
-  - Other: notes/T-6995.md
 - T-5721 [P2] {L:region-redraws} Gate warns when a pack drives on the no-road fallback
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.

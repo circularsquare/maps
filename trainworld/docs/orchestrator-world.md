@@ -132,6 +132,13 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   A stopped job waits for `rebuildq.py again <id>`. Jobs depending on it wait for it to finish cleanly.
   Use `rebuildq.py pause` to let running jobs finish and prevent new starts. `rebuildq.py run` clears
   the pause even while the runner is live.
+- **Pausing for a landing** (her 12-20: "ok in general do not wait for world data more than like 30 minutes. i think
+  we are able to pause all world data runs and not lose that much"): when the trainworld orchestrator asks, `rebuildq.py
+  pause`, then `world_run.py stop <job-id>` on the live job, tell it at once, and resume when it says landed with
+  `rebuildq.py again <id> --why "paused for <its task> landing (her 12-20 30-minute rule)"` and `rebuildq.py run`. A
+  stopped solve drops its stage (live packs unchanged); a stopped build wave leaves its rows half written, which the
+  rerun builds again. So every country kit takes `-From <step>` and keeps an existing backup folder instead of failing
+  on it (brazil.ps1 is the model): set the job's `-From` to the step it stopped in before `again`.
   The runner: `rebuildq.py run` in a .cmd through `tools/country/start_hidden.ps1`; after a STOP (or `again <id>`),
   land the fix or change the entry or rows first (else pass `--why "<40+ char diagnosis or T-id>"`), then run again.
 - Each wakeup, also run `rebuildq.py status` (and `world_run.py status` while a run is live) and `tools/stalled.py`
