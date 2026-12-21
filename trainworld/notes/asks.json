@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "id": "a-2026-12-21-28",
+    "title": "Let a plan approve test changes ahead?",
+    "text": "Builders stop to ask even when the plan already says a test's expected result changes. Old rule: 'Stop and ask only before you change a test's expected result, loosen or skip a check, or change a rule.' New: the same, plus 'that the plan does not already approve. List each changed expected result, old and new, in the report.' The review still checks every one. I'd do it.",
+    "since": "2026-12-21",
+    "by": "orch11",
+    "role": "main"
+  }
+]
