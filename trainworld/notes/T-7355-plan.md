@@ -1,73 +1,237 @@
 # T-7355 measuring plan: what a few bus lines add to calculating time
 
-## First question to settle
+**Orchestrator approval:** The native `demand_mem` solves and `play.mjs` snapshot captures in this plan are explicitly approved for T-7355 by the orchestrator (beyond the default sim-row unit-test budget). No production files will be landed; all instrumentation is throwaway scratch in the worktree and restored before the task ends.
 
-Do one or a few bus lines on an uncrowded (or lightly crowded) rail save trip crowding (`fac != st.fac || left != st.g.rn_left`) and turn on crowding rounds 1–3 for the **whole network** (`DemandApi::crowd_in`, `EverydayApi::crowd_with_external`), and what share of the added work is **extra crowding rounds** versus **more destination searches** (`|W|`) and **more mode-choice pairs** (subzone splits `sz.n` and `pairs`)?
+## First question & definition of shares
 
-Prefer deterministic work counts over wall-clock time:
-- **Per network (after `set_network`)**: real stops, demand stations $S$ after `busmerge` (`station_map`), single-line leaf stations (`DestSearch::counts` → `leaves`), wanted search destinations $|W|$ (`want` true count), commute subzones (`n_subzones`), everyday pairs (`EverydayApi::pairs.len()`).
-- **Per period $q \in 0..5$ and round $r \in 0..3$**: whether the round **ran** or **skipped** (`uniform` vs `settled`), commute `pairs`, `segs_over_seats`, `max_load_of_crush`, and `skims_extend` searches executed.
-- **One timing split (only where counts cannot separate cost)**: inside `DemandApi::pass` and `EverydayApi::pass`, wall ms split into **(a) searches (`with_skims` / `skims_extend`)**, **(b) mode choice**, and **(c) assignment**, because one search and one mode-choice pair have different per-unit costs.
+**Question:** Do one or a few bus lines on a quiet rail save (Berlin) turn on crowding rounds for the whole network, and what share of the added work is that versus more searches and more mode-choice pairs?
 
-## Permanent vs throwaway counters
+**Definition of shares** (comparing `with buses` against `0 buses`):
+- **Rounds share**: all work (counts and ms) in period-rounds that **ran** with buses and **skipped** (all populations skipped) without buses.
+- **Per-stage growth share**: the delta inside period-rounds that **ran in both** runs, split into:
+  - searches (`skims_extend` + `IntercityApi` `DestSearch` calls and ms),
+  - mode choice (commute `mode_choice_rows` + everyday mode loop + market mode loop),
+  - assignment (`assign_with_transfers` + everyday/market assign).
 
-- **Permanent (kept on master, zero impact on figures or player UI)**:
-  - `trainworld/sim/src/bin/demand_mem.rs`: extend `save_net` so `--save` also packs bus lines and their `bus_catches` (currently skipped at line 402), and add a `--counts` flag (plus `--period <q>` and `--count-only` to stop after `set_network` + `DestSearch::counts` without solving) that prints real stops, demand stations $S$, leaf stations, $|W|$, `n_subzones`, everyday pairs, per-period/per-round run-vs-skip, and the 3-way pass timing split (search / mode / assign).
-  - `trainworld/sim/src/demand/api/solve.rs` & `trainworld/sim/src/demand/api/pass.rs` & `trainworld/sim/src/demand/everyday.rs`: record the last pass's `[search_ms, mode_ms, assign_ms]` and `skipped: bool` on `Period` (readable by native Rust bins via a `pub fn last_stage_ms(&self, q: usize) -> [f64; 3]` and `pub fn last_skipped(&self, q: usize) -> bool`, not exported to JS/WASM).
-- **Thrown away (stay in scratch / worktree only, never committed)**:
-  - The temporary node script that generates the edited NYC (3 and 10 bus lines) and Belgrade (10, 3, 0 bus lines) variant `.save` files under `artifacts/trainworld/perfbench/saves/t7355-*` and extracts their `.net` bytes via `checks/save_net.py`.
-  - Any ad-hoc `perf_bench.mjs` `--no-ledger` runs and temporary dist `artifacts/trainworld/perfbench/dist/t7355`.
+**Counts collected (throwaway scratch in worktree, restored before finish):**
+- **Network**: real stations/stops, demand stations $S$ after `busmerge`, single-line leaf stations (`leaves`), commute subzones `sz.n`, everyday `pairs.len()`, market `pair_counts()`.
+- **Per period $q \in 0..5$, round $r \in 0..3$, and population (each city commutes, each city everyday, market)**: status (`ran` / `skip_uniform` / `skip_settled`; a period-round is **skipped** only when every population skips), actual searches executed in `skims_extend` (local) + `DestSearch::run_by` (market), commute `pairs`, and one 3-way timing split `[search_ms, mode_ms, assign_ms]`.
+- **Per-idea counts**:
+  - **Idea 1 (leaf destinations)**: count of `skims_extend` / market searches whose `dst` is in `leaves`.
+  - **Idea 2 (crowding-round dirty destinations)**: in rounds 1–3, count of searched destinations whose previous round's reached strategy touched any route node with changed `adj_cost` or `rn_left` (vs unchanged).
+  - **Idea 3 (T-3993, group homes by bus line instead of exact stop)**: in scratch `build_subzones_on`, count `sz.n` with `(zone, nearest_st, band, nearest_bus_stop)` vs `(zone, nearest_st, band, nearest_bus_line)`.
+  - **Idea 4 (warm-start crowding after an edit)**: **judged by reading + round counts only** (upper bound = active crowding rounds − 1 on edits; 0 on initial load).
+  - **Idea 5 (main stations + feeders)**: count of main stations (rail + BRT + multi-line bus interchange stations) vs total $S$ (upper-bound search reduction; rider impact judged by reading only).
+  - **Idea 6 (far destinations in groups)**: **judged by reading only** (using São Paulo's $S$ and zone-pair counts; `lod.rs` does not group far stops).
+  - **Coarser `bus_merge_m` (reach-goal knob)**: Belgrade period 0 (`--period 0 --rounds 2`) at `bus_merge_m = 500, 1000, 1500` (set on commutes, everyday, **and** market) with `--lines` rider diff; São Paulo `--count-only` at `500, 1000, 1500`.
 
-## Variant saves (using existing tools)
+## Step A — Orchestrator setup (before worker launch)
 
-1. **Belgrade base (re-converted on current master)**:
-   - Run `node trainworld/tools/convert_legacy_saves.mjs artifacts/trainworld/perfbench/saves/belgrade-df9whrkk-r1.save` to refresh `artifacts/trainworld/perfbench/saves/belgrade-df9whrkk-r1-converted.save` and verify 0 reload errors.
-2. **New York variants (`nyc-0`, `nyc-3`, `nyc-10`)**:
-   - `nyc-0`: `trainworld/T-007-real-nyc.save` as-is (0 bus lines).
-   - `nyc-3` and `nyc-10`: load `trainworld/T-007-real-nyc.save` with `decodeSaveBuffer` (from `trainworld/tools/convert_legacy_saves.mjs`) + track WASM `TrackApi`, add 3 then 10 realistic crosstown/corridor bus lines across Manhattan/Brooklyn/Queens via `TrackApi::set_bus_line` (auto 400 m spacing, standard bus size, 12/8/4 tph), save back to `artifacts/trainworld/perfbench/saves/t7355-nyc-3.save` and `t7355-nyc-10.save`, and verify each reloads cleanly with `TrackApi::load`.
-3. **Belgrade variants (`bel-all`, `bel-10`, `bel-3`, `bel-0`)**:
-   - `bel-all`: `artifacts/trainworld/perfbench/saves/belgrade-df9whrkk-r1-converted.save`.
-   - `bel-10`, `bel-3`, `bel-0`: load `bel-all` via `decodeSaveBuffer` + `TrackApi`, list bus lines with `TrackApi::bus_lines()`, keep the first 10 / 3 / 0 (by line id) and delete the rest with `TrackApi::remove_line(id)`, re-encode to `artifacts/trainworld/perfbench/saves/t7355-bel-10.save`, `t7355-bel-3.save`, `t7355-bel-0.save`, and verify reload.
-4. **São Paulo (count-only)**:
-   - `artifacts/trainworld/perfbench/saves/sao-paulo-buses-day207.save` as-is (do not edit or solve whole).
+Run only these two commands from the main repo root (`2 min`, 1 core):
 
-For native `demand_mem` runs, extract each variant's network bytes with `python trainworld/checks/save_net.py <in.save> <out.net>` and read its level with `python trainworld/checks/save_net.py --level <in.save>`.
+```powershell
+node trainworld/checks/agent-tree.mjs new t7355-measure
+node trainworld/tools/convert_legacy_saves.mjs artifacts/trainworld/perfbench/saves/belgrade-df9whrkk-r1.save
+```
 
-## Execution order, worker commands, time & cores
+The second command writes `artifacts/trainworld/perfbench/saves/belgrade-df9whrkk-r1-converted.save`.
 
-Run inside a worktree created via `node trainworld/checks/agent-tree.mjs new t7355-measure`. Claim cores with `python cores.py claim` before each heavy step and release after.
+## Step B — Worker steps (inside `.tw-trees/t7355-measure`)
 
-| Step | What | Worker command | Cores | Time budget |
-|---|---|---|---|---|
-| **0. Prep** | Add permanent `--counts` / bus-inclusive `save_net` to `demand_mem.rs` + internal timing fields in `api`/`everyday`, run unit tests, convert Belgrade, generate the 5 variant saves + `.net` files | `python trainworld/tools/agent_cargo.py test --lib demand` <br> `node trainworld/tools/convert_legacy_saves.mjs artifacts/trainworld/perfbench/saves/belgrade-df9whrkk-r1.save` | 4 | 15–20 min |
-| **1. New York (0, 3, 10 bus lines)** | Native full 5-period solve (`--rounds 3 --app-order --counts`) on `nyc` zone (`--market ""`) to settle the first question (crowding rounds triggered vs searches vs mode choice) | `python trainworld/tools/agent_cargo.py figures -- --zones nyc --market "" --save <t7355-nyc-{0,3,10}.net> --save-level <L> --rounds 3 --app-order --counts` | 2 | 5–10 min |
-| **2. Belgrade (all, 10, 3, 0 bus lines)** | Native full 5-period solve (`--rounds 3 --app-order --counts`) on Belgrade's main zone (`--market ""`), plus a sensitivity check on `bus_merge_m` (500 m vs 1000 m vs 1500 m via `--set bus_merge_m=...`) recording line riders (`--lines`) | `python trainworld/tools/agent_cargo.py figures -- --zones beg --market "" --save <t7355-bel-{all,10,3,0}.net> --save-level <L> --rounds 3 --app-order --counts --lines <out.csv>` | 2 | 15–25 min |
-| **3. Browser cross-check (optional confirm)** | One `perf_bench.mjs` run on `nyc-0`, `nyc-10`, `bel-3`, `bel-all` to confirm native shares match 3-worker WASM load time | `node trainworld/tools/perf_bench.mjs build . --label t7355` <br> `node trainworld/tools/perf_bench.mjs run artifacts/trainworld/perfbench/dist/t7355 --label t7355 --saves nyc0=...,nyc10=...,bel3=...,belall=... --no-ledger` | 4 | 15–25 min |
-| **4. São Paulo (count-only, ≤ 10 min)** | Extract `.net`, run `--count-only` (stops, demand stations $S$ at 500 m / 1000 m / 1500 m, leaves, $|W|$, `sz.n`, everyday pairs), plus at most **one** period (`--period 0 --rounds 0`) if it finishes under the cap | `python trainworld/tools/agent_cargo.py figures -- --zones sao --market "" --save <sp.net> --save-level <L> --count-only` | 2 | **≤ 10 min hard cap** |
+Scratch folder (writable under `twpaths`): `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/`.
+Do **not** call `cores.py claim` by hand (`agent_cargo.py` and `play.mjs` claim cores automatically).
 
-## Stop rule
+### B1. Capture snapshots with `play.mjs` on the worker's own Vite port (`10–15 min`, 3 cores)
 
-- **Abort São Paulo** immediately at 10 minutes wall-clock (`--count-only` should finish in seconds; only attempt `--period 0 --rounds 0` if `S < 4000`, and kill at 10 min total).
-- **Skip Step 3 (browser cross-check)** if Steps 1 and 2 already show an unambiguous dominant mechanism (>60% of added work from one cause) and `perf_bench` is not needed to break a tie.
-- **Stop after Step 2** if `nyc-3` vs `nyc-0` and `bel-3` vs `bel-0` disagree on which stage dominates; inspect the per-period round-skip table before running anything else.
-- If any `agent_cargo.py test --lib demand` figure hash changes, stop and fix — this plan must change **zero** demand figures.
+1. Start a dedicated Vite server on port `6195` (background process):
+   ```powershell
+   node trainworld/checks/dev-nowatch.mjs 6195
+   ```
+2. Write `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/capture.js` (used by `play.mjs do --file`):
+   ```javascript
+   // Captures the packed DemandNetwork snapshot + open cities/markets from twDemand.
+   // Caller sets globalThis.__OUT_PATH before running, or reads the returned object.
+   const fs = await import('node:fs');
+   const snap = await page.evaluate(() => new Promise((resolve, reject) => {
+     const c = window.twDemand?.client;
+     if (!c || !c.workers?.length) return reject('twDemand client not ready');
+     const w = c.workers[0];
+     const orig = w.postMessage.bind(w);
+     const toLL = (x, y) => {
+       const f = window.tw?.world?.value?.frame;
+       if (f?.toLonLat) return f.toLonLat(x, y);
+       const R = 6378137;
+       return [x / R * 180 / Math.PI, (2 * Math.atan(Math.exp(y / R)) - Math.PI / 2) * 180 / Math.PI];
+     };
+     const packLL = (arr) => {
+       const out = [];
+       for (let i = 0; i + 1 < arr.length; i += 2) { const [lo, la] = toLL(arr[i], arr[i + 1]); out.push(lo, la); }
+       return out;
+     };
+     w.postMessage = (msg, transfer) => {
+       if (msg?.kind === 'solve' && msg.net) {
+         w.postMessage = orig;
+         const n = msg.net;
+         const s = window.twDemand.log.at(-1);
+         resolve({
+           cities: s?.cities ?? [],
+           markets: s?.markets ?? [],
+           st_ll: packLL(n.stXY),
+           line_n: Array.from(n.lineN),
+           stops: Array.from(n.stops),
+           times: Array.from(n.times),
+           tph: Array.from(n.tph),
+           cars: Array.from(n.cars),
+           catch_n: n.catchN ? Array.from(n.catchN) : new Array(n.stops.length).fill(0),
+           catch_ll: n.catchXY ? packLL(n.catchXY) : [],
+         });
+       }
+       return orig(msg, transfer);
+     };
+     window.twDemand.resubmit();
+   }));
+   return snap;
+   ```
+   (Save the returned `result` JSON from each `play.mjs do --file ... --full` into `ber-10.json`, `bel-all.json`, and `sao-all.json`, or pass an output path inside the scratch folder via `fs.writeFileSync` in a 3-line wrapper per save.)
+
+3. Write `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/ber-bus10-edits.json` (10 straight 10 km Auto bus lines across Berlin in Web Mercator metres around `13.405°E, 52.520°N` = `[1492238, 6894699]`, spaced 3 km apart, 5 east-west and 5 north-south, plus `constructAll`):
+   ```json
+   [
+     { "op": "addBusLine", "route": [1487238, 6888699, 0, 1492238, 6888699, 0, 1497238, 6888699, 0], "name": "B1", "colour": "#e1a100" },
+     { "op": "addBusLine", "route": [1487238, 6891699, 0, 1492238, 6891699, 0, 1497238, 6891699, 0], "name": "B2", "colour": "#e1a100" },
+     { "op": "addBusLine", "route": [1487238, 6894699, 0, 1492238, 6894699, 0, 1497238, 6894699, 0], "name": "B3", "colour": "#e1a100" },
+     { "op": "addBusLine", "route": [1487238, 6897699, 0, 1492238, 6897699, 0, 1497238, 6897699, 0], "name": "B4", "colour": "#e1a100" },
+     { "op": "addBusLine", "route": [1487238, 6900699, 0, 1492238, 6900699, 0, 1497238, 6900699, 0], "name": "B5", "colour": "#e1a100" },
+     { "op": "addBusLine", "route": [1486238, 6889699, 0, 1486238, 6894699, 0, 1486238, 6899699, 0], "name": "B6", "colour": "#e1a100" },
+     { "op": "addBusLine", "route": [1489238, 6889699, 0, 1489238, 6894699, 0, 1489238, 6899699, 0], "name": "B7", "colour": "#e1a100" },
+     { "op": "addBusLine", "route": [1492238, 6889699, 0, 1492238, 6894699, 0, 1492238, 6899699, 0], "name": "B8", "colour": "#e1a100" },
+     { "op": "addBusLine", "route": [1495238, 6889699, 0, 1495238, 6894699, 0, 1495238, 6899699, 0], "name": "B9", "colour": "#e1a100" },
+     { "op": "addBusLine", "route": [1498238, 6889699, 0, 1498238, 6894699, 0, 1498238, 6899699, 0], "name": "B10", "colour": "#e1a100" },
+     { "op": "constructAll" }
+   ]
+   ```
+
+4. Run `play.mjs` to capture Berlin + 10 buses, Belgrade (converted), and São Paulo (without waiting for full solve):
+   ```powershell
+   node trainworld/checks/play.mjs start trainworld/data/packs/real/ber.save --port 6195 --cores 3 --mode sandbox
+   node trainworld/checks/play.mjs edits C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/ber-bus10-edits.json --port 6195
+   node trainworld/checks/play.mjs do --file C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/capture.js --port 6195 --full
+   node trainworld/checks/play.mjs reload artifacts/trainworld/perfbench/saves/belgrade-df9whrkk-r1-converted.save --port 6195
+   node trainworld/checks/play.mjs do --file C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/capture.js --port 6195 --full
+   node trainworld/checks/play.mjs reload artifacts/trainworld/perfbench/saves/sao-paulo-buses-day207.save --port 6195
+   node trainworld/checks/play.mjs do --file C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/capture.js --port 6195 --full
+   node trainworld/checks/play.mjs stop --port 6195
+   ```
+   (Stop the background Vite server once all three snapshots are written. Record the `cities` and `markets` lists printed in each snapshot for `--zones` and `--market` below.)
+
+### B2. Cut snapshot variants (`2 min`, 1 core)
+
+Write `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/cut_snap.py`:
+- Classify a line as a **bus line** if **either** any of its stops has `catch_n > 0` **or** `cars < 0.75` (so bus lines stopping only at stations are not missed).
+- Keep all non-bus lines plus the first `K` bus lines (`K = 0, 3, 10`).
+- Drop stations referenced by no remaining line, renumber `stops` compactly, and slice `st_ll`, `line_n`, `times` (10 floats/stop), `tph` (5 floats/line), `cars`, `catch_n`, `catch_ll` to match.
+
+Run by full path (one command per variant):
+```powershell
+python C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/cut_snap.py ber-10.json 0 ber-0.json
+python C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/cut_snap.py ber-10.json 3 ber-3.json
+python C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/cut_snap.py C:/Users/anita/projects/maps/artifacts/trainworld/t3924/snap-after.json 0 nyc-0.json
+python C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/cut_snap.py C:/Users/anita/projects/maps/artifacts/trainworld/t3924/snap-after.json 3 nyc-3.json
+python C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/cut_snap.py C:/Users/anita/projects/maps/artifacts/trainworld/t3924/snap-after.json 10 nyc-10.json
+python C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/cut_snap.py bel-all.json 10 bel-10.json
+python C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/cut_snap.py bel-all.json 3 bel-3.json
+python C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/cut_snap.py bel-all.json 0 bel-0.json
+```
+
+### B3. Baseline hash & throwaway instrumentation (`10–15 min`, 3 cores via `agent_cargo.py`)
+
+1. Run **uninstrumented** `demand_mem` on `ber-0.json` with `--market ","` and record `loads hash`:
+   ```powershell
+   python trainworld/tools/agent_cargo.py figures --zones <ber_zones> --market "," --net ber --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/ber-0.json --rounds 3 --app-order
+   ```
+2. Add throwaway instrumentation in the worktree (never landed; exact files listed in B9):
+   - `trainworld/sim/src/bin/demand_mem.rs`: include `ic` (market) in `--app-order` with 3-block totals (`seg`, `board`, `alight`) and call `ic.cap_with_external(q, &four)` after the last round; apply `--set bus_merge_m=...` to `a`, `e`, **and** `ic`; add `--count-only` and `--period <q>` flags; print the per-population round status and all counts.
+   - `trainworld/sim/src/demand/kernel/search.rs`: expose leaf count outside `#[cfg(test)]`; count actual `skims_extend` and `DestSearch::run_by` calls, leaf-destination searches (Idea 1), dirty destinations across crowding rounds (Idea 2), and main-station count (Idea 5).
+   - `trainworld/sim/src/demand/kernel/subzones.rs`: count `sz.n` under exact bus stop vs bus line (Idea 3).
+   - `trainworld/sim/src/demand/api/solve.rs`, `trainworld/sim/src/demand/api/pass.rs`, `trainworld/sim/src/demand/everyday.rs`, `trainworld/sim/src/demand/intercity/api.rs`, `trainworld/sim/src/demand/intercity/exports.rs`: record per-population `ran` / `skip_uniform` / `skip_settled`, `[search_ms, mode_ms, assign_ms]`, and temporary `IntercityApi::params_mut()` for `bus_merge_m`.
+3. Re-run `ber-0.json` with `--market ","` and confirm `loads hash` matches Step B3.1 to the bit.
+
+### B4. Gate 1 — Quiet-case check (FIRST MEASURED RUN) (`5 min`, 3 cores via `agent_cargo.py`)
+
+```powershell
+python trainworld/tools/agent_cargo.py figures --zones <ber_zones> --market <ber_markets> --net ber --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/ber-0.json --rounds 3 --app-order
+```
+**Stop rule (Gate 1):** At least 3 of 5 periods must have **all** populations skip round 1 as `skip_uniform`. If not, stop immediately and report per-population round status and `max_load_of_crush`.
+
+### B5. Berlin (3 and 10 bus lines — quiet rail case + market) (`10–15 min`, 3 cores via `agent_cargo.py`)
+
+```powershell
+python trainworld/tools/agent_cargo.py figures --zones <ber_zones> --market <ber_markets> --net ber --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/ber-3.json --rounds 3 --app-order
+python trainworld/tools/agent_cargo.py figures --zones <ber_zones> --market <ber_markets> --net ber --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/ber-10.json --rounds 3 --app-order
+```
+Compute the **rounds share** and **per-stage growth shares**. (If `ber-3` and `ber-10` add 0 newly run period-rounds and both searches and commute pairs grow under 20%, record "no jump on Berlin" as a finding and continue to B6 and B7.)
+
+### B6. New York (0, 3, 10 bus lines — crowded rail case + market) (`15–20 min`, 3 cores via `agent_cargo.py`)
+
+```powershell
+python trainworld/tools/agent_cargo.py figures --zones nyc,nhv,hfd,lck --market nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck --net nyc --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/nyc-0.json --rounds 3 --app-order
+python trainworld/tools/agent_cargo.py figures --zones nyc,nhv,hfd,lck --market nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck --net nyc --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/nyc-3.json --rounds 3 --app-order
+python trainworld/tools/agent_cargo.py figures --zones nyc,nhv,hfd,lck --market nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck --net nyc --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/nyc-10.json --rounds 3 --app-order
+```
+
+### B7. Belgrade (all, 10, 3, 0 bus lines + market + `bus_merge_m` sweep) (`~60 min`, 3 cores via `agent_cargo.py`)
+
+Full 5-period solves (one command per file):
+```powershell
+python trainworld/tools/agent_cargo.py figures --zones <beg_zones> --market <beg_markets> --net beg --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-all.json --rounds 3 --app-order --lines C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-all-lines.csv
+python trainworld/tools/agent_cargo.py figures --zones <beg_zones> --market <beg_markets> --net beg --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-10.json --rounds 3 --app-order --lines C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-10-lines.csv
+python trainworld/tools/agent_cargo.py figures --zones <beg_zones> --market <beg_markets> --net beg --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-3.json --rounds 3 --app-order --lines C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-3-lines.csv
+python trainworld/tools/agent_cargo.py figures --zones <beg_zones> --market <beg_markets> --net beg --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-0.json --rounds 3 --app-order --lines C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-0-lines.csv
+```
+Coarser `bus_merge_m` comparison (500 m, 1000 m, 1500 m, applied to commutes, everyday, and market) on `--period 0 --rounds 2`:
+```powershell
+python trainworld/tools/agent_cargo.py figures --zones <beg_zones> --market <beg_markets> --net beg --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-all.json --period 0 --rounds 2 --app-order --set bus_merge_m=500 --lines C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-m500-lines.csv
+python trainworld/tools/agent_cargo.py figures --zones <beg_zones> --market <beg_markets> --net beg --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-all.json --period 0 --rounds 2 --app-order --set bus_merge_m=1000 --lines C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-m1000-lines.csv
+python trainworld/tools/agent_cargo.py figures --zones <beg_zones> --market <beg_markets> --net beg --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-all.json --period 0 --rounds 2 --app-order --set bus_merge_m=1500 --lines C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/bel-m1500-lines.csv
+```
+
+### B8. São Paulo (count-only) (`1–2 min`, 3 cores via `agent_cargo.py`)
+
+```powershell
+python trainworld/tools/agent_cargo.py figures --zones <sao_zone> --market "," --net sao --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/sao-all.json --count-only --set bus_merge_m=500
+python trainworld/tools/agent_cargo.py figures --zones <sao_zone> --market "," --net sao --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/sao-all.json --count-only --set bus_merge_m=1000
+python trainworld/tools/agent_cargo.py figures --zones <sao_zone> --market "," --net sao --snapshot C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7355-measure/sao-all.json --count-only --set bus_merge_m=1500
+```
+Only if `S < 4000` at 500 m, run one free-flow period (`--period 0 --rounds 0`); otherwise stop at `--count-only`.
+
+### B9. Restore all throwaway Rust edits & write `trainworld/notes/T-7355.md` (`2 min`)
+
+```powershell
+node trainworld/checks/agent-tree.mjs restore t7355-measure trainworld/sim/src/bin/demand_mem.rs trainworld/sim/src/demand/kernel/search.rs trainworld/sim/src/demand/kernel/subzones.rs trainworld/sim/src/demand/api/solve.rs trainworld/sim/src/demand/api/pass.rs trainworld/sim/src/demand/everyday.rs trainworld/sim/src/demand/intercity/api.rs trainworld/sim/src/demand/intercity/exports.rs
+```
+Confirm `git status` shows only `trainworld/notes/T-7355.md` modified.
+
+## Stop rules (counts only)
+
+- **Bit-exactness (B3)**: if `loads hash` on `ber-0.json` (`--market ","`) differs between uninstrumented and instrumented builds, stop and fix the scratch instrumentation before running B4–B8.
+- **Gate 1 (B4, Berlin 0 buses)**: if fewer than 3 of 5 periods have all populations skip round 1 as `skip_uniform`, stop and report per-population status and `max_load_of_crush`.
+- **Berlin jump check (B5)**: if `ber-3` and `ber-10` add 0 newly run period-rounds AND both searches and commute pairs grow under 20%, record "no jump on Berlin" as an answer and continue to B6 and B7.
+- **São Paulo guard (B8)**: do not run any solve pass if demand stations $S \ge 4000$ at 500 m; keep São Paulo strictly count-only.
 
 ## Production files
 
-- `trainworld/sim/src/demand/api/solve.rs` (`DemandApi::solve`, `DemandApi::crowd_in`, `Period`)
-- `trainworld/sim/src/demand/api/pass.rs` (`DemandApi::pass`)
-- `trainworld/sim/src/demand/api/readers.rs` (`DemandApi::last_stage_ms`, `DemandApi::last_skipped`)
-- `trainworld/sim/src/demand/everyday.rs` (`EverydayApi::pass`, `EverydayApi::solve`, `EverydayApi::crowd_with_external`, `EverydayApi::last_stage_ms`, `EverydayApi::last_skipped`)
-- `trainworld/sim/src/bin/demand_mem.rs` (`main`, `save_net`)
+none
 
 ## What the player will see
 
-Nothing. No gameplay, UI, save format, or demand figures change.
+Nothing. No production code, save format, UI, or demand figures change.
 
 ## End state
 
-1. A results table added to `trainworld/notes/T-7355.md` covering `nyc-0/3/10`, `bel-all/10/3/0`, and `sao-paulo` (counts only): real stops, demand stations $S$, leaf stations, searches $|W|$, subzones `sz.n`, commute `pairs`, everyday `pairs`, crowding rounds run vs skipped per period, and the search / mode-choice / assign time split.
-2. A direct answer to the first question (crowding-round activation share vs search growth vs mode-choice growth).
-3. A ranked list in `trainworld/notes/T-7355.md` of the six ideas (plus auto-coarser `bus_merge_m` with Belgrade rider drift), each paired with the exact counts it would eliminate on NYC, Belgrade, and São Paulo and a clear build / skip recommendation.
+1. A results table in `trainworld/notes/T-7355.md` covering `ber-0/3/10`, `nyc-0/3/10`, `bel-all/10/3/0` (plus Belgrade period-0 `bus_merge_m` 500/1000/1500 rider drift), and `sao-paulo` (counts at 500/1000/1500 m): real stops, demand stations $S$, leaf stations, searches executed, subzones `sz.n`, commute/everyday/market pairs, per-population and whole-period rounds (`ran` / `skip_uniform` / `skip_settled`), and the `[search, mode, assign]` ms split.
+2. Direct answer to the first question using the defined **rounds share** vs **per-stage growth shares**.
+3. A ranked list in `trainworld/notes/T-7355.md` of the six ideas (plus auto-coarser `bus_merge_m`), each with the exact counts it would eliminate (and Ideas 4 and 6 plainly marked as judged by reading only) and a build / skip recommendation.
+
+VERDICT: simplest
 
 PLAN COMPLETE.
