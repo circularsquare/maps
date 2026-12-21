@@ -3,6 +3,31 @@
   "line": "",
   "items": [
     {
+      "id": "c935",
+      "text": "The 90 second gap and Space trains evenly no longer move a train past midnight",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7243",
+      "by": "trainworld orchestrator 1",
+      "at": "2026-12-21T07:22:48Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
+      "id": "c934",
+      "text": "Opening a save uses up to 900 MB less memory, and its trips are calculated faster",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7305",
+      "by": "trainworld orchestrator 1",
+      "at": "2026-12-21T06:52:40Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false,
+      "note": "Belgrade 5,174 to 4,256 MB and Tokyo 3,018 to 2,675 MB peak; the double solve was already in 0.5.0.4"
+    },
+    {
       "id": "c933",
       "text": "Station complexes now follow the platforms as drawn on curves and at dead ends. If stations separate in an older save, you can reconnect them with a passage.",
       "edited": null,

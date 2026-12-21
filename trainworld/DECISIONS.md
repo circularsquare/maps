@@ -231,6 +231,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-16 (Anita, T-534): A neighbourhood can name a station if within 3.5 km of its nearest fellow (Anita, was 3 km), so Harlem, Williamsburg and Midtown qualify; Manhattan (12 km) does not.
 
 ## Lines and scheduling
+- 2026-12-20 (Anita, T-7243): The 90 s gap and Space trains evenly keep a train on its own local day, as a player's own move does; a pair that can't clear inside it stays under 90 s. notes/T-7243.md
 - 2026-12-20 (T-7106): A headway line's spare time waits only where its ends have places for it, its own end first; what neither end holds waits at its own end, so only its own trains wait. Lie: places are counted whole per other line. notes/T-7106.md
 - 2026-12-20 (T-7106): A delay for double track out of a turning line end is run off on that track, so the train leaves the platform on time. Lie: a real train would wait at the platform; here it runs slower to the junction and the wait counts as ride time. notes/T-7106.md
 - 2026-12-13 (Anita, ack -54, T-6430): raising one line's trains never lowers another line's count. The count stops at the shared track's capacity and shows red, as on live (0.4.7). Her words: "i dont think its good to silently lower other lines' train counts, thats very confusing"; "we should build it like on live where we show a red number and its clear like that something cant take more track." Replaces the last sentence of the entry below.

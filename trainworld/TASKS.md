@@ -100,7 +100,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Every waiting demand question gets its answer once its version is solved.
   - Other: notes/T-6924-plan.md
 - T-7080 [P2] {L:loading} {goal:P3} A city with only an estimate gets the quick path
-  - Context: Left by T-6594: when the full calculation's first round gives a city a rough estimate before the player pans there (fillNewZones), that city counts as settled and the quick path skips it, so it waits on the whole save again. Fix by storing which figures are estimates, not by widening unsettledZone (T-6594's close check).
+  - Context: The code is written (tree t7080, 12-20): a city's view is marked as an estimate, and an estimate gets the quick path. Never seen working: needs a save whose load fills a city with an estimate before the player pans there. It also takes out the `estimate` speed switch and its line in perfFlags.ts, which T-7309 left for this tree.
   - Goal: Panning to any city whose figures are only an estimate gets its own trips in seconds.
   - Other: notes/T-6594-plan.md
 - T-7241 [P3] {L:loading} {after:T-7080} {goal:P3} A reached city's bare copy gets the quick path too
@@ -239,7 +239,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Lengthening a blueprint station over a built crossover moves the crossover and charges for it at the click, and a running line breaks if no new one fits. Placing one already changes nothing until Construct (R33). notes/T-7319-check.md shows how: keep the crossover and move it when the station is constructed. Neon, 50-80 min.
   - Goal: Lengthening a blueprint station changes no running line and costs nothing until Construct
   - Other: notes/T-7319-design.md, notes/T-7319-check.md
-- T-7330 [P1] {L:edit-speed} {goal:P1} The drawing preview answers slower than on 12-17
+- T-7330 [P1] {L:edit-speed} {goal:P1} The drawing preview answers slower than on 12-17 (taking, 2026-12-21, agent t7330bench)
   - Context: Edit bench, New York save, dev builds: the track preview answers in 28 ms (7 on 12-17), the first click of a quick run of stations in 411 ms (67), both on master before T-7238. The held cores were 69% busy, 58% then, so load is not ruled out. Time production builds side by side first: 0.5.0.5 and master.
   - Goal: Preview and first click are as fast as on 12-17, or the slower reading is shown to be load
   - Other: runs 302504d0@20261221065907-23740 and fd01caec@20261217083121-37288 in notes/edit-ledger.jsonl
@@ -458,11 +458,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail. Stages C1 to C8 are in notes/T-4334.md section 4.
   - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km
   - Other: notes/T-4334.md
-- T-4483 [P3] {L:other-modes} Monorail track kind in the sim
-  - Context: Stage M1 of T-4335: monorail track joins only monorail (the rule busways have alone today becomes theirs too), ground level to +3, priced per level as decided.
-  - Goal: Rust tests pass for prices per level, the refusal below ground, and no join to rail, tram or busway.
-  - Other: notes/T-4334.md
-- T-4484 [P3] {L:other-modes} {after:T-4483} Monorail at crossings and ramps
+- T-4484 [P3] {L:other-modes} Monorail at crossings and ramps (taking, 2026-12-21, agent t4484)
   - Context: Stage M2 of T-4335: monorail crosses other track flat like any track (her 12-20 call), or ramps over it with the ramp switch on, never under. Three facts become track-kind values: trams and busways give way at flat crossings and monorail doesn't, monorail ramps aim for 135 m, and street lead-ins are for trams and busways only.
   - Goal: Rust tests for each rule.
   - Other: notes/T-4334.md
@@ -486,7 +482,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7192 [P2] {L:passing-tracks} Lines set by train count overtake in both directions
+- T-7192 [P2] {L:passing-tracks} Lines set by train count overtake in both directions (taking, 2026-12-21, agent t7192b)
   - Context: Her 12-20 yes to whole gaps at the ends (a-2026-12-20-1); tree t7192 kept. From the passing-track sweep (notes/passing-tracks-sweep-2026-12-19.md, notes/T-4369.md): on lines set by number of trains, or with moved trains, the overtake wait is kept in one direction only, so expresses pass locals one way and not the other. Steady player complaint; after T-7185.
   - Goal: On a line set by train count, an express passes a waiting local at a passing station in both directions.
   - Other: Plan: notes/T-7192-plan.md (the 12-20 rewrite to stored end waits; T-7192-design.md is older)
@@ -732,7 +728,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7168 [P3] {L:track-rework} Doubling a single main line beside a double platform
   - Context: Report 1797591059-b06e3a0e (12-18, Chinese, picture): the platform is double and the main line single; after the main line is doubled, a bottleneck is left where they meet. Reach: few. Picture not looked at yet.
   - Goal: Doubling a main line beside a double platform joins both tracks through, with no single gap.
-- T-7219 [P3] {L:track-rework} Single track ways read the stored branch marks
+- T-7219 [P3] {L:track-rework} Single track ways read the stored branch marks (taking, 2026-12-21, agent t7219)
   - Context: Stage 2 of T-7128 (notes/T-7128-plan.md, stage 2 and its plan check fixes): ways read the branch marks stage 1 stores, and run_group, group_ways and single_junction are deleted. Read marks only at all-single nodes (old-save marking handles only those; notes/T-7128-review.md point 3). R55's new wording approved 12-20 (a-2026-12-20-4). About 90 min, Neon.
   - Goal: Laying or deleting a branch, siding or crossover off a single changes no other track's way; a way the player set is never changed automatically.
   - Other: notes/T-7128-plan.md
@@ -772,9 +768,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7242 [P3] {L:timetables} Move arrow hover says why a train can't go further
   - Context: Her 12-20 yes to idea 1 of a-2026-12-20-5: when a manual train move has no room left one way, the arrow's hover says why before the click (e.g. 'Its train has to leave X again at 08:12'), instead of only after the click knocks. From the T-7211 plan. Astra, about 40 min; needs a plan.
   - Goal: The move arrow's hover names what stops a train moving further
-- T-7243 [P2] {L:timetables} Automatic train shifts never move a train past midnight
-  - Context: Her 12-20 yes to idea 3 of a-2026-12-20-5 ('since this causes bugs'): Space trains evenly and the 90 s gap shift refuse to move a train past midnight, as a manual move does since T-7213. Needs a plan.
-  - Goal: No automatic shift moves a train past midnight
 - T-7266 [P3] {L:timetables} Lone line keeps a stale passing split
   - Context: Found by T-7106's worker 12-20: when a line that shared track with another is left alone (the other deleted), it keeps the passing split worked out with that partner (0.75 instead of a lone line's), so a sparse lone line can link runs it should not. Same on master. Notes in notes/T-7106.md.
   - Goal: A line's passing split always matches the lines it shares track with now
@@ -809,14 +802,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7294 [P3] {L:cleanup} Track networks start in Mercator
   - Context: Landing L2 of notes/T-7289-plan.md: new and loaded networks are always Mercator; set_empty_frame and the Equirect branches go. Calls (orch 14, 12-20, reversible): realsave.rs builds real starts in Mercator (held-saves pins redone with the reason); bench.rs moves too, its perf figures start a new baseline. Neon, about 60-90 min. A test whose value moves beyond float noise is reported.
   - Goal: No live track network is ever in an old frame, and about 100 lines of frame code are gone
-- T-7309 [P3] {L:cleanup} Delete the last old speed comparison switches in the app (taking, 2026-12-21, agent t7309b)
-  - Context: First pass landed: 19 switches gone, and checks/lib.mjs opens the game again. Left: the second pass in notes/T-7309.md, 29 switches in the files T-7305 and T-7060 were changing, plus the demand cache key that leaves out split=0 and two identical arrays in demandPack.ts. Start after T-7305 lands. Helium, about 20 min.
-  - Goal: Only switches a check or tool still uses remain; the game draws and calculates as before
-  - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
 - T-7310 [P3] {L:cleanup} Station complexes are worked out in one place
   - Context: Item 3 of the 12-20 deletions survey: the app works out station complexes in TypeScript beside the same rule in the simulation, kept matching by hand. Have the simulation hand over its answer and delete the copy, about 800 lines. Needs a plan: edits away from stations must stay as fast.
   - Goal: The app reads complexes from the simulation and its own copy is deleted
   - Other: artifacts/trainworld/review/deletions-survey-2026-12-20.md
+- T-7331 [P3] {L:cleanup} Demand setup loses two settings nothing turns off
+  - Context: Left by T-7309: the app only ever passes true to set_chunked and set_sampled in sim/src/demand/api/setup.rs, and a comment there names a deleted switch. Delete both settings and their off sides. Helium, about 20 min; the demand tests prove it.
+  - Goal: One path for grouping and sampling pairs; no figure moves
+  - Other: notes/T-7309.md
 - T-5909 [P2] {L:checks} Figures that must agree are checked on real saves
   - Context: Her 12-09 after T-5901 (panel riders 628k vs demand 238k went unnoticed): list figure pairs that must agree or differ by a known amount (line riders vs demand plus own turned-away, boardings vs alightings, line sums vs city totals, fares vs income); check them on the real saves weekly (tools/recurring.py) and at every publish. Design first.
   - Goal: A figure that drifts from its source fails a standing check, with the pair and the gap named
