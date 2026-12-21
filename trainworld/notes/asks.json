@@ -16,9 +16,9 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-21-23",
-    "title": "Bring back Single and Double for selected track?",
-    "text": "Going to double is easy, about 45 minutes and no new rules, and mostly repeats what + on a stretch already does. Going to single needs several new rules: which track goes, and what happens to stations, crossovers and one-way track. Two players have asked for it since it was removed; + on a stretch and the Delete tool's One track cover most of it. I'd not build it. The alternative is a Double button only.",
+    "id": "a-2026-12-21-24",
+    "title": "Offer + when a box selects double track with a crossover?",
+    "text": "Selecting double track with a box offers no + (Add a track) today if there is a crossover inside the box. Should it offer + and leave the crossover alone? I'd say yes, as a small task of its own after T-7345.",
     "since": "2026-12-21",
     "by": "orch8",
     "role": "main"

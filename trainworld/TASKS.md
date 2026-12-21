@@ -552,6 +552,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7348 [P3] {L:schematic-layout} Stations joined by a ferry port share one name
   - Context: A ferry port between two stations too far apart to join by themselves makes one complex, but they keep two names. Her 12-21: "do whatevers consistent". Neon, about 40 min; needs a short plan.
   - Goal: Every station complex has one name, however it was joined
+- T-7353 [P3] {L:schematic-layout} {after:T-7348} A station opened from its port shows the station's name
+  - Context: A complex opened from its ferry port shows the port's name instead of the complex's one name. Follows her 12-21 "do whatevers consistent". From T-7348's planner. Astra, about 20 min.
+  - Goal: A station complex shows the same name wherever it is opened from
 - T-6637 [P2] {L:releases} freeze.py build works with relative paths and shows errors
   - Context: 12-15, 0.5.0.3: --tree .tw-trees/rel0503 (relative) made node look for corridor_file.mjs inside the app folder (MODULE_NOT_FOUND), and its error was lost: that call runs with CREATE_NO_WINDOW and no captured output, so the log said only 'corridor_file.mjs failed (1)'. Cost one diagnosis. About 15 min.
   - Goal: build() resolves --tree and --out to absolute paths, and a failing corridor step prints node's error in the log
@@ -661,15 +664,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Constructing one station from its panel shows no price before the click, which can also build and charge a crossover a running line needs there. Her yes, 12-21: "price beside construct: sure" (a-2026-12-21-17). Price from the Build tab's quote, for that station alone. Astra, about 45 min; needs a short plan.
   - Goal: Before clicking Construct in the station panel, a player sees what the click will charge, any crossover included
 - T-7345 [P2] {L:track-rework} {after:T-7341} Add a track leaves crossovers alone
-  - Context: Selecting track that includes a crossover and clicking Add a track widens the crossover too, and charges for it. The second click can break a planned line. Found 12-21 by the standing check t3166, fault read in the code by Neon. Also bring that check's outdated counts up to date. Neon, about 50 min; needs a short plan.
+  - Context: Picking a crossover on its own and clicking + widens it like track, and charges for it. The second click can break a planned line. Found 12-21 by the standing check t3166, fault read in the code by Neon. Also bring that check's outdated counts up to date. Neon, about 50 min; needs a short plan.
   - Goal: Adding tracks to a stretch with a crossover never widens or charges for the crossover, and the line on it keeps its status
   - Other: notes/T-7345.md
 - T-7350 [P1] {L:track-rework} 0.4 saves where single track splits into double convert whole (taking, 2026-12-21, agent t7350)
   - Context: Her 12-21: "people say that when they have this it breaks on conversion". Every 0.4 player meets this at the merge. Neon is finding the cause and the reports first.
   - Goal: A 0.4 save with single track splitting into double opens with its lines still running
-- T-7351 [P3] {L:track-rework} Set selected track to single or double
-  - Context: Her 12-21: consider bringing back selecting track and clicking Single or Double, "unless this adds a lot of complexity". Some players want it back. Neon is working out what it would cost before she decides.
-  - Goal: She has the cost and the hard cases, and says build or not
 - T-7352 [P2] {L:track-rework} {after:T-7334} Stop edits keep a running line on built track
   - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, or switching the driving side, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 60 min; needs a short plan.
   - Goal: Editing a running line's stops never moves it onto track that isn't built while a built way exists

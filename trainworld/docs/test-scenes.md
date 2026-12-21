@@ -56,6 +56,7 @@ A test's empty world comes from the same file's start helpers (`api_bare`, `api_
 
 ## Her saves
 
+- `artifacts/trainworld/scratch/t7350/fetched/new-york-2-0.4.save` and `new-york-2-converted.save` (hers, 12-21, copies of Downloads `trainsworld-new-york-2-day-1.save` and `trainsworld-trainsworld-new-york-2-day-1-day-1.save`; T-7350): single track turning into double, before and after converting; 48th Av and Middle Village come out bent inside the station.
 - `artifacts/trainworld/scratch/t7261/fetched/sao-paulo-day-926.save` (her 12-20, copy of Downloads `trainsworld-1581360765879713963-1-trainsworld-sao-paulo-day-925-day-926.save`; T-7261): an 11-24 km/h hairpin near Palmeiras-Barra Funda that was drawn and constructed.
 - `C:\Users\anita\Downloads\trainsworld-trainsworld-warsaw-day-356-day-378.save` (T-7205). Pin track reach on Line 3 approaching Legionowo to compare the western and eastern platforms.
 

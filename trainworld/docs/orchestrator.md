@@ -56,6 +56,8 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
 - **Tooling freeze** (her 12-07, until 12-14): a tooling change only if it deletes more than it adds or closes a real data-loss
   risk. Filed tooling tasks that fail that wait (T-5757, T-5752, T-5760).
 - **Core cap:** changes only on her explicit word (`cores.py cap`).
+- **Command output:** cut at 8,000 characters for every Claude session here (`bashOutputMaxChars` in `.claude/settings.json`, a trial, her 12-21); the rest
+  is in the file it names. Read whole docs with the Read tool, one at a time.
 - **Where orchestrator sessions run:** the Claude desktop app, account 1. App sessions have no Code Mode REPL and no advisor:
   background work runs as background shell commands and Monitor, a Claude review as `claude_audit.py --model opus`. Sessions
   message only sessions on their own account.
