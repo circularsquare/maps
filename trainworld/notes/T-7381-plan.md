@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-21 16:41 (orchestrator, to t7381):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t7381-T-7381-code-written-20261221163354242854-opus.md). Finish the tests, notes and changelog.
 
+**Call made mid-build, 12-21 17:01 (orchestrator, to t7381):** The watch saw t7350b_singapore_split_lines_run fail three runs in a row. The first two were the test's own key, fine. The third looks different: one single at about (11336454,301934)-(11336520,301921) is 0 in the converted beta save and 1 in the 0.4 one, with one piece on each side, so no key clash explains it. Before any further run, find out by reading what writes that value on each path (the 0.4 load and the beta save's level-41-and-up load) and what 0 means there: both ways allowed, never set, or a two-way single that 0.4 only used one way. Write that in notes/T-7381.md. Then one run that prints every mismatch as a table (place, 0.4 value, beta value, piece count, running lines over it) instead of stopping at the first. If the beta save itself holds 0 there (the information is gone from the file) and no line runs the wrong way or stops, the test should compare only what the file still holds: say so with the count and ask me before changing what it compares. If the load loses it, that is a fault in this task's code: fix it at the load. Ask with question.py if neither fits.
+
 **For Anita: nothing.** No track rule is added or reworded, no goal is made less true, and nothing visible is unasked for.
 
 Written 12-21 against master 7f5fa346d and T-7360 as its Opus review changes it (`artifacts/trainworld/review/t7360-opus-review-1335.md`,
