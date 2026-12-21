@@ -1475,7 +1475,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   when its game has points there, valued at their sum there. Twelve cards a page, each a shared schematic painted
   small with its title in bold and the player's name after it in grey, their flag after the name, smaller (12 x 9 px) to match it (a share from before titles shows the name alone, in bold, the flag after it at 16 x 12),
   its biggest city in the place, points, lines and stations (the game's own counts,
-  bus and ferry included, as the saves list shows them). A card opens the drawing to pan and zoom, with the
+  bus and ferry included, as the saves list shows them). On opening a card, the counts end with the release
+  the network was shared from, using the saves menu's version tag. For shares without a recorded release,
+  the date last shared gives the series (v0.3 or v0.4). A card opens the drawing to pan and zoom, with the
   **Calculate trips** tick and View (both when the sharer let others open a copy), Copy link, Report and the heart.
 - **Search** (T-3224): a box at the right end of the tabs' row (on a phone, beside the place picker), placeholder
   "Search", shown only when `/noritetsu/config` says `trainworldCommunitySearch`. Sent as the list's `q` once typing

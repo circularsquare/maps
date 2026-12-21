@@ -3,6 +3,8 @@
 // and its dialog. Nothing shows unless the server's `trainworldCommunity` is on (game/community.ts). Names reach the
 // page only through Preact's text and the canvas's fillText, never as HTML.
 
+import { shareRelease } from "../game/release";
+import { ReleaseTag } from "./ReleaseTag";
 import { FindInput } from "./FindInput";
 import { composing } from "../game/keys";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -252,7 +254,7 @@ function Detail({ row, onBack, onChange }: { row: ShareRow; onBack: () => void; 
       <div class="cm-detail-who">
         <Heading row={row} />
         <PointsLine row={row} />
-        <div class="small muted num">{t("savesPanel.lines", { count: row.lines })} · {t("savesPanel.stations", { count: row.stations })}</div>
+        <div class="small muted num">{t("savesPanel.lines", { count: row.lines })} · {t("savesPanel.stations", { count: row.stations })}<ReleaseTag release={shareRelease(row)} /></div>
       </div>
       <div class="cm-detail-acts">
         {row.mine && <button type="button" class="btn text cm-share-again" onClick={() => setMsg(shareAgain(row))}><Icon.share />{t("community.again")}</button>}

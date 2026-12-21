@@ -107,7 +107,7 @@ function playedBefore(): boolean {
 /** T-2810: the newest update, with its changelog and a way to hide it (ui/updates.ts). */
 function UpdateRow({ onChangelog }: { onChangelog: () => void }) {
   const [update, setUpdate] = useState(updateToShow);
-  if (!update) return null;
+  if (!update?.line) return null;
   const hide = () => { dismissUpdate(update.version); setUpdate(null); };
   return <div class="start-update">
     <span class="start-update-line">{t(update.line)}</span>
