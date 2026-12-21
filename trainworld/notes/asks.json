@@ -14,21 +14,5 @@
     "since": "2026-12-21",
     "by": "orch0",
     "role": "main"
-  },
-  {
-    "id": "a-2026-12-21-5",
-    "title": "is the 0.2 zoom swap at Woodside (16.2",
-    "text": "Ask Anita: is the 0.2 zoom swap at Woodside (16.2 to 16.4, rows 1 and 2 of line-mockup-g-zoom.png) short enough, or should it be a timed animation that can't stop halfway? I'd start with 0.2. (from r-a241cdd9 T-7302, report)",
-    "since": "2026-12-21",
-    "by": "T-7302 line pictures round G",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-21-6",
-    "title": "in Traffic at zoom 14 the Midtown avenues'",
-    "text": "Ask Anita: in Traffic at zoom 14 the Midtown avenues' strokes are wider than the space between them; keep them touching as one band, or make Traffic strokes narrower zoomed out? I'd keep them. (from r-a241cdd9 T-7302, report)",
-    "since": "2026-12-21",
-    "by": "T-7302 line pictures round G",
-    "role": "main"
   }
 ]

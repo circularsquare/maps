@@ -213,7 +213,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7237 [P2] {L:edit-speed} {after:T-7192 and T-4485} {goal:P1} Train work after an edit reads only reached lines
   - Context: Landing 12c of notes/T-6567-plan.md: the owed follow-up still reads every line (before_edit, note_changes, line_rates_all, ahead, demand_view, capacity walks, cars_needed). A 60 min read-only Opus plan first, then about two Neon landings.
   - Goal: Train work after an edit grows with the lines it reached, not the save
-- T-7238 [P2] {L:edit-speed} {goal:P1} Copy line and Construct's ground wait at the click
+- T-7238 [P2] {L:edit-speed} {goal:P1} Copy line and Construct's ground wait at the click (taking, 2026-12-21, agent t7238)
   - Context: Landing 12d of notes/T-6567-plan.md: copy_line becomes one edit through run_answered, taking the badge and headways the worker sets after it; the worker's whole-save loops go (groundForBlueprint, tidyLineFares, copy name loop, next_line_name). Astra, about 60 min.
   - Goal: Copying a line and Construct's ground wait do not grow with the save
   - Other: Plan: notes/T-6567-plan.md
@@ -662,7 +662,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Old node stations had no pinned position; anchor stations replaced them (T-3953, T-3961). Old saves mostly convert on load (merge_old_stations rolls back if a line breaks). About 100 lines remain in passing.rs, net/stations.rs and movePlan.ts.
   - Goal: The unpinned node-station paths are deleted and old saves convert on load into anchor stations, including those that roll back today.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7288 [P2] {L:track-simplify} Delete the edge through-point track model
+- T-7288 [P2] {L:track-simplify} Delete the edge through-point track model (taking, 2026-12-21, agent t7288)
   - Context: Edges used to bend through a stored through-point; PI-corner curves replaced that (T-079, T-092). Old saves do not convert: the old edge stays until the player reshapes it. About 60 lines remain in net.rs, net/edit.rs, wasm/edits.rs and edgeEdit.ts.
   - Goal: The through-point model is deleted and old saves convert on load into PI-corner curves.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
@@ -806,7 +806,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Complexes were once joined along a straight axis; the drawn platform centre-line replaced it (T-1859). Old saves are not converted: the old rule is re-checked on every derive so old complexes don't split. About 25 lines remain in complexes.ts, complexBuilder.ts and links.ts.
   - Goal: straightOffsets is deleted and old saves convert on load into complexes built on the drawn centre-line.
   - Other: artifacts/trainworld/review/old-models-and-tests-2026-12-20.md
-- T-7294 [P3] {L:cleanup} Track networks start in Mercator
+- T-7294 [P3] {L:cleanup} Track networks start in Mercator (taking, 2026-12-21, agent t7294)
   - Context: Landing L2 of notes/T-7289-plan.md: new and loaded networks are always Mercator; set_empty_frame and the Equirect branches go. Calls (orch 14, 12-20, reversible): realsave.rs builds real starts in Mercator (held-saves pins redone with the reason); bench.rs moves too, its perf figures start a new baseline. Neon, about 60-90 min. A test whose value moves beyond float noise is reported.
   - Goal: No live track network is ever in an old frame, and about 100 lines of frame code are gone
 - T-7309 [P3] {L:cleanup} Delete the last old speed comparison switches in the app
@@ -934,6 +934,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7325 [P3] {L:checks} Repair standing check smoke.mjs
   - Context: smoke.mjs failed on 722e972e04a802eb3ca748af3b4682e48fe7f8f2, last passed never. Log artifacts/trainworld/standing/2026-12-21T02-48-39-557Z/smoke.mjs.retry.log cores: 3 (4,5,15, mask 0x8030), from the ledger, demandWorkers 2 FAIL smoke check ran readdir is not defined SMOKE FAILED: 5 of 20 checks, 708 s
   - Goal: Each listed check passes on master or is deleted if nothing needs it.
+- T-7328 [P3] {L:checks} A rebase settles files master already deleted
+  - Context: A worker can't delete files, so a rebase that stops on a file master deleted and the tree only touched waits for the orchestrator (net/copy.rs, t756-reach.mjs, three benches, all on 12-21). agent-tree.mjs continue should offer to take master's deletion and print what the tree's change to it was.
+  - Goal: A worker settles a deleted-on-master conflict itself, and the dropped change is printed so nothing is lost unseen
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
