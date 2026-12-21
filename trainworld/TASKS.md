@@ -261,10 +261,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7173 [P2] {L:solve-speed} Fix the source of the bad crowding load twstats names
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
-- T-7392 [P3] {L:solve-speed} Crowding after an edit starts from the last loads
-  - Context: T-7355: an edit that changes service clears every period and runs crowding again from free flow, 2-3 rounds each. Starting from the loads before the edit could save up to 9 of 15 period rounds on Berlin and 11 of 17 on New York, on edits only, not on load. Figures may move a little; say by how much.
-  - Goal: Calculating trips after an edit takes fewer crowding rounds
-  - Other: notes/T-7355.md
 
 ## Interface
 - T-3744 [P3] {L:fares} Fare per stop made
