@@ -1,5 +1,7 @@
 # T-7347 plan: lines thin gradually, and only near a real overlap
 
+**Call made mid-build, 12-21 10:19 (orchestrator, to t7347):** Your reading was right: 441 is the tight end and the model holds. notes/T-7347-plan.md on master is corrected (commit 67440d005): step 0 is now your findings plus a table of the expected green widths, and there is no stop rule left in it. Bring that plan into your tree with node trainworld/checks/agent-tree.mjs rebase t7347, then build steps 1 to 7 and the tests as written. Compare your Zachodnia pictures with the plan's width table; a mismatch means find and fix it, not stop. The expected-result changes and the full picture list are approved as told before, both zoom sweeps included, and look for loose or broken lines in the Woodside sweep. Keep your step 0 notes in notes/T-7347.md.
+
 **Step 0 is answered, 12-21 (planner, from notes/T-7347.md in the t7347 tree). The model holds and is unchanged. Start at step 1; don't measure again.** This replaces "Step 0 stays
 mandatory" in the call below. Changed here: step 0, the first line for Anita, why 250 m, the Zachodnia numbers, the "lone line thin" fault and the stop rules.
 
