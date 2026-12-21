@@ -15,7 +15,7 @@ import {
 } from "../game/demand";
 import { isMemoryFailure } from "../game/loadText";
 import { demandRecovered } from "../game/crashCount";
-import { gameLoadArmed, markAlive, markStep, memoryResolve } from "../game/loading";
+import { markAlive, markStep, memoryResolve } from "../game/loading";
 import { loadPace } from "../game/loadBar";
 import { PERIODS, periodsMatch } from "../game/periods";
 import { perfOff } from "../perfFlags";
@@ -111,9 +111,9 @@ export class DemandClientSolve {
       return;
     }
     this.h.packs.closeStrays();
-    // T-4199: nothing is sent while a game load's network is on its way: the network in hand or waiting is the last
-    // game's (a solve of it with the packs opened ahead of the load ended the load's focus pool with its final)
-    if (gameLoadArmed()) return;
+    // T-4199: nothing is sent while a game load's network is on its way (including packs opened ahead of `loaded`): the
+    // network in hand or waiting is the last game's (a solve of it with those packs ended the load's focus pool early)
+    if (this.h.packs.netOnItsWay()) return;
     // T-325: a solve waits for, and covers, the cities stations reach and those opened in every
     // worker; a zone opened bare is never waited for and starts no solve
     if (this.h.waiting) {
