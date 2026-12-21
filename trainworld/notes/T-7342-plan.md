@@ -1,5 +1,7 @@
 # T-7342 plan: the switched-off price comes from Construct's own quote
 
+**Call made mid-build, 12-21 14:33 (orchestrator, to t7342):** Review passed (C:\Users\anita\projects\maps\artifacts\trainworld\review\t7342-T-7342-code-written-20261221142922897403-neon.md). Finish the tests, notes and changelog.
+
 **Call after the plan check, 12-21 (orchestrator; notes/T-7342-check.md point 2):** where no trial runs (nothing to construct, or a refused trial), take the unbuilt cost from the cached totals the network already keeps (`kept.costs`), not from `blueprint_cost()`, which walks the whole network and would run on every edit while the Build tab is open. Check first that the cache is current at that point.
 
 Written 12-21 by a read-only planner against master (d4bece875 and later) and tree t7329's commit 36fe74e40, which isn't on master yet. Nothing was built or run; minutes are estimates.
