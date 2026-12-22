@@ -36,10 +36,11 @@ import { TRAITS } from "./editTraits";
 import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
 import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, FOLD_SPLIT, holdClip, freeEnds, issues, MOVE_REFUSED, newLineShape, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
-import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
+import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
-import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState } from "./clockMain";
+import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces } from "./clockMain";
+import { whenPlaced, type PlacePass } from "./linePlaces";
 import { bookTrains, canSettle, gameNow, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
 import { regionEntries } from "./ledgerStore";
 import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, SAVE_PANIC, stopModel } from "./clockPanic";
@@ -122,6 +123,13 @@ function rowsSoon() {
 // longer in hand is dropped (the message that ran the follow-up may open another, whose restart clears riders)
 // (T-4281: a question kept so is answered empty, as one the model cannot answer is)
 whenStateWent((msgs) => { for (const k of msgs) enqueue(k.m, k.game); });
+// in the queue and once the game is open, so never inside a load or an edit
+whenPlaced((pass) => { cs.messages = cs.messages.then(() => ready).then(() => placesCame(pass)).catch((err) => queueError(err, "line places")); }); // i18n-ignore: diagnostics
+function placesCame(pass: PlacePass) {
+  if (!cs.api) return;
+  if (followUp) return whenNoneWaits(() => placesCame(pass));
+  if (takePlaces(pass)) later({ net: true, name: false, service: false, trips: false, path: false, early: false, at: performance.now() }, () => {}, () => {}, null, 0);
+}
 onmessage = (e: MessageEvent<ToClock>) => {
   const msg = e.data;
   if (msg.kind === "freezeTrace") {

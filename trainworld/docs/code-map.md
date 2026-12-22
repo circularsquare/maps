@@ -91,7 +91,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 ### src/track/wasm/
 
 - `src/track/wasm.rs`: `TrackApi` struct, helpers, core exports
-- `places.rs`, `line_places_tests.rs`: stored line places in polyline point order
+- `places.rs`: the place table's row size and scale, checked against the app's
 - `across.rs`: one station across parallel pieces
 - `beside.rs`: routing track beside existing track
 - `boarding.rs`: boarding, arrivals, transfers, holidays
@@ -465,6 +465,7 @@ Network diagram (docs/ui-diagram.md).
 - `clockGround.ts`, `roadFeed.ts`: on-demand water, terrain, streets, zoom-14 roads
 - `clockSaves.ts`, `clockSaveOpen.ts`, `slots.ts`, `saveFile.ts`, `cloud.ts`, `versions.ts`: save format, IndexedDB slots, leases, cloud sync, versions
 - `stateRows.ts`, `stateRowsParts.ts`, `stateRowsPhases.ts`, `rowLog.ts`, `infoRows.ts`, `valuePatch.ts`: incremental row caching and patches
+- `linePlaces.ts`, `linePlaces.worker.ts`: with `?places=1`, the whole network's line layout in a worker of its own, and which result may show
 - `regions.ts`, `platformLines.ts`, `ledgerStore.ts`, `ledgerFold.ts`, `lineProfile.ts`: dirty regions, platform lines, money ledger store and folding, line cross-sections
 
 #### Demand workers

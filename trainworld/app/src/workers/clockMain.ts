@@ -1,4 +1,3 @@
-import { placesOn } from "../map/linePlace";
 // The state built for the main thread, and sending it (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
@@ -16,7 +15,8 @@ import { packCross } from "../map/markData";
 import { alignList, StateRows, upgradesOf, type RowEnv } from "./stateRows";
 import { PlatformLines } from "./platformLines";
 import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineRails } from "./protocol";
-import { lineRailsOf, linesById, railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
+import { askPlaces, settlePass, type PlacePass } from "./linePlaces";
+import { lineRailsOf, linesById,railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
 import { buildSnapshot, busRow, complexOfNodes, demandState, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
@@ -77,7 +77,8 @@ const railMerc = new Map<number, PlaneRails>();
 let railStale: Set<number> | null = null;
 /** the rows the rails were last read beside: a piece whose row changed (its tracks, its stations' spreads) reads again */
 let railRows: readonly ClockEdge[] = [];
-/** T-5853: the sim's drawn rows (`line_polylines`) per rail line, re-read for the lines whose row changed in the reads since. */
+/** T-5853: the sim's drawn rows (`line_polylines`) per rail line, re-read for the lines whose row changed in the reads
+ * since, with their places once a layout of these rows is in (`takePlaces`). */
 const lineRails = new Map<number, LineRails>();
 let lineRailsRead = -1;
 /** T-4075: each line's run 0 bends (`bendsOf`), made with its `lineMerc` */
@@ -471,11 +472,12 @@ function railLists(a: TrackApi, edges: readonly ClockEdge[]) {
 function lineLists(a: TrackApi, lines: readonly ClockLine[]): ReadonlyMap<number, LineRails> {
   const since = stateRows.changedSince(lineRailsRead, 2);
   const ids = since ?? new Set(lines.map((line) => line.id));
-  if (!since) for (const id of lineRails.keys()) if (!ids.has(id)) lineRails.delete(id);
   const put = (id: number, buf: Float64Array | undefined) => {
-    if (!buf) lineRails.delete(id);
-    else if (!sameBytes(lineRails.get(id)?.key, buf)) lineRails.set(id, lineRailsOf(buf, worldOf, placesOn ? a.line_places_of(Uint32Array.of(id)) : undefined));
+    if (sameBytes(lineRails.get(id)?.key, buf)) return;
+    if (buf) lineRails.set(id, lineRailsOf(buf, worldOf));
+    else lineRails.delete(id);
   };
+  if (!since) for (const id of lineRails.keys()) if (!ids.has(id)) put(id, undefined);
   const missing: number[] = [];
   for (const id of ids) {
     const rows = stateRows.stampedRows.get(id);
@@ -495,8 +497,16 @@ function lineLists(a: TrackApi, lines: readonly ClockLine[]): ReadonlyMap<number
   }
   stateRows.stampedRows.clear();
   lineRailsRead = stateRows.readNumber;
+  askPlaces(lineRails);
   // (a copy: a network build part way through when the next state is read keeps the rows it began with)
   return new Map(lineRails);
+}
+
+/** Keep a finished layout's places. Whether any line is drawn elsewhere for it. */
+export function takePlaces(pass: PlacePass): boolean {
+  const moved = settlePass(lineRails, pass, worldOf);
+  for (const [id, lr] of moved) lineRails.set(id, lr);
+  return moved.size > 0;
 }
 
 /** T-5853: the kept drawn rows per rail line, or null while behind the model. */

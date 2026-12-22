@@ -93,14 +93,14 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     writeBandEnd(band, 1, 0, 0, 0, side * 3.5, write);
     writeRailOff(band, 1, 0, side * 3.5);
     const lane = Math.round(1.75 * LANE_ONE);
+    const line = { key, rows: [before, after], strokes: [pair] };
     const cut = {
-      rails: key, rowSegs: Int32Array.of(0, 1, 1, 2),
+      rails: line, rowSegs: Int32Array.of(0, 1, 1, 2),
       strokes: {
         band, seg: Float32Array.of(0, 0, 100 * k, 0, 100 * k, y, 200 * k, y),
         lane: Uint8Array.of(lane, lane, 0, 0), flags: Float32Array.of(0, 0),
       },
     } as unknown as LineEntry;
-    const line = { key, rows: [before, after], strokes: [pair] };
     const check = () => drawnJoinBreaks(new Map([[1, line]]), new Map([[1, cut]]), Uint32Array.of(1));
     const gaps = check();
     assert(!gaps.length, `lone member at 7 m cut: ${JSON.stringify(gaps)}`);
@@ -122,10 +122,11 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
       places[i * PLACE_STRIDE + 6] = PLACE_SCALE;
       places[i * PLACE_STRIDE + 21] = 3 * PLACE_SCALE;
     }
-    const entry = { rails: key, rowSegs: Int32Array.of(0, 1, 1, 2), strokes: {
+    const line = { key, rows, strokes: [] };
+    const entry = { rails: line, rowSegs: Int32Array.of(0, 1, 1, 2), strokes: {
       band, places, seg: Float32Array.of(0, 0, k, 0, k, 0, 2 * k, 0), lane: new Uint8Array(4), flags: new Float32Array(2),
     } } as unknown as LineEntry;
-    const gaps = () => drawnJoinBreaks(new Map([[1, { key, rows, strokes: [] }]]), new Map([[1, entry]]), Uint32Array.of(1))
+    const gaps = () => drawnJoinBreaks(new Map([[1, line]]), new Map([[1, entry]]), Uint32Array.of(1))
       .filter(b => b.cause === "drawn gap");
     assert(!gaps().length, "same vector at every key");
     places[3] = PLACE_SCALE;
@@ -162,14 +163,14 @@ assert(Math.abs(g9.gap - 16) < 1e-9 && g9.gap > g9.threshold, `16 px step should
     ]),
   };
   const lr: LineRails = { key, rows, strokes: [pair0, pair1] };
-  const entry = { rails: key, strokes, rowSegs: new Int32Array([0, 1, 1, 2, 1, 2, 0, 1]) } as unknown as LineEntry;
+  const entry = { rails: lr, strokes, rowSegs: new Int32Array([0, 1, 1, 2, 1, 2, 0, 1]) } as unknown as LineEntry;
   const parted = drawnJoinBreaks(new Map([[1, lr]]), new Map([[1, entry]]), new Uint32Array([1])).filter((b) => b.cause === "parted rails");
   assert(parted.length === 0, `pair-crossover cut should not report parted rails on either run, got ${JSON.stringify(parted)}`);
 
   // Control: if the first row is on the host piece itself (not a pair crossover), the 0.76 m rail offset IS reported.
   const hostRows: DrawnLineRow[] = [makeRow(0, 0, 11, 0, 0, 0, xoBefore), makeRow(0, 1, 13, 0, 1, 0, xoAfter)];
   const hostLr: LineRails = { key, rows: hostRows, strokes: [pair0, pair1] };
-  const hostEntry = { rails: key, strokes, rowSegs: new Int32Array([0, 1, 1, 2]) } as unknown as LineEntry;
+  const hostEntry = { rails: hostLr, strokes, rowSegs: new Int32Array([0, 1, 1, 2]) } as unknown as LineEntry;
   const hostParted = drawnJoinBreaks(new Map([[1, hostLr]]), new Map([[1, hostEntry]]), new Uint32Array([1])).filter((b) => b.cause === "parted rails");
   assert(hostParted.length === 1 && Math.abs((hostParted[0].size?.value ?? 0) - 0.76) < 0.02,
     `host-piece 0.76 m rail offset should report parted rails, got ${JSON.stringify(hostParted)}`);

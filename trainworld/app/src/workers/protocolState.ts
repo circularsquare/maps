@@ -500,7 +500,8 @@ export interface EdgeRails { tracks: Float64Array[]; keys: number[]; order: numb
 export interface DrawnLineRow { run: number; entry: number; piece: number; key: number; dir: number; from: number; to: number; flags: number; appEntry: number; stretch: number; branch: number; drawnBy: number; places?: Int16Array; across: Float32Array; mid?: Float32Array; lane: number | Uint8Array; pts: Float64Array }
 /** T-5854: a rail line's drawn rows: its routed rows (`rows`, each on its own rail) and (T-6004, track-rules E19) its
  * stroke rows, one per stretch of track two or more routed rows run over; `key` the clock worker's kept buffer they were
- * read from, the same array while the line's rows are, at whatever draw anchor */
+ * read from, the same array while the line's rows are, at whatever draw anchor. Never changed: new rows or places make a
+ * new object. With places, the points have more among them than the sim's. */
 export interface LineRails { key: Float64Array; rows: readonly DrawnLineRow[]; strokes: readonly DrawnLineRow[] }
 
 /** Edges, rails and samples stay in world units until posted (map/geo.ts). */

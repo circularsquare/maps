@@ -719,8 +719,8 @@ export interface LineEntry {
   /** run 0 and run 1 paths (`runPathOf`, `backPathOf`) that `firstStroke`/`backStroke` and windows were built for */
   runPath: number[];
   backPath: number[];
-  /** T-5854: the rows its strokes were drawn from (`LineRails.key`), undefined for a line drawn on its pieces */
-  rails: Float64Array | undefined;
+  /** T-5854: the rows and places its strokes were drawn from, undefined for a line drawn on its pieces */
+  rails: LineRails | undefined;
   /** [first, end) in strokes per routed row, including rows sharing a stroke. */
   rowSegs: Int32Array;
   /** T-4037: per entry of `runPath`, the window of its piece its rows run (`ClockLine.windows`' format), empty for none */
@@ -987,7 +987,7 @@ export interface SampleTables { table: Float32Array; stroke: Int32Array; lane: F
 export interface LinesCacheView {
   lines: Map<number, LineEntry>;
   samples: Map<number, LineSamples>;
-  edgeRows: Map<number, { row: ClockLine; key: Float64Array | undefined }>;
+  edgeRows: Map<number, { row: ClockLine; rails: LineRails | undefined }>;
   bandIn: Map<number, BandLine>;
   plans: Map<number, SlotStroke[]>;
   tables: SampleTables | null;
@@ -1135,7 +1135,7 @@ export function buildLines(
   const railsOf = (l: LineRow) => drawnRailsOf(r, l);
   const lineKept = (l: LineRow) => {
     const was = cache.edgeRows.get(l.id);
-    return diff && was?.row === l && !touched.has(l.id) && was.key === railsOf(l)?.key;
+    return diff && was?.row === l && !touched.has(l.id) && was.rails === railsOf(l);
   };
   /** the key of the track the first row of `v` is on, -1 none */
   const keyOf = (lr: LineRails, v: number[] | null | undefined) => lr.rows[v?.[0] ?? -1]?.key ?? -1;
@@ -1397,10 +1397,10 @@ export function buildLines(
     const runPath = lr ? runPathOf(l) : l.path, backPath = backPathOf(l.runRows);
     const sameRow = cache.edgeRows.get(l.id)?.row === l;
     // (T-4153: a line whose row is the one its piece was made for, over the same pieces of track, in the same slots, is as it was)
-    if (!c || c.colour !== drawId || c.rails !== lr?.key || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || !sameNumbers(c.path, l.path) || !sameNumbers(c.runPath, runPath) || !sameNumbers(c.backPath, backPath) || !sameNumbers(c.stops, l.stops))) || (!loopSame && !lineKept(l) && !(lr ? lr.rows.every((q) => keptEdge(q.piece)) : l.path.every((p) => keptEdge(p >> 1)))) || c.slots !== slots) {
+    if (!c || c.colour !== drawId || c.rails !== lr ||(!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || !sameNumbers(c.path, l.path) || !sameNumbers(c.runPath, runPath) || !sameNumbers(c.backPath, backPath) || !sameNumbers(c.stops, l.stops))) || (!loopSame && !lineKept(l) && !(lr ? lr.rows.every((q) => keptEdge(q.piece)) : l.path.every((p) => keptEdge(p >> 1)))) || c.slots !== slots) {
       netWork.lines++;
       const plan = plans.get(l.id)!, made = lr ? rowStrokes(l, lr, runPath, backPath, plan, slots) : pieceStrokes(l, plan, slots);
-      c = { ...made, path: l.path.slice(), runPath, backPath, rails: lr?.key, stops: l.stops.slice(), running: l.running, fast: l.fast, tram: l.tram, slots, colour: drawId };
+      c = { ...made, path: l.path.slice(), runPath, backPath, rails: lr, stops: l.stops.slice(), running: l.running, fast: l.fast, tram: l.tram, slots, colour: drawId };
     }
     linesSeen.set(l.id, c);
     lineParts.push(c);

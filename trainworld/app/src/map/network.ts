@@ -78,7 +78,7 @@ export {
 
 interface IndexedLine {
   row: ClockState["lines"][number];
-  key: Float64Array | undefined;
+  rails: LineRails | undefined;
   pieces: Set<number>;
 }
 
@@ -327,9 +327,9 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   const put = (id: number, now: IndexedLine) => { for (const e of now.pieces) { let v = el.get(e); if (!v) el.set(e, (v = new Set())); v.add(id); } };
   for (const l of lb.allLines) {
     const was = er.get(l.id), rails = drawnRailsOf(s.render, l);
-    if (was && was.row === l && was.key === rails?.key) continue;
+    if (was && was.row === l && was.rails === rails) continue;
     if (was) unput(l.id, was);
-    const now = { row: l, key: rails?.key, pieces: rowEdges({ row: l, rails }) };
+    const now = { row: l, rails, pieces: rowEdges({ row: l, rails }) };
     put(l.id, now);
     er.set(l.id, now);
   }

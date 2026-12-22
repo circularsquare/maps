@@ -117,7 +117,7 @@ export function drawnJoinBreaks(rails: ReadonlyMap<number, LineRails>, entries: 
   const out: I5Break[] = [];
   for (const line of ids) {
     const lr = rails.get(line), entry = entries.get(line);
-    if (!lr || !entry || entry.rails !== lr.key) continue;
+    if (!lr || !entry || entry.rails !== lr) continue;
     const pair = (r: DrawnLineRow) => (lr.strokes[r.drawnBy]?.flags & LINE_PAIR) !== 0;
     for (let i = 1; i < lr.rows.length; i++) {
       const p = lr.rows[i - 1], q = lr.rows[i];

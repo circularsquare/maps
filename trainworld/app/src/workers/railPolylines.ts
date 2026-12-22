@@ -193,6 +193,26 @@ export function linesById(buf: Float64Array): Map<number, Float64Array> {
   return out;
 }
 
+/** How many points one line's packed rows (`linesById`) hold */
+export const drawnPoints = (buf: Float64Array) => (buf.length - packed(buf, LINE_STRIDE).pt(0)) / LINE_PT_STRIDE;
+
+/** One packed `line_polylines` of each line's own (`linesById`, which takes it apart again) */
+export function joinLines(lines: readonly Float64Array[]): Float64Array {
+  const out = new Float64Array(lines.reduce((n, buf) => n + buf.length - 1, 1));
+  out[0] = lines.reduce((n, buf) => n + buf[0], 0);
+  const p = packed(out, LINE_STRIDE, LINE_PT_STRIDE), FIRST = LINE_STRIDE - 2;
+  let row = 0, pt = 0;
+  for (const buf of lines) {
+    const q = packed(buf, LINE_STRIDE);
+    out.set(buf.subarray(q.row(0), q.pt(0)), p.row(row));
+    out.set(buf.subarray(q.pt(0)), p.pt(pt));
+    for (let k = 0; k < q.n; k++) out[p.row(row + k) + FIRST] += pt;
+    row += q.n;
+    pt += drawnPoints(buf);
+  }
+  return out;
+}
+
 export function linesDiffer(kept: ReadonlyMap<number, LineRails>, fresh: ReadonlyMap<number, Float64Array>, ids: Uint32Array): number[] {
   const out: number[] = [];
   for (const id of ids) if (!sameBytes(kept.get(id)?.key, fresh.get(id))) out.push(id);
