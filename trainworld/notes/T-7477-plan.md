@@ -132,18 +132,17 @@ With `?places=1`, a bundle that opens does not go back to its tracks. It switche
 - `trainworld/app/src/map/renderer.ts#place`, `#trainLook` and the uniform lists
 - `trainworld/app/src/map/pick.ts#topSeg`
 - `trainworld/app/src/map/drawnJoins.ts#bandViews`, `#drawnEnd`
-- `trainworld/app/src/map/oneWayMarks.ts`
 - `trainworld/app/src/map/networkEval.ts#tripAt`
 - `trainworld/app/src/map/testPlaces.ts`
 - `trainworld/app/src/workers/linePlaces.test.ts`
 - `trainworld/app/src/map/linePlace.test.ts`
-- `trainworld/app/src/map/strokeWidth.test.ts`
 - `trainworld/app/src/map/drawnJoins.test.ts`
 - `trainworld/app/src/map/networkEval.test.ts`
 - `trainworld/app/src/map/oneWayMarks.test.ts`
 - `trainworld/app/src/map/crossoverPick.test.ts`
-- `trainworld/app/src/map/bandConstants.test.ts`
 - `trainworld/docs/code-map.md`, `trainworld/docs/architecture.md` (the places paragraph)
+
+Edited last, once T-7347 has landed (its tree holds them): oneWayMarks.ts, strokeWidth.test.ts and bandConstants.test.ts, beside the files above.
 
 **T-7478**
 - `trainworld/sim/src/track/places/bundle.rs#strands`, `#add_run`
