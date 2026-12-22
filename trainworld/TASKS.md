@@ -563,6 +563,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22: 'i think beta saves would ideally just be merged into the main game when we release 0.5.1', and on Copy from beta: 'i dont think we should be able to copy from beta to non beta'. Beta saves live apart, in the browser and the account. A later beta is newer than the main game again.
   - Goal: Opening 0.5.1 lists a player's beta saves beside their others, none lost; Copy from beta is gone, and an older game never offers a newer beta's saves
   - Other: Picture: artifacts/trainworld/review/new-york-2-48th-av-2026-12-22/copy-from-beta.png. notes/T-5215.md, notes/T-7482.md
+- T-7491 [P1] {L:releases} What 0.4 saves lose on 0.5, measured against 0.4 (taking, 2026-12-22, agent t7491)
+  - Context: Her 12-22: 'compile something approximating a comprehensive list of cases', 'one of the most important things we can do now'. T-7363's sweep of 60 saves compared with 0.5.0.5, never with 0.4 itself. This opens each save in 0.4.7.4 and on master.
+  - Goal: One table of cases with how many saves and lines meet each, how bad it is and what the player is told, plus each save's before and after
+  - Other: notes/T-7363.md, notes/T-7455.md, artifacts/trainworld/scratch/t7363
+- T-7492 [P1] {L:releases} Every rule change a 0.4 save meets, from the code (taking, 2026-12-22, agent t7492)
+  - Context: The other half of T-7491: saves show only the cases they hold. Reading the code from 0.4.7.4 to master lists every conversion step, repair and changed rule, so the list also covers what no saved game we have contains.
+  - Goal: One list: each change, what the player sees, whether the update card tells them, whether a test or a save covers it, and what can go wrong
+  - Other: notes/T-7363.md, notes/T-7455.md, docs/track-rules.md, sim/save-levels
 - T-5456 [P2] {L:track-simplify} Line variants, several real lines shown as one
   - Context: Her 12-14: 'a design that lets you have line variants. which are basically just separate lines but they display as one line.' In 0.5: terminals with several platforms, and end loops run both ways (was T-5723). Branches and short trips reuse the same plumbing, maybe later. Not trips taken in turn. Design first; her words: notes/T-5456.md. Takes in T-6235: no 'build a terminal' advice where there is one.
   - Goal: A line can use several terminal platforms, or an end loop both ways, through variants that show as one line
