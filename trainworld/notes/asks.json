@@ -6,5 +6,29 @@
     "since": "2026-12-21",
     "by": "t7397",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-22-6",
+    "title": "after loading an older save, the game lists",
+    "text": "Ask Anita: after loading an older save, the game lists the lines that stopped. Should it also do that for newer saves, if a line stops while loading? The plan left this out. (from r-fb4c3f4f T-7429, report)",
+    "since": "2026-12-22",
+    "by": "t7429",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-22-11",
+    "title": "T-5382: which lag should pausing a city fix?",
+    "text": "The design says pausing cuts loading and the wait for trips a lot (up to half to two thirds on huge saves) but hardly changes how fast a click shows up or how panning feels. Which one do players mean? Defaults unless she objects: a line with any stop in a paused city stops whole; fares, running costs and upkeep all stop; ranked games may pause, with only running cities counted.",
+    "since": "2026-12-22",
+    "by": "orch16",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-22-12",
+    "title": "Accept Nigeria with no commuting cut?",
+    "text": "Nigeria is solved with no commuting cut, the last of the 18 countries. It fails one check: 0.29 commuters per 100 go to another zone (0.73 before), and the check wants at least 0.36. Trips over 10 km are 12.2% (13.2% before), inside your 9% rule; trips a person 2.86 (2.97 before).\nThe low figure is because Nigeria has only four zones in the game: Lagos (13.8M people), with no other zone near it to commute to, and Owerri, Aba and Aboh side by side in the southeast. Among those three it is about 0.9 per 100.\nAccept it? I'd say yes. If no, it goes back to its old data. A publish isn't held up either way: the world data saved at 11:55 has the other 17 countries and Nigeria's old data.\nLagos itself kept its old commuting, because a zone with no neighbours isn't touched by these runs. It needs building again on its own (same borders); I'd queue that next.",
+    "since": "2026-12-22",
+    "by": "world data orch 0",
+    "role": "world"
   }
 ]
