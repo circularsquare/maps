@@ -230,7 +230,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7247 [P3] {L:small-fixes} Ghost from a station's loose end starts there at once
   - Context: Her 12-20 answer to idea 3 of a-2026-12-20-9: 'yeah this is slightly annoying. if easy lets fix it'. Drawing from a station's loose end, the track ghost starts from the station's centre for a moment before the first answer comes back. From the T-6479 plan. If it isn't easy, say so and stop.
   - Goal: The ghost starts from the loose end from the first frame
-- T-7449 [P3] {L:small-fixes} Page translators don't break the line panel's timetable (taking, 2026-12-22, agent t7449)
+- T-7449 [P3] {L:small-fixes} Page translators don't break the line panel's timetable
   - Context: With a page translator on, the line panel can fail when the dots by a period's name appear late. On 0.4 it showed two timetables and never cleared (a player, 12-22). On 0.5 the panel shows an error instead. By reading. Wrap the label in its own element; about 15 min.
   - Goal: The timetable opens with a page translator on
   - Other: notes/panel-two-timetables-2026-12-22.md, LevelName in schedule.tsx. Check the same pattern elsewhere in the panel
@@ -539,7 +539,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-5382-plan.md
 - T-5653 [P3] {L:memory} Lighter memory setting for phones
   - Context: Report 1796354630: a setting to choose a lighter mode for phones. Safe if it does not change play.
-- T-7448 [P2] {L:memory} Huge connected networks use less memory calculating long trips
+- T-7448 [P2] {L:memory} Huge connected networks use less memory calculating long trips (taking, 2026-12-22, agent t7448)
   - Context: On a save with thousands of stations in one cluster, long trips keep up to 11 full columns per destination in memory, mostly zeros: about 600 MB by arithmetic at 7,200 stations, never given back. Found from a player's ideas, 12-22. Measure how full they are first; build only if they are most of the peak.
   - Goal: A 7,200 station cluster calculates with a few hundred MB less and the same riders
   - Other: notes/speed-ideas-2026-12-22.md, pass_window. Fusing the walks isn't worth it
@@ -701,10 +701,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A train may not turn back partway along a stretch that ends at a dead end, so it runs to the end first: 2.4 km and 100 s a round trip in one test. R27 has no such exception; it came in with T-5543 as an implementation choice. Found building T-7229.
   - Goal: A train turns back a train length past a switch on any built track, and a short stub still turns at its end
   - Other: notes/T-7229-diagnosis2.md 1 and 2. shunt_back, far_turn_run, shunt_short in shunt.rs. Can move routes on held saves: list them. After T-7438 or before, not beside
-- T-7444 [P3] {L:track-rework} Spacing trains evenly works on lines that rarely run
-  - Context: Space trains evenly guesses where a schedule period ends from any gap of 90 minutes, so a line that runs that rarely has every train held in place and nothing moves. Found by reading in the 12-22 patch survey. About 45 min.
-  - Goal: Trains are held only at a real period's first and last trip
-  - Other: notes/patch-survey-2026-12-22.md row 11. From T-7212, at_edge in auto.rs: read the periods, not the gap
 - T-7445 [P3] {L:track-rework} A few loaded lines keep routes twice as long
   - Context: Three lines in 2 of 40 held 0.4 saves run up to twice as long as they need to after the first load, for example Polska L24 at 6,260 s against 3,257. One more repair after the joins are converted would find the shorter routes, but the order tried made 12 other lines slower.
   - Goal: Those three lines load on their quick route and no held line gets slower

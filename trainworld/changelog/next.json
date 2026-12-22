@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c986",
+      "text": "Space trains evenly works on lines that run every 90 minutes or less often",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7444",
+      "by": "t7444",
+      "at": "2026-12-22T14:58:49Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c985",
       "text": "Fixed trains whose cars came apart and floated away from their line after a very sharp bend",
       "edited": null,
