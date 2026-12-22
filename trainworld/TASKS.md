@@ -195,7 +195,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Between places no road joins, every trip transit doesn't win is called No route, even with a route drawn above it that is too slow or dear. Waits for Anita on the word: Not traveling when a route is shown.
   - Goal: The trip panel never says No route beside a route it draws
   - Other: Cause, choices and drafts: notes/T-5906.md. Then a label change in the trip panel
-- T-5902 [P3] {L:small-fixes} Achievements wait for final figures (taking, 2026-12-22, agent t5902)
+- T-5902 [P3] {L:small-fixes} Achievements wait for final figures
   - Context: Discord 12-07 (Max Xiong): Money train awarded from a brief profit spike while trips were calculating; a newly met achievement is awarded at once. Live and master. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: An achievement is awarded only on figures after trips are calculated
 - T-6089 [P3] {L:small-fixes} Save panel drops two tooltips and says Save and Open
@@ -515,7 +515,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7433-plan.md, landing 2
-- T-7437 [P1] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back
+- T-7437 [P1] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back (taking, 2026-12-22, agent t7437c)
   - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Counted against today's drawing: 1,349-1,532 in New York became 11-16 at zooms 13.4 to 15, and 380 became 194 at 16.5. Worst: Vernon Blvd and Forest Hills.
   - Goal: On New York, no two lines cross and cross back within 300 m where their tracks barely cross
   - Other: Plan: notes/T-7437-plan.md. notes/T-7437-compare.md (list and pictures). Stopped build: tree t7437; its idea: notes/T-7437-design2.md
@@ -527,7 +527,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: At Hoboken (-74.0302, 40.7357) line 31 turns in a loop and comes back beside itself. A bundle keeps only one pass of each track, so in the new drawing its return leg lies under 13 other lines for about 280 m. T-7375's rule can't clear it, since the track is already in the bundle.
   - Goal: Both legs of line 31 are drawn clear of the other lines at Hoboken at zoom 15
   - Other: notes/T-7375.md, add_run in places/bundle.rs
-- T-7453 [P2] {L:track-drawing} {goal:L3} Warsaw's new drawing has no gaps in a line
+- T-7453 [P2] {L:track-drawing} {goal:L3} Warsaw's new drawing has no gaps in a line (taking, 2026-12-22, agent t7453)
   - Context: Anita's Warsaw save of day 382 opened with ?places=1 shows the red banner 'I5 drawn gap, found later: 22 places, worst line 3 S1 drawn 27.09 px apart (banded, z18.5)'. Never with today's drawing. Cause not looked into.
   - Goal: That save opens with no drawn gap banner in the new drawing
 - T-7461 [P1] {L:track-drawing} {after:T-7427} {goal:L3} Redraw 4b1, Traffic's places hold each line's width
@@ -699,10 +699,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Doubling a whole single track line leaves every train on the old track unless the player draws crossovers. Her 12-22: 'this crossover stuff seems like we are kinda creeping away from predictability', so the game adds no crossover here. At most it could say what is missing, and only if she asks.
   - Goal: A player who doubles a line knows trains need crossovers to reach the new track
   - Other: artifacts/trainworld/review/t7432-T-7432-code-written-20261222084308012934-neon.md answer 2. No plan wanted now
-- T-7447 [P3] {L:track-rework} Trains go as far as a waypoint on turnback track
+- T-7447 [P3] {L:track-rework} {after:T-7436} A line refuses waypoints its trains never reach
   - Context: A waypoint placed far along track where trains reverse past a switch is accepted, but trains turn a train length past the switch and never reach it. The marker then sits on empty track. Waypoints are matched by piece of track, not by place on it.
   - Goal: A line's trains pass every waypoint it accepts, or the click is refused
-  - Other: Review of T-7443, answer 4: artifacts/trainworld/review/t7443-T-7443-code-written-20261222091027003060-neon.md. vias.rs via_hits
+  - Other: Plan: notes/T-7447-plan.md
 - T-7455 [P1] {L:track-rework} Every line that stops while loading is listed (taking, 2026-12-22, agent t7455)
   - Context: Probed 12-22: five lines in 0.4 saves can't run under today's rules, and two of them stop without the player being told, because the check for lines that ran misses routes that skipped stops. The save's money record shows which lines took fares. Trying other crossovers wouldn't help any of the five.
   - Goal: A line that took fares in the save and doesn't run after loading is always in the list the player sees
