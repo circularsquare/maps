@@ -1,3 +1,8 @@
+**Settled after the first review, 12-22 (orchestrator; wins over the text below).** One rule decides every note about the drawn route: a route is **ridden** when transit trips are counted for the purpose and period shown and its share there is above 0. The heading's percent, the note above the route, the note under it, the row's percent and hover, and the map's hover all read that one value.
+- Ridden: today's notes (`LiftedNote` for a lifted route).
+- Not ridden: the reason (`NoRail`, "walking is quicker" and so on) or "Nobody takes this route at this time of day", one of them, never both, and no percent, "every transit user" or `busiestTip`.
+- While a route is drawn, no note says that none was found.
+
 # T-5906 plan: the best transit route always shows, and people who don't go are "Not traveling"
 
 Written against master 30650a615, from reading only. No tests, builds or game runs were done, and nothing was changed. There is no Write tool here, so this reply is the plan (for `notes/T-5906-plan.md`).
