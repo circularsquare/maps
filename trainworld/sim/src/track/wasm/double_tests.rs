@@ -14,13 +14,17 @@ fn mid_y(a: &TrackApi, e: u32) -> f64 {
     crate::track::geom::pos_at(a.w.net.edge_pieces(e), a.w.net.edge_len[e as usize] / 2.0).1
 }
 
-/// A built quad run, (0, 0) to (6000, 0) doubled up, with a station 1 km from each end on the drawn pair and a line
-/// between them.
+/// A built quad run, double track from (0, 0) to (6000, 0) with a second double drawn beside it, a station 1 km from
+/// each end on the first pair and a line between them.
 fn quad_run() -> (TrackApi, [u32; 2], u32) {
     let mut a = api();
     a.set_cash(1e6);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    assert_eq!(a.double_up(live(&a)[0]), 0, "{}", a.issue_kinds());
+    let first = live(&a)[0];
+    a.set_route_tangent(true);
+    a.set_route_beside(first, first);
+    assert_eq!(a.add_route(&ends(free(0.0, 14.0), free(6000.0, 14.0)), &[], 2, false), 0, "{}", a.issues());
+    a.set_route_beside(u32::MAX, u32::MAX);
     let mut st = [0; 2];
     for (i, x) in [1000.0, 5000.0].into_iter().enumerate() {
         a.set_station_one(&[x, if i == 0 { 10.0 } else { -10.0 }]);

@@ -924,7 +924,6 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
             | Issue::NoRoomForCrossover { edge: e }
             | Issue::CrossoverOnPlatform { edge: e }
             | Issue::SplitRamp { edge: e }
-            | Issue::Alongside { edge: e }
             | Issue::AddTrack { edge: e, .. }
             | Issue::KeepsKind { edge: e, .. } => edge(e, &mut out),
             Issue::NoSuchNode { node }

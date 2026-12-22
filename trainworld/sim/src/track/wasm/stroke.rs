@@ -489,19 +489,6 @@ pub(super) fn end_bundle(net: &Network, node: u32) -> Bundle {
     if net.port_count(node) == 1 { net.edge_bundle[(p.ends()[0] >> 1) as usize] } else { Bundle::NONE }
 }
 
-/// A track end within 2 m of (x, y), where the express pair's end beside `node` would go (T-708):
-/// at the same level and running the same way, so a double-up carries on from the pair beside
-/// that is there already.
-#[cfg(test)]
-pub(super) fn loose_near(net: &Network, node: u32, x: f64, y: f64) -> Option<u32> {
-    let h = net.node_heading[node as usize];
-    let reach = 2.0 * net.k_at(y);
-    (0..net.node_count() as u32).find(|&m| {
-        let i = m as usize;
-        m != node && net.node_ok(m) && net.port_count(i as u32) == 1 && net.node_level[i] == net.node_level[node as usize] && crate::track::frame::wrap_dx(net.node_x[i] - x).hypot(net.node_y[i] - y) < reach && (net.node_heading[i] - h).sin().abs() < 0.03
-    })
-}
-
 /// Where the express pair's own end goes beside the drawn route's end `at` (0 start, 1 end) on
 /// open ground (T-423): `offset` ground m to `side` of the track's heading there.
 pub(super) fn express_end(verts: &[Pi], at: usize, side: f64, offset: f64, scaled: bool) -> (f64, f64) {

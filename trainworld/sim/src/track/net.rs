@@ -210,7 +210,7 @@ pub struct EdgeData {
 }
 
 /// T-3949: tracks laid together as one record (notes/T-3444-design/01-model.md): quad's two pairs, set by drawing
-/// quad and doubling up, and track drawn beside track. Until track is its own edge (stage 3) a bundle groups today's
+/// quad, and track drawn beside track. Until track is its own edge (stage 3) a bundle groups today's
 /// edges, each with its slot: pieces of one slot run end to end, and a piece's neighbour across is the nearest piece
 /// of another slot of its bundle (`TrackApi::pair_beside`). Saved in `LBN1`; a save from before finds its bundles
 /// once on load (`legacy::find_bundles`).
@@ -1041,8 +1041,6 @@ pub enum Issue {
     /// A node or PI nearer the poles than 85 degrees or past the antimeridian (Mercator frame,
     /// docs/world.md).
     OutsideWorld { x: f64, y: f64 },
-    /// Doubling up track that has track beside it already (T-708).
-    Alongside { edge: u32 },
     /// T-4024: Add a track refused on piece `edge`'s segment: `why`
     /// "Tight" (a curve too tight for the new outer track), "NoFit" (anything else, the most tracks a piece holds
     /// among them, T-4085). T-5439: also a track count change refused (`rebuild.rs` `unfit`): "OneWay" (a one-way

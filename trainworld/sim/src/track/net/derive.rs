@@ -30,7 +30,7 @@ impl Network {
     }
 
     /// What a fitted shape's price reads along it: the spans over water, the terrain's, and (`on_roads`, track that
-    /// crosses roads at ground level) the roads it crosses (T-4542: also for Double up's price, `pair_price`).
+    /// crosses roads at ground level) the roads it crosses.
     pub(super) fn ground_along(&self, f: &geom::Fit, on_roads: bool) -> (Vec<[f64; 2]>, Vec<[f64; 3]>, Vec<[f64; 2]>) {
         let mut wet = vec![];
         cost::water_spans(f.len, |s| { let (x, y, _) = geom::pos_at(&f.pieces, s); (x, y) }, self.water_mask.as_ref(), &mut wet);

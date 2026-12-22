@@ -473,7 +473,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   Blueprint track, single or double, switches between regular, high speed and tram, shape and level kept, with the Select
   tool's bar (T-1898, T-3108, `TrackApi::set_edges_kind`, the planner rebuilding built track uses): rail and tram
   change with their stations and lines; crossovers, constructed track
-  and pieces the track model refuses stay as they are. It doubles up into high-speed quad like any double (T-3166). Its cap is 320 km/h, which only a line's high-speed
+  and pieces the track model refuses stay as they are. Its cap is 320 km/h, which only a line's high-speed
   trains use; ordinary trains run on it at 160. The track inspector shows the limit.
 - **Tram track** (T-2921, T-2926; design notes/T-2921.md): a third kind of track, `TrackKind::Tram` (the table
   `TRACK_SPECS` in params.rs holds every kind's figures; `game/trackKinds.ts` copies them for the app).
@@ -599,7 +599,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **A route beside track** (T-1685, T-1721, `TrackApi::set_route_beside(from_edge, to_edge)`, used by the
   next `preview_route` or `add_route` only): a route with no PIs whose end is open ground beside the
   run of track holding the start's piece (`from_edge`) and `to_edge` (walked through plain joints and
-  stations as doubling up walks, joined across branch nodes between them when they differ — fewest
+  stations, joined across branch nodes between them when they differ — fewest
   pieces, preferring more tracks then the leg toward the start's side — any track count, at most 400 pieces) ends on the line
   `beside_gap` from that run (the Track spacing setting between their nearest tracks: `route_pitch` plus each side's
   outermost track offset; the run's widest piece decides)
@@ -3386,8 +3386,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   adds, changes or removes a busway re-times every bus line (`Touch::busways`). On the map a built busway (`F_BUSWAY`,
   with `F_TRAM`) is one road as wide as double track's two tracks, in a road grey (`u_track` mixed 30% toward the
   casing): solid kerbs, see-through between (the bus lines are drawn under the track and show through), no casing,
-  and a white centre line dashed every 12 m of ground (6 px at least); its blueprint is tram track's. It never
-  doubles up, and the tool lays it double whatever track count is remembered.
+  and a white centre line dashed every 12 m of ground (6 px at least); its blueprint is tram track's. It takes
+  no added track (`can_add_track`), and the tool lays it double whatever track count is remembered.
 - A new bus line starts at a bus every 8, 15 and 30 minutes by level (Anita, 2026-11-09; the bus default for new lines instead once set, T-3703), 30 s dwell at
   train stations and 120 s turnaround (`NEW_LINE` in app/src/game/newLine.ts, the one place for what a new
   line of each mode starts with). A copy is planned.

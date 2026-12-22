@@ -35,8 +35,7 @@ fn loaded(bytes: &[u8]) -> TrackApi {
 }
 
 /// Track drawn beside double track shares a bundle with the piece it runs along, in the other slot: a station
-/// on it takes the name of the one level with it on the first, and the first no longer doubles up (its pair would lie
-/// on the beside track). The save keeps it.
+/// on it takes the name of the one level with it on the first. The save keeps it.
 #[test]
 fn track_drawn_beside_shares_a_bundle() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -53,8 +52,6 @@ fn track_drawn_beside_shares_a_bundle() {
     assert!((a.w.net.project(beside[0], 1000.0, 0.0).1 - a.beside_gap(local[0], local[0], 1.0, 2)).abs() < 0.01);
     let g = grouping(&a);
     assert_eq!(g, vec![{ let mut s = vec![local.clone(), beside.clone()]; s.sort(); s }], "both pieces of the run and the route");
-    assert_ne!(a.double_up(local[0]), 0);
-    assert!(a.issue_kinds().contains("Alongside"), "{}", a.issue_kinds());
     let e = beside[0];
     let s = a.w.net.project(e, 1500.0, 12.0).0;
     let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e), s);
@@ -81,7 +78,7 @@ fn t6318_three_tracks_beside_double_shares_bundle() {
 }
 
 /// T-6318: a tram double bundled beside a train double is not treated as a quad twin: the 4-track tool from the train
-/// end lays one 4-track piece (not two pairs from the tram end), and Express pair on the train double is not refused `Alongside`.
+/// end lays one 4-track piece (not two pairs from the tram end).
 #[test]
 fn t6318_other_kind_is_no_quad_twin() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -104,8 +101,4 @@ fn t6318_other_kind_is_no_quad_twin() {
     assert_eq!(added.len(), 1, "one 4-track piece, not two pairs: {added:?}");
     assert_eq!(a.w.net.edge_recs[added[0] as usize].n(), 4);
     assert_eq!(a.w.net.port_count(tram_end), 1, "tram end untouched");
-
-    // Express pair (double_up) on the train double is not refused `Alongside`.
-    assert_eq!(a.undo(), 0);
-    assert_eq!(a.double_up(train), 0, "double_up not refused Alongside: {}", a.issues());
 }

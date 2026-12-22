@@ -301,8 +301,7 @@ Web first, so it can be shared as a link.
   line's colour transparent (a new line's colour drawn opaque past the network's ones). **Pieces** [T-4148]: a track type
   change or a rebuild gives an edge the new type's flags (`kind`); one way gives it a way (`oneWay`) and the one-way
   chevrons are drawn again without those on the edges it names, with the new ones laid on the strokes of those it sets; a
-  switched off station is drawn from its flags changed; Double up's new pair comes with the word (`pieces`: the model's
-  own points, drawn as blueprint). A guess sent waits for its
+  switched off station is drawn from its flags changed. A guess sent waits for its
   answer however long its ground takes. Only an unsent guess expires after 15 s. Drawing a rail line's changed
   path ahead of the calculated network (both at a stop click and from the worker's word) is off behind `LINE_PATH_AHEAD`
   (`map/lineAhead.ts`, T-6075), so stop clicks and stop removals wait for the calculated network; `clickPath` (a dry run
