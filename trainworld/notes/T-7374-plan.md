@@ -1,5 +1,10 @@
 # T-7374 plan: Traffic draws from the same bundles as Line view
 
+**Call made while landing A was built, 12-22 (orchestrator); it wins over the text below.**
+- "Neighbours' edges touch at every key and between keys" holds up to the bundle's opening zoom. Past it lines never overlap, and the gap between two that are still pushed is at most what blending the two stored keys (17.2 and 18.5) gives: at most 2.8 px on tracks 4 m apart. No extra stored zoom, since that would widen Line view's row too. Judge the gap by eye in landing B (T-7433).
+- Widths go to Rust as one number per packed row, with no stretch column, and `looks` is no field of its own: the stroke's band says how many rows a point has.
+- For landing B: a failed pass leaves `placeFigures` as it was, so nothing may wait on it; a load clears the widths, so they are sent again.
+
 **Fixes from its check, 12-22 (notes/T-7374-check.md), these win over the text below**
 - Landing A is T-7374, after T-7373 and T-7428. Landing B is T-7433, after T-7374, T-7425 and T-7427. T-7376 waits on B.
 - B: GPU-drawn trains also read the places (`rendererShaders.ts#TRAIN_VS`, `rendererDraw.ts#trainsPass`), so they take the look too, or trains sit on Line's places in Traffic. `oneWayMarks.ts` (T-7425) keeps the same `placeAt`.
