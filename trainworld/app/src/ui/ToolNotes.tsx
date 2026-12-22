@@ -1,7 +1,7 @@
 // Tool hints/messages at the map's bottom left; confirmations in a centered modal.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ask, type AskRow, stopRowAdd, legacyPromptPending, lineDraft, loadChanges, loopTap, platformButtons, selection, tool, trackGhostRefusal, viaTap, VIDEO } from "../game/ui";
+import { ask, type AskRow, display, stopRowAdd, legacyPromptPending, lineDraft, loadChanges, loopTap, platformButtons, selection, tool, trackGhostRefusal, viaTap, VIDEO } from "../game/ui";
 import { edit, linesByNum, notice, say, stationNames, stationsById, stationsByNum, stopLabel, world } from "../game/world";
 import { choosing, startup } from "../game/loading";
 import { INVARIANTS_ON } from "../game/runtimeInvariants";
@@ -9,7 +9,9 @@ import { InvariantPill } from "./InvariantPill";
 import { savesOpen } from "./SavesPanel";
 import { cancelLink, fromBusStop, joining, linking } from "../game/links";
 import { live } from "../map/live";
-import { reachOn, pinned, calculating, readout } from "../map/trackReach";
+import { answer, reachOn, pinned, calculating, readout } from "../map/trackReach";
+import { REACH_END_M, REACH_GRADIENT, reachPercent } from "../map/reachColour";
+import { metresFromShown, shortDistance, wholeDistance } from "../game/format";
 import { clickColour, clickMode, type ClickMode } from "./ToolBar";
 import { busDraft } from "../map/busDraw";
 import { ferryDraft } from "../map/ferryDraw";
@@ -108,6 +110,17 @@ function Ask() {
         )}
       </div>
     </dialog>
+  );
+}
+
+/** Track coloring's color bar: round distances in the shown unit, each under its place on the scale. */
+function ReachScale() {
+  const round = (display.value.usUnits ? [1, 10] : [2, 20]).map(metresFromShown);
+  return (
+    <div class="reach-scale muted" dir="ltr">
+      <i style={{ background: REACH_GRADIENT }} />
+      {[0, ...round, REACH_END_M].map((m) => <span key={m} style={{ left: reachPercent(m) }}>{m ? wholeDistance(m) : shortDistance(m)}</span>)}
+    </div>
   );
 }
 
@@ -224,6 +237,7 @@ function Notice() {
         </p>
       )}
       {hint && <p class="muted">{hint}</p>}
+      {answer.value && <ReachScale />}
       {show && n.bad ? <p class="bad">{n.text}</p>
         : ghostBad ? <p class="bad">{ghostBad}</p>
         : show ? <p>{n.text}</p>

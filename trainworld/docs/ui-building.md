@@ -126,6 +126,8 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   The eyedropper [T-7205] ends the current drawing and paints track by shortest distance from the nearest
   track point. Click or tap track to pin or move the point. Hover after pinning to see the distance.
   Click or tap off track, press Esc, use the cross or press the eyedropper again to resume placement.
+  While colors show, the tool note has a color bar, labeled below at 0, 2, 20 and 300 km (0, 1, 10 and 186 mi)
+  [T-7480]; the scale is fixed (`map/reachColour.ts`, also the shader's), and farther track keeps the last color.
   Reach hides the ordinary track hover tag. While reach colors are shown, no Track display button is lit.
   Leaving restores the saved choice. Where rail strokes overlap, the nearest center wins.
   The search follows one-way track and joins, including

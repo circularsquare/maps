@@ -18,6 +18,7 @@ import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, DOT_GLSL, ST_OPEN_NEG, ST_OPEN
 import { PROFILES_PER_RUN } from "./profiles";
 import { HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
+import { REACH_PLACE_GLSL, REACH_RAMP } from "./reachColour";
 
 export const TEX_W = 2048;
 export const LINES_W = 1024;
@@ -709,11 +710,6 @@ void main() {
   if (u_kind == 1 && a_full.x != 0.0 && u_casing <= 0.0 && !full) v_color = mix(v_color, vec3(0.0), ${FULL_DARKEN} * fs);
 }`;
 
-const REACH_STOPS: [number, string][] = [
-  [0, "#fbe4ec"], [300, "#f2d03b"], [1000, "#f08c2a"], [3000, "#d9352b"],
-  [10000, "#8c1d2a"], [30000, "#7d3fa6"], [100000, "#2f6dc8"], [300000, "#3a9e57"],
-];
-
 // highp: v_cap is device px along the segment, past fp16's 65504 on a long straight zoomed in on a
 // phone, where mediump is 16-bit (T-953)
 export const STROKE_FS = `#version 300 es
@@ -749,6 +745,7 @@ ${TOUCHED_GLSL}
 ${PROFIT_GLSL}
 uniform int u_paint;
 uniform vec4 u_reach;
+${REACH_PLACE_GLSL}
 vec3 reachRgb() {
   if (v_profit >= u_profit_n) return u_track;
   int k = int(profitTexel(v_profit));
@@ -773,14 +770,12 @@ vec3 reachRgb() {
       d = min(d, abs(x - s));
   }
   if (d >= 1e29) return u_track;
-  // A log scale all the way to zero would hide the pale start within one pixel.
-  float ratio = d / ${REACH_STOPS[1][0].toFixed(1)};
-  float v = ratio <= 1.0 ? ratio : 1.0 + log(ratio);
+  float v = reachPlace(d);
   vec3 c;
-  ${rampBlend(REACH_STOPS.map(([m, colour]) => [m ? 1 + Math.log(m / REACH_STOPS[1][0]) : 0, colour]), "v", "c")}
+  ${rampBlend(REACH_RAMP, "v", "c")}
   // Give pale track a contrasting rim on light land without changing the ramp at its centre.
   float rim = smoothstep(0.35, 0.9, abs(v_cap.z) / v_cap.w);
-  return mix(c, u_track, rim * (1.0 - smoothstep(0.0, 1.0, ratio)));
+  return mix(c, u_track, rim * (1.0 - smoothstep(0.0, 1.0, v)));
 }
 void main() {
   // (a centre line as near both tracks of a double piece, one picked, is drawn picked: the two are drawn as one)

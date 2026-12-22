@@ -538,6 +538,11 @@ button.save-add:hover { color: var(--text); }
 .pane .price { margin-top: 4px; }
 #tool-notes { max-width: 640px; padding: 6px 10px; background: var(--bg); width: max-content; border: 1px solid var(--rule); }
 #tool-notes p + p { margin-top: 4px; }
+.reach-scale { position: relative; min-width: 180px; margin-top: 6px; padding-bottom: 13px; font-size: 10px; line-height: 12px; }
+.reach-scale i { display: block; height: 8px; border: 1px solid var(--rule); }
+.reach-scale span { position: absolute; bottom: 0; translate: -50%; white-space: nowrap; }
+.reach-scale span:first-of-type { translate: none; }
+.reach-scale span:last-of-type { translate: -100%; }
 .tool-pick > .btn, .tool-modes > .btn { padding: 0 6px; gap: 4px; }
 /* T-1802: the construct icons a tad bigger than the 14 px text-button glyph and the 16 px icon-button one */
 .tool-pick > .btn svg, .tool-modes > .btn svg { width: 17px; height: 17px; }
