@@ -1057,11 +1057,14 @@ figure now, so a fallen figure can sit beside a medal it no longer meets. A sand
 keeps what it had and earns no more.
 
 - **Running** means a rail line with status running and trains set at some level; buses, blueprints and
-  lines with no trains never count. **Demand figures** use the average day of the latest whole final for the
-  current network, including coarse zones. The Day choice changes nothing. A zone or cluster preview, a local
-  edit result and cached figures cannot earn a step. The rings and Transfers hover keep the last calculated
-  figures while trips are calculated after an edit. Network figures are checked as the
-  world changes, demand ones on each final, the best line's profit as each game hour turns.
+  lines with no trains never count. Steps that rest on trips, riders or money are earned only on figures made
+  once trips are calculated for the network as it stands [T-5902]: none while the status tag says calculating, while
+  an edited line's riders are still to come, nor while edits made in a paused game wait for it to run. Steps that rest on what is built (borders, crossings, lengths,
+  speeds, circles, corridors) and on hours played are earned at once. **Demand figures** use the average day of the
+  latest whole final for the current network, including coarse zones. The Day choice changes nothing. A zone or
+  cluster preview, a local edit result and cached figures cannot earn a step. The rings and Transfers hover keep the
+  last calculated figures while trips are calculated after an edit. Network figures are checked as the
+  world changes, demand ones on each final, profits on each final and as each game hour turns.
 - **Tiered** (each tier a step): **Cities served** 2, 10, 25, 100 (regions, the Cities tab's rows, with a
   built station where a running line stops and at least 1,000 transit trips a day of any kind of line, T-4049, T-4536; so known once demand is final); **Trips per day** 1M, 10M, 100M, 300M, 1B (the All cities row's
   train trips a day); **Busiest station** 500k, 1M, 2M, 5M boardings a day at one station complex;

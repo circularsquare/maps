@@ -479,29 +479,36 @@ interface LineDay { id: number; block: ArrayLike<number>; fare: number; day: num
 function pastDays(now: number): LineDay[] {
   const a = cs.api!;
   syncHolidays();
-  const v = a.past_day(now), count = v[0], hNow = Math.floor(now / 3600);
+  const v = a.past_day(now), count = v[0];
   // T-4149: each line's block is kept in the track model while what it reads stands
   if (postCfg.patchMode === "check" && !sameNumbers(v, a.past_day_whole(now))) console.error("T-4149 check: the past day read from kept lines differs from a whole read");
-  const h0 = hNow - 24, wNow = hNow === cs.partHour ? cs.partFare : 0;
   const out: LineDay[] = [];
   let i = 1;
   for (let k = 0; k < count; k++) {
     const id = v[i], n = v[i + 1], spans = v[i + 6], len = 15 + 2 * spans + n;
-    const sh = a.line_shift(id), per = cs.lineIncome.get(id);
-    let f = 0, day = 0;
-    if (per) {
-      const kf = lineFares(id, per, sh, hNow, Math.floor((now + sh) / 86400));
-      for (let h = h0; h <= hNow; h++) f += kf.hours[h - h0] * (h === hNow ? wNow : h === h0 ? 1 - wNow : 1);
-      day = kf.day;
-    }
-    out.push({ id, block: v.subarray(i, i + len), fare: f, day });
+    const per = cs.lineIncome.get(id);
+    out.push({ id, block: v.subarray(i, i + len), ...(per ? pastFare(id, per, now) : { fare: 0, day: 0 }) });
     i += len;
   }
-  if (faresKept.size > count) {
-    const ids = new Set(out.map((d) => d.id));
-    for (const id of faresKept.keys()) if (!ids.has(id)) faresKept.delete(id);
-  }
   return out;
+}
+
+/** One line's fares over the past 24 hours and over its whole local day now, US$M. */
+function pastFare(id: number, per: number[][], now: number): { fare: number; day: number } {
+  const hNow = Math.floor(now / 3600), h0 = hNow - 24, wNow = hNow === cs.partHour ? cs.partFare : 0, sh = cs.api!.line_shift(id);
+  const kf = lineFares(id, per, sh, hNow, Math.floor((now + sh) / 86400));
+  let fare = 0;
+  for (let h = h0; h <= hNow; h++) fare += kf.hours[h - h0] * (h === hNow ? wNow : h === h0 ? 1 - wNow : 1);
+  return { fare, day: kf.day };
+}
+
+/** Each line's number and its fares over the past 24 hours, US$M. Unlike `today`, whose last answer stands while the
+ * boarding account works through new riders, always from the fares paid now. */
+export function pastFares(): Float64Array {
+  if (settle()) sendMoney();
+  syncHolidays();
+  const now = Math.min(gameNow(), cs.settledT);
+  return Float64Array.from([...cs.lineIncome].flatMap(([id, per]) => [id, pastFare(id, per, now).fare]));
 }
 
 /** T-4281: per line, its fares in each hour of the past 24 (`fareHour`) and over its local day, kept while the hour,
@@ -519,6 +526,7 @@ function lineFares(id: number, per: number[][], sh: number, hNow: number, dNow: 
     }
     return k;
   }
+  if (faresKept.size > cs.lineIncome.size) for (const x of faresKept.keys()) if (!cs.lineIncome.has(x)) faresKept.delete(x);
   const kept = { h: hNow, d: dNow, sh, per, kindOf, peak: [...peakC], lag: cs.moneyLag, ...faresOf(per, sh, hNow, dNow, kindOf) };
   faresKept.set(id, kept);
   return kept;

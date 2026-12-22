@@ -6,7 +6,7 @@ import type { ToClock } from "./protocol";
 import { busQuoteLL } from "./clockDemand";
 import { addTrackAnswer, buildingQuoteAnswer, rebuildQuoteAnswer, removalSpansAnswer } from "./clockEdits";
 import { fetchWater, fetchWaterDepth, quoteGroundIn, WaterRaster, zonesOfPoints } from "./clockGround";
-import { linesPeriods, today } from "./clockMoney";
+import { linesPeriods, pastFares, today } from "./clockMoney";
 import { cs, editWaitsBehind, packLngLat, send, worldXY } from "./clockState";
 import { LINE_PT_STRIDE, LINE_STRIDE, packed, pathTail } from "./railPolylines";
 
@@ -68,6 +68,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineCrowdingDetail: (a, q) => a.line_crowding_detail(q.line, q.day),
   linesPeriods: (a, q) => linesPeriods(a, q.lines, q.day),
   today: () => today(),
+  pastFares: () => pastFares(),
   lineHeld: (a, q) => (q.weekend ? a.line_row_limits_rest(q.line) : a.line_row_held(q.line)),
   lineNudges: (a, q) => a.line_nudges(q.line, !!q.weekend),
   lineMoveCount: (a, q) => Float64Array.of(a.line_move_count(q.line)),

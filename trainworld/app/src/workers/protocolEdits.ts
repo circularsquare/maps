@@ -638,6 +638,7 @@ export type ToClock =
         | { what: "lineCrowdingDetail"; line: number; day: number }
         | { what: "linesPeriods"; lines: number[]; day: number }
         | { what: "today" }
+        | { what: "pastFares" }
         | { what: "removal"; edges: number[]; stations: number[]; parts?: number[]; slots?: number[]; at?: number; take?: undefined }
         | { what: "removal"; edges: number[]; stations: number[]; slots?: number[]; take: true }
         | { what: "pickStations"; edges: number[]; slots?: number[] }

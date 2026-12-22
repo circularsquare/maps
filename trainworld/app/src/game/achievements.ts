@@ -1,7 +1,6 @@
 // T-2124 (notes/T-2124.md; docs/ui-panels.md "Achievements"): goals for the whole game. Four tiered
 // ones, each a ladder of tiers, and firsts earned once. The page works out the figures (network ones as
-// the world changes, demand ones from final results on the average day, the best line's profit each
-// game hour) and posts each step met to the clock worker, which keeps it in the save with the game
+// the world changes, demand ones and profits only once trips are calculated) and posts each step met to the clock worker, which keeps it in the save with the game
 // second it landed. Never taken back. A sandbox earns none. An older save works its out quietly
 // once its first final result is in: everything met then is recorded and nothing is toasted.
 
@@ -13,7 +12,7 @@ import { complexes } from "./complexView";
 import { continentLabel, continentOf } from "./continents";
 import { CROSSINGS, crossingsOnPath, type CrossingId } from "./crossings";
 import { WEEKDAY_LONG } from "./days";
-import { settledDemand, demandUpdating, lineFiguresIn, marketWaiting, zoneViews, type Corridors, type DayDemand, type DemandView } from "./demand";
+import { settledDemand, demandHeld, demandUpdating, lineFiguresIn, zoneViews, type Corridors, type DayDemand, type DemandView } from "./demand";
 import { bigDistance, clockTime, dayOf, millions, money, shorten, speed } from "./format";
 import { t, tCountry, tList, tNumber } from "../i18n";
 import { tPlace } from "../i18n/places";
@@ -21,7 +20,10 @@ import { tPlace } from "../i18n/places";
 import { stationZone } from "./listScope";
 import { playedSeconds, TRAINSFAN_HOURS, trainsfanReached } from "./hoursPlayed";
 import { moneyState } from "./money";
-import { readToday, runningToday, upkeepToday } from "./today";
+import { moneyCaughtUp } from "./demandFeed";
+import { linesPending } from "./lineFigures";
+import { lineRunningADay } from "./profitEstimate";
+import { upkeepToday } from "./today";
 import { weekdayOf } from "./days";
 import { stationsById, world } from "./world";
 import { builtCitiesOf, RIDES_PER_PERSON, sumModes } from "./worldTotals";
@@ -417,15 +419,17 @@ function zoneViewsOf(d: DayDemand): Map<CityId, DemandView> {
 const sleeperParts = new PerLine<number>();
 let sleeperView: WeakRef<DemandView> | null = null;
 
+/** The average day once trips are calculated for the network as it stands, null while they are being calculated or wait
+ * for a paused game to run: every figure from trips, riders or money that can earn a step is read through it. */
+const finalDay = computed(() => (demandUpdating.value || demandHeld.value || linesPending.value.size ? null : settledDemand.value));
 /** Only whole finals count, including coarse zones (T-4117). */
 export const demandFigures = signal<ReturnType<typeof demandFiguresOf> | null>(null);
 effect(() => {
   const w = achWorld.value, net = networkFigures.value;
   void zonesLoaded.value;
-  const d = settledDemand.value;
+  const d = finalDay.value;
   const v = d?.view;
-  // (T-3509, T-3699: wait for the market's result while one is coming; fall back to local figures if none will)
-  if (!w || !net || !v || marketWaiting(d)) {
+  if (!w || !net || !v) {
     laterTask("demandFigures", null);
     demandFigures.value = null;
     return;
@@ -615,46 +619,40 @@ function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes
   return { trips, cities, station, line, firsts, covered, transfersPerTrip };
 }
 
-/** The best line's profit over the past 24 hours (the Lines tab's Money figure), asked of the clock
- * worker as each game hour turns and with each new demand result; undefined until the first answer. */
-export const bestProfit = signal<Detail | null | undefined>(undefined);
-/** the longest line (m) of at least PEARLS_M that is in profit over the same 24 hours */
-export const longProfitable = signal<Detail | null>(null);
-/** T-4708: the best ferry line's profit over the same 24 hours */
-export const bestFerry = signal<Detail | null>(null);
-/** the average day's view the last answer was asked after */
-let profitView: unknown = null;
-let profitHour = NaN, profitGame = -1, profitAsked: unknown = null;
+/** What the profits of one final result change with: the game hour and the clock worker's inputs (fares, prices). */
+const profitKey = computed(() => {
+  const m = moneyState.value, hour = m?.hours.at(-1)?.hour;
+  return !m || m.mode === "sandbox" || hour === undefined ? null : `${hour}|${m.inputs}`;
+});
+/** Profits over the past 24 hours (the Lines tab's Money figure): the best rail line's, the best ferry line's, and the
+ * longest rail line (m) of at least PEARLS_M in profit. Asked of the clock worker with each final result and as each game
+ * hour turns, once the worker's fares are made from that result; null while trips are calculated and until the first
+ * answer. `day` and `key`: what the answer was for. */
+export const profitFigures = signal<{ day: DayDemand; key: string; best: Detail | null; ferry: Detail | null; pearl: Detail | null } | null>(null);
+effect(() => { gameStamp.value; profitFigures.value = null; });
+let profitAsks = 0;
 effect(() => {
-  const m = moneyState.value, g = gameStamp.value, dv = settledDemand.value?.view ?? null;
-  if (g !== profitGame) { profitGame = g; profitHour = NaN; profitAsked = profitView = null; bestProfit.value = undefined; longProfitable.value = null; bestFerry.value = null; }
-  const hour = m?.hours.at(-1)?.hour;
-  if (!m || m.mode === "sandbox" || hour === undefined || (hour === profitHour && dv === profitAsked)) return;
-  profitHour = hour;
-  profitAsked = dv;
-  void queryClock({ what: "today" }).then((raw) => {
-    const w = world.peek();
-    if (!raw || !w || gameStamp.peek() !== g) return;
-    const t = readToday(raw);
+  const day = finalDay.value, key = profitKey.value, paid = moneyCaughtUp.value, ask = ++profitAsks;
+  if (!day || key === null) { profitFigures.value = null; return; }
+  const had = profitFigures.peek();
+  if (!paid || (had?.day === day && had.key === key)) return;
+  void queryClock({ what: "pastFares" }).then((d) => {
+    const w = world.peek(), m = moneyState.peek();
+    if (!d || !w || !m || ask !== profitAsks) return;
+    const fares = new Map<string, number>();
+    for (let i = 0; i + 1 < d.length; i += 2) fares.set(String(d[i]), d[i + 1] * 1e6);
+    const profits = (bus: boolean) => runningLines(w, bus).flatMap(({ l, st }) => {
+      const f = fares.get(l.id);
+      return f === undefined ? [] : [{ l, st, net: f - lineRunningADay(l, st, m) - upkeepToday(l, st) }];
+    });
     let best: Detail | null = null, pearl: Detail | null = null, ferry: Detail | null = null;
-    for (const { l, st } of runningLines(w, true)) {
-      const d = t.get(l.id);
-      if (!st.bus?.ferry || !d) continue;
-      const net = d.fares - runningToday(l, st) - upkeepToday(l, st);
-      if (!ferry || net > ferry.v!) ferry = { of: l.name, v: net };
-    }
-    for (const { l, st } of runningLines(w)) {
-      const d = t.get(l.id);
-      if (!d) continue;
-      const net = d.fares - runningToday(l, st) - upkeepToday(l, st);
+    for (const { l, st, net } of profits(true)) if (st.bus?.ferry && (!ferry || net > ferry.v!)) ferry = { of: l.name, v: net };
+    for (const { l, st, net } of profits(false)) {
       if (!best || net > best.v!) best = { of: l.name, v: net };
-      const m = st.km * 1000;
-      if (net > 0 && m >= PEARLS_M && (!pearl || m > pearl.v!)) pearl = { of: l.name, v: m };
+      const long = st.km * 1000;
+      if (net > 0 && long >= PEARLS_M && (!pearl || long > pearl.v!)) pearl = { of: l.name, v: long };
     }
-    profitView = dv;
-    longProfitable.value = pearl;
-    bestFerry.value = ferry;
-    bestProfit.value = best;
+    profitFigures.value = { day, key, best, ferry, pearl };
   });
 });
 
@@ -666,7 +664,7 @@ effect(() => { const w = world.value; if (w && w !== worldAtLoad) worldSinceLoad
 
 /** Every step met now, by key, with what met it, and whether every figure is in for a quiet working-out. */
 export const metNow = computed(() => {
-  const nf = networkFigures.value, df = demandFigures.value, bp = bestProfit.value, cf = corridorFigures.value;
+  const nf = networkFigures.value, df = demandFigures.value, pf = profitFigures.value, cf = corridorFigures.value;
   const out: Record<string, Detail> = {};
   if (!nf) return { met: out, ready: false };
   const tier = (id: TieredId, v: number | undefined, d: Detail) => {
@@ -681,13 +679,12 @@ export const metNow = computed(() => {
     if (df.line) tier("line", df.line.v, df.line);
     for (const [k, d] of df.firsts) out[k] = d;
   }
-  if (bp && bp.v! >= MONEY_USD) out.money = bp;
-  if (longProfitable.value) out.pearls = longProfitable.value;
-  if (bestFerry.value && bestFerry.value.v! >= YACHT_USD) out.yacht = bestFerry.value;
+  if (pf?.best && pf.best.v! >= MONEY_USD) out.money = pf.best;
+  if (pf?.pearl) out.pearls = pf.pearl;
+  if (pf?.ferry && pf.ferry.v! >= YACHT_USD) out.yacht = pf.ferry;
   if (trainsfanReached.value) out.trainsfan = { v: TRAINSFAN_HOURS };
   // An older save waits for its own world, this network's whole final and the profit asked after it.
-  const settled = !!df?.covered && bp !== undefined && profitView === settledDemand.value?.view;
-  return { met: out, ready: worldSinceLoad.value && !demandUpdating.value && (nf.running === 0 || settled) };
+  return { met: out, ready: worldSinceLoad.value && !demandUpdating.value && (nf.running === 0 || (!!df?.covered && !!pf)) };
 });
 
 /** How many steps there are, and how many this game has earned. */
