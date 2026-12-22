@@ -970,7 +970,8 @@ pub enum Issue {
     PlatformRoom { node: u32, meets: Meets, at: u32, room: f32 },
     PlatformNotLevel { node: u32 },
     PlatformCrossing { node: u32 },
-    /// T-6945: track drawn, moved or reshaped across an existing platform on the same level.
+    /// T-6945: track drawn, moved or reshaped across an existing platform on the same level, or a branch that
+    /// would start beside one.
     TrackPlatformBlock { node: u32 },
     /// T-4037: a station's platform is not on a track of its piece (the piece or the track is gone).
     PlatformOffTrack { node: u32 },
@@ -1055,9 +1056,6 @@ pub enum Issue {
     /// No constructed station's platform touches the building.
     BuildingNoStation,
     NoSuchBuilding { building: u32 },
-    /// Track drawn from a station has no room past the platform for its junction (T-1155): a
-    /// junction, a station or a crossover is in the way.
-    BranchNoRoom { node: u32 },
     /// Track or a station upgrade at a port (T-2193): a port has neither.
     NotAtPort { node: u32 },
     /// A port's berth missing, outside the world or too far from its landing (T-2193).

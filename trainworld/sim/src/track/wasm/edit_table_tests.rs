@@ -3,7 +3,7 @@ use crate::track::net::{face_plan, Network, PlatformAt, FACE_LEFT, FACE_RIGHT};
 use crate::track::params::{PLATFORM_STRIP_M, TRACK_PITCH_M};
 use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE};
 use crate::track::wasm::polylines::polylines_tests::i5_breaks;
-use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, node_near};
+use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, node_near, scenes::piece_near};
 use crate::track::wasm::TrackApi;
 use Edit::*;
 
@@ -23,6 +23,9 @@ enum Edit {
     Station(Vec<u8>, u32),
     Whole(u8),
     Branch,
+    /// A branch from the station's marker (or its track at y `click`), naming no track, to (-350, `to`), whose junction
+    /// is at (0, `lands`); `back` draws it from the far end.
+    Unnamed { click: Option<f64>, to: f64, lands: f64, back: bool },
     Lengthen(u16),
     RemoveStation,
     Undo,
@@ -45,6 +48,16 @@ impl Edit {
             Branch => {
                 let from = at_node(api, node_near(api, 0.0, 0.0));
                 api.add_route(&ends(from, free(350.0, -700.0)), &[], 1, false)
+            }
+            Unnamed { click, to, lands, back } => {
+                let near = click.map_or_else(|| at_node(api, *station), |y| [2.0, piece_near(api, 0.0, y) as f64, 0.0, y, 0.0]);
+                let far = free(-350.0, *to);
+                let code = api.add_route(&if *back { ends(far, near) } else { ends(near, far) }, &[], 1, false);
+                let net = &api.w.net;
+                let at = |n: u32| [net.node_x[n as usize], net.node_y[n as usize]];
+                let joined: Vec<_> = api.route_pieces.iter().flat_map(|&e| [0, 1].map(|w| at(net.end_node(e, w)))).collect();
+                assert!(code != 0 || joined.iter().any(|p| p[0].hypot(p[1] - lands) < 1.0), "no junction at y {lands}: {joined:?}");
+                code
             }
             Lengthen(len) => api.set_station_props(*station, *len, "S".into()),
             RemoveStation => api.remove_station(*station),
@@ -263,7 +276,35 @@ fn branch_off_a_station() {
         rows.push(longer);
         rows.push(shape.row("branch and remove".into(), vec![Branch, RemoveStation]));
     }
+    for n in [2, 4] {
+        let shape = Shape { n, template: TEMPLATE_OUTER, past: Past::Fork(8) };
+        for (back, name) in [(false, "from"), (true, "to")] {
+            let branch = || Unnamed { click: None, to: -700.0, lands: 0.0, back };
+            rows.push(shape.row(format!("branch {name} the station and undo"), vec![branch(), Undo]));
+            rows.push(shape.row(format!("branch {name} the station and remove"), vec![branch(), RemoveStation]));
+        }
+    }
+    for (back, name) in [(false, "from"), (true, "to")] {
+        let branch = || Unnamed { click: Some(-168.0), to: 700.0, lands: 175.0, back };
+        rows.push(Row::laid(format!("over a crossover, branch {name} the far piece and undo"), over_a_crossover, vec![branch(), Undo]));
+        rows.push(Row::laid(format!("over a crossover, branch {name} the far piece and remove"), over_a_crossover, vec![branch(), RemoveStation]));
+    }
     run_rows("branch off a station", rows);
+}
+
+/// A blueprint station lengthened to reach over a built crossover 80 to 160 m south of its middle.
+fn over_a_crossover() -> Layout {
+    let mut a = api_rich();
+    let host = route(&mut a, free(0.0, 900.0), free(0.0, -900.0), 2);
+    let on = |x, y| [2.0, host as f64, x, y, 0.0];
+    a.set_route_join(&[-2.0, -80.0, 2.0, -160.0]);
+    route(&mut a, on(-2.0, -80.0), on(2.0, -160.0), 1);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    let piece = piece_near(&a, 0.0, 0.0);
+    assert_eq!(a.add_station_as(2, piece, 0.0, 0.0, 80, "S".into(), TEMPLATE_SIDE, 2, 0.0, 0.0), 0, "{}", a.issue_kinds());
+    let station = node_near(&a, 0.0, 0.0);
+    assert_eq!(a.set_station_props(station, 340, "S".into()), 0, "{}", a.issue_kinds());
+    Layout { api: a, piece, station, stretch: vec![] }
 }
 
 #[test]
@@ -389,7 +430,6 @@ fn berlin_steps() {
 
 // Northbound like piece 43. Straighten the approaches, retaining the distances to the fork and crossover.
 fn berlin_central(crossover: bool) -> Layout {
-    use crate::track::wasm::test_util::scenes::piece_near;
     let mut a = api_rich();
     a.set_auto_crossovers(false);
     let approach = route(&mut a, free(0.0, -276.98), free(0.0, 0.0), 6);

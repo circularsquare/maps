@@ -1230,7 +1230,6 @@
   "issues.addTrackCrossover": "Crossover tetap berupa rel tunggal.",
   "issues.addTrackOneWay": "Rel satu arah ini adalah cabang flyover atau jalur di samping rel ganda, sehingga tetap tunggal.",
   "issues.addTrackPlanned": "Rel yang ditambahkan di sini masih dalam rencana. Bangun atau hapus terlebih dahulu.",
-  "issues.branchNoRoom": "{tram, select, true {Rel tidak bisa bercabang tepat setelah halte ini, karena ada persimpangan atau halte lain yang terlalu dekat.} other {Rel tidak bisa bercabang tepat setelah peron ini, karena ada persimpangan atau stasiun lain yang terlalu dekat.}}",
   "issues.bridgeNoRoom": "Tidak cukup ruang untuk tanjakan jembatan",
   "issues.bridgeNoRoomBuilt": "Tidak cukup ruang untuk tanjakan jembatan antara rel yang sudah dibangun dan air",
   "issues.bridgeNoRoomJunction": "Tidak cukup ruang untuk tanjakan jembatan antara persimpangan dan air",

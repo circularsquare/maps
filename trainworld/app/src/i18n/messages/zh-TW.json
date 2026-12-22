@@ -1230,7 +1230,6 @@
   "issues.addTrackCrossover": "渡線維持單線。",
   "issues.addTrackOneWay": "這條單向軌道是立交的引道或雙線旁的軌道，因此只能維持單線。",
   "issues.addTrackPlanned": "此處新增的軌道仍在規劃中。請先動工或移除它。",
-  "issues.branchNoRoom": "{tram, select, true {軌道不能在這座電車站後方緊接著分岔，因為分岔或其他電車站離得太近。} other {軌道不能在這座月台後方緊接著分岔，因為分岔或其他車站離得太近。}}",
   "issues.bridgeNoRoom": "沒有足夠空間設置橋梁引道",
   "issues.bridgeNoRoomBuilt": "已完工的軌道和水面之間沒有足夠空間設置橋梁引道",
   "issues.bridgeNoRoomJunction": "分岔和水面之間沒有足夠空間設置橋梁引道",

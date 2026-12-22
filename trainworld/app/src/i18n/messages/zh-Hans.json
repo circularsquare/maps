@@ -1230,7 +1230,6 @@
   "issues.addTrackCrossover": "渡线保持单线。",
   "issues.addTrackOneWay": "这条单向轨道是立交的引线或双线旁的车道，因此只能保持单线。",
   "issues.addTrackPlanned": "此处新增的轨道仍处于规划状态。请先开工或删除它。",
-  "issues.branchNoRoom": "{tram, select, true {轨道不能在刚过这个电车站的地方分岔，因为有分岔或其他电车站离得太近。} other {轨道不能在刚过这个站台的地方分岔，因为有分岔或其他车站离得太近。}}",
   "issues.bridgeNoRoom": "没有足够的空间设置桥梁坡道",
   "issues.bridgeNoRoomBuilt": "已建成的轨道和水面之间没有足够的空间设置桥梁坡道",
   "issues.bridgeNoRoomJunction": "分岔和水面之间没有足够的空间设置桥梁坡道",

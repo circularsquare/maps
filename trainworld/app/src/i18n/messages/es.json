@@ -1230,7 +1230,6 @@
   "issues.addTrackCrossover": "Un cruce de vías sigue siendo de vía única.",
   "issues.addTrackOneWay": "Esta vía de sentido único es un ramal de un cruce a desnivel o una vía junto a una vía doble, así que permanece simple.",
   "issues.addTrackPlanned": "Una vía añadida aquí sigue en proyecto. Debes construirla o eliminarla primero.",
-  "issues.branchNoRoom": "{tram, select, true {La vía no puede bifurcarse justo después de esta parada porque hay una bifurcación u otra parada demasiado cerca.} other {La vía no puede bifurcarse justo después de este andén porque hay una bifurcación u otra estación demasiado cerca.}}",
   "issues.bridgeNoRoom": "No hay espacio para las rampas del puente",
   "issues.bridgeNoRoomBuilt": "No hay espacio para una rampa de puente entre la vía construida y el agua",
   "issues.bridgeNoRoomJunction": "No hay espacio para una rampa de puente entre la bifurcación y el agua",

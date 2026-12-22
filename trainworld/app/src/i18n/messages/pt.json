@@ -1230,7 +1230,6 @@
   "issues.addTrackCrossover": "Um cruzamento de vias permanece em via única.",
   "issues.addTrackOneWay": "Esta via de mão única é um ramo de cruzamento em desnível ou uma via ao lado de via dupla, portanto continua simples.",
   "issues.addTrackPlanned": "Uma via adicionada aqui ainda está em projeto. Construa ou remova primeiro.",
-  "issues.branchNoRoom": "{tram, select, true {A via não pode se ramificar logo depois desta parada, porque uma bifurcação ou outra parada está perto demais.} other {A via não pode se ramificar logo depois desta plataforma, porque uma bifurcação ou outra estação está perto demais.}}",
   "issues.bridgeNoRoom": "Espaço insuficiente para as rampas da ponte",
   "issues.bridgeNoRoomBuilt": "Espaço insuficiente para uma rampa de ponte entre a via construída e a água",
   "issues.bridgeNoRoomJunction": "Espaço insuficiente para uma rampa de ponte entre a bifurcação e a água",

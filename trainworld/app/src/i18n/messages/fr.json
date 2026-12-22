@@ -1230,7 +1230,6 @@
   "issues.addTrackCrossover": "Une communication reste à voie unique.",
   "issues.addTrackOneWay": "Cette voie à sens unique est une branche de saut-de-mouton ou une voie longeant une voie double ; elle reste unique.",
   "issues.addTrackPlanned": "Une voie ajoutée ici est encore en projet. Construisez-la ou supprimez-la d’abord.",
-  "issues.branchNoRoom": "{tram, select, true {La voie ne peut pas bifurquer juste après cet arrêt, car une bifurcation ou un autre arrêt est trop proche.} other {La voie ne peut pas bifurquer juste après ce quai, car une bifurcation ou une autre station est trop proche.}}",
   "issues.bridgeNoRoom": "Pas assez de place pour les rampes du pont",
   "issues.bridgeNoRoomBuilt": "Pas assez de place pour une rampe de pont entre la voie construite et l’eau",
   "issues.bridgeNoRoomJunction": "Pas assez de place pour une rampe de pont entre la bifurcation et l’eau",

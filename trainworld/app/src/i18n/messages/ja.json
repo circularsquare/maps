@@ -1230,7 +1230,6 @@
   "issues.addTrackCrossover": "渡り線は単線のままです。",
   "issues.addTrackOneWay": "この一方通行の線路は立体交差の分岐線または複線横の線のため、単線のままになります。",
   "issues.addTrackPlanned": "ここに追加された線路はまだ計画状態です。先に着工するか削除してください。",
-  "issues.branchNoRoom": "{tram, select, true {分岐か別の停留場が近すぎるため、この停留場のすぐ先では線路を分岐できません。} other {分岐か別の駅が近すぎるため、このホームのすぐ先では線路を分岐できません。}}",
   "issues.bridgeNoRoom": "橋のスロープを作る場所が足りません",
   "issues.bridgeNoRoomBuilt": "建設済みの線路と水面の間に、橋のスロープを作る場所が足りません",
   "issues.bridgeNoRoomJunction": "分岐と水面の間に、橋のスロープを作る場所が足りません",

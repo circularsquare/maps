@@ -1383,13 +1383,14 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
         let target = if dir_fwd { hi.max(d_plat) } else { lo.min(len - d_plat) };
         Some((n, owner, (sx, sy), e, target, dir_fwd))
     };
-    let anchor_walk = |n: u32, e: u32, mid: f64, dir_fwd: bool, target: f64| -> (u32, f64, bool) {
+    // `mid` and `keys`: anchor `n`'s middle in `e`'s chainage (may lie off `e`) and its tracks there, on any piece its
+    // platform reaches.
+    let anchor_walk = |n: u32, e: u32, mid: f64, keys: &[u8], dir_fwd: bool, target: f64| -> (u32, f64, bool) {
         // Platform walks may take a different rail at the next joint.
         if pick.is_some() { return (e, target, dir_fwd); }
         let d = (target - mid).abs();
         let side_idx = usize::from(dir_fwd);
-        let keys = net.anchor_keys(n, e);
-        if let Some(h) = net.platform_walk_from(e, mid, &keys, d, net.over_crossovers(n)).and_then(|sides| sides.into_iter().nth(side_idx)?.together(keys.len()).hops.pop()) {
+        if let Some(h) = net.platform_walk_from(e, mid, keys, d, net.over_crossovers(n)).and_then(|sides| sides.into_iter().nth(side_idx)?.together(keys.len()).hops.pop()) {
             let left = d - h.covered;
             (h.piece, if h.end == 0 { left } else { net.edge_len[h.piece as usize] - left }, h.end == 0)
         } else {
@@ -1402,9 +1403,9 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
         let (ux, uy) = if dir_fwd { (th.cos(), th.sin()) } else { (-th.cos(), -th.sin()) };
         let ref_pt = (px - ux, py - uy);
         let target = if dir_fwd { hi } else { lo };
-        let (e_out, s_out, fwd_out) = match net.anchor_of(hit_node) {
-            Some((ae, mid)) if ae == e => anchor_walk(hit_node, e, mid, dir_fwd, target),
-            _ => (e, target, dir_fwd),
+        let (e_out, s_out, fwd_out) = match net.platforms_on(e, PLAT_TURNOUT_CLEAR).iter().find(|p| p.node == hit_node) {
+            Some(p) => anchor_walk(hit_node, e, p.mid, &p.keys, dir_fwd, target),
+            None => (e, target, dir_fwd),
         };
         (hit_node, owner, ref_pt, e_out, s_out, fwd_out)
     };
@@ -1433,7 +1434,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             let d_plat = net.platform_reach(n) + PLAT_TURNOUT_CLEAR;
             let (lo, hi) = owner_reach_on(e, mid, owner, pick).unwrap_or((mid - d_plat, mid + d_plat));
             let target = if dir_fwd { hi.max(mid + d_plat) } else { lo.min(mid - d_plat) };
-            let (e_out, s_out, fwd_out) = anchor_walk(n, e, mid, dir_fwd, target);
+            let (e_out, s_out, fwd_out) = anchor_walk(n, e, mid, &net.anchor_keys(n, e), dir_fwd, target);
             (n, owner, (sx, sy), e_out, s_out, fwd_out)
         }
         End::Node(j) if joint.is_some() => {
@@ -1483,12 +1484,11 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
     if crosses_end && station(end_n) && net.spread_node(end_n) == owner {
         return branch_end(net, End::Node(end_n), toward, moved, tracks);
     }
-    let room = Issue::BranchNoRoom { node: n };
     match locate_or_stop(net, e, s, dir_fwd, &mut moved) {
         Ok(Loc::Loose(m)) => Ok((End::Node(m), None, moved)),
         Ok(Loc::Split(e2, s2)) => {
-            if hit_on_edge(e2, s2, Some(owner), branch_slots(e2, s2, moved)).is_some() {
-                return Err(room);
+            if let Some((node, ..)) = hit_on_edge(e2, s2, Some(owner), branch_slots(e2, s2, moved)) {
+                return Err(Issue::TrackPlatformBlock { node });
             }
             let (x, y, _) = geom::pos_at(net.edge_pieces(e2), s2);
             Ok((End::Edge { e: e2, x, y }, Some(ref_pt), moved))
@@ -1497,16 +1497,13 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             for &c in net.node_ports[m as usize].ends() {
                 let (me, mw) = (c >> 1, c & 1);
                 let ms = if mw == 0 { 0.0 } else { net.edge_len[me as usize] };
-                if hit_on_edge(me, ms, Some(owner), branch_slots(me, ms, moved)).is_some() {
-                    return Err(room);
+                if let Some((node, ..)) = hit_on_edge(me, ms, Some(owner), branch_slots(me, ms, moved)) {
+                    return Err(Issue::TrackPlatformBlock { node });
                 }
             }
             Ok((End::Node(m), Some(ref_pt), moved))
         }
-        Err(m) if m != u32::MAX && net.port_count(m) == 1 && net.platform_len(m) == 0 => {
-            Ok((End::Node(m), None, moved))
-        }
-        Err(_) => Err(room),
+        Err(m) => Err(Issue::TrackPlatformBlock { node: m.unwrap_or(n) }),
     }
 }
 

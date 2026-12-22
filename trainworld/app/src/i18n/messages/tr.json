@@ -1230,7 +1230,6 @@
   "issues.addTrackCrossover": "Geçiş makası tek hat olarak kalır.",
   "issues.addTrackOneWay": "Bu tek yönlü ray bir üst geçit kolu veya çift hat yanındaki şerit olduğu için tek hat kalır.",
   "issues.addTrackPlanned": "Buraya eklenen bir ray hâlâ taslak halinde. Önce inşa edin veya kaldırın.",
-  "issues.branchNoRoom": "{tram, select, true {Bu durağın hemen ötesinde ray ayrılamaz, çünkü bir kavşak ya da başka bir durak çok yakın.} other {Bu peronun hemen ötesinde ray ayrılamaz, çünkü bir kavşak ya da başka bir istasyon çok yakın.}}",
   "issues.bridgeNoRoom": "Köprü rampaları için yeterli yer yok",
   "issues.bridgeNoRoomBuilt": "İnşa edilmiş ray ile su arasında köprü rampası için yeterli yer yok",
   "issues.bridgeNoRoomJunction": "Kavşak ile su arasında köprü rampası için yeterli yer yok",

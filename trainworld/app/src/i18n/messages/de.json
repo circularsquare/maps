@@ -1230,7 +1230,6 @@
   "issues.addTrackCrossover": "Eine Gleisverbindung bleibt eingleisig.",
   "issues.addTrackOneWay": "Dieses Einrichtungs-Gleis ist Teil einer Überwerfung oder ein Nebengleis an einer zweigleisigen Strecke und bleibt eingleisig.",
   "issues.addTrackPlanned": "Ein hier hinzugefügtes Gleis ist noch im Entwurf. Zuerst bauen oder entfernen.",
-  "issues.branchNoRoom": "{tram, select, true {Direkt hinter dieser Haltestelle kann kein Gleis abzweigen, weil ein Abzweig oder eine andere Haltestelle zu nah ist.} other {Direkt hinter diesem Bahnsteig kann kein Gleis abzweigen, weil ein Abzweig oder eine andere Station zu nah ist.}}",
   "issues.bridgeNoRoom": "Nicht genug Platz für Brückenrampen",
   "issues.bridgeNoRoomBuilt": "Nicht genug Platz für eine Brückenrampe zwischen dem gebauten Gleis und dem Wasser",
   "issues.bridgeNoRoomJunction": "Nicht genug Platz für eine Brückenrampe zwischen dem Abzweig und dem Wasser",

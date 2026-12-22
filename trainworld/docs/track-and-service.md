@@ -711,16 +711,17 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   past the piece anchor. The new flat junction goes on the side the
   route's next point lies (for its end, the side its previous point lies), the branch leaving it
   away from the station. A plain joint within 8 m of that point takes the junction; a track end
-  before it (a station's own piece of track ends 10 m past the platform) is carried on from. A
+  before it (a station's own piece of track ends 10 m past the platform) is carried on from. A click that
+  names no single track (a station's marker) starts the branch at a junction between the platform's end and 8 m past that point. A
   station at the end of its track is extended from its node when the route heads out past that
   end (fewer tracks drawn off its end are some of its tracks carrying on one to one, the rest ending there, T-6115;
   a piece joining only loose tracks carries on at a terminal station's node or a plain joint inside its curve alike, T-6197;
   R59 allows a branch to start on the curve at the click).
   Drawn back toward its approach from either its node or its platform it branches past
   the track's own platform into a Y (T-4860, T-5173, T-6170).
-  Refused where a junction, another station's platform, or a crossover is in the way
-  (`BranchNoRoom`: "Track cannot branch off just past this platform, because a junction or another
-  station is too close."), and on a ramp as any split is. The junction takes the track's level
+  Refused only where another station's platform is in the way (`TrackPlatformBlock`: "A platform blocks this
+  track."), and on a ramp as any split is. (Gap: a platform split over a fork still refuses a branch drawn from its
+  marker over the fork, `PlatformRoom`.) The junction takes the track's level
   there and the branch ramps to the level selected. On quad track only the pair clicked branches;
   high-speed track stays high speed on both halves. It is part of
   the route edit, so the ghost, the click, the real-network snap and the edit API agree, in one

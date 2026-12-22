@@ -1230,7 +1230,6 @@
   "issues.addTrackCrossover": "Un escapament continua sent de via única.",
   "issues.addTrackOneWay": "Aquesta via de sentit únic és un ramal d’un salt de moltó o una via al costat d’una via doble, així que continua sent única.",
   "issues.addTrackPlanned": "Una via afegida aquí encara és en projecte. Construeix-la o elimina-la primer.",
-  "issues.branchNoRoom": "{tram, select, true {La via no es pot bifurcar just després d’aquesta parada, perquè hi ha una bifurcació o una altra parada massa a prop.} other {La via no es pot bifurcar just després d’aquesta andana, perquè hi ha una bifurcació o una altra estació massa a prop.}}",
   "issues.bridgeNoRoom": "No hi ha prou espai per a les rampes del pont",
   "issues.bridgeNoRoomBuilt": "No hi ha prou espai per a una rampa de pont entre la via construïda i l’aigua",
   "issues.bridgeNoRoomJunction": "No hi ha prou espai per a una rampa de pont entre la bifurcació i l’aigua",
