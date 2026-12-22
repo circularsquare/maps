@@ -1,0 +1,35 @@
+# Plan: beta 0.5.0.6, a small update for the lag after an hour
+
+Kept by the trainworld orchestrator; rewritten in place. First draft 2026-12-21 20:55. The beta is at 0.5.0.5, live at 0.4.7.4.
+
+## The aim
+
+Her words (12-21 ~20:50): "we should prob get this memory leak fix out asap tbh. cant deploy until im home unfortunately". She is home about
+14:00 on 12-22. Everything is built, checked and waiting by then; publishing waits for her yes. 0.5.1 stays a few days later with everything on
+master (notes/plan-0.5.1.md).
+
+It is cut from 0.5.0.5's own commit (9433eb1f5), not from master: master has hundreds of commits since, meant for 0.5.1's full round of checks.
+
+## What goes in
+
+| Task | What it does for players | Where it stands |
+|---|---|---|
+| T-7397 | The game stops slowing down over a long session | plan being written; lands on master first, then carried over |
+| T-7407 | Money no longer jumps by billions after an intercity change | being built on master; carried over if it applies cleanly |
+| T-7254's one formula | No long spikes on wide lines when zoomed out (PC report 12-21) | on master; only the formula, if it can be taken alone |
+
+Not in: T-7408 (Android spikes, unproven), T-7409, anything that changes a save's format, a track rule or a route.
+
+## Before it is offered to her
+
+1. The fixes land on master with their reviews.
+2. A tree from 9433eb1f5 with the fixes carried over by an Opus builder, on 0.5.0.5's own data freeze (T-7414).
+3. On that tree: typecheck, the TypeScript tests, `agent_cargo.py test --full` only if sim/ changed, held saves, smoke, one perf_bench on New York
+   (bytes and memory against 0.5.0.5).
+4. The 75-minute session again on that build, on the same save, overnight: memory kept and freezes at 75 minutes against notes/T-7397.md.
+5. Changelog entry (Neon), translations; the start-menu line is hers, on the board.
+6. The live game (0.4.7.4) has two of the three leaks. It gets the fix with 0.5.1 unless she asks for more.
+
+## Server deploy, same time, her yes
+
+shonei-server: players per build (T-7293), game version on shares (T-7296), saved games limit 128 to 256 MB an account (her yes 12-21).
