@@ -84,7 +84,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-7241 [P3] {L:loading} {goal:P3} A reached city's bare copy gets the quick path too
   - Context: From T-7080's plan: a city the lines reach that first shows its bare copy (figures with no rail) still waits for the whole save, because T-4359 counts it as loaded. Changing that reverses T-4359; measure first how often a panned city is in that state. About 30-40 min, Astra, after T-7080.
   - Goal: A city the lines reach settles without waiting for the whole save
-- T-7423 [P2] {L:loading} {goal:P1} Old trip results let go once newer ones replace them
+- T-7423 [P2] {L:loading} {goal:P1} Old trip results let go once newer ones replace them (taking, 2026-12-22, agent t7423)
   - Context: What still builds up in a long session on 0.5.0.6, bounded: each edit keeps the replaced calculation's service data (3 MB, up to 50 of them), four panels each hold one old set of trip results (15 MB), and the zoomed-out station layer keeps the last network (9 MB). T-7397 missed these. Found in scratch/t7414/leak.md.
   - Goal: An hour of editing keeps up to about 200 MB less memory, and the release leak check would catch these coming back.
 - T-3247 [P2] {L:world-rebuild} {goal:D3} Beach towns and attractions
@@ -177,7 +177,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The leaks are fixed on master (12-21): in 12 minutes of play the page's array memory grows 62 MB, 158 before. Not shown yet: that the freezes players get after an hour are gone, and the clock worker's part. Repeat the 75-minute session of notes/T-7397.md on the 0.5.0.6 build, with a clock worker snapshot.
   - Goal: After 75 minutes of play, frame time, edit time and memory stay close to the first ten minutes
   - Other: notes/T-7397.md
-- T-7414 [P1] {L:edit-speed} {goal:P1} Beta 0.5.0.6 with the lag and money fixes (taking, 2026-12-21, agent t7414-leak)
+- T-7414 [P1] {L:edit-speed} {goal:P1} Beta 0.5.0.6 with the lag and money fixes
   - Context: Her 12-21: 'we should prob get this memory leak fix out asap tbh'. A small beta update cut from 0.5.0.5, not from master: the lag fix, the money fix and the PC line spikes, if each carries over cleanly. Built and checked before she is home, about 14:00 on 12-22.
   - Goal: Players on the beta stop getting lag after an hour
   - Other: notes/plan-0.5.0.6.md
@@ -698,7 +698,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-7222.md
 - T-7422 [P2] {L:track-rework} {goal:T4} A crossover drawn from a joint leaves built track uncut
   - Context: T-7228's missing case, found by T-7411's builder: on built double track holding a planned junction, a planned crossover drawn from a joint makes that junction real at once, because its link counts as a change to the piece. By reading, a merge onto a loose end does the same. Details: notes/T-7411.md.
-  - Goal: Drawing a crossover or merge cuts no built track until Construct, so trains there keep running.
+  - Goal: Drawing a crossover or merge cuts no built track until Construct, so no line there is worked out again before then.
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
