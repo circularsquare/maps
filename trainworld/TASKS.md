@@ -258,9 +258,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 1 landed 12-19: demand recovers in place and twstats counts 'recovered local crowding: <fault> from <source>'. 12-12 to 12-19 had 17 local, 0 shared, 0 TypeError. Left: read the next beta's recovered lines and fix the bad load's source.
   - Goal: The next beta's twstats shows no recovered local crowding lines.
 - T-7442 [P2] {L:solve-speed} Bus stops stop multiplying the calculating time
-  - Context: Her 12-22: any progress on bus heavy saves? None yet. All 231 Belgrade bus lines take the calculation from 6 to about 890 s, 94% of it route searches, since stops grow 5.5 times and searches with their square. T-7391 and T-7392 were counted and dropped. Needs a plan with counts first.
+  - Context: Her 12-22: any progress on bus heavy saves? Belgrade's 231 bus lines take the calculation from 6 to about 890 s. Searches grow 4 times, the time of each about 60: every line reaching a stop reprices all its lines. First a count of how much could go, then the build; her halves idea is counted second.
   - Goal: Belgrade with every bus line calculates at least twice as fast, with rail riders within 1%
-  - Other: notes/T-7355.md. T-3993 (homes grouped by line stretch) is the mode choice half
+  - Other: Plan: notes/T-7442-plan.md. Measured: notes/T-7355.md. T-3993 is the mode choice half
 
 ## Interface
 - T-3744 [P3] {L:fares} Fare per stop made
