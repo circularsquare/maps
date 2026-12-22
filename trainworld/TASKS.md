@@ -533,10 +533,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-22 on the pictures: 'the number of crossings currently is not that bad looking'. So master's order stays and this no longer holds up the new drawing. A first build cleaned up Jamaica but tangled Woodside (401 crossings in New York against 261). Only a small change that fixes Jamaica and leaves Woodside straight is worth it.
   - Goal: On New York, a line changes sides in a bundle only where its track does, or where lines join or leave
   - Other: Picture: artifacts/trainworld/scratch/t7437/t7437-before-after1.png. Built and stopped: tree t7437. Next idea: notes/T-7437-design2.md
-- T-7439 [P1] {L:track-drawing} Train cars scatter off their line at a sharp jog
-  - Context: On her New York save, cars between Woodside and Jamaica float off the line, up to thousands of pixels, in today's drawing too. Where the drawn line jogs by 48 to 91 degrees, the walk that ties a train to its line gets stuck. 11 train rows, 1,762 of 180,268 samples.
-  - Goal: Every train's cars stay together on its line
-  - Other: notes/T-7372.md 'Left'; pictures artifacts/trainworld/review/t7372-woodside-loose-cars-today.png. sampleOnStroke, strokeRange. Also ask what makes the jog itself.
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -709,7 +705,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A train may not turn back partway along a stretch that ends at a dead end, so it runs to the end first: 2.4 km and 100 s a round trip in one test. R27 has no such exception; it came in with T-5543 as an implementation choice. Found building T-7229.
   - Goal: A train turns back a train length past a switch on any built track, and a short stub still turns at its end
   - Other: notes/T-7229-diagnosis2.md 1 and 2. shunt_back, far_turn_run, shunt_short in shunt.rs. Can move routes on held saves: list them. After T-7438 or before, not beside
-- T-7444 [P3] {L:track-rework} Spacing trains evenly works on lines that rarely run
+- T-7444 [P3] {L:track-rework} Spacing trains evenly works on lines that rarely run (taking, 2026-12-22, agent t7444)
   - Context: Space trains evenly guesses where a schedule period ends from any gap of 90 minutes, so a line that runs that rarely has every train held in place and nothing moves. Found by reading in the 12-22 patch survey. About 45 min.
   - Goal: Trains are held only at a real period's first and last trip
   - Other: notes/patch-survey-2026-12-22.md row 11. From T-7212, at_edge in auto.rs: read the periods, not the gap

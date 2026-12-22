@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c985",
+      "text": "Fixed trains whose cars came apart and floated away from their line after a very sharp bend",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7439",
+      "by": "t7439",
+      "at": "2026-12-22T13:46:04Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
       "id": "c984",
       "text": "fixed a line losing its route when its trains turn back on track beside a stop they skip in that direction",
       "edited": null,
