@@ -534,6 +534,9 @@ pub struct TrackWorld {
     pub(super) load_routed: Vec<u32>,
     /// Stations to report once the load's repairs finish.
     pub(super) load_no_passing: Vec<u32>,
+    /// Per line, whether its saved route was all built, from before any load step routes a line until the load ends.
+    /// Empty until read; None outside a load. Ask `was_built`.
+    pub(super) load_built: Option<Vec<bool>>,
     pub(super) order_table: Option<Box<super::wasm::order_table::HopTable>>,
     pub(super) stop_memo: StopMemo,
     pub net: Network,

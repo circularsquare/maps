@@ -42,7 +42,7 @@ impl View {
     /// A running line routed again: built track and platforms first, unbuilt stations ignored.
     #[allow(non_upper_case_globals)]
     pub const AsBuilt: Self = Self { built_only: true, planned_stations: false };
-    /// Any track is free, unbuilt stations ignored (drawn crossover/loop offers, detours, load's one-time repairs).
+    /// Any track is free, unbuilt stations ignored (drawn crossover/loop offers, detours).
     #[allow(non_upper_case_globals)]
     pub const Quickest: Self = Self { built_only: false, planned_stations: false };
 

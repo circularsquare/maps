@@ -432,7 +432,7 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
     assert_eq!(row0[11] as u8, path_key(last2), "stand point is on the arrival track");
 }
 
-fn end_loop() -> (super::test_util::scenes::TeardropTail, u32) {
+pub(crate) fn end_loop() -> (super::test_util::scenes::TeardropTail, u32) {
     use super::test_util::scenes::{teardrop, TeardropShape};
     let mut s = teardrop(TeardropShape::default());
     let id = s.a.new_line_id();

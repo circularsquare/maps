@@ -24,7 +24,14 @@ impl TrackWorld {
     pub fn loaded(net: Network, merge: bool) -> TrackWorld {
         let mut w = Self::opened(net, merge);
         w.rebuild_service();
+        w.load_built = None;
         w
+    }
+
+    /// Whether line `l` runs on built track first when it is routed again: during a load, whether its saved route was
+    /// all built, whatever an earlier step did to its stored data; at any other time, whether it is built now.
+    pub(crate) fn was_built(&self, l: u32) -> bool {
+        self.load_built.as_ref().and_then(|built| built.get(l as usize).copied()).unwrap_or_else(|| self.net.line_constructed(l))
     }
 
     /// Load repairs need the network first. Build service only after the last repair.
@@ -32,7 +39,7 @@ impl TrackWorld {
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
-        let mut w = TrackWorld { load_routed: vec![], load_no_passing: vec![], #[cfg(feature = "track-api")] order_table: None, #[cfg(feature = "track-api")] stop_memo: Default::default(), net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, cap_lines: vec![], counts_lowered: false,settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, svc_week: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, impact: vec![], drawn_xos: vec![], end_k_owed: vec![], #[cfg(test)] invariants: true };
+        let mut w = TrackWorld { load_routed: vec![], load_no_passing: vec![], load_built: Some(vec![]), #[cfg(feature = "track-api")] order_table: None, #[cfg(feature = "track-api")] stop_memo: Default::default(), net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, cap_lines: vec![], counts_lowered: false,settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, svc_week: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, impact: vec![], drawn_xos: vec![], end_k_owed: vec![], #[cfg(test)] invariants: true };
         w.reload_with(merge, true);
         w
     }
@@ -70,6 +77,9 @@ impl TrackWorld {
         // T-5416 / T-5677: migrate pre-level-72 saves (without `LRS1`) from `load_table` into `line_runs` before
         // `keep_backs` judges stored returns against the real runs and before `merge_old_stations` emits `Op::Line`.
         let mut fill_ops = self.net.migrate_runs();
+        if self.load_built.as_ref().is_some_and(Vec::is_empty) {
+            self.load_built = Some((0..self.net.line_count() as u32).map(|l| self.net.line_ok(l) && self.net.saved_constructed(l)).collect());
+        }
         // keep_backs checks both runs, including stops omitted from both in older saves.
         for l in 0..self.net.line_count() as u32 {
             if !self.net.line_ok(l) || self.net.is_bus(l) || self.net.is_ferry(l) { continue; }
@@ -108,6 +118,7 @@ impl TrackWorld {
                 self.load_routed.push(l);
             }
             let forward = self.net.check_route_with(l, stops, path, true, None, rules, runs).is_ok();
+            let view = super::net::View::of_built(self.was_built(l));
             let Some(mut d) = self.net.line_data(l) else { continue };
             if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty()) {
                 let keep_outward = forward && !d.runs[0].is_empty();
@@ -115,8 +126,8 @@ impl TrackWorld {
                 if keep_outward && crate::track::runs::exact_closed(&d.runs[0]) {
                     d.runs[1] = crate::track::runs::return_lap(&d.runs[0]);
                 } else {
-                    let hint = forward.then_some(crate::track::runs::PathHint::Run0(path));
-                    let [outward, back] = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, hint, &cx);
+                    let hint = if forward { crate::track::runs::PathHint::Run0(path) } else { crate::track::runs::PathHint::Search(view) };
+                    let [outward, back] = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, Some(hint), &cx);
                     d.runs[1] = back;
                     if !keep_outward {
                         d.runs[0] = outward;
@@ -131,7 +142,7 @@ impl TrackWorld {
             }
             // The mend needs both runs' stops even if the writer changes the saved path or finds no cycle.
             let mut routed = d.clone();
-            if forward && super::net::CycleInput::on_track(&self.net, l, &mut routed, super::net::View::of_quickest(self.net.line_constructed(l))) && routed.back.is_some()
+            if forward && super::net::CycleInput::on_track(&self.net, l, &mut routed, view) && routed.back.is_some()
                 && routed.path == path && routed.stops == stops
                 && {
                     let rr = routed.run_rules(&self.net);
@@ -176,11 +187,12 @@ impl TrackWorld {
         d.only.retain(|x| !self.net.trackless(x.0));
         d.back = None;
         if d.path.is_empty() && d.stops.len() >= 2 {
+            let view = super::net::View::of_built(self.was_built(l));
             let needs_r1 = !d.one_way && !crate::track::runs::exact_closed(&d.runs[0]);
             if (!d.exact && (d.runs[0].len() < 2 || (needs_r1 && d.runs[1].len() < 2)))
                 || (d.exact && d.runs[0].len() < 2)
             {
-                d.runs = crate::track::runs::autofill(&self.net, &d.runs, &d.stops, d.one_way, None);
+                d.runs = crate::track::runs::autofill(&self.net, &d.runs, &d.stops, d.one_way, Some(crate::track::runs::PathHint::Search(view)));
             } else if d.exact && needs_r1 && d.runs[1].is_empty() {
                 crate::track::runs::seed_empty_lap1(
                     &self.net,
@@ -190,7 +202,7 @@ impl TrackWorld {
                 );
             }
             let mut routed = d.clone();
-            if super::net::CycleInput::on_track(&self.net, l, &mut routed, super::net::View::of_quickest(self.net.line_constructed(l))) {
+            if super::net::CycleInput::on_track(&self.net, l, &mut routed, view) {
                 let rr = routed.run_rules(&self.net);
                 let ok = self
                     .net
@@ -353,7 +365,7 @@ impl TrackWorld {
                             any = true;
                         }
                         if let Some(mut r) = self.net.line_data(l) {
-                            let routed = super::net::CycleInput::on_track(&self.net, l, &mut r, super::net::View::of_built(self.net.line_constructed(l)))
+                            let routed = super::net::CycleInput::on_track(&self.net, l, &mut r, super::net::View::of_built(self.was_built(l)))
                                 && {
                                     let rr = r.run_rules(&self.net);
                                     self.net.check_route_with(l, &r.stops, &r.path, self.net.runs_once(l, &r.stops, &r.path), r.back.as_ref(), r.rules(&rr, l), &r.runs).is_ok()
@@ -372,7 +384,7 @@ impl TrackWorld {
             if open {
                 if let Some(d) = self.net.line_data(l) {
                     let bp = self.net.back_path(l).unwrap_or_default();
-                    let view = super::net::View::of_built(self.net.line_constructed(l));
+                    let view = super::net::View::of_built(self.was_built(l));
                     if let Some(routed) = resplit_on_track(&self.net, l, &d, Some([&d.path, &bp]), view, &cx) {
                         let ok = {
                             let rr = routed.run_rules(&self.net);
@@ -417,7 +429,7 @@ impl TrackWorld {
             }
             if self.net.stops_off_path(l) && !self.net.cycle_lenient {
                 let Some(mut d) = self.net.line_data(l) else { continue };
-                if super::net::CycleInput::on_track(&self.net, l, &mut d, super::net::View::of_built(self.net.line_constructed(l)))
+                if super::net::CycleInput::on_track(&self.net, l, &mut d, super::net::View::of_built(self.was_built(l)))
                     && (d.path.as_slice() != self.net.line_path(l) || d.runs != self.net.line_runs[i] || d.back != self.net.line_back[i])
                     && {
                         let rr = d.run_rules(&self.net);

@@ -61,8 +61,9 @@ fn stop_every_pass(net: &mut Network, changed: &mut Vec<u32>) {
 /// save made before a way rule changed: legs that split and join again now run one way) through its
 /// same stops by a way that runs, as the single affected-line pass moves broken lines. A line
 /// with no such way is left as it was, broken. Adds the lines changed to `changed`.
-fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
-    for l in 0..net.line_count() as u32 {
+fn reroute_against_ways(w: &mut TrackWorld, changed: &mut Vec<u32>) {
+    for l in 0..w.net.line_count() as u32 {
+        let net = &w.net;
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {
             continue;
         }
@@ -81,8 +82,8 @@ fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
             continue;
         }
         let mut d = net.line_data(l).unwrap();
-        if crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_quickest(net.line_constructed(l))) {
-            if net.set_line(l, Some(d)).is_ok() {
+        if crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_built(w.was_built(l))) {
+            if w.net.set_line(l, Some(d)).is_ok() {
                 changed.push(l);
             }
         }
@@ -153,9 +154,9 @@ fn move_off_through_tracks(w: &mut TrackWorld) -> Vec<u32> {
 /// stretch's side track without stopping on that piece, keeping the new route only where it visits
 /// the same pieces in the same order and directions. Returns the lines moved.
 fn reroute_off_passing_sides(w: &mut TrackWorld) -> Vec<u32> {
-    let net = &mut w.net;
     let mut changed = vec![];
-    for l in 0..net.line_count() as u32 {
+    for l in 0..w.net.line_count() as u32 {
+        let net = &w.net;
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_exact[l as usize] {
             continue;
         }
@@ -166,10 +167,10 @@ fn reroute_off_passing_sides(w: &mut TrackWorld) -> Vec<u32> {
         }
         let old = net.line_data(l).unwrap();
         let mut d = old.clone();
-        if !crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_quickest(net.line_constructed(l))) {
+        if !crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_built(w.was_built(l))) {
             continue;
         }
-        if only_tracks_differ(&old, &d) && net.set_line(l, Some(d)).is_ok() {
+        if only_tracks_differ(&old, &d) && w.net.set_line(l, Some(d)).is_ok() {
             changed.push(l);
         }
     }
@@ -334,7 +335,7 @@ impl TrackApi {
                 crate::progress::step("line repairs");
                 let was = self.lines_before_repairs();
                 let mut changed = vec![];
-                reroute_against_ways(&mut self.w.net, &mut changed);
+                reroute_against_ways(&mut self.w, &mut changed);
                 stop_every_pass(&mut self.w.net, &mut changed);
                 if !changed.is_empty() {
                     self.w.settle_net();
@@ -435,6 +436,7 @@ impl TrackApi {
                     }
                 }
                 self.record_stopped(ran, &link_broken);
+                self.w.load_built = None;
                 true
             }
             Err(_) => false,

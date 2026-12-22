@@ -716,7 +716,7 @@ impl TrackApi {
 
     /// How `out` routes line `l`. A load repair keeps a running line on built track, as any reroute does.
     fn plan_view(&self, l: u32, out: &Laid) -> View {
-        View::of_built(out.load_repair && self.w.net.line_constructed(l))
+        View::of_built(out.load_repair && self.w.was_built(l))
     }
 
     /// Write line `l`'s cheapest existing cycle onto the sketched world and into `out`,

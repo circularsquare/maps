@@ -199,7 +199,7 @@ impl TrackWorld {
                 continue;
             }
             d.sync_stops(net);
-            if !crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_built(net.line_constructed(l))) {
+            if !crate::track::net::CycleInput::on_track(net, l, &mut d, crate::track::net::View::of_built(self.was_built(l))) {
                 continue;
             }
             ops.push(Op::Line { id: l, data: Some(d) });

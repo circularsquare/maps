@@ -37,12 +37,12 @@ pub(super) struct Frozen {
 }
 
 impl Frozen {
-    pub(super) fn capture(net: &Network, info: &OpInfo, drawn_xos: &[u32]) -> Self {
+    pub(super) fn capture(net: &Network, info: &OpInfo, drawn_xos: &[u32], was_built: impl Fn(u32) -> bool) -> Self {
         let n = net.line_count();
         let (mut live, mut broken, mut built, mut stops, mut runs, mut vias, mut backs, mut past) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
         for l in 0..n as u32 {
             let (ok, brk) = (is_rail_parent(net, l), net.line_broken.get(l as usize).copied().unwrap_or(false));
-            let is_built = ok && net.line_constructed(l);
+            let is_built = ok && was_built(l);
             live.push(ok);
             broken.push(brk);
             built.push(is_built);
@@ -473,7 +473,7 @@ impl TrackWorld {
 #[cfg(test)]
 impl Network {
     pub(in crate::track) fn frozen_past(&self) -> Vec<bool> {
-        Frozen::capture(self, &OpInfo::default(), &[]).past
+        Frozen::capture(self, &OpInfo::default(), &[], |l| self.line_constructed(l)).past
     }
 }
 

@@ -169,7 +169,22 @@ impl Network {
         if let Some(r) = self.line_ferry.get(l as usize).and_then(|f| f.as_ref()) {
             return r.built && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s));
         }
-        self.line_path(l).iter().all(|&p| self.entry_built(p)) && self.back_built(l) && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s) && self.stop_platforms_built(l, s))
+        self.line_path(l).iter().all(|&p| self.entry_built(p)) && self.back_built(l) && self.stops_built(l)
+    }
+
+    /// `line_constructed` for a line as saved: a two-way line saved with no return ran back on its partner tracks.
+    pub(crate) fn saved_constructed(&self, l: u32) -> bool {
+        let path = self.line_path(l);
+        let no_return = !path.is_empty() && !self.line_runs_once(l) && !self.is_bus(l) && !self.is_ferry(l)
+            && self.line_back[l as usize].as_ref().is_none_or(|b| b.path.is_empty());
+        if !no_return {
+            return self.line_constructed(l);
+        }
+        path.iter().all(|&p| self.entry_built(p) && self.entry_built(self.reverse_entry(p))) && self.stops_built(l)
+    }
+
+    fn stops_built(&self, l: u32) -> bool {
+        self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s) && self.stop_platforms_built(l, s))
     }
 
     /// T-5066: whether every stop line `l` makes at constructed station `s` can run on constructed platforms

@@ -1408,6 +1408,84 @@ fn t7334_built_route_first_through_construct_and_delete() {
     t7380_side_switch_keeps_running_line_on_built_route();
     t7380_side_switch_waits_where_only_blueprint_is_left();
     t7422_load_repair_keeps_running_line_on_built_route();
+    t7429_load_without_a_stored_return();
+    t7429_load_clears_the_return_of_an_end_loop();
+    t7429_load_leaves_waiting_lines_waiting();
+}
+
+fn t7429_load(a: &TrackApi) -> TrackApi {
+    let bytes = a.save();
+    let mut b = crate::track::wasm::test_util::api_rich();
+    assert!(b.load(&bytes), "{}", b.issues());
+    b
+}
+
+/// Load `a` and check that line `l` runs, both ways on constructed track, and that the blueprint is still there.
+#[track_caller]
+fn t7429_loads_running(a: &TrackApi, l: u32) -> TrackApi {
+    let b = t7429_load(a);
+    let net = &b.w.net;
+    assert!(!net.blueprint_edges().is_empty(), "the blueprint track is still planned");
+    let back = net.back_path(l).unwrap_or_default();
+    assert!(!net.line_path(l).is_empty() && !back.is_empty(), "both ways are stored");
+    assert!(net.line_path(l).iter().chain(&back).all(|&p| net.entry_built(p)), "on built track both ways");
+    assert!(!net.line_broken[l as usize] && b.w.svc.lines[l as usize].running, "the line runs once loaded");
+    b
+}
+
+/// A running line saved with no way back, as some old saves are, beside a quicker blueprint bypass.
+fn t7429_load_without_a_stored_return() {
+    let (mut a, l, _) = t7380_bypass_scene(true, 80.0);
+    assert!(a.w.svc.lines[l as usize].running, "runs on the slower built arc");
+    a.allow_invariant_breaks();
+    a.w.net.line_back[l as usize] = None;
+    t7429_loads_running(&a, l);
+}
+
+/// An end loop line saved stopping at Mid on the way out only: `stop_every_pass` adds the stop and clears its way back.
+fn t7429_load_clears_the_return_of_an_end_loop() {
+    use crate::track::wasm::test_util::{at_node, ends, node_near, scenes::piece_near};
+    let (s, l) = crate::track::wasm::balloon_tests::end_loop();
+    let mut a = s.a;
+    let on = |a: &TrackApi, x: f64| [2.0, piece_near(a, x, 0.0) as f64, x, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends(on(&a, 2800.0), on(&a, 3400.0)), &[3100.0, 260.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (west, east) = (node_near(&a, 2800.0, 0.0), node_near(&a, 3400.0, 0.0));
+    assert_eq!(a.add_route(&ends(at_node(&a, west), at_node(&a, east)), &[3100.0, 80.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.delete_edge(piece_near(&a, 3100.0, 0.0)), 0, "{}", a.issues());
+    t7337_assert_runs_on_built_track(&mut a, l);
+
+    a.allow_invariant_breaks();
+    let mut d = a.w.net.line_data(l).unwrap();
+    assert_eq!((d.runs[0].len(), d.runs[1].len()), (5, 5), "First, Mid, K, Mid, First both ways round");
+    d.runs[0].remove(3);
+    d.runs[1].remove(1);
+    d.back.as_mut().unwrap().stops = d.runs[1].iter().map(|s| s.node).collect();
+    a.w.net.set_line(l, Some(d)).unwrap();
+    assert_eq!(a.w.net.line_stops(l).len(), 4, "First, Mid, K, First");
+    let b = t7429_loads_running(&a, l);
+    assert_eq!(b.w.net.line_stops(l).len(), 5, "stops at Mid on the way back too");
+}
+
+/// Lines that wait for Construct when saved keep their planned route through a load, their way back stored or not.
+fn t7429_load_leaves_waiting_lines_waiting() {
+    let (only_blueprint, l, _) = t7380_bypass_scene(false, 140.0);
+    let (mut beside_built, _, _) = t7380_bypass_scene(true, 80.0);
+    let k = beside_built.new_line_id();
+    let stops = [station_at(&beside_built, 200.0, 0.0), station_at(&beside_built, 1600.0, 0.0)];
+    assert_eq!(beside_built.set_line_with_trains(k, &stops, 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "Plan".into()), 0, "{}", beside_built.issues());
+    beside_built.allow_invariant_breaks();
+    beside_built.w.net.line_back[k as usize] = None;
+    for (a, l) in [(only_blueprint, l), (beside_built, k)] {
+        assert!(a.w.net.line_path(l).iter().any(|&p| !a.w.net.entry_built(p)), "planned on the blueprint bypass");
+        let mut b = t7429_load(&a);
+        let net = &b.w.net;
+        assert!(net.line_path(l).iter().any(|&p| !net.entry_built(p)), "still on the bypass");
+        assert!(!net.line_broken[l as usize] && !net.line_constructed(l) && !b.w.svc.lines[l as usize].running, "still waits");
+        assert_eq!(b.construct_line(l), 0, "{}", b.issues());
+        b.w.rebuild_service();
+        assert!(b.w.net.line_constructed(l) && b.w.svc.lines[l as usize].running, "constructing the line starts it");
+    }
 }
 
 /// A load repair routes the line again with crossovers allowed or not, and either way leaves the quicker bypass alone.

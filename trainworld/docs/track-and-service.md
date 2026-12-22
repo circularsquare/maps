@@ -406,7 +406,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   where every step is a valid move or turn, else the cycle router). A return that passes the route and gap
   checks stays put. After repairs, a running line whose return failed those checks or whose route was repaired
   gets the same crossover choice as an edit, unless the mend already laid it. With Auto-build crossovers
-  off, this final pass routes the line on existing track.
+  off, this final pass routes the line on existing track. Every load step routes a line whose saved route was all built
+  on built track first (`TrackWorld::was_built`, noted before the first of them; a line saved with no return counts by its partner tracks).
   An open two-way line keeps its return stops even when no return path works,
   so the old-save mend can search for a turnback.
   A stored return is judged as stored
