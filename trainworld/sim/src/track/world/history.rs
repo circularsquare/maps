@@ -1722,7 +1722,7 @@ impl TrackWorld {
             self.settle_scope = Some(self.sharing_closure(&seeds));
             #[cfg(test)]
             {
-                crate::track::scans::count("tw.closure", self.settle_scope.as_ref().map_or(0, |s| s.iter().filter(|&&b| b).count()));
+                crate::track::scans::count("tw.closure", self.settle_scope.as_ref().map_or(0, |s| s.lines.len()));
                 crate::track::scans::lap(&mut t_step, "tw.closure");
             }
             // the levels a line ran no trains at, or every level of a line the edit made (or brought back)
@@ -1748,8 +1748,8 @@ impl TrackWorld {
                 // no-op where a line is kept off its fleet by having been left out of a scope (a
                 // switch to headways keeps its counts, T-752, until a settle steps it)
                 Some((_, l)) => {
-                    // as a settle leaves every line's (a rebuilt service starts from the counts set)
-                    self.trains_from_counts();
+                    // as a settle leaves them (a rebuilt service starts from the counts set)
+                    self.trains_from_counts(&self.scope().lines);
                     self.sync_daily_rates();
                     self.svc.note_changed(l);
                     l.clone()

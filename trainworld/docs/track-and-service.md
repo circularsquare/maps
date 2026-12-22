@@ -1612,8 +1612,8 @@ capacity): a level whose fleets already match their counts within 0.0001 trains 
 so its rates and run times stay the same to the bit (T-415). On an edit, a line within 0.0001
 trains of its fleet is left as it is while the rest of its level steps (T-1787: on shared track
 each line moved re-times its neighbours), and only the lines the edit changed and those that share
-track with them, directly or through others, are stepped at all: the rest keep their rates and run
-times to the bit (T-1863). Sharing counts as it was before the edit too, so removing a line (one with no
+track with them, directly or through others, are read or stepped at all: the rest keep their rates, run
+times and pacing to the bit (T-1863, T-7313; `TrackWorld::settle_scope`, every line on a load). Sharing counts as it was before the edit too, so removing a line (one with no
 trains among them) steps the lines it shared track with (T-3646). An undo or redo is not settled: it puts
 back every rate, train count, pacing and departure the edit moved, to the bit, and the services those lines
 run, so it lands where the edit started (or ended) rather than wherever a settle from the edited state would
@@ -2135,8 +2135,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   counts as part of that pacing, not as a move. Without this London's 130 lines at one merge paced each
   other back and forth on every edit. A load takes the saved pacing and its sets as they are. On weekends the same
   pacing runs on the weekend counts and service (T-3584: inside `settle_weekend`, from the weekdays'
-  pacing at first, then kept beside `svc_rest`; saved in `LWP1` for the weekend departures, worked out
-  again from the weekdays' at the first weekend settle after a load), so
+  pacing at first, then kept beside `svc_rest`; saved in `LWP1`. At the first edit after a load the
+  lines it reaches start from the weekdays' pacing again, and the others keep their saved weekend pace), so
   lines sharing track are paced from their weekend headways. A headway line there counts with its
   set headway and is never moved. Where a merge is full (98%, `PACE_FULL_RHO`) its count lines share
   it evenly: each that could run more often keeps the even share of their trains an hour together

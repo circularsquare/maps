@@ -460,6 +460,79 @@ fn t7313_capacity_reads_follow_the_edit() {
     assert_eq!(one, two, "resources read by a stop click grew with the save");
 }
 
+/// T-7313 (landing 3, T-7314 in its plan): two networks that share nothing, one with two count lines in step at a merge,
+/// weekends of their own included. A schedule edit on the other leaves their rates, pacing, trains and departures as they
+/// were to the bit, both where one's round trip has moved since it was paced and on the first edit after a load, which
+/// makes the weekend service again; and the lines one stop click's settle walks are as many at 1 and 2 copies of a city.
+#[test]
+fn t7314_settle_leaves_other_lines_alone() {
+    use crate::track::net::Weekend;
+    use crate::track::params::HIGH;
+    use crate::track::tests::{edge, line, node, station, terminals_at_dead_ends, world};
+    use crate::track::wasm::test_util::copied_city;
+
+    let mut w = world();
+    let [t, j, m] = [0.0, 3000.0, 6000.0].map(|x| node(&mut w, x, 0.0, 0));
+    let br = node(&mut w, 4400.0, 1500.0, 0);
+    let [p, q] = [0.0, 6000.0].map(|x| node(&mut w, x, 20000.0, 0));
+    for (a, b, via) in [(t, j, vec![]), (j, m, vec![]), (j, br, vec![(3400.0, 0.0)]), (p, q, vec![])] {
+        edge(&mut w, a, b, &via, 0).unwrap();
+    }
+    for x in [t, m, br, p, q] { station(&mut w, x, 200); }
+    terminals_at_dead_ends(&mut w);
+    let counts = |w: &mut TrackWorld, id: u32, n: u32| w.apply(Op::TrainCounts { id, trains: Some([n, 2, 0]), tph: [6.0, 3.0, 0.0] }).unwrap();
+    let ls = [br, m].map(|end| line(&mut w, &[t, end], [0.0; 3]));
+    let other = line(&mut w, &[p, q], [0.0; 3]);
+    counts(&mut w, other, 2);
+    for &l in &ls {
+        counts(&mut w, l, 4);
+    }
+    for &l in &ls {
+        w.apply(Op::Weekend { id: l, weekend: Weekend { share: 100, counts: Some([3, 2, 0]), headways: [0; 3] } }).unwrap();
+    }
+    let state = |w: &TrackWorld| {
+        let n = &w.net;
+        ls.map(|l| {
+            let i = l as usize;
+            (
+                [n.line_tph[i], n.line_tph_rest[i], n.line_pace_of(l), n.line_pace_rest_of(l)],
+                [n.line_phase_of(l), n.line_split_of(l), n.line_phase_rest_of(l), n.line_split_rest_of(l)],
+                [w.svc.lines[i].trains, w.service_for(true).lines[i].trains],
+                w.svc.lines[i].round_trip,
+            )
+        })
+    };
+    let settled = state(&w);
+    assert!(settled.iter().all(|s| s.0[2][HIGH] > 0.0 && s.0[3][HIGH] > 0.0 && s.0[2][HIGH] != s.0[3][HIGH]), "in step on both days, each at its own pace: {settled:?}");
+
+    let bytes = crate::track::save::encode(&w.net);
+    w.svc.lines.make_mut(ls[0] as usize).round_trip[HIGH] *= 1.01;
+    let left = state(&w);
+    counts(&mut w, other, 3);
+    assert_eq!(state(&w), left, "an edit elsewhere paced them again");
+
+    let mut w = TrackWorld::new(crate::track::save::decode(&bytes).unwrap());
+    counts(&mut w, other, 3);
+    assert_eq!(state(&w), settled, "the first edit after a load moved them");
+
+    let walked = |copies: usize| -> u64 {
+        let mut a = copied_city(copies);
+        a.set_cash(1e9);
+        a.set_now(10.0 * 3600.0);
+        let l = (0..a.w.net.line_count() as u32)
+            .find(|&l| a.w.net.line_ok(l) && a.w.svc.lines[l as usize].running && !a.w.svc.lines[l as usize].is_bus() && a.w.net.line_stops(l).len() >= 3)
+            .expect("running rail line with >= 3 stops in copy 0");
+        let stop = a.w.net.line_stops(l)[1];
+        let _ = crate::track::scans::take_steps();
+        assert_eq!(a.toggle_stop(l, stop), 0, "{}", a.issues());
+        a.settle_owed();
+        crate::track::scans::take_steps().iter().filter(|s| s.name == "settle.lines").map(|s| s.count).sum()
+    };
+    let (one, two) = (walked(1), walked(2));
+    assert!(one > 0, "the stop click settled nothing");
+    assert_eq!(one, two, "lines a stop click's settle walks grew with the save");
+}
+
 /// T-7316 finding 1: deleting the only 5-row line collapses `period_slot` / `slot_list` / `line_mix`
 /// and runs `reslot` -> `seed_slots`; `RunSnap` must exchange those slot tables and weekend holds
 /// when reading old trains so the surviving line's trains, eras, and save match the whole-path twin.

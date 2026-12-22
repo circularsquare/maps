@@ -865,12 +865,12 @@ impl TrackWorld {
         any
     }
 
-    /// T-5116: set each exact daily line's slot rates (`line_tph`) and physical fleet (`ls.trains`)
-    /// from its explicit daily departure lists, noting each line either moved on. Returns the lines whose rates moved.
+    /// T-5116: set each exact daily line's slot rates (`line_tph`) and physical fleet (`ls.trains`), of those in the settle's
+    /// scope, from its explicit daily departure lists, noting each line either moved on. Returns the lines whose rates moved.
     pub(super) fn sync_daily_rates(&mut self) -> Vec<u32> {
         let (mut moved, mut noted) = (vec![], vec![]);
         let ps = self.net.period_slot();
-        for l in 0..self.net.line_count() {
+        for l in self.scope().lines.iter().map(|&l| l as usize) {
             let Some(daily) = self.net.daily_of(l).cloned() else { continue };
             if !self.net.line_ok(l as u32) || !self.svc.lines.get(l).is_some_and(|s| s.ok) {
                 continue;

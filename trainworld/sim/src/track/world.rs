@@ -558,9 +558,9 @@ pub struct TrackWorld {
     /// and the levels it had no trains at (T-849: they take the headway's count, which the track
     /// trims as any headway line's)
     switching: Option<(u32, [bool; 5])>,
-    /// T-1863: the lines an edit's settle may step: those sharing track, directly or through others,
-    /// with what the edit changed. None settles every line off its fleet (a load, a bulk edit).
-    settle_scope: Option<Vec<bool>>,
+    /// T-1863, T-7313: the only lines an edit's settle reads and writes: those sharing track, directly or through others,
+    /// with what the edit changed. None is every line (a load, a bulk edit). Read through `TrackWorld::scope`.
+    settle_scope: Option<std::rc::Rc<Scope>>,
     /// T-3482: the lines the edit itself changed (their path, stops, trains or headways), sorted, with
     /// the levels they ran no trains at before it (every level of a line the edit made or brought
     /// back): no fill has given them a share there, so being short on full track does not settle them
@@ -598,7 +598,9 @@ pub struct TrackWorld {
     /// the saved pacing as it is.
     pace_in: Vec<[PaceIn; SLOTS]>,
     /// T-3584: what the weekends' pacing (`Network::line_pace_rest`) was paced from, kept with
-    /// `svc_rest` (the weekdays' start them at the first weekend settle). Not saved.
+    /// `svc_rest`. Not saved: at the first weekend settle after a load the lines in its scope start
+    /// from the weekdays' pacing (as every line does when weekends are first settled), and the
+    /// others keep their saved weekend pace.
     pace_in_rest: Vec<[PaceIn; SLOTS]>,
     /// T-4272: the services edits answered from what they touch left owed (`commit_local`, `settle_owed`)
     owed: Option<Owed>,
@@ -622,6 +624,13 @@ impl TrackWorld {
     pub(crate) fn take_impact(&mut self) -> Vec<LineImpact> {
         std::mem::take(&mut self.impact)
     }
+}
+
+/// The lines a settle works on (`TrackWorld::settle_scope`): sorted, and as a flag per line. Closed under sharing a capacity
+/// resource (`TrackWorld::sharing_closure`), so a line outside it runs the same whatever the settle does inside.
+struct Scope {
+    lines: Vec<u32>,
+    on: Vec<bool>,
 }
 
 /// Why an edit that changes what is constructed was refused.
