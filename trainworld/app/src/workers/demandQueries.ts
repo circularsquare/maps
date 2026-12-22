@@ -196,7 +196,7 @@ function routeNodes(layout: Solve["layout"]): RouteNodes {
   return at;
 }
 /** `members`' indices in the solve's station list, those it has */
-const stationIndices = (solve: Solve, members: string[]) => members.map((m) => solve.svc.stations.findIndex((s) => s.id === m)).filter((i) => i >= 0);
+const stationIndices = (solve: Solve, members: string[]) => members.map((m) => solve.ids.stations.indexOf(m)).filter((i) => i >= 0);
 
 /** one worker's bubble sums of a round: its periods' mask, the sums, the everyday purposes' */
 export type SumsParts = { mask: number; sums: Float32Array; everyday: Float32Array | null };

@@ -294,7 +294,7 @@ export class DemandAside {
   private asideShow(ent: AsideLog, svc: Service, shown: AsideShown, plan: AsideAnswer, got: Map<string, (Result | undefined)[]>): Promise<string> {
     const seq = this.netSeq.get(svc) ?? -1, game = gameLoadSeq.peek();
     const { net, layout } = packService(svc);
-    return new Promise<string>((done) => this.h.pub.inOrder(async () => {
+    return new Promise<string>((done) => this.h.pub.inOrder({ svc }, async () => {
       let why = "";
       try {
         // i18n-ignore (the dev log's)
@@ -866,7 +866,7 @@ export class DemandAside {
     const { net, layout, ids } = packService(svc);
     const version = ++this.h.version;
     const now = performance.now();
-    const s: Solve = { version, svc, layout, got: newGot(ROUNDS), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.h.levels.levelFor(id) === LOD_COARSE ? [id] : [], showEstimates: true, rough: true, barrier: true };
+    const s: Solve = { version, svc, ids, layout, got: newGot(ROUNDS), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.h.levels.levelFor(id) === LOD_COARSE ? [id] : [], showEstimates: true, rough: true, barrier: true };
     this.fsolve = s;
     this.fversions.add(version);
     this.h.log.push(s);
@@ -926,7 +926,7 @@ export class DemandAside {
     if (this.frefine === id) return this.publishRefine(s, round, res);
     const pool = this.fpool;
     const lines = s.onlyLines ? Array.from(s.onlyLines, (l) => s.layout[l]).filter(Boolean) : s.layout;
-    this.h.pub.inOrder(async () => {
+    this.h.pub.inOrder(s, async () => {
       if (!pool || this.fpool !== pool || s.svc !== this.h.latest()) return;
       const w = this.h.cur;
       // T-2533: with a cached result shown its rounds answer questions only (`focusAsked`)
@@ -965,7 +965,7 @@ export class DemandAside {
    * solve in hand (the shown lines are then of the network before). */
   private publishRefine(s: Solve, round: number, res: Result[]) {
     const id = s.cities[0], final = round >= ROUNDS;
-    this.h.pub.inOrder(async () => {
+    this.h.pub.inOrder(s, async () => {
       if (this.frefine !== id || !this.h.pub.days[0]?.view) return;
       // (the main pool's own solve of the network, sent since, has shown the zone)
       const w = this.h.cur;

@@ -294,9 +294,13 @@ Once an edit replaces a network, a demand result or an edge map, only what is st
 
 - Trip calculations: of all the solves in `DemandClient.log`, only the one in hand (and the focus pool's) holds what the
   workers sent, in `Solve.got`. Being replaced empties it (`workers/solveGot.ts` `replaceSolve`), so anything new a worker
-  sends goes in `SolveGot`. The last final's results are kept apart, in `DemandClientPublish.settled`.
+  sends goes in `SolveGot`. The last final's results are kept apart, in `DemandClientPublish.settled`. A replaced solve
+  holds its network (`Solve.svc`) weakly too (T-7423): whatever reads it later holds it itself (`settled`, a queued
+  publish through `inOrder`) or needs only what the solve keeps (`ids`, `layout`, `cities`).
 - A key that only says whether something kept is still fresh holds the old object weakly (`WeakRef`, `WeakMap`), and nothing
-  kept with the new data may reach the old: a function made beside both keeps both.
+  kept with the new data may reach the old: a function made beside both keeps both, and one line's figures (or any slice
+  of a result's arrays) keep the whole result's buffer (`PerLine`'s `dep`). A list that keeps rows
+  from an earlier draw keeps that draw's variables: its row function reads the view from the signal (`LinesTab` `lineRow`).
 
 ### Major in-memory caches
 
@@ -329,6 +333,7 @@ Newest last; MB are what the task recorded, not re-measured here. Where a row ha
 | 2026-12-04 | T-5382 stage 2 | Map tile cache slider with Auto cap, demFlat abort cleanup | `620db8af3`, `29e9d9a34` (tooltip) | -125 MB GPU and -465 MB combined pan growth, as briefed for T-5452; the doc's own record is only the Settings range and Auto values |
 | 2026-12-05 | T-5382 stage 1 | Dedicated aux worker holds only zones on or near screen (swept like bare zones, lazy `cellModes` subzone setup) | `1a55d995e`, `04c0301b6` | NYC `memory-breakdown.mjs` (vs `nyc-alone`): aux WASM 65 MB settled (was 65; live 21 -> 15 MB), 65 MB after pan (was 97, -32 MB; live 35 -> 27 MB); combined with Stage 2 + 6a, after-pan GPU 693 -> 573 MB (-120 MB), renderer 2,508 -> 2,335 MB (-173 MB, renderer `malloc` 301 -> 81 MB), all processes 3,289 -> 2,996 MB (-293 MB) |
 | 2026-12-21 | T-7397 | what an edit replaces is let go: replaced solves, the click grids' older networks, the marks' older results, the clock worker's edge maps | see `notes/T-7397.md` | page buffers over 12 minutes of play on a 5,884-station save: +158 -> +62 MB; the clock worker's share not measured |
+| 2026-12-22 | T-7423 | older trip results and replaced solves' networks: the money, achievement and station figures' keys, the lines list's kept rows, the zoomed-out station layer | see `notes/T-7423.md` | New York save, two edits with the panels opened: 1 of 26 results' figures still held, and only the current network; MB not measured |
 
 Measuring this again: `node trainworld/tools/perf_bench.mjs run <dist> --label L --saves nyc --pan na` records settled and
 after-pan MB by bucket (GPU, page, clock, solving, aux, native) in `notes/perf-ledger.jsonl`; `perf_bench.mjs trend`

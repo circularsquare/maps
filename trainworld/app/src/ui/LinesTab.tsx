@@ -531,8 +531,9 @@ export function LinesTab() {
     [filtered, lineStats, sc, hand, key, dir, figureSort],
   );
   if (!w || !listed || !sc || !meta || !groupData || !filtered) return null;
-  const tod = today.value, demand = demandView.value;
+  const tod = today.value;
   void todayService.value;
+  void demandView.value; // (read in `lineRow`, not held here: rows kept from an earlier draw keep this scope, T-7423)
   const figures = new Map<string, Figures>();
   // Lazy per-line figures; stay untracked so reading world/moneyState does not subscribe LinesTab to edits.
   const figure = (l: LineInput) => {
@@ -761,7 +762,7 @@ export function LinesTab() {
       depth={depth} markDepth={marks.has(drop) ? markDepth : undefined} eyes={eyes} renaming={renamingLine === l.id}
       city={showCity ? cityOf.get(l.id) ?? "" : undefined} riders={col("riders")} money={col("money")} showTrains={col("trains")}
       kind={col("kind")} near={key === "near"} distance={sc.lineDist.get(l.id)} at={periodAt(sec)} lev={demandAt(sec)}
-      v={v && v.length >= PERIODS.length * PERIOD_STRIDE && lineFiguresIn(demand, l.id, l.stops.length, st.backRun?.length) ? v : undefined}
+      v={v && v.length >= PERIODS.length * PERIOD_STRIDE && lineFiguresIn(demandView.peek(), l.id, l.stops.length, st.backRun?.length) ? v : undefined}
       flip={lineReversed(l, w, !!st.loop)} start={ends?.[0]} end={ends?.[1]} />;
   };
   const groupRow = (it: Item, depth: number): JSX.Element => {

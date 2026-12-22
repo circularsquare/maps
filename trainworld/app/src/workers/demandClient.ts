@@ -679,7 +679,7 @@ export class DemandClient {
     this.memCtrl.lastStir = performance.now();
     if (!gameLoad) { this.pub.editAt = this.memCtrl.lastStir; this.cache.noteEdit(); }
     if (gameLoad) this.pub.uncovered = [];
-    else this.pub.uncovered.push({ svc, minute: clock.minute.peek() });
+    else this.pub.uncovered.push({ svc: new WeakRef(svc), minute: clock.minute.peek() });
     if (this.pub.uncovered.length > 50) this.pub.uncovered.splice(1, 1); // (the oldest's minute is what counts)
     demandBehindFrom.value = this.pub.uncovered[0]?.minute ?? null;
     if (gameLoad) {

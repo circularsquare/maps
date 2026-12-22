@@ -23,7 +23,7 @@ import { newDay, newHour, type DayLedger, type HourLedger } from "../workers/sav
 export type { Shares };
 export { nodeUpkeepOf, stationUpkeep, stationUpkeepOf } from "./regionRules";
 
-let sharesMemo: { w: WorldView; m: MoneyTerms; zl: number; dv: DemandView | null; out: LineShares } | null = null;
+let sharesMemo: { w: WorldView; m: MoneyTerms; zl: number; dv: WeakRef<DemandView> | null; out: LineShares } | null = null;
 /** Each running line's split of its fares, its train rides (by where they board, T-565) and its
  * running cost between regions, by line number; redone only when the weekday's view, the network,
  * the fares or the zone boundaries change (T-1209). */
@@ -33,9 +33,9 @@ export const lineShares = computed<LineShares>(() => {
   const zl = zonesLoaded.value; // boundaries arriving re-place the stations
   const dv = mainDemandByDay.value[0]?.view ?? null;
   const was = sharesMemo;
-  if (was && was.w === w && was.m === m && was.zl === zl && was.dv === dv) return was.out;
+  if (was && was.w === w && was.m === m && was.zl === zl && dv === (was.dv && was.dv.deref())) return was.out;
   const got = lineSharesFor(w, m, dv);
-  sharesMemo = { w, m, zl, dv, out: got };
+  sharesMemo = { w, m, zl, dv: dv && new WeakRef(dv), out: got };
   return got;
 });
 

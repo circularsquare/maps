@@ -57,6 +57,8 @@ import {
 export class DemandClientPublish {
   /** T-1208: the publishes waiting for their views (`inOrder`) */
   private dayQueue: Promise<void> = Promise.resolve();
+  /** the networks of the publishes queued or under way (`inOrder`) */
+  private publishing = new Set<{ svc: Service }>();
   /** T-1008: the market's corridor books by key, the newest last (`dayCorridors`) */
   corridorBooks = new Map<string, CorridorBook>();
   /** the books asked for again (`corridorsAgain`) and not back yet */
@@ -74,7 +76,7 @@ export class DemandClientPublish {
    * (the version they came from); questions about them go to that solve */
   cityVersion = new Map<CityId, number>();
   /** T-2409: the edits' networks no final has covered yet, oldest first, with the game minute each came */
-  uncovered: { svc: Service; minute: number }[] = [];
+  uncovered: { svc: WeakRef<Service>; minute: number }[] = [];
   /** T-421: a game load's zones still without their final after its card went at the view's */
   unsettled: Set<CityId> | null = null;
   /** T-2658: the world version each network was last given at */
@@ -173,11 +175,15 @@ export class DemandClientPublish {
   }
 
   /** T-1208: `work` once every earlier publish has been applied, so the views change in the order
-   * they were published while their sums are worked out in the sums worker. */
-  inOrder(work: () => Promise<void> | void) {
+   * they were published while their sums are worked out in the sums worker. The network of `s` is held until then: a
+   * newer solve may replace `s` meanwhile (`replaceSolve`). */
+  inOrder(s: { svc: Service }, work: () => Promise<void> | void) {
+    const held = { svc: s.svc };
+    this.publishing.add(held);
     this.dayQueue = this.dayQueue
       .then(async () => { await yieldNow(); await work(); })
-      .catch((err) => console.error("demand publish:", err));
+      .catch((err) => console.error("demand publish:", err))
+      .finally(() => void this.publishing.delete(held));
   }
 
   /** T-1208: a solve's views of every kind of day for the lines of `layout`, worked out in the sums
@@ -233,7 +239,7 @@ export class DemandClientPublish {
     if (!shown?.final || s?.version !== shown.version) return;
     this.madeKey = key;
     const round = shown.round;
-    this.inOrder(async () => {
+    this.inOrder(s, async () => {
       if (this.days[0].view !== shown) return;
       const days = await this.daysOf(s, s.layout, round, true, s.res);
       batch(() => {
@@ -279,7 +285,7 @@ export class DemandClientPublish {
       if (this.h.cache.cacheShown()) this.h.asides.retireFocus(); // (T-2533: a cached result's network solved again)
       return;
     }
-    this.inOrder(async () => {
+    this.inOrder(s, async () => {
       const days = await this.daysOf(s, s.layout, round, final, res);
       // a cache of the same network shown meanwhile (T-328) holds its estimates back
       if (!final && !s.showEstimates) return;
@@ -300,7 +306,7 @@ export class DemandClientPublish {
         if (!s.barrier && !s.refresh && s.work && s.lastUnitAt !== undefined) noteEditSolve(s.work, s.refinedAt - s.lastUnitAt, s.localEndAt !== undefined && s.wholeAt !== undefined && s.wholeAt > s.localEndAt ? s.wholeAt - s.localEndAt : null);
         // T-3932: the edit's wait, from the first edit this solve's chain of restarts follows on from (T-3925)
         if (!s.barrier && !s.refresh && s === this.h.cur) this.h.memCtrl.editTimed = { ms: s.refinedAt - (s.restartFrom ?? s.sentAt), workers: this.h.computeN };
-        const k = this.uncovered.findIndex((u) => u.svc === s.svc);
+        const k = this.uncovered.findIndex((u) => u.svc.deref() === s.svc);
         if (k >= 0) {
           this.uncovered.splice(0, k + 1);
           demandBehindFrom.value = this.uncovered[0]?.minute ?? null;
@@ -346,7 +352,7 @@ export class DemandClientPublish {
    * version and round, so queries and the bubbles behave as before; the final round replaces all.
    */
   private publishNewLines(s: Solve, res: Result[], cluster?: Uint32Array) {
-    this.inOrder(async () => {
+    this.inOrder(s, async () => {
       const shown = this.days[0].view;
       const base = this.h.log.find((x) => x.version === shown?.version);
       if (!base || !shown) return;
@@ -399,7 +405,7 @@ export class DemandClientPublish {
     const ids = s.cities.filter((id) => res.every((r) => r.citySummary[id]));
     // (T-4614: with the solve shown gone from the log, which zones it covered is not known)
     if (!ids.length || !this.h.log.some((x) => x.version === demandView.peek()?.version)) return;
-    this.inOrder(async () => {
+    this.inOrder(s, async () => {
       if (s !== this.h.cur || !ids.some((id) => !this.h.packs.solvedShown(id))) return;
       const ests = await this.daysOf(s, [], round, false, res, true);
       if (s !== this.h.cur) return;
@@ -462,7 +468,7 @@ export class DemandClientPublish {
       if (!this.h.waiting && !this.h.memCtrl.solving() && !this.h.memCtrl.respawn.size && this.h.computeN > 1) {
         // T-5142: defer re-deal past publish(s, ROUNDS)'s async daysOf; running applyRedeal before
         // publish checks covers(s, need) deletes moved units from opened, marking s stale and triggering a duplicate solve
-        this.inOrder(() => {
+        this.inOrder(s, () => {
           try {
             if (s !== this.h.cur || this.h.failed || this.h.waiting || this.h.memCtrl.solving() || this.h.memCtrl.respawn.size || this.h.computeN <= 1 || !this.h.holding) return;
             const { room, totalRoom } = this.h.memCtrl.planRoom(this.h.computeN);
@@ -574,7 +580,7 @@ export class DemandClientPublish {
     const st = (e.steps ??= { base: null, asked: [], shown: [] });
     st.asked.push(performance.now());
     const fresh = Array.from(c.lines, (l) => s.layout[l]).filter(Boolean);
-    this.inOrder(async () => {
+    this.inOrder(s, async () => {
       const shown = this.days[0].view;
       if (s !== this.h.cur || off() || e.published >= round || !shown || shown.version === s.version) return;
       const t0 = performance.now();
@@ -629,7 +635,7 @@ export class DemandClientPublish {
     // T-2453: its zones' questions now go to its next round
     if (s.barrier && !final) this.askTurn();
     const fresh = Array.from(c.lines, (l) => s.layout[l]).filter(Boolean);
-    this.inOrder(async () => {
+    this.inOrder(s, async () => {
       const shown = this.days[0].view;
       // T-402: with nothing shown yet, or only this solve's own figures of the cluster, a view of the
       // cluster alone, which the solve's own results replace (its totals are the cluster's, so never

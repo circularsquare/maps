@@ -228,7 +228,10 @@ export interface Step { base: import("../game/demand").DayDemand[] | null; asked
 /** One solve's bookkeeping, and its timings (window.twDemand.log with ?debug=1). */
 export interface Solve {
   version: number;
+  /** its network; once the solve is replaced only while something else holds it (`replaceSolve`) */
   svc: Service;
+  /** the lines' and stations' ids in the order the workers number them (`packService`) */
+  ids: { lines: string[]; stations: string[] };
   /** per line, the first route node and stop count; `back`: run 1's stations where they differ (T-3348); `backOf`: parent line id of an asymmetric exact line's return one-way line (T-4897) */
   layout: { id: string; o: number; n: number; stops: string[]; back?: string[]; backOf?: string }[];
   got: SolveGot;

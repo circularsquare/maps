@@ -78,8 +78,9 @@ export class StationIndex {
   private pt: [number, number] = [0, 0];
   private out: StationQuery = { idx: this.visIdx, count: -1, seq: 0 };
 
-  /** Per-network CSR mapping `station index -> platform indices` in `n.stationPlatforms`, built lazily. */
-  private platNet: NetworkBuffers | null = null;
+  /** Per-network CSR mapping `station index -> platform indices` in `n.stationPlatforms`, built lazily (its network weakly,
+   * here and in the gathers below: zoomed out nothing asks for the next one's). */
+  private platNet: WeakRef<NetworkBuffers> | null = null;
   private platOff = new Int32Array(0);
   private platByStation = new Int32Array(0);
 
@@ -230,8 +231,8 @@ export class StationIndex {
 
   /** Build CSR `station -> platform indices` lazily when platform rectangles are drawn (`zoom > 14.5`). */
   platCsr(n: NetworkBuffers): { off: Int32Array; idx: Int32Array } {
-    if (this.platNet !== n) {
-      this.platNet = n;
+    if (this.platNet?.deref() !== n) {
+      this.platNet = new WeakRef(n);
       const sc = n.stationCount, plats = n.stationPlatforms, pc = plats ? Math.floor(plats.length / 4) : 0;
       const off = new Int32Array(sc + 1);
       for (let k = 0; k < pc; k++) {
@@ -399,7 +400,7 @@ export class StationGather {
   readonly vao: WebGLVertexArrayObject;
   private g: InstanceGather;
 
-  private lastNet: NetworkBuffers | null = null;
+  private lastNet: WeakRef<NetworkBuffers> | null = null;
   private lastKey = -1;
   private lastSelV = -1;
   private lastCrowdV = -1;
@@ -435,7 +436,7 @@ export class StationGather {
       return;
     }
     const grew = this.g.ensure(count);
-    const setChanged = grew || this.lastNet !== n || this.lastKey !== key;
+    const setChanged = grew || this.lastNet?.deref() !== n || this.lastKey !== key;
     if (setChanged) {
       const dst = this.g.staging(0);
       const st = n.stations, ax = n.stationAxis, sh = n.stationShape;
@@ -455,7 +456,7 @@ export class StationGather {
         dst[o + 9] = si;
       }
       this.g.upload(0, count);
-      this.lastNet = n;
+      this.lastNet = new WeakRef(n);
       this.lastKey = key;
       this.annexes = annexes;
     }
@@ -492,7 +493,7 @@ export class PlatGather {
   private g: InstanceGather;
   private platIdx = new Int32Array(MIN_CAP);
 
-  private lastNet: NetworkBuffers | null = null;
+  private lastNet: WeakRef<NetworkBuffers> | null = null;
   private lastKey = -1;
   private lastSelV = -1;
 
@@ -520,7 +521,7 @@ export class PlatGather {
       this.count = 0;
       return;
     }
-    const setChanged = this.lastNet !== n || this.lastKey !== key;
+    const setChanged = this.lastNet?.deref() !== n || this.lastKey !== key;
     if (setChanged) {
       const { off, idx } = stIndex.platCsr(n);
       let pc = 0;
@@ -562,7 +563,7 @@ export class PlatGather {
         }
         this.g.upload(0, pc);
       }
-      this.lastNet = n;
+      this.lastNet = new WeakRef(n);
       this.lastKey = key;
     }
     if (this.count > 0 && (setChanged || this.lastSelV !== selV)) {

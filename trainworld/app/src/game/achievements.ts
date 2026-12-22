@@ -415,7 +415,7 @@ function zoneViewsOf(d: DayDemand): Map<CityId, DemandView> {
 }
 /** T-4150 stage 2: a running line's longest sure ride, kept while it, its stations and the figures are the same */
 const sleeperParts = new PerLine<number>();
-let sleeperView: DemandView | null = null;
+let sleeperView: WeakRef<DemandView> | null = null;
 
 /** Only whole finals count, including coarse zones (T-4117). */
 export const demandFigures = signal<ReturnType<typeof demandFiguresOf> | null>(null);
@@ -452,11 +452,11 @@ effect(() => {
  * order its sums add in): boardings, changes, whether the world has the station, its name, and its complex as a group of
  * the rows' own (-1: none). Kept from the world and complexes last read while the view is the same: the stations the
  * world's diff and `complexChanges` name are read again, never every station. */
-interface StationRows { v: DemandView; w: WorldView; cx: Complexes; at: Map<string, number>; boards: Float64Array; changes: Float64Array; on: Uint8Array; group: Int32Array; name: string[]; groups: Map<number, number> }
+interface StationRows { v: WeakRef<DemandView>; w: WorldView; cx: Complexes; at: Map<string, number>; boards: Float64Array; changes: Float64Array; on: Uint8Array; group: Int32Array; name: string[]; groups: Map<number, number> }
 let stationRowsLast: StationRows | null = null;
 function stationRowsOf(w: AchWorld, v: DemandView, cx: Complexes): StationRows {
   const was = freshNow() ? null : stationRowsLast;
-  const moved = was && was.v === v ? complexChanges(was.cx, cx) : null;
+  const moved = was && was.v.deref() === v ? complexChanges(was.cx, cx) : null;
   const rows = was && moved ? was : null;
   const groupOf = (r: StationRows, id: string) => {
     const num = cx.of.get(id);
@@ -479,7 +479,7 @@ function stationRowsOf(w: AchWorld, v: DemandView, cx: Complexes): StationRows {
     return rows;
   }
   const n = v.stations.size, byId = w.byId;
-  const out: StationRows = { v, w: w.w, cx, at: new Map(), boards: new Float64Array(n), changes: new Float64Array(n), on: new Uint8Array(n), group: new Int32Array(n), name: new Array(n), groups: new Map() };
+  const out: StationRows = { v: new WeakRef(v), w: w.w, cx, at: new Map(), boards: new Float64Array(n), changes: new Float64Array(n), on: new Uint8Array(n), group: new Int32Array(n), name: new Array(n), groups: new Map() };
   let i = 0;
   for (const [id, sd] of v.stations) {
     const s = byId.get(id);
@@ -554,8 +554,8 @@ function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes
   // whether the result is this network's: every running line has figures for its stops (after a load
   // the last game's result can stand until the new one's lands)
   let covered = true;
-  sleeperParts.begin(w.w, v === sleeperView);
-  if (!freshNow()) sleeperView = v;
+  sleeperParts.begin(w.w, v === sleeperView?.deref());
+  if (!freshNow()) sleeperView = new WeakRef(v);
   for (const { l, st } of run) {
     const dm = v.lines.get(l.id);
     if (!dm || !lineFiguresIn(v, l.id, l.stops.length, st.backRun?.length)) { covered = false; continue; }

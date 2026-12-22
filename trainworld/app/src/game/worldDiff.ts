@@ -321,9 +321,10 @@ export class PerLine<V> {
   private w: WorldView | null = null;
   /** the world the pass under way reads, kept as `w` once it ends (a pass that never ends leaves the last one's) */
   private at: WorldView | null = null;
-  /** each line's value, with the one input of its own it was made from (`kept`, `put`) */
-  private m = new Map<LineId, { v: V; dep: unknown }>();
-  private next = new Map<LineId, { v: V; dep: unknown }>();
+  /** each line's value, with the one input of its own it was made from (`kept`, `put`), weakly: a line's demand figures are
+   * slices of their whole result's one buffer */
+  private m = new Map<LineId, { v: V; dep?: WeakRef<object> }>();
+  private next = new Map<LineId, { v: V; dep?: WeakRef<object> }>();
   private reading: ReadonlySet<LineId> | null = null;
   /** T-4284: the other inputs the last pass ended with (`start`), and those of the pass under way */
   private ins: readonly unknown[] | null = null;
@@ -337,7 +338,7 @@ export class PerLine<V> {
   get(id: LineId, make: () => V): V {
     if (fresh) return make();
     let e = this.reading && !this.reading.has(id) ? this.m.get(id) : undefined;
-    if (e === undefined) e = { v: make(), dep: undefined };
+    if (e === undefined) e = { v: make() };
     this.next.set(id, e);
     return e.v;
   }
@@ -351,15 +352,15 @@ export class PerLine<V> {
   /** T-4284: the value kept for line `id` when the pass need not make it again (counted as asked for), else undefined: the
    * caller makes it and gives it to `put`. `dep`: the line's own input outside the world (its demand figures, which a new
    * result changes line by line), compared by identity. No closure, for the readers that go over every line each pass. */
-  kept(id: LineId, dep?: unknown): V | undefined {
+  kept(id: LineId, dep?: object): V | undefined {
     if (fresh || !this.reading || this.reading.has(id)) return undefined;
     const e = this.m.get(id);
-    if (!e || e.dep !== dep) return undefined;
+    if (!e || (dep ? e.dep?.deref() !== dep : e.dep)) return undefined;
     this.next.set(id, e);
     return e.v;
   }
-  put(id: LineId, v: V, dep?: unknown): V {
-    if (!fresh) this.next.set(id, { v, dep });
+  put(id: LineId, v: V, dep?: object): V {
+    if (!fresh) this.next.set(id, { v, dep: dep && new WeakRef(dep) });
     return v;
   }
   end() {
