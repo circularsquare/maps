@@ -14,7 +14,7 @@ It is cut from 0.5.0.5's own commit (9433eb1f5), not from master: master has hun
 
 | Task | What it does for players | Where it stands |
 |---|---|---|
-| T-7397 | The game stops slowing down over a long session | plan being written; lands on master first, then carried over |
+| T-7397 | The game stops slowing down over a long session | being built on master (started 20:55), then carried over |
 | T-7407 | Money no longer jumps by billions after an intercity change | being built on master; carried over if it applies cleanly |
 | T-7254's one formula | No long spikes on wide lines when zoomed out (PC report 12-21) | on master; only the formula, if it can be taken alone |
 
