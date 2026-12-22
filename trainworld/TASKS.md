@@ -508,7 +508,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
   - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
   - Other: notes/T-7399-options.md (pick 4), notes/T-7399-plan.md (the fuller model, not taken)
-- T-7427 [P1] {L:track-drawing} {after:T-7437} {goal:L3} Redraw 3b, line sizes and pictures of the five places (taking, 2026-12-22, agent t7427)
+- T-7427 [P1] {L:track-drawing} {goal:L3} Redraw 3b, line sizes and pictures of the five places (taking, 2026-12-22, agent t7427)
   - Context: Second landing of T-7373's plan: the line size setting reads the same table, lines on planned track get normal width, and pictures of Woodside, Times Square and three Warsaw places from the real game with the switch on.
   - Goal: With the switch on, every line size draws right, and the five places are ready to show Anita
   - Other: Plan: notes/T-7427-plan.md, checked. Whole design: notes/T-7302-build-plan.md.
@@ -516,10 +516,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Second landing of T-7374's plan. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Ask her first: when the purpose filter changes, may lines keep their old widths until the new layout is ready (about 3 s on New York), then change once?
   - Goal: Traffic lines follow Line view's bundles and don't jump while trips are calculating
   - Other: Plan: notes/T-7433-plan.md, landing 2
-- T-7437 [P1] {L:track-drawing} {goal:L3} Lines don't cross and cross straight back
-  - Context: Her 12-22: 'mostly just want to get rid of really short crosses that are crossed back shortly after when the actual lines world positions dont cross by that much'. Counted against today's drawing: 1,349-1,532 in New York became 11-16 at zooms 13.4 to 15, and 380 became 194 at 16.5. Worst: Vernon Blvd and Forest Hills.
-  - Goal: On New York, no two lines cross and cross back within 300 m where their tracks barely cross
-  - Other: Plan: notes/T-7437-plan.md. notes/T-7437-compare.md (list and pictures). Stopped build: tree t7437; its idea: notes/T-7437-design2.md
 - T-7450 [P1] {L:track-drawing} {after:T-7427} {goal:L3} Hovers and clicks find lines fast in the new drawing
   - Context: With the new drawing on, finding the line under the pointer takes about 3 ms at zoom 15, against 0.2 ms without the wider search: every search reaches as far as the farthest moved line anywhere on the map. By reading: store the farthest move per map cell and skip cells out of reach. Before T-7302.
   - Goal: A hover at zoom 15 in New York takes well under 1 ms with the new drawing on
