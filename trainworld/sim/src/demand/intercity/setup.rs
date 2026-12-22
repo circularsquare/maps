@@ -217,16 +217,8 @@ impl IntercityApi {
                 continue;
             }
             let (zh, zw) = (&m.zones[h], &m.zones[w]);
-            let km = m.zone_km(zh, zw) as f32;
-            let r = m.zone_rule(zh, zw);
-            let (_, rk) = m.zone_ratios(&r, zh, zw);
-            let (drive, road) = local_drive(&pc, km, rk, zh.streets.home, zw.streets.work);
-            let car = pc.car_drive(drive, road) + zw.park + pc.car_own_min() + r.cross.at(FARE_MIN_PER_USD);
-            let corridor = m.open_corridor(zh.place, zw.place);
-            let band = pc.band_of_d2(km * km * 1e6) as u8;
-            let apart = islands() && !r.car;
-            let (walk_e, tiered) = if apart { (0., false) } else { walk_odds(&pc, km, car) };
-            self.cpairs.push(CPair { c: c as u32, car, corridor, ride: km >= pc.ride_min_km, band, apart, walk_e, tiered });
+            let trip = LineTrip::new(&pc, &m, zh, zw, zw.streets.work, |km, _| pc.walk_trip_cost(km));
+            self.cpairs.push(CPair { c: c as u32, corridor: m.open_corridor(zh.place, zw.place), trip });
         }
         self.cpairs.shrink_to_fit();
         // T-1175: the everyday pairs, as the commutes
@@ -241,13 +233,10 @@ impl IntercityApi {
                 continue;
             }
             let (zh, za) = (&m.zones[h], &m.zones[a]);
-            let km = m.zone_km(zh, za) as f32;
-            let r = m.zone_rule(zh, za);
-            let (_, rk) = m.zone_ratios(&r, zh, za);
-            let (drive, road) = local_drive(&pc, km, rk, zh.streets.home, za.streets.visit);
-            let car = pc.car_drive(drive, road) + za.park + pc.car_own_min() + r.cross.at(FARE_MIN_PER_USD);
-            let w = ep.walk.min(0.999);
-            self.epairs.push(EPairOn { e: e as u32, car, walk_e: w / (1. - w), ride: km >= pc.ride_min_km, band: pc.band_of_d2(km * km * 1e6) as u8, apart: islands() && !r.car });
+            // the pack's share was made against the purpose's weighted car (`cross.rs` `no_rail`)
+            let car_mul = crate::demand::purpose::ev(ep.kind as usize).car_mul;
+            let trip = LineTrip::new(&pc, &m, zh, za, za.streets.visit, |_, car| pc.walk_for_no_rail(ep.walk, car * car_mul));
+            self.epairs.push(EPairOn { e: e as u32, trip });
         }
         self.epairs.shrink_to_fit();
         self.served_at = at;
@@ -557,7 +546,7 @@ impl IntercityApi {
         for cp in &self.cpairs {
             let (h, wg, _) = self.m.commutes[cp.c as usize];
             let (h, wz) = (h as usize, self.m.comp_of_gid[wg as usize] as usize);
-            let home = if cp.ride { &self.access_c[h] } else { &self.access_c_walk[h] };
+            let home = if cp.trip.ride { &self.access_c[h] } else { &self.access_c_walk[h] };
             let (hc, wc) = (col[h] as usize, col[wz] as usize);
             for &(sa, _) in home {
                 set(sa, wc);
@@ -570,7 +559,7 @@ impl IntercityApi {
         }
         for ep in &self.epairs {
             let (h, az) = self.epair_zones(ep);
-            let home = if ep.ride { &self.access_c[h] } else { &self.access_c_walk[h] };
+            let home = if ep.trip.ride { &self.access_c[h] } else { &self.access_c_walk[h] };
             let (hc, ac) = (col[h] as usize, col[az] as usize);
             for &(sa, _) in home {
                 set(sa, ac);

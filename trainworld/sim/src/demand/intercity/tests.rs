@@ -3078,18 +3078,38 @@ fn commutes_and_outings_across_a_zone_line_take_the_local_car() {
     let visit = mean(&[(9. * 6050., jobs_block), (9. * 2040., homes_block)]);
     let zw = &a.m.zones[w];
     let car = |end: (f32, f32)| p.car_drive(p.drive_min_f(km * 1000., ROAD_DETOUR, home, end), km * ROAD_DETOUR) + zw.park + p.car_own_min();
-    for (got, want) in [(a.cpairs[0].car, car(work)), (a.epairs[0].car, car(visit))] {
+    for (got, want) in [(a.cpairs[0].trip.car, car(work)), (a.epairs[0].trip.car, car(visit))] {
         assert!((got - want).abs() < 1e-3 * want, "car {got} against the local car's {want}");
     }
     // the ends differ, so each is weighed its own way
     assert!(car(work) - car(visit) > 0.05, "{} {}", car(work), car(visit));
-    // the commute walks as a local one does (T-4721): the walk's weight against its car, the walk tier
-    // on past 800 m, and no walk past the reach
+    // the commute walks between the zones' centres (T-4721), no walk past the reach; the outing's one
+    // walk gives back its pack's share
     assert!(km > 0.8 && km < WALK_REACH_KM, "{km}");
-    let c = &a.cpairs[0];
-    let uw = p.mode_beta(c.car) * (c.car - km * p.walk_detour * 1000. / p.walk_mps / 60. * p.walk_trip_w) + p.asc_walk();
-    assert!((c.walk_e - uw.exp()).abs() < 1e-3 * uw.exp() && c.tiered, "walk weight {} against {}", c.walk_e, uw.exp());
-    assert_eq!(walk_odds(&p, WALK_REACH_KM + 0.1, c.car), (0., false));
+    let (walk, outing) = (km * p.walk_detour * 1000. / p.walk_mps / 60. * p.walk_trip_w, &a.epairs[0].trip);
+    assert!((a.cpairs[0].trip.walk - walk).abs() < 1e-3 * walk, "walk {} against {walk}", a.cpairs[0].trip.walk);
+    assert_eq!(p.walk_trip_cost(WALK_REACH_KM + 0.1), NO_WALK);
+    assert!((p.walk_no_rail(outing.car, 0., 1., outing.walk) - 0.1).abs() < 1e-4, "the outing walks {}", outing.walk);
+}
+
+/// docs/zones.md "4a. Everyday outings across a zone line (T-1163)": given the share a commute's walk
+/// makes with no rail, an outing takes rail as the commute does.
+#[test]
+fn outings_across_a_line_choose_as_commutes_do() {
+    let p = commute_params();
+    for (km, car) in [0.5, 0.79, 0.81, 1., 2., 5.].iter().flat_map(|&km| [12f32, 35., 80.].map(|car| (km, car))) {
+        let commute = LineTrip { car, walk: p.walk_trip_cost(km), band: 0, ride: false, apart: false };
+        let outing = LineTrip { walk: p.walk_for_no_rail(p.walk_no_rail(car, 0., 1., commute.walk), car), ..commute.clone() };
+        for rail in [8., 25., 60.] {
+            let (c, o) = (commute.rail_share(&p, 1., rail), outing.rail_share(&p.everyday(), 1., rail));
+            assert!((c - o).abs() < 1e-3, "{km} km, car {car}, train {rail}: commute {c}, outing {o}");
+            assert!((km, car, rail) != (1., 35., 25.) || (o - 0.364).abs() < 1e-3, "{o}");
+        }
+    }
+    // a school outing by a dear car: 0.9 is a walk past 800 m, 1 a shorter one, and no one walk gives 0.95
+    let back = |share: f32| p.walk_no_rail(400., 0., 1., p.walk_for_no_rail(share, 400.));
+    assert!((back(0.9) - 0.9).abs() < 1e-4 && (back(1.) - 1.).abs() < 1e-4, "{} {}", back(0.9), back(1.));
+    assert_eq!(p.walk_for_no_rail(0.95, 400.), p.tier_cost());
 }
 
 /// docs/demand-runtime.md "Warm-up and the worker pool" — a rebuild must preserve the final on screen.

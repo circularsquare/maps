@@ -1224,7 +1224,7 @@ impl IntercityApi {
                             continue;
                         }
                         let r = nc as f64 * rail_legs * per.c_frac.get(i).copied().unwrap_or(0.) as f64;
-                        let none = if cp.apart { -r } else { 0. };
+                        let none = if cp.trip.apart { -r } else { 0. };
                         if need[h] {
                             add(&mut zl, h, 2, [0., r, 0., none]);
                         }
@@ -1259,7 +1259,7 @@ impl IntercityApi {
                         }
                         let v = self.e_legs(ep.e as usize, 1., day, q, Some(per));
                         let (h, a) = (pair.h as usize, m.comp_of_gid[pair.a as usize]);
-                        let none = if ep.apart { -v[1] } else { 0. };
+                        let none = if ep.trip.apart { -v[1] } else { 0. };
                         if need[h] {
                             add(&mut zl, h, 4, [0., v[1], v[2], none]);
                         }

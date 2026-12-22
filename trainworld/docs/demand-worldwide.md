@@ -1476,7 +1476,9 @@ notes/T-420.md has the tables.
   80 km as well as the home's own, undamped inside a country and at the national factor across a
   border; each zone keeps its own pack's share and the rest travel in the regional layer. It uses
   only what every pack already has (its everyday attractions and rates), so it carries over as the
-  everyday layer does. Why it may not: walks across a line are straight lines (no pack's water
+  everyday layer does. Each pair chooses as the commutes across a line do, on the one walk that gives
+  its share walking with no rail, the tenth who never walk far taken off once. Why it may not carry over: a pair
+  mixing short and long walks is only close to its one walk; walks across a line are straight lines (no pack's water
   routes span two packs), so a line along a river (much of the Pearl River delta) walks more than it
   should; where a zone line is also a hard barrier (a closed border, a sea strait between packs) the
   draw still crosses it at the national factor or 1. Check: on a line through one built-up area,

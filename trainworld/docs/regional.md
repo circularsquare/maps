@@ -129,9 +129,7 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   social, school, university and medical outings drawn offline over the neighbouring packs' zones,
   by 6 km pair and purpose with each pair's walking share with no rail, kept at one a day or more.
   Built between served zones as the commutes are; each purpose's outward and return timing; the home
-  end walks or rides from 5 km, the activity end walks. Walking takes its part of the everyday
-  layer's three-way logit (its weight from the pair's walking share), rail and the car split the
-  rest on the ratio curve with the commutes' car, and rail takes its share of the walkers. Their
+  end walks or rides from 5 km, the activity end walks. They choose as the commutes do (5.1). Their
   loads are their purposes'; a weekend scales their counts by errands' factor and their loads by
   each purpose's.
 - **What is solved**: pairs are built only between 6 km zones some station serves, whose stations
@@ -277,9 +275,10 @@ OurAirports' large and medium airports with scheduled service within 150 km of i
 at least 1M passengers a year, the biggest eight; a route of 50,000 passengers a year is a direct
 flight (both from the flights project's FR24 file, read offline only). Commutes between zones
 choose walking, rail or the car as local commutes do: walking takes its part of the three-way logit (the walk's
-weight against the car, the walk tier and the 10 km walk reach as locally, at the zones' centre distance; `costs::walk_odds`,
+weight against the car, the walk tier and the 10 km walk reach as locally, at the zones' centre distance,
 T-4721), rail and the car split the rest on the ratio curve of their costs (demand-mode.md 4.3, T-918), the drive weighted
-1.33 plus the work end's parking; their loads are the work purpose's [T-158]. The walking rule (a station pair slower than
+1.33 plus the work end's parking; their loads are the work purpose's [T-158]. Everyday outings between zones choose the same way
+(`LineTrip::rail_share` for both), on the walk zones.md 4a gives them and the car at their purpose's weight. The walking rule (a station pair slower than
 walking is no option) is not applied to them, nor to the outings.
 Their drive, and the everyday outings', is the local car's (demand-mode.md 4.3 "Driving", `local_drive`) [T-4721]:
 no 15 minutes to start, each end's first 2 km on local streets and up to 8 km more on main roads at that end's

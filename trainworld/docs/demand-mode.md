@@ -102,9 +102,9 @@ metres' (`walk_tier_m`, by the walk's cost, so a detour round water counts). The
 the network and the car alone (the ratio curve), and the walking rule refuses none of their
 station pairs, so a trip it refuses whole still has their riders, on every pair
 (`Params::tier_choice`); walking with no rail is 0.9 of the logit's there (`walk_no_rail`). A
-commute zone pair between cells takes the tier by its one walk cost (`set_walk_fine`). The
-regional layer's outings across a zone line take it from their packs' walk shares, so only once
-those are rebuilt.
+commute zone pair between cells takes the tier by its one walk cost (`set_walk_fine`), and so does
+an outing across a zone line, its one walk worked back from its pack's walk share, which the tenth
+is already off (`Params::walk_for_no_rail`).
 
 **The boarding cost** (Anita, 2026-11-20, T-3888; every level 2026-11-20, T-3910): a trip pays 2
 perceived minutes at its first boarding (`train_in_min`) and 2 where its last ride leaves
