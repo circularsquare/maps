@@ -180,9 +180,9 @@ from the ports are assigned as any trip between those stations and the ferry rid
 counting one entry and one exit a trip. The lies: the fans' walking rule (T-1059) is the ordinary station
 pair's; on a commute where the rule refuses most of the fans' station pairs and not most of everyone's, the
 fans choose as everyone does (f32 would lose the rest); the fare curve's extra is each leg's, not the whole
-trip's; their changes at the ports are not counted as transfers (the complex map, the transfer fare) and the
-trip explorer shows an ordinary rider. Trips across a zone line (the regional market's commutes and
-outings) have no fans.
+trip's; their changes at the ports are not counted as transfers (the complex map, the transfer fare). The trip
+explorer's chances count the fans; the routes it lists and the effective time it shows are an ordinary
+rider's. Trips across a zone line (the regional market's commutes and outings) have no fans.
 
 **Driving** (T-090, T-275; `place_min_per_km`, `drive_min_f`, `drive_factor` in
 `sim/src/demand/kernel.rs`). The road is the straight line times the two zones' routed factor

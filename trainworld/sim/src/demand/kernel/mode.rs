@@ -247,14 +247,14 @@ pub struct ModeOut {
 ///
 /// An origin first lists its pairs within the walk bound, then takes them eight at a time in
 /// `lanes::F8` (T-036): every lane runs the scalar expressions in their order and every sum keeps
-/// its order, so the results are those of one pair at a time to the bit (`trip::pair_choice`).
+/// its order. `in_zone_choice` takes the same steps for one pair alone.
 /// Anita's walking rule (T-1059, T-2265): station pair (a, t) is a rail option for a trip whose
 /// ends are `direct` metres apart on foot when the way to a, the strategy's real minutes between
 /// stations (`Skims::walk`, `between`) and the walk from t together take no longer, all in metres
-/// at walking's pace (`Params::walk_eq_m`).
+/// at walking's pace (`Params::walk_eq_m`). Both tests taken: no branch in the pair loop.
 #[inline]
 pub fn walk_ok(walk_a: f32, between: u16, walk_t: f32, direct: f32) -> bool {
-    between != u16::MAX && walk_a + between as f32 + walk_t <= direct
+    (between != u16::MAX) & (walk_a + between as f32 + walk_t <= direct)
 }
 
 /// Subzone `u`'s access entry `k` for the walking rule: a walk entry's mean metres, a drive's real
@@ -262,28 +262,6 @@ pub fn walk_ok(walk_a: f32, between: u16, walk_t: f32, direct: f32) -> bool {
 #[inline]
 pub fn walked(sz: &Subzones, p: &Params, u: usize, k: usize) -> f32 {
     if k < sz.acc_mid[u] as usize { sz.acc_d[k] } else { p.walk_eq_m(sz.acc_t[k]) }
-}
-
-/// The share of a trip's station-pair weight on pairs `walk_ok` keeps (all of it where the refused
-/// are a sliver, `WALK_SLIVER`): over access and egress
-/// entries (station, weight, metres walked, `Subzones` entry) and `er(a, t)`. `mode_choice`
-/// reaches the same share from its lanes.
-pub(crate) fn walk_kept(acc: &[(u32, f32, f32, u32)], eg: &[(u32, f32, f32, u32)], er: impl Fn(usize, usize) -> f32, walk_tab: &[u16], s: usize, direct: f32) -> f32 {
-    let (mut tot, mut kept) = (0f32, 0f32);
-    for &(a, w, wa, _) in acc {
-        for &(t, e, wt, _) in eg {
-            let (a, t) = (a as usize, t as usize);
-            let c = w * er(a, t) * e;
-            if c > 0.0 {
-                tot += c;
-                if walk_ok(wa, walk_tab[a * s + t], wt, direct) {
-                    kept += c;
-                }
-            }
-        }
-    }
-    // the kept part summed alone, so a trip that keeps a sliver keeps it exactly
-    if tot > 0.0 && tot - kept > WALK_SLIVER * tot { (kept / tot).min(1.0) } else { 1.0 }
 }
 
 pub fn mode_choice(z: &Zones, gr: &Gravity, sz: &Subzones, er: &[f32], walk_tab: &[u16], walk_max: &[u16], s: usize, p: &Params, nr: &NoRail) -> ModeOut {
@@ -790,7 +768,7 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
                 }
             }
             // The pairs eight at a time, each lane the scalar expressions in their order
-            // (`trip::pair_choice` gives the same bits one pair at a time), then each pair's rail
+            // (`in_zone_choice` takes the same steps one pair at a time), then each pair's rail
             // trips onto its egress stations, lane by lane in the pairs' order.
             let n_cand = cand.len();
             while cand.len() % 8 != 0 {
@@ -988,16 +966,16 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, er
                                 km &= km - 1;
                                 let t = eg_st[qd][kk];
                                 let cw = w * er_at(t as usize, j) * eg_e[qd * nb + b][kk];
-                                if cw > 0.0 {
+                                let at = a as usize * s + t as usize;
+                                let by = fans.map(|cf| &cf.fc).filter(|fc| fan && fc.via[at] != NO_FAN);
+                                let cwf = by.map_or(cw, |fc| w * fast_exp(-bands[b].0 * (fc.cost[at] - bands[b].1)) * eg_e[qd * nb + b][kk]);
+                                // (everyone's weight can round to 0 where a fan's by the ferry does not)
+                                if cw > 0.0 || cwf > 0.0 {
                                     kept += cw;
                                     lane_bad.push((a, t, cw, k as u32, kk as u8));
                                     if fan_o {
-                                        let at = a as usize * s + t as usize;
-                                        let cf = fans.unwrap();
-                                        let by = fan && cf.fc.via[at] != NO_FAN;
-                                        let cwf = if by { w * fast_exp(-bands[b].0 * (cf.fc.cost[at] - bands[b].1)) * eg_e[qd * nb + b][kk] } else { cw };
                                         kept_f += cwf;
-                                        lane_bad_f.push((cwf, by));
+                                        lane_bad_f.push((cwf, by.is_some()));
                                     }
                                 }
                             }

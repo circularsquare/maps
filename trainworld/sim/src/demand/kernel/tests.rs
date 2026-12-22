@@ -821,13 +821,13 @@ fn a_lines_own_multiplier_scales_the_base_by_the_largest_on_the_trip() {
     let fones = vec![1.0; fg0.rn_ride.len()];
     set_crowding(&mut fg0, &fones);
     let fsk0 = skims(&fg0, &p);
-    let fc0 = FanCosts::new(&fg0, &p, &fsk0, &[true, false]).unwrap();
+    let fc0 = FanCosts::new(&fg0, &p, &fsk0, &[true, false], |_| true).unwrap();
     let mut fg = build_graph(&ferry_net, &p);
     fg.st_base_at = vec![19.9, 1.0, 1.0, 1.0].into();
     fg.base_min = base;
     set_crowding(&mut fg, &fones);
     let fsk = skims(&fg, &p);
-    let fc = FanCosts::new(&fg, &p, &fsk, &[true, false]).unwrap();
+    let fc = FanCosts::new(&fg, &p, &fsk, &[true, false], |_| true).unwrap();
     let want_delta = base * (0.5 * (19.9 + 1.0) - 1.0);
     for (a, b) in [(0usize, 1usize), (0, 2), (2, 0)] {
         assert_ne!(fc.via[a * 4 + b], NO_FAN, "ferry fan should use ferry for {a}->{b}");
@@ -2385,14 +2385,20 @@ fn the_walking_rule_reads_the_real_minutes_between_stations() {
         // a trip's share kept, over two access and one egress entry: the pair from 0 (2 of 3
         // parts) just kept, the one from 2 kept where it is the quicker
         let direct = 200.0 + m(0, 1) as f32;
-        let acc = [(2u32, 1.0f32, 150.0f32, 0u32), (0, 2.0, 100.0, 1)];
-        let eg = [(1u32, 1.0f32, 100.0f32, 2u32)];
-        let kept = walk_kept(&acc, &eg, |_, _| 1.0, &sk.walk, s, direct);
+        let kept = |weights: [f32; 2]| {
+            // (weights set so each pair's times its exp is the part named)
+            let (th, off) = p.band(0);
+            let e = |a: usize| fast_exp(-th * (sk.r[a * s + 1] - off));
+            let start = ChoiceEnd { st: &[2, 0], w: &[weights[0] / e(2), weights[1] / e(0)], min: 0.0, walk: &[150.0, 100.0], most: f32::INFINITY };
+            let end = ChoiceEnd { st: &[1], w: &[1.0], min: 0.0, walk: &[100.0], most: f32::INFINITY };
+            let c = ChoiceIn { p: &p, sk: &sk, band: (th, off), start, end, walk_on: direct, walk_cost: 20.0, apart: false, road: 30.0, paid: 0.0, free: 1.0, fans: None, fan_share: 0.0, fans_as_all: false };
+            let out = in_zone_choice(&c, &mut ChoiceBuf::default());
+            out.sum / out.all
+        };
         let want = if 250.0 + w <= direct { 1.0 } else { 2.0 / 3.0 };
-        assert!((kept - want).abs() < 1e-6, "y {y}: {kept}");
+        assert!((kept([1.0, 2.0]) - want).abs() < 1e-6, "y {y}: {}", kept([1.0, 2.0]));
         // T-2307: the same pair from 2 refused at a thousandth of the weight is a sliver, let be
-        let acc = [(2u32, 0.002f32, 150.0f32, 0u32), (0, 2.0, 100.0, 1)];
-        assert_eq!(walk_kept(&acc, &eg, |_, _| 1.0, &sk.walk, s, direct), 1.0, "y {y}");
+        assert_eq!(kept([0.002, 2.0]), 1.0, "y {y}");
     }
     // platforms: a change at station 3 walks from line 0's platform to line 1's
     let mut net = common_test_net(&[&[2, 0, 3], &[3, 1]], &[12.0, 12.0], &[2.0, 2.0]);

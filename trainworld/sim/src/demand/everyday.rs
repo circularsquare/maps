@@ -1001,6 +1001,11 @@ pub(crate) struct TripInputs<'a> {
     pub walk_factor: f32,
     /// The same between the two cells (T-720: the explorer's own trip).
     pub walk_factor_cells: f32,
+    /// Which lines are ferries (empty: none), the purpose's share of ferry fans, and while there
+    /// is a ferry the stations the outings' strategies are searched to (`searched_ends`).
+    pub ferry: &'a [bool],
+    pub fan_share: f32,
+    pub searched: Vec<bool>,
 }
 
 impl EverydayApi {
@@ -1022,7 +1027,8 @@ impl EverydayApi {
             _ => self.walk_factor(c, d),
         };
         let walk_factor_cells = self.walk_factor(c, d);
-        Some(TripInputs { engine: &self.engine, g: &st.g, p: &st.p, round: st.round, pair, no_rail: self.no_rail(kind, c, d, self.distance(c, d)), car_mul: ev(kind).car_mul, walk_factor, walk_factor_cells })
+        let searched = sz.filter(|_| !self.ferry.is_empty()).map_or(vec![], |sz| self.searched_ends(sz, st.g.n_st));
+        Some(TripInputs { engine: &self.engine, g: &st.g, p: &st.p, round: st.round, pair, no_rail: self.no_rail(kind, c, d, self.distance(c, d)), car_mul: ev(kind).car_mul, walk_factor, walk_factor_cells, ferry: &self.ferry, fan_share: ev(kind).fan_share, searched })
     }
     /// One sample of every subzone pair: its purpose, home and activity cells, and the pair's
     /// rail chance outward in period `q` (trip.rs's check).
@@ -1213,6 +1219,25 @@ impl EverydayApi {
         let (w, pw) = self.weight(kind, share, c, d, self.distance(c, d));
         Some((kind, c, d, w, pw))
     }
+    /// The stations the outings' strategies are searched to, outward and homeward: every one of the `s`
+    /// either end of a pair can reach (T-142: not every station, so a city with no pairs near the
+    /// network, open in a worker beside the one being built in, searches nothing).
+    fn searched_ends(&self, sz: &Subzones, s: usize) -> Vec<bool> {
+        let mut want = vec![false; s];
+        // 1 an activity end, 2 a home end (walks and rides: the trip home alights there, T-389)
+        let mut used = vec![0u8; sz.n];
+        for pair in &self.pairs {
+            used[pair.u() as usize] |= 2;
+            used[pair.v as usize] |= 1;
+        }
+        for u in (0..sz.n).filter(|&u| used[u] != 0) {
+            let r = if used[u] & 2 != 0 { sz.acc_off[u] as usize..sz.acc_off[u + 1] as usize } else { sz.walk(u) };
+            for k in r {
+                want[sz.acc_st[k] as usize] = true;
+            }
+        }
+        want
+    }
     /// Also returns the transfers, every purpose together, laid out by `ix` (T-176).
     /// Each pair's rail share both ways, the loads, the purposes' loads, the transfers, the walkers
     /// rail takes by purpose, (T-1300) the rail trips' fare sensitivity (`ModeOut::sense`) and
@@ -1229,33 +1254,15 @@ impl EverydayApi {
             let zero = Loads::zero(s, g.n - s);
             return (probability, zero.clone(), vec![Part::of(&zero); kinds], xfer, walk_lost, rail_d, unr_lost);
         };
-        // Outward AND homeward destinations: every station either end of a pair can reach (T-142:
-        // not every station, so a city with no pairs near the network, open in a worker beside
-        // the one being built in, searches nothing; each destination's search is independent,
-        // so this changes no result).
-        let mut want = vec![false; s];
-        // 1 an activity end, 2 a home end (walks and rides: the trip home alights there, T-389)
-        let mut used = vec![0u8; sz.n];
-        for pair in &self.pairs {
-            used[pair.u() as usize] |= 2;
-            used[pair.v as usize] |= 1;
-        }
-        for u in (0..sz.n).filter(|&u| used[u] != 0) {
-            let r = if used[u] & 2 != 0 { sz.acc_off[u] as usize..sz.acc_off[u + 1] as usize } else { sz.walk(u) };
-            for k in r {
-                want[sz.acc_st[k] as usize] = true;
-            }
-        }
+        let want = self.searched_ends(sz, s);
         if !want.contains(&true) {
             let zero = Loads::zero(s, g.n - s);
             return (probability, zero.clone(), vec![Part::of(&zero); kinds], xfer, walk_lost, rail_d, unr_lost);
         }
         let (loads, parts) = with_skims(g, p, &want, |sk| {
             // The station pairs' `station_exp` in the pair's distance band (T-710) are worked out
-            // for each pair as it comes, not as one table per band (stations² floats each, the
-            // largest part of a solving worker's peak, T-3160): its costs gathered, then the exps
-            // in one loop over them
-            let ss = s * s;
+            // for each pair as it comes (`in_zone_choice`), not as one table per band (stations²
+            // floats each, the largest part of a solving worker's peak, T-3160)
             // One station-pair matrix, filled by one purpose's pairs (they are
             // stored purpose by purpose) and packed into its columns; then one walk of each
             // destination's strategy assigns every purpose, each kept apart for the display filter
@@ -1297,35 +1304,26 @@ impl EverydayApi {
                 }
             }
             let ride_m = p.ride_min_km * 1000.0;
-            let rule = p.walk_rule > 0.0 && sk.walk.len() == ss;
-            // T-1059: per subzone, the most its trips take before their last station (in metres at
-            // walking's pace, T-2265), and the most they walk from one: a pair within its distance
-            // on both counts keeps every pair (and per access entry its way to the station, and
-            // that plus the most its station takes on)
-            let (mut acc_walk, mut acc_from) = (vec![0f32; if rule { na } else { 0 }], vec![0f32; if rule { na } else { 0 }]);
-            let (mut rule_from, mut rule_to) = (vec![0f32; if rule { sz.n } else { 0 }], vec![0f32; if rule { sz.n } else { 0 }]);
-            if rule {
-                for u in 0..sz.n {
-                    for k in sz.acc_off[u] as usize..sz.acc_off[u + 1] as usize {
-                        acc_walk[k] = walked(sz, p, u, k);
-                        acc_from[k] = acc_walk[k] + sk.walk_max[sz.acc_st[k] as usize] as f32;
-                        rule_from[u] = rule_from[u].max(acc_from[k]);
-                        rule_to[u] = rule_to[u].max(acc_walk[k]);
-                    }
+            // T-1059: per access entry its way to the station for the walking rule (in metres at
+            // walking's pace, T-2265), and per subzone the most its trips take before their last
+            // station and from it (`ChoiceEnd::most`)
+            let mut acc_walk = vec![0f32; na];
+            let (mut rule_from, mut rule_to) = (vec![0f32; sz.n], vec![0f32; sz.n]);
+            for u in 0..sz.n {
+                for k in sz.acc_off[u] as usize..sz.acc_off[u + 1] as usize {
+                    acc_walk[k] = walked(sz, p, u, k);
+                    rule_from[u] = rule_from[u].max(acc_walk[k] + sk.walk_max[sz.acc_st[k] as usize] as f32);
+                    rule_to[u] = rule_to[u].max(acc_walk[k]);
                 }
             }
             let density = self.engine.z.density();
             let park: Vec<(f32, f32, f32)> = (0..self.engine.z.n).map(|j| p.park_parts(&self.engine.z, j)).collect();
             let (part, parts) = self.engine.part;
             // T-2196: the ferry fans' costs, only while any line is a ferry
-            let fan_costs = if self.ferry.is_empty() { None } else { FanCosts::new(g, p, sk, &self.ferry) };
+            let fan_costs = if self.ferry.is_empty() { None } else { FanCosts::new(g, p, sk, &self.ferry, |x| sk.slot[x] != u32::MAX) };
             let fans = fan_costs.as_ref();
             let mut fan_rides = vec![[0f32; 3]; fans.map_or(0, |fc| kinds * fc.np() * fc.np())];
-            let mut fan_e: Vec<f32> = vec![];
-            // per access entry of a pair's start, a bit per entry at its end the walking rule keeps
-            let mut kept_rows: Vec<u32> = vec![];
-            let mut pair_c: Vec<f32> = vec![];
-            let mut pair_e: Vec<f32> = vec![];
+            let mut buf = ChoiceBuf::default();
             for (i, pair) in self.pairs.iter().enumerate() {
                 if parts > 1 && i as u32 % parts != part {
                     continue;
@@ -1339,16 +1337,15 @@ impl EverydayApi {
                 }
                 // the pair's distance band (T-710)
                 let bd = p.band_of_d2(pair.distance * pair.distance);
-                let (th, off) = bands[bd];
                 let (acc, acc_r) = (&accs[bd * na..(bd + 1) * na], &acc_rs[bd * na..(bd + 1) * na]);
                 // the home end: its walks, or on a trip of `ride_min_km` or more its walks and
                 // rides (T-389, as the commute's `ride_offered` but on the pair's own distance);
                 // the activity end walks
                 let h = pair.u() as usize;
                 let (hr, hm, hw, hb) = if pair.distance >= ride_m && min_r[h].is_finite() {
-                    (sz.acc_off[h] as usize..sz.acc_off[h + 1] as usize, min_r[h], &acc_r, min_rb[h])
+                    (sz.acc_off[h] as usize..sz.acc_off[h + 1] as usize, min_r[h], acc_r, min_rb[h])
                 } else {
-                    (sz.walk(h), min[h], &acc, min[h])
+                    (sz.walk(h), min[h], acc, min[h])
                 };
                 let x = pair.v as usize;
                 let (xr, xm) = (sz.walk(x), min[x]);
@@ -1358,121 +1355,13 @@ impl EverydayApi {
                 // T-2214: on two land parts rail is the only way, against a car on a bridge that
                 // is not there, with no walk to compare with
                 let apart = sz.apart(h, x);
+                if hb + xm > p.pair_walk_max {
+                    continue;
+                }
+                let [home, far] = [(hr, hw, hm), (xr, acc, xm)].map(|(r, w, min)| ChoiceEnd { st: &sz.acc_st[r.clone()], w: &w[r.clone()], min, walk: &acc_walk[r], most: 0.0 });
                 for direction in 0..2 {
-                    let ((a, ma, wa), (b, mb, wb)) = if direction == 0 {
-                        ((hr.clone(), hm, hw), (xr.clone(), xm, &acc))
-                    } else {
-                        ((xr.clone(), xm, &acc), (hr.clone(), hm, hw))
-                    };
-                    if hb + xm > p.pair_walk_max {
-                        continue;
-                    }
-                    let (u, v) = if direction == 0 { (h, x) } else { (x, h) };
-                    // T-1059: station pairs taking longer than walking there are no option, looked
-                    // up once into a bit per pair for the passes below (T-2307)
-                    let check = rule && rule_from[u] + rule_to[v] > walk_on && !apart && p.walk_rule_at(walk_on);
-                    // every station pair's weight, and their sum as with the rule off
-                    // (and each one's exp, `pair_e`, for the assignment below)
-                    pair_c.clear();
-                    pair_e.clear();
-                    for ka in a.clone() {
-                        let ia = sz.acc_st[ka] as usize;
-                        let row = &sk.r[ia * s..(ia + 1) * s];
-                        // (boarding and alighting at one station is no rail trip: `station_exp`'s zero diagonal)
-                        pair_e.extend(b.clone().map(|kb| { let ib = sz.acc_st[kb] as usize; if ib == ia { f32::INFINITY } else { row[ib] } }));
-                    }
-                    // (every exp taken, then kept or zeroed: with a branch around it the load was 8% slower)
-                    for e in pair_e.iter_mut() {
-                        let x = fast_exp(-th * (*e - off));
-                        *e = if e.is_finite() { x } else { 0.0 };
-                    }
-                    let mut all_sum = 0.0;
-                    let mut es = pair_e.iter();
-                    for ka in a.clone() {
-                        for kb in b.clone() {
-                            let c = wa[ka] * wb[kb] * *es.next().unwrap();
-                            all_sum += c;
-                            pair_c.push(c);
-                        }
-                    }
-                    kept_rows.clear();
-                    kept_rows.resize(a.len(), u32::MAX);
-                    debug_assert!(b.len() <= 32);
-                    let mut sum = all_sum;
-                    if check {
-                        // T-2324: the refused pairs' bits first, with no branch on each pair
-                        // (refusals are common and come unpredictably), then the sums where any is
-                        let mut any = 0u32;
-                        for (ka, m) in a.clone().zip(kept_rows.iter_mut()) {
-                            if acc_from[ka] + rule_to[v] <= walk_on {
-                                continue;
-                            }
-                            let (x, row) = (acc_walk[ka], &sk.walk[sz.acc_st[ka] as usize * s..][..s]);
-                            let mut r = 0u32;
-                            for (j, kb) in b.clone().enumerate() {
-                                // `walk_ok`, both tests taken
-                                let w = row[sz.acc_st[kb] as usize];
-                                let ok = (w != u16::MAX) & (x + w as f32 + acc_walk[kb] <= walk_on);
-                                r |= (!ok as u32) << j;
-                            }
-                            *m = !r;
-                            any |= r;
-                        }
-                        if any != 0 {
-                            // T-2307: a sliver refused is let be (`WALK_SLIVER`); each sum in the
-                            // pairs' order, a 0 added for each pair the other takes
-                            let (mut kept, mut bad) = (0.0f32, 0.0f32);
-                            for (&m, cs) in kept_rows.iter().zip(pair_c.chunks_exact(b.len())) {
-                                for (j, &c) in cs.iter().enumerate() {
-                                    let k = (m >> j & 1) as f32;
-                                    kept += c * k;
-                                    bad += c * (1.0 - k);
-                                }
-                            }
-                            if bad > WALK_SLIVER * all_sum {
-                                sum = kept;
-                            } else {
-                                kept_rows.fill(u32::MAX);
-                            }
-                        }
-                    }
-                    let (a0, b0) = (a.start, b.start);
-                    let keep = |ka: usize, kb: usize| kept_rows[ka - a0] >> (kb - b0) & 1 != 0;
-                    let nb = b.len();
-                    let er = |ka: usize, kb: usize| pair_e[(ka - a0) * nb + kb - b0];
-                    // T-3888: the walk tier rides where the rule keeps no pair too
-                    let t = if apart || all_sum < 1e-30 { 0.0 } else { p.tier_at(cw) };
-                    let kept = sum >= 1e-30;
-                    if !kept && t == 0.0 {
-                        continue;
-                    }
-                    // T-2196: the fans' sum, where a ferry is the fans' cheaper way between any
-                    // of the pair's station pairs; elsewhere they choose as everyone does
-                    let fan_share = ev(pair.kind() as usize).fan_share;
-                    let mut fan = fans.filter(|fc| kept && fan_share > 0.0 && a.clone().any(|ka| fc.row[sz.acc_st[ka] as usize]) && b.clone().any(|kb| fc.col[sz.acc_st[kb] as usize]));
-                    let mut sum_f = sum;
-                    if let Some(fc) = fan {
-                        // each station pair's exp of the fans' cost where it is theirs, for the
-                        // assignment below
-                        let mut any = false;
-                        fan_e.clear();
-                        for ka in a.clone() {
-                            let row = sz.acc_st[ka] as usize * s;
-                            for kb in b.clone() {
-                                let at = row + sz.acc_st[kb] as usize;
-                                let mut e = 0.0;
-                                if fc.via[at] != NO_FAN && keep(ka, kb) {
-                                    any = true;
-                                    e = fast_exp(-th * (fc.cost[at] - off));
-                                    sum_f += wa[ka] * wb[kb] * (e - er(ka, kb));
-                                }
-                                fan_e.push(e);
-                            }
-                        }
-                        if !any {
-                            fan = None;
-                        }
-                    }
+                    let (u, v, a, b) = if direction == 0 { (h, x, home, far) } else { (x, h, far, home) };
+                    let (a, b) = (ChoiceEnd { most: rule_from[u], ..a }, ChoiceEnd { most: rule_to[v], ..b });
                     let (fixed, paid, free) = park[sz.zone[v] as usize];
                     let f = if apart { p.road_detour } else { p.drive_factor(sz.zone[u] as usize, sz.zone[v] as usize) };
                     let road = p.car_drive(
@@ -1481,30 +1370,14 @@ impl EverydayApi {
                     ) + fixed
                         + sz.home_park[h];
                     // T-3624: the purpose's weight on the car, before anything reads it
-                    let cm = ev(pair.kind() as usize).car_mul;
-                    let (road, paid) = (road * cm, paid * cm);
-                    let rail = if kept { ma + mb + p.fare_min - fast_ln(sum) / th + off } else { f32::INFINITY };
-                    let rail_all = if t > 0.0 { ma + mb + p.fare_min - fast_ln(all_sum) / th + off } else { rail };
-                    let bt = p.mode_beta(road);
-                    let uw = bt * (road - cw) + p.asc_walk();
-                    let choice = |rail: f32| {
-                        if apart {
-                            return (p.bound_share(rail, road, paid, free), p.bound_share(rail + FARE_D_MIN, road, paid, free));
-                        }
-                        let util = bt * (road - rail) + p.asc_rail;
-                        let pr = p.tier_choice(t, kept, util, uw, bt, paid, free, rail, rail_all, road);
-                        let prd = p.tier_choice(t, kept, util - bt * FARE_D_MIN, uw, bt, paid, free, rail + FARE_D_MIN, rail_all + FARE_D_MIN, road);
-                        (pr, prd)
-                    };
-                    // T-3888: the walk tier's part of the rail share, loaded on every pair
-                    let pr_t = if t > 0.0 { t * p.ratio_mix(rail_all, road, paid, free) } else { 0.0 };
-                    let (pr0, prd0) = choice(rail);
-                    // the fans' rail share beside everyone else's
-                    let fan_pr = fan.map(|_| choice(ma + mb + p.fare_min - fast_ln(sum_f) / th + off));
-                    let (pr, prd) = match fan_pr {
-                        None => (pr0, prd0),
-                        Some((pf, pdf)) => ((1.0 - fan_share) * pr0 + fan_share * pf, (1.0 - fan_share) * prd0 + fan_share * pdf),
-                    };
+                    let purpose = ev(pair.kind() as usize);
+                    let (road, paid) = (road * purpose.car_mul, paid * purpose.car_mul);
+                    let c = ChoiceIn { p, sk, band: bands[bd], start: a, end: b, walk_on, walk_cost: cw, apart, road, paid, free, fans, fan_share: purpose.fan_share, fans_as_all: false };
+                    let out = in_zone_choice(&c, &mut buf);
+                    if !out.kept && out.tier == 0.0 {
+                        continue;
+                    }
+                    let (pr, prd) = (out.pr, out.prd);
                     probability[i][direction] = pr;
                     let share = if direction == 0 {
                         OUTWARD[pair.kind() as usize][q]
@@ -1522,58 +1395,50 @@ impl EverydayApi {
                         unr_lost[pair.kind() as usize] += (pair.trips * share * pr) as f64;
                     }
                     od_used = true;
-                    if pr_t > 0.0 {
-                        let trips = pair.trips * share * pr_t / all_sum;
-                        let mut c = pair_c.iter();
-                        for ka in a.clone() {
-                            let ia = sz.acc_st[ka] as usize;
-                            cols.rows[ia] = true;
-                            for kb in b.clone() {
-                                od[ia * s + sz.acc_st[kb] as usize] += trips * *c.next().unwrap();
+                    let [trips, trips_f, trips_t] = out.rates(pair.trips * share);
+                    if out.pr_t > 0.0 {
+                        let mut c = buf.c.iter();
+                        for &ia in a.st {
+                            cols.rows[ia as usize] = true;
+                            for &ib in b.st {
+                                od[ia as usize * s + ib as usize] += trips_t * *c.next().unwrap();
                             }
                         }
                     }
-                    if !kept {
+                    if !out.kept {
                         continue;
                     }
-                    let (Some(fc), Some((pf, _))) = (fan, fan_pr) else {
-                        let trips = pair.trips * share * (pr - pr_t) / sum;
-                        for ka in a.clone() {
-                            cols.rows[sz.acc_st[ka] as usize] = true;
-                            for kb in b.clone() {
-                                if !keep(ka, kb) {
-                                    continue;
+                    let nb = b.st.len();
+                    let Some(fc) = fans.filter(|_| out.fan_share > 0.0) else {
+                        for (i, (&ia, &wa)) in a.st.iter().zip(a.w).enumerate() {
+                            cols.rows[ia as usize] = true;
+                            for (j, (&ib, &wb)) in b.st.iter().zip(b.w).enumerate() {
+                                if buf.keep(i, j) {
+                                    od[ia as usize * s + ib as usize] += trips * wa * wb * buf.e[i * nb + j];
                                 }
-                                let ia = sz.acc_st[ka] as usize;
-                                let ib = sz.acc_st[kb] as usize;
-                                od[ia * s + ib] += trips * wa[ka] * wb[kb] * er(ka, kb);
                             }
                         }
                         continue;
                     };
                     // everyone else's trips by the ordinary costs; the fans' by theirs, those
                     // riding a ferry as the rides to and from its ports, the ride itself apart
-                    let trips = pair.trips * share * (1.0 - fan_share) * (pr0 - pr_t) / sum;
-                    let trips_f = pair.trips * share * fan_share * (pf - pr_t) / sum_f;
                     let np = fc.np();
-                    let mut e = fan_e.iter();
-                    for ka in a.clone() {
-                        let ia = sz.acc_st[ka] as usize;
+                    for (i, (&ia, &wa)) in a.st.iter().zip(a.w).enumerate() {
+                        let ia = ia as usize;
                         cols.rows[ia] = true;
-                        for kb in b.clone() {
-                            let fe = *e.next().unwrap();
-                            if !keep(ka, kb) {
+                        for (j, (&ib, &wb)) in b.st.iter().zip(b.w).enumerate() {
+                            if !buf.keep(i, j) {
                                 continue;
                             }
-                            let ib = sz.acc_st[kb] as usize;
-                            let (at, w) = (ia * s + ib, wa[ka] * wb[kb]);
+                            let ib = ib as usize;
+                            let (at, w, k) = (ia * s + ib, wa * wb, i * nb + j);
                             let j = fc.via[at] as usize;
                             if j == NO_FAN as usize {
-                                od[at] += (trips + trips_f) * w * er(ka, kb);
+                                od[at] += (trips + trips_f) * w * buf.e[k];
                                 continue;
                             }
-                            od[at] += trips * w * er(ka, kb);
-                            let x = trips_f * w * fe;
+                            od[at] += trips * w * buf.e[k];
+                            let x = trips_f * w * buf.fan_e[k];
                             let fi = fc.first[ia * np + j] as usize;
                             let (pp, qq) = (fc.ports[fi] as usize, fc.ports[j] as usize);
                             if ia != pp {

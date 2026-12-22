@@ -163,7 +163,7 @@ Behind feature `demand` (on in the app build).
 - `joint_balance.rs`: Furness + Anderson balancing with per-pack pull cap (`joint_solve`, native only)
 - `joint_solve.rs`: joint commute gravity solve run by `bin/joint_gravity.rs` (native only)
 - `kernel.rs`, `kernel/gravity.rs`, `kernel/access.rs`, `kernel/subzones.rs`, `kernel/search.rs`, `kernel/shared.rs`: kernel `Params`, gravity, access, subzones, search, shared arrays
-- `kernel/mode.rs`, `kernel/assign.rs`, `kernel/stalls.rs`, `kernel/fans.rs`, `kernel/fare_zones.rs`: mode choice, assignment, crowding, ferry fans, fare zones
+- `kernel/mode.rs`, `kernel/choice.rs`, `kernel/assign.rs`, `kernel/stalls.rs`, `kernel/fans.rs`, `kernel/fare_zones.rs`: the commutes' mode choice, one pair's mode choice (outings, trip explorer), assignment, crowding, ferry fans, fare zones
 - `lanes.rs`: f32 SIMD lanes (wasm SIMD / SSE2)
 - `lengths.rs`: trips by straight-line length and mode
 - `lod.rs`: zone LOD (sampling and commute chunks)

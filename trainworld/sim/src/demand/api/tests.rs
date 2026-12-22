@@ -1825,7 +1825,7 @@ fn commute_fans_are_the_mix_of_two_choices() {
         }
         let sk = kernel::skims(&st.g, &p);
         let er = kernel::station_exp(&sk, &p);
-        let cf = kernel::CommuteFans::new(&st.g, &p, &sk, &[false, true]).unwrap();
+        let cf = kernel::CommuteFans::new(&st.g, &p, &sk, &[false, true], |x| sk.slot[x] != u32::MAX).unwrap();
         let mut er_f = er.clone();
         for b in 0..p.n_bands() {
             let (th, off) = p.band(b);
@@ -1928,8 +1928,8 @@ fn commute_fans_go_back_by_stations_searched_to() {
                 })
                 .count()
         };
-        let fc = kernel::FanCosts::new(&st.g, &st.p, sk, &flags).unwrap();
-        let cf = kernel::CommuteFans::new(&st.g, &st.p, sk, &flags);
+        let fc = kernel::FanCosts::new(&st.g, &st.p, sk, &flags, |x| sk.slot[x] != u32::MAX).unwrap();
+        let cf = kernel::CommuteFans::new(&st.g, &st.p, sk, &flags, |x| sk.slot[x] != u32::MAX);
         (on(&fc.via, &fc.ports), cf.map_or(0, |c| on(&c.fc.via, &c.fc.ports)))
     });
     assert!(all > 0 && kept == 0, "fan ways on from the port: {all}, the commute's {kept}");

@@ -404,8 +404,8 @@ levels:
    them eight at a time in SIMD lanes (`lanes.rs`, T-036: wasm SIMD in the browser, SSE2
    natively), logsum, drive, logit and the spread of each pair's rail trips onto its egress
    stations in one pass. Each lane does the scalar expressions in their order, a pad adds exactly
-   0, and every sum keeps the pairs' order, so the results are those of one pair at a time to the
-   bit (the trip explorer's `pair_choice` computes one pair alone). Rail trips go back onto access
+   0, and every sum keeps the pairs' order. `in_zone_choice` (`kernel/choice.rs`) takes the same steps
+   for one pair alone: the outings and the trip explorer call it. Rail trips go back onto access
    stations once per origin subzone and are kept by station pair (over the stations in the city's
    access lists only, since no other station starts or ends a commute: a city a few stations reach
    keeps a few rows, not the whole network's, T-398), and by subzone and access
@@ -454,10 +454,9 @@ levels:
    read (from `till_er`, filled the same way per band), and none where the egress entries with a
    refused pair carry at most `WALK_SLIVER` of the lane's weight; the lane's logsum is scaled by
    the share kept, loaded as usual and the refused pairs taken off again, or, where most are
-   refused, the kept pairs loaded alone (f32 would lose too much in the taking off). The everyday
-   pass looks each pair's station pairs up once into a bit each for its three passes, the bits
-   first with no branch per pair and the sums only where one is refused; the pair choice
-   (`walk_kept`) and the trip explorer skip the refused pairs in their own loops. Long trips
+   refused, the kept pairs loaded alone (f32 would lose too much in the taking off).
+   `in_zone_choice` looks each pair's station pairs up once into a bit each, the bits
+   first with no branch per pair and the sums only where one is refused. Long trips
    between cities and the everyday outings across a zone line do not apply it.
 
 #### Loading and crowding

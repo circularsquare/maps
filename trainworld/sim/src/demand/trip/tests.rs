@@ -1,5 +1,7 @@
 use super::*;
 use crate::demand::network::{route_nodes, RealNet, PERIODS};
+use crate::demand::everyday::KIND_COUNT;
+use crate::demand::purpose::{ev, ERRANDS, MEDICAL, SCHOOL};
 use crate::demand::{kernel, pack, synth};
 
 /// The synthetic city's inner 12 km with two crossing lines (as api.rs's tests).
@@ -16,21 +18,22 @@ fn small() -> (DemandApi, Vec<f32>) {
 
 /// The same city and network for the everyday purposes (T-586).
 fn small_everyday() -> EverydayApi {
-    small_everyday_with(false)
+    small_everyday_with(&[])
 }
 
-/// With `school`, school pupils too (children in every cell, a school every 17th), whose car
-/// counts twice (T-3624).
-fn small_everyday_with(school: bool) -> EverydayApi {
+/// School pupils (children in every cell, a school every 17th), whose car counts twice (T-3624).
+const PUPILS: [(&str, fn(usize) -> f32); 2] = [("school_children", |c| (c % 3) as f32 * 20.0), ("school_enrollment", |c| if c % 17 == 0 { 500.0 } else { 0.0 })];
+/// Doctors to visit, for a purpose with half the outings' share of ferry fans.
+const DOCTORS: [(&str, fn(usize) -> f32); 1] = [("medical_visits", |c| (c % 11) as f32)];
+
+/// With `more` arrays, each a figure per cell.
+fn small_everyday_with(more: &[(&'static str, fn(usize) -> f32)]) -> EverydayApi {
     let (h, mut b, n) = small_pack();
     // errand and leisure attractors, uneven from cell to cell
     let jobs: Vec<f32> = (0..n).map(|c| ((c * 7919) % 13) as f32).collect();
     let mut h: serde_json::Value = serde_json::from_str(&h).unwrap();
     let mut arrays: Vec<(&str, Vec<f32>)> = vec![("errand_jobs", jobs.clone()), ("leisure_jobs", jobs)];
-    if school {
-        arrays.push(("school_children", (0..n).map(|c| (c % 3) as f32 * 20.0).collect()));
-        arrays.push(("school_enrollment", (0..n).map(|c| if c % 17 == 0 { 500.0 } else { 0.0 }).collect()));
-    }
+    arrays.extend(more.iter().map(|&(name, f)| (name, (0..n).map(f).collect())));
     for (name, values) in arrays {
         let offset = b.len();
         b.extend(values.iter().flat_map(|v| v.to_le_bytes()));
@@ -92,15 +95,23 @@ fn small_net() -> (Vec<f32>, Vec<u32>, Vec<f32>, Vec<f32>) {
 #[test]
 fn everyday_choice_reproduces_the_pass() {
     // T-3624: and with school pupils, whose car counts twice in both
-    let mut with_school = small_everyday_with(true);
+    let mut with_school = small_everyday_with(&PUPILS);
     for q in [0usize, 2] {
         assert!(with_school.solve(q));
-        reproduces_the_pass(&with_school, q, true);
+        reproduces_the_pass(&with_school, q, &[SCHOOL]);
     }
     let mut e = small_everyday();
     for q in [0usize, 2] {
         assert!(e.solve(q));
-        reproduces_the_pass(&e, q, false);
+        reproduces_the_pass(&e, q, &[]);
+    }
+    // with line B a ferry, for a purpose of each share of ferry fans
+    let mut f = small_everyday_with(&DOCTORS);
+    f.set_ferry(&[0, 1]).unwrap();
+    for q in [0usize, 2] {
+        assert!(f.solve(q));
+        let moved = reproduces_the_pass(&f, q, &[ERRANDS, MEDICAL]);
+        assert!(ev(ERRANDS).fan_share != ev(MEDICAL).fan_share && moved[ERRANDS] > 20 && moved[MEDICAL] > 20, "pairs whose fans take the ferry: {moved:?}");
     }
     // the query: a trip along line A answers, with routes, and its chances add up
     let (sx, sy) = (-6000.0, 0.0);
@@ -111,26 +122,32 @@ fn everyday_choice_reproduces_the_pass() {
     assert_eq!(e.trip(0, 1, 0.0, 0.0, 1.0, 1.0)[0], 0.0, "period 1 is not solved");
 }
 
-fn reproduces_the_pass(e: &EverydayApi, q: usize, school: bool) {
+/// Returns per purpose the pairs whose rail chance the ferry fans raise.
+fn reproduces_the_pass(e: &EverydayApi, q: usize, kinds: &[usize]) -> [usize; KIND_COUNT] {
+    let mut moved = [0; KIND_COUNT];
     {
         let samples = e.pair_samples(q);
-        if school {
-            let n = samples.iter().filter(|s| s.0 == crate::demand::purpose::SCHOOL).count();
-            assert!(n > 20, "school pairs checked: {n}");
+        for &kind in kinds {
+            let n = samples.iter().filter(|s| s.0 == kind).count();
+            assert!(n > 20, "pairs of purpose {kind} checked: {n}");
         }
         let api = e.engine();
         let sz = api.sz.as_ref().unwrap();
         let (mut worst, mut rail, mut checked) = (0f32, 0f32, 0);
         let (k0, c0, d0, _) = samples[0];
-        let sk = {
+        let (sk, fans) = {
             let ev = e.trip_inputs(k0, q, c0, d0).unwrap();
-            kernel::skims(ev.g, ev.p)
+            let sk = kernel::skims(ev.g, ev.p);
+            let fans = FanCosts::new(ev.g, ev.p, &sk, ev.ferry, |x| ev.searched[x]);
+            (sk, fans)
         };
         for &(kind, c, d, pr) in &samples {
             let ev = e.trip_inputs(kind, q, c, d).unwrap();
             assert!(ev.pair.is_some());
             let cells_m = (api.city.x[c] - api.city.x[d]).hypot(api.city.y[c] - api.city.y[d]);
-            let pc = everyday_choice(&ev, sz, &sk, sz.cell[c] as usize, sz.cell[d] as usize, cells_m, false);
+            let choose = |fans: Option<&FanCosts>| everyday_choice(&ev, sz, ev.p, &sk, fans, sz.cell[c] as usize, sz.cell[d] as usize, cells_m, false);
+            let pc = choose(fans.as_ref());
+            moved[kind] += (pc.r > choose(None).r + 1e-4) as usize;
             worst = worst.max((pc.r - pr).abs());
             rail += pc.r;
             if pc.why == RAIL_OFFERED {
@@ -144,14 +161,23 @@ fn reproduces_the_pass(e: &EverydayApi, q: usize, school: bool) {
         assert!(checked > 100 && rail > 0.0);
         assert!(worst < 1e-6, "period {q}: rail chance off by {worst:.2e}");
     }
+    moved
 }
 
 /// The pair choice is mode choice's: over every destination, an origin subzone's rail trips add
 /// up to what the solve kept for it, and the station pairs' shares to the solve's station pair
-/// matrix. Free flow and after a crowding round.
+/// matrix. Free flow and after a crowding round; with no ferry, and with line B one.
 #[test]
 fn pair_choice_reproduces_mode_choice() {
+    pairs_reproduce_mode_choice(false);
+    pairs_reproduce_mode_choice(true);
+}
+
+fn pairs_reproduce_mode_choice(ferry: bool) {
     let (mut api, _) = small();
+    if ferry {
+        api.set_ferry(&[0, 1]).unwrap();
+    }
     // every pair solved, none dealt in chunks (T-874), so each one's trips are its own
     api.params_mut().set_extra("commute_chunk", 0.0).unwrap();
     for q in [0usize, 2] {
@@ -168,12 +194,16 @@ fn pair_choice_reproduces_mode_choice() {
             let s = g.n_st;
             let sk = kernel::skims(g, p);
             let er = kernel::station_exp(&sk, p);
-            let mo = kernel::mode_choice(&api.z, &api.gr, sz, &er, &sk.walk, &sk.walk_max, s, p, &api.nr);
+            let cf = CommuteFans::new(g, p, &sk, &api.ferry, |x| api.want[x]);
+            assert_eq!(cf.is_some(), ferry);
+            let fans = cf.as_ref().map(|c| &c.fc);
+            let mo = kernel::mode_choice_fans(&api.z, &api.gr, sz, &er, &sk.walk, &sk.walk_max, s, p, &api.nr, (0, 1), cf.as_ref());
+            let od_want = |k: usize| mo.od[k] as f64 + mo.od_fan.get(k).copied().unwrap_or(0.0) as f64;
             let (z, gr) = (&api.z, &api.gr);
             let share = p.period_share as f64;
             let mut od = vec![0f64; s * s];
             let (mut worst, mut tot, mut walk_tot) = (0f64, 0f64, 0f64);
-            let mut checked = 0;
+            let (mut checked, mut moved) = (0, 0);
             for u in 0..sz.n {
                 let i = sz.zone[u] as usize;
                 if sz.pop[u] <= 0.0 || z.pop[i] <= 0.0 {
@@ -187,7 +217,8 @@ fn pair_choice_reproduces_mode_choice() {
                     if sz.jobs[v] <= 0.0 || z.jobs[j] <= 0.0 {
                         continue;
                     }
-                    let pc = pair_choice(&api, sz, p, &sk, u, v);
+                    let pc = pair_choice(&api, sz, p, &sk, fans, u, v);
+                    moved += (ferry && pc.r > pair_choice(&api, sz, p, &sk, None, u, v).r + 1e-4) as usize;
                     // (T-3888: a walk tier rides where the rule keeps no pair too)
                     if pc.why != RAIL_OFFERED && pc.r == 0.0 {
                         continue;
@@ -220,9 +251,10 @@ fn pair_choice_reproduces_mode_choice() {
             assert!(worst < 1e-4, "period {q} round {round}: worst origin off by {worst:.2e}");
             let (mut d, mut m) = (0f64, 0f64);
             for k in 0..s * s {
-                d += (od[k] - mo.od[k] as f64).abs();
-                m += mo.od[k] as f64;
+                d += (od[k] - od_want(k)).abs();
+                m += od_want(k);
             }
+            assert_eq!(moved > 100, ferry, "period {q} round {round}: {moved} pairs whose fans take the ferry");
             assert!(d / m < 1e-4, "period {q} round {round}: station pairs off by {:.2e}", d / m);
             println!("period {q} round {round}: {checked} origins, worst {worst:.1e}, station pairs {:.1e}", d / m);
         }
@@ -252,7 +284,7 @@ fn a_train_slower_than_walking_gets_no_riders_and_a_quicker_one_all() {
             let (i, j) = (sz.zone[u] as usize, sz.zone[v] as usize);
             let d = ((sz.cx[u] - sz.cx[v]).powi(2) + (sz.cy[u] - sz.cy[v]).powi(2)).sqrt();
             let direct = d * api.gr.walk_factor(i, j);
-            let was = pair_choice(&api, sz, &off, &sk, u, v);
+            let was = pair_choice(&api, sz, &off, &sk, None, u, v);
             if was.why != RAIL_OFFERED || !p.walk_rule_at(direct) || sz.apart(u, v) {
                 continue;
             }
@@ -268,9 +300,9 @@ fn a_train_slower_than_walking_gets_no_riders_and_a_quicker_one_all() {
                     }
                 }
             }
-            let now = pair_choice(&api, sz, p, &sk, u, v);
+            let now = pair_choice(&api, sz, p, &sk, None, u, v);
             if t.iter().all(|&x| x > direct) {
-                let plain = pair_choice(&api, sz, &no_tier, &sk, u, v);
+                let plain = pair_choice(&api, sz, &no_tier, &sk, None, u, v);
                 assert_eq!((plain.why, plain.r), (WALK_FURTHER, 0.0), "{u} {v}: every pair slower than walking");
                 assert_eq!(now.why, WALK_FURTHER);
                 let cw = walk_cost(&api, i, j);
@@ -298,6 +330,58 @@ fn a_train_slower_than_walking_gets_no_riders_and_a_quicker_one_all() {
     }
     println!("slower {slow} ({tiered} with the walk tier riding), quicker {quick} ({close} within a fifth of walking)");
     assert!(slow > 0 && quick > 0 && close > 0 && tiered > 0, "slower {slow}, tiered {tiered}, quicker {quick}, close {close}");
+}
+
+/// A port no commute's strategy is searched to gives the solve no ferry way on from it
+/// (`commute_fans_go_back_by_stations_searched_to`), so the explorer's commute has none either,
+/// though the ferry fans' costs alone would: its chances are those of a city with no ferry
+/// (docs/demand-mode.md "Weights, ferry fans, driving and parking").
+#[test]
+fn a_port_no_commute_is_searched_to_gives_the_explorer_no_ferry_way() {
+    let two = |t: f32| [t, 0.0, t, 0.0, t, 0.0, 0.0, t, 0.0, t, 0.0, t];
+    // a port 30 km out: a ferry from the centre (station 8) 10 minutes to it, a train on a minute to
+    // station 16 (as times, not as km)
+    no_way_by_the_port(&[30_000.0, 0.0], [8, 33, 33, 16], [two(600.0), two(60.0)], 33, 8000.0, false);
+    // a port the trip's end walks to but no commute does (its neighbours are too far): a train from
+    // the centre 10 minutes to it, a ferry 20 minutes to the station the commutes there use
+    no_way_by_the_port(&[14_700.0, 0.0, 11_000.0, 0.0], [33, 34, 8, 33], [two(1200.0), two(600.0)], 33, 11_900.0, true);
+}
+
+/// Stations `xy` and two lines of two `stops`, the first a ferry, added to the small city: the
+/// explorer's trips to `x` on line A's axis are the same with ferry fans as without, where their
+/// costs with every station searched to would put some on the ferry. `walked`: whether the trip's
+/// end walks to `port`.
+fn no_way_by_the_port(more: &[f32], ends: [u32; 4], hops: [[f32; 12]; 2], port: usize, x: f32, walked: bool) {
+    let (mut api, mut xy) = small();
+    let (_, mut stops, mut times, _) = small_net();
+    assert_eq!(xy.len() / 2, 33);
+    xy.extend(more);
+    stops.extend(ends);
+    times.extend(hops.concat());
+    api.params_mut().ride_lines = 0;
+    api.set_network(&xy, &[17, 17, 2, 2], &stops, &times, &[20.0, 10.0, 4.0, 12.0, 6.0, 0.0, 30.0, 30.0, 30.0, 30.0, 30.0, 30.0], &[10.0, 8.0, 2.0, 8.0]).unwrap();
+    let port = api.svc.as_ref().unwrap().st_map[port] as usize;
+    assert!(!api.want[port], "the port is searched to by no strategy");
+    assert!(api.solve(0));
+    // the trips there that the ferry fans' costs alone put on the ferry
+    let sz = api.sz.as_ref().unwrap();
+    let d = api.nearest_cell(x, 0.0).unwrap();
+    let v = sz.cell[d] as usize;
+    let st = api.period(0).unwrap();
+    let ends = api.cell_subzones(&st.p, d, v, d, v);
+    assert_eq!(ends.walk(1).any(|k| ends.acc_st[k] as usize == port), walked);
+    let sk = kernel::skims(&st.g, &st.p);
+    let fc = FanCosts::new(&st.g, &st.p, &sk, &[false, false, true, false], |_| true).unwrap();
+    let r = |fans: Option<&FanCosts>, u: usize| pair_choice(&api, sz, &st.p, &sk, fans, u, v).r;
+    let cells: Vec<usize> = (0..sz.n).filter(|&u| r(Some(&fc), u) > r(None, u) + 1e-4).map(|u| sz.mem[sz.mem_off[u] as usize] as usize).collect();
+    assert!(cells.len() > 5, "trips the fans' costs alone put on the ferry: {}", cells.len());
+    let at = |c: usize| (api.city.x[c], api.city.y[c]);
+    let from: Vec<(f32, f32)> = cells.iter().map(|&c| at(c)).collect();
+    let answers = |api: &DemandApi| from.iter().map(|o| api.trip(0, o.0, o.1, x, 0.0)).collect::<Vec<_>>();
+    let plain = answers(&api);
+    api.set_ferry(&[0, 0, 1, 0]).unwrap();
+    assert!(api.solve(0));
+    assert_eq!(answers(&api), plain);
 }
 
 /// The query: a trip along one line rides it with no change; one between the two lines changes
@@ -484,7 +568,7 @@ fn trip_real_network() {
             if sz.jobs[w] <= 0.0 || z.jobs[jz] <= 0.0 {
                 continue;
             }
-            let pc = pair_choice(&a, sz, &st.p, &sk, u, w);
+            let pc = pair_choice(&a, sz, &st.p, &sk, None, u, w);
             // (T-3888: the walk tier rides where the rule refuses every station pair, so `why` is not the test)
             if pc.r <= 0.0 {
                 continue;
