@@ -280,7 +280,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5692 [P3] {L:money} Rebuild after a crash skips that stretch's money
   - Context: Found in T-5630's reviews (artifacts/trainworld/gemini/t5630/, notes/T-5630.md Left): a panic rebuild resets the money position to the rebuilt clock, skipping fares and costs for that stretch (predates T-5630); since T-5630 a driving-side flip also skips up to 250 ms (about 25 game minutes at 100x). A fix keeps fares and costs together.
   - Goal: Money for a rebuild's stretch is paid once, fares and costs alike.
-- T-7407 [P1] {L:money} Money jumps by billions after a new intercity line
+- T-7407 [P1] {L:money} Money jumps by billions after a new intercity line (taking, 2026-12-21, agent t7407)
   - Context: Reports 12-21, live and beta: a game went from 202.5 billion to 2.854 trillion yen in 14 days; another's fare income turned to minus 300 billion after a new line. Cause: after an edit, weekend and holiday fare extras are divided by the few riders left on a stretch, until trips are calculated. Planned and checked.
   - Goal: An edit never makes a line's fares explode, on any day
   - Other: notes/T-7407-plan.md, notes/T-7407-diagnosis.md
@@ -678,10 +678,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7352 [P2] {L:track-rework} {after:T-7339} Stop edits keep a running line on built track
   - Context: From T-7334's review, by reading: adding, removing or reordering a stop, a waypoint or one-way setting on a running line, picks a quicker blueprint bypass drawn beside it, so the line stops. Neon, about 105 min, after T-7339. Driving side: T-7380.
   - Goal: Editing a running line's stops never moves it onto track that isn't built while a built way exists
-- T-7359 [P3] {L:track-rework} A planned line isn't given a slower route by mistake (taking, 2026-12-21, agent t7359)
-  - Context: From T-7334's report: two places work out whether a route relies on unbuilt track, and in the planned view they disagree. cycle.rs paths_past counts a pair of track pieces the search took as ordinary track, so a detour offer or reroute can accept a slower route. Likely one owner: the search's own answer, stored. About 45 min.
-  - Goal: Planned lines take the quickest route their track allows
-  - Other: trainworld/notes/T-7334.md
 - T-7388 [P3] {L:track-rework} A double click carries on past a crossover
   - Context: Her 12-21: 'yes but doesnt matter that much'. A double click on track selects the stretch but stops at the first crossover. Needs a plan.
   - Goal: A double click selects the whole stretch of track, crossovers included

@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c964",
+      "text": "Planned lines no longer take a slower detour or reroute when their route shares track with a turn past an unbuilt station",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7359",
+      "by": "t7359",
+      "at": "2026-12-22T01:24:28Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "fixes unreleased T-7319"
+    },
+    {
       "id": "c963",
       "text": "Editing a station or track near a blueprint crossover or branch no longer removes other track",
       "edited": null,
