@@ -146,10 +146,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-7184 [P2] {L:edit-speed} Deleting a long track on a big save doesn't hang
   - Context: Diagnosed 12-19 (notes/T-7184-diagnosis.md): no hang on asianita-day568: six deletes up to 902 km took 1-6 s, mostly the clock worker's state rebuild (ribbonSlots 0.4-1 s); trips recalculate with the map responsive. The reporter's cause is unknown: needs report 1797675733-1040af0b's save or diagnostics, then the same probe (about 30 min).
   - Goal: The reported long-delete hang is reproduced on the reporter's save and fixed, or shown not to happen.
-- T-7229 [P2] {L:edit-speed} {goal:P1} Automatic turnback crossovers wait as blueprint nodes
-  - Context: Automatic turnback crossovers cut the host with blueprint nodes; middle-piece readers read the stretch, and finalizing makes the nodes real. About 70 minutes, Opus.
+- T-7229 [P2] {L:edit-speed} {after:T-7443} {goal:P1} Automatic turnback crossovers wait as blueprint nodes
+  - Context: Built in tree t7229; 21 tests still fail. Design round 12-22: finish it, comparing planned windows last where two routes cost the same, after T-7443. About 100 minutes, Opus. An edit to a line that already runs still settles its neighbours.
   - Goal: A stop click on a busy trunk that lays a turnback no longer reworks the trains there until the player leaves Edit stops.
-  - Other: Plan: notes/T-7229-plan.md, landing 2; landing 1 was T-7422
+  - Other: Plan: notes/T-7229-design2.md; landing 1 was T-7422
 - T-7231 [P2] {L:edit-speed} {after:T-7311} {goal:P1} An unbuilt station on built track leaves it uncut
   - Context: Three landings of notes/T-7231-plan.md, in order: 11b2a (was T-7312), trains' parts exist beside path parts; 11b2b (was T-7320), running lines run on them, starting with its 10 minute probe; 11b3, an unbuilt station stops cutting built track, after T-7219, T-4484 and T-4485. Neon, about 75, 85 and 80 min.
   - Goal: A station placed on a busy trunk is as fast as one on empty track, and changes no running line's delay before Construct, long wrong-way legs included (throat.rs, left by T-7319)
@@ -589,7 +589,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On the first load of a save from v0.5.0.2 or earlier, line repairs lay turning crossovers against track joins that the next step removes. Day 324 L33 loses 768 s: the one line shown, of 1,848 in 40 saves. Every 0.4 save goes through this once with 0.5.1. Likely fix: convert the joins before the first repair, after checking which old cycles need their original joins to close.
   - Goal: L33 loads within 1% of its old running time with no diagonal joins, before 0.5.1 brings 0.4 players over
   - Other: Plan: notes/T-7426-plan.md. Cause: notes/T-7404.md
-- T-7441 [P2] {L:track-simplify} One rule for standing again at a line's own platform
+- T-7441 [P2] {L:track-simplify} One rule for standing again at a line's own platform (taking, 2026-12-22, agent t7441)
   - Context: The timetable alone decides when a train that turned past its platform stands at the opposite one. The router and the crossover quote don't know about it, so T-7436 needs that rule moved to one place first. No player change. About 40 min, Opus.
   - Goal: One function says where a train stands again, and the timetable uses it
   - Other: Plan: notes/T-7436-plan.md, landing 1. If any held-save line's timetable changes, stop
