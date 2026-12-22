@@ -517,7 +517,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
   - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
   - Other: notes/T-7399-options.md (pick 4), notes/T-7399-plan.md (the fuller model, not taken)
-- T-7425 [P1] {L:track-drawing} {goal:L3} Redraw 2b2, clicks, arrows and edits follow it
+- T-7425 [P1] {L:track-drawing} {goal:L3} Redraw 2b2, clicks, arrows and edits follow it (taking, 2026-12-22, agent t7425)
   - Context: Second landing of T-7372's plan: line clicks and hover, one-way arrows, which lines are drawn at the screen's edge, and lines shown ahead of an edit read the stored line places. Behind the switch that is off.
   - Goal: A click and an arrow at one spot are on the line as drawn, and no line vanishes at the screen's edge
   - Other: Plan: notes/T-7372-plan.md, landing B.
@@ -713,6 +713,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Three lines in 2 of 40 held 0.4 saves run up to twice as long as they need to after the first load, for example Polska L24 at 6,260 s against 3,257. One more repair after the joins are converted would find the shorter routes, but the order tried made 12 other lines slower.
   - Goal: Those three lines load on their quick route and no held line gets slower
   - Other: notes/T-7426.md. Day 324 L16, Polska L24 and L25. After T-7436, whose pricing may explain part
+- T-7446 [P4] {L:track-rework} {after:T-7432} A whole single line, doubled, uses both its tracks
+  - Context: Doubling a whole single track line leaves every train on the old track unless the player draws crossovers. Her 12-22: 'this crossover stuff seems like we are kinda creeping away from predictability', so the game adds no crossover here. At most it could say what is missing, and only if she asks.
+  - Goal: A player who doubles a line knows trains need crossovers to reach the new track
+  - Other: artifacts/trainworld/review/t7432-T-7432-code-written-20261222084308012934-neon.md answer 2. No plan wanted now
 - T-3346 [P2] {L:timetables} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
