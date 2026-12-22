@@ -668,7 +668,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Construct builds and charges a waiting crossover exactly when a running line has no built route without it
   - Plan: notes/T-7339-plan.md
   - Other: Also read (T-7329's second review): a blueprint station constructed alone beside another blueprint station over a built crossover, then that one shortened or deleted
-- T-7350 [P1] {L:track-rework} 0.4 saves where single track splits into double convert whole
+- T-7350 [P1] {L:track-rework} 0.4 saves where single track splits into double convert whole (taking, 2026-12-21, agent t7350)
   - Context: Her 12-21: "people say that when they have this it breaks on conversion". Every 0.4 player meets this at the merge. Neon is finding the cause and the reports first.
   - Goal: A 0.4 save with single track splitting into double opens with its lines still running
 - T-7352 [P2] {L:track-rework} {after:T-7339} Stop edits keep a running line on built track
