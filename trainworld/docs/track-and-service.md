@@ -1594,9 +1594,10 @@ trip swings is (T-1283), or up to 0.5 trains where its shortfall turned 3 times 
 its rate within 0.2% of the last (a round trip that jumps as a hold comes and goes has no rate that
 fits it): its trains wait that much longer at
 the ends, rather than every line of the level being stepped for it. An edit the game makes for the
-player (the load's lowering of counts over the panel cap) shares out only where it leaves a line
-fewer trains than its rate runs: a held line lowered to what it runs plus one keeps the rate it was
-saved with.
+player shares out only where it leaves a line fewer trains than its rate runs: a held line lowered to
+what it runs plus one keeps the rate it had.
+A headway line and a train count line give way by this one rule: each keeps the headway or count the
+player set and runs less often, in proportion to the rate it wants (T-7203).
 
 **Settled in the clock worker before demand runs.** Whole-line train allocations derive their
 frequencies from capacity-adjusted round trips with a bounded, damped solve on edits (T-104).
@@ -2161,15 +2162,19 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   wait at the ends and the panel warns. A shorter headway never gives fewer trains (T-7137).
   A hand-set count is held by the panel to one train (a loop's two) more than the whole trains the
   limit allows: it refuses a rise at that and clamps a typed number to it (ui-inspectors.md; T-3165),
-  so one train is held and shows as such. Track edits and service reductions, including stops, can
-  lower another line's manual weekday count to its new cap in the same undo step. A schedule edit
+  so one train is held and shows as such. The game lowers a stored weekday count only in an edit that
+  changes that line's own track, stops or route, in the same undo step, and only to what the line could
+  run with its track to itself, plus one (`Capacity::line_own_limits`, `TrackWorld::cap_lines`; T-7203).
+  Where track shared with other lines is full, no count is lowered: the lines run less often (6.2), and a
+  count over the shared limit shows red. A schedule edit
   (counts, headways, periods or hours) that adds trains in any of the five slots is refused if it
-  would lower a manual weekday count on a line outside the edit. A game-wide change edits the lines
+  brings the shared cap of a count line outside the edit down below that line's count; a line already
+  over a cap the edit leaves alone refuses nothing. A game-wide change edits the lines
   following the game's schedule. Automatic follow-ups to line edits belong to those edits.
   For a refused count or headway, the count turns red and the notice and hover name what is full
   [T-6430]. Each row takes the
-  lowest cap across its slots. Loading an older save applies the same rule for free. Headways and
-  exact daily schedules are excluded.
+  lowest cap across its slots. Loading a save from before `save::END_GAPS_LEVEL` lowers each count to its
+  line's own track once, for free. Headways and exact daily schedules are excluded.
   The limit the count is held to counts single track's margin even for a
   lone train (`line_held`'s count cap, `line_limits_lone`; T-3526), so a line of one train is
   capped by what two would meet, not by its lone figure (T-3201).

@@ -323,9 +323,14 @@ impl Network {
                 self.line_ok(l)
                     && self.line_bus.get(l as usize).map_or(true, |b| b.is_none())
                     && self.line_ferry.get(l as usize).map_or(true, |f| f.is_none())
-                    && self.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()))
+                    && self.keeps_back_over(l, edges)
             })
             .collect()
+    }
+
+    /// Whether line `l` keeps a return run (`line_back`) over any of `edges` (sorted).
+    pub(crate) fn keeps_back_over(&self, l: u32, edges: &[u32]) -> bool {
+        self.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()))
     }
 
     /// Lines whose forward path (`lines_on_edge`) or kept return run (`line_back`) runs over any of `edges` (sorted).
@@ -341,14 +346,13 @@ impl Network {
     /// whose own path runs over them: those keeping a routed return over one of them (`line_back`), and those stopping
     /// beside a one-way platform (`way_beside`).
     pub fn back_watch(&self, edges: &[u32]) -> Vec<u32> {
-        let over = |l: u32| self.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()));
         let any_one_way = self.any_one_way();
         (0..self.line_count() as u32)
             .filter(|&l| {
                 self.line_ok(l)
                     && self.line_bus.get(l as usize).map_or(true, |b| b.is_none())
                     && self.line_ferry.get(l as usize).map_or(true, |f| f.is_none())
-                    && (over(l) || (any_one_way && self.line_beside[l as usize]))
+                    && (self.keeps_back_over(l, edges) ||(any_one_way && self.line_beside[l as usize]))
             })
             .collect()
     }

@@ -553,6 +553,7 @@ impl TrackWorld {
             affected.extend(self.settle_counts(full));
         }
         debug_assert!(self.over_cap_counts().is_empty(), "manual counts still over cap after {AUTO_ROUNDS} rounds");
+        self.cap_lines.clear();
         affected.extend(first.into_iter().filter_map(|(l, old)| (self.net.trains_of(l) != old).then_some(l as u32)));
         affected.sort_unstable(); affected.dedup(); affected
     }
@@ -575,43 +576,65 @@ impl TrackWorld {
         }).min()).collect()
     }
 
-    fn over_cap_counts(&self) -> Vec<(usize, [u32; 5], u32)> {
-        let mut most = None;
-        let mut paired = None;
-        let mut changes = vec![];
-        for l in 0..self.net.line_count() {
-            if !self.in_scope(l) || self.net.line_auto[l].is_some() || !self.settled_line(l) { continue; }
-            let old = self.net.trains_of(l).unwrap();
-            if ROW_PLACES[self.net.rows(l) - ROWS_MIN].iter().all(|&k| old[k] <= 1) { continue; }
-            let limits = most.get_or_insert_with(|| self.svc.cap.line_limits(&self.net));
-            let tight = if self.lone_level(l) {
-                &paired.get_or_insert_with(|| self.svc.cap.line_limits_lone(&self.net, false))[l]
-            } else { &limits[l] };
+    /// A line on train counts with more than one train in some row, which a cap can hold (one train always fits).
+    fn capped_line(&self, l: usize) -> bool {
+        self.net.line_auto[l].is_none() && self.settled_line(l)
+            && self.net.trains_of(l).is_some_and(|t| ROW_PLACES[self.net.rows(l) - ROWS_MIN].iter().any(|&k| t[k] > 1))
+    }
+
+    /// Of `cap_lines`, those with more trains than their own track takes, and the counts it takes.
+    fn over_cap_counts(&self) -> Vec<(usize, [u32; 5])> {
+        self.cap_lines.iter().map(|&l| l as usize).filter(|&l| self.in_scope(l) && self.capped_line(l)).filter_map(|l| {
+            let own = |lone: bool| self.svc.cap.line_own_limits(&self.net, l as u32, lone);
+            let most = own(true);
+            let paired = if self.lone_level(l) { own(false) } else { most };
             let rows = self.net.row_slots(l);
+            let old = self.net.trains_of(l)?;
             let mut counts = old;
-            let mut resource = None;
-            for ((k, _), cap) in rows.iter().zip(self.count_caps(l, &rows, &limits[l], tight)) {
-                if let Some((n, r)) = cap.filter(|(n, _)| *n < old[*k]) {
-                    counts[*k] = n;
-                    resource.get_or_insert(r);
-                }
+            for ((k, _), cap) in rows.iter().zip(self.count_caps(l, &rows, &most, &paired)) {
+                if let Some((n, _)) = cap { counts[*k] = old[*k].min(n); }
             }
-            if let Some(r) = resource { changes.push((l, counts, r)); }
-        }
-        changes
+            (counts != old).then_some((l, counts))
+        }).collect()
     }
 
     fn cap_counts(&mut self) -> bool {
-        // All lines sharing track must read the same round's limits.
         let changes = self.over_cap_counts();
         if changes.is_empty() { return false; }
-        for (l, counts, r) in changes {
+        for (l, counts) in changes {
             self.net.set_trains_of(l, Some(counts));
-            self.lowered.push((l as u32, r));
         }
-        self.lowered.sort_by_key(|&(line, _)| line);
-        self.lowered.dedup_by_key(|e| e.0);
+        self.counts_lowered = true;
         true
+    }
+
+    /// Per row, the most trains each count line sharing track with the lines `edited` (but not one of them) can have
+    /// with the other lines as they run, in line order.
+    pub(super) fn shared_caps_of(&self, edited: &[ScheduleBefore]) -> Vec<(u32, Vec<Option<(u32, u32)>>)> {
+        let ids: Vec<u32> = edited.iter().map(|s| s.line).collect();
+        let near = self.sharing_closure(&ids);
+        let lines: Vec<usize> = (0..near.len()).filter(|&l| near[l] && ids.binary_search(&(l as u32)).is_err() && self.capped_line(l)).collect();
+        if lines.is_empty() { return vec![]; }
+        let most = self.svc.cap.line_limits(&self.net);
+        let paired = lines.iter().any(|&l| self.lone_level(l)).then(|| self.svc.cap.line_limits_lone(&self.net, false));
+        lines.into_iter().map(|l| {
+            let tight = paired.as_ref().filter(|_| self.lone_level(l)).unwrap_or(&most);
+            (l as u32, self.count_caps(l, &self.net.row_slots(l), &most[l], &tight[l]))
+        }).collect()
+    }
+
+    /// The first line outside `edited` left with more trains in a row than it can have there, where that cap fell from
+    /// `before`'s (`shared_caps_of`), and the resource that sets it. A line already over a cap that holds refuses nothing.
+    pub(super) fn cap_fell_below(&self, before: &[(u32, Vec<Option<(u32, u32)>>)], edited: &[ScheduleBefore]) -> Option<(u32, u32)> {
+        self.shared_caps_of(edited).into_iter().find_map(|(l, caps)| {
+            let was = before.binary_search_by_key(&l, |b| b.0).ok().map(|i| &before[i].1);
+            let trains = self.net.trains_of(l as usize)?;
+            self.net.row_slots(l as usize).into_iter().zip(caps).enumerate().find_map(|(row, ((k, _), cap))| {
+                let (n, r) = cap?;
+                let old = was.and_then(|w| *w.get(row)?);
+                (trains[k] > n && old.is_none_or(|(o, _)| n < o)).then_some((l, r))
+            })
+        })
     }
 
     /// T-625: each headway line's counts, the fewest trains that keep its headway over the round

@@ -489,6 +489,34 @@ fn row_caps(a: &TrackApi, id: u32) -> Vec<u32> {
     a.line_row_held(id).chunks(service::HELD_STRIDE).map(|row| row[service::HELD_CAP] as u32).collect()
 }
 
+/// The most trains per row line `id`'s own track takes, whatever else runs on it.
+fn own_caps(a: &TrackApi, id: u32) -> Vec<u32> {
+    let l = id as usize;
+    let own = |lone: bool| a.w.svc.cap.line_own_limits(&a.w.net, id, lone);
+    let paired = own(!a.w.lone_level(l));
+    a.w.count_caps(l, &a.w.net.row_slots(l), &own(true), &paired).into_iter().map(|c| c.unwrap().0).collect()
+}
+
+/// Line `id` on `headways` with the trains they take: the first set only switches it from counts, keeping its trains.
+fn run_every(a: &mut TrackApi, id: u32, headways: Vec<u32>) {
+    for _ in 0..2 { assert_eq!(a.set_line_row_headways(id, headways.clone()), 0, "{}", a.issues()); }
+}
+
+/// An empty copy of line `id` on the same track.
+fn second_line(a: &mut TrackApi, id: u32) -> u32 {
+    let copy = a.new_line_id();
+    assert_eq!(a.copy_line(id, copy, "B".into(), None, None, None), 0, "{}", a.issues());
+    a.settle_owed();
+    copy
+}
+
+/// A planned station halfway along `long_line`'s long stretch, which no line stops at.
+fn station_midway(a: &mut TrackApi) -> u32 {
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_len[e as usize] > 10000.0).unwrap();
+    assert_eq!(a.add_station(2, e, 9000.0, 0.0, 200, "M".into()), 0, "{}", a.issues());
+    a.last_stations()[0]
+}
+
 #[test]
 fn t6430_raising_a_line_never_lowers_another() {
     let (mut a, id, _) = long_line();
@@ -535,6 +563,117 @@ fn t6430_a_shorter_headway_never_lowers_another() {
 }
 
 #[test]
+fn t7203_headway_and_count_share_full_track_equally() {
+    let (mut a, h, _) = long_line();
+    let c = second_line(&mut a, h);
+    let tph = |a: &TrackApi, l: u32| a.w.net.line_tph[l as usize][ROW_SLOT[0]];
+    // Every 4 minutes is all the ends turn; 10 trains over the full track's round trip want the same.
+    run_every(&mut a, h, vec![240; 3]);
+    let alone = tph(&a, h);
+    assert_eq!(a.set_line_row_trains(c, vec![10; 3]), 0, "{}", a.issues());
+    let shared = |a: &TrackApi, what: &str| {
+        let (x, y) = (tph(a, h), tph(a, c));
+        assert!((x - y).abs() <= 0.01 * x, "{what}: {x} and {y} an hour");
+        assert!((x + y - alone).abs() <= 0.01 * alone, "{what}: {x} and {y} share {alone}");
+        assert_eq!(a.line_row_trains(c), [10; 3], "{what}");
+        assert_eq!(a.line_row_headways(h), [240; 3], "{what}");
+    };
+    shared(&a, "set");
+    assert!(row_caps(&a, c)[0] < 10, "the count is over the shared cap");
+    assert_eq!(a.set_line_cars(h, 8), 0, "{}", a.issues());
+    a.settle_owed();
+    shared(&a, "a train length");
+    station_midway(&mut a);
+    a.settle_owed();
+    shared(&a, "a station on the shared track");
+}
+
+#[test]
+fn t7203_raising_a_line_never_lowers_another_via_shorter_trip() {
+    let (mut a, b, stops) = long_line();
+    // Made on its own, so the copy below is the edit that first groups `b`.
+    let x = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(x, &stops, 1, 1, 1, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", a.issues());
+    run_every(&mut a, x, vec![240; 3]);
+    assert_eq!(a.set_line_row_trains(b, vec![2; 3]), 0, "{}", a.issues());
+    for _ in 0..10 {
+        let cap = own_caps(&a, b);
+        if a.line_row_trains(b) == cap { break; }
+        assert_eq!(a.set_line_row_trains(b, cap), 0, "{}", a.issues());
+    }
+    let count = a.line_row_trains(b);
+    assert_eq!(count, own_caps(&a, b));
+    assert_eq!(a.set_line_row_headways(x, vec![3600; 3]), 0, "{}", a.issues());
+    assert!(own_caps(&a, b)[0] < count[0], "fewer trains on the other line shorten this one's round trip");
+    assert_eq!(a.line_row_trains(b), count);
+    a.set_line_row_headways(x, vec![300; 3]);
+    assert_eq!(a.line_row_trains(b), count, "a raise, accepted or refused");
+    assert_eq!(a.set_line_cars(b, 6), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(a.line_row_trains(b), count, "a train length");
+    assert_eq!(a.w.net.line_group[b as usize], 0);
+    second_line(&mut a, b);
+    assert_ne!(a.w.net.line_group[b as usize], 0);
+    assert_eq!(a.line_row_trains(b), count, "copied");
+    let bytes = a.save();
+    assert!(a.load(&bytes));
+    assert!(own_caps(&a, b)[0] < count[0]);
+    assert_eq!(a.line_row_trains(b), count, "loaded");
+    assert!(!a.take_counts_lowered());
+}
+
+#[test]
+fn t7203_copy_and_construct_on_full_track_keep_counts_and_charge() {
+    let (mut a, x, stops) = long_line();
+    let count = own_caps(&a, x);
+    assert_eq!(a.set_line_row_trains(x, count.clone()), 0, "{}", a.issues());
+    let tph = |a: &TrackApi, l: u32| a.w.net.line_tph[l as usize][ROW_SLOT[0]] as f64;
+    let (alone, cost, cars) = (tph(&a, x), a.running_cost(0), a.cars_needed());
+    let mid = station_midway(&mut a);
+    let p = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(p, &[stops[0], mid, stops[2]], count[0], count[1], count[2], 30.0, 180.0, 0, 0, "P".into()), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!((a.line_row_trains(p), a.cars_needed()), (count.clone(), cars), "planned: no trains yet");
+    let quote = a.line_train_cost(p);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(quote > 0.0);
+    assert!((a.last_train_charge() - quote).abs() < 1e-9, "{} charged, {quote} quoted", a.last_train_charge());
+    assert_eq!(a.cars_needed(), 2 * cars);
+    for l in [x, p] {
+        assert_eq!(a.line_row_trains(l), count);
+        assert!(count[0] > row_caps(&a, l)[0], "together past the shared track");
+        assert!(tph(&a, l) < 0.6 * alone, "{} an hour, {alone} alone", tph(&a, l));
+    }
+    let want = cost * (tph(&a, x) + tph(&a, p)) / alone;
+    assert!((a.running_cost(0) - want).abs() < 0.01 * want, "{} for the trains run, not {want}", a.running_cost(0));
+
+    let d = a.new_line_id();
+    assert_eq!(a.copy_line(x, d, "D".into(), None, Some(vec![300; 3]), None), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(tph(&a, d) > 0.0);
+    for l in [x, p] { assert_eq!(a.line_row_trains(l), count, "after a copy that runs"); }
+    assert!(!a.take_counts_lowered());
+}
+
+#[test]
+fn t7203_over_cap_neighbour_only_refuses_when_its_cap_falls() {
+    let (mut a, x, _) = long_line();
+    let b = second_line(&mut a, x);
+    run_every(&mut a, x, vec![600; 3]);
+    assert_eq!(a.set_line_row_trains(b, vec![12, 2, 2]), 0, "{}", a.issues());
+    let caps = row_caps(&a, b);
+    assert!(caps[0] < 12);
+    let medium = a.line_row_trains(x)[1];
+    assert_eq!(a.set_line_row_headways(x, vec![600, 400, 600]), 0, "medium leaves high alone: {}", a.issues());
+    assert!(a.line_row_trains(x)[1] > medium);
+    assert_eq!(row_caps(&a, b)[0], caps[0]);
+    assert_ne!(a.set_line_row_headways(x, vec![240, 400, 600]), 0);
+    assert!(a.issue_kinds().starts_with("TrackFull:"), "{}", a.issues());
+    assert_eq!(a.line_row_headways(x), [600, 400, 600]);
+    assert_eq!(a.line_row_trains(b), [12, 2, 2]);
+}
+
+#[test]
 fn t6412_a_cut_back_line_lowers_its_count_in_the_edit() {
     let (mut a, id, stops) = long_line();
     let old = row_caps(&a, id);
@@ -566,6 +705,8 @@ fn t6412_an_answered_edit_lowers_after_its_owed_settle() {
     let b = a.new_line_id();
     assert_eq!(a.copy_line(id, b, "B".into(), None, None, None), 0, "{}", a.issues());
     a.settle_owed();
+    // Trains on `id` would lengthen `b`'s round trip, and with it the count its own track takes.
+    assert_eq!(a.set_line_row_trains(id, vec![0; 3]), 0, "{}", a.issues());
     let old = row_caps(&a, b);
     assert_eq!(a.set_line_row_trains(b, old.clone()), 0, "{}", a.issues());
     assert_eq!(a.line_row_trains(b), old);
@@ -607,18 +748,22 @@ fn load_lowers_two_lines_together_for_free_off_history() {
     let bytes = a.save();
     a.set_cash(1.0);
     a.set_fleets(&[]);
+    a.set_load_level(save::END_GAPS_LEVEL - 1);
     assert!(a.load(&bytes));
     assert!(a.take_counts_lowered());
     assert!(!a.take_counts_lowered());
     for l in [id, copy] {
-        assert_eq!(a.line_row_trains(l), row_caps(&a, l));
+        assert_eq!(a.line_row_trains(l), own_caps(&a, l));
         assert!(a.line_row_trains(l)[0] < 20);
     }
     assert!(!a.can_undo());
     assert_eq!((a.cash(), a.fleet()), (1.0, 0));
+    let counts = [id, copy].map(|l| a.line_row_trains(l));
+    assert!([id, copy].iter().zip(&counts).any(|(&l, n)| n[0] > row_caps(&a, l)[0]), "together past the shared track");
     let saved = a.save();
     assert!(a.load(&saved));
     assert!(!a.take_counts_lowered());
+    assert_eq!([id, copy].map(|l| a.line_row_trains(l)), counts);
 }
 
 /// T-4149: the weekend reads of many lines at once, the track limits worked out once, are each line's own reads, number

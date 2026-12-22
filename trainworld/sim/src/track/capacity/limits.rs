@@ -149,6 +149,31 @@ impl Capacity {
         out
     }
 
+    /// Per level, the most trains an hour line `l` could run with its track to itself, and the resource that sets it:
+    /// `line_limits_lone` with no other line's trains. A crossing or junction counts only where the line meets its own
+    /// trains there.
+    pub(crate) fn line_own_limits(&self, net: &Network, l: u32, lone: bool) -> [(f64, u32); SLOTS] {
+        self.ensure_index(net.line_count());
+        let ix = self.lim.borrow();
+        let mut out = [(f64::INFINITY, u32::MAX); SLOTS];
+        for &r in ix.by_line.get(l as usize).into_iter().flatten() {
+            let kind = self.res[r as usize].kind;
+            let us: Vec<User> = self.users_of(r as usize).iter().copied().filter(|u| u.line == l).collect();
+            let on = sides(&us, kind, |_| 1.0);
+            if !us.iter().any(|u| self.caps(r as usize, u) && on[u.owner as usize]) {
+                continue;
+            }
+            for lev in net.slots() {
+                let occ: f64 = us.iter().map(|u| if lone { occ_at(net, &us, kind == ResKind::SingleTrack, u, lev) } else { u.occ }).sum();
+                let most = 3600.0 / occ;
+                if occ > 0.0 && most < out[lev].0 {
+                    out[lev] = (most, r);
+                }
+            }
+        }
+        out
+    }
+
     pub(crate) fn limits_kept(&self, net: &Network, n: usize) -> Vec<[(f64, u32); SLOTS]> {
         let mut ix = self.lim.borrow_mut();
         let slots: [bool; SLOTS] = std::array::from_fn(|s| net.slot_worked(s));

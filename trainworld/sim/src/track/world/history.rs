@@ -118,19 +118,17 @@ impl TrackWorld {
         let again = matches!(mode, HistoryMode::Off { with_edit: true }).then(|| op.clone());
         self.settle_owed_here();
         let phases = self.phases();
-        self.lowered.clear();
+        self.counts_lowered = false;
         // Automatic follow-ups belong to the line edit and pay only for the trains they add.
         let (schedule, prior, result) = if off_history {
             (None, Some(extra(self)), self.commit_off_history(op))
         } else {
-            (op.schedule_lines(&self.net), None, self.commit(op))
+            let schedule = op.schedule_lines(&self.net).map(|lines| (self.shared_caps_of(&lines), lines));
+            (schedule, None, self.commit(op))
         };
         let (mut r, inv) = result.map_err(ChargeError::Issues)?;
-        let full = schedule.and_then(|lines| {
-            self.lowered.iter().find(|(l, _)| lines.binary_search_by_key(l, |s| s.line).is_err())
-                .filter(|_| lines.iter().any(|s| s.raised(&self.net)))
-        });
-        let error = if let Some(&(line, resource)) = full {
+        let full = schedule.filter(|(_, lines)| lines.iter().any(|s| s.raised(&self.net))).and_then(|(before, lines)| self.cap_fell_below(&before, &lines));
+        let error = if let Some((line, resource)) = full {
             let cap = &self.svc.cap;
             let res = &cap.res[resource as usize];
             let kind = cap.wire_kind(resource as usize);
@@ -166,7 +164,7 @@ impl TrackWorld {
         };
         let _ = self.restore(inv);
         self.set_phases(phases);
-        self.lowered.clear();
+        self.counts_lowered = false;
         Err(error)
     }
 
@@ -1625,11 +1623,13 @@ impl TrackWorld {
             let service = super::service::ServiceDirty { rebuilt: all.clone(), recomputed: all.clone(), shared: vec![], demand: all.clone() };
             return Err(Dirty { edges: der.edges.clone(), nodes: der.nodes.clone(), crossings: der.crossings.clone(), lines: all, service });
         }
-        let mut lines = self.lines_touched(t, der);
+        let (mut lines, mut cap_lines) = self.lines_touched(t, der);
         if let Some(p) = &prev {
-            lines.extend_from_slice(&p.lines);
-            lines.sort_unstable();
-            lines.dedup();
+            for (v, w) in [(&mut lines, &p.lines), (&mut cap_lines, &p.cap_lines)] {
+                v.extend_from_slice(w);
+                v.sort_unstable();
+                v.dedup();
+            }
         }
         let junction_touched = der.nodes.iter().any(|&n| self.net.node_ok(n) && self.net.port_count(n) >= 3);
         // A station touched with no line stopping there still changes passing lines' platforms.
@@ -1698,7 +1698,7 @@ impl TrackWorld {
                 v.dedup();
             }
         }
-        Ok(Begun { lines, changed, was_sharing, was_end_k, schedules, cap_dirty, cap_nodes, settles, has_settle, restored, svc, put, mixed: moved })
+        Ok(Begun { lines, cap_lines, changed, was_sharing, was_end_k, schedules, cap_dirty, cap_nodes, settles, has_settle, restored, svc, put, mixed: moved })
     }
 
     /// `services_after`'s weekend copy of what `services_begin` rebuilt (`mirror_weekend`), which sets no rate either.
@@ -1721,7 +1721,7 @@ impl TrackWorld {
     fn services_settle(&mut self, b: &mut Begun, t: &super::net::Touch, snap: &RunSnap, edit: &EditAhead) {
         #[cfg(test)]
         let mut t_step = crate::track::scans::start();
-        let Begun { lines, changed, was_sharing, schedules, has_settle, restored, svc, .. } = b;
+        let Begun { lines, cap_lines, changed, was_sharing, schedules, has_settle, restored, svc, .. } = b;
         let (lines, changed, was_sharing, schedules) = (&*lines, &*changed, &*was_sharing, &*schedules);
         if *has_settle {
             // T-752: a switch between counts and headways never buys or sells a train
@@ -1765,7 +1765,10 @@ impl TrackWorld {
                     self.svc.note_changed(l);
                     l.clone()
                 }
-                None => self.settle_train_counts(false),
+                None => {
+                    self.cap_lines.clone_from(cap_lines);
+                    self.settle_train_counts(false)
+                }
             };
             self.settle_scope = None;
             self.settle_edited.clear();
@@ -1847,30 +1850,31 @@ impl TrackWorld {
     /// track (`back_watch`) or re-routed (`Touch::backs`). T-4249: a bus line's stops follow the stations near its route
     /// and the routes it crosses (T-1464), the kept stops near it (T-4080), its speed the constructed busways (T-3378):
     /// `bus::lines_touched`. `rebuild_all` (the twin tests compare with) takes every bus line and way back.
-    fn lines_touched(&self, t: &super::net::Touch, der: &super::net::Derived) -> Vec<u32> {
+    /// Beside them, for `cap_lines`, those of them whose own track, stops or route the edit changed: not a line only
+    /// renamed or given other cars, nor one rebuilt for standing by a one-way platform.
+    fn lines_touched(&self, t: &super::net::Touch, der: &super::net::Derived) -> (Vec<u32>, Vec<u32>) {
         self.lines_touched_with(t, der, true)
     }
 
-    fn lines_touched_with(&self, t: &super::net::Touch, der: &super::net::Derived, check_back_watch: bool) -> Vec<u32> {
+    fn lines_touched_with(&self, t: &super::net::Touch, der: &super::net::Derived, check_back_watch: bool) -> (Vec<u32>, Vec<u32>) {
         let mut lines: Vec<u32> = t.lines.clone();
+        let mut own: Vec<u32> = t.route_lines.clone();
         for &e in &der.moved {
-            lines.extend_from_slice(self.net.lines_on_edge(e));
+            own.extend_from_slice(self.net.lines_on_edge(e));
         }
-        if check_back_watch {
-            lines.extend(self.net.back_watch(&der.edges));
-        } else {
-            lines.extend(self.net.back_over(&der.edges));
-        }
-        lines.extend_from_slice(&t.backs);
+        let back = if check_back_watch { self.net.back_watch(&der.edges) } else { self.net.back_over(&der.edges) };
+        own.extend(back.iter().filter(|&&l| self.net.keeps_back_over(l, &der.edges)));
+        lines.extend(back);
+        own.extend_from_slice(&t.backs);
         // T-5540: a return run routed by its own stops with no way back kept (an exact line's) is in neither
         // `lines_on_edge` (run 0) nor `back_watch` (kept returns): its built run says where it went
         if !der.moved.is_empty() {
             let net = &self.net;
-            lines.extend(self.svc.lines.iter().enumerate().filter(|(l, s)| {
+            own.extend(self.svc.lines.iter().enumerate().filter(|(l, s)| {
                 s.ok && !s.is_bus() && s.live_runs() > 1 && net.line_ok(*l as u32)
                     && s.runs[1].segs.iter().any(|p| !net.d_live(p.edge()) || der.moved.binary_search(&net.d_piece(p.edge())).is_ok())
             }).map(|(l, _)| l as u32));
-            lines.extend(self.lines_ending_over(net.anchors_covering(&der.moved)));
+            own.extend(self.lines_ending_over(net.anchors_covering(&der.moved)));
         }
         if !t.stations.is_empty() {
             for l in 0..self.net.line_count() as u32 {
@@ -1878,10 +1882,13 @@ impl TrackWorld {
                     && (self.net.line_stops(l).iter().any(|s| t.stations.binary_search(s).is_ok())
                         || self.net.line_runs(l).iter().any(|r| r.iter().any(|rs| t.stations.binary_search(&rs.node).is_ok())))
                 {
-                    lines.push(l);
+                    own.push(l);
                 }
             }
         }
+        own.sort_unstable();
+        own.dedup();
+        lines.extend_from_slice(&own);
         if self.rebuild_all && (!t.stations.is_empty() || !t.lines.is_empty()) {
             lines.extend(self.net.bus_lines());
         }
@@ -1891,7 +1898,7 @@ impl TrackWorld {
         lines.extend(super::bus::lines_touched(&self.net, t));
         lines.sort_unstable();
         lines.dedup();
-        lines
+        (lines, own)
     }
 
     /// Whether line `l` moved for demand since `snap`: its trains, a rate by
@@ -1923,7 +1930,7 @@ impl TrackWorld {
     }
 
     pub(super) fn note_lines_with(&mut self, t: &super::net::Touch, der: &super::net::Derived, check_back_watch: bool) {
-        let lines = self.lines_touched_with(t, der, check_back_watch);
+        let (lines, _) = self.lines_touched_with(t, der, check_back_watch);
         self.svc.note_changed(&lines);
         // T-4231: a line whose weekend setting changed (percent or manual flag) must be re-read even
         // when its weekend rates and phases stay the same (e.g. small fleets whose rounded-up counts match).

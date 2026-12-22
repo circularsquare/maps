@@ -632,7 +632,11 @@ impl Network {
                 self.line_free.push(id);
             }
         }
-        if before != self.line_data(id).and_then(|d| d.built_view(self, id, running)) {
+        let now = self.line_data(id);
+        if now.as_ref().is_some_and(|d| old.as_ref().is_none_or(|o| !o.same_route(d))) {
+            self.touch.route_lines.push(id);
+        }
+        if before != now.and_then(|d| d.built_view(self, id, running)) {
             self.touch.built_lines.push(id);
         }
         self.touch.lines.push(id);

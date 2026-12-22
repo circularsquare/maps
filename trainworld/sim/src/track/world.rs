@@ -577,6 +577,8 @@ const RATES_SET: u8 = 3;
 /// T-4442: what `services_after` worked out up to the weekdays' services rebuilt (`services_begin`), for its pieces after.
 struct Begun {
     lines: Vec<u32>,
+    /// for `TrackWorld::cap_lines`
+    cap_lines: Vec<u32>,
     changed: Vec<u32>,
     was_sharing: Vec<u32>,
     /// T-7192: lines sharing a passing station or merge with `changed` before the edit
@@ -732,8 +734,12 @@ pub struct TrackWorld {
     /// back): no fill has given them a share there, so being short on full track does not settle them
     /// in the edit's first settle (`settle_unpaced`, up to its trim). Empty outside an edit.
     settle_edited: Vec<(u32, [bool; SLOTS])>,
-    /// The resource that first cut each line's manual count can change on the next settle round.
-    pub(crate) lowered: Vec<(u32, u32)>,
+    /// T-7203: the lines whose own track, stops or route the edit changed (every line, on an older save's load): only
+    /// their counts can be lowered, to what their own track takes. Every other line on full track keeps its count and runs
+    /// less often (`Capacity::fill`). Emptied by the settle that reads it.
+    cap_lines: Vec<u32>,
+    /// Whether the last edit or load lowered a line's train count.
+    pub(crate) counts_lowered: bool,
     /// T-3482: `settle_edited` for the weekends' settle (`settle_weekend`), by the weekend rates.
     settle_edited_rest: Vec<(u32, [bool; SLOTS])>,
     /// T-3655: the lines the edit gave other trains or another headway, sorted, with the levels where

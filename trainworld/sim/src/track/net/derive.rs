@@ -12,11 +12,11 @@ enum LineChecks { Watch, Over, Kept }
 impl Touch {
     pub(crate) fn is_empty(&self) -> bool {
         let Touch {
-            built_edges, built_nodes, built_lines, nodes, edges, stations, lines, schedules, weekend, backs, paths_changed, busways,
+            built_edges, built_nodes, built_lines, nodes, edges, stations, lines, route_lines, schedules, weekend, backs, paths_changed, busways,
             keeps, station_places, bus_routes, ports_before, spread_edges, joined, laid, cuts,
         } = self;
         built_edges.is_empty() && built_nodes.is_empty() && built_lines.is_empty()
-            && nodes.is_empty() && edges.is_empty() && stations.is_empty() && lines.is_empty()
+            && nodes.is_empty() && edges.is_empty() && stations.is_empty() && lines.is_empty() && route_lines.is_empty()
             && schedules.is_empty() && weekend.is_empty() && backs.is_empty() && !paths_changed
             && !busways && keeps.is_empty() && station_places.is_empty() && bus_routes.is_empty()
             && ports_before.is_empty() && spread_edges.is_empty() && joined.is_empty()
@@ -46,7 +46,7 @@ impl Network {
 
     pub fn take_touch(&mut self) -> Touch {
         let mut t = std::mem::take(&mut self.touch);
-        for v in [&mut t.built_edges, &mut t.built_nodes, &mut t.built_lines, &mut t.nodes, &mut t.edges, &mut t.stations, &mut t.lines, &mut t.schedules, &mut t.weekend, &mut t.backs, &mut t.spread_edges] {
+        for v in [&mut t.built_edges, &mut t.built_nodes, &mut t.built_lines, &mut t.nodes, &mut t.edges, &mut t.stations, &mut t.lines, &mut t.route_lines, &mut t.schedules, &mut t.weekend, &mut t.backs, &mut t.spread_edges] {
             v.sort_unstable();
             v.dedup();
         }

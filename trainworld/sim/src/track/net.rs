@@ -690,6 +690,14 @@ impl LineData {
         bare(self) == bare(o)
     }
 
+    /// Whether `o` runs over the same stops and track in the same time, so an edit from one to the other leaves the
+    /// trains the line's own track can take. (A kept return's change is `Touch::backs`.)
+    pub fn same_route(&self, o: &LineData) -> bool {
+        self.stops == o.stops && self.path == o.path && self.runs == o.runs && self.vias == o.vias
+            && self.one_way == o.one_way && self.fast == o.fast && self.limit == o.limit
+            && self.dwell_s == o.dwell_s && self.turnaround_s == o.turnaround_s
+    }
+
     /// T-4771: its `StopRules`, as line `line`'s, borrowing `rr` from `run_rules`.
     pub fn rules<'a>(&'a self, rr: &'a RunRules, line: u32) -> StopRules<'a> {
         StopRules { ones: &rr.ones, plats: &rr.plats, vias: &self.vias, line: Some(line), run: 0 }
@@ -1087,6 +1095,8 @@ pub struct Touch {
     pub edges: Vec<u32>,
     pub stations: Vec<u32>,
     pub lines: Vec<u32>,
+    /// T-7203: of `lines`, those made or brought back, or whose stops, route or run times changed (`LineData::same_route`)
+    pub route_lines: Vec<u32>,
     pub schedules: Vec<u32>,
     /// T-3521: lines whose weekend setting changed (`set_weekend`), which settle only the weekends
     pub weekend: Vec<u32>,

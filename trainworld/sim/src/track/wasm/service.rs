@@ -11,7 +11,7 @@ pub(super) const HELD_CAP: usize = 12;
 #[wasm_bindgen]
 impl TrackApi {
     pub fn take_counts_lowered(&mut self) -> bool {
-        !std::mem::take(&mut self.w.lowered).is_empty()
+        std::mem::take(&mut self.w.counts_lowered)
     }
 
     // ---- service

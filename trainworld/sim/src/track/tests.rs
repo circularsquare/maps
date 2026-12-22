@@ -1124,7 +1124,7 @@ fn a_fleet_beyond_capacity_waits_at_the_ends() {
         set_counts(&mut w, id, [n, 3, 0]);
         assert_eq!(w.net.line_tph[id as usize][HIGH].to_bits(), rate.to_bits(), "{n} trains");
         assert_eq!(w.svc.lines[id as usize].round_trip[HIGH], trip, "surplus trains add no delay");
-        assert_eq!(w.svc.lines[id as usize].trains[HIGH], 6, "{n} requested, capped at six");
+        assert_eq!(w.svc.lines[id as usize].trains[HIGH], n, "the count stays as set");
     }
     // a fleet that fits runs at its own rate again
     set_counts(&mut w, id, [4, 3, 0]);
