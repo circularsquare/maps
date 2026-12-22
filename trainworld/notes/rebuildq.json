@@ -2,39 +2,6 @@
   "world_cores": 4,
   "jobs": [
     {
-      "id": "t5548-za",
-      "task": "T-5548",
-      "what": "South Africa at 10 km: solved with no cut on today's zones, then a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "solve",
-        "T-5548",
-        "ZA",
-        "--jobs",
-        "{cores}"
-      ],
-      "min": 3,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": true,
-      "need_gb": 3,
-      "est_min": 60,
-      "after": [
-        "t5548-fit-before2"
-      ],
-      "asked": {
-        "on": "2026-12-21",
-        "words": "ill be leaving in about an hour for ~24 hours. is there stuff we can work on in that time?"
-      },
-      "note": "No zone built again. Reach and estimates: artifacts/trainworld/scratch/reach-next/findings.md. After: fit figures against the with-cut measure; accept without her down to a share over 10 km of 0.09 when that is the only miss, else put the country back (docs/orchestrator-world.md)."
-    },
-    {
       "id": "t5548-co-pe",
       "task": "T-5548",
       "what": "Colombia at 5 km, half its farm and family workers off the commute and Peru at 5 km, half its farm and family workers off the commute: solved with no cut on today's zones, then a freeze",
