@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c970",
+      "text": "on full shared track, lines set by headway and lines set by train count now both run less often by the same rule, instead of the train counts being cut",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7203",
+      "by": "t7203",
+      "at": "2026-12-22T03:47:36Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c969",
       "text": "fixed trains on loop lines seeming to turn back or disappear at the first station",
       "edited": null,
