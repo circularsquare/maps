@@ -1520,8 +1520,8 @@ uniform int u_level_hide;          // T-3420: the levels not drawn (the strokes'
 uniform highp sampler2D u_slevel;
 out float v_alpha;
 in vec2 a_load;               // this trip's first load in u_loads or -1, seconds to its last stop
-in vec4 a_stand;              // its stand at the terminal (T-1785): from, until - epoch (s), the next
-                              // trip's first load in u_loads or -1, else its riders leaving or -1
+in vec4 a_stand;              // its stand at its last stop (T-1785, boarding.ts \`trainStands\`): from, until - epoch (s),
+                              // the riders it keeps, the riders it leaves with
 ${SEL_GLSL}
 ${POS_GLSL}
 ${LEVEL_SHOWN_GLSL}
@@ -1693,14 +1693,13 @@ void main() {
   vec2 f = texelFetch(u_fill, tc(si, ${TEX_W}), 0).xy;
   v_fill = run == 0 ? f.x : f.y;
   // Its own load from the boarding account where there is one (T-164); the fill above then only
-  // says whether train loads are shown for this line. Empty once at its last stop, then filling
-  // over its stand there with its next trip's riders (T-1785), as the platform empties.
+  // says whether train loads are shown for this line. At its last stop, from the riders it keeps
+  // (none where it turns back) to those it leaves with, as the platform empties (boarding.ts \`standLoad\`).
   float st = texelFetch(u_stretch, tc(si, ${TEX_W}), 0).x;
   if (v_fill >= 0.0 && a_load.x >= 0.0 && st >= 0.0) {
     float aboard;
     if (u_time - a_trip.y - a_lag >= a_load.y) {
-      float f = clamp((u_time - a_stand.x) / max(a_stand.y - a_stand.x, 1.0), 0.0, 1.0);
-      aboard = f * (a_stand.z >= 0.0 ? texelFetch(u_loads, tc(int(a_stand.z + st + 0.5), ${TEX_W}), 0).x : max(a_stand.w, 0.0));
+      aboard = mix(a_stand.z, a_stand.w, clamp((u_time - a_stand.x) / max(a_stand.y - a_stand.x, 1.0), 0.0, 1.0));
     } else {
       aboard = texelFetch(u_loads, tc(int(a_load.x + st + 0.5), ${TEX_W}), 0).x;
       // standing at a stop: from the load it came in with to the one it leaves with (T-1785); a

@@ -95,7 +95,7 @@ export class NetworkRenderer {
   endBuf: WebGLBuffer | null = null;
   /** per trip in the trip buffer: its first load and when it reaches its last stop (T-164) */
   loadBuf: WebGLBuffer | null = null;
-  /** per trip in the trip buffer: its stand at the terminal before its next trip (T-1785, `trainStands`) */
+  /** per trip in the trip buffer: its stand at its last stop before its next trip (T-1785, `trainStands`) */
   standBuf: WebGLBuffer | null = null;
   /** per trip in the trip buffer: seconds it is drawn behind its timetable (T-1965, `guard.lag`) */
   lagBuf: WebGLBuffer | null = null;

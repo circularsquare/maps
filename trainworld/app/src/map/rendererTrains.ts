@@ -1,6 +1,7 @@
 // Train GPU slot tables, staging, trip buffer sync, and transform-feedback probe (T-5108, moved out of renderer.ts).
 
 import { readBoardHour, trainStands } from "../game/boarding";
+import { linesById, world } from "../game/world";
 import { BEND_FLOATS, curveRefs } from "./bandConstants";
 import { compile, uniforms } from "./gl";
 import { backBaseOf, strokeSpans } from "./networkEval";
@@ -361,9 +362,13 @@ export function sync(rnd: NetworkRenderer, time: number): number {
     const offs = t.board ? t.board.offs : null;
     gl.bindBuffer(gl.ARRAY_BUFFER, rnd.loadBuf);
     gl.bufferData(gl.ARRAY_BUFFER, offs?.length ? offs : new Float32Array(Math.max(1, t.data.length / 2) * 2).fill(-1), gl.DYNAMIC_DRAW);
-    const stands = t.board ? trainStands(t.board, t.data, t.ends ?? null, t.nexts ?? null) : null;
+    const w = world.peek(), lines = w && linesById(w);
+    const stands = t.board ? trainStands(t.board, t.data, t.ends ?? null, t.nexts ?? null, (line) => {
+      const l = lines?.get(String(line)), st = l && w!.lineStats[l.id];
+      return st ? { stops: l.stops, st } : null;
+    }) : null;
     gl.bindBuffer(gl.ARRAY_BUFFER, rnd.standBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, stands?.length ? stands : new Float32Array(Math.max(1, t.data.length / 2) * 4).fill(-1), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, stands ?? new Float32Array(Math.max(1, t.data.length / 2) * 4), gl.DYNAMIC_DRAW);
     // where each stands at its ends (T-2980), -1 none
     gl.bindBuffer(gl.ARRAY_BUFFER, rnd.bayBuf);
     gl.bufferData(gl.ARRAY_BUFFER, t.bays?.length ? t.bays : noBays(t.data.length / 2), gl.DYNAMIC_DRAW);

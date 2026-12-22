@@ -3122,7 +3122,9 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   the one it leaves on (held at the incoming until it stops). At its last stop everyone gets off as
   it arrives, and through its stand there the train fills linearly to its next trip's first
   stretch (`trainStands` in game/boarding.ts: the stand is the platform's, from when the train
-  stopped to its departure). Only the drawing does this: the account, its boardings and the fares
+  stopped to its departure). Where the account carries riders on past that stop (`runCarry`: a loop's
+  first station, an open line's end where trains carry on) it is as any other stop: the load goes from the one it came
+  in with to the one it leaves with. The hover, the train panel and the station's faces read the same stand. Only the drawing does this: the account, its boardings and the fares
   are unchanged. The crowd is drawn as the platform filling up
   wherever platforms are drawn (zoom 14 and in, T-189, T-204, T-219, T-553; [ui-map.md](ui-map.md)).
 - **Riders changing lines arrive with their train** (T-554, `Boarding::pulses`, notes/T-554.md):
