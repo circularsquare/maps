@@ -464,7 +464,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7126 [P3] {L:fares} Fares reset where lines with different fares meet
   - Context: Live on 0.4.7.4: 1 box report 12-14 and Discord EagleLord 12-06. T-5634 was closed 12-07 as already fixed. Reach: few. Get a save from the 12-14 player first.
   - Goal: Lines with different fares keep their own fares where they meet at a station.
-- T-7466 [P3] {L:fares} {after:T-7465} Profit estimates count trains finishing after service ends
+- T-7466 [P3] {L:fares} Profit estimates count trains finishing after service ends
   - Context: The game charges for trains still running after their service ends (T-7463: 13 of 175 US$M a day on a ferry save). The edit note, line profits, the profit view and the leaderboard's profit don't, so they are a little high. Wants one rate per line from the sim that every figure reads.
   - Goal: Every profit figure takes off the same running cost the game charges
   - Other: notes/T-7464-check.md lists who computes it
@@ -779,10 +779,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
   - Context: Finding 9 of the 12-13 track review: pairs in net/move_plan.rs, net.rs and net/stations.rs, about 25-70 lines. Re-read 12-22: notes/T-6455-findings-1222.md. After T-7436 and T-7454, which hold those files.
   - Goal: Each pair is one function, with nothing changed for a player
-- T-7465 [P2] {L:code-health} An hour's fares are worked out once per line
-  - Context: Code health 12-22, findings 3 and 5. The hour's fares and rides are worked out three ways, for the total, the regions and each line, so they can disagree for a moment. About ten money functions in the sim have no caller in the game.
-  - Goal: Total, region and line money come from the same numbers, about 95 lines fewer
-  - Other: notes/code-health-2026-12-22-workers.md, round B. About 75 min, Opus
 - T-7471 [P3] {L:code-health} {after:T-7438} Crossover cuts share one function
   - Context: The part of T-7229 that stands alone: one shared way to cut track for a crossover replaces five copies, about 350 lines fewer. Take it from tree t7229, without keeping automatic crossovers as plans. Nothing a player sees.
   - Goal: Every crossover cuts track through one function, and no test's expected result changes
@@ -893,6 +889,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7424 [P3] {L:checks} Real New York network tests get a file that lasts
   - Context: Several demand tests that only run on request read data/work/realnet/nyc_real_track.json, which is gone, so they stop at once. The only known copy is artifacts/trainworld/t3233-realnet, not committed either; sim/src/bin/realsave.rs rebuilds it from the real save. Found by T-5991.
   - Goal: The trip explorer and ferries can be checked on real New York again, from a committed file or one the test rebuilds.
+- T-7476 [P3] {L:checks} Repair standing checks from the first nightly pass
+  - Context: 82 confirmed failures on 5a94bce4b354c74dde7fa948cbe5dc9a49bd97c8. See artifacts/trainworld/standing/first-pass.md.
+  - Goal: Each listed check passes on master or is deleted if nothing needs it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
