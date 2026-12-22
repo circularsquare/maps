@@ -1,6 +1,6 @@
 # T-7399 plan: storing the line layout by line, so an edit can redo only what it reached
 
-**Status 12-22:** checked (notes/T-7399-check.md, PASS WITH FIXES). Not started: a second opinion on the whole shape (four landings against two simpler models) is asked for first, notes/T-7399-options.md.
+**Status 12-22: not taken as it stands.** The second opinion (notes/T-7399-options.md) found reads this plan leaves unmarked, and showed that T-7374 and T-7375 will still change the rules it would cache. Chosen instead, by orchestrator 16: its pick 4. T-7373 lays everything out in a worker of its own after an edit, behind the switch; T-7399 makes an edit local after the rules have settled (T-7376) and before players get the new drawing (T-7302). This plan stays as the fuller model and for its counts.
 
 **Fixes from its check, these win over the text below**
 - `worker_copy.py`: give full main-tree paths. Destination `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7399/<name>`, source `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t7398/her-warsaw-day382-2026-12-20.save`.

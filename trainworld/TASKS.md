@@ -494,7 +494,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
-- T-7302 [P1] {L:track-drawing} {after:T-7376} {goal:L3} Lines stay on their track and bundle only where they would overlap
+- T-7302 [P1] {L:track-drawing} {after:T-7399} {goal:L3} Lines stay on their track and bundle only where they would overlap
   - Context: Her 12-20 ~20:05 (Warsaw day 382, Warszawa Zachodnia; review/warsaw-lone-green-{1,2}-2026-12-20.png), about the 8th time: 'no reason for this green line to thicken here and unthicken shortly after ... lines should only be thin when they are bundled and bundling should only happen when they would overlap.' Her 12-20 ~20:55: bundling starts too early, thickness and angles change too suddenly, and Traffic view still pulls lines off their track; keep the 8800 drawing. Mockup on her save first; she judges it before any code (T-7302-mockup.md).
   - Goal: In every view and zoom a line sits on its own track at full width unless strokes would overlap, and width and angle change gradually
   - Other: Folded in, for the build to cover: Onsu's nested pairs still share one band at medium zoom (T-6495: notes/T-6495.md "Remaining work for L3"); on Berlin a tram and a high-speed line thin when a line on other tracks comes within 20 m (T-6568: notes/line-width-changes-2026-12-14.md); two lines on blueprint track drawn as wide as on built track, from one code path (T-6725, her 12-16: 'they should look the same as normal lines').
@@ -509,26 +509,26 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing A of its plan: trains, which trains are drawn, and the camera following one. About 75 min.
   - Goal: A train is on its line as drawn, and clicking or following it finds it there
   - Other: Plan: notes/T-7372-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7373 [P1] {L:track-drawing} {after:T-7399} {goal:L3} Redraw 3, the game draws from the new places
-  - Context: Landing 3: the clock worker calls the layout in slices, and edits patch it. Pictures of the five places from the real game. Astra, about 130 min.
+- T-7373 [P1] {L:track-drawing} {after:T-7421} {goal:L3} Redraw 3, the game draws from the new places
+  - Context: Landing 3, reshaped 12-22: a worker of its own does the whole layout on load and after an edit, and frees its memory when idle; changed lines draw on their track until then. Behind the switch. Pictures of the five places from the real game.
   - Goal: With the switch on, New York and Warsaw draw the new way in the real game
-  - Other: Plan: notes/T-7373-plan.md. Whole design: notes/T-7302-build-plan.md.
+  - Other: Shape: notes/T-7399-options.md, pick 4. Whole design: notes/T-7302-build-plan.md.
 - T-7374 [P1] {L:track-drawing} {after:T-7373 and T-7425} {goal:L3} Redraw 4, Traffic view from the same places
   - Context: Landing 4. The map stays in Line view until Traffic is ready the first time (her 12-21: 'yeah'). Astra, about 140 min.
   - Goal: Traffic lines follow the same bundles and don't jump while trips are calculating
-  - Other: Plan: notes/T-7374-plan.md. Whole design: notes/T-7302-build-plan.md.
+  - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md.
 - T-7375 [P1] {L:track-drawing} {after:T-7373} {goal:L3} Redraw 5, the places that still look wrong
   - Context: Landing 5: Herald Square, station boxes and nested pairs, from the plan's table of open pictures. Neon, about 80 min.
   - Goal: Each open picture in the plan is fixed or shown to Anita
-  - Other: Plan: notes/T-7375-plan.md. Whole design: notes/T-7302-build-plan.md.
+  - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md.
 - T-7376 [P1] {L:track-drawing} {after:T-7374 and T-7375} {goal:L3} Redraw 5b, every test passes with it on
   - Context: Landing 5b: the whole suite and the save checks with the switch on. Then T-7302 turns it on and deletes the old drawing, after her yes. Astra, about 60 min.
   - Goal: Nothing but tests of the old drawing's inner numbers fails with the new drawing on
-  - Other: Plan: notes/T-7376-plan.md. Whole design: notes/T-7302-build-plan.md.
-- T-7399 [P1] {L:track-drawing} {after:T-7421} {goal:L3} Redraw 1d, an edit redraws only its bundles
-  - Context: Split from T-7370: an edit makes again only the bundles it reached. Opus, about 110 min. Needs its own plan.
-  - Goal: An edit moves only the bundles it reached
-  - Other: Whole design: notes/T-7302-build-plan.md; split: notes/T-7370-plan.md
+  - Other: Needs its own plan. Whole design: notes/T-7302-build-plan.md.
+- T-7399 [P1] {L:track-drawing} {after:T-7376} {goal:L3} Redraw 6, an edit lays out only nearby lines
+  - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
+  - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
+  - Other: notes/T-7399-options.md (pick 4), notes/T-7399-plan.md (the fuller model, not taken)
 - T-7421 [P1] {L:track-drawing} {goal:L3} Redraw 1c2, line widths and the full timing (taking, 2026-12-22, agent t7421)
   - Context: Split from T-7398, whose plan has the text at its end: widths read from the stored places, the other pictures, and the full timing against today's drawing on New York and Asia. Opus, about 110 min. Needs its own plan.
   - Goal: No two lines overlap where there is room to draw them thinner, and the whole layout takes no longer than the drawing players have now
@@ -753,7 +753,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6065 [P3] {L:checks} Four demand-worker checks refreshed or deleted
   - Context: T-6046 (12-10) made the demand worker bundle again; four checks now run but fail on expected values that drifted while they couldn't run: t1177-cross-everyday.mjs:77, t325-bare-check.mjs:75, t409-worker-check.mjs:94, t4220-aside-equal.mjs:152. For each: update the value if the rule still holds, delete the check if it guards nothing a player would see. About 30 min.
   - Goal: Every demand-worker check under checks/ passes or is gone
-- T-5992 [P3] {L:demand-simplification} One choice for commutes and outings across a zone line
+- T-5992 [P3] {L:demand-simplification} One choice for commutes and outings across a zone line (taking, 2026-12-22, agent t5992)
   - Context: Cross-line commutes and outings each have their own copy in the market; the outings copy inverts an already-reduced walk share, so short cross-line walks give rail too much.
   - Goal: One cross-line pair choice; short cross-line walks get the same walk share as commutes.
   - Other: notes/demand-simplification.md
