@@ -2,6 +2,8 @@
 
 ## Fixes from its check (notes/T-7372-check.md), these win over the text below
 
+- **T-7425 after its review, 12-22:** with a place table `topSeg` runs neither `bandBounds` nor `bandAt`; its reach is `placeReach` times `bandPx` plus the most a stored rail offset can be (16 m). A pick still takes 2.5-3 ms at zoom 15, so before T-7302 turns the switch on, store a largest reach per grid cell (review answer 4).
+
 - **Landing A is T-7372, landing B is T-7425.** T-7372 starts after T-7421; T-7374 waits on T-7425.
 - **Texture reads per train sample:** until T-7373 the game's `line_places_of` returns one made-up place for every row, so all rows "move". Read the share of moving rows from the real table instead (`wasm/bundles.rs` `line_places`, T-7398 and T-7421). If that can't be done simply, leave this check to T-7373 and say so.
 - **Landing B's `oneWayMarks.test.ts`** starts with a comment naming `docs/code-map.md "Map, rendering and strokes"`, or the gates refuse it.

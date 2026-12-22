@@ -388,7 +388,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-7200 [P3] {L:passing-tracks} The line panel shows each end's wait
   - Context: Her 12-19 yes to a T-7192 idea: once T-7192 gives lines set by train count a longer end wait so expresses pass both ways, the line panel shows that wait, so a player sees why a train sits at the end. A row under the passing-track waits in LineInspector's round trip (today it hides inside "running"); the sim's line stats export end_wait first. About 30-40 min, Astra.
   - Goal: A line's panel shows the wait at each end of the line.
-- T-7416 [P2] {L:passing-tracks} Some locals still don't move onto the passing track
+- T-7416 [P2] {L:passing-tracks} Some locals still don't move onto the passing track (taking, 2026-12-22, agent t7416)
   - Context: From T-7403's builder: when a save loads, some lines the new rule wants on the passing track are searched and stay put: X1, X2, X6 (La Guardia) and KSA1 (RS Riyadh) on a player's beta save, New York's A at Fulton St, Shanghai line 19. Cause not looked into.
   - Goal: Every local the rule covers uses the passing track, or we know why it can't
   - Other: notes/T-7403.md; diagnosis first
@@ -493,7 +493,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7302 [P1] {L:track-drawing} {after:T-7399} {goal:L3} Lines stay on their track and bundle only where they would overlap
   - Context: Her 12-20 ~20:05 (Warsaw day 382, Warszawa Zachodnia; review/warsaw-lone-green-{1,2}-2026-12-20.png), about the 8th time: 'no reason for this green line to thicken here and unthicken shortly after ... lines should only be thin when they are bundled and bundling should only happen when they would overlap.' Her 12-20 ~20:55: bundling starts too early, thickness and angles change too suddenly, and Traffic view still pulls lines off their track; keep the 8800 drawing. Mockup on her save first; she judges it before any code (T-7302-mockup.md).
   - Goal: In every view and zoom a line sits on its own track at full width unless strokes would overlap, and width and angle change gradually
-  - Other: Folded in, for the build to cover: Onsu's nested pairs still share one band at medium zoom (T-6495: notes/T-6495.md "Remaining work for L3"); on Berlin a tram and a high-speed line thin when a line on other tracks comes within 20 m (T-6568: notes/line-width-changes-2026-12-14.md); two lines on blueprint track drawn as wide as on built track, from one code path (T-6725, her 12-16: 'they should look the same as normal lines').. Also tighten the drawn-gap check back to 1 px (T-7148, patch survey row 6)
+  - Other: Folded in, for the build to cover: Onsu's nested pairs still share one band at medium zoom (T-6495: notes/T-6495.md "Remaining work for L3"); on Berlin a tram and a high-speed line thin when a line on other tracks comes within 20 m (T-6568: notes/line-width-changes-2026-12-14.md); two lines on blueprint track drawn as wide as on built track, from one code path (T-6725, her 12-16: 'they should look the same as normal lines').. Also tighten the drawn-gap check back to 1 px (T-7148, patch survey row 6) Before the switch: a line click takes 2.5-3 ms at zoom 15, bound its reach per grid cell (notes/T-7425.md).
 - T-7347 [P3] {L:track-drawing} {goal:L3} Lines thin gradually, and only near a real overlap
   - Context: Set aside 12-21 for the full redraw (T-7368 on), her call. Warsaw looked good and the code review passed, but the first load got 5 times slower. The work is kept in tree t7347. Pick it up only if the redraw stops at T-7370's timing.
   - Goal: On 8800 a line alone is full width and narrows evenly over about 250 m before an overlap; it slides sideways only as early as a gentle turn (about 8.5 degrees at zoom 15) needs
@@ -517,7 +517,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Waits until the drawing's rules have settled (T-7376). First measure how far one edit's changes carry on New York and Asia when chains are cut where track runs alone; if over a fifth of Asia, decide bundles place by place instead. Until then the layout takes 2.4 to 6.2 s in the background.
   - Goal: Lines settle within about 0.1 s of an edit, before players get the new drawing
   - Other: notes/T-7399-options.md (pick 4), notes/T-7399-plan.md (the fuller model, not taken)
-- T-7425 [P1] {L:track-drawing} {goal:L3} Redraw 2b2, clicks, arrows and edits follow it (taking, 2026-12-22, agent t7425)
+- T-7425 [P1] {L:track-drawing} {goal:L3} Redraw 2b2, clicks, arrows and edits follow it
   - Context: Second landing of T-7372's plan: line clicks and hover, one-way arrows, which lines are drawn at the screen's edge, and lines shown ahead of an edit read the stored line places. Behind the switch that is off.
   - Goal: A click and an arrow at one spot are on the line as drawn, and no line vanishes at the screen's edge
   - Other: Plan: notes/T-7372-plan.md, landing B.
